@@ -425,6 +425,48 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotCreationRequestOwnedBy.
+const (
+	BotCreationRequestOwnedByOrganization BotCreationRequestOwnedBy = "organization"
+)
+
+// Valid indicates whether the value is a known member of the BotCreationRequestOwnedBy enum.
+func (e BotCreationRequestOwnedBy) Valid() bool {
+	switch e {
+	case BotCreationRequestOwnedByOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotCreationRequestState.
+const (
+	BotCreationRequestStateAccepted  BotCreationRequestState = "accepted"
+	BotCreationRequestStateAsked     BotCreationRequestState = "asked"
+	BotCreationRequestStateLapsed    BotCreationRequestState = "lapsed"
+	BotCreationRequestStateRefused   BotCreationRequestState = "refused"
+	BotCreationRequestStateWithdrawn BotCreationRequestState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the BotCreationRequestState enum.
+func (e BotCreationRequestState) Valid() bool {
+	switch e {
+	case BotCreationRequestStateAccepted:
+		return true
+	case BotCreationRequestStateAsked:
+		return true
+	case BotCreationRequestStateLapsed:
+		return true
+	case BotCreationRequestStateRefused:
+		return true
+	case BotCreationRequestStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotIsolation.
 const (
 	Isolated BotIsolation = "isolated"
@@ -646,25 +688,25 @@ func (e CredentialEventOutcome) Valid() bool {
 
 // Defines values for DeclarationOutcomeOutcome.
 const (
-	Applied             DeclarationOutcomeOutcome = "applied"
-	Conflict            DeclarationOutcomeOutcome = "conflict"
-	Invalid             DeclarationOutcomeOutcome = "invalid"
-	NamespaceNotWatched DeclarationOutcomeOutcome = "namespaceNotWatched"
-	Refused             DeclarationOutcomeOutcome = "refused"
+	DeclarationOutcomeOutcomeApplied             DeclarationOutcomeOutcome = "applied"
+	DeclarationOutcomeOutcomeConflict            DeclarationOutcomeOutcome = "conflict"
+	DeclarationOutcomeOutcomeInvalid             DeclarationOutcomeOutcome = "invalid"
+	DeclarationOutcomeOutcomeNamespaceNotWatched DeclarationOutcomeOutcome = "namespaceNotWatched"
+	DeclarationOutcomeOutcomeRefused             DeclarationOutcomeOutcome = "refused"
 )
 
 // Valid indicates whether the value is a known member of the DeclarationOutcomeOutcome enum.
 func (e DeclarationOutcomeOutcome) Valid() bool {
 	switch e {
-	case Applied:
+	case DeclarationOutcomeOutcomeApplied:
 		return true
-	case Conflict:
+	case DeclarationOutcomeOutcomeConflict:
 		return true
-	case Invalid:
+	case DeclarationOutcomeOutcomeInvalid:
 		return true
-	case NamespaceNotWatched:
+	case DeclarationOutcomeOutcomeNamespaceNotWatched:
 		return true
-	case Refused:
+	case DeclarationOutcomeOutcomeRefused:
 		return true
 	default:
 		return false
@@ -1953,6 +1995,59 @@ type BotAvailability struct {
 
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
+
+// BotCreationAsk defines model for BotCreationAsk.
+type BotCreationAsk struct {
+	Name string `json:"name"`
+	Soul string `json:"soul"`
+
+	// User The GRN of the member asked to create the bot.
+	User string `json:"user"`
+}
+
+// BotCreationPerson defines model for BotCreationPerson.
+type BotCreationPerson struct {
+	Grn  string `json:"grn"`
+	Name string `json:"name"`
+}
+
+// BotCreationRequest defines model for BotCreationRequest.
+type BotCreationRequest struct {
+	// Bot The GRN of the agent an acceptance created.
+	Bot       *string    `json:"bot,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
+	DecidedAt *time.Time `json:"decidedAt,omitempty"`
+
+	// ExpiresAt When an unanswered request lapses, 30 days after it was made.
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Name      string    `json:"name"`
+
+	// Org The organization's slug.
+	Org string `json:"org"`
+
+	// OwnedBy A bot made by request belongs to the organization, never to the person.
+	OwnedBy     BotCreationRequestOwnedBy `json:"ownedBy"`
+	Person      BotCreationPerson         `json:"person"`
+	RequestedBy BotCreationPerson         `json:"requestedBy"`
+
+	// Soul What the organization wants the bot to start from. It never changes.
+	Soul string `json:"soul"`
+
+	// State lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
+	State BotCreationRequestState `json:"state"`
+}
+
+// BotCreationRequestOwnedBy A bot made by request belongs to the organization, never to the person.
+type BotCreationRequestOwnedBy string
+
+// BotCreationRequestState lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
+type BotCreationRequestState string
+
+// BotCreationRequestList defines model for BotCreationRequestList.
+type BotCreationRequestList struct {
+	Requests []BotCreationRequest `json:"requests"`
+}
 
 // BotInvitation defines model for BotInvitation.
 type BotInvitation struct {
@@ -3577,6 +3672,9 @@ type AvailabilityAfter = int64
 // AvailabilityWait defines model for availabilityWait.
 type AvailabilityWait = int
 
+// BotCreationRequestID defines model for botCreationRequest.
+type BotCreationRequestID = string
+
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
 
@@ -3920,6 +4018,9 @@ type UpdateAppJSONRequestBody = AppChange
 
 // AddAppKeyJSONRequestBody defines body for AddAppKey for application/json ContentType.
 type AddAppKeyJSONRequestBody = AppKeyCreation
+
+// RequestBotCreationJSONRequestBody defines body for RequestBotCreation for application/json ContentType.
+type RequestBotCreationJSONRequestBody = BotCreationAsk
 
 // InviteBotRegistrationJSONRequestBody defines body for InviteBotRegistration for application/json ContentType.
 type InviteBotRegistrationJSONRequestBody = BotInvitation
@@ -4350,6 +4451,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyBotCreationRequests List the requests organizations made of the signed-in person.
+	//
+	// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+	//
+	// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+	ListMyBotCreationRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptBotCreationRequest Accept a request, which creates the bot as an agent of the organization.
+	//
+	// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+	AcceptBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefuseBotCreationRequest Refuse a request. Nothing is created.
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+	RefuseBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
@@ -4863,6 +4983,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotCreationRequests List the bots an organization asked its members to create. Requires `iam:bot.request`.
+	//
+	// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+	//
+	// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+	ListBotCreationRequests(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestBotCreationWithBody Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestBotCreation Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreation(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawBotCreationRequest Take back a request the member has not answered. Requires `iam:bot.request`.
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+	WithdrawBotCreationRequest(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 	//
@@ -6544,6 +6694,55 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 	return c.Client.Do(req)
 }
 
+// ListMyBotCreationRequests List the requests organizations made of the signed-in person.
+//
+// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+//
+// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+func (c *Client) ListMyBotCreationRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyBotCreationRequestsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptBotCreationRequest Accept a request, which creates the bot as an agent of the organization.
+//
+// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+func (c *Client) AcceptBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptBotCreationRequestRequest(c.Server, botCreationRequestID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefuseBotCreationRequest Refuse a request. Nothing is created.
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+func (c *Client) RefuseBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefuseBotCreationRequestRequest(c.Server, botCreationRequestID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
@@ -7697,6 +7896,76 @@ func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid
 // Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAuditRecordsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotCreationRequests List the bots an organization asked its members to create. Requires `iam:bot.request`.
+//
+// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+//
+// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+func (c *Client) ListBotCreationRequests(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotCreationRequestsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestBotCreationWithBody Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *Client) RequestBotCreationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestBotCreationRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestBotCreation Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *Client) RequestBotCreation(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestBotCreationRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawBotCreationRequest Take back a request the member has not answered. Requires `iam:bot.request`.
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+func (c *Client) WithdrawBotCreationRequest(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawBotCreationRequestRequest(c.Server, org, botCreationRequestID)
 	if err != nil {
 		return nil, err
 	}
@@ -10943,6 +11212,101 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 	return req, nil
 }
 
+// NewListMyBotCreationRequestsRequest constructs an http.Request for the ListMyBotCreationRequests method
+func NewListMyBotCreationRequestsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-creation-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptBotCreationRequestRequest constructs an http.Request for the AcceptBotCreationRequest method
+func NewAcceptBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-creation-requests/" + pathParam0 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRefuseBotCreationRequestRequest constructs an http.Request for the RefuseBotCreationRequest method
+func NewRefuseBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/bot-creation-requests/" + pathParam0 + "/refuse"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMyBotRepliesRequest constructs an http.Request for the ListMyBotReplies method
 func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (*http.Request, error) {
 	var err error
@@ -13164,6 +13528,128 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotCreationRequestsRequest constructs an http.Request for the ListBotCreationRequests method
+func NewListBotCreationRequestsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-creation-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRequestBotCreationRequest calls the generic RequestBotCreation builder with application/json body
+func NewRequestBotCreationRequest(server string, org Org, body RequestBotCreationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRequestBotCreationRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewRequestBotCreationRequestWithBody constructs an http.Request for the RequestBotCreation method, with any body, and a specified content type
+func NewRequestBotCreationRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-creation-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawBotCreationRequestRequest constructs an http.Request for the WithdrawBotCreationRequest method
+func NewWithdrawBotCreationRequestRequest(server string, org Org, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/bot-creation-requests/" + pathParam1 + "/withdraw"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -18591,6 +19077,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMeWithResponse(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
 
+	// ListMyBotCreationRequestsWithResponse List the requests organizations made of the signed-in person.
+	//
+	// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+	ListMyBotCreationRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotCreationRequestsResponse, error)
+
+	// AcceptBotCreationRequestWithResponse Accept a request, which creates the bot as an agent of the organization.
+	//
+	// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+	AcceptBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*AcceptBotCreationRequestResponse, error)
+
+	// RefuseBotCreationRequestWithResponse Refuse a request. Nothing is created.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+	RefuseBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*RefuseBotCreationRequestResponse, error)
+
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
 	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
@@ -19173,6 +19684,40 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
+
+	// ListBotCreationRequestsWithResponse List the bots an organization asked its members to create. Requires `iam:bot.request`.
+	//
+	// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+	ListBotCreationRequestsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotCreationRequestsResponse, error)
+
+	// RequestBotCreationWithBodyWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error)
+
+	// RequestBotCreationWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+	//
+	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+	RequestBotCreationWithResponse(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error)
+
+	// WithdrawBotCreationRequestWithResponse Take back a request the member has not answered. Requires `iam:bot.request`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+	WithdrawBotCreationRequestWithResponse(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*WithdrawBotCreationRequestResponse, error)
 
 	// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 	//
@@ -21428,6 +21973,199 @@ func (r UpdateMeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyBotCreationRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequestList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyBotCreationRequestsResponse) GetJSON200() *BotCreationRequestList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyBotCreationRequestsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyBotCreationRequestsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyBotCreationRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyBotCreationRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyBotCreationRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyBotCreationRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptBotCreationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AcceptBotCreationRequestResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptBotCreationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptBotCreationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptBotCreationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptBotCreationRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefuseBotCreationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RefuseBotCreationRequestResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RefuseBotCreationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefuseBotCreationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefuseBotCreationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefuseBotCreationRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24654,6 +25392,234 @@ func (r ListAuditRecordsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotCreationRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequestList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON200() *BotCreationRequestList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotCreationRequestsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotCreationRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotCreationRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotCreationRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotCreationRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RequestBotCreationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotCreationRequest
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RequestBotCreationResponse) GetJSON201() *BotCreationRequest {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RequestBotCreationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RequestBotCreationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RequestBotCreationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RequestBotCreationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RequestBotCreationResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RequestBotCreationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestBotCreationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestBotCreationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestBotCreationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestBotCreationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawBotCreationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotCreationRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r WithdrawBotCreationRequestResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawBotCreationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawBotCreationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawBotCreationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawBotCreationRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32377,6 +33343,49 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 	return ParseUpdateMeResponse(rsp)
 }
 
+// ListMyBotCreationRequestsWithResponse List the requests organizations made of the signed-in person.
+//
+// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
+func (c *ClientWithResponses) ListMyBotCreationRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotCreationRequestsResponse, error) {
+	rsp, err := c.ListMyBotCreationRequests(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyBotCreationRequestsResponse(rsp)
+}
+
+// AcceptBotCreationRequestWithResponse Accept a request, which creates the bot as an agent of the organization.
+//
+// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
+func (c *ClientWithResponses) AcceptBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*AcceptBotCreationRequestResponse, error) {
+	rsp, err := c.AcceptBotCreationRequest(ctx, botCreationRequestID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptBotCreationRequestResponse(rsp)
+}
+
+// RefuseBotCreationRequestWithResponse Refuse a request. Nothing is created.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
+func (c *ClientWithResponses) RefuseBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*RefuseBotCreationRequestResponse, error) {
+	rsp, err := c.RefuseBotCreationRequest(ctx, botCreationRequestID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefuseBotCreationRequestResponse(rsp)
+}
+
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
@@ -33348,6 +34357,64 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseListAuditRecordsResponse(rsp)
+}
+
+// ListBotCreationRequestsWithResponse List the bots an organization asked its members to create. Requires `iam:bot.request`.
+//
+// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which is an agent of the organization: `ownedBy` is always `organization` (ADR-0257).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
+func (c *ClientWithResponses) ListBotCreationRequestsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotCreationRequestsResponse, error) {
+	rsp, err := c.ListBotCreationRequests(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotCreationRequestsResponse(rsp)
+}
+
+// RequestBotCreationWithBodyWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *ClientWithResponses) RequestBotCreationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error) {
+	rsp, err := c.RequestBotCreationWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestBotCreationResponse(rsp)
+}
+
+// RequestBotCreationWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
+//
+// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
+func (c *ClientWithResponses) RequestBotCreationWithResponse(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error) {
+	rsp, err := c.RequestBotCreation(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestBotCreationResponse(rsp)
+}
+
+// WithdrawBotCreationRequestWithResponse Take back a request the member has not answered. Requires `iam:bot.request`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
+func (c *ClientWithResponses) WithdrawBotCreationRequestWithResponse(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*WithdrawBotCreationRequestResponse, error) {
+	rsp, err := c.WithdrawBotCreationRequest(ctx, org, botCreationRequestID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawBotCreationRequestResponse(rsp)
 }
 
 // ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
@@ -36233,6 +37300,154 @@ func ParseUpdateMeResponse(rsp *http.Response) (*UpdateMeResponse, error) {
 	return response, nil
 }
 
+// ParseListMyBotCreationRequestsResponse parses an HTTP response from a ListMyBotCreationRequestsWithResponse call
+func ParseListMyBotCreationRequestsResponse(rsp *http.Response) (*ListMyBotCreationRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyBotCreationRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequestList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptBotCreationRequestResponse parses an HTTP response from a AcceptBotCreationRequestWithResponse call
+func ParseAcceptBotCreationRequestResponse(rsp *http.Response) (*AcceptBotCreationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptBotCreationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefuseBotCreationRequestResponse parses an HTTP response from a RefuseBotCreationRequestWithResponse call
+func ParseRefuseBotCreationRequestResponse(rsp *http.Response) (*RefuseBotCreationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefuseBotCreationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyBotRepliesResponse parses an HTTP response from a ListMyBotRepliesWithResponse call
 func ParseListMyBotRepliesResponse(rsp *http.Response) (*ListMyBotRepliesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -38757,6 +39972,189 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 			return nil, err
 		}
 		response.JSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotCreationRequestsResponse parses an HTTP response from a ListBotCreationRequestsWithResponse call
+func ParseListBotCreationRequestsResponse(rsp *http.Response) (*ListBotCreationRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotCreationRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequestList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRequestBotCreationResponse parses an HTTP response from a RequestBotCreationWithResponse call
+func ParseRequestBotCreationResponse(rsp *http.Response) (*RequestBotCreationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestBotCreationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawBotCreationRequestResponse parses an HTTP response from a WithdrawBotCreationRequestWithResponse call
+func ParseWithdrawBotCreationRequestResponse(rsp *http.Response) (*WithdrawBotCreationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawBotCreationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotCreationRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { useEffect, useRef, useState } from "react";
 
 import type { SignInCode } from "./account";
+import { useT } from "./i18n";
 import { message } from "./message";
 import type { Core } from "./place";
 
@@ -22,6 +23,7 @@ export function SignIn({
   // Absent where this screen is all there is to show.
   back?: () => void;
 }) {
+  const t = useT();
   const [at, setAt] = useState<Step>({ step: "ask" });
   const wait = useRef<AbortController>(null);
   useEffect(() => () => wait.current?.abort(), []);
@@ -42,7 +44,7 @@ export function SignIn({
         if (live()) done();
       })
       .catch((error: unknown) => {
-        if (live()) setAt({ step: "ask", failure: message(error) });
+        if (live()) setAt({ step: "ask", failure: message(error, t) });
       });
   };
   const cancel = () => {
@@ -54,23 +56,21 @@ export function SignIn({
     return (
       <div className="flex flex-col items-start gap-3 pt-8">
         <h1 className="text-2xl font-bold tracking-tight">
-          Approve the sign-in in your browser
+          {t("signIn.approveTitle")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Check that the page shows this code.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("signIn.checkCode")}</p>
         <p className="rounded-lg bg-muted px-4 py-3 font-mono text-2xl tracking-widest">
           {at.code.userCode}
         </p>
         <p role="status" className="text-xs text-muted-foreground">
-          Waiting for your approval…
+          {t("signIn.waiting")}
         </p>
         <div className="flex gap-2">
           <Button onClick={() => core.openLink(at.code.url)}>
-            Open the page again
+            {t("signIn.openAgain")}
           </Button>
           <Button variant="outline" onClick={cancel}>
-            Cancel
+            {t("signIn.cancel")}
           </Button>
         </div>
       </div>
@@ -78,23 +78,20 @@ export function SignIn({
   }
   return (
     <div className="flex flex-col items-start gap-3 pt-8">
-      <h1 className="text-2xl font-bold tracking-tight">Sign in to garam</h1>
-      <p className="text-sm text-muted-foreground">
-        Then you can connect this PC and put bots on it. They run here and use
-        its CPU and memory while it is on.
-      </p>
+      <h1 className="text-2xl font-bold tracking-tight">{t("signIn.title")}</h1>
+      <p className="text-sm text-muted-foreground">{t("signIn.why")}</p>
       {at.step === "ask" && at.failure && (
         <p role="alert" className="text-sm text-danger">
-          Couldn’t sign in: {at.failure}
+          {t("signIn.failed", { reason: at.failure })}
         </p>
       )}
       <div className="flex gap-2">
         <Button onClick={start} disabled={at.step === "starting"}>
-          {at.step === "starting" ? "Starting…" : "Sign in"}
+          {at.step === "starting" ? t("signIn.starting") : t("signIn.signIn")}
         </Button>
         {back && (
           <Button variant="outline" onClick={back}>
-            Not now
+            {t("signIn.notNow")}
           </Button>
         )}
       </div>

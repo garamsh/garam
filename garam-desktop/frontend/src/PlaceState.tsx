@@ -138,9 +138,7 @@ export function NotAdmitted({
         </Button>
         <Disclosure label={t("place.whatHappened")}>{detail}</Disclosure>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Asks for your password once.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("place.passwordOnce")}</p>
       {reason && (
         <p role="alert" className="text-sm text-danger">
           {reason}

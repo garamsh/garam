@@ -170,7 +170,7 @@ export function Conversation({
             >
               <Input
                 autoFocus
-                aria-label="Topic title"
+                aria-label={t("conversation.topicTitle")}
                 value={title}
                 maxLength={80}
                 onChange={(event) => setTitle(event.target.value)}
@@ -181,7 +181,14 @@ export function Conversation({
             </form>
           )}
           <p className="truncate text-xs text-muted-foreground">
-            {[working === undefined ? "" : working ? "Working" : "Idle", where]
+            {[
+              working === undefined
+                ? ""
+                : working
+                  ? t("chat.working")
+                  : t("conversation.idle"),
+              where,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>
@@ -189,25 +196,29 @@ export function Conversation({
         <StarButton kind="chat" id={other.id} name={other.name} />
         <Button variant="outline" size="sm" onClick={settings}>
           <SettingsIcon aria-hidden />
-          Bot settings
+          {t("conversation.botSettings")}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="More"
+            aria-label={t("conversation.more")}
             className="flex size-8 items-center justify-center rounded-lg hover:bg-muted"
           >
             <EllipsisIcon aria-hidden className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={bots}>With bots</DropdownMenuItem>
-            <DropdownMenuItem onSelect={mail}>Inbox</DropdownMenuItem>
+            <DropdownMenuItem onSelect={bots}>
+              {t("conversation.withBots")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={mail}>
+              {t("conversation.inbox")}
+            </DropdownMenuItem>
             {thread && (
               <>
                 <DropdownMenuItem onSelect={() => setTitle(thread.title)}>
-                  Rename topic
+                  {t("conversation.renameTopic")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => change(close())}>
-                  Close topic
+                  {t("conversation.closeTopic")}
                 </DropdownMenuItem>
               </>
             )}
@@ -233,7 +244,7 @@ export function Conversation({
         <Transcript
           entries={entries}
           left={other.id}
-          names={(id) => (id === other.id ? other.name : "You")}
+          names={(id) => (id === other.id ? other.name : t("conversation.you"))}
           marked={shown?.message}
           markedRef={marked}
         />
@@ -281,7 +292,7 @@ export function Conversation({
       <div ref={end} />
       {mailed && (
         <p role="status" className="text-xs text-muted-foreground">
-          Mail sent
+          {t("conversation.mailSent")}
         </p>
       )}
       {sendFailure && (
@@ -298,7 +309,10 @@ export function Conversation({
       >
         <Textarea
           autoFocus
-          aria-label={`${asMail ? "Mail" : "Message"} to ${other.name}`}
+          aria-label={t(
+            asMail ? "conversation.mailTo" : "conversation.messageTo",
+            { name: other.name },
+          )}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           // Enter sends and Shift+Enter breaks the line. An Enter that
@@ -319,12 +333,12 @@ export function Conversation({
         <div className="flex items-center gap-2">
           <div
             role="group"
-            aria-label="Send as"
+            aria-label={t("conversation.sendAs")}
             className="flex rounded-lg bg-muted p-0.5"
           >
             {[
-              ["Chat", false],
-              ["Mail", true],
+              [t("conversation.asChat"), false],
+              [t("conversation.asMail"), true],
             ].map(([name, mailing]) => (
               <Button
                 key={String(name)}
@@ -349,7 +363,7 @@ export function Conversation({
             className="ml-auto"
             disabled={sending || !draft.trim()}
           >
-            Send
+            {t("conversation.send")}
           </Button>
         </div>
       </form>

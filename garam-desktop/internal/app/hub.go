@@ -10,6 +10,8 @@ import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	botaccesssqlite "github.com/garamsh/garam/garam-desktop/internal/botaccess/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -36,6 +38,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/product"
 	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
 )
@@ -58,6 +62,12 @@ type Hub struct {
 	// Decisions are what the organizations decide about the bots shown
 	// to them (bot ADR 0080).
 	Decisions orgpolicy.Service
+	// Registered are the bots this PC runs for organizations
+	// (ADR-0258).
+	Registered registeredbot.Service
+	// Access is the PC's rule table for who opens whose bot, and the
+	// record of each open (ADR-0258).
+	Access botaccess.Service
 	// Tools serves the bots' calls of the hub's tools over the daemon
 	// while it runs.
 	Tools *bottooldaemon.Server
@@ -80,6 +90,17 @@ type HubParts struct {
 	// Account is the account signed in on garam.sh, which joining an
 	// organization reads. Nil is an account never signed in.
 	Account organization.Account
+	// Registered is garam.sh as registered bots use it. Nil is a PC
+	// with no account, where every call asks to sign in.
+	Registered registeredbot.Platform
+	// Notify shows a notice on the screen: a personal bot opened a bot
+	// of an organization that is none of its own. Nil shows none.
+	Notify func(Notice)
+	// NotifyEnded shows that a registration ended. Nil shows none.
+	NotifyEnded func(EndedNotice)
+	// Isolation says how a bot working in a kind is isolated on this PC.
+	// Nil says on_this_pc.
+	Isolation func(ctx context.Context, kind participant.WorkspaceKind) string
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
@@ -142,6 +163,21 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return env, nil
 	}
 	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon, environment), parts.Now)
+	platform2 := parts.Registered
+	if platform2 == nil {
+		platform2 = signedOutPlatform{}
+	}
+	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, keyringCredentials{values: parts.Values},
+		registeredHub{
+			participants: participants, organizations: organizations, messages: messages,
+			isolation: parts.Isolation, ended: parts.NotifyEnded,
+		}, organizations, parts.Now)
+	access := botaccess.NewService(botaccesssqlite.New(db),
+		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
+	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}
+	// Every chat and mail between bots, and the owner's to a bot, goes
+	// through the rule table (ADR-0258).
+	gated := Gated{Service: messages, Opens: opens}
 	engine, err := documentgoja.New()
 	if err != nil {
 		return Hub{}, err
@@ -152,7 +188,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		agent.ReservedEnvironmentName)
 	products := product.NewService(productsqlite.New(db), participants,
-		ProductOrganizations{Organizations: organizations}, Waker{Messages: messages}, parts.Now)
+		ProductOrganizations{Organizations: organizations}, Waker{Messages: gated}, parts.Now)
 	orders := order.NewService(ordersqlite.New(db), products, participants, parts.Now)
 	return Hub{
 		Orders:        orders,
@@ -160,13 +196,16 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Decisions:     decisions,
 		Participants:  participants,
 		Permissions:   permissions,
-		Messages:      messages,
+		Messages:      gated,
+		Registered:    registered,
+		Access:        access,
 		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
 		Documents:     documents,
 		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(bottool.NewService(messages, participants, documents, products, orders, connected, secrets),
+		Tools: bottooldaemon.New(bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
+			registeredBots{registered}.Registered),
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

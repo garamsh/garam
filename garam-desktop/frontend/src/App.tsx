@@ -17,7 +17,7 @@ import { type Participant, Kind } from "./hub";
 import { LooksContext } from "./HubAvatar";
 import type { Overview } from "./organization";
 import { NewBotCard } from "./NewBotCard";
-import type { Bot, Core, Listing, OpenedChat } from "./place";
+import type { AccessTrouble, Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
 import { Products, useWaitingCount } from "./Products";
 import { Settings, type SettingsSection } from "./Settings";
@@ -37,6 +37,9 @@ import { type PcConnection, useConnection } from "./useConnection";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
+// How often the page asks which organizations were not told who opened a
+// registered bot.
+const ACCESS_TROUBLE_EVERY = 30_000;
 
 interface State {
   // The last list read, kept while later reads fail.
@@ -73,6 +76,13 @@ export function App({ core }: { core: Core }) {
   const [openedDocument, setOpenedDocument] = useState<{ id: string }>();
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<string>();
+  // The organization a personal bot just opened a registered bot of.
+  const [accessed, setAccessed] = useState<string>();
+  const [troubles, setTroubles] = useState<AccessTrouble[]>([]);
+  const [registrationEnded, setRegistrationEnded] = useState<{
+    organization: string;
+    name: string;
+  }>();
   const [state, setState] = useState<State>({ busy: true });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -297,6 +307,31 @@ export function App({ core }: { core: Core }) {
       }),
     [onOpenBot],
   );
+  const { onAccessNotice } = core;
+  useEffect(
+    () => onAccessNotice((organization) => setAccessed(organization)),
+    [onAccessNotice],
+  );
+  const { accessTrouble } = core;
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      void accessTrouble().then(
+        (found) => live && setTroubles(found),
+        () => {},
+      );
+    read();
+    const every = setInterval(read, ACCESS_TROUBLE_EVERY);
+    return () => {
+      live = false;
+      clearInterval(every);
+    };
+  }, [accessTrouble]);
+  const { onRegistrationEnded } = core;
+  useEffect(
+    () => onRegistrationEnded((ended) => setRegistrationEnded(ended)),
+    [onRegistrationEnded],
+  );
   const { onOpenChat } = core;
   useEffect(
     () =>
@@ -434,6 +469,49 @@ export function App({ core }: { core: Core }) {
             {undoFailure && (
               <p role="alert" className="text-xs text-danger">
                 {undoFailure}
+              </p>
+            )}
+            {accessed && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("shell.accessNotice", { organization: accessed })}{" "}
+                <button
+                  type="button"
+                  className="underline-offset-4 hover:underline"
+                  onClick={() => setAccessed(undefined)}
+                >
+                  {t("shell.accessNoticeDismiss")}
+                </button>
+              </p>
+            )}
+            {troubles.map((trouble) => (
+              <p
+                key={`${trouble.organization}/${trouble.name}`}
+                role="alert"
+                className="text-xs text-danger"
+              >
+                {t(
+                  trouble.failures > 0
+                    ? "shell.accessTrouble"
+                    : "shell.accessTroubleFull",
+                  {
+                    organization: trouble.organization,
+                    name: trouble.name,
+                    failures: trouble.failures,
+                    error: trouble.error || "—",
+                  },
+                )}
+              </p>
+            ))}
+            {registrationEnded && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("shell.registrationEnded", registrationEnded)}{" "}
+                <button
+                  type="button"
+                  className="underline-offset-4 hover:underline"
+                  onClick={() => setRegistrationEnded(undefined)}
+                >
+                  {t("shell.accessNoticeDismiss")}
+                </button>
               </p>
             )}
             {signingIn ? (

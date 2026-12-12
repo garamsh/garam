@@ -131,16 +131,27 @@ type service struct {
 	orders       Orders
 	connectors   Connectors
 	secrets      Secrets
+	// restricted says whether a bot is served the messaging tools alone.
+	restricted Restricted
 }
+
+// Restricted says whether a bot is served the messaging tools alone, the
+// ones that reach its own chat and mail. A bot registered with an
+// organization is: it is made from a SOUL and holds nothing of the
+// owner's, so the owner's documents, products, orders, connectors and
+// secrets are neither listed to it nor served it (ADR-0258). A nil
+// Restricted restricts every bot, and an answer it cannot read restricts
+// the bot it was asked of.
+type Restricted func(ctx context.Context, bot string) (bool, error)
 
 // NewService returns the tools over messages, participants, documents,
 // products, connectors and secrets.
 func NewService(
 	messages Messages, participants Participants, documents Documents, products Products, orders Orders,
-	connectors Connectors, secrets Secrets,
+	connectors Connectors, secrets Secrets, restricted Restricted,
 ) Service {
 	return &service{
 		messages: messages, participants: participants, documents: documents, products: products, orders: orders,
-		connectors: connectors, secrets: secrets,
+		connectors: connectors, secrets: secrets, restricted: restricted,
 	}
 }

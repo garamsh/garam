@@ -44,14 +44,25 @@ func main() {
 		log.Fatal(err)
 	}
 	local := place.New(nil)
-	db, hub, err := openHub(context.Background(), local, signedIn)
+	var wails *application.App
+	db, hub, err := openHub(context.Background(), local, signedIn, notices{
+		opened: func(n app.Notice) {
+			if wails != nil {
+				wails.Event.Emit(app.NoticeEvent, n)
+			}
+		},
+		ended: func(n app.EndedNotice) {
+			if wails != nil {
+				wails.Event.Emit(app.EndedEvent, n)
+			}
+		},
+	})
 	if err != nil {
 		log.Fatal(err)
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
-	var wails *application.App
 	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), titles: app.ItemTitles(hub.Products), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
@@ -77,13 +88,13 @@ func main() {
 			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
-			application.NewService(app.NewMessageService(hub.Messages)),
+			application.NewService(app.NewAccessedMessageService(hub.Messages, app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }})),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
-			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools}),
+			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
 			application.NewService(app.NewDocumentService(hub.Documents, func(event string, data any) {
@@ -91,6 +102,7 @@ func main() {
 			})),
 			application.NewService(app.NewProductService(hub.Products, hub.Orders)),
 			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
+			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants))),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(&resume{products: hub.Products}),
@@ -126,9 +138,16 @@ func windowOptions() application.WebviewWindowOptions {
 	}
 }
 
+// notices are what the core shows on the screen: a personal bot opening
+// a registered bot's mailbox, and a registration that ended.
+type notices struct {
+	opened func(app.Notice)
+	ended  func(app.EndedNotice)
+}
+
 // openHub opens the hub's database and wires the hub over it, with the
 // operating system's user as the owner.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client) (*sql.DB, app.Hub, error) {
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
 		return nil, app.Hub{}, err
@@ -148,6 +167,8 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client)
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
+		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
+		Isolation: app.IsolationOf(local),
 	})
 	if err != nil {
 		return nil, app.Hub{}, err

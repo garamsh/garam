@@ -110,6 +110,9 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     detail: "",
   }),
   onOpenBot: () => () => {},
+  onAccessNotice: () => () => {},
+  onRegistrationEnded: () => () => {},
+  accessTrouble: async () => [],
   onOpenChat: () => () => {},
   onOpenItem: () => () => {},
   copy: async () => {},
@@ -584,4 +587,55 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
       .closest("li")
       ?.getAttribute("aria-current"),
   ).toBeNull();
+});
+
+test("a registration that ended tells the owner the bot was removed and what it built is the organization's", async () => {
+  let ended: (r: { organization: string; name: string }) => void = () => {};
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        connected: async () => true,
+        onRegistrationEnded: (told) => {
+          ended = told;
+          return () => {};
+        },
+      }}
+    />,
+  );
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+
+  act(() => ended({ organization: "Acme", name: "Scout" }));
+
+  const notice = await screen.findByRole("status");
+  expect(notice.textContent).toContain("Acme ended the registration of Scout");
+  expect(notice.textContent).toContain("belongs to Acme");
+  fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText(/ended the registration/)).toBeNull();
+});
+
+test("a registered bot whose organization is not told who opened it shows on the screen", async () => {
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        connected: async () => true,
+        accessTrouble: async () => [
+          {
+            organization: "Acme",
+            name: "Scout",
+            failures: 3,
+            full: false,
+            error: "garam.sh does not answer",
+          },
+        ],
+      }}
+    />,
+  );
+
+  const alert = await screen.findByText(
+    /Acme has not been told who opened Scout/,
+  );
+  expect(alert.textContent).toContain("failed 3 times");
+  expect(alert.textContent).toContain("garam.sh does not answer");
 });

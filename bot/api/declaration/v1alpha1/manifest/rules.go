@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/kube-openapi/pkg/validation/spec"
@@ -33,6 +34,19 @@ var rules = map[string]func(self any) bool{
 		ref, _ := self.(string)
 
 		return !strings.HasSuffix(ref, "/.") && !strings.HasSuffix(ref, "/..")
+	},
+	"!has(self.config) || self.config.map(f, size(f.content)).sum() <= 262144": func(self any) bool {
+		object, _ := self.(map[string]any)
+		files, _ := object["config"].([]any)
+		total := 0
+		for _, file := range files {
+			entry, _ := file.(map[string]any)
+			content, _ := entry["content"].(string)
+			// CEL's size of a string counts its code points.
+			total += utf8.RuneCountInString(content)
+		}
+
+		return total <= 262144
 	},
 	"!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'": func(self any) bool {
 		object, _ := self.(map[string]any)

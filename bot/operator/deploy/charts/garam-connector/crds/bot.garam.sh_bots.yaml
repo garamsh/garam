@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.8.0
+    bot.garam.sh/spec-release.v1alpha1: 0.9.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: bots.bot.garam.sh
 spec:
@@ -281,8 +281,37 @@ spec:
                   rule: '!has(self.tools) || self.tools.all(t, !has(t.secretRef) ||
                     (has(self.secrets) && t.secretRef in self.secrets))'
               persona:
-                description: Persona is who the bot is.
+                description: |-
+                  Persona is who the bot is: its whole definition, which the place writes into its home at every
+                  task's start (ADR 0074).
                 properties:
+                  config:
+                    description: |-
+                      Config is files of the declared harness's own configuration, each by its path relative to the
+                      harness's configuration folder, in that harness's format (DEF-2). Added in release 0.9.0.
+                    items:
+                      description: ConfigFile is one file of a Persona's Config.
+                      properties:
+                        content:
+                          description: Content is the file's text.
+                          maxLength: 65536
+                          type: string
+                        path:
+                          description: Path is relative to the harness's configuration
+                            folder; no component of it starts with a dot.
+                          maxLength: 256
+                          minLength: 1
+                          pattern: ^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$
+                          type: string
+                      required:
+                      - content
+                      - path
+                      type: object
+                    maxItems: 64
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - path
+                    x-kubernetes-list-type: map
                   instructions:
                     description: Instructions are the bot's standing instructions,
                       as text.
@@ -294,9 +323,19 @@ spec:
                     maxLength: 256
                     minLength: 1
                     type: string
+                  soul:
+                    description: |-
+                      Soul is the bot's identity and way of working, as text, written as SOUL.md in its home. Added in
+                      release 0.9.0.
+                    maxLength: 65536
+                    type: string
                 required:
                 - role
                 type: object
+                x-kubernetes-validations:
+                - message: the config's files hold at most 256 KiB together
+                  rule: '!has(self.config) || self.config.map(f, size(f.content)).sum()
+                    <= 262144'
               placement:
                 default: Shared
                 description: |-

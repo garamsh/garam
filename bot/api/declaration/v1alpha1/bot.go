@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.8.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.9.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -54,7 +54,10 @@ type BotSpec struct {
 	Pool string `json:"pool,omitempty"`
 }
 
-// Persona is who the bot is.
+// Persona is who the bot is: its whole definition, which the place writes into its home at every
+// task's start (ADR 0074).
+//
+// +kubebuilder:validation:XValidation:rule="!has(self.config) || self.config.map(f, size(f.content)).sum() <= 262144",message="the config's files hold at most 256 KiB together"
 type Persona struct {
 	// Role is the bot's role in its organization, in a few words.
 	// +kubebuilder:validation:MinLength=1
@@ -65,6 +68,33 @@ type Persona struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=65536
 	Instructions string `json:"instructions,omitempty"`
+
+	// Soul is the bot's identity and way of working, as text, written as SOUL.md in its home. Added in
+	// release 0.9.0.
+	// +optional
+	// +kubebuilder:validation:MaxLength=65536
+	Soul string `json:"soul,omitempty"`
+
+	// Config is files of the declared harness's own configuration, each by its path relative to the
+	// harness's configuration folder, in that harness's format (DEF-2). Added in release 0.9.0.
+	// +optional
+	// +listType=map
+	// +listMapKey=path
+	// +kubebuilder:validation:MaxItems=64
+	Config []ConfigFile `json:"config,omitempty"`
+}
+
+// ConfigFile is one file of a Persona's Config.
+type ConfigFile struct {
+	// Path is relative to the harness's configuration folder; no component of it starts with a dot.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$`
+	Path string `json:"path"`
+
+	// Content is the file's text.
+	// +kubebuilder:validation:MaxLength=65536
+	Content string `json:"content"`
 }
 
 // Agent is the harness the bot works with.

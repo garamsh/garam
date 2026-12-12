@@ -25,7 +25,7 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.toolProxyPort" -}}8443{{- end -}}
 {{- define "garam-connector.toolProxyIssuePort" -}}8444{{- end -}}
 {{/* The label the Pod provider gives every workspace Pod (pkg/podworkspace). */}}
-{{- define "garam-connector.workspaceLabel" -}}garam-bot.garam.sh/workspace{{- end -}}
+{{- define "garam-connector.workspaceLabel" -}}bot.garam.sh/workspace{{- end -}}
 
 {{/* The release a claim names, <release-namespace>/<release-name> (CLAIM-1). */}}
 {{- define "garam-connector.release" -}}{{ .Release.Namespace }}/{{ .Release.Name }}{{- end -}}

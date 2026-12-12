@@ -19,7 +19,7 @@ const (
 	snapshotGroupVersion = snapshotGroup + "/v1"
 
 	// annotationDiskBytes holds the size of the data volume a snapshot was taken of (SNAP-2).
-	annotationDiskBytes = "garam-bot.garam.sh/disk-bytes"
+	annotationDiskBytes = "bot.garam.sh/disk-bytes"
 )
 
 var snapshotResource = schema.GroupVersionResource{Group: snapshotGroup, Version: "v1", Resource: "volumesnapshots"}

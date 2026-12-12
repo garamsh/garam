@@ -16,7 +16,7 @@ import (
 const (
 	// specAnnotation holds the spec as created, env values included, which the Machine answers in
 	// every state and mvmd never reads.
-	specAnnotation = "garam-bot.garam.sh/spec"
+	specAnnotation = "bot.garam.sh/spec"
 	// annotationLimit is mvmd's bound on a Machine's annotations, keys and values in bytes.
 	annotationLimit = 16 << 10
 	dataSuffix      = ".data"

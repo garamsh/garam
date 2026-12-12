@@ -29,7 +29,7 @@ import (
 // Values and descriptions several tests share.
 const (
 	// everyWorkspacePod is the selector of every workspace Pod, as a peer describes it.
-	everyWorkspacePod = "[{garam-bot.garam.sh/workspace Exists []}]"
+	everyWorkspacePod = "[{bot.garam.sh/workspace Exists []}]"
 	// anyAddressOn443 is an egress rule to any address on 443, as egress describes it.
 	anyAddressOn443 = "0.0.0.0/0[] TCP/443"
 	// anyIPv6AddressOn443 is an egress rule to any IPv6 address on 443, as egress describes it.

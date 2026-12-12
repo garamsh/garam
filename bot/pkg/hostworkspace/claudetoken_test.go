@@ -56,6 +56,9 @@ func TestClaudeToken_IsSeededFromTheAccountTheLabelNamesAndSwitchesWithTheBot(t 
 	labels := func(account string) map[string]string {
 		return map[string]string{labelBotName: "bot-a", LabelAccount: account}
 	}
+	for _, n := range []v1alpha1.Name{"w1", "w2", "other"} {
+		require.NoError(t, os.MkdirAll(p.cfg.dir(n), 0o700))
+	}
 	require.NoError(t, p.seedClaudeToken("w1", labels("")))
 	require.NoError(t, p.seedClaudeToken("w2", labels("second")))
 	require.NoError(t, p.seedClaudeToken("other", map[string]string{labelBotName: "bot-b"}))
@@ -78,6 +81,7 @@ func TestClaudeToken_IsSeededFromTheAccountTheLabelNamesAndSwitchesWithTheBot(t 
 	assert.Equal(t, "token-default", tokenOf(t, p, "w2"))
 
 	p.releaseWorkspace("w1")
+	assert.NoFileExists(t, filepath.Join(p.claudeTokenDir("w1"), "oauth-token"), "the token goes when the process ends")
 	n, err = p.SwitchAccount(t.Context(), "bot-a", "second")
 	require.NoError(t, err)
 	assert.Equal(t, 1, n, "a workspace that ended is not switched")
@@ -85,6 +89,7 @@ func TestClaudeToken_IsSeededFromTheAccountTheLabelNamesAndSwitchesWithTheBot(t 
 
 func TestClaudeToken_RefusesAnAccountThePlaceDoesNotKeepAndALinkedToken(t *testing.T) {
 	p := aClaudePlace(t)
+	require.NoError(t, os.MkdirAll(p.cfg.dir("w"), 0o700))
 	for _, id := range []string{"missing", "../login", "a.b"} {
 		assert.Error(t, p.seedClaudeToken("w", map[string]string{LabelAccount: id}), id)
 	}
@@ -93,6 +98,50 @@ func TestClaudeToken_RefusesAnAccountThePlaceDoesNotKeepAndALinkedToken(t *testi
 	require.NoError(t, os.Remove(filepath.Join(p.cfg.ClaudeAccounts, "second", "oauth-token")))
 	require.NoError(t, os.Symlink(filepath.Join(p.cfg.LoginDir, "oauth-token"), filepath.Join(p.cfg.ClaudeAccounts, "second", "oauth-token")))
 	assert.Error(t, p.seedClaudeToken("w", map[string]string{LabelAccount: "second"}), "a token that is a link is refused")
+}
+
+func TestClaudeToken_TheFolderIsTightenedAndLeavesNoStagedFile(t *testing.T) {
+	p := aClaudePlace(t)
+	require.NoError(t, os.MkdirAll(p.claudeTokenDir("w"), 0o755))
+	require.NoError(t, p.seedClaudeToken("w", map[string]string{labelBotName: "b"}))
+
+	info, err := os.Stat(p.claudeTokenDir("w"))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+	assert.NoFileExists(t, filepath.Join(p.claudeTokenDir("w"), "oauth-token.new"))
+	require.NoError(t, p.seedClaudeToken("w", map[string]string{LabelAccount: "second"}))
+	assert.NoFileExists(t, filepath.Join(p.claudeTokenDir("w"), "oauth-token.new"))
+}
+
+func TestClaudeToken_ATokenFolderThatIsALinkIsRefused(t *testing.T) {
+	p := aClaudePlace(t)
+	require.NoError(t, os.MkdirAll(p.cfg.dir("w"), 0o700))
+	elsewhere := t.TempDir()
+	require.NoError(t, os.Symlink(elsewhere, p.claudeTokenDir("w")))
+
+	assert.Error(t, p.seedClaudeToken("w", map[string]string{}))
+	assert.NoFileExists(t, filepath.Join(elsewhere, "oauth-token"))
+}
+
+func TestClaudeToken_ADeletedWorkspaceIsNotMadeAgainBySwitchOrSeed(t *testing.T) {
+	p := aClaudePlace(t)
+	p.live = map[v1alpha1.Name]*process{}
+	require.NoError(t, os.MkdirAll(p.cfg.dir("w"), 0o700))
+	require.NoError(t, p.seedClaudeToken("w", map[string]string{labelBotName: "b"}))
+	require.NoError(t, p.Delete(t.Context(), "w"))
+
+	n, err := p.SwitchAccount(t.Context(), "b", "second")
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	assert.NoDirExists(t, p.cfg.dir("w"))
+
+	// A switch that read the entry before Delete took it finds no folder and skips it.
+	p.tokens["g"] = claudeCopy{bot: "b", dir: p.claudeTokenDir("g")}
+	n, err = p.SwitchAccount(t.Context(), "b", "second")
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	assert.NoDirExists(t, p.cfg.dir("g"))
+	assert.Error(t, p.seedClaudeToken("g", map[string]string{}), "a start whose folder is gone makes none")
 }
 
 func TestNew_RefusesClaudeAccountsInsideTheLoginFolderOrWithoutOne(t *testing.T) {

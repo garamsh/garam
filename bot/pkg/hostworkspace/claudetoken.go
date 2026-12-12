@@ -3,6 +3,7 @@ package hostworkspace
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,9 @@ const TokenPath = "/claude-token"
 // claudeTokenFile is the token's file, in the place's login folder, in each account's folder and in a
 // workspace's token folder.
 const claudeTokenFile = "oauth-token"
+
+// errWorkspaceGone is a token folder whose workspace folder no longer exists: Delete removed it.
+var errWorkspaceGone = errors.New("the workspace is gone")
 
 // claudeCopy is the token folder of a running claude-code workspace.
 type claudeCopy struct {
@@ -70,7 +74,10 @@ func (p *Provider) placeClaudeToken(dir, id string) error {
 	if err != nil {
 		return fmt.Errorf("the Claude token of the account: %w", err)
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := ensureTokenFolder(dir); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return errWorkspaceGone
+		}
 		return err
 	}
 	staged := filepath.Join(dir, claudeTokenFile+".new")
@@ -83,6 +90,24 @@ func (p *Provider) placeClaudeToken(dir, id string) error {
 	}
 
 	return nil
+}
+
+// ensureTokenFolder makes dir a folder of mode 0700 that is no link. It makes one level only, so a
+// workspace folder that Delete removed is not made again by a switch that raced it, and it tightens
+// a folder already there rather than assume its mode.
+func ensureTokenFolder(dir string) error {
+	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("the workspace's token folder is not a folder")
+	}
+
+	return os.Chmod(dir, 0o700)
 }
 
 // seedClaudeToken gives the workspace its token folder from the account its labels name and keeps
@@ -110,10 +135,26 @@ func (p *Provider) switchClaudeTokens(bot, id string) (int, error) {
 			continue
 		}
 		if err := p.placeClaudeToken(c.dir, id); err != nil {
+			if errors.Is(err, errWorkspaceGone) {
+				// The workspace was deleted under the switch; there is no folder to change.
+				continue
+			}
 			return switched, err
 		}
 		switched++
 	}
 
 	return switched, nil
+}
+
+// dropClaudeToken forgets the workspace's token folder and removes the token from it, once its
+// process has ended or the workspace is deleted. storeMu is held.
+func (p *Provider) dropClaudeToken(name v1alpha1.Name) {
+	c, ok := p.tokens[name]
+	if !ok {
+		return
+	}
+	delete(p.tokens, name)
+	_ = os.Remove(filepath.Join(c.dir, claudeTokenFile))
+	_ = os.Remove(filepath.Join(c.dir, claudeTokenFile+".new"))
 }

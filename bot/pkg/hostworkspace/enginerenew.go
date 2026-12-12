@@ -130,12 +130,13 @@ func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, erro
 	return switched, nil
 }
 
-// releaseWorkspace forgets the workspace's copy once its process has ended.
+// releaseWorkspace forgets the workspace's copy once its process has ended, and removes its Claude
+// token from the host.
 func (p *Provider) releaseWorkspace(name v1alpha1.Name) {
 	storeMu.Lock()
 	defer storeMu.Unlock()
 	delete(p.copies, name)
-	delete(p.tokens, name)
+	p.dropClaudeToken(name)
 }
 
 // renewLoop renews the logins of the engines the provider copies, every renewEvery, until ctx

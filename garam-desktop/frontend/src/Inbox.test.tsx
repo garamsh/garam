@@ -506,3 +506,25 @@ test("shows a bot's whole mailbox again after Needs you was chosen", async () =>
     screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed"),
   ).toBe("true");
 });
+
+test("shows the organization of a mail as a chip, once it is one this PC joined", async () => {
+  render(
+    <Inbox
+      core={chatOf({
+        inbox: async () => [
+          mail({ id: "m1" }),
+          mail({ id: "m2", body: "Other" }),
+        ],
+        mailOrganizations: async () => [
+          { item: "m1", organization: "o1" },
+          { item: "m2", organization: "gone" },
+        ],
+      })}
+      organizations={new Map([["o1", "Acme"]])}
+    />,
+  );
+  const list = await screen.findByRole("list", { name: "Mail list" });
+  await waitFor(() => expect(within(list).getByText("Acme")).toBeTruthy());
+  expect(within(list).getAllByText("Acme")).toHaveLength(1);
+  expect(within(list).queryByText("gone")).toBeNull();
+});

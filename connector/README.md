@@ -97,3 +97,50 @@ record. To forget this computer's identity as well:
   `docs/architecture/clusters.md` says.
 - `sudo userdel garam-connector`
 - `sudo systemctl restart garam-bot-daemon`
+
+## Default cluster connector
+
+`connector/cmd/default` is the one connector garam runs for every
+organization's default-cluster instance (ADR-0246 decision 3). It is
+built with `go build ./cmd/default` from `connector/` and has no
+package. It holds an identity for each instance, reads each one's
+declarations and reports on them. Its applier is `NotApplied` until
+#2723 fills it: no declaration is applied, and each is reported
+`namespaceNotWatched` with a message that opens `NotApplied:` and
+names why.
+
+Settings, read from the environment:
+
+- `GARAM_CONNECTOR_SERVER_URL`, `GARAM_CONNECTOR_SERVER_CA_FILE` and
+  `GARAM_CONNECTOR_STATE_DIR` (or systemd's `STATE_DIRECTORY`) as for
+  the host connector.
+- `GARAM_CONNECTOR_OPERATOR`: the GRN of the operator the deployment
+  registered as the default cluster's (`garam default-cluster
+  operator`).
+- `GARAM_CONNECTOR_OPERATOR_KEY_FILE`: that operator's private key, a
+  PKCS#8 PEM file only the connector's account reads (0600). It is the
+  operator's own key and the connector never rotates it.
+- `GARAM_CONNECTOR_OPERATOR_TOKEN_URL`: where the operator exchanges
+  its client assertion; `<server URL>/oauth/token` where absent.
+
+Behaviour:
+
+- It lists the instances in pages after a kept cursor, every ten
+  minutes, and registers a key for each it holds none for with a
+  registration token the operator route answers. A listing that reads
+  from the first page to the last also stops serving an instance the
+  list no longer names.
+- It long-polls each instance's declarations after that instance's own
+  kept cursor, and sends each instance's report under its own
+  identity, within seconds of a change and at least every four minutes.
+  A cursor garam expired makes it read the full set and take back what
+  the set lacks.
+- Each key is rotated every 30 days as the host connector's is. An
+  instance whose key garam withdrew is dropped and the others keep
+  running, and it is not registered again while the list names it; a
+  listing that no longer names it forgets the withdrawal; one refused registration leaves the others served.
+- The state file `default-cluster.json` in the state directory holds
+  each instance's key, record, cursor and outcomes, and the listing
+  cursor, and the withdrawn instances. It writes the file only when a
+  cursor, an outcome or a key changed. It is 0600 in a 0700 directory, and the connector refuses
+  to start over a file another account may read.

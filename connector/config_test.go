@@ -187,3 +187,55 @@ func selfSigned(t *testing.T) *x509.Certificate {
 	require.NoError(t, err)
 	return cert
 }
+
+func defaultEnv(overrides map[string]string) func(string) string {
+	env := map[string]string{
+		connector.EnvServerURL:       "https://machine.garam.example:8443",
+		connector.EnvStateDir:        "/var/lib/garam-default-connector",
+		connector.EnvOperator:        "grn:garam/iam/operator/default",
+		connector.EnvOperatorKeyFile: "/etc/garam/operator.pem",
+	}
+	for k, v := range overrides {
+		env[k] = v
+	}
+	return func(k string) string { return env[k] }
+}
+
+func TestLoadDefault_TakesTheOperatorsTokenEndpointFromTheServer(t *testing.T) {
+	cfg, err := connector.LoadDefault(defaultEnv(nil))
+
+	require.NoError(t, err)
+	assert.Equal(t, connector.DefaultConfig{
+		ServerURL:        "https://machine.garam.example:8443",
+		StateDir:         "/var/lib/garam-default-connector",
+		Operator:         "grn:garam/iam/operator/default",
+		OperatorKeyFile:  "/etc/garam/operator.pem",
+		OperatorTokenURL: "https://machine.garam.example:8443/oauth/token",
+	}, cfg)
+}
+
+func TestLoadDefault_TheTokenEndpointOverrideWins(t *testing.T) {
+	cfg, err := connector.LoadDefault(defaultEnv(map[string]string{
+		connector.EnvOperatorTokenURL: "https://issuer.example/oauth/token"}))
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://issuer.example/oauth/token", cfg.OperatorTokenURL)
+}
+
+func TestLoadDefault_Refuses(t *testing.T) {
+	cases := map[string]map[string]string{
+		"no operator":               {connector.EnvOperator: ""},
+		"no key file":               {connector.EnvOperatorKeyFile: ""},
+		"a relative key file":       {connector.EnvOperatorKeyFile: "operator.pem"},
+		"a plain http token url":    {connector.EnvOperatorTokenURL: "http://issuer.example/t"},
+		"a relative state dir":      {connector.EnvStateDir: "state"},
+		"a server url with a slash": {connector.EnvServerURL: "https://machine.garam.example/"},
+	}
+	for name, overrides := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := connector.LoadDefault(defaultEnv(overrides))
+
+			assert.True(t, errorx.IsKind(err, errorx.KindInvalidArgument), "%v", err)
+		})
+	}
+}

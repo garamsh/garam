@@ -1,0 +1,168 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it, vi } from "vitest";
+
+import ProductsPage from "@/app/console/orgs/[org]/products/page";
+import ProductPage from "@/app/console/orgs/[org]/products/[product]/page";
+import {
+  API_URL,
+  acme,
+  alice,
+  answerPermissionChecks,
+} from "@/testing/mocks/handlers";
+import { renderServerComponent } from "@/testing/render";
+import { server } from "@/testing/setup";
+
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  },
+  useRouter: () => ({ refresh: () => {} }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const PRODUCT = "11111111-1111-1111-1111-111111111111";
+const DESIGN = "22222222-2222-2222-2222-222222222222";
+const SHIP = "33333333-3333-3333-3333-333333333333";
+const promotion = { title: "", summary: "", introduction: "", hasImage: false };
+const product = {
+  id: PRODUCT,
+  org: acme.grn,
+  name: "Mug",
+  manager: alice.grn,
+  promotion,
+  published: false,
+  processes: 2,
+  openItems: 1,
+  createdAt: "2026-12-13T00:00:00Z",
+};
+
+function params(extra: Record<string, string> = {}) {
+  return {
+    params: Promise.resolve({ org: "acme", product: PRODUCT }),
+    searchParams: Promise.resolve(extra),
+  };
+}
+
+function board() {
+  server.use(
+    http.get(`${API_URL}/orgs/acme/products/${PRODUCT}/board`, () =>
+      HttpResponse.json({
+        product,
+        processes: [
+          {
+            id: DESIGN,
+            product: PRODUCT,
+            name: "Design",
+            owner: alice.grn,
+            next: [SHIP],
+          },
+          {
+            id: SHIP,
+            product: PRODUCT,
+            name: "Ship",
+            owner: alice.grn,
+            next: [],
+          },
+        ],
+        items: [
+          {
+            id: "44444444-4444-4444-4444-444444444444",
+            product: PRODUCT,
+            process: DESIGN,
+            title: "Sketch the handle",
+            content: "",
+            state: "open",
+            subItems: [],
+            changedAt: "2026-12-13T00:00:00Z",
+          },
+        ],
+      }),
+    ),
+  );
+}
+
+describe("products section", () => {
+  it("lists the products with their open items and Store state", async () => {
+    server.use(
+      http.get(`${API_URL}/orgs/acme/products`, () =>
+        HttpResponse.json({ products: [product] }),
+      ),
+      answerPermissionChecks(() => "allow"),
+    );
+    await renderServerComponent(
+      ProductsPage({ params: Promise.resolve({ org: "acme" }) }),
+    );
+
+    const link = screen.getByRole("link", { name: /Mug/ });
+    expect(link).toHaveAttribute(
+      "href",
+      `/console/orgs/acme/products/${PRODUCT}`,
+    );
+    expect(link).toHaveTextContent("1 open");
+    expect(link).toHaveTextContent("Not in Store");
+    expect(screen.getByRole("button", { name: "New product" })).toBeVisible();
+  });
+
+  it("says a refused read rather than an empty list", async () => {
+    server.use(
+      http.get(`${API_URL}/orgs/acme/products`, () =>
+        HttpResponse.json(
+          { kind: "permission_denied", message: "no" },
+          { status: 403 },
+        ),
+      ),
+    );
+    await renderServerComponent(
+      ProductsPage({ params: Promise.resolve({ org: "acme" }) }),
+    );
+
+    expect(screen.queryByText("No product yet.")).not.toBeInTheDocument();
+  });
+
+  it("lays the board out as a column per process", async () => {
+    board();
+    await renderServerComponent(ProductPage(params()));
+
+    const design = screen.getByRole("region", { name: "Design" });
+    expect(within(design).getByText("Sketch the handle")).toBeVisible();
+    expect(within(design).getByText("Working")).toBeVisible();
+    expect(
+      within(design).getByRole("button", { name: "Hand on to Ship" }),
+    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Ship" })).toBeVisible();
+  });
+
+  it("hands an item on with the process it goes to", async () => {
+    board();
+    const posted: unknown[] = [];
+    server.use(
+      http.post(
+        `${API_URL}/orgs/acme/product-items/44444444-4444-4444-4444-444444444444/hand-on`,
+        async ({ request }) => {
+          posted.push(await request.json());
+          return HttpResponse.json({});
+        },
+      ),
+    );
+    await renderServerComponent(ProductPage(params()));
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Hand on to Ship" }));
+
+    await vi.waitFor(() => expect(posted).toEqual([{ next: [SHIP] }]));
+  });
+
+  it("shows the About tab's promotion form", async () => {
+    board();
+    await renderServerComponent(ProductPage(params({ tab: "about" })));
+
+    expect(screen.getByLabelText("Title in the Store")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Show in Store" })).toBeVisible();
+  });
+});

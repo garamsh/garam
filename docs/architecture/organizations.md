@@ -203,3 +203,23 @@ projects are addressed under their organization's HTTP paths, and their
 GRNs carry the owning org in the organization segment, so a group or
 project role is scoped to that resource alone ([authz.md](./authz.md)
 §Role-derived statements).
+
+## Products
+
+An organization keeps the products it makes in `platform/internal/product`
+([ADR-0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)),
+with the words the desktop uses for its own: a product has a manager,
+processes (each with an owner and the processes that may follow it), items
+that are open, waiting or done, and a promotion the Store shows.
+
+- A product is published only with a promotion and at least one process.
+- A cover is a PNG, JPEG, WebP or GIF of at most 512 KiB, kept as bytes and
+  served from its own path; SVG is refused.
+- `iam:product.read` and `iam:product.work` go to every member and
+  `iam:product.manage` to owners and administrators; no machine identity
+  holds one. An item is worked by its process's owner (or a member of the
+  group that owns it) and the product's manager; an administrator holding
+  `iam:product.manage` may act for either.
+- `platform/api/openapi.yaml` (tag `product`) is authoritative for the
+  routes, and `platform/migrations/000114_org_products.up.sql` for the
+  tables.

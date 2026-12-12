@@ -158,3 +158,11 @@ export {
   lookupBotCreationRequests,
   type BotCreationRequest,
 } from "./api/bot-requests";
+export {
+  lookupProductBoard,
+  lookupProducts,
+  type Product,
+  type ProductBoard,
+  type ProductItem,
+  type ProductProcess,
+} from "./api/products";

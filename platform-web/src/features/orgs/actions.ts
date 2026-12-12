@@ -154,3 +154,11 @@ export {
   requestBotCreation,
   withdrawBotCreationRequest,
 } from "./api/bot-request-writes";
+export {
+  addProductItem,
+  addProductProcess,
+  createProduct,
+  moveProductItem,
+  promoteProduct,
+  publishProduct,
+} from "./api/product-writes";

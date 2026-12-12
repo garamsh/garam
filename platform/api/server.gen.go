@@ -1330,6 +1330,27 @@ func (e PolicyStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProductItemState.
+const (
+	Done    ProductItemState = "done"
+	Open    ProductItemState = "open"
+	Waiting ProductItemState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ProductItemState enum.
+func (e ProductItemState) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Open:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RegisteredBotStartedBy.
 const (
 	RegisteredBotStartedByOrganization RegisteredBotStartedBy = "organization"
@@ -3350,6 +3371,121 @@ type PreferencesPatch struct {
 	Notifications *NotificationsPatch `json:"notifications,omitempty"`
 }
 
+// Product defines model for Product.
+type Product struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Manager   string    `json:"manager"`
+	Name      string    `json:"name"`
+	OpenItems int       `json:"openItems"`
+
+	// Org The organization's slug.
+	Org       string               `json:"org"`
+	Processes int                  `json:"processes"`
+	Promotion ProductPromotionView `json:"promotion"`
+	Published bool                 `json:"published"`
+}
+
+// ProductBoard defines model for ProductBoard.
+type ProductBoard struct {
+	Items     []ProductItem    `json:"items"`
+	Processes []ProductProcess `json:"processes"`
+	Product   Product          `json:"product"`
+}
+
+// ProductDraft defines model for ProductDraft.
+type ProductDraft struct {
+	// Manager The GRN of a member, a group or a bot of the organization.
+	Manager string `json:"manager"`
+	Name    string `json:"name"`
+}
+
+// ProductHandOn defines model for ProductHandOn.
+type ProductHandOn struct {
+	Next []string `json:"next"`
+}
+
+// ProductItem defines model for ProductItem.
+type ProductItem struct {
+	ChangedAt time.Time `json:"changedAt"`
+	Content   string    `json:"content"`
+	Id        string    `json:"id"`
+
+	// Parent The item this one was split from, absent for none.
+	Parent   *string          `json:"parent,omitempty"`
+	Process  string           `json:"process"`
+	Product  string           `json:"product"`
+	State    ProductItemState `json:"state"`
+	SubItems []string         `json:"subItems"`
+	Title    string           `json:"title"`
+}
+
+// ProductItemState defines model for ProductItem.State.
+type ProductItemState string
+
+// ProductItemDraft defines model for ProductItemDraft.
+type ProductItemDraft struct {
+	Content *string `json:"content,omitempty"`
+	Process string  `json:"process"`
+	Title   string  `json:"title"`
+}
+
+// ProductItemText defines model for ProductItemText.
+type ProductItemText struct {
+	Content *string `json:"content,omitempty"`
+	Title   string  `json:"title"`
+}
+
+// ProductList defines model for ProductList.
+type ProductList struct {
+	Products []Product `json:"products"`
+}
+
+// ProductProcess defines model for ProductProcess.
+type ProductProcess struct {
+	Id      string   `json:"id"`
+	Name    string   `json:"name"`
+	Next    []string `json:"next"`
+	Owner   string   `json:"owner"`
+	Product string   `json:"product"`
+}
+
+// ProductProcessDraft defines model for ProductProcessDraft.
+type ProductProcessDraft struct {
+	Name string `json:"name"`
+
+	// Next The processes after this one, of the same product.
+	Next *[]string `json:"next,omitempty"`
+
+	// Owner The GRN of a member, a group or a bot of the organization.
+	Owner string `json:"owner"`
+}
+
+// ProductPromotion What the Store shows of a product.
+type ProductPromotion struct {
+	// Image A data: URL of a PNG, JPEG, WebP or GIF, empty for none.
+	Image *string `json:"image,omitempty"`
+
+	// Introduction Plain text of at most 128 KiB.
+	Introduction string `json:"introduction"`
+	Summary      string `json:"summary"`
+	Title        string `json:"title"`
+}
+
+// ProductPromotionView defines model for ProductPromotionView.
+type ProductPromotionView struct {
+	// HasImage The cover is read at the product's image path.
+	HasImage     bool   `json:"hasImage"`
+	Introduction string `json:"introduction"`
+	Summary      string `json:"summary"`
+	Title        string `json:"title"`
+}
+
+// ProductPublication defines model for ProductPublication.
+type ProductPublication struct {
+	Published bool `json:"published"`
+}
+
 // Project defines model for Project.
 type Project struct {
 	// Grn Example: grn:acme/iam/project/frontend
@@ -3728,6 +3864,15 @@ type PermissionAction = string
 // PermissionResourceId defines model for permissionResourceId.
 type PermissionResourceId = string
 
+// ProductID defines model for product.
+type ProductID = string
+
+// ProductItemID defines model for productItem.
+type ProductItemID = string
+
+// ProductProcessID defines model for productProcess.
+type ProductProcessID = string
+
 // ProjectSlug defines model for project.
 type ProjectSlug = string
 
@@ -4095,6 +4240,33 @@ type SetOperatorManagerJSONRequestBody = OperatorManagerWrite
 
 // CheckPermissionsJSONRequestBody defines body for CheckPermissions for application/json ContentType.
 type CheckPermissionsJSONRequestBody = PermissionCheckRequest
+
+// AddProductItemJSONRequestBody defines body for AddProductItem for application/json ContentType.
+type AddProductItemJSONRequestBody = ProductItemDraft
+
+// ChangeProductItemJSONRequestBody defines body for ChangeProductItem for application/json ContentType.
+type ChangeProductItemJSONRequestBody = ProductItemText
+
+// HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
+type HandOnProductItemJSONRequestBody = ProductHandOn
+
+// ChangeProductProcessJSONRequestBody defines body for ChangeProductProcess for application/json ContentType.
+type ChangeProductProcessJSONRequestBody = ProductProcessDraft
+
+// CreateProductJSONRequestBody defines body for CreateProduct for application/json ContentType.
+type CreateProductJSONRequestBody = ProductDraft
+
+// ChangeProductJSONRequestBody defines body for ChangeProduct for application/json ContentType.
+type ChangeProductJSONRequestBody = ProductDraft
+
+// AddProductProcessJSONRequestBody defines body for AddProductProcess for application/json ContentType.
+type AddProductProcessJSONRequestBody = ProductProcessDraft
+
+// PromoteProductJSONRequestBody defines body for PromoteProduct for application/json ContentType.
+type PromoteProductJSONRequestBody = ProductPromotion
+
+// PublishProductJSONRequestBody defines body for PublishProduct for application/json ContentType.
+type PublishProductJSONRequestBody = ProductPublication
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = ProjectCreate
@@ -4575,6 +4747,54 @@ type ServerInterface interface {
 	// ListPermissionHolders List the members and agents the policy service allows one action. Requires `iam:org.member-list`.
 	// (GET /orgs/{org}/permission-holders)
 	ListPermissionHolders(w http.ResponseWriter, r *http.Request, org Org, params ListPermissionHoldersParams)
+	// AddProductItem Add an item to a process. Requires `iam:product.work`.
+	// (POST /orgs/{org}/product-items)
+	AddProductItem(w http.ResponseWriter, r *http.Request, org Org)
+	// ChangeProductItem Rewrite an item's title and content. Requires `iam:product.work`.
+	// (PATCH /orgs/{org}/product-items/{item})
+	ChangeProductItem(w http.ResponseWriter, r *http.Request, org Org, productItemID ProductItemID)
+	// FinishProductItem Finish an item at a final process. Requires `iam:product.work`.
+	// (POST /orgs/{org}/product-items/{item}/finish)
+	FinishProductItem(w http.ResponseWriter, r *http.Request, org Org, productItemID ProductItemID)
+	// HandOnProductItem Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+	// (POST /orgs/{org}/product-items/{item}/hand-on)
+	HandOnProductItem(w http.ResponseWriter, r *http.Request, org Org, productItemID ProductItemID)
+	// RemoveProductProcess Remove a process. Requires `iam:product.manage`.
+	// (DELETE /orgs/{org}/product-processes/{process})
+	RemoveProductProcess(w http.ResponseWriter, r *http.Request, org Org, productProcessID ProductProcessID)
+	// ChangeProductProcess Change a process. Requires `iam:product.manage`.
+	// (PUT /orgs/{org}/product-processes/{process})
+	ChangeProductProcess(w http.ResponseWriter, r *http.Request, org Org, productProcessID ProductProcessID)
+	// ListProducts List the organization's products. Requires `iam:product.read`.
+	// (GET /orgs/{org}/products)
+	ListProducts(w http.ResponseWriter, r *http.Request, org Org)
+	// CreateProduct Make a product. Requires `iam:product.manage`.
+	// (POST /orgs/{org}/products)
+	CreateProduct(w http.ResponseWriter, r *http.Request, org Org)
+	// RemoveProduct Remove a product with its processes and items. Requires `iam:product.manage`.
+	// (DELETE /orgs/{org}/products/{product})
+	RemoveProduct(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// GetProduct Read a product. Requires `iam:product.read`.
+	// (GET /orgs/{org}/products/{product})
+	GetProduct(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// ChangeProduct Rename a product or name its manager again. Requires `iam:product.manage`.
+	// (PATCH /orgs/{org}/products/{product})
+	ChangeProduct(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// GetProductBoard Read a product's process board. Requires `iam:product.read`.
+	// (GET /orgs/{org}/products/{product}/board)
+	GetProductBoard(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// GetProductImage Read a product's cover image. Requires `iam:product.read`.
+	// (GET /orgs/{org}/products/{product}/image)
+	GetProductImage(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// AddProductProcess Add a process to a product. Requires `iam:product.manage`.
+	// (POST /orgs/{org}/products/{product}/processes)
+	AddProductProcess(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// PromoteProduct Write what the Store shows of a product. Requires `iam:product.manage`.
+	// (PUT /orgs/{org}/products/{product}/promotion)
+	PromoteProduct(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
+	// PublishProduct Show a product in the Store, or hide it. Requires `iam:product.manage`.
+	// (PUT /orgs/{org}/products/{product}/publication)
+	PublishProduct(w http.ResponseWriter, r *http.Request, org Org, productID ProductID)
 	// ListProjects List an organization's projects. Requires the `member` role.
 	// (GET /orgs/{org}/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, org Org, params ListProjectsParams)
@@ -9658,6 +9878,539 @@ func (siw *ServerInterfaceWrapper) ListPermissionHolders(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// AddProductItem operation middleware
+func (siw *ServerInterfaceWrapper) AddProductItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddProductItem(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeProductItem operation middleware
+func (siw *ServerInterfaceWrapper) ChangeProductItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "item" -------------
+	var productItemID ProductItemID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item", r.PathValue("item"), &productItemID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeProductItem(w, r, org, productItemID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishProductItem operation middleware
+func (siw *ServerInterfaceWrapper) FinishProductItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "item" -------------
+	var productItemID ProductItemID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item", r.PathValue("item"), &productItemID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishProductItem(w, r, org, productItemID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HandOnProductItem operation middleware
+func (siw *ServerInterfaceWrapper) HandOnProductItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "item" -------------
+	var productItemID ProductItemID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item", r.PathValue("item"), &productItemID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HandOnProductItem(w, r, org, productItemID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveProductProcess operation middleware
+func (siw *ServerInterfaceWrapper) RemoveProductProcess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "process" -------------
+	var productProcessID ProductProcessID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "process", r.PathValue("process"), &productProcessID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "process", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveProductProcess(w, r, org, productProcessID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeProductProcess operation middleware
+func (siw *ServerInterfaceWrapper) ChangeProductProcess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "process" -------------
+	var productProcessID ProductProcessID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "process", r.PathValue("process"), &productProcessID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "process", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeProductProcess(w, r, org, productProcessID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProducts operation middleware
+func (siw *ServerInterfaceWrapper) ListProducts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProducts(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProduct operation middleware
+func (siw *ServerInterfaceWrapper) CreateProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProduct(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveProduct operation middleware
+func (siw *ServerInterfaceWrapper) RemoveProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveProduct(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProduct operation middleware
+func (siw *ServerInterfaceWrapper) GetProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProduct(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeProduct operation middleware
+func (siw *ServerInterfaceWrapper) ChangeProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeProduct(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProductBoard operation middleware
+func (siw *ServerInterfaceWrapper) GetProductBoard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductBoard(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProductImage operation middleware
+func (siw *ServerInterfaceWrapper) GetProductImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductImage(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddProductProcess operation middleware
+func (siw *ServerInterfaceWrapper) AddProductProcess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddProductProcess(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PromoteProduct operation middleware
+func (siw *ServerInterfaceWrapper) PromoteProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PromoteProduct(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishProduct operation middleware
+func (siw *ServerInterfaceWrapper) PublishProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product", r.PathValue("product"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishProduct(w, r, org, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjects operation middleware
 func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
 
@@ -11012,6 +11765,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/invitations/{invitation}", wrapper.RevokeInvitation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/invitations/{token}", wrapper.GetInvitation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invitations/{token}/accept", wrapper.AcceptInvitation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products", wrapper.ListProducts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/products", wrapper.CreateProduct)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/products/{product}", wrapper.RemoveProduct)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}", wrapper.GetProduct)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/products/{product}", wrapper.ChangeProduct)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/products/{product}/promotion", wrapper.PromoteProduct)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/products/{product}/publication", wrapper.PublishProduct)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/image", wrapper.GetProductImage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/board", wrapper.GetProductBoard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/products/{product}/processes", wrapper.AddProductProcess)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/product-processes/{process}", wrapper.RemoveProductProcess)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/product-processes/{process}", wrapper.ChangeProductProcess)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-items", wrapper.AddProductItem)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/product-items/{item}", wrapper.ChangeProductItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-items/{item}/hand-on", wrapper.HandOnProductItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-items/{item}/finish", wrapper.FinishProductItem)
 
 	return m
 }

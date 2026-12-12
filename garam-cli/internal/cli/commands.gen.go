@@ -1472,4 +1472,194 @@ var apiOperations = []apiOperation{
 			return sdk.NewAcceptInvitationRequest(server, path[0])
 		},
 	},
+	{
+		ID: "listProducts", Method: "GET", Path: "/orgs/{org}/products",
+		Words: []string{"products"}, Verb: "list", Short: "List the organization's products. Requires `iam:product.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "org", "name", "manager", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
+		Rows:    "products",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListProductsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "createProduct", Method: "POST", Path: "/orgs/{org}/products",
+		Words: []string{"products"}, Verb: "create", Short: "Make a product. Requires `iam:product.manage`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "manager", In: "body", Kind: "string", Required: true, Help: "The GRN of a member, a group or a bot of the organization."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "org", "name", "manager", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateProductRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getProduct", Method: "GET", Path: "/orgs/{org}/products/{product}",
+		Words: []string{"products"}, Verb: "get", Short: "Read a product. Requires `iam:product.read`.",
+		Args: []string{"product"}, FromOrg: true,
+		Columns: []string{"id", "org", "name", "manager", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetProductRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "changeProduct", Method: "PATCH", Path: "/orgs/{org}/products/{product}",
+		Words: []string{"products"}, Verb: "change", Short: "Rename a product or name its manager again. Requires `iam:product.manage`.",
+		Args: []string{"product"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "manager", In: "body", Kind: "string", Required: true, Help: "The GRN of a member, a group or a bot of the organization."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "org", "name", "manager", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeProductRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "removeProduct", Method: "DELETE", Path: "/orgs/{org}/products/{product}",
+		Words: []string{"products"}, Verb: "remove", Short: "Remove a product with its processes and items. Requires `iam:product.manage`.",
+		Args: []string{"product"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRemoveProductRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "promoteProduct", Method: "PUT", Path: "/orgs/{org}/products/{product}/promotion",
+		Words: []string{"products", "promotion"}, Verb: "promote", Short: "Write what the Store shows of a product. Requires `iam:product.manage`.",
+		Args: []string{"product"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "summary", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "introduction", In: "body", Kind: "string", Required: true, Help: "Plain text of at most 128 KiB."},
+			{Name: "image", In: "body", Kind: "string", Required: false, Help: "A data: URL of a PNG, JPEG, WebP or GIF, empty for none."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "org", "name", "manager", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPromoteProductRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "publishProduct", Method: "PUT", Path: "/orgs/{org}/products/{product}/publication",
+		Words: []string{"products", "publication"}, Verb: "publish", Short: "Show a product in the Store, or hide it. Requires `iam:product.manage`.",
+		Args: []string{"product"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "published", In: "body", Kind: "boolean", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "org", "name", "manager", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPublishProductRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "getProductImage", Method: "GET", Path: "/orgs/{org}/products/{product}/image",
+		Words: []string{"products", "image"}, Verb: "get", Short: "Read a product's cover image. Requires `iam:product.read`.",
+		Args: []string{"product"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetProductImageRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "getProductBoard", Method: "GET", Path: "/orgs/{org}/products/{product}/board",
+		Words: []string{"products", "board"}, Verb: "get", Short: "Read a product's process board. Requires `iam:product.read`.",
+		Args: []string{"product"}, FromOrg: true,
+		Columns: []string{"product.id", "product.org", "product.name", "product.manager", "product.published", "product.processes", "product.openItems", "product.createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetProductBoardRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "addProductProcess", Method: "POST", Path: "/orgs/{org}/products/{product}/processes",
+		Words: []string{"products", "processes"}, Verb: "add", Short: "Add a process to a product. Requires `iam:product.manage`.",
+		Args: []string{"product"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "owner", In: "body", Kind: "string", Required: true, Help: "The GRN of a member, a group or a bot of the organization."},
+			{Name: "next", In: "body", Kind: "strings", Required: false, Help: "The processes after this one, of the same product."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "product", "name", "owner"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAddProductProcessRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "changeProductProcess", Method: "PUT", Path: "/orgs/{org}/product-processes/{process}",
+		Words: []string{"product-processes"}, Verb: "change", Short: "Change a process. Requires `iam:product.manage`.",
+		Args: []string{"process"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "owner", In: "body", Kind: "string", Required: true, Help: "The GRN of a member, a group or a bot of the organization."},
+			{Name: "next", In: "body", Kind: "strings", Required: false, Help: "The processes after this one, of the same product."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "product", "name", "owner"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeProductProcessRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "removeProductProcess", Method: "DELETE", Path: "/orgs/{org}/product-processes/{process}",
+		Words: []string{"product-processes"}, Verb: "remove", Short: "Remove a process. Requires `iam:product.manage`.",
+		Args: []string{"process"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRemoveProductProcessRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "addProductItem", Method: "POST", Path: "/orgs/{org}/product-items",
+		Words: []string{"product-items"}, Verb: "add", Short: "Add an item to a process. Requires `iam:product.work`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "process", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "content", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "product", "process", "parent", "title", "content", "state", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAddProductItemRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "changeProductItem", Method: "PATCH", Path: "/orgs/{org}/product-items/{item}",
+		Words: []string{"product-items"}, Verb: "change", Short: "Rewrite an item's title and content. Requires `iam:product.work`.",
+		Args: []string{"item"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "content", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "product", "process", "parent", "title", "content", "state", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeProductItemRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "handOnProductItem", Method: "POST", Path: "/orgs/{org}/product-items/{item}/hand-on",
+		Words: []string{"product-items", "hand-on"}, Verb: "hand", Short: "Hand an item on to the next process, or split it across several. Requires `iam:product.work`.",
+		Args: []string{"item"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "next", In: "body", Kind: "strings", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "product", "process", "parent", "title", "content", "state", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewHandOnProductItemRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "finishProductItem", Method: "POST", Path: "/orgs/{org}/product-items/{item}/finish",
+		Words: []string{"product-items"}, Verb: "finish", Short: "Finish an item at a final process. Requires `iam:product.work`.",
+		Args: []string{"item"}, FromOrg: true,
+		Columns: []string{"id", "product", "process", "parent", "title", "content", "state", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewFinishProductItemRequest(server, path[0], path[1])
+		},
+	},
 }

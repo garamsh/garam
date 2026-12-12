@@ -2203,3 +2203,8 @@ ADRs:
   document a bot handles in `bot_material`, so the mixed-organization
   notice counts them beside delivered orders; amends 0253; accepted
   (#2786)
+- [0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)
+  — an organization keeps products with processes, items that move
+  along them and a promotion; `iam:product.read`, `.work` and `.manage`
+  decide who reads, works and manages; the console shows them under
+  Products; accepted (#2818)

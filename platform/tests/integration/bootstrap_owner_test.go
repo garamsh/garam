@@ -24,6 +24,14 @@ const bootstrapPassword = "correct horse battery"
 func runBootstrapOwner(t *testing.T, stdin string, args ...string) (string, error) {
 	t.Helper()
 	t.Setenv("GARAM_DATABASE_URL", os.Getenv("GARAM_TEST_DATABASE_URL"))
+	return bootstrapOwnerCommand(stdin, args...)
+}
+
+// bootstrapOwnerCommand runs the command with the environment as it
+// stands: t.Setenv is not safe to call from several goroutines, so a
+// test that runs the command concurrently sets the variable once before
+// it starts them.
+func bootstrapOwnerCommand(stdin string, args ...string) (string, error) {
 	root := cli.NewRootCommand()
 	var out strings.Builder
 	root.SetArgs(append([]string{"bootstrap-owner"}, args...))
@@ -108,13 +116,14 @@ func TestBootstrapOwner_WritesNothingForARefusedInput(t *testing.T) {
 
 func TestBootstrapOwner_OfTwoConcurrentRunsExactlyOneCreatesTheOwner(t *testing.T) {
 	pool(t)
+	t.Setenv("GARAM_DATABASE_URL", os.Getenv("GARAM_TEST_DATABASE_URL"))
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	for i, name := range []string{"first", "second"} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = runBootstrapOwner(t, bootstrapPassword+"\n", "--username", name, "--org-name", "Acme")
+			_, errs[i] = bootstrapOwnerCommand(bootstrapPassword+"\n", "--username", name, "--org-name", "Acme")
 		}()
 	}
 	wg.Wait()

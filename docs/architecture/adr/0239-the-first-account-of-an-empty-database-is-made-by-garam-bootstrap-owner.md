@@ -34,7 +34,13 @@ reads the password from the first line of standard input. It runs where
 authorizes it is access to the database and no token. It refuses a
 database that already holds a user, checks that under a Postgres advisory
 lock so two runs cannot both find it empty, and makes every refusal
-before its first write.
+before its first write. The lock, the emptiness check and the four
+writes (user, credential, organization, owner membership) are one
+transaction, so a crash or a dropped connection leaves nothing behind
+and cannot lock out the next run. The lock is transaction-scoped
+(`pg_advisory_xact_lock`), so it holds behind a transaction-mode
+connection pooler too. It serializes bootstrap runs only: a provider
+sign-in during one still creates its own user, who owns nothing.
 
 ## Consequences
 

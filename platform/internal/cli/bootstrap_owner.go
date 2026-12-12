@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
@@ -16,16 +17,19 @@ import (
 	"github.com/garamsh/garam/lib/grn"
 	"github.com/garamsh/garam/platform/internal/api"
 	"github.com/garamsh/garam/platform/internal/authn"
-	authnpg "github.com/garamsh/garam/platform/internal/authn/postgres"
+	authdb "github.com/garamsh/garam/platform/internal/authn/postgres/db"
 	"github.com/garamsh/garam/platform/internal/org"
-	orgpg "github.com/garamsh/garam/platform/internal/org/postgres"
+	orgdb "github.com/garamsh/garam/platform/internal/org/postgres/db"
+	"github.com/garamsh/garam/platform/internal/pgxerr"
+	"github.com/garamsh/garam/platform/internal/pgxtype"
 	"github.com/garamsh/garam/platform/internal/user"
-	userpg "github.com/garamsh/garam/platform/internal/user/postgres"
+	userdb "github.com/garamsh/garam/platform/internal/user/postgres/db"
 )
 
 // bootstrapLockKey is the Postgres advisory lock that serializes
 // `garam bootstrap-owner` runs, so two of them cannot both find the
-// database empty. It is held on one connection for the whole run.
+// database empty. It is transaction-scoped and goes with the run's one
+// transaction.
 const bootstrapLockKey int64 = 0x6761_7261_6d01
 
 // ErrDatabaseNotEmpty refuses a bootstrap against a database that
@@ -85,10 +89,9 @@ func readPasswordLine(r io.Reader) (string, error) {
 
 // bootstrapOwner creates the first user, its credential, an
 // organization and the user's owner membership, and returns the
-// organization. Every refusal comes before the first write, so a
-// refused run leaves the database as it was; a failure after the user
-// is written deletes it, which takes the credential and the membership
-// with it.
+// organization in one transaction. Every refusal comes before the
+// first write, and a failure or a crash after it rolls the whole run
+// back, so no half-made account stays behind to lock out the next run.
 func bootstrapOwner(ctx context.Context, pool *pgxpool.Pool, username, orgName string, password authn.Password) (grn.GRN, error) {
 	if strings.TrimSpace(orgName) == "" {
 		return grn.GRN{}, errorx.New(errorx.KindInvalidArgument, "org-name is required")
@@ -102,47 +105,61 @@ func bootstrapOwner(ctx context.Context, pool *pgxpool.Pool, username, orgName s
 		return grn.GRN{}, err
 	}
 
-	lock, err := pool.Acquire(ctx)
-	if err != nil {
-		return grn.GRN{}, errorx.Wrap(err, "postgres", errorx.KindUnavailable)
-	}
-	defer lock.Release()
-	if _, err := lock.Exec(ctx, `SELECT pg_advisory_lock($1)`, bootstrapLockKey); err != nil {
-		return grn.GRN{}, errorx.Wrap(err, "bootstrap lock", errorx.KindUnavailable)
-	}
-	defer func() {
-		_, _ = lock.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, bootstrapLockKey)
-	}()
-
-	var held bool
-	if err := lock.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users)`).Scan(&held); err != nil {
-		return grn.GRN{}, errorx.Wrap(err, "users", errorx.KindUnavailable)
-	}
-	if held {
-		return grn.GRN{}, ErrDatabaseNotEmpty
-	}
-
-	users, orgs, credentials := userpg.New(pool), orgpg.New(pool), authnpg.NewPasswordCredentialStore(pool)
 	id, err := newOrgID()
 	if err != nil {
 		return grn.GRN{}, err
 	}
 	orgGRN := grn.Org(id)
 	u := user.New(g, username)
-	if err := users.Create(ctx, u); err != nil {
-		return grn.GRN{}, err
-	}
-	err = credentials.Create(ctx, g, verifier)
-	if err == nil {
-		err = orgs.CreateOrg(ctx, org.NewOrganization(orgGRN, orgName))
-	}
-	if err == nil {
-		err = orgs.AddMember(ctx, org.NewMembership(orgGRN, g, org.RoleOwner))
-	}
+
+	// One transaction holds the lock, the emptiness check and every
+	// write, so a crash or a dropped connection leaves nothing behind
+	// and the next run finds the database as it was. The lock is
+	// transaction-scoped: it is released with the transaction, and it
+	// holds behind a transaction-mode pooler, which would hand a
+	// session-scoped lock and the check to different server sessions.
+	tx, err := pool.Begin(ctx)
 	if err != nil {
-		_ = orgs.DeleteOrg(context.WithoutCancel(ctx), orgGRN)
-		_ = users.Delete(context.WithoutCancel(ctx), g)
-		return grn.GRN{}, err
+		return grn.GRN{}, errorx.Wrap(err, "postgres", errorx.KindUnavailable)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, bootstrapLockKey); err != nil {
+		return grn.GRN{}, errorx.Wrap(err, "bootstrap lock", errorx.KindUnavailable)
+	}
+	var held bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users)`).Scan(&held); err != nil {
+		return grn.GRN{}, errorx.Wrap(err, "users", errorx.KindUnavailable)
+	}
+	if held {
+		return grn.GRN{}, ErrDatabaseNotEmpty
+	}
+	now := pgxtype.Timestamptz(time.Now().UTC())
+	if err := userdb.New(tx).CreateUser(ctx, userdb.CreateUserParams{
+		Grn: g.String(), Nickname: u.Nickname, Policies: []string{},
+		CreatedAt: pgxtype.Timestamptz(u.CreatedAt), UpdatedAt: pgxtype.Timestamptz(u.UpdatedAt),
+	}); err != nil {
+		return grn.GRN{}, pgxerr.Classify(err, "create user", nil, nil)
+	}
+	if err := authdb.New(tx).CreatePasswordCredential(ctx, authdb.CreatePasswordCredentialParams{
+		UserGrn: g.String(), Verifier: string(verifier), CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		return grn.GRN{}, pgxerr.Classify(err, "create password credential", nil, nil)
+	}
+	o := org.NewOrganization(orgGRN, orgName)
+	q := orgdb.New(tx)
+	if err := q.CreateOrg(ctx, orgdb.CreateOrgParams{
+		Grn: o.GRN.String(), Name: o.Name,
+		CreatedAt: pgxtype.Timestamptz(o.CreatedAt), UpdatedAt: pgxtype.Timestamptz(o.UpdatedAt),
+	}); err != nil {
+		return grn.GRN{}, pgxerr.Classify(err, "create org", nil, nil)
+	}
+	if err := q.AddOrgMember(ctx, orgdb.AddOrgMemberParams{
+		OrgGrn: orgGRN.String(), UserGrn: g.String(), Role: string(org.RoleOwner), CreatedAt: now,
+	}); err != nil {
+		return grn.GRN{}, pgxerr.Classify(err, "add owner", nil, nil)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return grn.GRN{}, errorx.Wrap(err, "commit", errorx.KindUnavailable)
 	}
 	return orgGRN, nil
 }

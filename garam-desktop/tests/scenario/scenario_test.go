@@ -337,7 +337,7 @@ func (s *story) notify(t *testing.T) []app.Notification {
 	var told []app.Notification
 	send := func(n app.Notification) error { told = append(told, n); return nil }
 	once := func(context.Context, time.Duration) error { return context.Canceled }
-	app.NewReplyNotifier(s.hub.Messages, app.ItemTitles(s.hub.Products), send, once).Run(t.Context(),
+	app.NewReplyNotifier(s.hub.Messages, app.ItemTitles(s.hub.Products), send, once, nil).Run(t.Context(),
 		func(err error) { t.Errorf("notify: %v", err) })
 	s.told = append(s.told, told...)
 	return told

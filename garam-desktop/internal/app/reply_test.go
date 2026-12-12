@@ -43,7 +43,7 @@ func told(t *testing.T, messages message.Service, titles app.Titles) ([]app.Noti
 	send := func(n app.Notification) error { sent = append(sent, n); return nil }
 	sleep := func(context.Context, time.Duration) error { return context.Canceled }
 
-	app.NewReplyNotifier(messages, titles, send, sleep).Run(t.Context(), func(err error) {
+	app.NewReplyNotifier(messages, titles, send, sleep, nil).Run(t.Context(), func(err error) {
 		failed = append(failed, err)
 	})
 	return sent, failed

@@ -19,15 +19,16 @@ type ReplyNotifier struct {
 	titles   Titles
 	send     func(Notification) error
 	sleep    place.Sleep
+	speech   *Speech
 }
 
 // NewReplyNotifier returns a ReplyNotifier of messages that names a
-// handed item by titles, tells by send and waits between reads by
-// sleep.
+// handed item by titles, tells by send in the language speech picks and
+// waits between reads by sleep.
 func NewReplyNotifier(
-	messages message.Service, titles Titles, send func(Notification) error, sleep place.Sleep,
+	messages message.Service, titles Titles, send func(Notification) error, sleep place.Sleep, speech *Speech,
 ) *ReplyNotifier {
-	return &ReplyNotifier{messages: messages, titles: titles, send: send, sleep: sleep}
+	return &ReplyNotifier{messages: messages, titles: titles, send: send, sleep: sleep, speech: speech}
 }
 
 // Run tells at once, so what no earlier run told of is told, and again
@@ -37,13 +38,8 @@ func (n *ReplyNotifier) Run(ctx context.Context, failed func(error)) {
 		if reply.Item != "" {
 			return n.send(n.handOff(ctx, reply, failed))
 		}
-		title := reply.Sender + " wrote to you"
-		if reply.RepliedTo != "" {
-			title = reply.Sender + " replied"
-		}
-		return n.send(Notification{
-			ID: reply.ID, Chat: reply.Sender, Title: title, Body: "Open garam to read it.",
-		})
+		title, body := chatWords(n.speech.Tongue(ctx), reply.Sender, reply.RepliedTo != "")
+		return n.send(Notification{ID: reply.ID, Chat: reply.Sender, Title: title, Body: body})
 	}
 	for ctx.Err() == nil {
 		passCtx, cancel := context.WithTimeout(ctx, deliverWait)
@@ -64,10 +60,8 @@ func (n *ReplyNotifier) handOff(ctx context.Context, m message.Message, failed f
 	title, err := n.titles(ctx, m.Item)
 	if err != nil {
 		failed(errorx.Wrap(err, fmt.Sprintf("read the title of the item %s", m.Item)))
-		title = "an item"
+		title = ""
 	}
-	return Notification{
-		ID: m.ID, Item: m.Item,
-		Title: m.Sender + " handed you " + title, Body: "Open garam to see it.",
-	}
+	words, body := handOffWords(n.speech.Tongue(ctx), m.Sender, title)
+	return Notification{ID: m.ID, Item: m.Item, Title: words, Body: body}
 }

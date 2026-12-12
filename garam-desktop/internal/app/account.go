@@ -11,12 +11,14 @@ import (
 type AccountService struct {
 	client *account.Client
 	gate   *NotifyGate
+	speech *Speech
 }
 
 // NewAccountService returns the service over client, which keeps the
-// person's notification settings through gate.
-func NewAccountService(client *account.Client, gate *NotifyGate) *AccountService {
-	return &AccountService{client: client, gate: gate}
+// person's notification settings through gate and the language the
+// core words them in through speech.
+func NewAccountService(client *account.Client, gate *NotifyGate, speech *Speech) *AccountService {
+	return &AccountService{client: client, gate: gate, speech: speech}
 }
 
 // Notifications reads which desktop notifications the person wants
@@ -46,6 +48,7 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	}
 	// Whoever signed in before, their settings are not this person's.
 	s.gate.Reset()
+	s.speech.Reset()
 	_ = s.gate.Refresh(ctx)
 	return nil
 }
@@ -56,6 +59,7 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
+	s.speech.Reset()
 	return err
 }
 
@@ -79,6 +83,7 @@ func (s *AccountService) Language(ctx context.Context) (account.Language, error)
 // SetLanguage keeps the language the person chose with their account
 // and answers what it kept.
 func (s *AccountService) SetLanguage(ctx context.Context, language account.Language) (account.Language, error) {
+	s.speech.Reset()
 	return s.client.SetLanguage(ctx, language)
 }
 

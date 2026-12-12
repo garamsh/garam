@@ -52,6 +52,8 @@ type botNotifications struct {
 	list     func(context.Context) ([]place.Bot, error)
 	messages message.Service
 	titles   app.Titles
+	// speech picks the language a notification is worded in.
+	speech *app.Speech
 	// open raises the window and emits event with data.
 	open   func(event string, data any)
 	system *notifications.NotificationService
@@ -91,10 +93,10 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 	go b.gate.Run(ctx, place.ClockSleep, func(err error) {
 		log.Printf("notify: %v", err)
 	})
-	go app.NewNotifier(b.list, send, place.ClockSleep).Run(ctx, func(err error) {
+	go app.NewNotifier(b.list, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
-	go app.NewReplyNotifier(b.messages, b.titles, send, place.ClockSleep).Run(ctx, func(err error) {
+	go app.NewReplyNotifier(b.messages, b.titles, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
 	return nil

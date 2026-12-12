@@ -172,6 +172,24 @@ export const en = {
   "profile.none": "None",
   "profile.signOut": "Sign out",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
+
+  "here.title": "This PC here",
+  "here.noBot": "No bot on this PC yet.",
+  "here.mainBot": "Main bot",
+  "here.shown": "Bots shown to the organization",
+  "here.leaveOrg": "Leave {name}",
+  "here.leaveAsk": "Leave {name}?",
+  "here.leaveStays": "This PC’s bots and documents stay.",
+  "here.cancel": "Cancel",
+  "here.leave": "Leave",
+
+  "join.title": "Join / Create",
+  "join.createOnGaram": "Create on garam.sh",
+  "join.createAccount": "Create account",
+  "join.signInFirst": "Sign in to join an organization.",
+  "join.none": "No organization to join.",
+  "join.list": "Organizations to join",
+  "join.join": "Join",
 } as const;
 
 // A word of the app.

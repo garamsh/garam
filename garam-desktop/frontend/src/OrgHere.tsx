@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { SELECT } from "./Groups";
 import { Kind } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
@@ -27,6 +28,7 @@ export function OrgHere({
   // Called once the core has changed what the organization keeps.
   changed: () => void;
 }) {
+  const t = useT();
   const bots = (usePolled(core.participants).data ?? []).filter(
     (one) => one.kind === Kind.KindBot,
   );
@@ -44,14 +46,16 @@ export function OrgHere({
     );
 
   return (
-    <section aria-label="This PC here" className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">This PC here</h1>
+    <section aria-label={t("here.title")} className="flex flex-col gap-4">
+      <h1 className="pt-2 text-2xl font-bold tracking-tight">
+        {t("here.title")}
+      </h1>
       {bots.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No bot on this PC yet.</p>
+        <p className="text-sm text-muted-foreground">{t("here.noBot")}</p>
       ) : (
         <>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Main bot
+            {t("here.mainBot")}
             <select
               value={org.representative}
               onChange={(event) =>
@@ -67,9 +71,7 @@ export function OrgHere({
             </select>
           </label>
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-sm font-medium">
-              Bots shown to the organization
-            </legend>
+            <legend className="text-sm font-medium">{t("here.shown")}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {bots
                 .filter(({ id }) => id !== org.representative)
@@ -104,20 +106,20 @@ export function OrgHere({
       )}
       <div>
         <Button variant="outline" size="sm" onClick={() => setLeaving(true)}>
-          Leave {org.name}
+          {t("here.leaveOrg", { name: org.name })}
         </Button>
       </div>
       {leaving && (
         <AlertDialog open onOpenChange={(open) => !open && setLeaving(false)}>
           <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
             <AlertDialogTitle className="text-xl font-bold">
-              Leave {org.name}?
+              {t("here.leaveAsk", { name: org.name })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This PC’s bots and documents stay.
+              {t("here.leaveStays")}
             </AlertDialogDescription>
             <div className="flex justify-end gap-2">
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("here.cancel")}</AlertDialogCancel>
               <Button
                 variant="destructive"
                 onClick={() => {
@@ -125,7 +127,7 @@ export function OrgHere({
                   void change(core.leaveOrganization(org.id));
                 }}
               >
-                Leave
+                {t("here.leave")}
               </Button>
             </div>
           </AlertDialogContent>

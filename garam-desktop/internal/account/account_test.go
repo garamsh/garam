@@ -36,7 +36,9 @@ type fake struct {
 	status  string
 	changed chan struct{}
 	queries []string
-	refuse  int
+	// extra answers the paths a test of its own sets up; it reports whether it did.
+	extra  func(w http.ResponseWriter, r *http.Request, path string) bool
+	refuse int
 	// nickname is what the person is called once renamed.
 	nickname string
 	// notifications is what the person chose, nil while they chose
@@ -115,6 +117,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(refuse)
 		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "message": "refused " + strconv.Itoa(refuse)})
+		return
+	}
+	if f.extra != nil && f.extra(w, r, path) {
 		return
 	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
@@ -428,9 +433,12 @@ func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
 	got, err := c.Members(t.Context(), "acme")
 
 	require.NoError(t, err)
+	for i := range got {
+		got[i].Since = got[i].Since.UTC() // Parse answers Local where the offset matches, UTC elsewhere
+	}
 	assert.Equal(t, []account.Member{
-		{ID: "grn:user:u-9", Role: "owner", Since: time.Unix(0, 0)},
-		{ID: "grn:user:u-1", Role: "admin", Since: time.Unix(0, 0), You: true},
+		{ID: "grn:user:u-9", Role: "owner", Since: time.Unix(0, 0).UTC()},
+		{ID: "grn:user:u-1", Role: "admin", Since: time.Unix(0, 0).UTC(), You: true},
 	}, got)
 }
 
@@ -834,7 +842,8 @@ func TestAgents_WalkEveryPage(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, got, 101)
-	assert.Equal(t, account.Agent{ID: "a1000", Name: "bot a1000", Provisioning: "ready", Runtime: "connected", Since: time.Unix(0, 0)}, got[0])
+	got[0].Since = got[0].Since.UTC() // Parse answers Local where the offset matches, UTC elsewhere
+	assert.Equal(t, account.Agent{ID: "a1000", Name: "bot a1000", Provisioning: "ready", Runtime: "connected", Since: time.Unix(0, 0).UTC()}, got[0])
 }
 
 func TestOperators_AreTheClustersWithWhetherTheyAreControlled(t *testing.T) {

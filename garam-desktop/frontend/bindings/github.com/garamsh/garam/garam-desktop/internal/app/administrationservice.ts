@@ -17,6 +17,34 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as administration$0 from "../administration/models.js";
 
 /**
+ * ApproveBot accepts a member's offer, naming the SOUL version read.
+ */
+export function ApproveBot(id: string, slug: string, soulVersion: number): $CancellablePromise<administration$0.Registration> {
+    return $Call.ByID(1049199493, id, slug, soulVersion);
+}
+
+/**
+ * Audit answers a page of the organization's audit records.
+ */
+export function Audit(id: string, token: string): $CancellablePromise<administration$0.AuditPage> {
+    return $Call.ByID(4064781978, id, token);
+}
+
+/**
+ * BotAccess answers every time a registered bot of the organization was opened.
+ */
+export function BotAccess(id: string): $CancellablePromise<administration$0.BotAccess[] | null> {
+    return $Call.ByID(635298434, id);
+}
+
+/**
+ * BotRequests answers the bots the organization asked its members to create.
+ */
+export function BotRequests(id: string): $CancellablePromise<administration$0.BotRequest[] | null> {
+    return $Call.ByID(2349090118, id);
+}
+
+/**
  * Check answers what the signed-in person may do in the organization,
  * one decision for each check.
  */
@@ -32,8 +60,71 @@ export function Computers(id: string): $CancellablePromise<administration$0.Comp
 }
 
 /**
+ * EndRegistration ends a registration or declines an offer.
+ */
+export function EndRegistration(id: string, slug: string): $CancellablePromise<void> {
+    return $Call.ByID(239240689, id, slug);
+}
+
+/**
+ * Invitations answers the invitations to the organization nobody used.
+ */
+export function Invitations(id: string): $CancellablePromise<administration$0.Invitation[] | null> {
+    return $Call.ByID(1829570069, id);
+}
+
+/**
+ * Invite makes an invitation to join the organization as admin or member.
+ */
+export function Invite(id: string, role: string): $CancellablePromise<administration$0.Invited> {
+    return $Call.ByID(2546243694, id, role);
+}
+
+/**
+ * InviteBot invites the member user, a GRN, to register a bot.
+ */
+export function InviteBot(id: string, user: string, name: string): $CancellablePromise<administration$0.Registration> {
+    return $Call.ByID(2856944671, id, user, name);
+}
+
+/**
  * Policies answers the permission rules of the organization.
  */
 export function Policies(id: string): $CancellablePromise<administration$0.Policy[] | null> {
     return $Call.ByID(690378345, id);
+}
+
+/**
+ * Registration answers one registration with the SOUL it carries.
+ */
+export function Registration(id: string, slug: string): $CancellablePromise<administration$0.Registration> {
+    return $Call.ByID(2914517262, id, slug);
+}
+
+/**
+ * Registrations answers the organization's bot registrations in every state.
+ */
+export function Registrations(id: string): $CancellablePromise<administration$0.Registration[] | null> {
+    return $Call.ByID(4121581511, id);
+}
+
+/**
+ * RequestBot asks the member user, a GRN, to create a bot for the organization.
+ */
+export function RequestBot(id: string, user: string, name: string, soul: string): $CancellablePromise<administration$0.BotRequest> {
+    return $Call.ByID(801238481, id, user, name, soul);
+}
+
+/**
+ * Revoke deletes an invitation nobody used.
+ */
+export function Revoke(id: string, invitation: string): $CancellablePromise<void> {
+    return $Call.ByID(2739728953, id, invitation);
+}
+
+/**
+ * WithdrawBotRequest takes back a request nobody answered.
+ */
+export function WithdrawBotRequest(id: string, request: string): $CancellablePromise<administration$0.BotRequest> {
+    return $Call.ByID(2216894887, id, request);
 }

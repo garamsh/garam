@@ -131,8 +131,10 @@ Bots lists the registered bots of the organization on this PC and the
 offers, invitations and requests to create a bot that wait for an answer
 (`RegisteredBotService`, `BotRequestService`); People lists who is in it
 with the person's own membership and leaving; Admin, for an owner or
-admin, holds an overview, members, groups, bots and clusters, and the
-organization's settings. The role is read through `OrganizationService.Role`,
+admin, holds an overview, members with the invitations to the
+organization, groups, bots and clusters, the requests of bots to join,
+the access log and the organization's settings
+([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-through-the-administration-service.md)). The role is read through `OrganizationService.Role`,
 which asks `/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
 on this PC, under no organization, and every organization chosen shows the
@@ -153,8 +155,11 @@ after the platform accepted is retried alone, never leaving again. Permissions a
 are read through `AdministrationService`:
 the organization's permission rules, what the person may do in it as
 `permission-checks` answers (a fixed list of organization-level actions),
-and its clusters (the platform's operators) and bots; the screens change
-nothing. Usage has no screen: the core binds none of what it reads, and
+and its clusters (the platform's operators) and bots; those screens change
+nothing. The same service reads and decides the organization's bot
+requests and registrations, the access of its registered bots, its audit
+records and its invitations, each checked by the organization's own
+server. Usage has no screen: the core binds none of what it reads, and
 it is not listed.
 
 A bot of this PC has one screen

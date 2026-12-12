@@ -43,6 +43,13 @@ export function OrgPeople({
   const { data, failure } = useRead(
     useCallback(() => core.members(org.id), [core, org.id]),
   );
+  // The invitations that wait, which only an administrator may read.
+  const invites = useRead(
+    useCallback(
+      async () => (admin ? await core.orgInvitations(org.id) : []),
+      [core, org.id, admin],
+    ),
+  );
   const [selected, setSelected] = useState<string>();
   const [filter, setFilter] = useState<"all" | "people" | "bots">("all");
   // The bots of this organization that work on this PC; the bots of
@@ -136,6 +143,18 @@ export function OrgPeople({
               onClick={manage}
             >
               {t("orgPeople.manage")}
+            </Button>
+          )}
+          {admin && !!invites.data?.length && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              onClick={manage}
+            >
+              {t("orgPeople.invitesWaiting", {
+                count: String(invites.data.length),
+              })}
             </Button>
           )}
         </nav>

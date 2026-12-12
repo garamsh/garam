@@ -52,12 +52,20 @@ export async function useTheme(page: Page, theme: "light" | "dark") {
 }
 
 /**
- * Waits until React has hydrated the console shell: the palette's
- * control is disabled until then, so a scan that follows it reads the
- * page as a visitor can use it.
+ * Waits until React has hydrated the console shell, so a scan that
+ * follows it reads the page as a visitor can use it. React puts a
+ * `__reactFiber$` key on each DOM node it has taken over, so the
+ * shell's navigation carrying one is hydration seen from the page,
+ * whatever controls the shell holds.
  */
 export async function expectHydrated(page: Page) {
-  await expect(
-    page.getByRole("button", { name: /Search or jump to/ }),
-  ).toBeEnabled();
+  await expect
+    .poll(() =>
+      page
+        .getByRole("navigation", { name: "Main" })
+        .evaluate((node) =>
+          Object.keys(node).some((key) => key.startsWith("__reactFiber$")),
+        ),
+    )
+    .toBe(true);
 }

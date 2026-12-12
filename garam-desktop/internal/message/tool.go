@@ -44,7 +44,17 @@ func (s *service) use(ctx context.Context, bot string, action permission.Action,
 		}
 		return errorx.Wrap(ErrNeedsGrant, fmt.Sprintf("%s %q", verb, resource))
 	}
-	return errorx.Wrap(ErrDenied, fmt.Sprintf("%s %q", verb, resource))
+	return errorx.Wrap(ErrDenied, fmt.Sprintf("%s %q%s", verb, resource, s.why(ctx, bot, action, resource)))
+}
+
+// why is the organization's reason for a denial, as ": reason", and
+// empty where the denial is the PC's own.
+func (s *service) why(ctx context.Context, bot string, action permission.Action, resource string) string {
+	reason, err := s.permission.Denial(ctx, bot, action, resource)
+	if err != nil || reason == "" {
+		return ""
+	}
+	return ": " + reason
 }
 
 // Requests implements Service.

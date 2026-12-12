@@ -1,7 +1,10 @@
 package message_test
 
 import (
+	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -60,4 +63,32 @@ func TestUseSecret_AsksTheOwnerForTheSecretAlone(t *testing.T) {
 	assert.NoError(t, h.UseSecret(t.Context(), "mira", "api-key"))
 	assert.ErrorIs(t, h.UseTool(t.Context(), "mira", "api-key"), message.ErrNeedsGrant,
 		"a secret's grant gives no connector of the same identifier")
+}
+
+// organizationDenies is a permission service whose organization denies
+// every tool call, for the reason it gives.
+type organizationDenies struct {
+	message.Permission
+	reason string
+}
+
+func (organizationDenies) Check(context.Context, string, permission.Action, string, permission.About) (permission.Answer, error) {
+	return permission.AnswerDeny, nil
+}
+
+func (o organizationDenies) Denial(context.Context, string, permission.Action, string) (string, error) {
+	return o.reason, nil
+}
+
+func TestUseTool_ADenialSaysWhyWhereTheOrganizationDenies(t *testing.T) {
+	for _, c := range []struct{ reason, want string }{
+		{"the organization acme denies this", `call "shell": the organization acme denies this`},
+		{"", `call "shell"`},
+	} {
+		svc := message.NewService(nil, nil, organizationDenies{reason: c.reason}, nil, time.Now)
+		err := svc.UseTool(t.Context(), "mira", "shell")
+		require.ErrorIs(t, err, message.ErrDenied)
+		assert.Contains(t, err.Error(), c.want)
+		assert.Equal(t, c.reason != "", strings.Contains(err.Error(), "organization"))
+	}
 }

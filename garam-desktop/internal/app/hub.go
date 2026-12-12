@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -79,6 +80,28 @@ type HubParts struct {
 	// Account is the account signed in on garam.sh, which joining an
 	// organization reads. Nil is an account never signed in.
 	Account organization.Account
+	// DecisionMaxAge is how long an organization's decision fetched
+	// stands while garam.sh cannot be reached; zero is
+	// orgpolicy.DefaultMaxAge.
+	DecisionMaxAge time.Duration
+}
+
+// DecisionMaxAgeVariable names the environment variable that sets
+// HubParts.DecisionMaxAge, a Go duration such as "12h".
+const DecisionMaxAgeVariable = "GARAM_DECISION_MAX_AGE"
+
+// DecisionMaxAgeFromEnvironment reads the setting through getenv: zero
+// where it is unset, and an error where it is not a positive duration.
+func DecisionMaxAgeFromEnvironment(getenv func(string) string) (time.Duration, error) {
+	value := getenv(DecisionMaxAgeVariable)
+	if value == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(value)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%s %q is not a positive duration such as \"12h\"", DecisionMaxAgeVariable, value)
+	}
+	return d, nil
 }
 
 // NewHub wires the hub over db, whose migrations are applied, and keeps
@@ -100,7 +123,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if !ok {
 		platform = AccountOrganizations{}
 	}
-	decisions := orgpolicy.NewService(platform, organizations, orgpolicysqlite.New(db), parts.Now)
+	decisions := orgpolicy.NewService(platform, organizations, orgpolicysqlite.New(db), parts.Now,
+		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
 		permission.WithOrganizations(decisions))
 	// The secrets ask the messages for a grant, so a message reads its

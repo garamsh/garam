@@ -15,22 +15,38 @@ func (s *service) Check(
 	if err != nil || answer == AnswerDeny || s.organizations == nil {
 		return answer, err
 	}
-	kind, ok := organizationAction(action)
-	if !ok {
-		return answer, nil
-	}
-	from, err := s.participants.Resolve(ctx, principal)
+	denied, _, err := s.organizationDenies(ctx, principal, action, resource)
 	if err != nil {
-		return "", fmt.Errorf("check %q: %w", principal, err)
+		return "", err
 	}
-	d, err := s.organizations.Decide(ctx, from.ID, kind, resource)
-	if err != nil {
-		return "", fmt.Errorf("check the organization's decision on %q: %w", principal, err)
-	}
-	if d.Covered && !d.Allow {
+	if denied {
 		return AnswerDeny, nil
 	}
 	return answer, nil
+}
+
+// Denial implements Checker.
+func (s *service) Denial(ctx context.Context, principal string, action Action, resource string) (string, error) {
+	_, reason, err := s.organizationDenies(ctx, principal, action, resource)
+	return reason, err
+}
+
+// organizationDenies asks the organizations the principal is shown to,
+// and answers whether one denies, with its reason.
+func (s *service) organizationDenies(ctx context.Context, principal string, action Action, resource string) (bool, string, error) {
+	kind, ok := organizationAction(action)
+	if !ok || s.organizations == nil {
+		return false, "", nil
+	}
+	from, err := s.participants.Resolve(ctx, principal)
+	if err != nil {
+		return false, "", fmt.Errorf("check %q: %w", principal, err)
+	}
+	d, err := s.organizations.Decide(ctx, from.ID, kind, resource)
+	if err != nil {
+		return false, "", fmt.Errorf("check the organization's decision on %q: %w", principal, err)
+	}
+	return d.Covered && !d.Allow, d.Reason, nil
 }
 
 // organizationAction is the action an organization decides for action,

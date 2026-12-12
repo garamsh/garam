@@ -57,4 +57,10 @@ export interface Verdict {
      */
     "known": boolean;
     "allow": boolean;
+
+    /**
+     * Reason says why the action is denied, in the words a denied
+     * action is reported with; empty where it is allowed.
+     */
+    "reason": string;
 }

@@ -135,13 +135,17 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client)
 	if err != nil {
 		return nil, app.Hub{}, err
 	}
+	maxAge, err := app.DecisionMaxAgeFromEnvironment(os.Getenv)
+	if err != nil {
+		return nil, app.Hub{}, err
+	}
 	db, err := store.Open(ctx, path)
 	if err != nil {
 		return nil, app.Hub{}, err
 	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
-		Account: app.AccountOrganizations{Client: signedIn},
+		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 	})
 	if err != nil {
 		return nil, app.Hub{}, err

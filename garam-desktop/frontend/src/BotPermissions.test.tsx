@@ -288,18 +288,22 @@ test("shows what an organization denies of the bot, with when it was fetched", a
               target: "notes",
               known: true,
               allow: false,
+              reason: "the organization acme denies this",
             },
             {
               action: Action.SiteReach,
               target: "ok.example",
               known: true,
               allow: true,
+              reason: "",
             },
             {
               action: Action.SecretUse,
               target: "key",
               known: false,
               allow: false,
+              reason:
+                "no current decision of the organization acme is held and garam.sh cannot be reached",
             },
           ],
         },
@@ -317,8 +321,8 @@ test("shows what an organization denies of the bot, with when it was fetched", a
   await screen.findByText("Decided by acme");
   expect(screen.getByText(/garam\.sh can’t be reached/)).toBeTruthy();
   expect(screen.getByText("Notes")).toBeTruthy();
-  expect(screen.getByText("Denied by the organization")).toBeTruthy();
-  expect(screen.getByText("Denied until a decision is fetched")).toBeTruthy();
+  expect(screen.getByText("the organization acme denies this")).toBeTruthy();
+  expect(screen.getByText(/no current decision of the organization acme/)).toBeTruthy();
   expect(screen.queryByText("ok.example")).toBeNull();
 });
 
@@ -341,6 +345,7 @@ test("says an organization does not know the bot and denies all it could decide"
               target: "x.example",
               known: false,
               allow: false,
+              reason: "the organization acme does not know this bot",
             },
           ],
         },
@@ -357,5 +362,7 @@ test("says an organization does not know the bot and denies all it could decide"
 
   await screen.findByText(/acme doesn’t know this bot/);
   expect(screen.getByText("x.example")).toBeTruthy();
-  expect(screen.getByText("Denied by the organization")).toBeTruthy();
+  expect(
+    screen.getByText("the organization acme does not know this bot"),
+  ).toBeTruthy();
 });

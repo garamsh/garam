@@ -96,3 +96,22 @@ func TestACheckNoOrganizationCoversIsThePCsAlone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, permission.AnswerAllow, answer)
 }
+
+func TestDenialGivesTheOrganizationsReasonAndNothingForAPCDeny(t *testing.T) {
+	svc := governed(t, map[string]orgpolicy.Decision{
+		"ann/tool-call/files":   {Covered: true, Reason: "the organization acme denies this"},
+		"ann/tool-call/notes":   {Covered: true, Allow: true},
+		"ann/site-reach/x.test": {},
+	})
+	reason, err := svc.Denial(t.Context(), "ann", permission.ActionToolCall, "files")
+	require.NoError(t, err)
+	assert.Equal(t, "the organization acme denies this", reason)
+
+	for action, resource := range map[permission.Action]string{
+		permission.ActionToolCall: "notes", permission.ActionSiteReach: "x.test", permission.ActionChatSend: "bob",
+	} {
+		reason, err = svc.Denial(t.Context(), "ann", action, resource)
+		require.NoError(t, err)
+		assert.Empty(t, reason, "%s %s", action, resource)
+	}
+}

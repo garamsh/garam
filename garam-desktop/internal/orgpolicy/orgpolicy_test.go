@@ -60,13 +60,13 @@ type clock struct{ at time.Time }
 
 func (c *clock) now() time.Time { return c.at }
 
-func setup(t *testing.T, p *platform, s shown) (orgpolicy.Service, *clock) {
+func setup(t *testing.T, p *platform, s shown, options ...orgpolicy.Option) (orgpolicy.Service, *clock) {
 	t.Helper()
 	db, err := store.Open(t.Context(), t.TempDir()+"/hub.db")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	c := &clock{at: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)}
-	return orgpolicy.NewService(p, s, sqlite.New(db), c.now), c
+	return orgpolicy.NewService(p, s, sqlite.New(db), c.now, options...), c
 }
 
 func TestDecideAsksThePlatformForABotOfAnOrganization(t *testing.T) {
@@ -163,7 +163,7 @@ func TestDecideMatchesAnswersToQuestionsByIdentity(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []orgpolicy.Verdict{
 		{Check: checks[0], Known: true, Allow: true},
-		{Check: checks[1], Known: true, Allow: false},
+		{Check: checks[1], Known: true, Allow: false, Reason: "the organization acme denies this"},
 	}, view.Organizations[0].Decisions)
 }
 
@@ -185,7 +185,7 @@ func TestTheCacheBelongsToTheAccountThatFetchedIt(t *testing.T) {
 	d, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
 	require.NoError(t, err)
 	assert.False(t, d.Allow, "Ada's decision on files is not kept for Bo, so none was fetched")
-	assert.Contains(t, d.Reason, "was fetched")
+	assert.Contains(t, d.Reason, "no current decision")
 }
 
 func TestForgetDropsDecisionsSoOfflineDeniesAgain(t *testing.T) {
@@ -259,7 +259,7 @@ func TestDecideUsesTheLastDecisionOffline(t *testing.T) {
 
 	denied, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
 	require.NoError(t, err)
-	assert.Equal(t, orgpolicy.Decision{Covered: true}, denied)
+	assert.Equal(t, orgpolicy.Decision{Covered: true, Reason: "the organization acme denies this"}, denied)
 	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
 	require.NoError(t, err)
 	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true}, allowed)
@@ -273,7 +273,7 @@ func TestDecideDeniesOfflineWhereNoDecisionWasFetched(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, d.Covered)
 	assert.False(t, d.Allow)
-	assert.Contains(t, d.Reason, "was fetched")
+	assert.Contains(t, d.Reason, "no current decision")
 }
 
 func TestViewShowsEachDecisionWithItsTime(t *testing.T) {
@@ -293,7 +293,7 @@ func TestViewShowsEachDecisionWithItsTime(t *testing.T) {
 	assert.Equal(t, c.at, *acme.FetchedAt)
 	assert.Equal(t, []orgpolicy.Verdict{
 		{Check: checks[0], Known: true, Allow: true},
-		{Check: checks[1], Known: true, Allow: false},
+		{Check: checks[1], Known: true, Allow: false, Reason: "the organization acme denies this"},
 	}, acme.Decisions)
 
 	p.err = errors.New("offline")
@@ -316,4 +316,145 @@ func TestViewMarksWhatWasNeverFetched(t *testing.T) {
 	assert.True(t, view.Organizations[0].Offline)
 	assert.Nil(t, view.Organizations[0].FetchedAt)
 	assert.False(t, view.Organizations[0].Decisions[0].Known)
+}
+
+func TestADenialCarriesTheReasonTheTabShows(t *testing.T) {
+	p := &platform{account: "me", denied: map[string][]string{"acme": {"files"}}}
+	svc, _ := setup(t, p, shown{"ann": {"acme"}})
+	check := orgpolicy.Check{Action: orgpolicy.ToolCall, Target: "files"}
+
+	d, err := svc.Decide(t.Context(), "ann", check.Action, check.Target)
+	require.NoError(t, err)
+	view, err := svc.View(t.Context(), "ann", []orgpolicy.Check{check})
+	require.NoError(t, err)
+
+	assert.Equal(t, "the organization acme denies this", d.Reason)
+	assert.Equal(t, d.Reason, view.Organizations[0].Decisions[0].Reason)
+
+	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
+	require.NoError(t, err)
+	assert.Empty(t, allowed.Reason)
+}
+
+func TestTheReasonSaysWhenNoDecisionIsHeldOrTheBotIsUnknown(t *testing.T) {
+	check := orgpolicy.Check{Action: orgpolicy.ToolCall, Target: "files"}
+
+	offline := &platform{account: "me", err: errors.New("offline")}
+	svc, _ := setup(t, offline, shown{"ann": {"acme"}})
+	d, err := svc.Decide(t.Context(), "ann", check.Action, check.Target)
+	require.NoError(t, err)
+	view, err := svc.View(t.Context(), "ann", []orgpolicy.Check{check})
+	require.NoError(t, err)
+	assert.Contains(t, d.Reason, "acme")
+	assert.Equal(t, d.Reason, view.Organizations[0].Decisions[0].Reason)
+
+	unknown := &platform{account: "me", unknown: map[string]bool{"acme": true}}
+	svc, _ = setup(t, unknown, shown{"ann": {"acme"}})
+	d, err = svc.Decide(t.Context(), "ann", check.Action, check.Target)
+	require.NoError(t, err)
+	view, err = svc.View(t.Context(), "ann", []orgpolicy.Check{check})
+	require.NoError(t, err)
+	assert.Contains(t, d.Reason, "does not know this bot")
+	assert.Equal(t, d.Reason, view.Organizations[0].Decisions[0].Reason)
+}
+
+func TestViewInsideTheBoundShowsTheCachedDecisionAndItsTime(t *testing.T) {
+	p := &platform{account: "me", denied: map[string][]string{"acme": {"evil.example"}}}
+	svc, c := setup(t, p, shown{"ann": {"acme"}})
+	checks := []orgpolicy.Check{{Action: orgpolicy.SiteReach, Target: "evil.example"}}
+
+	first, err := svc.View(t.Context(), "ann", checks)
+	require.NoError(t, err)
+	fetched := c.at
+	assert.Equal(t, 1, p.asked)
+
+	c.at = c.at.Add(30 * time.Second)
+	for range 3 {
+		again, err := svc.View(t.Context(), "ann", checks)
+		require.NoError(t, err)
+		assert.Equal(t, first, again)
+		assert.Equal(t, fetched, *again.Organizations[0].FetchedAt)
+	}
+	assert.Equal(t, 1, p.asked, "a refresh inside the bound asks nothing")
+
+	c.at = c.at.Add(time.Minute)
+	later, err := svc.View(t.Context(), "ann", checks)
+	require.NoError(t, err)
+	assert.Equal(t, 2, p.asked)
+	assert.Equal(t, c.at, *later.Organizations[0].FetchedAt)
+}
+
+func TestViewAsksOnlyForWhatIsNotFresh(t *testing.T) {
+	p := &platform{account: "me"}
+	svc, _ := setup(t, p, shown{"ann": {"acme"}})
+	known := orgpolicy.Check{Action: orgpolicy.ToolCall, Target: "files"}
+	_, err := svc.Decide(t.Context(), "ann", known.Action, known.Target)
+	require.NoError(t, err)
+
+	view, err := svc.View(t.Context(), "ann", []orgpolicy.Check{known, {Action: orgpolicy.ToolCall, Target: "notes"}})
+	require.NoError(t, err)
+	assert.Equal(t, 2, p.asked)
+	assert.True(t, view.Organizations[0].Decisions[0].Known)
+	assert.True(t, view.Organizations[0].Decisions[1].Known)
+}
+
+func TestOfflineDecisionsStandOnlyWithinTheMaxAge(t *testing.T) {
+	p := &platform{account: "me", denied: map[string][]string{"acme": {"files"}}}
+	svc, c := setup(t, p, shown{"ann": {"acme"}}, orgpolicy.WithMaxAge(6*time.Hour))
+	for _, target := range []string{"files", "notes"} {
+		_, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, target)
+		require.NoError(t, err)
+	}
+	p.err = errors.New("offline")
+
+	c.at = c.at.Add(6 * time.Hour)
+	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
+	require.NoError(t, err)
+	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true}, allowed, "at the max age the decision still stands")
+
+	c.at = c.at.Add(time.Second)
+	for _, target := range []string{"files", "notes"} {
+		d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, target)
+		require.NoError(t, err)
+		assert.True(t, d.Covered)
+		assert.False(t, d.Allow, "past the max age %s is denied as if none was fetched", target)
+		assert.Contains(t, d.Reason, "no current decision")
+	}
+
+	view, err := svc.View(t.Context(), "ann", []orgpolicy.Check{{Action: orgpolicy.ToolCall, Target: "notes"}})
+	require.NoError(t, err)
+	assert.True(t, view.Organizations[0].Offline)
+	assert.False(t, view.Organizations[0].Decisions[0].Known)
+	assert.False(t, view.Organizations[0].Decisions[0].Allow)
+	assert.Nil(t, view.Organizations[0].FetchedAt)
+}
+
+func TestTheMaxAgeDoesNotDenyWhileThePlatformAnswers(t *testing.T) {
+	p := &platform{account: "me"}
+	svc, c := setup(t, p, shown{"ann": {"acme"}}, orgpolicy.WithMaxAge(time.Hour))
+	_, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+
+	c.at = c.at.Add(48 * time.Hour)
+	d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true}, d)
+}
+
+func TestTheMaxAgeDefaultsWhereNoneIsSet(t *testing.T) {
+	p := &platform{account: "me"}
+	svc, c := setup(t, p, shown{"ann": {"acme"}}, orgpolicy.WithMaxAge(0))
+	_, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	p.err = errors.New("offline")
+
+	c.at = c.at.Add(orgpolicy.DefaultMaxAge)
+	d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	assert.True(t, d.Allow)
+
+	c.at = c.at.Add(time.Second)
+	d, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
+	require.NoError(t, err)
+	assert.False(t, d.Allow)
 }

@@ -322,11 +322,7 @@ export function BotPermissions({
                       </span>
                     </span>
                     <span className="text-xs text-danger">
-                      {t(
-                        d.known || one.unknown
-                          ? "botPermissions.organizationDenied"
-                          : "botPermissions.organizationUnknown",
-                      )}
+                      {d.reason}
                     </span>
                   </li>
                 ))}

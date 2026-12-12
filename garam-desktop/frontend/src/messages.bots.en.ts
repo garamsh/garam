@@ -61,13 +61,11 @@ export const botsEn = {
   "botPermissions.organizationOffline":
     "garam.sh can’t be reached, so the last decisions fetched {at} apply.",
   "botPermissions.organizationNone":
-    "No decision has been fetched and garam.sh can’t be reached, so what the organization could decide is denied.",
+    "No current decision is held and garam.sh can’t be reached, so what the organization could decide is denied.",
   "botPermissions.organizationDoesNotKnow":
     "{name} doesn’t know this bot, so what it could decide is denied.",
   "botPermissions.organizationDeniesNothing":
     "The organization overrides none of this bot’s tools, sites or secrets.",
-  "botPermissions.organizationDenied": "Denied by the organization",
-  "botPermissions.organizationUnknown": "Denied until a decision is fetched",
   "botPermissions.action.tool-call": "Tool",
   "botPermissions.action.site-reach": "Site",
   "botPermissions.action.secret-use": "Secret",

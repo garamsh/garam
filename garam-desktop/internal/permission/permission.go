@@ -85,6 +85,10 @@ type Checker interface {
 	// recipient, for ActionToolCall a connector, for ActionSecretUse
 	// a secret and for ActionSiteReach a host. A group, as principal or recipient, is its lead.
 	Check(ctx context.Context, principal string, action Action, resource string, about About) (Answer, error)
+	// Denial answers why an organization the principal is shown to
+	// denies action on resource, in words a person reads, and empty
+	// where none does. It is what a denied Check is reported with.
+	Denial(ctx context.Context, principal string, action Action, resource string) (string, error)
 }
 
 // Grant lets one principal do one action to one resource.

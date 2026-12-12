@@ -1,3 +1,4 @@
+import { botsKo } from "./messages.bots.ko";
 import { chatKo } from "./messages.chat.ko";
 import type { Word } from "./messages.en";
 import { settingsKo } from "./messages.settings.ko";
@@ -270,4 +271,5 @@ export const ko: Record<Word, string> = {
   "error.internal":
     "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...chatKo,
+  ...botsKo,
 };

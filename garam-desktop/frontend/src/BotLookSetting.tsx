@@ -5,6 +5,7 @@ import { useContext, useState } from "react";
 
 import type { HubCore } from "./hub";
 import { LooksContext } from "./HubAvatar";
+import { useT } from "./i18n";
 import { message } from "./message";
 
 // Changes how a bot of the hub looks. A bot put on this PC from garam
@@ -22,6 +23,7 @@ export function BotLookSetting({
   const kept = useContext(LooksContext).get(id);
   // The look being tried on, absent while the picker is closed.
   const [draft, setDraft] = useState<ReturnType<typeof parseBotLook>>();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   if (kept === undefined) return null;
@@ -33,7 +35,7 @@ export function BotLookSetting({
         className="self-start"
         onClick={() => setDraft(parseBotLook(kept, id))}
       >
-        Change look
+        {t("botLook.change")}
       </Button>
     );
   }
@@ -48,13 +50,13 @@ export function BotLookSetting({
       },
       (error: unknown) => {
         setBusy(false);
-        setFailure(`Couldn’t save the look: ${message(error)}`);
+        setFailure(t("botLook.saveFailed", { reason: message(error, t) }));
       },
     );
   };
   return (
     <section
-      aria-label="Look"
+      aria-label={t("botLook.title")}
       className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
     >
       <BotLookPicker value={draft} onChange={setDraft} />
@@ -69,10 +71,10 @@ export function BotLookSetting({
           onClick={() => setDraft(undefined)}
           disabled={busy}
         >
-          Cancel
+          {t("botLook.cancel")}
         </Button>
         <Button onClick={save} disabled={busy}>
-          {busy ? "Saving…" : "Save look"}
+          {busy ? t("botLook.saving") : t("botLook.save")}
         </Button>
       </div>
     </section>

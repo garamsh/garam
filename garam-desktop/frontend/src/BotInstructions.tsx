@@ -3,6 +3,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { useEffect, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { useT } from "./i18n";
 import { message } from "./message";
 import type { Bot, BotSettings, Core } from "./place";
 
@@ -22,6 +23,7 @@ export function BotInstructions({
   changed: () => void;
 }) {
   const { name } = bot;
+  const t = useT();
   const [declared, setDeclared] = useState<BotSettings>();
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -34,7 +36,7 @@ export function BotInstructions({
         setText(read.settings.definition.instructions);
       },
       (error: unknown) =>
-        setFailure(`Couldn’t read the instructions: ${message(error)}`),
+        setFailure(t("instructions.readFailed", { reason: message(error, t) })),
     );
   }, [core, name]);
 
@@ -58,7 +60,7 @@ export function BotInstructions({
       },
       (error: unknown) => {
         setSaving(false);
-        setFailure(`Couldn’t save the instructions: ${message(error)}`);
+        setFailure(t("instructions.saveFailed", { reason: message(error, t) }));
       },
     );
   };
@@ -66,10 +68,10 @@ export function BotInstructions({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted-foreground">
-        These are the instructions on this PC.
+        {t("instructions.onThisPc")}
       </p>
       <Textarea
-        aria-label="Instructions"
+        aria-label={t("instructions.title")}
         value={text}
         onChange={(event) => setText(event.target.value)}
         readOnly={!writable}
@@ -86,13 +88,12 @@ export function BotInstructions({
         <div className="flex items-center justify-end gap-3">
           {bot.stopping && !saving ? (
             <span className="text-xs text-muted-foreground">
-              The bot is pausing, so it can’t be changed now. Start it again
-              first, or wait until it has paused.
+              {t("instructions.pausing")}
             </span>
           ) : (
             !bot.stopped && (
               <span className="text-xs text-muted-foreground">
-                Saving waits for the bot’s current task, then restarts the bot.
+                {t("instructions.waits")}
               </span>
             )
           )}
@@ -100,7 +101,7 @@ export function BotInstructions({
             onClick={save}
             disabled={saving || text === kept || (bot.stopping && !saving)}
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("instructions.saving") : t("instructions.save")}
           </Button>
         </div>
       )}

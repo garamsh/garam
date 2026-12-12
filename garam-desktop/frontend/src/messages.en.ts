@@ -1,4 +1,5 @@
 import { settingsEn } from "./messages.settings.en";
+import { botsEn } from "./messages.bots.en";
 import { chatEn } from "./messages.chat.en";
 
 // The app's words in English, the language every other is written from.
@@ -270,6 +271,7 @@ export const en = {
   "error.internal": "The app hit an internal error. Restart it and try again.",
   ...settingsEn,
   ...chatEn,
+  ...botsEn,
 } as const;
 
 // A word of the app.

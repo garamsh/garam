@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 
 import { Dot } from "./Dot";
 import { HubAvatar } from "./HubAvatar";
+import { useT } from "./i18n";
 import type { Bot } from "./place";
-import { stateOf, WORDS } from "./state";
+import { stateOf } from "./state";
 
 // The bots of this PC down the left, New bot above them, and the
 // chosen bot's screen to the right. Where the PC holds none, what to
@@ -26,6 +27,7 @@ export function BotList({
   empty: { detail: string; action?: ReactNode };
   children: ReactNode;
 }) {
+  const t = useT();
   if (!bots.length) {
     return (
       <>
@@ -38,13 +40,13 @@ export function BotList({
           </span>
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight">
-              No bots on this PC yet
+              {t("botList.none")}
             </h1>
             <p className="text-sm text-muted-foreground">{empty.detail}</p>
           </div>
         </div>
         <Button className="self-start" onClick={newBot}>
-          New bot
+          {t("chat.newBot")}
         </Button>
         {empty.action}
       </>
@@ -53,10 +55,10 @@ export function BotList({
   return (
     <div className="flex items-start gap-6">
       <nav
-        aria-label="Bots"
+        aria-label={t("chat.bots")}
         className="sticky top-0 flex w-60 shrink-0 flex-col gap-2"
       >
-        <Button onClick={newBot}>New bot</Button>
+        <Button onClick={newBot}>{t("chat.newBot")}</Button>
         <ul className="flex flex-col gap-0.5">
           {bots.map((bot) => {
             const state = stateOf(bot);
@@ -80,7 +82,7 @@ export function BotList({
                     )}
                   </span>
                   <Dot kind={state.kind} />
-                  <span className="sr-only">{WORDS[state.kind]}</span>
+                  <span className="sr-only">{t(`state.${state.kind}`)}</span>
                 </button>
               </li>
             );

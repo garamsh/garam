@@ -53,6 +53,10 @@ type Config struct {
 	// LoginDir is a folder of the host holding the user's Claude login. Each workspace then sees it
 	// read-only at LoginPath and keeps its HOME and its Claude configuration on its own folder.
 	LoginDir string
+	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
+	// with the owner's login for that engine where there is one. A spec with no label is
+	// claude-code's, which Entrypoint and LoginDir serve.
+	Engines map[string]Engine
 	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
 	Unsandboxed bool
 	// Logger is where the provider logs. Nil, slog.Default.
@@ -69,8 +73,10 @@ type Provider struct {
 
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
-	mu   sync.Mutex
-	live map[v1alpha1.Name]*process
+	mu sync.Mutex
+	// loginMu orders the write-backs of the logins' stores.
+	loginMu sync.Mutex
+	live    map[v1alpha1.Name]*process
 }
 
 var _ v1alpha1.Provider = (*Provider)(nil)
@@ -94,6 +100,16 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.LoginDir != "" && (!filepath.IsAbs(cfg.LoginDir) || filepath.Clean(cfg.LoginDir) != cfg.LoginDir || cfg.LoginDir == "/") {
 		return nil, fmt.Errorf("hostworkspace: login folder %q is not a clean absolute path below the root", cfg.LoginDir)
+	}
+	for harness, e := range cfg.Engines {
+		if harness == claudeHarness || len(e.Entrypoint) == 0 {
+			return nil, fmt.Errorf("hostworkspace: engine %q is claude-code's or has no entrypoint", harness)
+		}
+		if e.Login != nil {
+			if err := e.Login.valid(); err != nil {
+				return nil, fmt.Errorf("hostworkspace: engine %q: %w", harness, err)
+			}
+		}
 	}
 	for _, p := range cfg.ReadOnly {
 		if !filepath.IsAbs(p) || filepath.Clean(p) != p || p == "/" {

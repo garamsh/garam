@@ -72,6 +72,12 @@ contents:
     dst: /usr/lib/garam-bot/claude-adapter
     file_info:
       mode: 0755
+  # The adapter of the codex, opencode and antigravity harnesses, started
+  # with the harness's name (garam-bot ADR 0048, 0064).
+  - src: packaging/out/files/usr/lib/garam-bot/acp-adapter
+    dst: /usr/lib/garam-bot/acp-adapter
+    file_info:
+      mode: 0755
   - src: packaging/out/garam-bot/daemon-start.sh
     dst: /usr/lib/garam-bot/daemon-start
     file_info:

@@ -68,7 +68,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
-		env:       []map[string]string{p.loginEnv(), p.cfg.Env, spec.Env},
+		env:       []map[string]string{p.loginEnv(spec), p.cfg.Env, spec.Env},
 		egressDir: l.egress,
 		folders: []string{
 			"--bind", l.data, v1alpha1.DataPath,
@@ -78,7 +78,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		workdir:     v1alpha1.DataPath,
 		stage:       []string{"serve"},
 		writable:    []string{v1alpha1.DataPath, "/tmp", "/run"},
-		argv:        p.cfg.Entrypoint,
+		argv:        p.entrypoint(spec),
 		noLandlock:  p.noLandlock || p.cfg.Unsandboxed,
 		unsandboxed: p.cfg.Unsandboxed,
 	}
@@ -91,7 +91,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		s.binds = append(s.binds, "--ro-bind", d.Host, d.Path)
 		s.stage = append(s.stage, "--socket-dir", d.Path)
 	}
-	if p.cfg.LoginDir != "" {
+	if p.cfg.LoginDir != "" && p.engine(spec) == nil {
 		s.binds = append(s.binds, "--ro-bind", p.cfg.LoginDir, LoginPath)
 	}
 	for _, path := range p.cfg.ReadOnly {
@@ -103,8 +103,8 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 
 // loginEnv names the login folder's token and a configuration folder of the workspace's own where
 // the place names a login folder, and nothing where it names none.
-func (p *Provider) loginEnv() map[string]string {
-	if p.cfg.LoginDir == "" {
+func (p *Provider) loginEnv(spec v1alpha1.Spec) map[string]string {
+	if p.cfg.LoginDir == "" || p.engine(spec) != nil {
 		return nil
 	}
 
@@ -152,4 +152,22 @@ func hostEntries(dir string, except ...string) []string {
 	}
 
 	return out
+}
+
+// engine is the other harness's adapter the spec names, nil for claude-code's.
+func (p *Provider) engine(spec v1alpha1.Spec) *Engine {
+	if e, ok := p.cfg.Engines[spec.Labels[HarnessLabel]]; ok {
+		return &e
+	}
+
+	return nil
+}
+
+// entrypoint is the command the spec's workspace starts.
+func (p *Provider) entrypoint(spec v1alpha1.Spec) []string {
+	if e := p.engine(spec); e != nil {
+		return e.Entrypoint
+	}
+
+	return p.cfg.Entrypoint
 }

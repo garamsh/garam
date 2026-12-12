@@ -18,6 +18,7 @@ for file in \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/daemon-start \
 	/usr/lib/garam-bot/claude-adapter \
+	/usr/lib/garam-bot/acp-adapter \
 	/usr/lib/garam-bot/docker-group \
 	/usr/lib/garam-bot/containers.conf \
 	"$unit" \

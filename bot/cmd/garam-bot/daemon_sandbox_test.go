@@ -15,7 +15,7 @@ import (
 func sandboxed(kind, entrypoint string) daemonConfig {
 	var cfg daemonConfig
 	cfg.options.Kind = kind
-	cfg.sandbox.entrypoint = entrypoint
+	cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = entrypoint, entrypoint
 	cfg.sandbox.runtimeDir = defaultSandboxRuntimeDir
 	return cfg
 }
@@ -74,11 +74,38 @@ func TestDaemonOptions_GivesTheHostSandboxThePCsDefaultWorkspaces(t *testing.T) 
 	}
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]map[string]string{hostProvider: {"claude-code": ""}}, opts.WorkspaceProviders)
+	assert.Equal(t, map[string]map[string]string{hostProvider: hostImages()}, opts.WorkspaceProviders)
 
 	// The control: turned off, the PC links no provider.
 	cfg.sandbox.off = true
 	opts, err = daemonOptions(cfg)
 	require.NoError(t, err)
 	assert.Empty(t, opts.WorkspaceProviders)
+}
+
+func TestHostImages_NameEveryHarnessTheHostSandboxRuns(t *testing.T) {
+	assert.Equal(t, map[string]string{"claude-code": "", "codex": "", "opencode": "", "antigravity": ""}, hostImages())
+}
+
+func TestHostEngines_RunTheACPAdapterWithTheHarnessAndKeepEachLoginApart(t *testing.T) {
+	sb := sandboxConfig{acpEntrypoint: defaultSandboxACPEntrypoint, engineLoginDir: "/var/lib/garam-bot/engines"}
+	engines := hostEngines(sb)
+	require.Len(t, engines, 3)
+	stores := map[string]bool{}
+	for h, e := range engines {
+		assert.Equal(t, []string{defaultSandboxACPEntrypoint, h}, e.Entrypoint)
+		if h == "antigravity" {
+			assert.Nil(t, e.Login, "its login location is not known, so none is copied")
+			continue
+		}
+		require.NotNil(t, e.Login)
+		assert.Equal(t, "/var/lib/garam-bot/engines/"+h, e.Login.Store)
+		assert.Equal(t, []string{"auth.json"}, e.Login.Files)
+		stores[e.Login.Store] = true
+	}
+	assert.Len(t, stores, 2, "no two harnesses share a store")
+
+	for _, e := range hostEngines(sandboxConfig{acpEntrypoint: "/a"}) {
+		assert.Nil(t, e.Login, "no login folder, no login")
+	}
 }

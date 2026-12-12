@@ -61,6 +61,11 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if p.cfg.Unsandboxed && len(spec.Egress) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: developer mode enforces no egress rule", v1alpha1.ErrUnsupported)
 	}
+	if harness := spec.Labels[HarnessLabel]; harness != "" {
+		if _, ok := p.cfg.Engines[harness]; !ok {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: the host sandbox has no adapter for the harness %q", v1alpha1.ErrUnsupported, harness)
+		}
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	rec, err := p.cfg.load(name)

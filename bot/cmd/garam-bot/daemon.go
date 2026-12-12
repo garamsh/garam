@@ -82,6 +82,8 @@ func newDaemonCommand() *cobra.Command {
 
 	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
 	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", defaultSandboxEntrypoint, "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
+	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", defaultSandboxACPEntrypoint, "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
+	flags.StringVar(&cfg.sandbox.engineLoginDir, "engine-login-dir", "", "the folder that holds the owner's own login for each of codex and opencode, one folder of the harness's name each, made with the engine's own login command (ADR 0064); a host sandbox workspace of a harness gets a private copy of its folder alone")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", defaultSandboxRuntimeDir, "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")

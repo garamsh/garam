@@ -24,6 +24,7 @@ import (
 const (
 	labelBot        = "bot.garam.sh/bot-name"
 	labelBotUID     = "bot.garam.sh/bot-uid"
+	labelHarness    = "bot.garam.sh/harness"
 	labelAttachment = "bot.garam.sh/attachment"
 )
 
@@ -116,6 +117,11 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	}
 	if caps.Labels {
 		spec.Labels = map[string]string{labelBot: c.name, labelBotUID: c.bot.UID, labelAttachment: c.attachment}
+		// claude-code's workspaces keep the spec they had before the other harnesses, so a provider
+		// that picks its adapter by harness reads the label of the others alone.
+		if c.bot.Harness != "claude-code" {
+			spec.Labels[labelHarness] = c.bot.Harness
+		}
 	}
 	if s.tools != nil && caps.Sockets {
 		// Every workspace binds its directory, so an entry declared later is reached with no

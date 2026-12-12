@@ -43,6 +43,7 @@ for file in \
 	/usr/bin/garam-connector \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/claude-adapter \
+	/usr/lib/garam-bot/acp-adapter \
 	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/usr/lib/systemd/system/garam-connector.service \
 	/usr/lib/systemd/system/garam-bot-daemon.service \
@@ -58,6 +59,7 @@ grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
 getent passwd garam-connector >/dev/null || fail "no account garam-connector"
 getent passwd garam-bot >/dev/null || fail "no account garam-bot"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
+mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 ! id -nG garam-bot | grep -qw docker || fail "garam-bot is in docker"
 dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap is not recommended"
 

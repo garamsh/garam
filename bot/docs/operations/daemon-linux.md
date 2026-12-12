@@ -10,6 +10,7 @@ The packages are built from a checkout of this repository and installed on a mac
 |---|---|
 | `/usr/bin/garam-bot` | The binary |
 | `/usr/lib/garam-bot/claude-adapter` | The `claude-code` adapter each host sandbox workspace starts |
+| `/usr/lib/garam-bot/acp-adapter` | The adapter of the `codex`, `opencode` and `antigravity` harnesses, started with the harness's name |
 | `/usr/lib/garam-bot/daemon-start` | The unit's start script, which gives the daemon its socket group and the uids of the group's members |
 | `/usr/lib/garam-bot/docker-group` | The step the install and every upgrade run that keeps `garam-bot` out of `docker` in `/etc/group` |
 | `/usr/lib/garam-bot/containers.conf` | The unit drop-in that gives the daemon the `docker` group, for an owner who gives Bots containers; inert until installed |
@@ -110,6 +111,20 @@ A workspace has no network. To give it the public internet, uncomment `DAEMON_EX
 The internet reaches only a Bot that declares `permissions.egress`: the daemon runs a second provider beside each, the host sandbox and the container, with no network, and a Bot that declares none has its workspace there, even with the flag on. A Bot that declares egress has its workspace narrowed to the hosts it names: the daemon resolves them and writes the addresses the place's rule allows into the workspace's spec, and its `EgressNarrowed` condition is `True` with the reason `HostsEnforced`, naming any host the rule drops. Where every declared host is outside the rule the daemon acquires no workspace, and the condition is `False` with the reason `NoAllowedHosts`. Changing whether a Bot declares egress, or which hosts it declares, makes its workspace again, and its data in the old one is lost until interface 3 has an operation that keeps it (garam-bot#1473); so does the first start after an upgrade of a Bot that declares none, where the flag is on.
 
 A Bot reaches the tools the owner's app serves it, the hub's among them, with or without a network: the daemon binds a directory under `/run/garam-bot-daemon/tools` into each workspace it makes, at `/run/garam-tools`, and serves each of the Bot's `garam`-mode tools there on a Unix socket named by it (ADR 0063). `--tool-socket-dir` names another directory, and `--tool-socket-dir=` turns it off. The first start after an upgrade to this release makes every workspace made before it again, so each Bot reaches those tools at once, and its data in the old workspace is lost until interface 3 has an operation that keeps it (garam-bot#1473); the daemon logs a warning, `a workspace made without the tool socket directory is made again`, naming each Bot. Starting it with another `--tool-socket-dir` does the same.
+
+## Codex and opencode
+
+A Bot on Codex or opencode runs at the PC on your own account for it ([ADR 0064](../architecture/adr/0064-a-host-sandbox-workspace-of-codex-opencode-or-antigravity-runs-the-acp-adapter-on-a-private-copy-of-the-owners-engine-login.md)). Sign in with the engine's own command in your own account (`codex login`, `opencode auth login`, `agy`), then copy the login to the folder the daemon keeps:
+
+```sh
+garam-bot engine-login import codex --dir "$HOME/.garam-engines"
+sudo install -d -o garam-bot -g garam-bot -m 0700 /var/lib/garam-bot/engines
+sudo cp -a "$HOME/.garam-engines/codex" /var/lib/garam-bot/engines/
+sudo chown -R garam-bot:garam-bot /var/lib/garam-bot/engines
+rm -r "$HOME/.garam-engines"
+```
+
+The import reads your own folder (`--from` names another than the engine's default) and the daemon's account cannot, so you run it and hand the copy over. Add `--engine-login-dir=/var/lib/garam-bot/engines` to `DAEMON_EXTRA_FLAGS` and restart the daemon. Each workspace then starts with a private copy of its own engine's `auth.json` alone, the engine refreshes it there, and the daemon keeps a refreshed copy only when it is still the same account and no other workspace refreshed the login first. A Bot on Antigravity runs the adapter but has no login of yours until garam#2574. The engine's program (`codex-acp`, `opencode`, `agy`) must be where the daemon's account reads it, as `claude` is.
 
 ## Log in once
 

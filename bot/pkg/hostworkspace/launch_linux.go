@@ -31,6 +31,16 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 			return nil, err
 		}
 	}
+	var seeded string
+	if e := p.engine(spec); e != nil && e.Login != nil {
+		p.loginMu.Lock()
+		var err error
+		seeded, err = seedLogin(e.Login, l.data, filepath.Join(".home", e.Login.Path))
+		p.loginMu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+	}
 	log, err := openLog(filepath.Join(dir, "log"))
 	if err != nil {
 		return nil, err
@@ -99,6 +109,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 		started <- nil
 		proc.err = cmd.Wait()
 		cleanup()
+		p.saveLogin(name, spec, l.data, seeded)
 		close(proc.done)
 	}()
 	if err := <-started; err != nil {
@@ -139,4 +150,18 @@ func openLog(path string) (*os.File, error) {
 	}
 
 	return os.OpenFile(path, flags, 0o600) //nolint:gosec // the provider names the path
+}
+
+// saveLogin writes the workspace's refreshed login back to the store, where the copy is still the
+// store's account. A refusal is logged without a file's content and leaves the store as it was.
+func (p *Provider) saveLogin(name v1alpha1.Name, spec v1alpha1.Spec, dataDir, seeded string) {
+	e := p.engine(spec)
+	if e == nil || e.Login == nil {
+		return
+	}
+	p.loginMu.Lock()
+	defer p.loginMu.Unlock()
+	if err := writeBack(e.Login, dataDir, filepath.Join(".home", e.Login.Path), seeded); err != nil {
+		p.log.Warn("the workspace's engine login was not written back to the store, the store is as it was", "workspace", name, "error", err)
+	}
 }

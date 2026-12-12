@@ -425,6 +425,9 @@ func fileOf(id pgtype.UUID, role string, name, media string, size int32, at pgty
 func (s *Store) Upload(ctx context.Context, by string, u product.Upload) (product.File, error) {
 	var out product.File
 	err := s.tx(ctx, func(q *db.Queries) error {
+		if err := q.LockStagedFiles(ctx, by); err != nil {
+			return pgxerr.Classify(err, "lock staged files", nil, nil)
+		}
 		if err := q.DeleteStagedFiles(ctx, int32(product.StagedTTL.Seconds())); err != nil {
 			return pgxerr.Classify(err, "clean staged files", nil, nil)
 		}

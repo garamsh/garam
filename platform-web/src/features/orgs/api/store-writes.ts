@@ -20,24 +20,6 @@ async function refused(): Promise<RegistrationState> {
   };
 }
 
-/** Uploads each chosen file for the order about to be placed and answers their identifiers. */
-async function uploadDocuments(files: readonly File[]): Promise<string[]> {
-  const ids: string[] = [];
-  for (const file of files) {
-    const kept = await garamFetchAuthenticated(
-      `/store/files?name=${encodeURIComponent(file.name)}`,
-      z.object({ id: z.string() }),
-      {
-        method: "POST",
-        headers: { "content-type": "application/octet-stream" },
-        body: await file.arrayBuffer(),
-      },
-    );
-    ids.push(kept.id);
-  }
-  return ids;
-}
-
 const Placing = z.object({
   product: z.string().min(1),
   title: z.string().trim().min(1).max(200),
@@ -60,12 +42,17 @@ export async function placeOrder(
   if (kind !== "me" && kind !== "organization" && kind !== "bot") {
     return refused();
   }
-  const documents = formData
-    .getAll("files")
-    .filter((entry): entry is File => entry instanceof File && entry.size > 0);
+  // The documents were sent apart, each as its own bytes to the Store's
+  // upload route (a Server Action reads at most 1 MB), and arrive here
+  // as the identifiers it answered.
+  const files = formData
+    .getAll("file")
+    .filter(
+      (entry): entry is string => typeof entry === "string" && entry !== "",
+    );
+  if (files.length > 10) return refused();
   let id: string;
   try {
-    const files = await uploadDocuments(documents);
     const order = await garamFetchAuthenticated(
       `/store/products/${encodeURIComponent(product)}/orders`,
       z.object({ id: z.string() }),

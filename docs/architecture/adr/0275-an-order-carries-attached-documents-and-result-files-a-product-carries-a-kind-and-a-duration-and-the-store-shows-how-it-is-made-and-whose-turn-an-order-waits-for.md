@@ -45,9 +45,13 @@ and on the screens of
    is never taken back.
 3. **A file has limits the platform enforces.** At most 8 MiB, a name of
    1 to 200 characters with no path separator and no control character,
-   and a media type the platform derives from the extension and never
-   from what the client sent. An empty file, an over-large one, a bad
-   name and one over the count each get a 400 that names the limit.
+   and a media type the platform derives from the extension, from a
+   list of the types it takes, and never from what the client sent. An
+   empty file, a bad name and one over the count each get a 400 that
+   names the limit, a file over 8 MiB gets a 413, and one of a type the
+   platform does not take gets a 415. The count of waiting files is
+   checked under a lock per person, so two uploads at once cannot pass
+   the cap together.
 4. **A file is read as a download and is never rendered.** The orderer
    reads their order's files at `/store/orders/{order}/files/{file}` and
    the maker's organization at
@@ -82,8 +86,30 @@ and on the screens of
    the count beside Store is the open items on its products' boards,
    read from the platform every 30 seconds. The hub-backed
    `ProductService` and `StoreService`, their bindings and their screens
-   are removed; the hub's product domain stays for the bots that work
-   through it.
+   are removed, and so is the hub's own product and order domain: its
+   packages, its tables (dropped by a desktop migration) and the wake of
+   an item handed on.
+10. **A registered bot works the platform's products as itself.** The
+    bot's tools (`list_products`, `read_product`, `list_items`,
+    `read_item`, `add_item`, `change_item`, `hand_on`, `finish_item`,
+    `place_order`, `list_orders`, `read_order`) call the platform's
+    products and orders routes with the bearer of the bot's own
+    credential (ADR-0255), so the organization's policy decides each
+    call with the bot as principal. A system policy permits the bot
+    `iam:product.read` and `iam:product.work` and not `iam:product.manage`;
+    an organization narrows it with a forbid. A bot places an order for
+    itself and reads only its own. A personal bot has no credential and
+    is served none of these tools. When an item reaches a process, the
+    platform mails the process's owners, bot owners included, in place
+    of the hub's wake.
+11. **A file travels to the platform through a route, not a Server
+    Action.** The console sends each file as its raw bytes to a Route
+    Handler (`/console/store/files` for an order's documents, and a
+    route under the order for a result file), which refuses one over
+    8 MiB before reading it and passes the rest to the platform; a Server
+    Action reads at most 1 MB by default. The order form uploads first
+    and places the order with the identifiers it got. The file sizes
+    are worded in the catalogue of each language.
 
 ## Consequences
 
@@ -100,7 +126,11 @@ and on the screens of
   platform does not answer and for a PC with no organization.
 - A notification no longer opens the one item it names; it opens the
   Products of the organization.
-- `platform/migrations/000117_store_files.up.sql` adds the columns and the
+- A bot's item work is decided by the platform's policy, not by the
+  hub's rules, so an organization can forbid a bot a product action that
+  the hub's local rules would have let it do. Items and orders a bot
+  made in the hub before this change are dropped with its tables.
+- `platform/migrations/000120_store_files.up.sql` adds the columns and the
   table.
 
 ## Signs the decision was wrong

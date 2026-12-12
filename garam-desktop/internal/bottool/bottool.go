@@ -1,7 +1,7 @@
 // Package bottool owns the tools the hub serves a bot: sending chat and
 // mail, reading its inbox, listing whom it can address, listing,
 // reading, creating and changing documents, reading products and moving
-// their items along a process (ADR-0219 decisions 8 to 10, 14, 15 and
+// their items along a process, as the registered bot itself (ADR-0219 decisions 8 to 10, 14, 15 and
 // 18), the tools of each connector the owner gave it (decisions 12
 // and 16, ADR-0223), and the requests it sends with the owner's
 // secrets (ADR-0227). It dispatches each call to the domains as the
@@ -15,9 +15,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
-	"github.com/garamsh/garam/garam-desktop/internal/order"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
-	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
 
 // Entry is the name of the tools entry a bot declares for the hub's
@@ -102,56 +100,36 @@ type Documents interface {
 	DecideCopy(ctx context.Context, decider, id string, apply bool) (document.Copy, error)
 }
 
-// Products is what the tools do with products and their items.
-// product.Service is it.
-type Products interface {
-	Products(ctx context.Context) ([]product.Product, error)
-	Product(ctx context.Context, id string) (product.Product, []product.Process, error)
-	Items(ctx context.Context, f product.Filter) ([]product.Item, error)
-	Item(ctx context.Context, id string) (product.Item, []product.Move, error)
-	CreateItem(ctx context.Context, actor, task string, d product.ItemDraft) (product.Item, error)
-	ChangeItem(ctx context.Context, actor, id string, d product.ItemDraft) (product.Item, error)
-	HandOn(ctx context.Context, actor, task, item string, next []string) (product.Item, error)
-	Finish(ctx context.Context, actor, task, item string) (product.Item, error)
-}
-
-// Orders is what the tools do with the Store's orders. order.Service is
-// it.
-type Orders interface {
-	Place(ctx context.Context, orderer, productID string, d order.Draft) (order.Order, error)
-	Orders(ctx context.Context, orderer string) ([]order.Order, error)
-	Order(ctx context.Context, orderer, id string) (order.Order, error)
-}
-
 type service struct {
 	messages     Messages
 	participants Participants
 	documents    Documents
-	products     Products
-	orders       Orders
+	board        Board
 	connectors   Connectors
 	secrets      Secrets
 	// restricted says whether a bot is served the messaging tools alone.
 	restricted Restricted
 }
 
-// Restricted says whether a bot is served the messaging tools alone, the
-// ones that reach its own chat and mail. A bot registered with an
+// Restricted says whether a bot is served the messaging tools and the
+// board's alone, the ones that reach its own chat and mail and the
+// organization's products and orders. A bot registered with an
 // organization is: it is made from a SOUL and holds nothing of the
-// owner's, so the owner's documents, products, orders, connectors and
-// secrets are neither listed to it nor served it (ADR-0258). A nil
+// owner's, so the owner's documents, connectors and secrets are neither
+// listed to it nor served it (ADR-0258), and the board's tools reach
+// the platform as the bot itself (ADR-0275). A nil
 // Restricted restricts every bot, and an answer it cannot read restricts
 // the bot it was asked of.
 type Restricted func(ctx context.Context, bot string) (bool, error)
 
 // NewService returns the tools over messages, participants, documents,
-// products, connectors and secrets.
+// the platform's board, connectors and secrets.
 func NewService(
-	messages Messages, participants Participants, documents Documents, products Products, orders Orders,
+	messages Messages, participants Participants, documents Documents, board Board,
 	connectors Connectors, secrets Secrets, restricted Restricted,
 ) Service {
 	return &service{
-		messages: messages, participants: participants, documents: documents, products: products, orders: orders,
+		messages: messages, participants: participants, documents: documents, board: board,
 		connectors: connectors, secrets: secrets, restricted: restricted,
 	}
 }

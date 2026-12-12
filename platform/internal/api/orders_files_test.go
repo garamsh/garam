@@ -121,7 +121,9 @@ func TestStore_AnUploadIsRefusedEmptyOversizeOrNamedWithAPath(t *testing.T) {
 	f := newProductFixture(t)
 	f.publish(t)
 	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", "/store/files?name=a.txt", "", f.nobody).Code, "an empty file")
-	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", "/store/files?name=a.txt", strings.Repeat("x", product.MaxFileBytes+1), f.nobody).Code, "over 8 MiB")
+	assert.Equal(t, http.StatusRequestEntityTooLarge, f.do(t, "POST", "/store/files?name=a.txt", strings.Repeat("x", product.MaxFileBytes+1), f.nobody).Code, "over 8 MiB")
+	assert.Equal(t, http.StatusUnsupportedMediaType, f.do(t, "POST", "/store/files?name=run.exe", "x", f.nobody).Code, "an extension the Store does not take")
+	assert.Equal(t, http.StatusUnsupportedMediaType, f.do(t, "POST", "/store/files?name=noextension", "x", f.nobody).Code, "no extension")
 	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", "/store/files?name=..%2Fa.txt", "x", f.nobody).Code, "a path in the name")
 	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", "/store/files?name="+strings.Repeat("n", 201), "x", f.nobody).Code, "a name over 200 characters")
 	assert.Equal(t, http.StatusCreated, f.do(t, "POST", "/store/files?name=ok.txt", strings.Repeat("x", product.MaxFileBytes), f.nobody).Code, "exactly 8 MiB")
@@ -188,4 +190,36 @@ func TestStore_AnOrderHoldsAtMostTwentyResultFiles(t *testing.T) {
 		require.Equal(t, http.StatusCreated, f.do(t, "POST", results, "x", f.admin).Code)
 	}
 	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", results, "x", f.admin).Code)
+}
+
+func TestStore_AFileOfAnotherOrderIsReadThroughNoOrderItIsNotOn(t *testing.T) {
+	f := newProductFixture(t)
+	p := f.publish(t)
+	place := func(name string) (apigen.Order, apigen.OrderFile) {
+		up := decodeBody[apigen.OrderFile](t, f.do(t, "POST", "/store/files?name="+name, "secret "+name, f.nobody))
+		rec := f.do(t, "POST", "/store/products/"+p.Id+"/orders", `{"title":"x","for":"me","files":["`+up.Id+`"]}`, f.nobody)
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		return decodeBody[apigen.Order](t, rec), up
+	}
+	first, firstFile := place("first.txt")
+	second, secondFile := place("second.txt")
+
+	assert.Equal(t, http.StatusOK, f.do(t, "GET", "/store/orders/"+first.Id+"/files/"+firstFile.Id, "", f.nobody).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", "/store/orders/"+first.Id+"/files/"+secondFile.Id, "", f.nobody).Code,
+		"the orderer reads a file through the order it is not on: none")
+	assert.Equal(t, http.StatusOK, f.do(t, "GET", f.path("/product-orders/"+second.Id+"/files/"+secondFile.Id), "", f.admin).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", f.path("/product-orders/"+second.Id+"/files/"+firstFile.Id), "", f.admin).Code,
+		"the maker reads a file through the order it is not on: none")
+}
+
+func TestStore_AMemberWithoutIamProductReadDownloadsNoFileOfAReceivedOrder(t *testing.T) {
+	f := newProductFixture(t)
+	p := f.publish(t)
+	up := decodeBody[apigen.OrderFile](t, f.do(t, "POST", "/store/files?name=brief.txt", "brief", f.nobody))
+	o := decodeBody[apigen.Order](t, f.do(t, "POST", "/store/products/"+p.Id+"/orders", `{"title":"x","for":"me","files":["`+up.Id+`"]}`, f.nobody))
+	file := f.path("/product-orders/" + o.Id + "/files/" + up.Id)
+
+	assert.Equal(t, http.StatusOK, f.do(t, "GET", file, "", f.reader).Code, "a member who reads the organization's products downloads it")
+	delete(f.allowed, permission{userGRNOf("reader-sub"), org.ActionProductRead})
+	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", file, "", f.reader).Code, "a member the policy does not allow iam:product.read downloads none")
 }

@@ -35,21 +35,10 @@ type Service interface {
 	// Fits says whether Send takes body as a message's text: one with
 	// text that the daemon reads in one request.
 	Fits(body string) bool
-	// Wake keeps w as the actor's chat to the next owner, a group's
-	// lead for a group, if the hub allows it as a wake. It holds one
-	// that needs the owner's grant and keeps one it refuses as refused.
-	// Asked again under an ID it keeps, it answers what that came to.
-	// An actor waking themself, or a group they lead, wakes nobody.
-	Wake(ctx context.Context, w Wake) (Woken, error)
 	// InHand answers nil where who acts from task as Send requires of a
 	// sender: the owner from none, a bot from the task it has in hand.
 	// Else it answers ErrNoTask.
 	InHand(ctx context.Context, who, task string) error
-	// Outcome answers what the wake it kept under id has come to since,
-	// a held one approved or refused included.
-	Outcome(ctx context.Context, id string) (Woken, error)
-	// RefuseHandOffs refuses every held wake about one of items.
-	RefuseHandOffs(ctx context.Context, items []string) error
 	// Conversation answers the default chat between the two
 	// participants, a task's result to a bot, which is mail, included.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)

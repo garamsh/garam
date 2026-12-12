@@ -26,8 +26,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
-	"github.com/garamsh/garam/garam-desktop/internal/order"
-	ordersqlite "github.com/garamsh/garam/garam-desktop/internal/order/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -38,8 +36,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
-	"github.com/garamsh/garam/garam-desktop/internal/product"
-	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -54,11 +50,11 @@ type Hub struct {
 	Messages     message.Service
 	Automations  automation.Service
 	Documents    document.Service
-	Products     product.Service
-	// Orders are the Store's orders (ADR-0236).
-	Orders     order.Service
-	Connectors connectors.Service
-	Secrets    secret.Service
+	Connectors   connectors.Service
+	// Board is the platform as each registered bot itself reads and
+	// moves the organization's products and orders (ADR-0275).
+	Board   bottool.Board
+	Secrets secret.Service
 	// Organizations are the organizations this PC joined (ADR-0225).
 	Organizations organization.Service
 	// Decisions are what the organizations decide about the bots shown
@@ -202,11 +198,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		connectormcp.New(), oauth.New(), connectors.GitHub)
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		agent.ReservedEnvironmentName)
-	products := product.NewService(productsqlite.New(db), participants,
-		ProductOrganizations{Organizations: organizations}, Waker{Messages: gated}, parts.Now)
-	orders := order.NewService(ordersqlite.New(db), products, participants, parts.Now)
+	board := boardOf(platform2, registered)
 	return Hub{
-		Orders:        orders,
+		Board:         board,
 		Organizations: organizations,
 		Decisions:     decisions,
 		Participants:  participants,
@@ -217,10 +211,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Material:      handled,
 		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
 		Documents:     documents,
-		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
+		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, connected, secrets,
 			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil

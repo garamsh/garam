@@ -422,70 +422,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `list_connectors` tells a bot which connectors it is given, and
   `ask_for_connector` asks the owner for one it is not, refused with
   `needs-grant` until the owner gives it.
-- `internal/product/` holds the products, their processes and their
-  items, with its SQLite code in `sqlite/`: a product's name, manager,
-  organization, promotion and whether it is published, a process's name, owner and next processes, an item's
-  process, parent, title, content and state, and each item's moves
-  (from which process, to which, by whom, when, and what came of the
-  wake). Names are at most 200 characters, and an item's title and
-  content follow a document's limits, so a bot reads the largest item
-  in one tool answer. A bot's hand-on, creation or finish is first
-  checked through the `Waker` to come from the task it has in hand, and
-  each kept is kept with its move; the next owner is then woken through
-  the `Waker`. A wake held, denied or failing leaves the item moved. A
-  move no answer was kept for is asked again under the same identifier
-  at start and every minute while the app runs, the app waiting for a
-  pass to stop before it closes the database; one that fails each time
-  is asked each time, and the app's log says why. A move whose wake was
-  held reads what the owner's approval or refusal made of it, which the
-  `Waker` answers and which is kept once read. Removing a product
-  refuses, through the `Waker`, the wakes still held about its items
-  before it removes them. `internal/app/` binds the products, processes
-  and items to the page, as the owner, and the rules are under Products
-  below. The page no longer binds them: the `ProductService` and
-  `StoreService` and the Products screen were removed
-  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)), and the hub's product domain is read by
-  the bots' tools and the waker alone. A product belongs to an organization this PC joined
-  ([ADR 0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)):
-  `Products` lists the current organization's and none for this PC
-  only, `SetPromotion`, `Publish` and `Unpublish` keep what the Store
-  shows, and `list_products` tells a bot each product's organization
-  and whether it is published.
-  An order on a published product ([ADR 0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)) is an item at
-  its first process kept beside a record in `internal/order/`; the
-  bots' `place_order`, `list_orders` and
-  `read_order` place and read it (the page's `StoreService` is gone,
-  [ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)), and its result is the item's content
-  kept when it is first read done.
-- The app's `Waker` is `internal/message/`'s `Wake`, which keeps a
-  move's wake as the actor's chat to the owner of the process reached,
-  a group's lead for a group, naming the group and the item, under the
-  move's identifier. `Check` decides it as a `wake` with the hand-off
-  as its context, in the actor's chain: the owner's starts one, and a
-  bot's is that of the task it names, one deeper, which may have ended
-  by the time it is asked again. Allowed, it gives a bot a
-  task whose input is the move's text, or notifies a person and shows
-  in their chat; needing a grant, it is held, and approving it for good
-  grants `wake`; denied, it is kept refused. Asked again under the same
-  identifier it answers what it came to and wakes nobody twice. An
-  actor, the owner or a bot, whose move reaches themself or a group
-  they lead wakes nobody, and nothing is held. The `Waker` also answers
-  whether a bot acts from the task it has in hand, as `Send` checks it,
-  what a held wake came to once the owner answered it, and refuses the
-  held wakes about items a removal takes.
-- A person is notified once for each hand-off to them, recorded as
-  told before it is sent as a reply is, as "the actor handed you" and
-  the item's title; a click raises the window and has the page open the
-  item (`open-item`).
+- The hub keeps no products, processes, items or orders. They live on the
+  platform and a registered bot works them through `internal/bottool/`'s
+  `Board`, which `internal/account/` implements with the platform SDK
+  and the bearer of the bot's own credential (`registeredbot.Acting`),
+  so the platform decides each call as that bot under the organization's
+  policy ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md), ADR-0255). A personal bot has no
+  credential and is served no board tool. The platform wakes the next
+  owner of an item by mail; the hub keeps no wake of its own.
+- A click on a notification opens the Products of the organization the
+  person works in, choosing the first organization joined where This PC
+  only was chosen; a person in no organization has no Products and the
+  click only raises the window ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The hub's own products screen,
+  process flow and item page are removed.
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- A click on a notification of a hand-off raises the window and has the
-  page open the Products of the organization it works in, choosing the
-  first organization joined where This PC only was chosen, also for a click
-  from before the core said who is signed in; a person in no organization
-  has no Products and the click only raises the window
-  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The hub's own products screen, its
-  process flow and its item page are removed.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants
@@ -565,61 +516,26 @@ once the registered bot's record carries the value (#2779;
 
 ## Products
 
-A product belongs to one organization, the one current when it was
-made, and has a manager: a person, a bot or a group. Processes form
-chains and branches; items move along them and may split into sub-items,
-and handing an item on wakes the next owner (decisions 14 and 15).
-Where the ADR is silent the hub decides (#2438):
+A product belongs to one organization and is kept by the platform, not
+by the hub ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The rules of who acts, how an item is
+handed on, split and finished, and what an order carries are the
+platform's, in [organizations.md](./organizations.md) and
+[authz.md](./authz.md). What the hub decides is how a bot reaches them:
 
-- **Organization.** A product is made in the current organization and
-  never moves; with this PC only chosen none is made and none is
-  listed. A product, its items and their actions are opened in every
-  joined organization; one of an organization this PC left is kept and
-  answered as no such product until it joins again. Products kept
-  before they had one go to the current organization, else the first
-  joined, else the first one chosen (ADR 0234 decisions 1 to 3).
-- **Promotion and publishing.** The manager (a group through its lead)
-  and the owner write a promotion: a title (200 characters), a short
-  intro (300), an introduction (128 KiB) and a cover image as a
-  PNG, JPEG, WebP or GIF `data:` URL of at most 512 KiB, never SVG. A
-  product is published with a title, a short intro and a process, and
-  while published keeps them (ADR 0234 decisions 4 and 5).
-- **Who acts.** The owner does everything, and only the owner creates a
-  product. A product's manager changes and removes the product, adds,
-  changes and removes its processes, and creates, changes, hands on and
-  finishes any of its items. A process's owner creates items in it and
-  changes, hands on and finishes the items in it. A group does each
-  through its lead; its other members do not. Nobody else changes
-  anything, and everyone reads everything. An actor is a participant,
-  never a group, and who acts is the caller's identity, never an
-  argument. This is the product domain's own rule, not an action of
-  `Check`.
-- **Next processes** are other processes of the same product, never the
-  process itself. A cycle through other processes is kept, so a review
-  can send an item back; the wake chain's limits stop a runaway loop of
-  bots.
-- **Handing on** names one or more of the item's process's next
-  processes. One moves the item there. Several make a sub-item in each,
-  with the same title and its content copied, and the parent waits in
-  its process; the parent's own move of the split wakes nobody, each
-  sub-item's move wakes its owner. A sub-item may be handed on and split
-  in turn.
-- **Done and the join.** An item at a final process is finished and is
-  done. A parent whose sub-items are all done is open again in its own
-  process, to be handed on again or, at a final process, finished; its
-  process's owner is woken for it as a hand-off from the owner of the
-  last sub-item's process. No other join exists.
-- **States** are open (at its process, its owner's to act on), waiting
-  (on its sub-items) and done. A done item is not changed or handed on
-  again; a waiting one is changed but neither handed on nor finished.
-- **Creating** an item wakes its process's owner with no hand-off, so a
-  bot creating an item in another's process is held unless a lead rule
-  or a grant covers it. Creating one in a process of one's own, or of a
-  group one leads, wakes nobody, for a bot as for the owner (#2451).
-- **Removing** a process needs it to hold no item and to be no
-  process's next; removing a product removes its processes, items and
-  moves, and refuses the hand-offs about its items still held for the
-  owner, so no approval wakes a bot for an item gone.
+- **As itself.** A registered bot calls the platform's products and
+  orders routes with the bearer of its own credential, so the organization's
+  policy decides the call with the bot as principal. The system policy
+  lets it read products and work their items (`iam:product.read` and
+  `iam:product.work`) and not manage them; an organization narrows that
+  with a forbid. A bot never acts as its owner.
+- **Tools.** `list_products`, `read_product`, `list_items`, `read_item`,
+  `add_item`, `change_item`, `hand_on`, `finish_item`, `place_order`,
+  `list_orders` and `read_order` are served to a bot registered with an
+  organization and to no other. A registered bot not credentialed on this
+  PC, or no longer registered, is refused with a plain answer.
+- **Orders.** A bot places an order for itself and reads only its own;
+  the platform answers whose turn an order waits for and its result files.
+
 
 ## Connectors, automations and documents
 

@@ -224,6 +224,11 @@ SELECT (SELECT count(*) FROM products p WHERE p.org_grn = @org_grn AND p.publish
        (SELECT count(*) FROM org_members m WHERE m.org_grn = @org_grn)::int AS people,
        (SELECT count(*) FROM registered_bots b WHERE b.org_grn = @org_grn AND b.state = 'active')::int AS bots;
 
+-- name: LockStagedFiles :exec
+-- One person's uploads wait on each other, so the count below is the
+-- count the insert follows and two uploads cannot both pass the cap.
+SELECT pg_advisory_xact_lock(hashtextextended('store_files/' || @owner::text, 0));
+
 -- name: DeleteStagedFiles :exec
 DELETE FROM store_files WHERE order_id IS NULL AND created_at < now() - make_interval(secs => @ttl_seconds::int);
 

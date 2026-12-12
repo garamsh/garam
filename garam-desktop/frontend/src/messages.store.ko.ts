@@ -3,6 +3,9 @@ import type { storeEn } from "./messages.store.en";
 // The words of the Store and of an organization's Products (ADR-0272),
 // in Korean. Merged into `ko` in messages.ko.ts.
 export const storeKo: Record<keyof typeof storeEn, string> = {
+  "shop.size.bytes": "{n} 바이트",
+  "shop.size.kib": "{n} KiB",
+  "shop.size.mib": "{n} MiB",
   "shop.title": "스토어",
   "shop.browse": "둘러보기",
   "shop.yourOrders": "내 주문",

@@ -10,32 +10,41 @@ import (
 )
 
 func TestUpload_Valid(t *testing.T) {
-	ok := func(name, media string, n int) product.Upload {
-		return product.Upload{Name: name, MediaType: media, Data: []byte(strings.Repeat("x", n))}
+	ok := func(name string, n int) product.Upload {
+		return product.Upload{Name: name, Data: []byte(strings.Repeat("x", n))}
 	}
-	got, err := ok("  brief.pdf ", "Application/PDF", 3).Valid()
+	got, err := ok("  brief.PDF ", 3).Valid()
 	assert.NoError(t, err)
-	assert.Equal(t, "brief.pdf", got.Name)
-	assert.Equal(t, "application/pdf", got.MediaType)
-	got, err = ok("a", "", 1).Valid()
+	assert.Equal(t, "brief.PDF", got.Name)
+	assert.Equal(t, "application/pdf", got.MediaType, "the type is the extension's, whatever its case")
+	got, err = ok("sheet.xlsx", 1).Valid()
 	assert.NoError(t, err)
-	assert.Equal(t, "application/octet-stream", got.MediaType, "no type is opaque bytes")
+	assert.Equal(t, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", got.MediaType)
+	got, err = (product.Upload{Name: "a.txt", MediaType: "text/html", Data: []byte("x")}).Valid()
+	assert.NoError(t, err)
+	assert.Equal(t, "text/plain", got.MediaType, "a type the sender claims is not the one kept")
 
-	for name, u := range map[string]product.Upload{
-		"empty name":    ok("  ", "", 1),
-		"path":          ok("a/b.txt", "", 1),
-		"backslash":     ok(`a\b.txt`, "", 1),
-		"control":       ok("a\x00b", "", 1),
-		"long name":     ok(strings.Repeat("n", 201), "", 1),
-		"empty bytes":   ok("a", "", 0),
-		"over 8 MiB":    ok("a", "", product.MaxFileBytes+1),
-		"type no slash": ok("a", "text", 1),
-		"long type":     ok("a", "text/"+strings.Repeat("p", 130), 1),
+	for name, c := range map[string]struct {
+		u    product.Upload
+		want error
+	}{
+		"empty name":      {ok("  ", 1), product.ErrFileName},
+		"path":            {ok("a/b.txt", 1), product.ErrFileName},
+		"backslash":       {ok(`a\b.txt`, 1), product.ErrFileName},
+		"control":         {ok("a\x00b.txt", 1), product.ErrFileName},
+		"long name":       {ok(strings.Repeat("n", 201)+".txt", 1), product.ErrFileName},
+		"empty bytes":     {ok("a.txt", 0), product.ErrFileEmpty},
+		"over 8 MiB":      {ok("a.txt", product.MaxFileBytes+1), product.ErrFileSize},
+		"no extension":    {ok("a", 1), product.ErrFileType},
+		"a program":       {ok("run.exe", 1), product.ErrFileType},
+		"a page":          {ok("page.html", 1), product.ErrFileType},
+		"a script":        {ok("run.sh", 1), product.ErrFileType},
+		"only a dot name": {ok(".txt.exe", 1), product.ErrFileType},
 	} {
-		_, err := u.Valid()
-		assert.Error(t, err, name)
+		_, err := c.u.Valid()
+		assert.ErrorIs(t, err, c.want, name)
 	}
-	_, err = ok("a", "", product.MaxFileBytes).Valid()
+	_, err = ok("a.txt", product.MaxFileBytes).Valid()
 	assert.NoError(t, err, "8 MiB exactly")
 }
 

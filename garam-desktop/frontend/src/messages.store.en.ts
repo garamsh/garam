@@ -1,6 +1,9 @@
 // The words of the Store and of an organization's Products (ADR-0272),
 // in English. Merged into `en` in messages.en.ts.
 export const storeEn = {
+  "shop.size.bytes": "{n} B",
+  "shop.size.kib": "{n} KiB",
+  "shop.size.mib": "{n} MiB",
   "shop.title": "Store",
   "shop.browse": "Browse",
   "shop.yourOrders": "Your orders",

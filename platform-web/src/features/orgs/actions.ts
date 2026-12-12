@@ -168,7 +168,6 @@ export {
   shareDocument,
 } from "./api/document-writes";
 export {
-  addOrderResult,
   addProductItem,
   addProductProcess,
   createProduct,

@@ -1,15 +1,9 @@
 import { Paperclip } from "lucide-react";
 
 import type { OrderFile } from "@/features/orgs";
+import { sizeText } from "@/lib/file-size";
 import { readLocale } from "@/lib/locale-server";
 import { translator } from "@/lib/messages";
-
-/** A size as people read it: bytes below a KiB, then KiB or MiB. */
-export function sizeText(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
 
 /**
  * The files of an order, each a download. `base` is the path whose
@@ -35,7 +29,7 @@ export async function OrderFiles({
           >
             <Paperclip aria-hidden className="size-4" />
             <span className="wrap-anywhere">{file.name}</span>
-            <span className="text-muted-foreground">{sizeText(file.size)}</span>
+            <span className="text-muted-foreground">{sizeText(t, file.size)}</span>
           </a>
         </li>
       ))}

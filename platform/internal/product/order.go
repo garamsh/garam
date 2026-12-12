@@ -23,8 +23,9 @@ var (
 	ErrOrderMessage  = errorx.NewWithCode(errorx.KindInvalidArgument, "order.message", "a message is not empty and at most 10000 characters", nil)
 	ErrOrderGone     = errorx.NewWithCode(errorx.KindFailedPrecondition, "order.gone", "the maker no longer keeps the work of this order", nil)
 	ErrFileName      = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_name", "a file has a name of 1 to 200 characters, without a path or control characters", nil)
-	ErrFileSize      = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_size", "a file is not empty and at most 8 MiB", nil)
-	ErrFileType      = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_type", "a file's type is a media type of at most 127 characters", nil)
+	ErrFileSize      = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_size", "a file is at most 8 MiB", nil)
+	ErrFileEmpty     = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_empty", "a file is not empty", nil)
+	ErrFileType      = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_type", "a file is a document, a sheet, a slide deck, text, data, an image or an archive: its name ends in a known extension", nil)
 	ErrFileCount     = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_count", "an order carries at most 10 attached documents and 20 result files", nil)
 	ErrFileNotFound  = errorx.NewWithCode(errorx.KindNotFound, "order.file_not_found", "file not found", nil)
 	ErrFileKept      = errorx.NewWithCode(errorx.KindFailedPrecondition, "order.file_kept", "an attached document is the orderer's record and is not removed; a result file is", nil)
@@ -78,28 +79,61 @@ type File struct {
 	CreatedAt time.Time
 }
 
-// Upload is a file as it arrives: a name, a type and its bytes.
+// Upload is a file as it arrives: a name and its bytes. Its type is
+// the one its name's extension stands for, and is set by Valid.
 type Upload struct {
 	Name      string
 	MediaType string
 	Data      []byte
 }
 
-// Valid answers u with its name and type cleaned, or why it is not kept.
+// mediaTypes are the files an order carries, by the extension of their
+// names: documents, sheets and slide decks, text and data, images, and
+// archives. A file with any other extension, or with none, is refused.
+// Whatever it is, it is served as opaque bytes (ADR-0275 decision 4).
+var mediaTypes = map[string]string{
+	".pdf": "application/pdf", ".rtf": "application/rtf",
+	".doc": "application/msword", ".xls": "application/vnd.ms-excel", ".ppt": "application/vnd.ms-powerpoint",
+	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	".odt":  "application/vnd.oasis.opendocument.text", ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+	".odp": "application/vnd.oasis.opendocument.presentation",
+	".txt": "text/plain", ".md": "text/markdown", ".csv": "text/csv", ".tsv": "text/tab-separated-values",
+	".json": "application/json", ".yaml": "application/yaml", ".yml": "application/yaml", ".xml": "application/xml",
+	".diff": "text/x-diff", ".patch": "text/x-diff", ".log": "text/plain",
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+	".svg": "image/svg+xml", ".zip": "application/zip", ".tar": "application/x-tar", ".gz": "application/gzip",
+	".tgz": "application/gzip",
+}
+
+// MediaTypeOf answers the type a file's name stands for, by its
+// extension, and whether the Store takes such a file.
+func MediaTypeOf(name string) (string, bool) {
+	dot := strings.LastIndexByte(name, '.')
+	if dot < 0 {
+		return "", false
+	}
+	media, ok := mediaTypes[strings.ToLower(name[dot:])]
+	return media, ok
+}
+
+// Valid answers u with its name cleaned and its type set, or why it is
+// not kept.
 func (u Upload) Valid() (Upload, error) {
 	name := strings.TrimSpace(u.Name)
 	if !clean(name) || name == "" || strings.ContainsAny(name, `/\`) ||
 		utf8.RuneCountInString(name) > MaxFileNameRunes {
 		return Upload{}, ErrFileName
 	}
-	if len(u.Data) == 0 || len(u.Data) > MaxFileBytes {
+	if len(u.Data) == 0 {
+		return Upload{}, ErrFileEmpty
+	}
+	if len(u.Data) > MaxFileBytes {
 		return Upload{}, ErrFileSize
 	}
-	media := strings.ToLower(strings.TrimSpace(u.MediaType))
-	if media == "" {
-		media = "application/octet-stream"
-	}
-	if !clean(media) || len(media) > 127 || !strings.Contains(media, "/") {
+	media, ok := MediaTypeOf(name)
+	if !ok {
 		return Upload{}, ErrFileType
 	}
 	return Upload{Name: name, MediaType: media, Data: u.Data}, nil

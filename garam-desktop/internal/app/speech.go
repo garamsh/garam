@@ -140,18 +140,3 @@ func chatWords(t Tongue, sender string, replied bool) (title, body string) {
 	}
 	return sender + " wrote to you", "Open garam to read it."
 }
-
-// handOffWords words an item named item that sender handed to the
-// person, item empty where its title could not be read.
-func handOffWords(t Tongue, sender, item string) (title, body string) {
-	if t == Korean {
-		if item == "" {
-			item = "항목"
-		}
-		return sender + "님이 " + item + "을(를) 넘겼습니다", "garam을 열어 확인하세요."
-	}
-	if item == "" {
-		item = "an item"
-	}
-	return sender + " handed you " + item, "Open garam to see it."
-}

@@ -1,4 +1,10 @@
+import type { Word } from "./messages.en";
 import type { FileContent, FileUpload } from "./shop";
+
+type Translate = (
+  word: Word,
+  values?: Record<string, string | number>,
+) => string;
 
 // What the person chose, as the core takes it: the name and the bytes
 // in base64, as Wails carries a byte slice.
@@ -25,11 +31,13 @@ export function saveContent(name: string, content: FileContent) {
   URL.revokeObjectURL(url);
 }
 
-// A size in bytes, as a person reads it.
-export function sizeText(size: number) {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MiB`;
+// A size in bytes, as a person reads it, in the words of their language.
+export function sizeText(t: Translate, size: number) {
+  if (size < 1024) return t("shop.size.bytes", { n: size });
+  if (size < 1024 * 1024) {
+    return t("shop.size.kib", { n: (size / 1024).toFixed(1) });
+  }
+  return t("shop.size.mib", { n: (size / (1024 * 1024)).toFixed(1) });
 }
 
 // The kinds the Store files a product under, as the platform names them.

@@ -5,7 +5,6 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"path"
 
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -34,6 +33,16 @@ func (s *Server) storeCall(r *http.Request) (*user.User, error) {
 		return nil, errorx.New(errorx.KindUnavailable, "the Store is not configured")
 	}
 	return s.currentUser(r)
+}
+
+// botStoreCall is storeCall for a route a registered bot calls as
+// itself: the person, or the bot whose credential the request carries
+// (ADR-0275).
+func (s *Server) botStoreCall(r *http.Request) (*user.User, error) {
+	if s.market == nil {
+		return nil, errorx.New(errorx.KindUnavailable, "the Store is not configured")
+	}
+	return s.actor(r)
 }
 
 func storeProductToAPI(o product.Offer, withIntro bool) apigen.StoreProduct {
@@ -123,7 +132,13 @@ func (s *Server) orderDetail(r *http.Request, o product.Order) (apigen.OrderDeta
 
 // ownOrder reads an order the caller placed; another person's is none.
 func (s *Server) ownOrder(r *http.Request, id string) (*user.User, product.Order, error) {
-	u, err := s.storeCall(r)
+	return s.ownOrderBy(r, id, s.storeCall)
+}
+
+// ownOrderBy is ownOrder for the caller call names: a route a registered
+// bot calls as itself passes botStoreCall.
+func (s *Server) ownOrderBy(r *http.Request, id string, call func(*http.Request) (*user.User, error)) (*user.User, product.Order, error) {
+	u, err := call(r)
 	if err != nil {
 		return nil, product.Order{}, err
 	}
@@ -232,6 +247,10 @@ func (s *Server) GetStoreProductImage(w http.ResponseWriter, r *http.Request, id
 // organization they belong to and hold iam:product.order in, or an
 // active registered bot of theirs.
 func (s *Server) orderedFor(r *http.Request, u *user.User, d apigen.OrderDraft) (product.ForKind, string, error) {
+	if isRegisteredBot(u) && d.For != apigen.OrderDraftForMe {
+		// A bot orders as itself: it speaks for no organization and owns no bot.
+		return "", "", product.ErrOrderFor
+	}
 	switch d.For {
 	case apigen.OrderDraftForMe:
 		return product.ForMe, u.GRN.String(), nil
@@ -269,7 +288,7 @@ func (s *Server) orderedFor(r *http.Request, u *user.User, d apigen.OrderDraft) 
 // PlaceOrder orders a published product in the name of the caller, an
 // organization they order for, or a bot of theirs.
 func (s *Server) PlaceOrder(w http.ResponseWriter, r *http.Request, id apigen.ProductID) {
-	u, err := s.storeCall(r)
+	u, err := s.botStoreCall(r)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -320,7 +339,7 @@ func (s *Server) PlaceOrder(w http.ResponseWriter, r *http.Request, id apigen.Pr
 
 // ListMyOrders lists the orders the caller placed.
 func (s *Server) ListMyOrders(w http.ResponseWriter, r *http.Request) {
-	u, err := s.storeCall(r)
+	u, err := s.botStoreCall(r)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -336,7 +355,7 @@ func (s *Server) ListMyOrders(w http.ResponseWriter, r *http.Request) {
 // GetMyOrder reads an order the caller placed, with its steps and
 // conversation.
 func (s *Server) GetMyOrder(w http.ResponseWriter, r *http.Request, id apigen.OrderID) {
-	_, o, err := s.ownOrder(r, id)
+	_, o, err := s.ownOrderBy(r, id, s.botStoreCall)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -471,7 +490,8 @@ func fileToAPI(f product.File) apigen.OrderFile {
 }
 
 // readUpload reads the body of an upload, refusing one over the limit
-// without reading past it, and names its media type from its extension.
+// without reading past it, and names its media type from its extension
+// where the Store takes the file.
 func readUpload(w http.ResponseWriter, r *http.Request, name string) (product.Upload, error) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, product.MaxFileBytes+1))
 	if err != nil {
@@ -481,9 +501,7 @@ func readUpload(w http.ResponseWriter, r *http.Request, name string) (product.Up
 		}
 		return product.Upload{}, errorx.Wrap(err, "request body", errorx.KindInvalidArgument)
 	}
-	return product.Upload{
-		Name: name, MediaType: mime.TypeByExtension(path.Ext(name)), Data: data,
-	}.Valid()
+	return product.Upload{Name: name, Data: data}.Valid()
 }
 
 // writeFile sends a file as a download. Whatever type it claims, it is

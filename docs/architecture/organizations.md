@@ -324,11 +324,21 @@ an order against it is an item at its first process plus a record
   `product.Market` and read only as downloads: at most 8 MiB a file, 10
   attached and 20 handed over an order, a name without a path
   ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). `turn` says whose move an open order waits for: the
-  orderer's when the maker spoke last, the maker's otherwise.
+  orderer's when the maker spoke last, the maker's otherwise, and none
+  once it is delivered or withdrawn. A file over 8 MiB is refused with a
+  413 and one of a type the platform does not take with a 415; the
+  waiting files of a person are counted under a lock, so two uploads at
+  once cannot pass the cap.
+- A registered bot works products and orders as itself, with the bearer
+  of its own credential: a system policy permits it `iam:product.read`
+  and `iam:product.work` and not `iam:product.manage`, an organization
+  narrows that with a forbid, a bot places an order for itself and reads
+  only its own, and the platform mails a process's owners when an item
+  reaches it ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)).
 - A read of one published product answers its chain of processes and the
   maker's counts of published products, members and active registered
   bots; the listing answers neither, and filters by `kind`.
 - `platform/api/openapi.yaml` (tag `product`) is authoritative for the
   routes under `/store` and `/orgs/{org}/product-orders`, and
   `platform/migrations/000115_store_orders.up.sql` and
-  `000117_store_files.up.sql` for the tables.
+  `000120_store_files.up.sql` for the tables.

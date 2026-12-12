@@ -43,7 +43,7 @@ export function OrderFiles({
               {file.name}
             </Button>
             <span className="text-xs text-muted-foreground">
-              {sizeText(file.size)}
+              {sizeText(t, file.size)}
             </span>
             {remove && removeLabel && (
               <Button

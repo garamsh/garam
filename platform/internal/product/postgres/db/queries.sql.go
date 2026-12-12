@@ -899,6 +899,17 @@ func (q *Queries) LockSiblings(ctx context.Context, parentID pgtype.UUID) ([]Loc
 	return items, nil
 }
 
+const lockStagedFiles = `-- name: LockStagedFiles :exec
+SELECT pg_advisory_xact_lock(hashtextextended('store_files/' || $1::text, 0))
+`
+
+// One person's uploads wait on each other, so the count below is the
+// count the insert follows and two uploads cannot both pass the cap.
+func (q *Queries) LockStagedFiles(ctx context.Context, owner string) error {
+	_, err := q.db.Exec(ctx, lockStagedFiles, owner)
+	return err
+}
+
 const makerCounts = `-- name: MakerCounts :one
 SELECT (SELECT count(*) FROM products p WHERE p.org_grn = $1 AND p.published)::int AS products,
        (SELECT count(*) FROM org_members m WHERE m.org_grn = $1)::int AS people,

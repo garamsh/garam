@@ -3183,7 +3183,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a document to attach to an order. Requires a signed-in person.
-         * @description The body is the file's bytes, at most 8 MiB; its media type is read from the name's extension. The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
          */
         post: operations["uploadOrderFile"];
         delete?: never;
@@ -3223,7 +3223,7 @@ export interface paths {
         put?: never;
         /**
          * Hand over a result file of an order. Requires `iam:product.work`.
-         * @description The body is the file's bytes, at most 8 MiB. An order holds at most 20 result files; a withdrawn order takes none.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
          */
         post: operations["addOrderResult"];
         delete?: never;
@@ -11993,6 +11993,8 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -12059,6 +12061,8 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

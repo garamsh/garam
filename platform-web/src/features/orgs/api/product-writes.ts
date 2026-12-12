@@ -249,36 +249,6 @@ export async function sayToOrderer(
   });
 }
 
-/** Hands a result file over on a received order, as the maker (`iam:product.work`). */
-export async function addOrderResult(
-  _state: RegistrationState,
-  formData: FormData,
-): Promise<RegistrationState> {
-  const parsed = z
-    .object({ org: z.string().min(1), order: z.string().min(1) })
-    .safeParse(Object.fromEntries(formData));
-  const file = formData.get("file");
-  if (!parsed.success || !(file instanceof File) || file.size === 0) {
-    return refused("products.refused");
-  }
-  const { org, order } = parsed.data;
-  try {
-    await garamFetchAuthenticated(
-      `/orgs/${encodeURIComponent(org)}/product-orders/${encodeURIComponent(order)}/files?name=${encodeURIComponent(file.name)}`,
-      z.unknown(),
-      {
-        method: "POST",
-        headers: { "content-type": "application/octet-stream" },
-        body: await file.arrayBuffer(),
-      },
-    );
-  } catch (error) {
-    return refusal(error);
-  }
-  revalidatePath(`/console/orgs/${org}/products`, "layout");
-  return { status: "done" };
-}
-
 /** Removes a result file of a received order, as the maker (`iam:product.work`). */
 export async function removeOrderResult(
   _state: RegistrationState,

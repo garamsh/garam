@@ -103,8 +103,6 @@ func main() {
 			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
-			application.NewService(app.NewProductService(hub.Products, hub.Orders)),
-			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewBotRequestService(signedIn)),

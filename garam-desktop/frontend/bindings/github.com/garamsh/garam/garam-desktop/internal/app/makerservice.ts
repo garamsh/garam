@@ -17,10 +17,25 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as account$0 from "../account/models.js";
 
 /**
+ * AddResult hands a file over with the result of a received order.
+ */
+export function AddResult(org: string, order: string, f: account$0.FileUpload): $CancellablePromise<account$0.OrderFile> {
+    return $Call.ByID(3172224609, org, order, f);
+}
+
+/**
  * Board answers one product with its processes and items.
  */
 export function Board(org: string, product: string): $CancellablePromise<account$0.Board> {
     return $Call.ByID(1719684527, org, product);
+}
+
+/**
+ * File reads a document the orderer attached to an order the
+ * organization received, or a result file it handed over.
+ */
+export function File(org: string, order: string, file: string): $CancellablePromise<account$0.FileContent> {
+    return $Call.ByID(741978215, org, order, file);
 }
 
 /**
@@ -63,6 +78,13 @@ export function Promote(org: string, product: string, p: account$0.Promotion): $
  */
 export function Publish(org: string, product: string, shown: boolean): $CancellablePromise<account$0.MakerProduct> {
     return $Call.ByID(1351056364, org, product, shown);
+}
+
+/**
+ * RemoveResult takes a result file back from a received order.
+ */
+export function RemoveResult(org: string, order: string, file: string): $CancellablePromise<void> {
+    return $Call.ByID(2132379712, org, order, file);
 }
 
 /**

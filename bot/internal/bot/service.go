@@ -111,11 +111,11 @@ type service struct {
 	available func(a Availability, generation int64)
 }
 
-// NewService returns a Service running on options.
 // retryWait is how long a host child waits for its daemon to say whether a task that failed at an
 // engine account runs again (ADR 0072): the daemon answers as it takes the task's failure report.
 const retryWait = 15 * time.Second
 
+// NewService returns a Service running on options.
 func NewService(options Options) Service {
 	return &service{options: options}
 }

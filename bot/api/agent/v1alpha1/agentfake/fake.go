@@ -30,6 +30,10 @@ import (
 // HoldText is the input that keeps a task running until it is stopped.
 const HoldText = "conformance: hold"
 
+// BuiltinToolText is the input of a task that, where the adapter makes model or tool calls, uses one
+// tool of the harness's own, as a toolCall and a toolResult event, before it ends.
+const BuiltinToolText = "conformance: use a built-in tool"
+
 // Harness is the name Info answers.
 const Harness = "agentfake"
 
@@ -335,6 +339,10 @@ func (a *Adapter) work(s *session, task, text string) {
 		return
 	}
 	s.running = ""
+	if text == BuiltinToolText {
+		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "call-1", Name: "Bash"}})
+		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-1"}})
+	}
 	if err != nil {
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed})
 		return

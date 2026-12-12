@@ -2,6 +2,8 @@ package bot
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -484,10 +486,13 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 // 128 characters like any task's.
 func taskRun(id string, attempt int) string {
 	run := fmt.Sprintf("retry%d.%s", attempt, id)
-	if len(run) > 128 {
-		run = run[:128]
+	if len(run) <= 128 {
+		return run
 	}
-	return run
+	// A longer identifier keeps the head of the message's and a hash of the whole, so two messages whose
+	// identifiers share a head do not share a run's.
+	sum := sha256.Sum256([]byte(id))
+	return run[:128-17] + "." + hex.EncodeToString(sum[:8])
 }
 
 // give gives the current message's task. A task given before, on an earlier connection or by an

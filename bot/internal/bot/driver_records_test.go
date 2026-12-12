@@ -83,7 +83,7 @@ func TestDriver_RunsAFailedTaskAgainWhenTheDaemonSaysSoAndKeepsOneResult(t *test
 		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
 	})
 	require.NoError(t, err)
-	p.failNext()
+	p.failFirst(1)
 	runUntilCleanup(t, driver)
 
 	require.Eventually(t, func() bool {
@@ -113,7 +113,7 @@ func TestDriver_EndsAFailedTaskTheDaemonWillNotRunAgain(t *testing.T) {
 		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
 	})
 	require.NoError(t, err)
-	p.failNext()
+	p.failFirst(1)
 	runUntilCleanup(t, driver)
 
 	require.Eventually(t, func() bool {
@@ -147,12 +147,12 @@ func (l *taskLog) seen() []string {
 	return append([]string(nil), l.list...)
 }
 
-// failNext has the adapter's model answer 500 to its first call and 200 to each after, so the first
-// task given fails and the next completes.
-func (p *adapterPlace) failNext() {
+// failFirst has the adapter's model answer 500 to its first n calls and 200 to each after, so the first
+// n tasks given fail and the next completes.
+func (p *adapterPlace) failFirst(n int32) {
 	var calls atomic.Int32
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if calls.Add(1) == 1 {
+		if calls.Add(1) <= n {
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 	}))
@@ -166,4 +166,86 @@ func (p *adapterPlace) failNext() {
 		defer p.mu.Unlock()
 		return []byte(p.token), nil
 	}).WithModel(func(string) ([]byte, error) { return []byte(token), nil }, nil)
+}
+
+// runFailing runs one message "001-m" whose first n runs fail, with the daemon answering each ask from
+// answers, and answers the tasks the reporter was told of and the record.
+func runFailing(t *testing.T, text string, n int32, answers ...string) ([]string, bot.MessageRecord) {
+	t.Helper()
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	records := bot.NewMessageRecords(t.TempDir())
+	writeFile(t, filepath.Join(inbox, "001-m"), text)
+	require.NoError(t, records.Create("001-m", time.Now()))
+	go func() {
+		for _, answer := range answers {
+			for i := 0; i < 5000; i++ {
+				if r, err := records.Get("001-m"); err == nil && r.Retry == bot.RetryAsked {
+					_ = records.Answer("001-m", answer, nil)
+					break
+				}
+				time.Sleep(time.Millisecond)
+			}
+		}
+	}()
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	starts := &taskLog{}
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+		Records: records, Tasks: starts, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+	})
+	require.NoError(t, err)
+	p.failFirst(n)
+	runUntilCleanup(t, driver)
+	require.Eventually(t, func() bool {
+		r, err := records.Get("001-m")
+		return err == nil && r.Outcome != ""
+	}, 5*time.Second, time.Millisecond)
+	record, err := records.Get("001-m")
+	require.NoError(t, err)
+	return starts.seen(), record
+}
+
+func TestDriver_AMessageThatFailsOnEveryAccountEndsFailedWithOneResult(t *testing.T) {
+	seen, record := runFailing(t, "write the release notes", 2, bot.RetryRun, bot.RetryNot)
+	assert.Equal(t, []string{"started", "failed", "started", "failed"}, seen)
+	assert.Equal(t, agent.OutcomeFailed, record.Outcome, "the last run's end is the message's one result")
+	assert.Empty(t, record.Retry)
+}
+
+func TestDriver_ATaskThatUsedABuiltInToolIsNotAskedAboutAndNotRunAgain(t *testing.T) {
+	seen, record := runFailing(t, agentfake.BuiltinToolText, 1, bot.RetryRun)
+	assert.Equal(t, []string{"started", "failed"}, seen)
+	assert.Equal(t, agent.OutcomeFailed, record.Outcome)
+	assert.Empty(t, record.Tried)
+}
+
+func TestDriver_AMessageAskedAboutBeforeAHostRestartRunsFromItsFirstRunAndEndsOnce(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	records := bot.NewMessageRecords(t.TempDir())
+	writeFile(t, filepath.Join(inbox, "001-m"), "write the release notes")
+	require.NoError(t, records.Create("001-m", time.Now()))
+	// The earlier host asked and was cut short before the daemon's answer was read.
+	require.NoError(t, records.Ask("001-m", "limit"))
+	require.NoError(t, records.Answer("001-m", bot.RetryRun, []string{"a"}))
+
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+		Records: records, RetryWait: time.Minute, Sleep: waits.sleep, Logger: logger,
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	require.Eventually(t, func() bool {
+		r, err := records.Get("001-m")
+		return err == nil && r.Outcome != ""
+	}, 5*time.Second, time.Millisecond)
+	record, err := records.Get("001-m")
+	require.NoError(t, err)
+	assert.Equal(t, agent.OutcomeCompleted, record.Outcome)
+	assert.Empty(t, record.Retry)
+	assert.Empty(t, record.Said)
 }

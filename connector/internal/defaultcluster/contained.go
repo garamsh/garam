@@ -90,7 +90,13 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 		return outcome(declaration.Refused, "%s", reason)
 	}
 	plan := c.limits.PlanOf(instance.Org)
-	if err := c.ensure(ctx, namespace, instance.Org, plan); err != nil {
+	// The namespace's annotation holds the organization in the one
+	// canonical form, whichever the platform wrote.
+	organization, err := grn.CanonicalOrganization(instance.Org)
+	if err != nil {
+		return outcome(declaration.Invalid, "%s", err.Error())
+	}
+	if err := c.ensure(ctx, namespace, organization, plan); err != nil {
 		if errors.Is(err, ErrNamespaceHeld) {
 			return outcome(declaration.Conflict, "%s", err.Error())
 		}

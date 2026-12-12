@@ -8,6 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 // EnvLimitsFile names the file holding the default cluster's plans.
@@ -43,9 +44,16 @@ type Limits struct {
 
 // PlanOf answers the plan the organization holds.
 func (l Limits) PlanOf(org string) Plan {
-	name, ok := l.Organizations[org]
-	if !ok {
-		name = l.DefaultPlan
+	name := l.DefaultPlan
+	canonical, err := grn.CanonicalOrganization(org)
+	if err != nil {
+		canonical = org
+	}
+	for key, plan := range l.Organizations {
+		// A key is read in either form of the organization's GRN.
+		if kept, err := grn.CanonicalOrganization(key); (err == nil && kept == canonical) || key == org {
+			name = plan
+		}
 	}
 	return l.Plans[name]
 }

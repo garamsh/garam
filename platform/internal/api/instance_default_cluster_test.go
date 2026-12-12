@@ -160,7 +160,7 @@ func TestDefaultClusterInstance_AForbidOfBotHostStaysWritable(t *testing.T) {
 func TestDefaultClusterInstance_ABotIsDeclaredInItsOrganizationsNamespace(t *testing.T) {
 	f := newFixture(t)
 	owner, slug, path := defaultClusterOrg(t, f)
-	want, err := grn.NamespaceOf(grn.OwnerOf(slug))
+	want, err := grn.NamespaceOf(orgGRNOf(slug).String())
 	require.NoError(t, err)
 
 	for _, write := range []struct{ method, path string }{{"POST", ""}, {"PUT", "/placed"}} {

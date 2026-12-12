@@ -449,6 +449,12 @@ export function App({ core }: { core: Core }) {
                 org={org}
                 overview={overview}
                 changed={readOrganizations}
+                account={{
+                  signedIn,
+                  person,
+                  signIn: () => setSigningIn(true),
+                  signOut,
+                }}
               />
             ) : shown === undefined && state.read ? (
               <Loading />

@@ -174,7 +174,8 @@ test("has no Store, products or groups with This PC only", async () => {
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
   click("Settings");
-  expect(settingsGroups()).toHaveLength(2);
+  expect(settingsGroups()).toHaveLength(3);
+  expect(sections("Me")).toEqual(["Profile", "AI accounts", "Look"]);
   expect(sections("Organization")).toEqual(["Join / Create"]);
   expect(sections("This PC")).toEqual([
     "Connectors",

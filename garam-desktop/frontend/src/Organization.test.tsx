@@ -67,6 +67,12 @@ function show(
       org={org}
       overview={overview}
       changed={changed}
+      account={{
+        signedIn: true,
+        person: { name: "Sam", orgs: [] },
+        signIn: () => {},
+        signOut: () => {},
+      }}
     />,
   );
   return { core, changed, shown };
@@ -320,4 +326,23 @@ test("opens Join / Create from the list of organizations", async () => {
   expect(
     await screen.findByRole("heading", { level: 1, name: "Join / Create" }),
   ).toBeDefined();
+});
+
+test("lists the person's sections first and opens AI accounts with the Claude login", async () => {
+  show("ai", {
+    login: async () =>
+      ({
+        state: "read",
+        login: { state: "loggedIn", account: "sam@example.com" },
+      }) as never,
+  });
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "AI accounts" }),
+  ).toBeDefined();
+  expect(navItems("Me")).toEqual(["Profile", "AI accounts", "Look"]);
+  expect(
+    await screen.findByText("Signed in as sam@example.com."),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "Sign in again" })).toBeDefined();
 });

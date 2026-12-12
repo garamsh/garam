@@ -131,8 +131,8 @@ func TestCheckClaudeAccountsDir_MakesItPrivateAndRefusesOneOthersCanReachOrALink
 }
 
 func TestContainerConfig_GivesAContainerWorkspaceNoClaudeFolder(t *testing.T) {
-	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts", containerHost: "unix:///x.sock", helperImage: "h"}
+	cfg := daemonConfig{userLoginDir: "/var/lib/login", claudeAccountsDir: "/var/lib/claude-accounts", containerHost: "unix:///x.sock", helperImage: "h", toolSocketDir: "/run/tools"}
 
 	got := containerConfig(cfg, "home", true)
-	assert.Equal(t, containerworkspace.Config{Host: "unix:///x.sock", Place: "home", HelperImage: "h", PublicNetwork: true}, got)
+	assert.Equal(t, containerworkspace.Config{Host: "unix:///x.sock", Place: "home", HelperImage: "h", PublicNetwork: true, SocketRoot: "/run/tools"}, got)
 }

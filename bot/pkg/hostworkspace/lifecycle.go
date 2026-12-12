@@ -61,6 +61,14 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if p.cfg.Unsandboxed && len(spec.Egress) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: developer mode enforces no egress rule", v1alpha1.ErrUnsupported)
 	}
+	for _, d := range spec.SocketDirs {
+		if !filepath.IsAbs(d.Host) || filepath.Clean(d.Host) != d.Host || d.Host == "/" {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directory %q is not a clean absolute path below the root", v1alpha1.ErrInvalid, d.Host)
+		}
+		if other, ok := p.cfg.otherPrincipalsPath(d.Host); ok {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directory %q holds or lies in %q, where other bots' folders are", v1alpha1.ErrInvalid, d.Host, other)
+		}
+	}
 	if harness := spec.Labels[HarnessLabel]; harness != "" {
 		if _, ok := p.cfg.Engines[harness]; !ok {
 			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: the host sandbox has no adapter for the harness %q", v1alpha1.ErrUnsupported, harness)

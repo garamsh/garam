@@ -9,7 +9,7 @@ import { SECTIONS } from "./sections";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-10 border-b border-border/60 bg-background/80 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-shell items-center gap-6 px-6 py-3.5">
+      <div className="mx-auto flex w-full max-w-shell flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3.5">
         <BrandMark linkComponent={Link} />
         <nav
           aria-label="Sections"
@@ -25,6 +25,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
+        {/* The links wrap under the mark on a phone rather than leave the screen. */}
         <div className="ml-auto flex items-center gap-1.5">
           <Button asChild variant="ghost" size="sm">
             <Link href="/download">Download</Link>

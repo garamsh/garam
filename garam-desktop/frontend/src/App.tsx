@@ -1,4 +1,10 @@
 import { Button } from "@garam/design/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
 import { PlusIcon } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +17,7 @@ import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
-import { Documents } from "./Documents";
+import { Documents, type DocumentsAsk } from "./Documents";
 import { Inbox } from "./Inbox";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
@@ -28,7 +34,9 @@ import { ColumnHeader } from "./ListColumn";
 import { Rail } from "./Rail";
 import { MENU_WORDS, type MenuKey, menuOf, YOU } from "./shellMenu";
 import { SpaceMenu } from "./SpaceMenu";
-import { type Tab, TabBar } from "./TabBar";
+import { type Command, Commands } from "./Commands";
+import { useShortcuts } from "./shortcuts";
+import { CLOSE_TAB, COMMANDS, NEW_TAB, type Tab, TabBar } from "./TabBar";
 import { SignIn } from "./SignIn";
 import { StarsContext, useStoredStars } from "./stars";
 
@@ -93,6 +101,10 @@ export function App({ core }: { core: Core }) {
   // space's menu.
   // The Store, as the rail opens it, is the screen of the products.
   const [inStore, setInStore] = useState(false);
+  // Whether the Chat list is finding someone to start a chat with.
+  const [finding, setFinding] = useState(false);
+  // What the + of Documents asked for, a new object each click.
+  const [documentsAsk, setDocumentsAsk] = useState<DocumentsAsk>();
   const [column, setColumn] = useState<"menu" | "list">("list");
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
@@ -497,6 +509,47 @@ export function App({ core }: { core: Core }) {
       if (next) enter(next, { drill: true }, left);
     }
   };
+  // Ctrl+T shows the screens a tab can be opened on, Ctrl+W closes the
+  // tab shown unless it is the last, and Ctrl+K lists these and the
+  // screens.
+  const [newOpen, setNewOpen] = useState(false);
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  const menus = menuOf(space, admin);
+  const more = menus.filter(
+    (menu) => !openTabs.some((tab) => tabKey(tab) === tabKey({ space, menu })),
+  );
+  const shownKey = shownTab && tabKey(shownTab);
+  const closeShown = () => {
+    if (shownKey && openTabs.length > 1) closeTab(shownKey);
+  };
+  const newTab = () => {
+    if (more.length > 0) setNewOpen(true);
+  };
+  useShortcuts({
+    t: newTab,
+    w: closeShown,
+    k: () => setCommandsOpen((now) => !now),
+  });
+  const commands: Command[] = [
+    { key: "new", label: t("shell.newTab"), keys: NEW_TAB, run: newTab },
+    {
+      key: "close",
+      label: t("commands.closeTab"),
+      keys: CLOSE_TAB,
+      run: closeShown,
+    },
+    {
+      key: "commands",
+      label: t("commands.list"),
+      keys: COMMANDS,
+      run: () => setCommandsOpen(true),
+    },
+    ...menus.map((menu) => ({
+      key: menu,
+      label: t("commands.open", { name: wordOf(menu) }),
+      run: () => enter({ space, menu }),
+    })),
+  ];
   // A chat of the dock opened on the Chat screen.
   const openChat = (bot: Participant) => {
     enter({ space, menu: "chat" });
@@ -522,15 +575,20 @@ export function App({ core }: { core: Core }) {
       <LooksContext.Provider value={looks}>
         <UpdatesProvider core={core}>
           <Shell
+            bleed={
+              ((shown === "chat" ||
+                shown === "inbox" ||
+                shown === "documents") &&
+                !signingIn) ||
+              // Bots fills the room once it has a bot to show.
+              (shown === "bots" &&
+                !signingIn &&
+                !state.blocked &&
+                !!state.read?.bots.length)
+            }
             wide={
               (shown === "settings" || shown === "store" || shown === "chat") &&
               !signingIn
-            }
-            full={
-              shown === "bots" &&
-              !signingIn &&
-              !state.blocked &&
-              !!state.read?.bots.length
             }
             rail={
               <Rail
@@ -591,16 +649,53 @@ export function App({ core }: { core: Core }) {
                     name: spaceName(space),
                   })}
                   action={
-                    active === "bots" && (
+                    active === "chat" ? (
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={t("chat.newBot")}
-                        title={t("chat.newBot")}
-                        onClick={newBot}
+                        aria-label={t("chat.new")}
+                        title={t("chat.new")}
+                        aria-expanded={finding}
+                        onClick={() => setFinding(!finding)}
                       >
                         <PlusIcon aria-hidden />
                       </Button>
+                    ) : active === "documents" ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          aria-label={t("docs.new")}
+                          title={t("docs.new")}
+                          className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent"
+                        >
+                          <PlusIcon aria-hidden className="size-4" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              setDocumentsAsk({ what: "document" })
+                            }
+                          >
+                            {t("docs.newDocument")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => setDocumentsAsk({ what: "folder" })}
+                          >
+                            {t("docs.newFolder")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : (
+                      active === "bots" && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("chat.newBot")}
+                          title={t("chat.newBot")}
+                          onClick={newBot}
+                        >
+                          <PlusIcon aria-hidden />
+                        </Button>
+                      )
                     )
                   }
                 />
@@ -632,18 +727,13 @@ export function App({ core }: { core: Core }) {
                   if (tab) enter(tab);
                 }}
                 close={closeTab}
-                more={menuOf(space, admin)
-                  .filter(
-                    (menu) =>
-                      !openTabs.some(
-                        (tab) => tabKey(tab) === tabKey({ space, menu }),
-                      ),
-                  )
-                  .map((menu) => ({ key: menu, label: wordOf(menu) }))}
+                more={more.map((menu) => ({ key: menu, label: wordOf(menu) }))}
                 open={(key) => {
-                  const menu = menuOf(space, admin).find((one) => one === key);
+                  const menu = menus.find((one) => one === key);
                   if (menu) enter({ space, menu });
                 }}
+                newOpen={newOpen}
+                setNewOpen={setNewOpen}
               />
             }
             dock={
@@ -730,6 +820,8 @@ export function App({ core }: { core: Core }) {
             ) : shown === "chat" ? (
               <Chat
                 core={core}
+                finding={finding}
+                setFinding={setFinding}
                 opened={openedChat}
                 newBot={newBot}
                 botSettings={(bot) => {
@@ -740,7 +832,11 @@ export function App({ core }: { core: Core }) {
             ) : shown === "inbox" ? (
               <Inbox core={core} />
             ) : shown === "documents" ? (
-              <Documents core={core} opened={openedDocument} />
+              <Documents
+                core={core}
+                opened={openedDocument}
+                ask={documentsAsk}
+              />
             ) : shown === "store" && org ? (
               <Products core={core} org={org.id} opened={openedItem} />
             ) : shown === "settings" ? (
@@ -784,6 +880,11 @@ export function App({ core }: { core: Core }) {
                 close={() => setConnecting(false)}
               />
             )}
+            <Commands
+              commands={commands}
+              open={commandsOpen}
+              setOpen={setCommandsOpen}
+            />
             {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
           </Shell>
         </UpdatesProvider>

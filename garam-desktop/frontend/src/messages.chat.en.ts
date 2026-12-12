@@ -2,6 +2,9 @@
 // English. Merged into `en` in messages.en.ts.
 export const chatEn = {
   "chat.list": "Chat list",
+  "chat.new": "New chat",
+  "chat.find": "Find a bot",
+  "chat.noMatch": "No bot matches",
   "chat.bots": "Bots",
   "chat.chats": "Chats",
   "chat.working": "Working",
@@ -11,15 +14,14 @@ export const chatEn = {
   "chat.whereFailed": "Couldn’t read where the bots run: {reason}",
   "chat.enginesFailed": "Couldn’t read which engines there are: {reason}",
   "chat.workingFailed": "Couldn’t read which bots are working: {reason}",
+  "chat.chatsFailed": "Couldn’t read the chats: {reason}",
   "chat.hereFailed": "Couldn’t read who is here: {reason}",
 
   "transcript.title": "Conversation",
+  "transcript.files": "Files",
   "transcript.said": "{name} said",
   "transcript.failed": "{name} couldn’t answer this.",
 
-  "waiting.title": "Waiting for you",
-  "waiting.readFailed": "Couldn’t read what waits for you: {reason}",
-  "waiting.requestFrom": "Grant request from {name}",
   "waiting.useConnector": "{name} asks to use the connector {connector}",
   "waiting.asksFor": "{name} asks for {action} on {resource}",
   "waiting.refuse": "Refuse",

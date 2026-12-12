@@ -122,12 +122,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botPermissions.readFailed": "권한을 읽지 못했습니다: {reason}",
   "botPermissions.changeFailed": "변경하지 못했습니다: {reason}",
 
-  "botInbox.title": "{name}의 받은편지함",
-  "botInbox.mailTo": "{name}에게 보내는 메일",
-  "botInbox.mail": "메일",
-  "botInbox.none": "아직 메일이 없습니다.",
-  "botInbox.readFailed": "받은편지함을 읽지 못했습니다: {reason}",
-
   "instructions.title": "지침",
   "instructions.onThisPc":
     "이 PC에 선언된 봇의 정체성과 일하는 방식입니다. 앱의 메모리 안내는 따로 보관합니다.",

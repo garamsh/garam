@@ -2203,6 +2203,11 @@ ADRs:
   document a bot handles in `bot_material`, so the mixed-organization
   notice counts them beside delivered orders; amends 0253; accepted
   (#2786)
+- [0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
+  — the You space's Chat is one chat for each bot or person with files
+  on a message, Inbox is a column of mailboxes and filters with what
+  needs the owner, Documents is a searched tree, their lists in the column; Ctrl+T,
+  Ctrl+W and Ctrl+K; amends 0261; accepted (#2806, #2821)
 - [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot has one chat, and its screen shows the chat beside its work
   and settings; topic conversations are removed and migration 0039 folds

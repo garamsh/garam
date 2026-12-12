@@ -23,6 +23,7 @@ export const stubHub: HubCore = {
   setLook: async () => {},
   conversation: async () => [],
   conversationEvents: async () => [],
+  conversations: async () => [],
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},

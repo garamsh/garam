@@ -3,6 +3,13 @@
 export const docsEn = {
   "docs.title": "Documents",
   "docs.all": "All documents",
+  "docs.search": "Search all documents",
+  "docs.noMatch": "No document matches",
+  "docs.share": "Share",
+  "docs.more": "More",
+  "docs.liveNow":
+    "{names} editing now. Your edits and theirs merge as you type.",
+  "docs.new": "New",
   "docs.newDocument": "New document",
   "docs.newFolder": "New folder",
   "docs.readFailed": "Couldn’t read the documents: {reason}",
@@ -25,7 +32,6 @@ export const docsEn = {
   "docs.accessIs": "Access: {level}",
   "docs.details": "Details",
   "docs.editingNow": "Editing now",
-  "docs.editing": "Editing:",
   "docs.acceptFailed": "Couldn’t accept the suggestion: {reason}",
   "docs.refuseFailed": "Couldn’t refuse the suggestion: {reason}",
   "docs.removeDocAsk": "Remove “{title}”?",

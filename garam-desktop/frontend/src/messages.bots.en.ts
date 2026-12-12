@@ -119,12 +119,6 @@ export const botsEn = {
   "botPermissions.readFailed": "Couldn’t read the permissions: {reason}",
   "botPermissions.changeFailed": "Couldn’t change it: {reason}",
 
-  "botInbox.title": "{name}’s inbox",
-  "botInbox.mailTo": "Mail to {name}",
-  "botInbox.mail": "Mail",
-  "botInbox.none": "No mail yet.",
-  "botInbox.readFailed": "Couldn’t read the inbox: {reason}",
-
   "instructions.title": "Instructions",
   "instructions.onThisPc":
     "This is who the bot is and how it works, as this PC declares it. The app’s memory note is kept apart.",

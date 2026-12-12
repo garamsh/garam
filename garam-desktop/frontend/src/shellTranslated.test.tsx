@@ -210,13 +210,12 @@ test("the conversation's header and composer are in Korean", () => {
       working={false}
       draft=""
       setDraft={() => {}}
-      settings={() => {}}
-      mail={() => {}}
+      doing={() => {}}
+      sent={() => {}}
     />,
   );
   screen.getByText("대기 중");
-  screen.getByRole("button", { name: "봇 설정" });
-  screen.getByRole("button", { name: "더 보기" });
+  screen.getByRole("button", { name: "하는 일" });
   screen.getByRole("button", { name: "별표" });
   screen.getByRole("group", { name: "보내는 방식" });
   screen.getByRole("textbox", { name: "Ada에게 메시지" });

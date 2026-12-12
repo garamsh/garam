@@ -27,6 +27,12 @@ export const en = {
   "shell.tabs": "Open screens",
   "shell.closeTab": "Close {name}",
   "shell.newTab": "New tab",
+  "commands.title": "Commands",
+  "commands.find": "Find a command",
+  "commands.none": "No command found",
+  "commands.closeTab": "Close tab",
+  "commands.list": "List the commands",
+  "commands.open": "Open {name}",
 
   "dock.chats": "Chats",
   "dock.back": "Back to chats",

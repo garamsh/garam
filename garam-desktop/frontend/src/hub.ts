@@ -134,6 +134,9 @@ export const hubCore = {
     (await MessageService.ConversationBetween(a, b)) ?? [],
   // The messages whose tasks wait in the hub for the bot, oldest first.
   waiting: async (bot: string) => (await MessageService.Waiting(bot)) ?? [],
+  // Every chat the participant takes part in, the latest first.
+  conversations: async (participant: string) =>
+    (await MessageService.Conversations(participant)) ?? [],
   send: async (bot: string, body: string) => {
     await MessageService.SendMessage(bot, body);
   },

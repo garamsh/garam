@@ -244,6 +244,59 @@ test("keeps each screen opened in a tab, and closes it", async () => {
   ).toBeDefined();
 });
 
+test("Ctrl+T shows the screens a tab can open, and Ctrl+W closes the tab shown but not the last", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+
+  // The last tab stays open.
+  fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+
+  const typed = new KeyboardEvent("keydown", {
+    key: "t",
+    ctrlKey: true,
+    cancelable: true,
+  });
+  act(() => {
+    window.dispatchEvent(typed);
+  });
+  // The window's own new tab is kept from running.
+  expect(typed.defaultPrevented).toBe(true);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Documents" }));
+  expect(tabs()).toEqual([
+    ["AAcme · Bots", "false"],
+    ["AAcme · Documents", "true"],
+  ]);
+
+  fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+});
+
+test("Ctrl+K lists the commands with the keys of the tabs, and runs one", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  const palette = await screen.findByRole("dialog", { name: "Commands" });
+  const list = within(within(palette).getByRole("list", { name: "Commands" }));
+  expect(list.getByRole("button", { name: /New tab/ }).textContent).toContain(
+    "Ctrl+T",
+  );
+  expect(list.getByRole("button", { name: /Close tab/ }).textContent).toContain(
+    "Ctrl+W",
+  );
+
+  expect(
+    list.getByRole("button", { name: /List the commands/ }).textContent,
+  ).toContain("Ctrl+K");
+
+  fireEvent.click(list.getByRole("button", { name: "Open Documents" }));
+  expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
+  expect(tabs()).toEqual([
+    ["AAcme · Bots", "false"],
+    ["AAcme · Documents", "true"],
+  ]);
+});
+
 test("keeps the chats collapsed at first, opens them as a list and then a chat", async () => {
   const ada = who("ada", "Ada");
   const send = vi.fn(async () => {});

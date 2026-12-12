@@ -49,9 +49,8 @@ const process: Process = {
 test("the inbox is in Korean", async () => {
   korean(<Inbox core={core} />);
 
-  expect(
-    await screen.findByRole("heading", { name: "받은 편지함" }),
-  ).toBeTruthy();
+  expect(await screen.findByRole("combobox", { name: "편지함" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "확인 필요" })).toBeTruthy();
   expect(await screen.findByText("아직 메일이 없습니다.")).toBeTruthy();
 });
 
@@ -95,8 +94,15 @@ test("a held mail is in Korean", () => {
 
   expect(screen.getByText("이 메일을 허용하는 규칙이 없습니다.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "한 번 허용" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "이 둘은 항상 허용" }),
+  ).toBeTruthy();
   expect(screen.getByRole("button", { name: "거부" })).toBeTruthy();
-  expect(screen.getByText("ada → bo")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", {
+      name: "ada이(가) bo에게 메시지를 보내려 합니다",
+    }),
+  ).toBeTruthy();
 });
 
 test("the Store is in Korean", async () => {

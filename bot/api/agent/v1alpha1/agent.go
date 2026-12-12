@@ -69,8 +69,8 @@ type Home struct {
 
 // HomeFile is one file of a Home's Config.
 type HomeFile struct {
-	// Path is relative and clean, and is settings.json, CLAUDE.md, or under skills/, agents/ or
-	// commands/.
+	// Path is relative and clean, and is a root of the harness's configuration folder or beneath a
+	// directory one (HomeConfigRoots).
 	Path    string `json:"path"`
 	Content string `json:"content"`
 }

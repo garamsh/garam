@@ -90,12 +90,19 @@ func (h *harness) Info() v1alpha1.Info {
 
 // Check refuses a session whose way to the model the agent has not: the user's login with no home
 // to find it in, or the gateway where the profile cannot point the agent at one (MODEL-1). It also
-// refuses a home that names configuration files, which no profile writes yet: the Bot does not run
-// without them (ADR 0074 decision 4, garam#2686).
+// refuses a home that names configuration files the agent is not given: the Bot does not run without
+// them, so they are not dropped (ADR 0074 decision 4). They are given where the profile names a
+// configuration folder and the agent runs through the gateway, as the user's login has the user's own,
+// and each lies under a root of the profile's harness.
 func (h *harness) Check(spec v1alpha1.SessionSpec) error {
+	if err := spec.Home.CheckConfig(h.cfg.Profile.Harness); err != nil && h.cfg.Profile.ConfigDir != nil && !spec.Model.UserLogin {
+		return err
+	}
 	switch {
-	case spec.Home != nil && len(spec.Home.Config) > 0:
-		return fmt.Errorf("home.config: the harness %s is given no configuration files yet", h.cfg.Profile.Harness)
+	case spec.Home != nil && len(spec.Home.Config) > 0 && h.cfg.Profile.ConfigDir == nil:
+		return fmt.Errorf("home.config: the harness %s is given no configuration files", h.cfg.Profile.Harness)
+	case spec.Home != nil && len(spec.Home.Config) > 0 && spec.Model.UserLogin:
+		return errors.New("home.config: the agent uses the user's login and configuration, which the Bot's files do not replace")
 	case spec.Model.UserLogin && !hasUserHome():
 		return errors.New("model.userLogin: the adapter has no user's home directory to find a login in")
 	case !spec.Model.UserLogin && h.cfg.Profile.Gateway == nil:
@@ -429,6 +436,18 @@ func (s *session) choose(ctx context.Context, a *agent, model string) error {
 	return nil
 }
 
+// configFolder is where the Bot's declared config files are written: the session's own folder for
+// the agent's configuration, and none where the profile names none or the agent uses the user's login
+// (Check refuses config files there).
+func (s *session) configFolder() agenthome.ConfigFolder {
+	folder := agenthome.ConfigFolder{Harness: s.cfg.Profile.Harness}
+	if s.cfg.Profile.ConfigDir != nil && !s.spec.Model.UserLogin {
+		folder.Dir = s.cfg.Profile.ConfigDir(s.home)
+	}
+
+	return folder
+}
+
 func (s *session) workingDir() string {
 	if s.spec.WorkingDir != "" {
 		return s.spec.WorkingDir
@@ -478,8 +497,9 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	if s.spec.Home != nil {
 		// Each task is a new conversation in its own worktree, from the SOUL, the instructions and
 		// the memory (HOME-2). The definition's config files are the claude harness's own, so the
-		// agent's configuration folder is not the definition's to write.
-		made, err := agenthome.Prepare(s.cfg.DefaultDir, "", s.spec.Home, task.ID)
+		// agent's configuration folder is the session's own, which the gateway points it at, and the
+		// definition's config files are written there, replacing each root whole.
+		made, err := agenthome.Prepare(s.cfg.DefaultDir, s.configFolder(), s.spec.Home, task.ID)
 		if err != nil {
 			return v1alpha1.OutcomeFailed, "the home cannot be made ready: " + err.Error()
 		}

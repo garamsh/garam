@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // A stand-in opencode that records each call's arguments, one line a call.
@@ -48,4 +50,17 @@ func TestPrepareOpencodeLogin_RefusesAFileThatIsNoExportAndAFailedImport(t *test
 	assert.NotContains(t, err.Error(), "secret")
 	require.NoError(t, os.WriteFile(file, []byte(`[{"id":"c1","integrationID":"openai"}]`), 0o600))
 	require.ErrorContains(t, prepareOpencodeLogin(env), "did not take")
+}
+
+func TestProfiles_ConfigFolderIsTheOneTheGatewayPointsTheAgentAt(t *testing.T) {
+	home := t.TempDir()
+	for name, variable := range map[string]string{"codex": "CODEX_HOME", "opencode": "OPENCODE_CONFIG_DIR"} {
+		profile := Profiles[name]
+		require.NotNil(t, profile.ConfigDir, name)
+		env, err := profile.Gateway(home, "https://gateway.invalid", "openai/gpt")
+		require.NoError(t, err, name)
+		assert.Contains(t, env, variable+"="+profile.ConfigDir(home), name)
+		assert.NotEmpty(t, v1alpha1.HomeConfigRoots[profile.Harness], "%s names roots for its harness", name)
+	}
+	assert.Nil(t, Profiles["antigravity"].ConfigDir, "antigravity names no folder, so it refuses config files")
 }

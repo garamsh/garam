@@ -5,11 +5,13 @@ go 1.27.4
 replace (
 	github.com/garamsh/garam/bot/api => ../bot/api
 	github.com/garamsh/garam/lib/errorx => ../lib/errorx
+	github.com/garamsh/garam/lib/grn => ../lib/grn
 )
 
 require (
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/errorx v0.0.0-00010101000000-000000000000
+	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/time v0.16.0

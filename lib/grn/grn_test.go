@@ -355,3 +355,33 @@ func TestOrgPattern_ScopesToTheOrganizationByPrefix(t *testing.T) {
 	assert.True(t, strings.HasPrefix(grn.New("acme", "user", "alice").String(), prefix))
 	assert.False(t, strings.HasPrefix(grn.New("acme2", "user", "alice").String(), prefix))
 }
+
+func TestNamespaceOf(t *testing.T) {
+	for owner, want := range map[string]string{
+		"grn:acme-1":               "org-acme-1",
+		grn.Org("acme-1").String(): "org-acme-1",
+		"grn:root/iam/org/a":       "org-a",
+	} {
+		name, err := grn.NamespaceOf(owner)
+		require.NoError(t, err, owner)
+		assert.Equal(t, want, name, owner)
+	}
+	for _, owner := range []string{"", "acme", "grn:", "grn:Acme", "grn:-a",
+		"grn:acme/iam/instance/1", "grn:root/iam/user/alice",
+		"grn:a#x", "grn:root/iam/org/a/b", "grn:a\n", "grn:root/iam/org/a\n",
+		"grn:root/iam/org/-a", "grn:root/iam/org/a#x",
+		"grn:" + strings.Repeat("a", 80), grn.Org(strings.Repeat("a", 80)).String()} {
+		_, err := grn.NamespaceOf(owner)
+		assert.Error(t, err, owner)
+	}
+}
+
+func TestCanonicalOrganization(t *testing.T) {
+	for _, owner := range []string{"grn:acme", "grn:root/iam/org/acme"} {
+		got, err := grn.CanonicalOrganization(owner)
+		require.NoError(t, err, owner)
+		assert.Equal(t, "grn:root/iam/org/acme", got, owner)
+	}
+	_, err := grn.CanonicalOrganization("grn:root/iam/user/acme")
+	assert.Error(t, err)
+}

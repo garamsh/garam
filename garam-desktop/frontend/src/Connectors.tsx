@@ -11,7 +11,9 @@ import {
   type SignIn,
   SignInState,
 } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import { usePolled } from "./usePolled";
 
 // What the connectors screen asks of the core: the hub, and the system's
@@ -27,18 +29,21 @@ const PROVIDERS = { github: "GitHub" } as const;
 
 // What the owner does about a step a connector's answer did not take,
 // in words they act on.
-export const unanswered = (answer: ConnectorAnswer) => {
+export const unanswered = (
+  t: ReturnType<typeof useT>,
+  answer: ConnectorAnswer,
+) => {
   switch (answer.state) {
     case ConnectorState.ConnectorNoKeyring:
-      return "This computer has no keyring to keep a connector’s token in. Install and start a Secret Service keyring, such as GNOME Keyring, then try again.";
+      return t("connectors.noKeyring");
     case ConnectorState.ConnectorKeyringLocked:
-      return "The keyring is locked. Unlock it when your computer asks, then try again.";
+      return t("secrets.locked");
     case ConnectorState.ConnectorKeyringRefused:
-      return `The keyring refused: ${answer.detail}`;
+      return t("secrets.refused", { detail: answer.detail });
     case ConnectorState.ConnectorSignInAgain:
-      return "Its server refused the token, or the keyring no longer holds it. Remove the connector and add it again with a token the server accepts.";
+      return t("connectors.signInAgain");
     case ConnectorState.ConnectorNoAnswer:
-      return `Its server doesn’t answer: ${answer.detail}`;
+      return t("connectors.noAnswer", { detail: answer.detail });
     case ConnectorState.ConnectorDone:
       return "";
     default:
@@ -50,20 +55,22 @@ export const unanswered = (answer: ConnectorAnswer) => {
 // The owner's connectors: each one's server, its tools and the bots
 // given it, and adding one by hand.
 export function Connectors({ core }: { core: ConnectorsCore }) {
+  const t = useT();
   const { data: all, failure, refresh } = usePolled(core.connectors);
   const participants = usePolled(core.participants).data;
   const bots = participants?.filter((one) => one.kind === "bot") ?? [];
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">Connectors</h1>
+      <h1 className="pt-2 text-2xl font-bold tracking-tight">
+        {t("connectors.title")}
+      </h1>
       <p className="text-sm text-muted-foreground">
-        A connector lets the bots you give it use a service’s tools. The app
-        calls the service itself, so its token never reaches a bot.
+        {t("connectors.about")}
       </p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the connectors: {failure}
+          {t("connectors.unreadable", { reason: failure })}
         </p>
       )}
       {all && (
@@ -75,7 +82,7 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
         />
       )}
       {all?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No connectors yet.</p>
+        <p className="text-sm text-muted-foreground">{t("connectors.none")}</p>
       )}
       {all?.map((connector) => (
         <ConnectorCard
@@ -102,6 +109,7 @@ function ConnectorCard({
   bots: Participant[];
   changed: () => void;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   // Kept here, as what failed may be gone from the next read.
   const [failure, setFailure] = useState<string>();
@@ -111,13 +119,13 @@ function ConnectorCard({
   const given = connector.bots ?? [];
   const others = bots.filter((bot) => !given.includes(bot.id));
 
-  const step = (what: string, call: () => Promise<string | void>) => {
+  const step = (failed: Word, call: () => Promise<string | void>) => {
     setBusy(true);
     setFailure(undefined);
     call()
       .then(
         (unanswered) => unanswered && setFailure(unanswered),
-        (error) => setFailure(`Couldn’t ${what}: ${message(error)}`),
+        (error) => setFailure(t(failed, { reason: message(error) })),
       )
       .finally(() => {
         setBusy(false);
@@ -125,17 +133,17 @@ function ConnectorCard({
       });
   };
   const remove = () =>
-    step("remove the connector", async () => {
+    step("connectors.removeFailed", async () => {
       const answer = await core.removeConnector(connector.id);
       setRemoving(false);
-      return unanswered(answer);
+      return unanswered(t, answer);
     });
   const give = (event: React.FormEvent) => {
     event.preventDefault();
     const bot = chosen;
     if (!bot) return;
     setChosen("");
-    step("give the connector", () => core.giveConnector(connector.id, bot));
+    step("connectors.giveFailed", () => core.giveConnector(connector.id, bot));
   };
 
   return (
@@ -169,10 +177,13 @@ function ConnectorCard({
             : undefined
         }
       />
-      <section aria-label="Bots given it" className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold">Bots given it</h3>
+      <section
+        aria-label={t("connectors.givenTo")}
+        className="flex flex-col gap-2"
+      >
+        <h3 className="text-xs font-semibold">{t("connectors.givenTo")}</h3>
         {given.length === 0 && (
-          <p className="text-xs text-muted-foreground">No bot has it yet.</p>
+          <p className="text-xs text-muted-foreground">{t("connectors.noBot")}</p>
         )}
         {given.length > 0 && (
           <ul className="flex flex-col gap-1">
@@ -185,12 +196,12 @@ function ConnectorCard({
                   className="ml-auto"
                   disabled={busy}
                   onClick={() =>
-                    step("take the connector back", () =>
+                    step("connectors.takeBackFailed", () =>
                       core.takeBackConnector(connector.id, bot),
                     )
                   }
                 >
-                  Take back from {nameOf(bot)}
+                  {t("connectors.takeBack", { name: nameOf(bot) })}
                 </Button>
               </li>
             ))}
@@ -199,14 +210,14 @@ function ConnectorCard({
         {others.length > 0 && (
           <form onSubmit={give} className="flex items-center gap-2">
             <label className="flex items-center gap-2 text-xs">
-              Give it to
+              {t("connectors.giveTo")}
               <select
                 value={chosen}
                 disabled={busy}
                 onChange={(event) => setChosen(event.target.value)}
                 className="h-8 rounded-md border bg-background px-2 text-sm"
               >
-                <option value="">Choose a bot</option>
+                <option value="">{t("connectors.chooseBot")}</option>
                 {others.map((bot) => (
                   <option key={bot.id} value={bot.id}>
                     {bot.name}
@@ -215,7 +226,7 @@ function ConnectorCard({
               </select>
             </label>
             <Button type="submit" size="sm" disabled={busy || !chosen}>
-              Give
+              {t("connectors.give")}
             </Button>
           </form>
         )}
@@ -228,12 +239,11 @@ function ConnectorCard({
       {removing ? (
         <div
           role="group"
-          aria-label={`Remove ${connector.name}?`}
+          aria-label={t("connectors.removeAsk", { name: connector.name })}
           className="flex flex-col gap-2 rounded-lg border px-3 py-2"
         >
           <p className="text-sm">
-            Remove {connector.name}? Every bot loses it, and its token leaves
-            the keyring.
+            {t("connectors.removeWarn", { name: connector.name })}
           </p>
           <div className="flex justify-end gap-2">
             <Button
@@ -242,7 +252,7 @@ function ConnectorCard({
               disabled={busy}
               onClick={() => setRemoving(false)}
             >
-              Keep it
+              {t("secrets.keep")}
             </Button>
             <Button
               variant="destructive"
@@ -250,7 +260,7 @@ function ConnectorCard({
               disabled={busy}
               onClick={remove}
             >
-              Remove {connector.name}
+              {t("secrets.removeNamed", { name: connector.name })}
             </Button>
           </div>
         </div>
@@ -262,7 +272,7 @@ function ConnectorCard({
           disabled={busy}
           onClick={() => setRemoving(true)}
         >
-          Remove
+          {t("secrets.remove")}
         </Button>
       )}
     </article>
@@ -283,6 +293,7 @@ function Tools({
   // tools are read again once they have.
   signInAgain?: (read: () => void) => React.ReactNode;
 }) {
+  const t = useT();
   const { id } = connector;
   // Absent while a reading is on its way.
   const [answer, setAnswer] = useState<ConnectorAnswer>();
@@ -310,14 +321,14 @@ function Tools({
       className="self-start"
       onClick={() => setAsked((n) => n + 1)}
     >
-      Check again
+      {t("connectors.checkAgain")}
     </Button>
   );
   if (failure) {
     return (
       <div className="flex flex-col gap-1">
         <p role="alert" className="text-xs text-danger">
-          Couldn’t ask its server: {failure}
+          {t("connectors.askFailed", { reason: failure })}
         </p>
         {again}
       </div>
@@ -326,7 +337,7 @@ function Tools({
   if (!answer) {
     return (
       <p role="status" className="text-xs text-muted-foreground">
-        Asking its server…
+        {t("connectors.asking")}
       </p>
     );
   }
@@ -334,8 +345,7 @@ function Tools({
     return (
       <div className="flex flex-col gap-1">
         <p role="alert" className="text-xs text-danger">
-          {connector.name} refused its token, or the keyring no longer holds it.
-          Sign in again: the bots given it keep it.
+          {t("connectors.refusedToken", { name: connector.name })}
         </p>
         {signInAgain(() => setAsked((n) => n + 1))}
       </div>
@@ -345,7 +355,7 @@ function Tools({
     return (
       <div className="flex flex-col gap-1">
         <p role="alert" className="text-xs text-danger">
-          {unanswered(answer)}
+          {unanswered(t, answer)}
         </p>
         {again}
       </div>
@@ -353,10 +363,11 @@ function Tools({
   }
   const tools = answer.tools ?? [];
   return (
-    <section aria-label="Tools" className="flex flex-col gap-1">
+    <section aria-label={t("connectors.tools")} className="flex flex-col gap-1">
       <p className="text-xs text-ok">
-        Its server answers with{" "}
-        {tools.length === 1 ? "1 tool" : `${tools.length} tools`}.
+        {tools.length === 1
+          ? t("connectors.toolsOne")
+          : t("connectors.toolsMany", { count: tools.length })}
       </p>
       {tools.length > 0 && (
         <ul className="flex flex-wrap gap-1">
@@ -379,6 +390,7 @@ function Tools({
 // masked, cleared once the connector is kept, and never filled from the
 // core.
 function Advanced({ core, added }: { core: HubCore; added: () => void }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   const [name, setName] = useState("");
   const [serverUrl, setServerUrl] = useState("");
@@ -397,7 +409,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
       .then(
         (answer) => {
           if (answer.state !== "done") {
-            setFailure(unanswered(answer));
+            setFailure(unanswered(t, answer));
             return;
           }
           setName("");
@@ -406,13 +418,14 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
           setKept(answer.connector?.name ?? name);
           added();
         },
-        (error) => setFailure(`Couldn’t add the connector: ${message(error)}`),
+        (error) =>
+          setFailure(t("connectors.addFailed", { reason: message(error) })),
       )
       .finally(() => setBusy(false));
   };
 
   return (
-    <section aria-label="Advanced" className="flex flex-col gap-3 pt-2">
+    <section aria-label={t("connectors.advancedLabel")} className="flex flex-col gap-3 pt-2">
       <Button
         type="button"
         variant="ghost"
@@ -421,22 +434,22 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
         aria-expanded={shown}
         onClick={() => setShown(!shown)}
       >
-        Advanced: add an MCP server by hand
+        {t("connectors.advanced")}
       </Button>
       {kept && (
         <p role="status" className="text-xs text-muted-foreground">
-          Added {kept}.
+          {t("connectors.added", { name: kept })}
         </p>
       )}
       {shown && (
         <form
           onSubmit={submit}
-          aria-label="Add an MCP server"
+          aria-label={t("connectors.addServer")}
           className="flex flex-col gap-4 rounded-xl border px-4 py-3"
         >
           <fieldset disabled={busy} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Name
+              {t("secrets.name")}
               <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -444,7 +457,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
               />
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Server URL
+              {t("connectors.serverUrl")}
               <Input
                 type="url"
                 value={serverUrl}
@@ -454,7 +467,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
               />
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Token (optional)
+              {t("connectors.token")}
               <Input
                 type="password"
                 autoComplete="off"
@@ -463,7 +476,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
                 className="font-normal"
               />
               <span className="text-xs font-normal text-muted-foreground">
-                Kept in your computer’s keyring, sent only to this server.
+                {t("connectors.tokenKept")}
               </span>
             </label>
             {failure && (
@@ -476,7 +489,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
                 type="submit"
                 disabled={!name.trim() || !serverUrl.trim()}
               >
-                {busy ? "Adding…" : "Add connector"}
+                {busy ? t("secrets.adding") : t("connectors.add")}
               </Button>
             </div>
           </fieldset>
@@ -505,8 +518,11 @@ function Connect({
   again?: boolean;
   changed: () => void;
 }) {
+  const t = useT();
   const service = PROVIDERS[provider];
-  const label = again ? `Sign in to ${service} again` : `Connect ${service}`;
+  const label = again
+    ? t("connectors.signInAgainTo", { service })
+    : t("connectors.connect", { service });
   const [signIn, setSignIn] = useState<SignIn>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -521,7 +537,7 @@ function Connect({
       .then(
         (answer) => {
           if (answer.state !== "done" || !answer.signIn) {
-            setFailure(unanswered(answer));
+            setFailure(unanswered(t, answer));
             return;
           }
           setSignIn(answer.signIn);
@@ -529,7 +545,7 @@ function Connect({
         },
         (error) =>
           setFailure(
-            `Couldn’t start signing in to ${service}: ${message(error)}`,
+            t("connectors.startFailed", { service, reason: message(error) }),
           ),
       )
       .finally(() => setBusy(false));
@@ -548,7 +564,7 @@ function Connect({
   if (!offer && !ended && !failure) return null;
   return (
     <section
-      aria-label={`Connect ${service}`}
+      aria-label={t("connectors.connect", { service })}
       className="flex flex-col items-start gap-2"
     >
       {ended && (
@@ -563,7 +579,7 @@ function Connect({
       )}
       {offer && (
         <Button disabled={busy} onClick={start}>
-          {busy ? "Starting…" : label}
+          {busy ? t("connectors.starting") : label}
         </Button>
       )}
     </section>
@@ -573,10 +589,10 @@ function Connect({
 // What the owner says each way a sign-in ends, but the one that keeps
 // the connector.
 const ENDINGS = {
-  refused: (service: string) => `You refused the sign-in at ${service}.`,
-  expired: () => "The code expired before it was entered. Try again.",
-  cancelled: () => undefined,
-} as const;
+  refused: "connectors.refusedAt",
+  expired: "connectors.expired",
+  cancelled: undefined,
+} as const satisfies Record<string, Word | undefined>;
 
 // A sign-in the owner finishes at the service: the code and where to
 // enter it, read again until it ends.
@@ -591,6 +607,7 @@ function SignInWaiting({
   signIn: SignIn;
   end: (words?: string) => void;
 }) {
+  const t = useT();
   const read = useCallback(
     () => core.connectorSignInProgress(signIn.id),
     [core, signIn.id],
@@ -610,13 +627,22 @@ function SignInWaiting({
       return;
     switch (progress.state) {
       case SignInState.SignInDone:
-        end(`Connected ${progress.connector?.name ?? service}.`);
+        end(
+          t("connectors.connected", {
+            name: progress.connector?.name ?? service,
+          }),
+        );
         return;
       case SignInState.SignInFailed:
-        end(`Couldn’t sign in to ${service}: ${progress.detail}`);
+        end(
+          t("connectors.signInFailed", { service, reason: progress.detail }),
+        );
         return;
       default:
-        end(ENDINGS[progress.state](service));
+        {
+          const ending = ENDINGS[progress.state];
+          end(ending && t(ending, { service }));
+        }
     }
     // end is called once, as the state leaves waiting.
   }, [state]);
@@ -625,27 +651,28 @@ function SignInWaiting({
     setCancelFailure(undefined);
     core.cancelConnectorSignIn(signIn.id).then(
       () => end(),
-      (error) => setCancelFailure(`Couldn’t cancel: ${message(error)}`),
+      (error) =>
+        setCancelFailure(t("connectors.cancelFailed", { reason: message(error) })),
     );
   };
 
   return (
     <section
-      aria-label={`Signing in to ${service}`}
+      aria-label={t("connectors.signingIn", { service })}
       className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
     >
       <p className="text-sm">
-        Enter this code on the {service} page that opened in your browser:
+        {t("connectors.enterCode", { service })}
       </p>
       <p className="font-mono text-2xl font-semibold tracking-widest">
         {signIn.userCode}
       </p>
       <p role="status" className="text-xs text-muted-foreground">
-        Waiting for you to approve it at {service}…
+        {t("connectors.waiting", { service })}
       </p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the sign-in: {failure}
+          {t("connectors.signInUnreadable", { reason: failure })}
         </p>
       )}
       {cancelFailure && (
@@ -655,21 +682,21 @@ function SignInWaiting({
       )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={cancel}>
-          Cancel
+          {t("secrets.cancel")}
         </Button>
         <Button
           variant="outline"
           size="sm"
           onClick={() => core.openLink(signIn.verificationUri)}
         >
-          Open {service} again
+          {t("connectors.openAgain", { service })}
         </Button>
         <Button
           variant="outline"
           size="sm"
           onClick={() => core.copy(signIn.userCode).then(() => setCopied(true))}
         >
-          {copied ? "Copied" : "Copy code"}
+          {copied ? t("connectors.copied") : t("connectors.copy")}
         </Button>
       </div>
     </section>

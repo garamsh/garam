@@ -26,6 +26,7 @@ import { administers, type Overview } from "./organization";
 import { NewBotCard } from "./NewBotCard";
 import type { AccessTrouble, Bot, Core, Listing, OpenedChat } from "./place";
 import { NotAdmitted, ServiceDown, Unsupported } from "./PlaceState";
+import { OProducts } from "./OProducts";
 import { Products, useWaitingCount } from "./Products";
 import { Settings, type SettingsSection } from "./Settings";
 import { Shell } from "./Shell";
@@ -38,6 +39,7 @@ import { type Command, Commands } from "./Commands";
 import { useShortcuts } from "./shortcuts";
 import { CLOSE_TAB, COMMANDS, NEW_TAB, type Tab, TabBar } from "./TabBar";
 import { SignIn } from "./SignIn";
+import { Store } from "./Store";
 import { StarsContext, useStoredStars } from "./stars";
 
 import { useLanguage, useT } from "./i18n";
@@ -179,8 +181,9 @@ export function App({ core }: { core: Core }) {
     };
   }, [core, orgId]);
   const admin = role?.org === orgId && administers(role?.role);
-  // With no organization there is no Store to be on.
-  const shown = view === "store" && !org ? "bots" : view;
+  // With no organization there are no products to be on, but the Store
+  // is the person's own.
+  const shown = view === "store" && !org && !inStore ? "bots" : view;
 
   useEffect(() => {
     let current = true;
@@ -484,10 +487,8 @@ export function App({ core }: { core: Core }) {
         setInStore(true);
       } else go(to.menu === "products" ? "store" : to.menu);
     };
-    // Until the Store has a screen of its own, it shows the products of
-    // the organization chosen, or of the first joined.
-    const at =
-      to.menu === "store" ? (org ? space : (orgs[0]?.id ?? space)) : to.space;
+    // The Store is nobody's space, so opening it leaves the space as is.
+    const at = to.menu === "store" ? space : to.space;
     if (at === space) open();
     else
       core
@@ -605,9 +606,7 @@ export function App({ core }: { core: Core }) {
                   )
                 }
                 openStore={
-                  orgs.length > 0
-                    ? () => enter({ space, menu: "store" })
-                    : undefined
+                  signedIn ? () => enter({ space, menu: "store" }) : undefined
                 }
                 storeCurrent={active === "store"}
                 settings={() => enter({ space, menu: "settings" })}
@@ -837,8 +836,14 @@ export function App({ core }: { core: Core }) {
                 opened={openedDocument}
                 ask={documentsAsk}
               />
+            ) : shown === "store" && inStore ? (
+              <Store core={core} />
             ) : shown === "store" && org ? (
-              <Products core={core} org={org.id} opened={openedItem} />
+              openedItem ? (
+                <Products core={core} org={org.id} opened={openedItem} />
+              ) : (
+                <OProducts core={core} org={org.id} />
+              )
             ) : shown === "settings" ? (
               <Settings
                 core={core}

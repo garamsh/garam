@@ -1,4 +1,4 @@
-// The words of the Store screens (ADR-0270), in English. Merged into
+// The words of the Store screens (ADR-0272), in English. Merged into
 // `en` in en.ts.
 export const storeEn = {
   "store.title": "Store",

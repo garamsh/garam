@@ -1,11 +1,13 @@
 import type { Core } from "./place";
 import { stubAdministration } from "./stubAdministration";
+import { stubShop } from "./stubShop";
 
 // This PC joined no organization and an account that has none to join,
 // for a test to override.
 export const stubOrganization: Pick<
   Core,
   | keyof typeof stubAdministration
+  | keyof typeof stubShop
   | "organizations"
   | "joinOrganization"
   | "chooseOrganization"
@@ -22,6 +24,7 @@ export const stubOrganization: Pick<
   | "transferOwnership"
 > = {
   ...stubAdministration,
+  ...stubShop,
   organizations: async () => ({
     current: "",
     joined: [],

@@ -106,6 +106,8 @@ func main() {
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants))),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
+			application.NewService(app.NewShopService(signedIn)),
+			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&resume{products: hub.Products}),
 			application.NewService(&scheduler{automations: hub.Automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),

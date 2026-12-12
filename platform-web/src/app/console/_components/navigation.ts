@@ -257,7 +257,7 @@ export function parseConsolePath(pathname: string): ConsoleLocation {
   return { kind: "org", org: segments[2], section };
 }
 
-/** The Store's pages below `/console/store` (ADR-0270). */
+/** The Store's pages below `/console/store` (ADR-0272). */
 function storeLocation(rest: string[]): ConsoleLocation {
   if (rest.length === 0) return { kind: "store", page: "browse" };
   if (rest.length === 2 && rest[0] === "products") {

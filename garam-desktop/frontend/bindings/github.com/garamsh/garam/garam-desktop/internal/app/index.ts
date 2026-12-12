@@ -13,6 +13,7 @@ import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
 import * as LoginService from "./loginservice.js";
+import * as MakerService from "./makerservice.js";
 import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
 import * as OrganizationService from "./organizationservice.js";
@@ -23,6 +24,7 @@ import * as RegisteredBotService from "./registeredbotservice.js";
 import * as RegistrationService from "./registrationservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as ShopService from "./shopservice.js";
 import * as StoreService from "./storeservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
@@ -38,6 +40,7 @@ export {
     EngineAccountService,
     EngineService,
     LoginService,
+    MakerService,
     MemoryService,
     MessageService,
     OrganizationService,
@@ -48,6 +51,7 @@ export {
     RegistrationService,
     SecretService,
     SettingsService,
+    ShopService,
     StoreService,
     UpdateService
 };

@@ -1,4 +1,4 @@
-// The words of the Store screens (ADR-0270), in Korean. Merged into
+// The words of the Store screens (ADR-0272), in Korean. Merged into
 // `ko` in ko.ts.
 export const storeKo = {
   "store.title": "스토어",

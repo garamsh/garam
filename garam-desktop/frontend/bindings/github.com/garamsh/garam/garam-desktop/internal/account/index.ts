@@ -8,13 +8,25 @@ export {
 
 export type {
     Availability,
+    Board,
     Bot,
     Cluster,
     ClusterBot,
+    Item,
     Language,
+    MakerProduct,
     Notifications,
+    Order,
+    OrderDetail,
+    OrderDraft,
+    OrderMessage,
+    OrderStep,
+    OrderingName,
     Org,
     Person,
     Place,
-    SignIn
+    Process,
+    Promotion,
+    SignIn,
+    StoreProduct
 } from "./models.js";

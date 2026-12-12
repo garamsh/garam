@@ -157,6 +157,15 @@ next, the tasks done, each quotable into the chat) and a Settings tab
 (instructions, memory, model, workspace, connectors, who may reach it,
 restart and delete). Pause or Resume is in the header.
 
+The Store is an icon on the rail that opens the shop window for the
+person and not for an organization
+([ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md),
+#2810): Browse and Your orders, a product, and an order with its steps,
+conversation and result. An organization's Products screen is the
+maker's side: a work board, the received orders and the promotion, all
+read from the platform. A published-product kind filter, a duration and
+a process chain wait for the API (#2836).
+
 The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, it opens on the card that makes the first
 one, a personal assistant. The card asks for a name, what the bot is
@@ -720,6 +729,8 @@ account's places and bots are is the platform's.
   — the You space's Chat, Inbox and Documents, and the tab keys
 - [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot's one chat beside its work and settings
+- [ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
+  — the Store on the rail and an organization's Products on the platform
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

@@ -2223,3 +2223,7 @@ ADRs:
   an organization (`iam:product.order`) or a bot, delivered with the
   item's content, reopened by an ask for changes, with a conversation;
   accepted (#2819, #2818)
+- [0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
+  — the Store is an icon on both rails opening a shop window, a product,
+  an order and my orders; the desktop's organization Products screen is
+  the maker's side on the platform API; accepted (#2810)

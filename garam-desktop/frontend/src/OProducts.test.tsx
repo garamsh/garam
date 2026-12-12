@@ -1,0 +1,256 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { LanguageProvider } from "./i18n";
+import { OProducts, type OProductsCore } from "./OProducts";
+import type { Board, MakerProduct, Order, OrderDetail } from "./shop";
+import { stubShop } from "./stubShop";
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+const product = (over: Partial<MakerProduct> = {}): MakerProduct => ({
+  id: "p-1",
+  org: "acme",
+  name: "Mug",
+  manager: "grn:root/iam/user/sam",
+  promotion: {
+    title: "Hand-made mug",
+    summary: "A mug",
+    introduction: "By hand.",
+    hasImage: false,
+  },
+  published: false,
+  processes: 2,
+  openItems: 1,
+  createdAt: "2026-12-13T00:00:00Z",
+  ...over,
+});
+
+const board = (): Board => ({
+  product: product(),
+  processes: [
+    {
+      id: "pr-1",
+      name: "Design",
+      owner: "grn:root/iam/user/sam",
+      next: ["pr-2"],
+    },
+    { id: "pr-2", name: "Ship", owner: "grn:root/iam/user/mina", next: [] },
+  ],
+  items: [
+    {
+      id: "i-1",
+      process: "pr-1",
+      title: "Sketch the handle",
+      content: "",
+      state: "open",
+      changedAt: "2026-12-13T00:00:00Z",
+    },
+    {
+      id: "i-2",
+      process: "pr-2",
+      title: "Box it",
+      content: "",
+      state: "done",
+      changedAt: "2026-12-13T00:00:00Z",
+    },
+  ],
+});
+
+const order: Order = {
+  id: "o-1",
+  product: "p-1",
+  productName: "Mug",
+  maker: "acme",
+  placedBy: "grn:root/iam/user/kim",
+  for: "me",
+  forSubject: "",
+  title: "Two mugs",
+  request: "Blue, please.",
+  state: "open",
+  result: "",
+  placedAt: "2026-12-13T00:00:00Z",
+  deliveredAt: null,
+};
+
+const detail: OrderDetail = {
+  order,
+  steps: [],
+  messages: [
+    {
+      id: "m-1",
+      author: "grn:root/iam/user/kim",
+      side: "orderer",
+      kind: "message",
+      body: "When?",
+      at: "2026-12-13T01:00:00Z",
+    },
+  ],
+};
+
+function show(over: Partial<OProductsCore> = {}) {
+  const core = {
+    ...stubShop,
+    orgProducts: vi.fn(async () => [product()]),
+    productBoard: vi.fn(async () => board()),
+    ...over,
+  } as OProductsCore;
+  render(<OProducts core={core} org="acme" />);
+  return core;
+}
+
+test("shows the work board: each process with its items and who leads it", async () => {
+  show();
+
+  expect(await screen.findByText("Design")).toBeTruthy();
+  expect(screen.getByText("Led by sam")).toBeTruthy();
+  expect(screen.getByText("Led by mina")).toBeTruthy();
+  expect(screen.getByText("Sketch the handle")).toBeTruthy();
+  expect(screen.getByText("Not in the Store")).toBeTruthy();
+  expect(screen.getByText("1 open")).toBeTruthy();
+  // Only what is not done can be marked done.
+  expect(
+    screen.getByRole("button", { name: "Mark done: Sketch the handle" }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Mark done: Box it" }),
+  ).toBeNull();
+});
+
+test("finishes an item and reads the board again", async () => {
+  const finished = vi.fn(async () => {});
+  const core = show({ finishProductItem: finished });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Mark done: Sketch the handle" }),
+  );
+
+  await waitFor(() => expect(finished).toHaveBeenCalledWith("acme", "i-1"));
+  await waitFor(() => expect(core.productBoard).toHaveBeenCalledTimes(2));
+});
+
+test("says when the organization has no product", async () => {
+  show({ orgProducts: async () => [] });
+
+  expect(
+    await screen.findByText("This organization has no product yet."),
+  ).toBeTruthy();
+});
+
+test("says a refused read in words", async () => {
+  show({
+    orgProducts: async () => {
+      throw new Error("not a member");
+    },
+  });
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Couldn’t read the products",
+  );
+});
+
+test("lists the received orders and writes to the orderer", async () => {
+  const said = vi.fn(async () => {});
+  show({
+    receivedOrders: async () => [order],
+    receivedOrder: async () => detail,
+    sayToOrderer: said,
+  });
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Orders" }));
+  fireEvent.click(await screen.findByText("Two mugs"));
+  expect(await screen.findByText("When?")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Reply to the orderer"), {
+    target: { value: "Friday" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(said).toHaveBeenCalledWith("acme", "o-1", "Friday"),
+  );
+});
+
+test("says when no order was received", async () => {
+  show();
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Orders" }));
+
+  expect(await screen.findByText("No order received yet.")).toBeTruthy();
+});
+
+test("saves what the Store shows and switches it on", async () => {
+  const promoted = vi.fn(async (_org: string, _id: string, about) =>
+    product({ promotion: about }),
+  );
+  const published = vi.fn(async () => product({ published: true }));
+  show({ promoteProduct: promoted, publishProduct: published });
+
+  fireEvent.click(await screen.findByRole("tab", { name: "About" }));
+  fireEvent.change(screen.getByLabelText("Short intro"), {
+    target: { value: "A better mug" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(promoted).toHaveBeenCalledWith("acme", "p-1", {
+      title: "Hand-made mug",
+      summary: "A better mug",
+      introduction: "By hand.",
+      hasImage: false,
+    }),
+  );
+  expect(await screen.findByText("Saved.")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Show in the Store" }));
+  await waitFor(() =>
+    expect(published).toHaveBeenCalledWith("acme", "p-1", true),
+  );
+  expect(await screen.findByText("In the Store")).toBeTruthy();
+});
+
+test("says what the platform refused when showing the product", async () => {
+  show({
+    publishProduct: async () => {
+      throw new Error("a process is needed");
+    },
+  });
+
+  fireEvent.click(await screen.findByRole("tab", { name: "About" }));
+  fireEvent.click(screen.getByRole("button", { name: "Show in the Store" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "a process is needed",
+  );
+});
+
+test("the products are in Korean", async () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <OProducts
+        core={
+          {
+            ...stubShop,
+            orgProducts: async () => [product()],
+            productBoard: async () => board(),
+          } as OProductsCore
+        }
+        org="acme"
+      />
+    </LanguageProvider>,
+  );
+
+  expect(await screen.findByRole("heading", { name: "제품" })).toBeTruthy();
+  expect(await screen.findByText("스토어에 비공개")).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "작업 보드" })).toBeTruthy();
+});

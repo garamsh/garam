@@ -1,0 +1,278 @@
+package account_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/session"
+)
+
+// shopAPI is the platform's Store and product routes as far as the
+// desktop reaches them (ADR-0266, ADR-0267): each route answers the
+// JSON registered for "METHOD path", and the requests are kept.
+type shopAPI struct {
+	mu       sync.Mutex
+	answers  map[string]any
+	statuses map[string]int
+	seen     []string
+}
+
+func (s *shopAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api")
+	w.Header().Set("Content-Type", "application/json")
+	switch path {
+	case "/auth/device":
+		_ = json.NewEncoder(w).Encode(map[string]any{"device_code": "d", "user_code": "ABCD-EFGH",
+			"verification_uri": "/device", "verification_uri_complete": "/device?code=ABCD-EFGH", "expires_in": 600, "interval": 0})
+		return
+	case "/auth/device/token":
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "access-1", "token_type": "Bearer", "expires_in": 3600,
+			"refresh_token": "refresh-1", "refresh_token_expires_in": 86400})
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	key := r.Method + " " + path
+	s.mu.Lock()
+	s.seen = append(s.seen, key+" "+string(body))
+	status := s.statuses[key]
+	answer, ok := s.answers[key]
+	s.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	if status != 0 {
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "message": "refused here"})
+		return
+	}
+	if !ok {
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "not_found", "message": "no such route"})
+		return
+	}
+	if raw, isRaw := answer.([]byte); isRaw {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(raw)
+		return
+	}
+	if r.Method == http.MethodPost && (strings.HasSuffix(path, "/orders") || strings.HasSuffix(path, "/messages")) {
+		w.WriteHeader(http.StatusCreated)
+	}
+	_ = json.NewEncoder(w).Encode(answer)
+}
+
+func (s *shopAPI) client(t *testing.T) *account.Client {
+	t.Helper()
+	srv := httptest.NewServer(s)
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	_, err = c.StartSignIn(context.Background())
+	require.NoError(t, err)
+	require.NoError(t, c.FinishSignIn(context.Background()))
+	return c
+}
+
+func (s *shopAPI) saw(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, one := range s.seen {
+		if strings.HasPrefix(one, key) {
+			return true
+		}
+	}
+	return false
+}
+
+const placedAt = "2026-12-13T00:00:00Z"
+
+var storeProduct = map[string]any{
+	"id": "p-1", "org": "acme", "orgName": "Acme", "name": "Mug", "title": "Hand-made mug",
+	"summary": "A mug", "introduction": "Thrown by hand.", "hasImage": true, "createdAt": placedAt,
+}
+
+var anOrder = map[string]any{
+	"id": "o-1", "product": "p-1", "productName": "Mug", "maker": "acme", "placedBy": "grn:root/iam/user/sam",
+	"for": "me", "forSubject": "", "title": "Two mugs", "request": "Blue", "state": "delivered",
+	"result": "Shipped", "placedAt": placedAt, "deliveredAt": "2026-12-14T00:00:00Z",
+}
+
+func TestStoreProducts_ListsAndSearches(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{"GET /store/products": map[string]any{"products": []any{storeProduct}}}}
+	c := api.client(t)
+
+	got, err := c.StoreProducts(t.Context(), "mug")
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, "Hand-made mug", got[0].Title)
+	assert.Equal(t, "Acme", got[0].OrgName)
+	assert.True(t, got[0].HasImage)
+}
+
+func TestStoreCover_IsADataURL(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{"GET /store/products/p-1/image": []byte{1, 2, 3}}}
+	c := api.client(t)
+
+	got, err := c.StoreCover(t.Context(), "p-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "data:image/png;base64,AQID", got)
+}
+
+func TestStoreCover_IsEmptyWhereTheProductHasNone(t *testing.T) {
+	api := &shopAPI{statuses: map[string]int{"GET /store/products/p-1/image": http.StatusNotFound}}
+	c := api.client(t)
+
+	got, err := c.StoreCover(t.Context(), "p-1")
+
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
+func TestPlaceOrder_SendsTheNameItIsPlacedIn(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{"POST /store/products/p-1/orders": anOrder}}
+	c := api.client(t)
+
+	got, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{Title: "Two mugs", Request: "Blue", For: "organization", Subject: "acme"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "o-1", got.ID)
+	assert.True(t, api.saw(`POST /store/products/p-1/orders {"for":"organization","request":"Blue","subject":"acme","title":"Two mugs"}`))
+}
+
+func TestPlaceOrder_LeavesTheSubjectOutForMe(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{"POST /store/products/p-1/orders": anOrder}}
+	c := api.client(t)
+
+	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{Title: "Two mugs", For: "me", Subject: "stale"})
+
+	require.NoError(t, err)
+	assert.True(t, api.saw(`POST /store/products/p-1/orders {"for":"me","title":"Two mugs"}`))
+}
+
+func TestPlaceOrder_SaysTheRefusal(t *testing.T) {
+	api := &shopAPI{statuses: map[string]int{"POST /store/products/p-1/orders": http.StatusForbidden}}
+	c := api.client(t)
+
+	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{Title: "x", For: "organization", Subject: "acme"})
+
+	require.Error(t, err)
+	assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
+	assert.Contains(t, err.Error(), "refused here")
+}
+
+func TestMyOrder_ReadsStepsAndConversation(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{"GET /store/orders/o-1": map[string]any{
+		"order":    anOrder,
+		"steps":    []any{map[string]any{"process": "Design", "at": placedAt}},
+		"messages": []any{map[string]any{"id": "m-1", "author": "grn:root/iam/user/sam", "side": "orderer", "kind": "change", "body": "Greener", "at": placedAt}},
+	}}}
+	c := api.client(t)
+
+	got, err := c.MyOrder(t.Context(), "o-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "delivered", got.Order.State)
+	require.NotNil(t, got.Order.DeliveredAt)
+	assert.Equal(t, []account.OrderStep{{Process: "Design", At: got.Steps[0].At}}, got.Steps)
+	assert.Equal(t, "change", got.Messages[0].Kind)
+	assert.Equal(t, "orderer", got.Messages[0].Side)
+}
+
+func TestMyOrders_AndTheOrdererWrites(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{
+		"GET /store/orders":                 map[string]any{"orders": []any{anOrder}},
+		"POST /store/orders/o-1/messages":   map[string]any{"id": "m-1", "author": "a", "side": "orderer", "kind": "message", "body": "hi", "at": placedAt},
+		"POST /store/orders/o-1/changes":    anOrder,
+		"POST /store/orders/o-1/withdrawal": anOrder,
+	}}
+	c := api.client(t)
+
+	list, err := c.MyOrders(t.Context())
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.NoError(t, c.SayToMaker(t.Context(), "o-1", "hi"))
+	require.NoError(t, c.AskChanges(t.Context(), "o-1", "greener"))
+	require.NoError(t, c.Withdraw(t.Context(), "o-1"))
+
+	assert.True(t, api.saw(`POST /store/orders/o-1/messages {"body":"hi"}`))
+	assert.True(t, api.saw(`POST /store/orders/o-1/changes {"body":"greener"}`))
+	assert.True(t, api.saw(`POST /store/orders/o-1/withdrawal`))
+}
+
+func TestOrderingNames_AreTheOrganizationsAndBotsThePersonMayOrderIn(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{
+		"GET /me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
+		"GET /orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "owner"}},
+		"POST /orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
+		"GET /orgs/acme/registered-bots": map[string]any{"bots": []any{
+			map[string]any{"grn": "grn:root/iam/org/acme/bot/desk", "name": "Desk", "state": "active", "startedBy": "owner",
+				"owner": map[string]any{"grn": "grn:root/iam/user/sam", "name": "sam"}, "createdAt": placedAt},
+			map[string]any{"grn": "grn:root/iam/org/acme/bot/other", "name": "Other", "state": "active", "startedBy": "owner",
+				"owner": map[string]any{"grn": "grn:root/iam/user/kim", "name": "kim"}, "createdAt": placedAt},
+			map[string]any{"grn": "grn:root/iam/org/acme/bot/old", "name": "Old", "state": "ended", "startedBy": "owner",
+				"owner": map[string]any{"grn": "grn:root/iam/user/sam", "name": "sam"}, "createdAt": placedAt},
+		}},
+	}}
+	c := api.client(t)
+
+	got, err := c.OrderingNames(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []account.OrderingName{
+		{Kind: "organization", Subject: "acme", Name: "Acme"},
+		{Kind: "bot", Subject: "grn:root/iam/org/acme/bot/desk", Name: "Desk · Acme"},
+	}, got)
+}
+
+func TestOrgProducts_BoardAndOrders(t *testing.T) {
+	product := map[string]any{"id": "p-1", "org": "acme", "name": "Mug", "manager": "grn:root/iam/user/sam", "published": true,
+		"processes": 1, "openItems": 1, "createdAt": placedAt,
+		"promotion": map[string]any{"title": "T", "summary": "S", "introduction": "I", "hasImage": false}}
+	api := &shopAPI{answers: map[string]any{
+		"GET /orgs/acme/products":                     map[string]any{"products": []any{product}},
+		"GET /orgs/acme/products/p-1/board":           map[string]any{"product": product, "processes": []any{map[string]any{"id": "pr-1", "product": "p-1", "name": "Design", "owner": "grn:root/iam/user/sam", "next": []any{}}}, "items": []any{map[string]any{"id": "i-1", "product": "p-1", "process": "pr-1", "title": "Sketch", "content": "", "state": "open", "subItems": []any{}, "changedAt": placedAt}}},
+		"GET /orgs/acme/products/p-1/orders":          map[string]any{"orders": []any{anOrder}},
+		"GET /orgs/acme/product-orders/o-1":           map[string]any{"order": anOrder, "steps": []any{}, "messages": []any{}},
+		"POST /orgs/acme/product-orders/o-1/messages": map[string]any{"id": "m-1", "author": "a", "side": "maker", "kind": "message", "body": "hi", "at": placedAt},
+		"POST /orgs/acme/product-items/i-1/finish":    map[string]any{"id": "i-1", "product": "p-1", "process": "pr-1", "title": "Sketch", "content": "", "state": "done", "subItems": []any{}, "changedAt": placedAt},
+		"PUT /orgs/acme/products/p-1/promotion":       product,
+		"PUT /orgs/acme/products/p-1/publication":     product,
+	}}
+	c := api.client(t)
+
+	list, err := c.OrgProducts(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Equal(t, "T", list[0].Promotion.Title)
+	assert.True(t, list[0].Published)
+	board, err := c.ProductBoard(t.Context(), "acme", "p-1")
+	require.NoError(t, err)
+	assert.Equal(t, "Design", board.Processes[0].Name)
+	assert.Equal(t, "open", board.Items[0].State)
+	received, err := c.ReceivedOrders(t.Context(), "acme", "p-1")
+	require.NoError(t, err)
+	assert.Equal(t, "o-1", received[0].ID)
+	detail, err := c.ReceivedOrder(t.Context(), "acme", "o-1")
+	require.NoError(t, err)
+	assert.Equal(t, "Two mugs", detail.Order.Title)
+	require.NoError(t, c.SayToOrderer(t.Context(), "acme", "o-1", "hi"))
+	require.NoError(t, c.FinishItem(t.Context(), "acme", "i-1"))
+	_, err = c.Promote(t.Context(), "acme", "p-1", account.Promotion{Title: "T", Summary: "S", Introduction: "I"})
+	require.NoError(t, err)
+	_, err = c.Publish(t.Context(), "acme", "p-1", false)
+	require.NoError(t, err)
+
+	assert.True(t, api.saw(`PUT /orgs/acme/products/p-1/promotion {"introduction":"I","summary":"S","title":"T"}`))
+	assert.True(t, api.saw(`PUT /orgs/acme/products/p-1/publication {"published":false}`))
+}

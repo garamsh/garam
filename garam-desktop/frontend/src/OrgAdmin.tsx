@@ -4,11 +4,15 @@ import { useCallback } from "react";
 import { BotUsage } from "./BotUsage";
 import { Computers } from "./Computers";
 import { Groups } from "./Groups";
-import { useT } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { Members } from "./Members";
 import type { Word } from "./messages.en";
+import { AccessUnread, accessLine, OrgAccess } from "./OrgAccess";
+import type { AccessRead } from "./OrgAccess";
 import { OrgHere } from "./OrgHere";
+import { OrgInvitations } from "./OrgInvitations";
+import { OrgRequests } from "./OrgRequests";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
 import { RegistrationState } from "./registeredBots";
@@ -20,8 +24,13 @@ const SECTIONS = {
   members: "settings.members",
   groups: "settings.groups",
   bots: "admin.bots",
+  requests: "admin.requests",
+  access: "admin.access",
   settings: "admin.settings",
 } as const satisfies Record<string, Word>;
+
+// How many of the latest openings the overview lists.
+const RECENT = 5;
 
 export type AdminSection = keyof typeof SECTIONS;
 export const ADMIN_SECTIONS = Object.keys(SECTIONS) as AdminSection[];
@@ -49,6 +58,15 @@ export function OrgAdmin({
   changed: () => void;
 }) {
   const t = useT();
+  // One read of the access log serves the overview and the Access log,
+  // and only while one of them is open.
+  const wanted = section === "overview" || section === "access";
+  const opened = useRead(
+    useCallback(
+      () => (wanted ? core.botAccess(org.id) : Promise.resolve(undefined)),
+      [core, org.id, wanted],
+    ),
+  );
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
@@ -71,13 +89,26 @@ export function OrgAdmin({
       </InColumn>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
         {section === "overview" && (
-          <Overview core={core} org={org} show={show} products={products} />
+          <Overview
+            core={core}
+            org={org}
+            show={show}
+            products={products}
+            opened={opened}
+          />
         )}
         {section === "members" && (
-          <Members core={core} org={org.id} role={role} />
+          <>
+            <Members core={core} org={org.id} role={role} />
+            <OrgInvitations core={core} org={org.id} />
+          </>
         )}
         {section === "groups" && <Groups core={core} />}
         {section === "bots" && <Computers core={core} org={org.id} />}
+        {section === "requests" && <OrgRequests core={core} org={org.id} />}
+        {section === "access" && (
+          <OrgAccess core={core} org={org.id} opened={opened} />
+        )}
         {section === "settings" && (
           <>
             <OrgHere core={core} org={org} changed={changed} />
@@ -94,13 +125,16 @@ function Overview({
   org,
   show,
   products,
+  opened,
 }: {
   core: Core;
   org: Joined;
   show: (section: AdminSection) => void;
   products: () => void;
+  opened: AccessRead;
 }) {
   const t = useT();
+  const { dateTime } = useFormat();
   const people = useRead(
     useCallback(() => core.members(org.id), [core, org.id]),
   );
@@ -113,7 +147,23 @@ function Overview({
     (r) =>
       r.organization === org.id && r.state === RegistrationState.StateActive,
   ).length;
-  const failure = people.failure ?? held.failure;
+  // What waits for an administrator, and what happened last.
+  const offers = useRead(
+    useCallback(() => core.orgRegistrations(org.id), [core, org.id]),
+  );
+  const invites = useRead(
+    useCallback(() => core.orgInvitations(org.id), [core, org.id]),
+  );
+  const applications = (offers.data ?? []).filter(
+    (r) => r.state === "requested",
+  );
+  const waiting = invites.data?.length ?? 0;
+  const failure =
+    people.failure ??
+    held.failure ??
+    offers.failure ??
+    invites.failure ??
+    opened.failure;
   const card = (
     title: string,
     value: string,
@@ -152,6 +202,7 @@ function Overview({
           people.data ? String(people.data.length) : "–",
           () => show("members"),
           t("admin.openMembers"),
+          waiting ? t("admin.invitesWaiting", { count: String(waiting) }) : "",
         )}
         {card(
           t("admin.bots"),
@@ -160,8 +211,74 @@ function Overview({
           t("admin.openBots"),
           registered.data ? t("admin.botsHere", { count: String(here) }) : "",
         )}
+        {card(
+          t("admin.requests"),
+          offers.data ? String(applications.length) : "–",
+          () => show("requests"),
+          t("admin.openRequests"),
+        )}
         {card(t("menu.products"), "", products, t("admin.openProducts"))}
       </div>
+      <section className="flex flex-col gap-1">
+        <h2 className="text-xs font-semibold text-muted-foreground">
+          {t("admin.needs")}
+        </h2>
+        {!applications.length && !waiting && (
+          <p className="text-sm text-muted-foreground">
+            {t("admin.nothingWaits")}
+          </p>
+        )}
+        <ul className="flex flex-col gap-1">
+          {applications.map((r) => (
+            <li key={r.slug} className="flex items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1">
+                {t("admin.needsApplied", { owner: r.ownerName, name: r.name })}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => show("requests")}
+              >
+                {t("admin.review")}
+              </Button>
+            </li>
+          ))}
+          {!!waiting && (
+            <li className="flex items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1">
+                {t("admin.needsInvites", { count: String(waiting) })}
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => show("members")}>
+                {t("admin.openMembers")}
+              </Button>
+            </li>
+          )}
+        </ul>
+      </section>
+      <section className="flex flex-col gap-1">
+        <h2 className="text-xs font-semibold text-muted-foreground">
+          {t("admin.recent")}
+        </h2>
+        <AccessUnread log={opened.data} />
+        {opened.data && !opened.data.entries.length && (
+          <p className="text-sm text-muted-foreground">
+            {t("admin.nothingRecent")}
+          </p>
+        )}
+        <ul className="flex flex-col gap-1">
+          {(opened.data?.entries ?? []).slice(0, RECENT).map((e) => (
+            <li key={e.id} className="flex items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1">{accessLine(t, e)}</span>
+              <time
+                dateTime={e.openedAt}
+                className="text-xs text-muted-foreground"
+              >
+                {dateTime(e.openedAt)}
+              </time>
+            </li>
+          ))}
+        </ul>
+      </section>
       <BotUsage core={core} org={org.id} />
     </section>
   );

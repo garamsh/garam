@@ -99,6 +99,8 @@ test("Admin opens its sections and links to Products without a tab of its own", 
     "Members",
     "Groups and leads",
     "Bots and clusters",
+    "Requests",
+    "Access log",
     "Settings",
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Open Products ›" }));
@@ -108,4 +110,45 @@ test("Admin opens its sections and links to Products without a tab of its own", 
     within(nav).getByRole("button", { name: "Groups and leads" }),
   );
   expect(show).toHaveBeenCalledWith("groups");
+});
+
+test("People tells an administrator how many invitations wait, and a member nothing", async () => {
+  const waiting = async () => [
+    {
+      id: "i1",
+      role: "member",
+      createdBy: "",
+      createdAt: "2026-12-11T09:00:00Z",
+      expiresAt: "2026-12-18T09:00:00Z",
+    },
+  ];
+  const manage = vi.fn();
+  const { unmount } = render(
+    <OrgPeople
+      core={stubCore({ members, orgInvitations: waiting })}
+      org={acme}
+      role="admin"
+      admin
+      manage={manage}
+      changed={() => {}}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Invitations waiting: 1 ›" }),
+  );
+  expect(manage).toHaveBeenCalled();
+  unmount();
+
+  render(
+    <OrgPeople
+      core={stubCore({ members, orgInvitations: waiting })}
+      org={acme}
+      role="member"
+      admin={false}
+      manage={() => {}}
+      changed={() => {}}
+    />,
+  );
+  await screen.findByRole("button", { name: /Ada/ });
+  expect(screen.queryByText(/Invitations waiting/)).toBeNull();
 });

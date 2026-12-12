@@ -9,37 +9,48 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { type FormEvent, useCallback, useState } from "react";
 
+import { BotScreen } from "./BotScreen";
 import { BotUsage } from "./BotUsage";
 import { HubAvatar } from "./HubAvatar";
 import { WorkspaceKindChoice } from "./WorkspaceKindChoice";
 import { useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { message } from "./message";
-import type { Core } from "./place";
+import type { Bot, Core } from "./place";
 import {
   type BotRequest,
   type Registration,
   RegistrationState,
 } from "./registeredBots";
+import type { Undoable } from "./Toast";
 import { useRead } from "./useRead";
 import { usePolled } from "./usePolled";
 
 // The bots an organization has with this PC: the registered bots it
 // lists, and the offers and invitations that wait for an answer
-// (ADR-0251, ADR-0258). Offering a bot is the header's action.
+// (ADR-0251, ADR-0258). Offering a bot is the header's action. An
+// active registration's detail holds the bot's own screen, the one the
+// You space shows (ADR-0273): its chat, its work and its settings.
 export function OrgBots({
   core,
   org,
   offering,
   setOffering,
-  openBot,
+  bots,
+  botsChanged,
+  paused,
 }: {
   core: Core;
   org: { id: string; name: string };
   offering: boolean;
   setOffering: (offering: boolean) => void;
-  // Opens the registered bot, in the You space.
-  openBot: (bot: string) => void;
+  // The bots of this PC as the shell last read them, absent while it
+  // has none to show.
+  bots?: Bot[];
+  // A bot of this PC was changed: the shell reads its list again.
+  botsChanged: () => void;
+  // A bot was paused: the shell offers to take it back.
+  paused: (done: Undoable) => void;
 }) {
   const t = useT();
   const read = useCallback(async () => {
@@ -81,7 +92,33 @@ export function OrgBots({
     refresh();
     invited.refresh();
     requested.refresh();
+    botsChanged();
   };
+  // An active registration of a bot this PC holds is shown with the
+  // bot's screen under it.
+  const embedded =
+    !offering &&
+    !chosenRequest &&
+    chosen?.state === RegistrationState.StateActive
+      ? chosen.bot
+      : "";
+  const top = (
+    <>
+      <BotUsage core={core} org={org.id} />
+      {(failure || invited.failure) && (
+        <p role="alert" className="text-xs text-danger">
+          {t("orgBots.readFailed", {
+            reason: failure ?? invited.failure ?? "",
+          })}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+    </>
+  );
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
@@ -116,64 +153,77 @@ export function OrgBots({
           )}
         </nav>
       </InColumn>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-        <BotUsage core={core} org={org.id} />
-        {(failure || invited.failure) && (
-          <p role="alert" className="text-xs text-danger">
-            {t("orgBots.readFailed", {
-              reason: failure ?? invited.failure ?? "",
-            })}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="text-sm">
-            {notice}
-          </p>
-        )}
-        {offering ? (
-          <OfferForm
+      {chosen && embedded ? (
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 flex-col gap-3 border-b px-6 py-3">
+            {top}
+            <Card
+              key={chosen.id}
+              core={core}
+              org={org}
+              registration={chosen}
+              taken={taken}
+              changed={done}
+              embedded
+            />
+          </div>
+          <BotScreen
+            key={embedded}
+            name={embedded}
+            bot={bots?.find((bot) => bot.name === embedded)}
+            now={Date.now()}
             core={core}
-            org={org}
-            taken={taken}
-            close={() => setOffering(false)}
-            sent={(r) => {
-              done();
-              setOffering(false);
-              setSelected(r.id);
-            }}
+            changed={botsChanged}
+            paused={paused}
           />
-        ) : chosenRequest ? (
-          <RequestCard
-            key={chosenRequest.id}
-            core={core}
-            org={org}
-            request={chosenRequest}
-            decided={(accepted) => {
-              setNotice(
-                accepted
-                  ? t("orgBots.accepted", {
-                      name: chosenRequest.name,
-                      organization: org.name,
-                    })
-                  : undefined,
-              );
-              done();
-            }}
-          />
-        ) : chosen ? (
-          <Card
-            key={chosen.id}
-            core={core}
-            org={org}
-            registration={chosen}
-            taken={taken}
-            changed={done}
-            openBot={openBot}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">{t("orgBots.none")}</p>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+          {top}
+          {offering ? (
+            <OfferForm
+              core={core}
+              org={org}
+              taken={taken}
+              close={() => setOffering(false)}
+              sent={(r) => {
+                done();
+                setOffering(false);
+                setSelected(r.id);
+              }}
+            />
+          ) : chosenRequest ? (
+            <RequestCard
+              key={chosenRequest.id}
+              core={core}
+              org={org}
+              request={chosenRequest}
+              decided={(accepted) => {
+                setNotice(
+                  accepted
+                    ? t("orgBots.accepted", {
+                        name: chosenRequest.name,
+                        organization: org.name,
+                      })
+                    : undefined,
+                );
+                done();
+              }}
+            />
+          ) : chosen ? (
+            <Card
+              key={chosen.id}
+              core={core}
+              org={org}
+              registration={chosen}
+              taken={taken}
+              changed={done}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("orgBots.none")}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -325,14 +375,15 @@ function Card({
   registration: r,
   taken,
   changed,
-  openBot,
+  embedded = false,
 }: {
   core: Core;
   org: { id: string; name: string };
   registration: Registration;
   taken: string[];
   changed: () => void;
-  openBot: (bot: string) => void;
+  // The bot's own screen is under it, with the bot's name and state.
+  embedded?: boolean;
 }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
@@ -354,16 +405,22 @@ function Card({
     );
   };
   return (
-    <section className="flex max-w-xl flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <HubAvatar id={r.bot || r.slug} size={40} />
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold">{r.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t(stateWord(r.state))}
-          </p>
+    <section
+      className={
+        embedded ? "flex flex-col gap-2" : "flex max-w-xl flex-col gap-4"
+      }
+    >
+      {!embedded && (
+        <div className="flex items-center gap-3">
+          <HubAvatar id={r.bot || r.slug} size={40} />
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold">{r.name}</h1>
+            <p className="text-sm text-muted-foreground">
+              {t(stateWord(r.state))}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       {r.state === RegistrationState.StateInvited && (
         <Answer
           core={core}
@@ -393,25 +450,39 @@ function Card({
       )}
       {r.state === RegistrationState.StateActive && (
         <>
-          <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-            <dt className="text-muted-foreground">{t("orgBots.isolation")}</dt>
-            <dd>
-              {r.isolation === "isolated"
-                ? t("orgBots.isolated")
-                : t("orgBots.onThisPc")}
-            </dd>
-            <dt className="text-muted-foreground">{t("orgBots.key")}</dt>
-            <dd>
-              {r.credentialed ? t("orgBots.keyHeld") : t("orgBots.keyWaiting")}
-            </dd>
+          <dl
+            className={
+              embedded
+                ? "flex flex-wrap gap-x-6 gap-y-1 text-sm"
+                : "grid grid-cols-[8rem_1fr] gap-y-2 text-sm"
+            }
+          >
+            <div className={embedded ? "flex gap-2" : "contents"}>
+              <dt className="text-muted-foreground">
+                {t("orgBots.isolation")}
+              </dt>
+              <dd>
+                {r.isolation === "isolated"
+                  ? t("orgBots.isolated")
+                  : t("orgBots.onThisPc")}
+              </dd>
+            </div>
+            <div className={embedded ? "flex gap-2" : "contents"}>
+              <dt className="text-muted-foreground">{t("orgBots.key")}</dt>
+              <dd>
+                {r.credentialed
+                  ? t("orgBots.keyHeld")
+                  : t("orgBots.keyWaiting")}
+              </dd>
+            </div>
           </dl>
           <div className="flex gap-2">
-            {r.bot && (
-              <Button size="sm" onClick={() => openBot(r.bot)}>
-                {t("orgBots.openBot")}
-              </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={() => setAsking(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className={embedded ? "self-start" : undefined}
+              onClick={() => setAsking(true)}
+            >
               {t("orgBots.end")}
             </Button>
           </div>

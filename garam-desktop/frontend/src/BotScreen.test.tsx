@@ -18,8 +18,9 @@ import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
 import { stubCluster } from "./stubCluster";
-import { stubOrganization } from "./stubOrganization";
-import { stubRegisteredBots } from "./stubRegisteredBots";
+import { organizationsOf, stubOrganization } from "./stubOrganization";
+import { registrationOf, stubRegisteredBots } from "./stubRegisteredBots";
+import { RegistrationState } from "./registeredBots";
 import {
   AdmitOutcome,
   DeveloperOutcome,
@@ -285,6 +286,44 @@ test("pauses after the task by default, and undoes it", async () => {
   expect(core.start).toHaveBeenCalledWith("reviewer");
   expect(screen.queryByRole("status")).toBeNull();
   expect(row()).toContain("Working");
+});
+
+test("pauses a registered bot from its organization's Bots, and the shell undoes it", async () => {
+  const core = {
+    ...fake(busy),
+    ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Reviewer",
+        state: RegistrationState.StateActive,
+        bot: "reviewer",
+      }),
+    ],
+  };
+  const stop = core.stop;
+  const start = core.start;
+  render(<App core={core} />);
+  const rail = await screen.findByRole("navigation", { name: "Main" });
+  fireEvent.click(await within(rail).findByRole("button", { name: "Acme" }));
+  fireEvent.click(
+    await within(
+      await screen.findByRole("list", { name: "Acme menu" }),
+    ).findByRole("button", { name: "Bots" }),
+  );
+
+  expect(await screen.findByRole("tab", { name: "Work" })).toBeDefined();
+  await choose("Pause…");
+  await press("Pause after this task");
+
+  expect(stop).toHaveBeenCalledWith("reviewer", "after-current");
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "reviewer will pause after this taskUndo",
+  );
+  await press("Undo");
+
+  expect(start).toHaveBeenCalledWith("reviewer");
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 test("says a change waits only while one is pending, and offers to cancel it", async () => {

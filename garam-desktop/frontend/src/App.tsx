@@ -875,10 +875,9 @@ export function App({ core }: { core: Core }) {
                 org={org}
                 offering={offering}
                 setOffering={setOffering}
-                openBot={(bot) => {
-                  enter({ space: YOU, menu: "bots" });
-                  setOpen(bot);
-                }}
+                bots={state.read?.bots}
+                botsChanged={retry}
+                paused={paused}
               />
             ) : shown === "people" && org && joined ? (
               <OrgPeople

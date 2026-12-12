@@ -16,7 +16,6 @@ export const orgEn = {
   "orgBots.key": "Key",
   "orgBots.keyHeld": "Its own",
   "orgBots.keyWaiting": "Not collected yet",
-  "orgBots.openBot": "Open the bot",
   "orgBots.end": "End registration",
   "orgBots.endAsk": "End the registration of {name}?",
   "orgBots.endBody":

@@ -17,7 +17,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgBots.key": "키",
   "orgBots.keyHeld": "자기 키",
   "orgBots.keyWaiting": "아직 받지 않음",
-  "orgBots.openBot": "봇 열기",
   "orgBots.end": "등록 끊기",
   "orgBots.endAsk": "{name}의 등록을 끊을까요?",
   "orgBots.endBody":

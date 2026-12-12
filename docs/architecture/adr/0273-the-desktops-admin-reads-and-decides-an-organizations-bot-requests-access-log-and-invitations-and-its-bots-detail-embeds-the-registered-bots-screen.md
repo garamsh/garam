@@ -1,9 +1,9 @@
-# ADR 0273: The desktop's Admin reads and decides an organization's bot requests, access log and invitations through the administration service
+# ADR 0273: The desktop's Admin reads and decides an organization's bot requests, access log and invitations, and its Bots detail embeds the registered bot's screen
 
-> Status: accepted; amends ADR-0269 (what Admin holds)
+> Status: accepted; amends ADR-0269 (what Admin holds, and what an active registration's detail shows)
 > Date: 2026-12-13
 
-Decided for garamsh/garam#2838 (part of #2808, mockup 8). Mockup 8 wins
+Decided for garamsh/garam#2838 and #2842 (part of #2808, mockup 8). Mockup 8 wins
 over the issue body where they differ (#2460).
 
 ## Context
@@ -58,6 +58,19 @@ over the issue body where they differ (#2460).
    the administrator and the latest openings of a bot. People tells an
    administrator how many invitations wait and opens Members.
 
+7. **An active registration's detail embeds the bot's screen.** Where
+   this PC holds the bot of an active registration, Bots shows, under
+   one strip with the registration (bot-hours, isolation, whether the
+   key is held, ending it), the `BotScreen` the You space shows: the
+   chat, Work and Settings, with Pause or Resume in its header.
+   ADR-0269 opened the bot in the You space instead, because the bot
+   screen needs the shell's undo of a pause and its list of the PC's
+   bots. The shell already holds both, so it passes them to Bots
+   (`bots`, `botsChanged`, `paused`); nothing is lifted out of it, and a
+   pause from an organization's Bots is undone by the same toast. The
+   Open-the-bot button is retired. Where the shell's list no longer
+   holds the bot, the screen says so, as it does in the You space.
+
 ## Consequences
 
 - The desktop has two reads of one registration list: the person's own,
@@ -67,6 +80,8 @@ over the issue body where they differ (#2460).
   cap of 100 entries bounds what the page shows, not what is read; an
   organization with many registered bots would want the platform to
   answer the organization's log in one call, which is not asked here.
+- The bot's chat in an organization's Bots is the bot's one chat
+  (ADR-0265), the same one the You space shows.
 - Accepting an application makes the registration active on the
   platform; the owner's PC learns it at its next read of its
   registrations (ADR-0258).

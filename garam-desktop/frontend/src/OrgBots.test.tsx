@@ -50,7 +50,8 @@ test("lists the active bots and the ones waiting, of this organization alone", a
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   expect(await screen.findByText("Waiting to join")).toBeTruthy();
@@ -59,9 +60,8 @@ test("lists the active bots and the ones waiting, of this organization alone", a
   expect(screen.queryByText("Other")).toBeNull();
 });
 
-test("opens the active bot and ends its registration after asking", async () => {
+test("ends the active registration after asking", async () => {
   const endRegistered = vi.fn(async () => {});
-  const openBot = vi.fn();
   const core = stubCore({
     registrations: async () => [
       registrationOf({
@@ -79,12 +79,13 @@ test("opens the active bot and ends its registration after asking", async () => 
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={openBot}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Open the bot" }));
-  expect(openBot).toHaveBeenCalledWith("painter");
-  fireEvent.click(screen.getByRole("button", { name: "End registration" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "End registration" }),
+  );
   expect(endRegistered).not.toHaveBeenCalled();
   expect(
     screen.getByText(/The bot you offered it from is not touched/),
@@ -106,7 +107,8 @@ test("offers a bot with its name and SOUL", async () => {
       org={org}
       offering
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   await screen.findByRole("option", { name: "mira" });
@@ -139,7 +141,8 @@ test("answers an invitation with one of the owner's bots, or declines it", async
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   // The bots of this PC are read before the answer can be sent.
@@ -178,7 +181,8 @@ test("shows the bot an organization asked for with its SOUL, and accepts or refu
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
@@ -210,7 +214,8 @@ test("offers a bot into the workspace kind the person chose", async () => {
       org={org}
       offering
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   await screen.findByRole("option", { name: "mira" });
@@ -244,7 +249,8 @@ test("answers an invitation into the workspace kind the person chose", async () 
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   await screen.findByRole("option", { name: "mira" });
@@ -278,7 +284,8 @@ test("shows the bot an organization ended no more, and says when the registratio
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   expect((await screen.findAllByText("No bots yet.")).length).toBeGreaterThan(
@@ -299,7 +306,8 @@ test("says so when the registrations could not be read", async () => {
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   expect((await screen.findByRole("alert")).textContent).toContain("refused");
@@ -321,8 +329,90 @@ test("shows the organization's bot usage", async () => {
       org={org}
       offering={false}
       setOffering={() => {}}
-      openBot={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
     />,
   );
   expect(await screen.findByRole("progressbar")).toBeDefined();
+});
+
+test("an active registration shows the bot's own screen, and a pause is the shell's to undo", async () => {
+  const stop = vi.fn(async () => ({ afterCurrentUnsupported: false }));
+  const paused = vi.fn();
+  const painter = {
+    name: "painter",
+    owner: "",
+    origin: "file",
+    revision: "",
+    role: "Paints",
+    stopped: false,
+    stopping: false,
+    available: {
+      status: "True",
+      reason: "Available",
+      since: "2026-12-05T14:02:00",
+    },
+    fault: "",
+    activity: { finished: [] },
+  } as unknown as Bot;
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Painter",
+        state: RegistrationState.StateActive,
+        bot: "painter",
+      }),
+    ],
+    stop,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      bots={[painter]}
+      botsChanged={() => {}}
+      paused={paused}
+    />,
+  );
+
+  expect(await screen.findByRole("tab", { name: "Work" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Settings" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Pause after this task" }),
+  );
+
+  await waitFor(() =>
+    expect(stop).toHaveBeenCalledWith("painter", "after-current"),
+  );
+  expect(paused).toHaveBeenCalled();
+});
+
+test("says so where this PC no longer holds the bot of an active registration", async () => {
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Painter",
+        state: RegistrationState.StateActive,
+        bot: "painter",
+      }),
+    ],
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      bots={[]}
+      botsChanged={() => {}}
+      paused={() => {}}
+    />,
+  );
+
+  expect(await screen.findByText(/no longer/i)).toBeTruthy();
 });

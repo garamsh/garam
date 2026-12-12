@@ -129,12 +129,14 @@ which makes accounts and organizations. The organization's own screens
 are its space's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Bots lists the registered bots of the organization on this PC and the
 offers, invitations and requests to create a bot that wait for an answer
-(`RegisteredBotService`, `BotRequestService`); People lists who is in it
+(`RegisteredBotService`, `BotRequestService`), and the detail of an
+active registration holds the bot's own screen below the registration
+([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)); People lists who is in it
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,
 the access log and the organization's settings
-([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-through-the-administration-service.md)). The role is read through `OrganizationService.Role`,
+([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
 on this PC, under no organization, and every organization chosen shows the

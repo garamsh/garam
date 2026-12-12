@@ -20,7 +20,7 @@ func supported() error { return nil }
 // launch starts one run of the workspace's sandbox: its scratch folders made anew, the helper's
 // socket, the egress proxy where the workspace sends out, and the sandbox's process, which dies with
 // the provider's.
-func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, error) {
+func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process, err error) {
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	if err := os.RemoveAll(filepath.Join(dir, "scratch")); err != nil {
@@ -31,15 +31,17 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 			return nil, err
 		}
 	}
-	var seeded string
 	if e := p.engine(spec); e != nil && e.Login != nil {
-		storeMu.Lock()
-		var err error
-		seeded, err = seedLogin(e.Login, l.data, filepath.Join(".home", e.Login.Path))
-		storeMu.Unlock()
-		if err != nil {
+		if err := p.seedWorkspace(context.Background(), name, e.Login, l.data); err != nil {
 			return nil, err
 		}
+		// A start that fails after the copy was made leaves no copy to renew; one that starts is
+		// released by the goroutine that waits for its end.
+		defer func() {
+			if err != nil {
+				p.releaseWorkspace(name)
+			}
+		}()
 	}
 	log, err := openLog(filepath.Join(dir, "log"))
 	if err != nil {
@@ -97,7 +99,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 	// The sandbox dies with the thread that started it, which waits for it, so with the provider.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 
-	proc := &process{done: make(chan struct{}), guest: newGuestClient(l.control)}
+	proc = &process{done: make(chan struct{}), guest: newGuestClient(l.control)}
 	started := make(chan error, 1)
 	go func() {
 		runtime.LockOSThread() // never unlocked: the thread ends with the sandbox
@@ -109,7 +111,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 		started <- nil
 		proc.err = cmd.Wait()
 		cleanup()
-		p.saveLogin(name, spec, l.data, seeded)
+		p.releaseWorkspace(name)
 		close(proc.done)
 	}()
 	if err := <-started; err != nil {
@@ -150,18 +152,4 @@ func openLog(path string) (*os.File, error) {
 	}
 
 	return os.OpenFile(path, flags, 0o600) //nolint:gosec // the provider names the path
-}
-
-// saveLogin writes the workspace's refreshed login back to the store, where the copy is still the
-// store's account. A refusal is logged without a file's content and leaves the store as it was.
-func (p *Provider) saveLogin(name v1alpha1.Name, spec v1alpha1.Spec, dataDir, seeded string) {
-	e := p.engine(spec)
-	if e == nil || e.Login == nil {
-		return
-	}
-	storeMu.Lock()
-	defer storeMu.Unlock()
-	if err := writeBack(e.Login, dataDir, filepath.Join(".home", e.Login.Path), seeded); err != nil {
-		p.log.Warn("the workspace's engine login was not written back to the store, the store is as it was", "workspace", name, "error", err)
-	}
 }

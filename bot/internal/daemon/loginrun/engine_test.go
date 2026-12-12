@@ -72,7 +72,7 @@ esac
 func newCodex(t *testing.T, bin string) (*engineHarness, string) {
 	t.Helper()
 	store := t.TempDir()
-	return &engineHarness{name: "codex", kind: engineKinds["codex"], store: store, log: nil, run: execRunner{bin: bin}}, store
+	return &engineHarness{name: "codex", kind: engineKinds["codex"], store: store, log: nil, run: execRunner{bin: bin}, renew: func(context.Context, string, string) (bool, error) { return false, nil }}, store
 }
 
 func TestEngine_ADeviceSignInShowsItsAddressAndCodeThenWritesAVerifiedLogin(t *testing.T) {
@@ -218,4 +218,34 @@ func TestEngine_ASignInNobodyAuthorisesInTimeEndsAndWritesNothing(t *testing.T) 
 	assert.Contains(t, err.Error(), "not authorised in time")
 	assert.NoDirExists(t, home)
 	assert.NoDirExists(t, filepath.Join(store, "codex"))
+}
+
+func TestEngine_AVerificationRenewsTheStoreFirstAndGivesTheEngineNoRefreshToken(t *testing.T) {
+	bin := t.TempDir()
+	script := `#!/bin/sh
+if grep -q r-secret "$HOME/.codex/auth.json"; then echo "401 Unauthorized" >&2; exit 1; fi
+echo OK
+`
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "codex"), []byte(script), 0o755)) //nolint:gosec // a test's stand-in
+	h, store := newCodex(t, bin)
+	h.log = discardLogger()
+	renewed := 0
+	h.renew = func(_ context.Context, harness, dir string) (bool, error) {
+		renewed++
+		assert.Equal(t, "codex", harness)
+		assert.Equal(t, store, dir)
+		return true, nil
+	}
+	require.NoError(t, os.MkdirAll(filepath.Join(store, "codex"), 0o700))
+	auth := `{"tokens":{"id_token":"` + jwtOf("owner") + `","refresh_token":"r-secret"}}`
+	require.NoError(t, os.WriteFile(filepath.Join(store, "codex", "auth.json"), []byte(auth), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(store, "codex", ".account"), []byte("https://auth.example|owner"), 0o600))
+
+	got, err := h.Verify(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, daemon.VerdictVerified, got.Verdict, "the engine's copy held no refresh token")
+	assert.Equal(t, 1, renewed)
+	stored, err := os.ReadFile(filepath.Join(store, "codex", "auth.json"))
+	require.NoError(t, err)
+	assert.Contains(t, string(stored), "r-secret", "the store keeps the refresh token")
 }

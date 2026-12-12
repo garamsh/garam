@@ -156,6 +156,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0106-mount-each-bots-federated-tool-subjects-in-its-pod-and-refuse-the-places-own-audiences-from-one-shared-set.md` | Mount each Bot's federated tool subjects in its Pod, and refuse the place's own audiences from one shared set | accepted |
 | `adr/0107-split-the-connector-into-garam-bots-place-server-and-garams-connector-and-reach-a-bots-controller-through-its-binding.md` | Split the connector into garam-bot's place server and garam's connector, and reach a Bot's controller through its binding | accepted; supersedes in part ADR-0087, ADR-0089, ADR-0090, ADR-0092, ADR-0093, ADR-0097 and ADR-0099, each from the step it names, after goals 3 and 4 |
 | `adr/0108-take-a-clusters-record-grn-of-any-iam-type-garams-being-iam-instance.md` | A cluster's record GRN is of any iam type, garam's being iam/instance | accepted; supersedes in part ADR-0088 decision 1 |
+| `adr/0109-accept-a-dev-release-tag-on-a-commit-dev-holds-until-the-first-release.md` | Accept a `-dev.N` release tag on a commit `dev` holds, until the first release | accepted; supersedes in part ADR-0051's place of a release tag, for `-dev.N` |
 
 ### Templates
 

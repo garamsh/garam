@@ -3,6 +3,7 @@ import {
   BotPermissionService,
   ConnectorService,
   DocumentService,
+  MaterialService,
   MessageService,
   ParticipantService,
   ProductService,
@@ -14,6 +15,7 @@ import {
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type * as material from "../bindings/github.com/garamsh/garam/garam-desktop/internal/material";
 import type * as message from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import type * as order from "../bindings/github.com/garamsh/garam/garam-desktop/internal/order";
 import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -73,6 +75,11 @@ export type FolderRules = Awaited<
   ReturnType<typeof DocumentService.DocumentFolders>
 >;
 export type DocumentEditor = document.Editor;
+// A document being edited now and its editors.
+export type DocumentEditing = document.Editing;
+// The organization one mail or document belongs to, as the bots that
+// handled it recorded it.
+export type OrganizationTag = material.Tag;
 export type DocumentVersion = document.Version;
 export type Suggestion = document.Suggestion;
 export type NewSuggestion = document.NewSuggestion;
@@ -254,6 +261,16 @@ export const hubCore = {
   // Who has the document open or changed it a moment ago.
   documentEditors: async (id: string) =>
     (await DocumentService.DocumentEditors(id)) ?? [],
+  // Every document being edited now with its editors, in one read.
+  documentsEditing: async () =>
+    (await DocumentService.DocumentsEditing()) ?? [],
+  // The organization of each document a bot handled: a document no bot
+  // handled has none.
+  documentOrganizations: async () =>
+    (await MaterialService.DocumentOrganizations()) ?? [],
+  // The organization of each mail a bot handled.
+  mailOrganizations: async () =>
+    (await MaterialService.MailOrganizations()) ?? [],
   // Every version, the latest first.
   documentHistory: async (id: string) =>
     (await DocumentService.DocumentHistory(id)) ?? [],

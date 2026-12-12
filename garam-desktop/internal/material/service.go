@@ -18,6 +18,10 @@ type Service interface {
 	Document(ctx context.Context, bot, id string) error
 	// Organizations answers the organizations of what bot handled.
 	Organizations(ctx context.Context, bot string) ([]string, error)
+	// Tagged answers the organization of each item of kind that any bot
+	// handled, in one read for a list of items. An item no bot handled,
+	// or one of no organization, has no tag.
+	Tagged(ctx context.Context, kind Kind) ([]Tag, error)
 }
 
 type service struct {
@@ -81,4 +85,8 @@ func (s *service) Document(ctx context.Context, bot, id string) error {
 
 func (s *service) Organizations(ctx context.Context, bot string) ([]string, error) {
 	return s.repository.Organizations(ctx, bot)
+}
+
+func (s *service) Tagged(ctx context.Context, kind Kind) ([]Tag, error) {
+	return s.repository.Tagged(ctx, kind)
 }

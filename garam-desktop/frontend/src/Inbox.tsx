@@ -20,6 +20,13 @@ import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { nameOf } from "./names";
 import { usePolled } from "./usePolled";
+import {
+  NO_ORGANIZATIONS,
+  OrganizationChips,
+  tagNames,
+  useTags,
+  type OrganizationNames,
+} from "./organizationTags";
 
 // What the list holds: a request for a grant, a mail no rule allows, or
 // a mail.
@@ -45,7 +52,14 @@ const FILTERS: [Filter, "inbox.all" | "inbox.needs" | "inbox.mail"][] = [
 // The inbox: a mailbox chosen, the mail and what waits for the owner in
 // the column, and the one chosen in the screen. Another bot's mailbox is
 // only read: whether its mail is read is the bot's.
-export function Inbox({ core }: { core: HubCore }) {
+export function Inbox({
+  core,
+  organizations = NO_ORGANIZATIONS,
+}: {
+  core: HubCore;
+  // The organizations this PC joined, for the organization of a mail.
+  organizations?: OrganizationNames;
+}) {
   const format = useFormat();
   const t = useT();
   const participants = usePolled(core.participants).data;
@@ -60,6 +74,7 @@ export function Inbox({ core }: { core: HubCore }) {
   const held = usePolled(core.heldMessages);
   const grants = usePolled(core.grantRequests);
   const connectors = usePolled(core.connectors).data;
+  const tags = useTags(core.mailOrganizations);
   const connectorName = (id: string) =>
     connectors?.find((one) => one.id === id)?.name ?? id;
   const [selected, setSelected] = useState<string>();
@@ -204,6 +219,11 @@ export function Inbox({ core }: { core: HubCore }) {
                       <span className="truncate text-xs text-muted-foreground">
                         {line}
                       </span>
+                      {"mail" in row && (
+                        <OrganizationChips
+                          names={tagNames(tags, row.mail.id, organizations)}
+                        />
+                      )}
                       {(needsYou(row) || unread) && (
                         <span className="w-fit rounded-full bg-warn/15 px-2 text-xs font-semibold text-warn">
                           {needsYou(row) ? t("inbox.needs") : t("mail.unread")}
@@ -259,6 +279,9 @@ export function Inbox({ core }: { core: HubCore }) {
               >
                 {format.dateTime(chosen.mail.sentAt)}
               </time>
+              <OrganizationChips
+                names={tagNames(tags, chosen.mail.id, organizations)}
+              />
               <div className="text-[15px] leading-relaxed">
                 <Markdown text={chosen.mail.body} />
               </div>

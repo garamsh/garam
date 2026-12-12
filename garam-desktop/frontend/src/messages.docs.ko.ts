@@ -32,6 +32,8 @@ export const docsKo: Record<keyof typeof docsEn, string> = {
   "docs.tryAgain": "다시 시도",
   "docs.accessIs": "접근: {level}",
   "docs.details": "세부 정보",
+  "docs.scope.you": "나만",
+  "docs.scope.many": "{count}명과 공유",
   "docs.editingNow": "지금 편집 중",
   "docs.acceptFailed": "제안을 수락하지 못했습니다: {reason}",
   "docs.refuseFailed": "제안을 거절하지 못했습니다: {reason}",

@@ -31,6 +31,8 @@ export const docsEn = {
   "docs.tryAgain": "Try again",
   "docs.accessIs": "Access: {level}",
   "docs.details": "Details",
+  "docs.scope.you": "Only you",
+  "docs.scope.many": "{count} shared",
   "docs.editingNow": "Editing now",
   "docs.acceptFailed": "Couldn’t accept the suggestion: {reason}",
   "docs.refuseFailed": "Couldn’t refuse the suggestion: {reason}",

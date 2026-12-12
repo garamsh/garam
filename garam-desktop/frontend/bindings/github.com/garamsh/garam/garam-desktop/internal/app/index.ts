@@ -14,6 +14,7 @@ import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
 import * as LoginService from "./loginservice.js";
+import * as MaterialService from "./materialservice.js";
 import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
 import * as OrganizationService from "./organizationservice.js";
@@ -40,6 +41,7 @@ export {
     EngineAccountService,
     EngineService,
     LoginService,
+    MaterialService,
     MemoryService,
     MessageService,
     OrganizationService,

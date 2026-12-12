@@ -177,6 +177,32 @@ func TestEditing_LiveEditsBecomeAVersionAndShowWhoIsEditing(t *testing.T) {
 	require.ErrorIs(t, page.push(page.edit(document.Op{Insert: "x"})), document.ErrUnknownSession)
 }
 
+func TestEditing_OneReadAnswersEveryDocumentBeingEdited(t *testing.T) {
+	h := newHub(t)
+	ctx := t.Context()
+	open, err := h.Create(ctx, participant.OwnerID, textDraft("abc"))
+	require.NoError(t, err)
+	_, err = h.Create(ctx, participant.OwnerID, textDraft("def"))
+	require.NoError(t, err)
+	// Writing a document makes its writer an editor for a while, so the
+	// one nobody joins is listed only until that has passed.
+	joined := start.Add(document.EditingWindow + time.Second)
+	h.now = joined
+	page := h.join(participant.OwnerID, open.ID)
+
+	editing, err := h.Editing(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []document.Editing{
+		{Document: open.ID, Editors: []document.Editor{{Participant: participant.OwnerID, Since: joined}}},
+	}, editing, "the document nobody edits is not listed")
+
+	h.now = joined.Add(document.EditingWindow + time.Second)
+	require.NoError(t, h.Leave(ctx, page.session.ID))
+	editing, err = h.Editing(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, editing)
+}
+
 func TestEditing_AnUpdateTheHubCannotKeepEndsTheSession(t *testing.T) {
 	h := newHub(t)
 	ctx := t.Context()

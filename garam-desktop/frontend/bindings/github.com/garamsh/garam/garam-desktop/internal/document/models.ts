@@ -120,6 +120,14 @@ export interface Draft {
 }
 
 /**
+ * Editing is a document being edited now and who edits it.
+ */
+export interface Editing {
+    "document": string;
+    "editors": Editor[] | null;
+}
+
+/**
  * Editor is a participant editing a document now: one with it open, or
  * one that changed it through the hub within EditingWindow.
  */

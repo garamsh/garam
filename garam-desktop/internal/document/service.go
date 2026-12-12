@@ -45,6 +45,10 @@ type Service interface {
 	Leave(ctx context.Context, session string) error
 	// Editors answers who is editing the document id now.
 	Editors(ctx context.Context, id string) ([]Editor, error)
+	// Editing answers every document being edited now with its editors,
+	// ordered by document: one read for a list of documents, where
+	// Editors answers one.
+	Editing(ctx context.Context) ([]Editing, error)
 	// Watch calls see with every event until the answered stop is
 	// called. see runs while the hub holds the document, so it calls
 	// nothing of the Service.

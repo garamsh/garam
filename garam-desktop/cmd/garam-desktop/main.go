@@ -80,6 +80,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local)),
 			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Orders, hub.Material)),
+			application.NewService(app.NewMaterialService(hub.Material)),
 			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),

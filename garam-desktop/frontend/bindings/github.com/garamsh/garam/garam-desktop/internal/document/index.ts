@@ -13,6 +13,7 @@ export type {
     CopyView,
     Document,
     Draft,
+    Editing,
     Editor,
     Folder,
     Hunk,

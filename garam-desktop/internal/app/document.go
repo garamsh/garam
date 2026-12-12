@@ -140,6 +140,12 @@ func (s *DocumentService) DocumentEditors(ctx context.Context, id string) ([]doc
 	return s.documents.Editors(ctx, id)
 }
 
+// DocumentsEditing answers the documents being edited now, each with its
+// editors: one read for a list of documents.
+func (s *DocumentService) DocumentsEditing(ctx context.Context) ([]document.Editing, error) {
+	return s.documents.Editing(ctx)
+}
+
 // DocumentHistory answers the document's versions without their
 // content.
 func (s *DocumentService) DocumentHistory(ctx context.Context, id string) ([]document.Version, error) {

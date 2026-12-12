@@ -42,7 +42,7 @@ requests.
    each answering a one-time registration token as an organization's
    does. A person holds one installation of an app at most, and as many
    instances of it as the app's instance setting admits. The default
-   cluster keeps its one instance: migration 000112 narrows the unique
+   cluster keeps its one instance: migration 000113 narrows the unique
    index of 000108 to its installation.
 2. **The person decides, so no policy is asked.** The routes under
    `/me/installations` name no person: the session does, and every GRN

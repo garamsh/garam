@@ -8,7 +8,6 @@ export const documentsKo: Record<keyof typeof documentsEn, string> = {
   "documents.pageTitle": "문서 — garam",
   "documents.subject": "이 조직의 문서",
   "documents.folders": "폴더",
-  "documents.all": "전체",
   "documents.top": "폴더 없음",
   "documents.empty": "아직 문서가 없습니다. 새 문서로 시작하세요.",
   "documents.name": "이름",
@@ -56,4 +55,9 @@ export const documentsKo: Record<keyof typeof documentsEn, string> = {
   "documents.canvasNote":
     "캔버스는 데스크톱의 캔버스 편집기에서 그리며, 콘솔에서는 보기만 합니다.",
   "documents.canvasUnreadable": "이 캔버스를 읽지 못했습니다.",
+  "documents.moveMine": "내 문서 여기로 옮기기",
+  "documents.moveMineTitle": "내 문서를 {folder}(으)로 옮기기",
+  "documents.moveMineBody":
+    "내가 만든 문서가 지금 어디에 있든 모두 {folder}(으)로 옮겨집니다. 다른 사람이 만든 문서는 그대로 두며, 내용은 바뀌지 않습니다.",
+  "documents.move": "옮기기",
 };

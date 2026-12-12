@@ -65,6 +65,7 @@ var feedClassification = map[string]string{
 	"addProductProcess":            "writes the product tables, which no trigger watches (ADR-0266)",
 	"postChatMessage":              "writes the chat tables, which no trigger watches (ADR-0274)",
 	"createDocumentFolder":         "writes the document tables, which no trigger watches (ADR-0277)",
+	"moveOwnDocuments":             "writes the document tables, which no trigger watches (ADR-0277)",
 	"createDocument":               "writes the document tables, which no trigger watches (ADR-0277)",
 	"changeDocument":               "writes the document tables, which no trigger watches (ADR-0277)",
 	"readChat":                     "writes the chat tables, which no trigger watches (ADR-0274)",

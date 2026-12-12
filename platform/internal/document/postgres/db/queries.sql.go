@@ -328,6 +328,29 @@ func (q *Queries) LockDocument(ctx context.Context, arg LockDocumentParams) (Loc
 	return i, err
 }
 
+const moveOwnDocuments = `-- name: MoveOwnDocuments :execrows
+UPDATE org_documents
+SET folder_id = $1
+WHERE org_grn = $2 AND author_grn = $3
+  AND folder_id IS DISTINCT FROM $1
+`
+
+type MoveOwnDocumentsParams struct {
+	FolderID  pgtype.UUID
+	OrgGrn    string
+	AuthorGrn string
+}
+
+// The documents the author made that are not in the folder yet, filed
+// there; a null folder is the top.
+func (q *Queries) MoveOwnDocuments(ctx context.Context, arg MoveOwnDocumentsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveOwnDocuments, arg.FolderID, arg.OrgGrn, arg.AuthorGrn)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateDocument = `-- name: UpdateDocument :one
 UPDATE org_documents
 SET title = $1, description = $2, content = $3, access = $4,

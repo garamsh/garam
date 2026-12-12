@@ -189,6 +189,12 @@ type Store interface {
 	// only where its access is edit; only the author and the privileged
 	// change its access.
 	Change(ctx context.Context, org grn.GRN, editor, id string, c Change, privileged bool) (Document, error)
+	// MoveOwn puts every document of the organization that author made
+	// into folder, the top where it is empty, and answers how many were
+	// elsewhere. It writes no version: where a document is filed is not
+	// its content. A folder the organization does not have is
+	// ErrUnknownFolder.
+	MoveOwn(ctx context.Context, org grn.GRN, author, folder string) (int, error)
 }
 
 // Valid answers d with its title trimmed, or why it cannot be kept.
@@ -252,7 +258,9 @@ func FolderName(s string) (string, error) {
 		return "", ErrEncoding
 	}
 	s = strings.TrimSpace(s)
-	if s == "" || utf8.RuneCountInString(s) > MaxFolderRunes {
+	// A folder's name is one line, as the desktop's is, so a folder is
+	// the same on both.
+	if s == "" || utf8.RuneCountInString(s) > MaxFolderRunes || strings.ContainsAny(s, "\n\r\t") {
 		return "", ErrFolder
 	}
 	return s, nil

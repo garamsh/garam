@@ -256,3 +256,16 @@ func uuidString(u pgtype.UUID) string {
 	}
 	return uuid.UUID(u.Bytes).String()
 }
+
+// MoveOwn implements document.Store.
+func (s *Store) MoveOwn(ctx context.Context, org grn.GRN, author, folder string) (int, error) {
+	id, err := s.folder(ctx, s.q, org, folder)
+	if err != nil {
+		return 0, err
+	}
+	moved, err := s.q.MoveOwnDocuments(ctx, db.MoveOwnDocumentsParams{OrgGrn: org.String(), AuthorGrn: author, FolderID: id})
+	if err != nil {
+		return 0, pgxerr.Classify(err, "move documents", nil, nil)
+	}
+	return int(moved), nil
+}

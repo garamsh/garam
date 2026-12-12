@@ -60,18 +60,31 @@ read a hub.
    a document under an organization it does not belong to answers as
    one that does not exist, and a caller who is no member of the
    organization is refused before anything is read.
-7. **The API is six routes:** `listDocumentFolders` and
+7. **The API is seven routes:** `listDocumentFolders` and
    `createDocumentFolder` under `/orgs/{org}/document-folders`;
    `listDocuments` (by `folder`, with `top` for none, and a `before`
    cursor, 50 to a page, latest change first) and `createDocument` under
    `/orgs/{org}/documents`; and `getDocument` and `changeDocument`
-   under `/orgs/{org}/documents/{document}`. A list carries no content.
+   under `/orgs/{org}/documents/{document}`; and `moveOwnDocuments` at
+   `/orgs/{org}/documents/mine`, which files every document the caller
+   made in a folder (the top where none is named) and answers how many
+   were elsewhere. A list carries no content. Filing writes no version,
+   since where a document is kept is not its content, and it needs
+   `iam:document.write` alone, since it moves only what the caller made.
 8. **The console lists Documents second in the organization's menu,**
-   after Chat and ahead of Bots, read with `iam:document.read`. Its page
-   (mockup 8 `ODocs`) lists the folders with how many documents each
-   holds, with All and No folder, and the open folder's documents with a
+   after Chat and ahead of Bots, read with `iam:document.read`. **The
+   folders are in the shell's list column,** under its Documents item and
+   as the mockup draws them: each folder with how many documents it
+   holds, and the documents in none. The Documents layout reports them
+   to the column (`ReportShellFolders`), so they stay there on a
+   document's page, and a folder is opened by `?folder=`. Its page
+   (mockup 8 `ODocs`) is headed by the open folder with how many
+   documents it holds in all, and lists that folder's documents with a
    format mark, who made each and when it changed; older pages are
-   reached by a link that carries the cursor. A document's page shows
+   reached by a link that carries the cursor. Where a folder or the top
+   is open and the caller may write, **Move mine here** files the
+   caller's documents in it, after a confirmation that says whose
+   documents it moves. A document's page shows
    its text as written (HTML is shown as text and never run), a canvas
    drawn page by page, who made and last changed it, who may do what to
    it, and, where `canEdit` or `canShare` says so, a dialog to change a
@@ -82,6 +95,21 @@ read a hub.
 
 ## Consequences
 
+- **Move mine here moves within the organization.** The mockup draws it
+  as moving a person's own documents into the organization, which then
+  owns them. The platform keeps no personal documents, so what is built
+  is filing the caller's documents of this organization in the open
+  folder; the move from a person's own documents waits for a decision on
+  where those live (#2863).
+- **Where the screen differs from the mockup, on purpose.** The list
+  column has no "Shared with" entry (#2856) or product entries, and the
+  list has no Owner chip, no "Editing now" column (#2820) and no
+  "Reviewer (bot)" row in the sharing panel (#2846). The column keeps a
+  "No folder" row, since the documents in none are otherwise out of
+  reach, and drops the All row: the Documents item is all of them.
+- **A folder's name is one line,** as on the desktop (no tab or line
+  break), so a folder is the same on both. A title may hold them, as the
+  desktop's does not refuse them either.
 - **The web console does not edit a canvas.** It draws one and the
   desktop edits it, because a drawing editor is a feature of its own
   (#2855). Creating a document of the canvas format is not offered on

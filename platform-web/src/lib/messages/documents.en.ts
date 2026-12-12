@@ -6,7 +6,6 @@ export const documentsEn = {
   "documents.pageTitle": "Documents — garam",
   "documents.subject": "this organization's documents",
   "documents.folders": "Folders",
-  "documents.all": "All",
   "documents.top": "No folder",
   "documents.empty": "No document here yet. Start one with New document.",
   "documents.name": "Name",
@@ -54,4 +53,9 @@ export const documentsEn = {
   "documents.canvasNote":
     "A canvas is drawn in the desktop's canvas editor; the console shows it.",
   "documents.canvasUnreadable": "This canvas could not be read.",
+  "documents.moveMine": "Move mine here",
+  "documents.moveMineTitle": "Move my documents into {folder}",
+  "documents.moveMineBody":
+    "Every document you made goes into {folder}, wherever it is now. Documents others made stay where they are, and nothing is rewritten.",
+  "documents.move": "Move",
 } as const;

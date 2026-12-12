@@ -2759,6 +2759,17 @@ type DocumentList struct {
 	Next *string `json:"next,omitempty"`
 }
 
+// DocumentMove defines model for DocumentMove.
+type DocumentMove struct {
+	// Folder The folder to move into; none is the top.
+	Folder *string `json:"folder,omitempty"`
+}
+
+// DocumentMoved defines model for DocumentMoved.
+type DocumentMoved struct {
+	Moved int `json:"moved"`
+}
+
 // DocumentSummary defines model for DocumentSummary.
 type DocumentSummary struct {
 	// Access What the organization's members may do to a document beyond reading it.
@@ -4812,6 +4823,9 @@ type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
 // CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
 type CreateDocumentJSONRequestBody = DocumentDraft
 
+// MoveOwnDocumentsJSONRequestBody defines body for MoveOwnDocuments for application/json ContentType.
+type MoveOwnDocumentsJSONRequestBody = DocumentMove
+
 // ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
 type ChangeDocumentJSONRequestBody = DocumentChange
 
@@ -5258,6 +5272,9 @@ type ServerInterface interface {
 	// CreateDocument Write a new document. Requires `iam:document.write`.
 	// (POST /orgs/{org}/documents)
 	CreateDocument(w http.ResponseWriter, r *http.Request, org Org)
+	// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
+	// (POST /orgs/{org}/documents/mine)
+	MoveOwnDocuments(w http.ResponseWriter, r *http.Request, org Org)
 	// GetDocument Read a document. Requires `iam:document.read`.
 	// (GET /orgs/{org}/documents/{document})
 	GetDocument(w http.ResponseWriter, r *http.Request, org Org, documentID DocumentID)
@@ -8444,6 +8461,32 @@ func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateDocument(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveOwnDocuments operation middleware
+func (siw *ServerInterfaceWrapper) MoveOwnDocuments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveOwnDocuments(w, r, org)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13663,6 +13706,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/document-folders", wrapper.CreateDocumentFolder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.ListDocuments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.CreateDocument)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents/mine", wrapper.MoveOwnDocuments)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.GetDocument)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.ChangeDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/presence", wrapper.ListPresence)

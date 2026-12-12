@@ -135,3 +135,23 @@ export async function shareDocument(
     access,
   } satisfies Schemas["DocumentChange"]);
 }
+
+const Move = z.object({
+  org: z.string().min(1),
+  folder: z.string().optional(),
+});
+
+/**
+ * Files every document the caller made in a folder, or at the top where
+ * none is named.
+ */
+export async function moveOwnDocuments(
+  _state: RegistrationState,
+  formData: FormData,
+): Promise<RegistrationState> {
+  const parsed = Move.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return refused();
+  return send(parsed.data.org, "POST", "/documents/mine", {
+    ...(parsed.data.folder ? { folder: parsed.data.folder } : {}),
+  } satisfies Schemas["DocumentMove"]);
+}

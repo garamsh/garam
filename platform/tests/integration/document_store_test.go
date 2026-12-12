@@ -95,6 +95,32 @@ func TestDocumentStore_VersionsFoldersAndOrganizationsHoldAgainstTheSchema(t *te
 	assert.Len(t, rest.Documents, 2, "the page after holds the rest, the first document too")
 	assert.Empty(t, rest.Next)
 
+	// Moving what the author made files it where asked and writes no
+	// version; another member's documents, and another organization's,
+	// stay where they are.
+	bobs, err := store.Create(ctx, w.org, bob, document.Draft{Title: "bob's", Format: document.FormatText, Access: document.AccessEdit})
+	require.NoError(t, err)
+	n, err := store.MoveOwn(ctx, w.org, ada, folder.ID)
+	require.NoError(t, err)
+	assert.Equal(t, document.PageSize+2, n, "every document ada made was at the top")
+	n, err = store.MoveOwn(ctx, w.org, ada, folder.ID)
+	require.NoError(t, err)
+	assert.Zero(t, n, "none is elsewhere now")
+	after, err := store.Get(ctx, w.org, bobs.ID)
+	require.NoError(t, err)
+	assert.Empty(t, after.Folder, "bob's stays")
+	after, err = store.Get(ctx, w.org, made.ID)
+	require.NoError(t, err)
+	assert.Equal(t, folder.ID, after.Folder)
+	assert.Equal(t, 3, after.Version, "filing is no version")
+	_, err = store.MoveOwn(ctx, other, ada, folder.ID)
+	assert.ErrorIs(t, err, document.ErrUnknownFolder, "another organization has no such folder")
+	_, err = store.MoveOwn(ctx, w.org, ada, "00000000-0000-0000-0000-000000000000")
+	assert.ErrorIs(t, err, document.ErrUnknownFolder)
+	n, err = store.MoveOwn(ctx, w.org, ada, "")
+	require.NoError(t, err)
+	assert.Equal(t, document.PageSize+2, n, "none named is the top")
+
 	_, err = w.pool.Exec(ctx, `DELETE FROM orgs WHERE grn = $1`, w.org.String())
 	require.NoError(t, err)
 	var left int

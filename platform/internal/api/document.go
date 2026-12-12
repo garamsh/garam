@@ -245,3 +245,23 @@ func (s *Server) ChangeDocument(w http.ResponseWriter, r *http.Request, orgSlug 
 	}
 	writeJSON(w, http.StatusOK, documentToAPI(d, c, manager))
 }
+
+// MoveOwnDocuments files the documents the caller made in a folder.
+func (s *Server) MoveOwnDocuments(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org) {
+	c, err := s.documentCall(r, orgSlug, org.ActionDocumentWrite)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	var body apigen.DocumentMove
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	moved, err := s.documents.MoveOwn(r.Context(), c.org, c.user.GRN.String(), chatQuery(body.Folder))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apigen.DocumentMoved{Moved: moved})
+}

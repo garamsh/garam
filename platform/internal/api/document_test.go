@@ -142,6 +142,20 @@ func (m *memoryDocuments) Change(_ context.Context, o grn.GRN, editor, id string
 	return next, nil
 }
 
+func (m *memoryDocuments) MoveOwn(_ context.Context, o grn.GRN, author, folder string) (int, error) {
+	if _, ok := m.folders[o][folder]; folder != "" && !ok {
+		return 0, document.ErrUnknownFolder
+	}
+	moved := 0
+	for i, d := range m.docs {
+		if m.orgs[d.ID] == o && d.Author == author && d.Folder != folder {
+			m.docs[i].Folder = folder
+			moved++
+		}
+	}
+	return moved, nil
+}
+
 func derefString(s *string) string {
 	if s == nil {
 		return ""
@@ -222,6 +236,8 @@ func TestDocuments_FoldersHoldDocumentsAndCountThem(t *testing.T) {
 	folder := decodeBody[apigen.DocumentFolder](t, rec)
 	assert.Equal(t, http.StatusConflict, f.do(t, "POST", f.path("/document-folders"), `{"name":"garam"}`, f.member).Code)
 	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.path("/document-folders"), `{"name":" "}`, f.member).Code)
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.path("/document-folders"), `{"name":"two\nlines"}`, f.member).Code, "a name is one line, as on the desktop")
+	assert.Equal(t, http.StatusBadRequest, f.do(t, "POST", f.path("/document-folders"), `{"name":"tab\there"}`, f.member).Code)
 
 	f.write(t, f.member, `{"title":"in","format":"txt","content":"x","folder":"`+folder.Id+`"}`)
 	f.write(t, f.member, `{"title":"out","format":"txt","content":"x"}`)
@@ -239,6 +255,29 @@ func TestDocuments_FoldersHoldDocumentsAndCountThem(t *testing.T) {
 	assert.Equal(t, "in", decodeBody[apigen.DocumentList](t, rec).Documents[0].Title)
 	rec = f.do(t, "GET", f.path("/documents?folder=top"), "", f.reader)
 	assert.Equal(t, "out", decodeBody[apigen.DocumentList](t, rec).Documents[0].Title)
+}
+
+func TestDocuments_AMemberMovesTheDocumentsTheyMadeIntoAFolder(t *testing.T) {
+	f := newDocumentFixture(t)
+	folder := decodeBody[apigen.DocumentFolder](t, f.do(t, "POST", f.path("/document-folders"), `{"name":"garam"}`, f.member))
+	mine := f.write(t, f.member, note)
+	already := f.write(t, f.member, `{"title":"there","format":"txt","content":"x","folder":"`+folder.Id+`"}`)
+	theirs := f.write(t, f.admin, `{"title":"admin's","format":"txt","content":"x"}`)
+
+	rec := f.do(t, "POST", f.path("/documents/mine"), `{"folder":"`+folder.Id+`"}`, f.member)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, 1, decodeBody[apigen.DocumentMoved](t, rec).Moved, "the one that was elsewhere")
+	got := decodeBody[apigen.Document](t, f.do(t, "GET", f.path("/documents/"+mine.Id), "", f.member))
+	require.NotNil(t, got.Folder)
+	assert.Equal(t, folder.Id, *got.Folder)
+	assert.Equal(t, 1, got.Version, "filing writes no version")
+	assert.Nil(t, decodeBody[apigen.Document](t, f.do(t, "GET", f.path("/documents/"+theirs.Id), "", f.member)).Folder, "another member's stays")
+	_ = already
+
+	rec = f.do(t, "POST", f.path("/documents/mine"), `{}`, f.member)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, 2, decodeBody[apigen.DocumentMoved](t, rec).Moved, "none named is the top")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", f.path("/documents/mine"), `{"folder":"nope"}`, f.member).Code)
 }
 
 func TestDocuments_TwoEditorsWhoChangedDifferentPlacesBothKeepTheirWork(t *testing.T) {
@@ -321,6 +360,8 @@ func TestDocuments_OnlyAMemberWithTheActionReadsAndWrites(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/documents"), note, f.reader).Code, "reading is not writing")
 	assert.Equal(t, http.StatusForbidden, f.do(t, "PATCH", f.path("/documents/"+made.Id), `{"title":"x"}`, f.reader).Code)
 	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/document-folders"), `{"name":"x"}`, f.reader).Code)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/documents/mine"), `{}`, f.reader).Code)
+	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", f.path("/documents/no-such-document"), "", f.member).Code, "a document the organization does not have")
 	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/documents"), "", f.nobody).Code, "a stranger reads none")
 	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/documents/"+made.Id), "", f.nobody).Code)
 	assert.Equal(t, http.StatusUnauthorized, f.do(t, "GET", f.path("/documents"), "").Code)
@@ -348,10 +389,12 @@ func TestDocuments_AnotherOrganizationReadsAndWritesNothingOfThisOne(t *testing.
 	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/documents"), note, other).Code)
 	assert.Equal(t, http.StatusForbidden, f.do(t, "PATCH", f.path("/documents/"+ours.Id), `{"title":"mine"}`, other).Code)
 	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/document-folders"), "", other).Code)
+	assert.Equal(t, http.StatusForbidden, f.do(t, "POST", f.path("/documents/mine"), `{}`, other).Code)
 
 	assert.Equal(t, http.StatusNotFound, f.do(t, "GET", own+"/documents/"+ours.Id, "", other).Code, "this document is not theirs to read")
 	assert.Equal(t, http.StatusNotFound, f.do(t, "PATCH", own+"/documents/"+ours.Id, `{"title":"mine"}`, other).Code, "nor to change, manager or not")
 	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", own+"/documents", `{"title":"t","format":"md","content":"x","folder":"`+folder.Id+`"}`, other).Code, "nor to file into")
+	assert.Equal(t, http.StatusNotFound, f.do(t, "POST", own+"/documents/mine", `{"folder":"`+folder.Id+`"}`, other).Code, "nor to move into")
 	rec := f.do(t, "GET", own+"/documents", "", other)
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Empty(t, decodeBody[apigen.DocumentList](t, rec).Documents, "their own list holds none of ours")

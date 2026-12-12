@@ -58,3 +58,11 @@ SET title = @title, description = @description, content = @content, access = @ac
     folder_id = sqlc.narg('folder_id'), editor_grn = @editor_grn, version = @version, changed_at = now()
 WHERE org_grn = @org_grn AND id = @id
 RETURNING changed_at;
+
+-- name: MoveOwnDocuments :execrows
+-- The documents the author made that are not in the folder yet, filed
+-- there; a null folder is the top.
+UPDATE org_documents
+SET folder_id = sqlc.narg('folder_id')
+WHERE org_grn = @org_grn AND author_grn = @author_grn
+  AND folder_id IS DISTINCT FROM sqlc.narg('folder_id');

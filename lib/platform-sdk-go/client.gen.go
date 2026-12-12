@@ -2760,6 +2760,17 @@ type DocumentList struct {
 	Next *string `json:"next,omitempty"`
 }
 
+// DocumentMove defines model for DocumentMove.
+type DocumentMove struct {
+	// Folder The folder to move into; none is the top.
+	Folder *string `json:"folder,omitempty"`
+}
+
+// DocumentMoved defines model for DocumentMoved.
+type DocumentMoved struct {
+	Moved int `json:"moved"`
+}
+
 // DocumentSummary defines model for DocumentSummary.
 type DocumentSummary struct {
 	// Access What the organization's members may do to a document beyond reading it.
@@ -4813,6 +4824,9 @@ type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
 // CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
 type CreateDocumentJSONRequestBody = DocumentDraft
 
+// MoveOwnDocumentsJSONRequestBody defines body for MoveOwnDocuments for application/json ContentType.
+type MoveOwnDocumentsJSONRequestBody = DocumentMove
+
 // ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
 type ChangeDocumentJSONRequestBody = DocumentChange
 
@@ -6054,6 +6068,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
 	CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveOwnDocumentsWithBody Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDocument Read a document. Requires `iam:document.read`.
 	//
@@ -9799,6 +9831,44 @@ func (c *Client) CreateDocumentWithBody(ctx context.Context, org Org, contentTyp
 // Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
 func (c *Client) CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateDocumentRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveOwnDocumentsWithBody Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *Client) MoveOwnDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveOwnDocumentsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *Client) MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveOwnDocumentsRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17280,6 +17350,53 @@ func NewCreateDocumentRequestWithBody(server string, org Org, contentType string
 	}
 
 	operationPath := "/orgs/" + pathParam0 + "/documents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveOwnDocumentsRequest calls the generic MoveOwnDocuments builder with application/json body
+func NewMoveOwnDocumentsRequest(server string, org Org, body MoveOwnDocumentsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveOwnDocumentsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewMoveOwnDocumentsRequestWithBody constructs an http.Request for the MoveOwnDocuments method, with any body, and a specified content type
+func NewMoveOwnDocumentsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/mine"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -24939,6 +25056,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
 	CreateDocumentWithResponse(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error)
 
+	// MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error)
+
+	// MoveOwnDocumentsWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithResponse(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error)
+
 	// GetDocumentWithResponse Read a document. Requires `iam:document.read`.
 	//
 	// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
@@ -32570,6 +32705,82 @@ func (r CreateDocumentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveOwnDocumentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentMoved
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON200() *DocumentMoved {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveOwnDocumentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveOwnDocumentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveOwnDocumentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveOwnDocumentsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43816,6 +44027,36 @@ func (c *ClientWithResponses) CreateDocumentWithResponse(ctx context.Context, or
 	return ParseCreateDocumentResponse(rsp)
 }
 
+// MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *ClientWithResponses) MoveOwnDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error) {
+	rsp, err := c.MoveOwnDocumentsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveOwnDocumentsResponse(rsp)
+}
+
+// MoveOwnDocumentsWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *ClientWithResponses) MoveOwnDocumentsWithResponse(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error) {
+	rsp, err := c.MoveOwnDocuments(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveOwnDocumentsResponse(rsp)
+}
+
 // GetDocumentWithResponse Read a document. Requires `iam:document.read`.
 //
 // The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
@@ -51246,6 +51487,67 @@ func ParseCreateDocumentResponse(rsp *http.Response) (*CreateDocumentResponse, e
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveOwnDocumentsResponse parses an HTTP response from a MoveOwnDocumentsWithResponse call
+func ParseMoveOwnDocumentsResponse(rsp *http.Response) (*MoveOwnDocumentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveOwnDocumentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentMoved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error

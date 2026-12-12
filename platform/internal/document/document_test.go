@@ -129,3 +129,13 @@ func TestApply_AMergedCanvasIsReadAgain(t *testing.T) {
 	_, _, err := document.Apply(cur, "a", document.Change{Content: ptr("garam-canvas 1\n")}, false, noOld)
 	assert.Error(t, err, "a canvas keeps its pages")
 }
+
+func TestFolderName_IsOneLineAsOnTheDesktop(t *testing.T) {
+	got, err := document.FolderName("  garam  ")
+	require.NoError(t, err)
+	assert.Equal(t, "garam", got)
+	for _, bad := range []string{"", "   ", "two\nlines", "tab\there", "cr\rhere", "\x1b[31m"} {
+		_, err := document.FolderName(bad)
+		assert.Error(t, err, "%q", bad)
+	}
+}

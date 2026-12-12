@@ -272,6 +272,9 @@ together ([ADR-0277](./adr/0277-an-organization-keeps-documents-in-folders-that-
 - A document under another organization's path does not exist, and a
   non-member is refused before anything is read. Lists carry no content
   and are read in pages by a cursor.
+- A member files every document they made in a folder, or at the top,
+  with `iam:document.write`; it moves no one else's and writes no
+  version.
 
 ### Presence and work
 

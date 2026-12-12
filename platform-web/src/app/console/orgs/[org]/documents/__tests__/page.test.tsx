@@ -1,9 +1,11 @@
-import { screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http, type JsonBodyType } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import DocumentPage from "@/app/console/orgs/[org]/documents/[document]/page";
+import DocumentsLayout from "@/app/console/orgs/[org]/documents/layout";
 import DocumentsPage from "@/app/console/orgs/[org]/documents/page";
+import { useShellFolders } from "@/app/console/_components/shell-folders";
 import { API_URL, answerPermissionChecks } from "@/testing/mocks/handlers";
 import { renderServerComponent } from "@/testing/render";
 import { server } from "@/testing/setup";
@@ -21,6 +23,7 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${url}`);
   },
   useRouter: () => ({ refresh: () => {} }),
+  usePathname: () => "/console/orgs/acme/documents",
 }));
 
 const ALICE = "grn:root/iam/user/alice";
@@ -92,7 +95,7 @@ describe("the organization's Documents", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists the folders with counts and the documents with their author", async () => {
+  it("lists the documents with their format and author, and draws no folder column of its own", async () => {
     answer(
       { folders: [{ id: "f1", name: "Plans", documents: 2 }], top: 1 },
       {
@@ -104,16 +107,67 @@ describe("the organization's Documents", () => {
     );
     await render();
 
-    expect(screen.getByRole("link", { name: /Plans/ })).toHaveAttribute(
-      "href",
-      "/console/orgs/acme/documents?folder=f1",
-    );
     expect(screen.getByRole("link", { name: "Roadmap" })).toHaveAttribute(
       "href",
       "/console/orgs/acme/documents/d1",
     );
     expect(screen.getByText("Canvas")).toBeInTheDocument();
     expect(screen.getAllByText(/alice/i).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("navigation", { name: "Folders" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("names the open folder and says how many it holds, not how many the page lists", async () => {
+    answer(
+      { folders: [{ id: "f1", name: "Plans", documents: 120 }], top: 1 },
+      { documents: [summary("d1", "Roadmap")], next: "n2" },
+    );
+    await render({ folder: "f1" });
+
+    expect(
+      screen.getByRole("heading", { name: /^Plans\s*120$/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers Move mine here in a folder and at the top, and not on the list of all", async () => {
+    answer(
+      { folders: [{ id: "f1", name: "Plans", documents: 1 }], top: 1 },
+      { documents: [summary("d1", "Roadmap")] },
+    );
+    await render({ folder: "f1" });
+    expect(
+      screen.getByRole("button", { name: "Move mine here" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    await render({ folder: "top" });
+    expect(
+      screen.getByRole("button", { name: "Move mine here" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    await render();
+    expect(
+      screen.queryByRole("button", { name: "Move mine here" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no Move mine here to one who may not write", async () => {
+    server.use(
+      answerPermissionChecks((action) =>
+        action === "iam:document.write" ? "deny" : "allow",
+      ),
+    );
+    answer(
+      { folders: [{ id: "f1", name: "Plans", documents: 1 }], top: 0 },
+      { documents: [summary("d1", "Roadmap")] },
+    );
+    await render({ folder: "f1" });
+
+    expect(
+      screen.queryByRole("button", { name: "Move mine here" }),
+    ).not.toBeInTheDocument();
   });
 
   it("asks the platform for the folder and the page named", async () => {
@@ -247,5 +301,50 @@ describe("one document", () => {
     await open("denied");
 
     expect(screen.getByRole("status")).toHaveTextContent(/can't view/);
+  });
+});
+
+describe("the Documents layout", () => {
+  function Probe() {
+    const shell = useShellFolders();
+    return (
+      <p data-testid="probe">
+        {shell
+          ? shell.folders.map((f) => `${f.name}:${f.documents}`).join(",") +
+            `|top:${shell.top}`
+          : "none"}
+      </p>
+    );
+  }
+
+  it("reports the folders to the list column for every page under it", async () => {
+    answer(
+      { folders: [{ id: "f1", name: "Plans", documents: 2 }], top: 1 },
+      {
+        documents: [],
+      },
+    );
+    await renderServerComponent(
+      DocumentsLayout({
+        children: <Probe />,
+        params: Promise.resolve({ org: "acme" }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("probe")).toHaveTextContent("Plans:2|top:1"),
+    );
+  });
+
+  it("reports none where the read was refused", async () => {
+    answer("denied", "denied");
+    await renderServerComponent(
+      DocumentsLayout({
+        children: <Probe />,
+        params: Promise.resolve({ org: "acme" }),
+      }),
+    );
+
+    expect(screen.getByTestId("probe")).toHaveTextContent("none");
   });
 });

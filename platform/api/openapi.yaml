@@ -6104,6 +6104,41 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /orgs/{org}/documents/mine:
+    post:
+      operationId: moveOwnDocuments
+      tags: [document]
+      summary: Move the documents the caller made into a folder. Requires `iam:document.write`.
+      description: >-
+        Every document of the organization the caller made, wherever it is
+        filed, goes into the folder, or to the top where none is named. It
+        answers how many were elsewhere. Filing is not a change to the
+        content, so no version is written (ADR-0277).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentMove'
+      responses:
+        '200':
+          description: How many documents moved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentMoved'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/documents/{document}:
     get:
       operationId: getDocument
@@ -10635,6 +10670,18 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+    DocumentMove:
+      type: object
+      properties:
+        folder:
+          type: string
+          description: The folder to move into; none is the top.
+    DocumentMoved:
+      type: object
+      required: [moved]
+      properties:
+        moved:
+          type: integer
     DocumentSummary:
       type: object
       required: [id, title, description, format, access, author, editor, version, createdAt, changedAt]

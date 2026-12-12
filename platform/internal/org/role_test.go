@@ -356,7 +356,7 @@ func TestActionsFor_UnionsKnownRoles(t *testing.T) {
 			org.ActionOperatorReissue, org.ActionOperatorDelegate,
 			org.ActionAppCreate, org.ActionAppUpdate, org.ActionAppDelete,
 			org.ActionInstallationDelete, org.ActionInstanceRegister, org.ActionInstanceUpdate,
-			org.ActionInstanceReissue, org.ActionInstanceDelete, org.ActionBotPlace, org.ActionBotRegister, org.ActionBotRequest, org.ActionProductRead, org.ActionProductWork, org.ActionProductManage, org.ActionProductOrder, org.ActionChatRead, org.ActionChatPost, org.ActionPresenceRead, org.ActionPresenceReport, org.ActionWorkRead, org.ActionWorkGive, org.ActionWorkUpdate, org.ActionAgentConfigure, org.ActionAgentRecover, org.ActionAgentEnroll, org.ActionDocumentRead, org.ActionDocumentWrite, org.ActionDocumentManage,
+			org.ActionInstanceReissue, org.ActionInstanceDelete, org.ActionBotPlace, org.ActionBotRegister, org.ActionBotRequest, org.ActionProductRead, org.ActionProductWork, org.ActionProductManage, org.ActionProductOrder, org.ActionChatRead, org.ActionChatPost, org.ActionPresenceRead, org.ActionPresenceReport, org.ActionWorkRead, org.ActionWorkGive, org.ActionWorkUpdate, org.ActionDocumentRead, org.ActionDocumentWrite, org.ActionDocumentManage, org.ActionAgentConfigure, org.ActionAgentRecover, org.ActionAgentEnroll,
 			org.ActionAgentTemplatePublish, org.ActionAgentExecutionRead,
 			org.ActionAgentReplace,
 			org.ActionCodehubRepoWrite, org.ActionCodehubRepoCreate, org.ActionCodehubRunnerAdminister,

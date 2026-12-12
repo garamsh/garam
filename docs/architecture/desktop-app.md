@@ -367,6 +367,10 @@ release storage and `/download` lists it with its checksum and the
 signing key's fingerprint
 ([ADR-0231](./adr/0231-releases-are-published-on-garam-sh-from-a-release-storage-that-ci-writes-and-the-site-lists.md)).
 No workflow attaches a package to a GitHub release.
+Files go under `garam/<version>/` marked immutable for a year, a file
+over 100 MB as a multipart upload, and `index.json` is written last with
+a one-minute lifetime
+([ADR-0242](./adr/0242-a-release-upload-sends-a-large-file-as-multipart-and-marks-each-object-with-its-cache-lifetime.md)).
 
 - The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
   WebKitGTK 6.0 and libsoup 3.

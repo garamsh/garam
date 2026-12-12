@@ -1,6 +1,6 @@
 # ADR 0231: Releases are published on garam.sh from a release storage that CI writes and the site lists
 
-> Status: accepted
+> Status: accepted; decision 2 superseded in part by [ADR-0242](./0242-a-release-upload-sends-a-large-file-as-multipart-and-marks-each-object-with-its-cache-lifetime.md)
 > Date: 2026-12-12
 
 Drafted for #2486, which reserves no number: 0231 is the next free one
@@ -37,15 +37,11 @@ after 0230 in the open pull requests.
    address.
 2. **A release tag's `packages` job writes it** through
    `tooling/release-publish.sh`. It builds with `make package`, then the
-   script refuses any file whose public
+   script refuses a file of 100 MB or more, and any file whose public
    address `https://dl.garam.sh/garam/<version>/<file>` does not answer
    404 (200 means published and is never replaced; any other answer
-   stops), before it sends anything. Files go with
-   `Cache-Control: public, max-age=31536000, immutable` and the index
-   with `public, max-age=60`; a file over the edge's 100 MB request cap
-   goes as a multipart upload, which the S3 client does by default
-   (aurora's `docs/architecture/releases.md`). The key puts under `garam/`
-   only and cannot list or delete, so nothing reads through it. The new `index.json` is built by
+   stops), before it sends anything. The key is write-only, so nothing
+   reads through it. The new `index.json` is built by
    `tooling/release-index.mjs` from the public one: a 404 is an empty
    list, a 200 that is empty or not an index stops the run, and the
    storage is never listed. Files are written first and the index last,

@@ -493,3 +493,23 @@ test("stars a bot and a document from their headers, and opens them again", asyn
   fireEvent.click(within(starred()).getByRole("button", { name: /^Plan/ }));
   expect(await screen.findByText("Ship it")).toBeDefined();
 });
+
+test("keeps the stars of a person who changes their name", async () => {
+  const kept = JSON.stringify([{ kind: "bot", id: "helper", name: "helper" }]);
+  localStorage.setItem("garam-desktop:user:sam:stars", kept);
+  const rename = vi.fn(async (name: string) => name.trim());
+  await show(stubCore({ rename }));
+  click("Settings");
+  click("Profile");
+
+  click("Change");
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: " Sam L. " },
+  });
+  click("Save");
+
+  expect(await screen.findAllByText("Sam L.")).not.toHaveLength(0);
+  expect(rename).toHaveBeenCalledWith(" Sam L. ");
+  expect(localStorage.getItem("garam-desktop:user:Sam L.:stars")).toBe(kept);
+  expect(localStorage.getItem("garam-desktop:user:sam:stars")).toBeNull();
+});

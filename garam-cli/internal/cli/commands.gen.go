@@ -17,6 +17,19 @@ var _ = uuid.Parse
 // platform/api/openapi.yaml the CLI derives a command for.
 var apiOperations = []apiOperation{
 	{
+		ID: "updateMe", Method: "PATCH", Path: "/me",
+		Words: []string{"me"}, Verb: "update", Short: "Change the signed-in user's nickname.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "nickname", In: "body", Kind: "string", Required: true, Help: "The new nickname, 1 to 100 characters once trimmed."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "nickname"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUpdateMeRequestWithBody(server, contentType, body)
+		},
+	},
+	{
 		ID: "getRegistry", Method: "GET", Path: "/registry",
 		Words: []string{"registry"}, Verb: "list", Short: "List the services, their types and their actions. Requires a signed-in caller.",
 		Args: []string(nil), FromOrg: false,

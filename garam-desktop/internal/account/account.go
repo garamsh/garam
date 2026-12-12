@@ -101,6 +101,24 @@ func (c *Client) Me(ctx context.Context) (Person, error) {
 	return Person{Name: resp.JSON200.Nickname, Orgs: orgs}, nil
 }
 
+// Rename changes the signed-in person's nickname and answers the one
+// the platform kept, which is trimmed. The platform names the person by
+// the session, so it is only their own that changes.
+func (c *Client) Rename(ctx context.Context, name string) (string, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	resp, err := api.UpdateMeWithResponse(ctx, platformsdk.UserPatch{Nickname: name})
+	if err != nil {
+		return "", errorx.Wrap(err, "change the name", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return "", refusal(resp.HTTPResponse, resp.Body)
+	}
+	return resp.JSON200.Nickname, nil
+}
+
 // Orgs lists the organizations the signed-in person belongs to.
 func (c *Client) Orgs(ctx context.Context) ([]Org, error) {
 	api, err := c.session.SignedIn(ctx)

@@ -26,7 +26,7 @@ import { type MenuId, parsePrefs, type SidebarPrefs } from "./sidebarPrefs";
 import { SignIn } from "./SignIn";
 import { type Star, StarsContext, useStoredStars } from "./stars";
 
-import { useStored } from "./stored";
+import { moveStored, useStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
@@ -249,6 +249,14 @@ export function App({ core }: { core: Core }) {
     setSignedIn(true);
     setAccountFailure(undefined);
   };
+  // The layout and stars kept under the old name follow the new one.
+  const rename = async (name: string) => {
+    const kept = await core.rename(name);
+    if (person) {
+      moveStored(`user:${person.name}`, `user:${kept}`);
+      setPerson({ ...person, name: kept });
+    }
+  };
   const signOut = () => {
     setAccountFailure(undefined);
     core.signOut().then(
@@ -454,6 +462,7 @@ export function App({ core }: { core: Core }) {
                   person,
                   signIn: () => setSigningIn(true),
                   signOut,
+                  rename,
                 }}
               />
             ) : shown === undefined && state.read ? (

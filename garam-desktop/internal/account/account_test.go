@@ -35,6 +35,8 @@ type fake struct {
 	changed chan struct{}
 	queries []string
 	refuse  int
+	// nickname is what the person is called once renamed.
+	nickname string
 	// unlisted leaves the person out of an organization's members.
 	unlisted bool
 }
@@ -94,8 +96,19 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	switch {
+	case path == "/me" && r.Method == http.MethodPatch:
+		var body struct {
+			Nickname string `json:"nickname"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.nickname = strings.TrimSpace(body.Nickname)
+		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": f.nickname})
 	case path == "/me":
-		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": "sam"})
+		name := "sam"
+		if f.nickname != "" {
+			name = f.nickname
+		}
+		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": name})
 	case path == "/orgs":
 		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -434,4 +447,34 @@ func TestFromEnvironment_KeepsTheSessionUnderTheDesktopFolderOfTheConfigHome(t *
 
 	_, err = account.FromEnvironment(func(k string) string { return map[string]string{"GARAM_ENDPOINT": "http://example.com"}[k] }, home)
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err), "http to a host that is not loopback is refused")
+}
+
+func TestRename_KeepsWhatThePlatformKeptAndMeReadsItBack(t *testing.T) {
+	c, _ := signedIn(t, newFake())
+
+	got, err := c.Rename(t.Context(), "  Sam L.  ")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Sam L.", got)
+	me, err := c.Me(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "Sam L.", me.Name)
+}
+
+func TestRename_AnswersARefusalAndChangesNothing(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		http.StatusBadRequest: errorx.KindInvalidArgument,
+		http.StatusForbidden:  errorx.KindPermissionDenied,
+	} {
+		f := newFake()
+		c, _ := signedIn(t, f)
+		f.refuse = status
+
+		got, err := c.Rename(t.Context(), "Sam L.")
+
+		require.Error(t, err, status)
+		assert.Equal(t, kind, errorx.KindOf(err), status)
+		assert.Empty(t, got)
+		assert.Empty(t, f.nickname)
+	}
 }

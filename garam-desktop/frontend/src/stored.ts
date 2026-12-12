@@ -20,6 +20,26 @@ function save(key: string, value: unknown) {
   }
 }
 
+// moveStored moves everything kept under the owner from to the owner to,
+// which is what a renamed person's sidebar and stars are kept under.
+export function moveStored(from: string, to: string) {
+  const old = `${PREFIX}${from}:`;
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) =>
+      localStorage.key(i),
+    );
+    for (const key of keys) {
+      if (!key?.startsWith(old)) continue;
+      const value = localStorage.getItem(key);
+      localStorage.removeItem(key);
+      if (value !== null)
+        localStorage.setItem(`${PREFIX}${to}:${key.slice(old.length)}`, value);
+    }
+  } catch {
+    // Storage that refuses leaves the person's layout under the old name.
+  }
+}
+
 // useStored holds a value kept under a key across runs. parse takes
 // whatever was stored, so it answers for what an older build wrote.
 // With no key, it reads nothing and keeps nothing past the run.

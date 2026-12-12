@@ -13,6 +13,7 @@ import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
+import { stubWorkspace } from "./workspaceKind";
 import { stubOrganization } from "./stubOrganization";
 import {
   AdmitOutcome,
@@ -48,6 +49,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubLogin,
     ...stubSettings,
     ...stubHub,
+    ...stubWorkspace,
     ...stubOrganization,
     listBots: async () => listing,
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),

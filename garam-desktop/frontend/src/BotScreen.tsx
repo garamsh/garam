@@ -31,6 +31,7 @@ import { StarButton } from "./StarButton";
 import { age, clock, stateOf, waitsForModel, WORDS } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import type { Undoable } from "./Toast";
+import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
 const OUTCOMES: Record<FinishedTask["outcome"], string> = {
   done: "Done",
@@ -151,6 +152,13 @@ export function BotScreen({
               />
               <ModelSetting
                 key={name}
+                core={core}
+                bot={bot}
+                now={now}
+                changed={changed}
+              />
+              <WorkspaceKindSetting
+                key={`kind-${name}`}
                 core={core}
                 bot={bot}
                 now={now}

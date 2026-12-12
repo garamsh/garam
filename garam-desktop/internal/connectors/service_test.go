@@ -35,8 +35,10 @@ func (bots) Declare(context.Context, participant.Declaration) error { return nil
 
 func (bots) Holds(context.Context, participant.Declaration) (bool, error) { return false, nil }
 
-func (bots) SetHarness(context.Context, string, string, []string) error { return nil }
-func (bots) SetModel(context.Context, string, string) error             { return nil }
+func (bots) SetHarness(context.Context, string, string, []string) error       { return nil }
+func (bots) SetModel(context.Context, string, string) error                   { return nil }
+func (bots) Kinds(context.Context) ([]participant.KindStatus, error)          { return nil, nil }
+func (bots) SetKind(context.Context, string, participant.WorkspaceKind) error { return nil }
 
 // keyring is the Secret Service as a map. Absent answers as a computer
 // without one; refuse fails a Set with an error that echoes the token.

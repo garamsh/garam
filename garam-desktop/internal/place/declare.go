@@ -73,9 +73,12 @@ type Environment struct {
 	// drops them with each task.
 	Files declared.Lifetime `json:"files"`
 	// Size is the WorkspaceClass the bot works in.
-	Size    string `json:"size"`
-	Image   string `json:"image"`
-	Runtime string `json:"runtime"`
+	Size string `json:"size"`
+	// Kind is where the work runs, read from the class: empty for a
+	// class the app did not make.
+	Kind    WorkspaceKind `json:"kind"`
+	Image   string        `json:"image"`
+	Runtime string        `json:"runtime"`
 }
 
 // Settings is what the New bot and Settings forms edit.
@@ -150,6 +153,10 @@ func settingsOf(spec declared.BotSpec) Settings {
 			s.Environment.Files, s.Environment.Size = w.Template.Lifetime, w.Template.Class
 		}
 	}
+	s.Environment.Kind = KindOfClass(s.Environment.Size)
+	if s.Environment.Kind != "" {
+		s.Environment.Runtime = s.Environment.Kind.Runtime()
+	}
 	return s
 }
 
@@ -208,8 +215,8 @@ func standardClass() declared.WorkspaceClass {
 
 // ensureClass makes sure the place holds the class a form names. A
 // place that holds it, from a file or from the app, is left as it is;
-// one without the standard class gets it. Another size that is missing
-// is ErrNoClass.
+// one without the class of a kind, the standard one or the container's
+// or mvmd's, gets it. Another size that is missing is ErrNoClass.
 func (c *Client) ensureClass(ctx context.Context, name string) error {
 	classes, err := c.WorkspaceClasses(ctx)
 	if err != nil {
@@ -218,10 +225,11 @@ func (c *Client) ensureClass(ctx context.Context, name string) error {
 	if slices.ContainsFunc(classes, func(class WorkspaceClass) bool { return class.Name == name }) {
 		return nil
 	}
-	if name != StandardClass {
+	kind := KindOfClass(name)
+	if kind == "" {
 		return errorx.Wrap(ErrNoClass, fmt.Sprintf("size %q", name))
 	}
-	if _, err := c.Create(ctx, OfWorkspaceClass(standardClass())); err != nil && !errors.Is(err, ErrExists) {
+	if _, err := c.Create(ctx, OfWorkspaceClass(kindClass(kind))); err != nil && !errors.Is(err, ErrExists) {
 		return err
 	}
 	return nil

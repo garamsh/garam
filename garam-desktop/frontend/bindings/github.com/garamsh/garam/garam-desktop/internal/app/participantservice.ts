@@ -45,6 +45,14 @@ export function Participants(): $CancellablePromise<participant$0.Participant[] 
 }
 
 /**
+ * PreviewWorkspaceDefault says which bots would restart if the default
+ * became kind, and changes nothing.
+ */
+export function PreviewWorkspaceDefault(kind: participant$0.WorkspaceKind): $CancellablePromise<participant$0.DefaultChange> {
+    return $Call.ByID(389486574, kind);
+}
+
+/**
  * SetEngine has the bot run on engine, a catalog ID, after its current
  * task, and answers the bot. Its SOUL and its memory stay.
  */
@@ -66,4 +74,35 @@ export function SetLook(id: string, look: string): $CancellablePromise<void> {
  */
 export function SetModel(bot: string, model: string): $CancellablePromise<participant$0.Participant> {
     return $Call.ByID(2285366801, bot, model);
+}
+
+/**
+ * SetWorkspaceDefault keeps kind as the default and has the bots that
+ * follow it work there, each after its current task.
+ */
+export function SetWorkspaceDefault(kind: participant$0.WorkspaceKind): $CancellablePromise<participant$0.DefaultChange> {
+    return $Call.ByID(22793762, kind);
+}
+
+/**
+ * SetWorkspaceKind has the bot work in kind after its current task,
+ * and answers the bot. An empty kind has it follow the default.
+ */
+export function SetWorkspaceKind(bot: string, kind: participant$0.WorkspaceKind): $CancellablePromise<participant$0.Participant> {
+    return $Call.ByID(2468476943, bot, kind);
+}
+
+/**
+ * WorkspaceDefault answers where a bot that names no kind works.
+ */
+export function WorkspaceDefault(): $CancellablePromise<participant$0.WorkspaceKind> {
+    return $Call.ByID(2937058650);
+}
+
+/**
+ * WorkspaceKinds says, for each kind of workspace, whether this PC can
+ * run it.
+ */
+export function WorkspaceKinds(): $CancellablePromise<participant$0.KindStatus[] | null> {
+    return $Call.ByID(3573176812);
 }

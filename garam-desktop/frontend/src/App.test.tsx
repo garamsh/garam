@@ -24,6 +24,7 @@ import { organizationsOf } from "./stubOrganization";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubWorkspace } from "./workspaceKind";
 import {
   AdmitOutcome,
   type Bot,
@@ -77,6 +78,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubLogin,
   ...stubSettings,
   ...stubHub,
+  ...stubWorkspace,
   ...stubOrganization,
   listBots: async () => ({
     state: ListingState.ListingRead,

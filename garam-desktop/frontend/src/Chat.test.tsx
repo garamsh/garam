@@ -27,6 +27,7 @@ import { type Bot, type Core, Fault, ListingState, SignInKind } from "./place";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { WorkspaceKind } from "./workspaceKind";
 
 afterEach(() => {
   cleanup();
@@ -151,6 +152,7 @@ test("says where the open bot runs and whether it works", async () => {
               size: "",
               image: "",
               runtime: "container",
+              kind: WorkspaceKind.KindContainer,
             },
           },
         }),

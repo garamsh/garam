@@ -4,7 +4,8 @@
 export {
     Fault,
     RegistrationState,
-    StopMode
+    StopMode,
+    WorkspaceKind
 } from "./models.js";
 
 export type {

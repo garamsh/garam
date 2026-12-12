@@ -119,6 +119,7 @@ test("keeps Settings in two groups, with every screen in one", async () => {
     "Connectors",
     "Secrets",
     "Automations",
+    "Where bots work",
     "Bot-to-bot limits",
     "Advanced",
   ]);
@@ -126,6 +127,7 @@ test("keeps Settings in two groups, with every screen in one", async () => {
     "Connectors",
     "Secrets",
     "Automations",
+    "Where bots work",
     "Bot-to-bot limits",
     "This PC here",
     "Groups and leads",
@@ -181,6 +183,7 @@ test("has no Store, products or groups with This PC only", async () => {
     "Connectors",
     "Secrets",
     "Automations",
+    "Where bots work",
     "Bot-to-bot limits",
     "Advanced",
   ]);

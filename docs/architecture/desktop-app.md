@@ -19,6 +19,7 @@ Each section below says which of its parts exist.
 - The two paths
 - Registering the PC
 - Signing the bots in to Claude
+- Where a bot works
 - What it holds and what it must not
 - The releases it requires
 - Packaging
@@ -325,6 +326,26 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 - Its tests run garam-bot's reference daemon in the test's process,
   with this account as the place's owner, and use the reference's
   stand-in harness for the code.
+
+## Where a bot works
+
+ADR-0220 makes the host sandbox the default and the container and mvmd
+choices. The app sets that choice per bot and for the PC.
+
+- A bot's workspace kind is `host-sandbox`, `container` or `mvmd`. A
+  bot that names none follows the PC's default; one that names a kind
+  keeps it. The PC's default is kept by the core in the participant
+  database and starts as `host-sandbox`.
+- The daemon declares the kind in the Bot's workspace class. A change
+  of kind re-declares the Bot through the wait the app takes for any
+  edit (it stops after its current task, then starts on the new
+  declaration), and the app says so before the change is made.
+- A change of the PC's default re-declares each bot that follows it,
+  and only those. Settings > This PC shows how many bots restart
+  before the change is kept, and the core refuses a kind this PC
+  cannot run.
+- Running with no sandbox is a developer-mode setting and is not a
+  kind.
 
 ## What it holds and what it must not
 

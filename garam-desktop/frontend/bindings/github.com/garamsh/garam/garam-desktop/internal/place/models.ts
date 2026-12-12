@@ -130,6 +130,12 @@ export interface Environment {
      * Size is the WorkspaceClass the bot works in.
      */
     "size": string;
+
+    /**
+     * Kind is where the work runs, read from the class: empty for a
+     * class the app did not make.
+     */
+    "kind": WorkspaceKind;
     "image": string;
     "runtime": string;
 }
@@ -215,4 +221,32 @@ export enum StopMode {
      */
     StopAfterCurrent = "after-current",
     StopNow = "now",
+};
+
+/**
+ * WorkspaceKind is where a bot's work runs: the name of the provider
+ * of interface 3 that makes its workspace (ADR-0220 decision 2).
+ */
+export enum WorkspaceKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds a bot's work runs in.
+     *
+     * KindHostSandbox is the host, in an OS sandbox: the default.
+     */
+    KindHostSandbox = "host-sandbox",
+
+    /**
+     * KindContainer is a container of Docker or Podman.
+     */
+    KindContainer = "container",
+
+    /**
+     * KindMvmd is a microVM of mvmd, where the PC has KVM.
+     */
+    KindMvmd = "mvmd",
 };

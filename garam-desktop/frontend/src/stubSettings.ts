@@ -1,5 +1,6 @@
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { Lifetime } from "../bindings/github.com/garamsh/garam/bot/api/declaration/v1alpha1";
+import { WorkspaceKind } from "./workspaceKind";
 import { type BotSettings, type Core, type Engine, SignInKind } from "./place";
 
 // The place's own Bot on Claude Code, for a test to override.
@@ -26,6 +27,7 @@ export const botSettings = (
       size: "standard",
       image: "",
       runtime: "",
+      kind: WorkspaceKind.KindHostSandbox,
     },
   },
   ...over,

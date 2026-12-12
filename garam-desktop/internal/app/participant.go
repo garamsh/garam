@@ -55,3 +55,38 @@ func (s *ParticipantService) SetModel(ctx context.Context, bot, model string) (p
 func (s *ParticipantService) SetLook(ctx context.Context, id, look string) error {
 	return s.participants.SetLook(ctx, id, look)
 }
+
+// WorkspaceKinds says, for each kind of workspace, whether this PC can
+// run it.
+func (s *ParticipantService) WorkspaceKinds(ctx context.Context) ([]participant.KindStatus, error) {
+	return s.participants.WorkspaceKinds(ctx)
+}
+
+// WorkspaceDefault answers where a bot that names no kind works.
+func (s *ParticipantService) WorkspaceDefault(ctx context.Context) (participant.WorkspaceKind, error) {
+	return s.participants.WorkspaceDefault(ctx)
+}
+
+// PreviewWorkspaceDefault says which bots would restart if the default
+// became kind, and changes nothing.
+func (s *ParticipantService) PreviewWorkspaceDefault(
+	ctx context.Context, kind participant.WorkspaceKind,
+) (participant.DefaultChange, error) {
+	return s.participants.PreviewWorkspaceDefault(ctx, kind)
+}
+
+// SetWorkspaceDefault keeps kind as the default and has the bots that
+// follow it work there, each after its current task.
+func (s *ParticipantService) SetWorkspaceDefault(
+	ctx context.Context, kind participant.WorkspaceKind,
+) (participant.DefaultChange, error) {
+	return s.participants.SetWorkspaceDefault(ctx, kind)
+}
+
+// SetWorkspaceKind has the bot work in kind after its current task,
+// and answers the bot. An empty kind has it follow the default.
+func (s *ParticipantService) SetWorkspaceKind(
+	ctx context.Context, bot string, kind participant.WorkspaceKind,
+) (participant.Participant, error) {
+	return s.participants.SetWorkspaceKind(ctx, bot, kind)
+}

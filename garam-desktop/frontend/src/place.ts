@@ -14,6 +14,7 @@ import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
 import { organizationCore } from "./organization";
+import { workspaceCore } from "./workspaceKind";
 
 // The types of what the place takes and answers are generated from the
 // core's and the daemon's Go types (make -C garam-desktop gen); these
@@ -85,6 +86,7 @@ export const core = {
   ...accountCore,
   ...hubCore,
   ...organizationCore,
+  ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),
   startService: async () => await DaemonService.Start(),
   admit: async () => await DaemonService.Admit(),

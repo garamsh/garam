@@ -19,6 +19,7 @@ import { type Org, OrgBadge } from "./OrgSwitcher";
 import type { Core } from "./place";
 import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
+import { WorkspaceDefault } from "./WorkspaceDefault";
 
 // Every section of Settings, in its words.
 const SECTIONS = {
@@ -32,6 +33,7 @@ const SECTIONS = {
   connectors: "Connectors",
   secrets: "Secrets",
   automations: "Automations",
+  workspaces: "Where bots work",
   limits: "Bot-to-bot limits",
   advanced: "Advanced",
 } as const;
@@ -48,6 +50,7 @@ const OF_THIS_PC: SettingsSection[] = [
   "connectors",
   "secrets",
   "automations",
+  "workspaces",
   "limits",
   "advanced",
 ];
@@ -235,6 +238,8 @@ function Page({
       return <Secrets core={core} />;
     case "automations":
       return <Automations core={core} />;
+    case "workspaces":
+      return <WorkspaceDefault core={core} />;
     case "limits":
       return <HubSettings core={core} />;
     case "advanced":

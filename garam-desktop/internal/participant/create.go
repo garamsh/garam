@@ -75,11 +75,14 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	if len(bot.Internet) == 0 {
 		return Participant{}, errorx.Wrap(ErrNoHosts, fmt.Sprintf("engine %q", bot.Harness))
 	}
+	if err := s.placeIn(ctx, &bot); err != nil {
+		return Participant{}, err
+	}
 	base := Slug(name, "bot")
 	for n := 1; n <= suffixes; n++ {
 		p := Participant{
 			ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, SOUL: bot.SOUL, Harness: bot.Harness,
-			Look: bot.Look,
+			Look: bot.Look, WorkspaceKind: bot.WorkspaceKind,
 		}
 		if p.ID == OwnerID {
 			continue
@@ -110,6 +113,7 @@ func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error 
 		Internet:     bot.Internet,
 		Size:         bot.Size,
 		SessionFiles: bot.SessionFiles,
+		Kind:         bot.kind,
 	}
 	if err := s.repository.AddBot(ctx, p, d); err != nil {
 		return err
@@ -124,6 +128,24 @@ func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error 
 		return errorx.Wrap(removeErr, fmt.Sprintf("remove %q after its Bot was not declared (%v)", p.ID, err))
 	}
 	return err
+}
+
+// placeIn names where the bot works: the kind it asks for, or the PC's
+// default, which this PC must be able to run.
+func (s *service) placeIn(ctx context.Context, bot *NewBot) error {
+	bot.kind = bot.WorkspaceKind
+	if bot.kind == "" {
+		now, err := s.repository.WorkspaceDefault(ctx)
+		if err != nil {
+			return err
+		}
+		bot.kind = now
+	}
+	if bot.kind == KindHostSandbox && bot.WorkspaceKind == "" {
+		// The default every PC runs, which the daemon's own class holds.
+		return nil
+	}
+	return s.ready(ctx, bot.kind)
 }
 
 func instructions(soul string) string {

@@ -183,6 +183,12 @@ export const en = {
   "here.leaveOrg": "Leave {name}",
   "here.leaveAsk": "Leave {name}?",
   "here.leaveStays": "This PC’s bots and documents stay.",
+  "here.leaveMembership": "Leave {name} as a member",
+  "here.leaveMembershipAsk": "Leave {name} as a member?",
+  "here.leaveMembershipLoses":
+    "You lose access to {name} on every PC and are out of its groups and projects. Someone there has to invite you again. This PC’s bots and documents stay.",
+  "here.leaveMembershipConfirm": "Leave the organization",
+  "here.leaveMembershipFailed": "Could not leave {name}: {reason}",
   "here.cancel": "Cancel",
   "here.leave": "Leave",
 

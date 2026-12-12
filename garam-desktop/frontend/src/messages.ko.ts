@@ -181,6 +181,12 @@ export const ko: Record<Word, string> = {
   "here.leaveOrg": "{name} 나가기",
   "here.leaveAsk": "{name}에서 나가시겠습니까?",
   "here.leaveStays": "이 PC의 봇과 문서는 그대로 남습니다.",
+  "here.leaveMembership": "{name}의 구성원에서 탈퇴",
+  "here.leaveMembershipAsk": "{name}의 구성원에서 탈퇴하시겠습니까?",
+  "here.leaveMembershipLoses":
+    "모든 PC에서 {name}에 접근할 수 없게 되고 그룹과 프로젝트에서도 빠집니다. 다시 들어오려면 초대를 받아야 합니다. 이 PC의 봇과 문서는 그대로 남습니다.",
+  "here.leaveMembershipConfirm": "조직에서 탈퇴",
+  "here.leaveMembershipFailed": "{name}에서 탈퇴하지 못했습니다: {reason}",
   "here.cancel": "취소",
   "here.leave": "나가기",
 

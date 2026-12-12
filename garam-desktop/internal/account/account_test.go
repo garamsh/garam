@@ -156,6 +156,11 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		send(w, map[string]any{"userGrn": parts[3], "role": "member", "since": time.Unix(0, 0)})
+	case len(parts) == 3 && parts[2] == "leave":
+		f.mu.Lock()
+		f.changes = append(f.changes, r.Method+" "+path)
+		f.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 	case len(parts) == 3 && parts[2] == "transfer-ownership":
 		body, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
@@ -354,6 +359,7 @@ func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
 	require.NoError(t, c.SetMemberRole(t.Context(), "acme", "grn:user:u-9", "member"))
 	require.NoError(t, c.RemoveMember(t.Context(), "acme", "grn:user:u-9"))
 	require.NoError(t, c.TransferOwnership(t.Context(), "acme", "grn:user:u-9"))
+	require.NoError(t, c.LeaveOrg(t.Context(), "acme"))
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -361,6 +367,7 @@ func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
 		`PATCH /orgs/acme/members/grn:user:u-9 {"role":"member"}`,
 		"DELETE /orgs/acme/members/grn:user:u-9 ",
 		`POST /orgs/acme/transfer-ownership {"to":"grn:user:u-9"}`,
+		"POST /orgs/acme/leave",
 	}, f.changes)
 }
 
@@ -379,6 +386,7 @@ func TestMemberChanges_AnswerARefusalWithItsKind(t *testing.T) {
 			"role":     c.SetMemberRole(t.Context(), "acme", "grn:user:u-9", "member"),
 			"remove":   c.RemoveMember(t.Context(), "acme", "grn:user:u-9"),
 			"transfer": c.TransferOwnership(t.Context(), "acme", "grn:user:u-9"),
+			"leave":    c.LeaveOrg(t.Context(), "acme"),
 		} {
 			require.Error(t, err, name)
 			assert.Equal(t, kind, errorx.KindOf(err), name)

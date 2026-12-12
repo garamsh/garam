@@ -367,6 +367,24 @@ func (c *Client) TransferOwnership(ctx context.Context, org, member string) erro
 	return nil
 }
 
+// LeaveOrg makes the signed-in person leave org: their membership, team
+// and project memberships there end. The last owner is refused until
+// the ownership is handed over (ADR-0241).
+func (c *Client) LeaveOrg(ctx context.Context, org string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.LeaveOrgWithResponse(ctx, org)
+	if err != nil {
+		return errorx.Wrap(err, "leave the organization", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // Notice is one thing an organization was told about its bot usage.
 type Notice struct {
 	// Kind is warning, limit or stopped.

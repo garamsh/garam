@@ -34,6 +34,7 @@ export function OrgHere({
   );
   const [failure, setFailure] = useState<string>();
   const [leaving, setLeaving] = useState(false);
+  const [leavingMembership, setLeavingMembership] = useState(false);
   const published = org.published ?? [];
 
   const change = (change: Promise<unknown>) =>
@@ -104,11 +105,57 @@ export function OrgHere({
           {failure}
         </p>
       )}
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => setLeaving(true)}>
           {t("here.leaveOrg", { name: org.name })}
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setLeavingMembership(true)}
+        >
+          {t("here.leaveMembership", { name: org.name })}
+        </Button>
       </div>
+      {leavingMembership && (
+        <AlertDialog
+          open
+          onOpenChange={(open) => !open && setLeavingMembership(false)}
+        >
+          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
+            <AlertDialogTitle className="text-xl font-bold">
+              {t("here.leaveMembershipAsk", { name: org.name })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("here.leaveMembershipLoses", { name: org.name })}
+            </AlertDialogDescription>
+            <div className="flex justify-end gap-2">
+              <AlertDialogCancel>{t("here.cancel")}</AlertDialogCancel>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setLeavingMembership(false);
+                  core.leaveMembership(org.id).then(
+                    () => {
+                      setFailure(undefined);
+                      changed();
+                    },
+                    (error) =>
+                      setFailure(
+                        t("here.leaveMembershipFailed", {
+                          name: org.name,
+                          reason: message(error),
+                        }),
+                      ),
+                  );
+                }}
+              >
+                {t("here.leaveMembershipConfirm")}
+              </Button>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       {leaving && (
         <AlertDialog open onOpenChange={(open) => !open && setLeaving(false)}>
           <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">

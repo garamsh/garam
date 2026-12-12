@@ -10,6 +10,7 @@ export const stubOrganization: Pick<
   | "joinOrganization"
   | "chooseOrganization"
   | "leaveOrganization"
+  | "leaveMembership"
   | "setRepresentative"
   | "setPublished"
   | "organizationRole"
@@ -36,6 +37,7 @@ export const stubOrganization: Pick<
   }),
   chooseOrganization: async () => {},
   leaveOrganization: async () => {},
+  leaveMembership: async () => {},
   setRepresentative: async (id, bot) => ({
     id,
     name: id,
@@ -93,6 +95,10 @@ export function organizationsOf(
       now = id;
     },
     leaveOrganization: async (id) => {
+      joined = joined.filter((one) => one.id !== id);
+      if (now === id) now = "";
+    },
+    leaveMembership: async (id) => {
       joined = joined.filter((one) => one.id !== id);
       if (now === id) now = "";
     },

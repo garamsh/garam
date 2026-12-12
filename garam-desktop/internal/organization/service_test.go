@@ -3,6 +3,7 @@ package organization_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -60,6 +61,11 @@ func (a *account) RemoveMember(_ context.Context, id, member string) error {
 
 func (a *account) TransferOwnership(_ context.Context, id, member string) error {
 	a.changes = append(a.changes, "transfer "+id+" "+member)
+	return a.err
+}
+
+func (a *account) LeaveOrg(_ context.Context, id string) error {
+	a.changes = append(a.changes, "leave "+id)
 	return a.err
 }
 
@@ -279,6 +285,43 @@ func TestLeave_ForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
 	assert.Zero(t, published)
 
 	assert.ErrorIs(t, h.Leave(t.Context(), "acme"), organization.ErrUnknown)
+}
+
+func TestLeaveMembership_LeavesOnThePlatformThenForgetsItOnThisPC(t *testing.T) {
+	h := newHub(t, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+
+	require.NoError(t, h.LeaveMembership(t.Context(), "acme"))
+
+	assert.Equal(t, []string{"leave acme"}, h.account.changes)
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, o.Joined)
+}
+
+func TestLeaveMembership_ARefusalKeepsTheOrganizationOnThisPC(t *testing.T) {
+	h := newHub(t, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	h.account.err = errors.New("last owner")
+
+	assert.EqualError(t, h.LeaveMembership(t.Context(), "acme"), "last owner")
+
+	h.account.err = nil
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, o.Joined, 1)
+}
+
+func TestLeaveMembership_NeedsASignedInAccount(t *testing.T) {
+	h := newHub(t, noa)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	h.account.orgs, h.account.changes = nil, nil
+
+	assert.ErrorIs(t, h.LeaveMembership(t.Context(), "acme"), organization.ErrSignedOut)
+	assert.Empty(t, h.account.changes)
 }
 
 func TestLeave_AnotherOrganizationKeepsTheCurrentOne(t *testing.T) {

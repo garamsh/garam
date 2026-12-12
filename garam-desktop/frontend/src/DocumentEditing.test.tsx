@@ -64,7 +64,7 @@ const hubOf = (over: Partial<HubCore> = {}): HubCore => ({
   documentHtml: async () => "<p>Ship it now.</p>",
   // Without a checkpoint vector, a place stands as the hub answered it.
   documentSuggestionSet: async (id: string) => ({
-    stateVector: undefined,
+    snapshot: undefined,
     suggestions: await (
       over.documentSuggestions ?? stubHub.documentSuggestions
     )(id),
@@ -378,14 +378,14 @@ test("an insertion stands in the text, to accept or refuse there", async () => {
 
 test("an insertion is placed through the edits the hub had not seen", async () => {
   const hub = liveHub("Ship it now.");
-  const checkpoint = new Uint8Array(Y.encodeStateVector(hub.held));
+  const checkpoint = new Uint8Array(Y.encodeSnapshot(Y.snapshot(hub.held)));
   // The page holds an edit the checkpoint did not: the place the hub
   // answered is in the text before it.
   hub.held.getText("content").insert(0, "# ");
   await open(
     hubOf({
       documentSuggestionSet: async () => ({
-        stateVector: checkpoint,
+        snapshot: checkpoint,
         suggestions: [
           suggestion({ old: "", new: " really", place: { start: 7, end: 7 } }),
         ],

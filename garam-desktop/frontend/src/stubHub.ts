@@ -94,7 +94,7 @@ export const stubHub: HubCore = {
   },
   documentSuggestions: async () => [],
   documentSuggestionSet: async () => ({
-    stateVector: undefined,
+    snapshot: undefined,
     suggestions: [],
   }),
   suggestDocumentChange: async () => {

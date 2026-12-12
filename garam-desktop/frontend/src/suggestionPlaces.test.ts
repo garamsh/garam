@@ -22,7 +22,7 @@ function checkpointed(text: string) {
   const doc = new Y.Doc();
   const t = doc.getText("content");
   t.insert(0, text);
-  return { doc, t, vector: Y.encodeStateVector(doc) };
+  return { doc, t, vector: Y.encodeSnapshot(Y.snapshot(doc)) };
 }
 
 const place = (t: Y.Text, vector: Uint8Array | undefined, s: Suggestion) =>
@@ -69,13 +69,69 @@ describe("placedThrough", () => {
     Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
     other.getText("content").insert(4, "!");
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(other, Y.encodeStateVector(doc)));
-    const held = Y.encodeStateVector(doc);
+    const held = Y.encodeSnapshot(Y.snapshot(doc));
     expect(place(t, held, suggestion(9, 12))).toEqual({ start: 9, end: 12 });
 
     other.getText("content").insert(0, "> ");
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(other, Y.encodeStateVector(doc)));
     expect(t.toString()).toBe("> Ship! it now.");
     expect(place(t, held, suggestion(9, 12))).toEqual({ start: 11, end: 14 });
+  });
+
+  it("keeps places aligned after text deleted since the checkpoint", () => {
+    const { t, vector } = checkpointed("Ship it now.");
+    t.delete(0, 1);
+    // Before the deleted unit, after it, and across none of it.
+    expect(place(t, vector, suggestion(8, 11))).toEqual({ start: 7, end: 10 });
+    expect(place(t, vector, suggestion(7, 7))).toEqual({ start: 6, end: 6 });
+    expect(place(t, vector, suggestion(1, 4))).toEqual({ start: 0, end: 3 });
+    expect(place(t, vector, suggestion(12, 12))).toEqual({
+      start: 11,
+      end: 11,
+    });
+  });
+
+  it("maps a span that holds text deleted inside it, and one that ends at it", () => {
+    const { t, vector } = checkpointed("Ship it now.");
+    t.delete(5, 3);
+    expect(t.toString()).toBe("Ship now.");
+    const inside = place(t, vector, suggestion(3, 11));
+    expect(inside).toEqual({ start: 3, end: 8 });
+    const wholly = place(t, vector, suggestion(5, 8));
+    expect(wholly).toEqual({ start: 5, end: 5 });
+    // An insertion beside the deleted text stands where it was.
+    expect(place(t, vector, suggestion(5, 5))).toEqual({ start: 5, end: 5 });
+    expect(place(t, vector, suggestion(8, 8))).toEqual({ start: 5, end: 5 });
+  });
+
+  it("leaves text deleted after a place where it is", () => {
+    const { t, vector } = checkpointed("Ship it now.");
+    t.delete(9, 3);
+    expect(place(t, vector, suggestion(0, 4))).toEqual({ start: 0, end: 4 });
+    expect(place(t, vector, suggestion(7, 7))).toEqual({ start: 7, end: 7 });
+  });
+
+  it("does not count text the checkpoint had already deleted", () => {
+    const { t } = checkpointed("Ship it now.");
+    t.delete(0, 5);
+    const vector = Y.encodeSnapshot(Y.snapshot(t.doc as Y.Doc));
+    t.insert(0, "# ");
+    expect(t.toString()).toBe("# it now.");
+    expect(place(t, vector, suggestion(0, 2))).toEqual({ start: 2, end: 4 });
+    expect(place(t, vector, suggestion(3, 3))).toEqual({ start: 5, end: 5 });
+  });
+
+  it("drops every place where the page lacks an edit the checkpoint held", () => {
+    const { doc } = checkpointed("Ship it now.");
+    const behind = new Y.Doc();
+    Y.applyUpdate(behind, Y.encodeStateAsUpdate(doc));
+    const hub = new Y.Doc();
+    Y.applyUpdate(hub, Y.encodeStateAsUpdate(doc));
+    hub.getText("content").insert(0, "# ");
+    const vector = Y.encodeSnapshot(Y.snapshot(hub));
+    expect(
+      place(behind.getText("content"), vector, suggestion(8, 11)),
+    ).toBeNull();
   });
 
   it("counts a unit as UTF-16 does", () => {

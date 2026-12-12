@@ -3311,21 +3311,28 @@ ${err.toString()}`);
       this.sv = sv;
     }
   };
+  var encodeSnapshotV2 = (snapshot2, encoder = new DSEncoderV2()) => {
+    writeDeleteSet(encoder, snapshot2.ds);
+    writeStateVector(encoder, snapshot2.sv);
+    return encoder.toUint8Array();
+  };
+  var encodeSnapshot = (snapshot2) => encodeSnapshotV2(snapshot2, new DSEncoderV1());
   var createSnapshot = (ds, sm) => new Snapshot(ds, sm);
   var emptySnapshot = createSnapshot(createDeleteSet(), /* @__PURE__ */ new Map());
-  var isVisible = (item, snapshot) => snapshot === void 0 ? !item.deleted : snapshot.sv.has(item.id.client) && (snapshot.sv.get(item.id.client) || 0) > item.id.clock && !isDeleted(snapshot.ds, item.id);
-  var splitSnapshotAffectedStructs = (transaction, snapshot) => {
+  var snapshot = (doc3) => createSnapshot(createDeleteSetFromStructStore(doc3.store), getStateVector(doc3.store));
+  var isVisible = (item, snapshot2) => snapshot2 === void 0 ? !item.deleted : snapshot2.sv.has(item.id.client) && (snapshot2.sv.get(item.id.client) || 0) > item.id.clock && !isDeleted(snapshot2.ds, item.id);
+  var splitSnapshotAffectedStructs = (transaction, snapshot2) => {
     const meta = setIfUndefined(transaction.meta, splitSnapshotAffectedStructs, create2);
     const store = transaction.doc.store;
-    if (!meta.has(snapshot)) {
-      snapshot.sv.forEach((clock, client) => {
+    if (!meta.has(snapshot2)) {
+      snapshot2.sv.forEach((clock, client) => {
         if (clock < getState(store, client)) {
           getItemCleanStart(transaction, createID(client, clock));
         }
       });
-      iterateDeletedStructs(transaction, snapshot.ds, (_item) => {
+      iterateDeletedStructs(transaction, snapshot2.ds, (_item) => {
       });
-      meta.add(snapshot);
+      meta.add(snapshot2);
     }
   };
   var StructStore = class {
@@ -4758,14 +4765,14 @@ ${err.toString()}`);
     const val = parent._map.get(key);
     return val !== void 0 && !val.deleted;
   };
-  var typeMapGetAllSnapshot = (parent, snapshot) => {
+  var typeMapGetAllSnapshot = (parent, snapshot2) => {
     const res = {};
     parent._map.forEach((value, key) => {
       let v = value;
-      while (v !== null && (!snapshot.sv.has(v.id.client) || v.id.clock >= (snapshot.sv.get(v.id.client) || 0))) {
+      while (v !== null && (!snapshot2.sv.has(v.id.client) || v.id.clock >= (snapshot2.sv.get(v.id.client) || 0))) {
         v = v.left;
       }
-      if (v !== null && isVisible(v, snapshot)) {
+      if (v !== null && isVisible(v, snapshot2)) {
         res[key] = v.content.getContent()[v.length - 1];
       }
     });
@@ -6028,7 +6035,7 @@ ${err.toString()}`);
      *
      * @public
      */
-    toDelta(snapshot, prevSnapshot, computeYChange) {
+    toDelta(snapshot2, prevSnapshot, computeYChange) {
       var _a;
       (_a = this.doc) != null ? _a : warnPrematureAccess();
       const ops = [];
@@ -6057,11 +6064,11 @@ ${err.toString()}`);
       }
       const computeDelta = () => {
         while (n !== null) {
-          if (isVisible(n, snapshot) || prevSnapshot !== void 0 && isVisible(n, prevSnapshot)) {
+          if (isVisible(n, snapshot2) || prevSnapshot !== void 0 && isVisible(n, prevSnapshot)) {
             switch (n.content.constructor) {
               case ContentString: {
                 const cur = currentAttributes.get("ychange");
-                if (snapshot !== void 0 && !isVisible(n, snapshot)) {
+                if (snapshot2 !== void 0 && !isVisible(n, snapshot2)) {
                   if (cur === void 0 || cur.user !== n.id.client || cur.type !== "removed") {
                     packStr();
                     currentAttributes.set("ychange", computeYChange ? computeYChange("removed", n.id) : { type: "removed" });
@@ -6099,7 +6106,7 @@ ${err.toString()}`);
                 break;
               }
               case ContentFormat:
-                if (isVisible(n, snapshot)) {
+                if (isVisible(n, snapshot2)) {
                   packStr();
                   updateCurrentAttributes(
                     currentAttributes,
@@ -6114,10 +6121,10 @@ ${err.toString()}`);
         }
         packStr();
       };
-      if (snapshot || prevSnapshot) {
+      if (snapshot2 || prevSnapshot) {
         transact(doc3, (transaction) => {
-          if (snapshot) {
-            splitSnapshotAffectedStructs(transaction, snapshot);
+          if (snapshot2) {
+            splitSnapshotAffectedStructs(transaction, snapshot2);
           }
           if (prevSnapshot) {
             splitSnapshotAffectedStructs(transaction, prevSnapshot);
@@ -6826,10 +6833,10 @@ ${err.toString()}`);
      *
      * @public
      */
-    getAttributes(snapshot) {
+    getAttributes(snapshot2) {
       return (
         /** @type {any} */
-        snapshot ? typeMapGetAllSnapshot(this, snapshot) : typeMapGetAll(this)
+        snapshot2 ? typeMapGetAllSnapshot(this, snapshot2) : typeMapGetAll(this)
       );
     }
     /**
@@ -8481,6 +8488,9 @@ ${err.toString()}`);
     },
     state: (handle) => encodeStateAsUpdate(doc2(handle)),
     stateVector: (handle) => encodeStateVector(doc2(handle)),
+    // snapshot answers the encoded snapshot of the state: its state vector
+    // and the delete set, which tell what a text held at this moment.
+    snapshot: (handle) => encodeSnapshot(snapshot(doc2(handle))),
     text: (handle) => doc2(handle).getText(FIELD).toString(),
     // edit applies a delta of retain, delete and insert operations, as a
     // JSON array, in one transaction, and answers the update it made.

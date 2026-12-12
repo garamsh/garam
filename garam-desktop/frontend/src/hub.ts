@@ -110,6 +110,9 @@ export const OWNER = "owner";
 
 // What the page asks of the hub, through the bindings generated from
 // the core's bound services. A list the core answers as null is empty.
+const fromBase64 = (s: string) =>
+  Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
 export const hubCore = {
   participants: async () => (await ParticipantService.Participants()) ?? [],
   createBot: async (bot: NewBot) => await ParticipantService.CreateBot(bot),
@@ -258,14 +261,14 @@ export const hubCore = {
     await DocumentService.UndoDocumentVersion(id, number),
   documentSuggestions: async (id: string) =>
     (await DocumentService.DocumentSuggestions(id))?.suggestions ?? [],
-  // The open suggestions with the Yjs state vector of the text their
-  // places refer to; none where the hub sent no vector.
+  // The open suggestions with the encoded Yjs snapshot of the text their
+  // places refer to; the snapshot is none where the hub sent none. Read
+  // this where the suggestions are drawn in the text, and
+  // documentSuggestions where the list alone is shown.
   documentSuggestionSet: async (id: string) => {
     const set = await DocumentService.DocumentSuggestions(id);
     return {
-      stateVector: set?.stateVector
-        ? Uint8Array.from(atob(set.stateVector), (c) => c.charCodeAt(0))
-        : undefined,
+      snapshot: set?.snapshot ? fromBase64(set.snapshot) : undefined,
       suggestions: set?.suggestions ?? [],
     };
   },

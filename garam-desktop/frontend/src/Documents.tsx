@@ -471,7 +471,7 @@ function DocumentView({
                 id={id}
                 format={shown.document.format}
                 suggestions={inline}
-                checkpoint={suggestions.data?.stateVector}
+                checkpoint={suggestions.data?.snapshot}
                 decide={decideInline}
               />
             ) : (

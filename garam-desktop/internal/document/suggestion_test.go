@@ -218,6 +218,7 @@ func TestSuggestionsAt_AnswersTheCheckpointVersionAndStateVectorTheirPlacesRefer
 	require.NoError(t, err)
 	assert.Equal(t, 2, first.Version, "the live edit is checkpointed with the places")
 	assert.Equal(t, vector, first.StateVector, "the vector holds the edit the places include")
+	assert.NotEmpty(t, first.Snapshot)
 	require.Len(t, first.Suggestions, 1)
 	assert.Equal(t, &document.Range{Start: 22, End: 28}, first.Suggestions[0].Place)
 
@@ -226,6 +227,7 @@ func TestSuggestionsAt_AnswersTheCheckpointVersionAndStateVectorTheirPlacesRefer
 	require.NoError(t, err)
 	assert.Equal(t, 3, second.Version)
 	assert.NotEqual(t, first.StateVector, second.StateVector)
+	assert.NotEqual(t, first.Snapshot, second.Snapshot)
 	assert.Equal(t, &document.Range{Start: 26, End: 32}, second.Suggestions[0].Place)
 
 	_, err = h.SuggestionsAt(ctx, "missing")

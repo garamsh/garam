@@ -68,7 +68,11 @@ func (s *service) SuggestionsAt(ctx context.Context, id string) (SuggestionSet, 
 		if err != nil {
 			return errorx.Wrap(err, "read the document's state", errorx.KindInternal)
 		}
-		set = SuggestionSet{Version: r.latest, StateVector: vector}
+		snapshot, err := r.content.Snapshot()
+		if err != nil {
+			return errorx.Wrap(err, "read the document's state", errorx.KindInternal)
+		}
+		set = SuggestionSet{Version: r.latest, StateVector: vector, Snapshot: snapshot}
 		set.Suggestions, err = s.placedSuggestions(ctx, id, r.latest)
 		return err
 	})

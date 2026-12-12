@@ -82,3 +82,26 @@ func TestEngine_StateVectorGrowsWithEditsAndDiffersBetweenDocuments(t *testing.T
 	require.NoError(t, err)
 	assert.Equal(t, edited, copied, "a copy of the state holds the same edits")
 }
+
+func TestEngine_SnapshotTellsADeletionThatTheStateVectorDoesNot(t *testing.T) {
+	e, err := goja.New()
+	require.NoError(t, err)
+	a, err := e.Open(nil)
+	require.NoError(t, err)
+	defer a.Close()
+	_, err = a.Edit([]document.Op{{Insert: "plan"}})
+	require.NoError(t, err)
+	before, err := a.Snapshot()
+	require.NoError(t, err)
+	vector, err := a.StateVector()
+	require.NoError(t, err)
+
+	_, err = a.Edit([]document.Op{{Delete: 1}})
+	require.NoError(t, err)
+	after, err := a.Snapshot()
+	require.NoError(t, err)
+	sameVector, err := a.StateVector()
+	require.NoError(t, err)
+	assert.Equal(t, vector, sameVector, "a deletion adds no edit to the vector")
+	assert.NotEqual(t, before, after, "the snapshot holds the deletion")
+}

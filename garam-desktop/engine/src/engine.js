@@ -37,6 +37,9 @@ globalThis.engine = {
   },
   state: (handle) => Y.encodeStateAsUpdate(doc(handle)),
   stateVector: (handle) => Y.encodeStateVector(doc(handle)),
+  // snapshot answers the encoded snapshot of the state: its state vector
+  // and the delete set, which tell what a text held at this moment.
+  snapshot: (handle) => Y.encodeSnapshot(Y.snapshot(doc(handle))),
   text: (handle) => doc(handle).getText(FIELD).toString(),
   // edit applies a delta of retain, delete and insert operations, as a
   // JSON array, in one transaction, and answers the update it made.

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { AiAccounts } from "./AiAccounts";
@@ -13,6 +13,10 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
+
+// An engine as the core describes it, with the command that signs it in.
+const engine = (id: string, name: string) =>
+  ({ id, name, signIn: { command: `${id} login` } }) as never;
 
 const korean = (screen: React.ReactNode) => {
   localStorage.setItem("garam-desktop:language", "ko");
@@ -35,7 +39,7 @@ test("AI accounts says the order they are used in, in Korean", async () => {
   korean(
     <AiAccounts
       core={stubCore({
-        engines: async () => [{ id: "claude-code", name: "Claude" } as never],
+        engines: async () => [engine("claude-code", "Claude")],
         listAccounts: async (harness) =>
           harness !== "claude-code"
             ? { state: AccountsState.AccountsNone, accounts: [], detail: "" }
@@ -63,7 +67,7 @@ test("one AI account has no order to explain", async () => {
   korean(
     <AiAccounts
       core={stubCore({
-        engines: async () => [{ id: "claude-code", name: "Claude" } as never],
+        engines: async () => [engine("claude-code", "Claude")],
         listAccounts: async (harness) =>
           harness !== "claude-code"
             ? { state: AccountsState.AccountsNone, accounts: [], detail: "" }
@@ -85,6 +89,39 @@ test("one AI account has no order to explain", async () => {
 
   await screen.findByText("집");
   expect(screen.queryByText(/차례로 쓰고/)).toBeNull();
+});
+
+test("a place that keeps no Claude accounts shows no Claude section", async () => {
+  const none = { state: AccountsState.AccountsNone, accounts: [], detail: "" };
+  korean(
+    <AiAccounts
+      core={stubCore({
+        engines: async () => [
+          engine("claude-code", "Claude"),
+          engine("codex", "Codex"),
+        ],
+        listAccounts: async (harness) =>
+          harness === "codex"
+            ? {
+                state: AccountsState.AccountsRead,
+                accounts: [
+                  {
+                    id: "a",
+                    label: "집",
+                    kind: "subscription",
+                    state: "ready",
+                  },
+                ],
+                detail: "",
+              }
+            : none,
+      })}
+    />,
+  );
+
+  await screen.findByText("집");
+  expect(screen.getByRole("region", { name: "Codex" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Claude" })).toBeNull();
 });
 
 test("Notifications is in Korean", async () => {
@@ -117,7 +154,7 @@ test("Look and language is in Korean", async () => {
   expect(screen.getByRole("heading", { name: "화면과 언어" })).toBeTruthy();
   expect(screen.getByRole("group", { name: "테마" })).toBeTruthy();
   expect(screen.getByLabelText("다크")).toBeTruthy();
-  await waitFor(() => expect(screen.getByText("언어")).toBeTruthy());
+  expect(screen.getByText("언어")).toBeTruthy();
 });
 
 test("the Me group of Settings is named and marked in Korean", () => {

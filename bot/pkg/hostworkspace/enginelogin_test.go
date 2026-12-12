@@ -205,7 +205,7 @@ func TestSandbox_GivesAHarnessNoOtherHarnessesLogin(t *testing.T) {
 		assert.NotContains(t, sb.binds, claude, "%s gets no Claude login", h)
 		assert.NotContains(t, sb.binds, codex.Store, "no store is bound into a workspace, %s's copy is in its own folder", h)
 		for _, env := range sb.env {
-			assert.NotContains(t, env, "CLAUDE_CODE_OAUTH_TOKEN_FILE")
+			assert.NotContains(t, env, "CLAUDE_CONFIG_DIR")
 		}
 	}
 }

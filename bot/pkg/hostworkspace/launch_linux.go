@@ -43,15 +43,10 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 			}
 		}()
 	}
-	if p.engine(spec) == nil && p.claudeAccounts() {
-		if err := p.seedClaudeToken(name, spec.Labels); err != nil {
+	if p.engine(spec) == nil && p.claudeFolders() {
+		if _, err := p.claudeAccountFolder(spec.Labels[LabelAccount]); err != nil {
 			return nil, err
 		}
-		defer func() {
-			if err != nil {
-				p.releaseWorkspace(name)
-			}
-		}()
 	}
 	log, err := openLog(filepath.Join(dir, "log"))
 	if err != nil {

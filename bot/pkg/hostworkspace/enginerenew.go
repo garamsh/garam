@@ -86,7 +86,8 @@ func (p *Provider) seedWorkspace(ctx context.Context, name v1alpha1.Name, labels
 // SwitchAccount seeds the running workspaces of the Bot bot, whichever workspace of it the provider
 // holds, from the engine account id instead, so its next task runs on that account (bot ADR 0070).
 // It answers how many workspaces it switched. A workspace that is not running is seeded at its next
-// start from the label the daemon gives it.
+// start from the label the daemon gives it. A Claude workspace keeps the folder it started with: a
+// bind and an environment variable are fixed at start (bot ADR 0077 decision 4).
 func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, error) {
 	storeMu.Lock()
 	var names []v1alpha1.Name
@@ -96,10 +97,7 @@ func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, erro
 		}
 	}
 	storeMu.Unlock()
-	switched, err := p.switchClaudeTokens(bot, id)
-	if err != nil {
-		return switched, err
-	}
+	switched := 0
 	for _, name := range names {
 		storeMu.Lock()
 		c, ok := p.copies[name]
@@ -130,13 +128,11 @@ func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, erro
 	return switched, nil
 }
 
-// releaseWorkspace forgets the workspace's copy once its process has ended, and removes its Claude
-// token from the host.
+// releaseWorkspace forgets the workspace's copy once its process has ended.
 func (p *Provider) releaseWorkspace(name v1alpha1.Name) {
 	storeMu.Lock()
 	defer storeMu.Unlock()
 	delete(p.copies, name)
-	p.dropClaudeToken(name)
 }
 
 // renewLoop renews the logins of the engines the provider copies, every renewEvery, until ctx

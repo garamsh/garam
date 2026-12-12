@@ -1,10 +1,11 @@
 // Package accounts keeps a place's AI accounts for each engine: the logins the owner registered, in
 // the daemon's own folder, their order, and which of them rest or have expired (bot ADR 0070). A
-// secret stays in files of the daemon's account, mode 0600, and no answer of this package carries
-// one.
+// Claude account is a Claude Code configuration folder the person signs in to, and this package
+// reads no file in it (bot ADR 0077). No answer of this package carries a secret.
 package accounts
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -83,13 +84,14 @@ type meta struct {
 // (--engine-login-dir), whose `<harness>` folder is each engine's default account, and the accounts
 // of an engine are in `<engines>/accounts/<harness>/`.
 //
-// The Claude login is not an engine's folder: its default account is the token in the place's login
-// folder (--user-login-dir), and its further accounts are the folders of the accounts folder
-// (--claude-accounts-dir), each a token (bot ADR 0073). WithClaude sets both.
+// The Claude login is not an engine's folder: its default account is the PC's own Claude Code
+// configuration folder (--user-login-dir), where one is named, and its further accounts are the
+// folders of the accounts folder (--claude-accounts-dir), each a configuration folder the person
+// signs in to (bot ADR 0077). WithClaude sets both; the accounts folder alone keeps accounts.
 type Store struct {
 	engines string
-	// claudeLogin is the login folder whose token is the default Claude account, and claudeDir the
-	// folder of the further ones; both empty where the place keeps no Claude accounts.
+	// claudeLogin is the PC's Claude Code folder, the default Claude account, empty where the place
+	// names none, and claudeDir the folder of the further ones, empty where the place keeps none.
 	claudeLogin, claudeDir string
 	now                    func() time.Time
 	mu                     sync.Mutex
@@ -104,8 +106,9 @@ func Open(engines string, now func() time.Time) *Store {
 	return &Store{engines: engines, now: now}
 }
 
-// WithClaude makes the store keep Claude accounts too: login is the folder whose token is the default
-// account and dir the folder that holds one folder for each further account. It answers the store.
+// WithClaude makes the store keep Claude accounts too: login is the PC's own Claude Code folder, the
+// default account, and dir the folder that holds one folder for each further account. Either may be
+// empty. It answers the store.
 func (s *Store) WithClaude(login, dir string) *Store {
 	s.claudeLogin, s.claudeDir = login, dir
 
@@ -125,7 +128,7 @@ func (s *Store) Dir(harness string) string {
 // Claude where WithClaude was given.
 func (s *Store) Keeps(harness string) bool {
 	if harness == hostworkspace.ClaudeHarness {
-		return s.claudeLogin != "" && s.claudeDir != ""
+		return s.claudeLogin != "" || s.claudeDir != ""
 	}
 	_, ok := hostworkspace.EnginePath[harness]
 
@@ -141,10 +144,15 @@ func (s *Store) known(harness string) error {
 }
 
 // defaultAccount is whose login the engine's own store holds: the account reader's answer for an
-// engine, and for Claude the digest of the token in the login folder.
+// engine. The default Claude account is the PC's folder, which names no account, so it is a fixed
+// name.
 func (s *Store) defaultAccount(harness string) (string, error) {
 	if harness == hostworkspace.ClaudeHarness {
-		return hostworkspace.ClaudeAccount(s.claudeLogin)
+		if s.claudeLogin == "" {
+			return "", ErrNotFound
+		}
+
+		return "claude/default", nil
 	}
 	_, account, err := hostworkspace.ReadLogin(harness, s.engines)
 
@@ -231,9 +239,12 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 		if !e.IsDir() || strings.Contains(e.Name(), ".") {
 			continue
 		}
-		account, err := hostworkspace.AccountOf(harness, filepath.Join(s.Dir(harness), e.Name()))
-		if err != nil {
-			continue
+		account := "claude/" + e.Name()
+		if harness != hostworkspace.ClaudeHarness {
+			var err error
+			if account, err = hostworkspace.AccountOf(harness, filepath.Join(s.Dir(harness), e.Name())); err != nil {
+				continue
+			}
 		}
 		m := s.readMeta(harness, e.Name())
 		label := m.Label
@@ -313,13 +324,6 @@ func (s *Store) add(harness, from, label string, replace bool, want string) (Acc
 	if held, err := s.defaultAccount(harness); err == nil && held == account {
 		id = DefaultID
 	}
-	if want != "" && harness == hostworkspace.ClaudeHarness {
-		// A Claude token is a new token each time `claude setup-token` runs, so a token proves no
-		// account and the account to replace is the one the person named: its folder takes the new
-		// token under the same id. A token the place already holds, as the default or under another
-		// id, is refused, so one token is never two accounts.
-		return s.replaceClaude(harness, want, id, from)
-	}
 	if want != "" && id != want {
 		return Account{}, fmt.Errorf("%w: the login is of another account than the one signed in again", ErrInvalid)
 	}
@@ -332,9 +336,6 @@ func (s *Store) add(harness, from, label string, replace bool, want string) (Acc
 		return Account{}, ErrDuplicate
 	case statErr == nil && !replace:
 		return Account{}, ErrDuplicate
-	case id == DefaultID && harness == hostworkspace.ClaudeHarness:
-		// The same token as the login folder's: there is nothing to write, and the folder is the
-		// daemon's own sign-in's to change.
 	case id == DefaultID:
 		if err := hostworkspace.ImportLoginFrom(harness, from, s.engines); err != nil {
 			return Account{}, err
@@ -367,41 +368,40 @@ func (s *Store) add(harness, from, label string, replace bool, want string) (Acc
 	return Account{}, ErrNotFound
 }
 
-// replaceClaude puts the token in from under the id want, an account of the place that is not the
-// default, and makes it ready with its label and place in the order kept. found is the id the token's
-// digest gives. s.mu is held.
-func (s *Store) replaceClaude(harness, want, found, from string) (Account, error) {
-	if want == DefaultID {
-		return Account{}, fmt.Errorf("%w: the default account is signed in again with its own sign-in", ErrInvalid)
+// Create makes the folder of a further Claude account, mode 0700, named by a random id with no dot, and
+// answers the account. The person signs in inside the folder with Claude Code's own login, so the
+// store writes nothing in it (bot ADR 0077 decision 2). The label is the person's and may be empty.
+func (s *Store) Create(label string) (Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.claudeDir == "" {
+		return Account{}, fmt.Errorf("%w: the place keeps no folder of further Claude accounts", ErrNotFound)
 	}
-	if want == "" || want != filepath.Base(want) || strings.Contains(want, ".") {
-		return Account{}, ErrNotFound
+	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
 	}
-	if _, err := os.Lstat(filepath.Join(s.Dir(harness), want)); err != nil {
-		return Account{}, fmt.Errorf("%w: the account %q was removed", ErrNotFound, want)
+	if err := os.MkdirAll(s.claudeDir, 0o700); err != nil {
+		return Account{}, err
 	}
-	if found == DefaultID {
-		return Account{}, ErrDuplicate
+	raw := make([]byte, 6)
+	if _, err := rand.Read(raw); err != nil {
+		return Account{}, err
 	}
-	if found != want {
-		if _, err := os.Lstat(filepath.Join(s.Dir(harness), found)); err == nil {
-			return Account{}, ErrDuplicate
+	id := hex.EncodeToString(raw)
+	if err := os.Mkdir(filepath.Join(s.claudeDir, id), 0o700); err != nil {
+		return Account{}, err
+	}
+	if label != "" {
+		if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady}); err != nil {
+			return Account{}, err
 		}
 	}
-	if err := hostworkspace.ImportAccount(harness, from, s.Dir(harness), want); err != nil {
-		return Account{}, err
-	}
-	m := s.readMeta(harness, want)
-	m.State, m.RestUntil = StateReady, nil
-	if err := s.writeMeta(harness, want, m); err != nil {
-		return Account{}, err
-	}
-	list, err := s.listLocked(harness)
+	list, err := s.listLocked(hostworkspace.ClaudeHarness)
 	if err != nil {
 		return Account{}, err
 	}
 	for _, a := range list {
-		if a.ID == want {
+		if a.ID == id {
 			return a, nil
 		}
 	}

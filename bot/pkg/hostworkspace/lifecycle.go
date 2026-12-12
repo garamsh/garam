@@ -216,9 +216,6 @@ func (p *Provider) Delete(_ context.Context, name v1alpha1.Name) error {
 		proc.kill()
 		delete(p.live, name)
 	}
-	storeMu.Lock()
-	p.dropClaudeToken(name)
-	storeMu.Unlock()
 	if err := os.RemoveAll(p.cfg.dir(name)); err != nil {
 		return fmt.Errorf("delete %s: %w", name, err)
 	}

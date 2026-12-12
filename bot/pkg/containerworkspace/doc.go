@@ -8,8 +8,8 @@
 // workspace's spec is recorded in the container's labels, so a restart of the provider keeps every
 // workspace, and a Stop keeps the container and both volumes.
 //
-// With Config.LoginDir, a workspace of Config.LoginImage also mounts that host folder at LoginPath
-// and keeps its HOME on the data volume (ADR 0056).
+// The provider gives a workspace no Claude login: no folder, token or environment variable. The
+// person signs in to Claude Code inside the workspace (bot ADR 0077 decision 5).
 //
 // Each of a spec's SocketDirs is a read-only bind of its folder of the engine's host, so the provider
 // reports Capabilities.Sockets (SOCK-1). The engine resolves the folder on its own host, which is the

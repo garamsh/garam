@@ -78,6 +78,10 @@ type instance struct {
 	pc bool
 	// environments holds, in memory alone, each bot's messages' variables (ENV-2).
 	environments map[string]map[string]map[string]string
+	// files holds, for each bot's message, the files the place put in the bot's workspace (FILES-1),
+	// and noHome the bots that have no workspace to put them in (FILES-3).
+	files  map[string]map[string][]v1alpha1.MessageFile
+	noHome map[string]bool
 }
 
 // activityOf answers the bot's activity, made where none is held. The caller holds mu.
@@ -120,6 +124,8 @@ func (i *instance) remove(name string, at time.Time) {
 	delete(i.reports, name)
 	delete(i.draining, name)
 	delete(i.environments, name)
+	delete(i.files, name)
+	delete(i.noHome, name)
 	i.change()
 }
 

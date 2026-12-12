@@ -469,3 +469,54 @@ func TestMessageEnvironments_ReadsTheMessagesEnvironmentAndNoneFromAServerBefore
 	require.Error(t, err, "an answer breaking interface 2's ENV-1 is none")
 	assert.NotContains(t, err.Error(), "granted-value")
 }
+
+func TestMessageFiles_AsksTheServerToPutTheMessagesFilesAndReadsWhereTheyAre(t *testing.T) {
+	s := startStandIn(t)
+	reports := newTestReports(t, s.client(t, &fakeClock{}))
+	part := &service{}
+	hostedPart(reports, func() bool { return false })(part, &v1alpha1.Bot{ObjectMeta: metav1.ObjectMeta{Name: "mira"}})
+	require.NotNil(t, part.options.Files)
+	source := part.options.Files(BotRef{})
+	path := hosting.BotsPath + "mira" + hosting.MessagesSegment + "task-1" + hosting.FilesSuffix
+	answer := func(status int, body string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.answer = func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		}
+	}
+
+	answer(http.StatusOK, `{"files":[{"name":"notes.txt","type":"text/plain","size":5,"path":"/workspace/attachments/task-1/notes.txt"}]}`)
+	files, err := source.Files(t.Context(), "task-1")
+	require.NoError(t, err)
+	assert.Equal(t, []hosting.MessageFile{{Name: "notes.txt", Type: "text/plain", Size: 5, Path: "/workspace/attachments/task-1/notes.txt"}}, files)
+	got := s.pathed(path)
+	require.Len(t, got, 1, "the call is the message's own of its bot (FILES-1)")
+	assert.Equal(t, http.MethodPut, got[0].method)
+
+	answer(http.StatusNotFound, `{"error":"not_found"}`)
+	files, err = source.Files(t.Context(), "task-1")
+	require.NoError(t, err, "a server before 0.5.0 answers 404, which is no file (FILES-3)")
+	assert.Empty(t, files)
+
+	answer(http.StatusConflict, `{"error":"no_home"}`)
+	_, err = source.Files(t.Context(), "task-1")
+	assert.ErrorIs(t, err, ErrNoHome)
+
+	answer(http.StatusServiceUnavailable, `{"error":"temporarily_unavailable"}`)
+	_, err = source.Files(t.Context(), "task-1")
+	require.Error(t, err, "a 5xx gives no task (FILES-3)")
+	assert.NotErrorIs(t, err, ErrNoHome)
+
+	for label, body := range map[string]string{
+		"a path of another message": `{"files":[{"name":"a","size":1,"path":"/workspace/attachments/other/a"}]}`,
+		"a name with a separator":   `{"files":[{"name":"../a","size":1,"path":"/workspace/attachments/task-1/../a"}]}`,
+		"a name with a newline":     `{"files":[{"name":"a\nb","size":1,"path":"/workspace/attachments/task-1/a\nb"}]}`,
+	} {
+		answer(http.StatusOK, body)
+		_, err = source.Files(t.Context(), "task-1")
+		assert.Error(t, err, label)
+	}
+}

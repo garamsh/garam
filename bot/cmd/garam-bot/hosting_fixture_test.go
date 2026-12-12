@@ -31,6 +31,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/api/hosting/v1alpha1/reference"
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
@@ -95,6 +96,8 @@ type hostingPlaces struct {
 	keys   jose.JSONWebKeySet
 	logger *slog.Logger
 	offset atomic.Int64
+	// noHome holds the Bots, by name, told to have no workspace to put a message's files in.
+	noHome sync.Map
 
 	mu    sync.Mutex
 	hosts map[string]*fixtureHost
@@ -139,7 +142,7 @@ func serveHostingFixture(ctx context.Context, dir string, stdout, stderr io.Writ
 	}
 	started := time.Now().Truncate(time.Second)
 	handler, err := daemon.NewHostingHandler(daemon.HostingOptions{
-		Places: places, Origin: origin, Logger: places.logger, Now: places.now,
+		Places: places, Origin: origin, Logger: places.logger, Now: places.now, Attachments: places,
 	})
 	if err != nil {
 		return err
@@ -256,6 +259,8 @@ func (p *hostingPlaces) run(name string, args []string) (any, error) {
 		return availability(h.svc, bot)
 	case "give-message":
 		return giveMessage(h.svc, bot, args[2:])
+	case "give-files":
+		return p.giveFiles(h.svc, bot, args[2:])
 	}
 	return nil, fmt.Errorf("unknown subcommand %q", name)
 }
@@ -370,6 +375,45 @@ func giveMessage(svc daemon.Service, name string, args []string) (any, error) {
 		}
 		env[variable] = value
 	}
-	_, err := svc.GiveMessage(name, args[0], "a message the conformance suite gives", env)
+	_, err := svc.GiveMessage(name, args[0], "a message the conformance suite gives", env, nil)
+	return struct{}{}, err
+}
+
+// fixtureHome is the workspace the fixture puts no file in: it answers where each file would be, as a
+// provider's write would leave it, and has none for a Bot told to have no home.
+var _ daemon.Attachments = (*hostingPlaces)(nil)
+
+func (p *hostingPlaces) Deliver(_ context.Context, bot, message string, files []v1alpha1.MessageFile) ([]hosting.MessageFile, error) {
+	if v, _ := p.noHome.Load(bot); v == true {
+		return nil, daemon.ErrNoHome
+	}
+	put := make([]hosting.MessageFile, len(files))
+	for i, f := range files {
+		put[i] = hosting.MessageFile{Name: f.Name, Type: f.Type, Size: int64(len(f.Data)), Path: hosting.FilePath(message, f.Name)}
+	}
+	return put, nil
+}
+
+// giveFiles gives the Bot a message under the identifier args[0] with the files NAME=CONTENT the rest
+// name, as interface 12's MSG-10 gives them, and with --no-home makes the Bot one that has no
+// workspace to put them in.
+func (p *hostingPlaces) giveFiles(svc daemon.Service, name string, args []string) (any, error) {
+	if len(args) == 0 {
+		return nil, errors.New("give-files takes INSTANCE NAME MESSAGE, --no-home and NAME=CONTENT pairs")
+	}
+	var files []v1alpha1.MessageFile
+	p.noHome.Store(name, false)
+	for _, pair := range args[1:] {
+		if pair == "--no-home" {
+			p.noHome.Store(name, true)
+			continue
+		}
+		file, content, ok := strings.Cut(pair, "=")
+		if !ok {
+			return nil, errors.New("a file is NAME=CONTENT")
+		}
+		files = append(files, v1alpha1.MessageFile{Name: file, Data: []byte(content)})
+	}
+	_, err := svc.GiveMessage(name, args[0], "a message the conformance suite gives", nil, files)
 	return struct{}{}, err
 }

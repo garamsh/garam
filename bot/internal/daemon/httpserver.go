@@ -91,16 +91,33 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: no such path: %s", ErrNotFound, r.URL.Path))
 	})
+	large := make(chan struct{}, maxLargeBodies)
 	return h.logged(h.recovering(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !v1alpha1.Admitted(r.Context(), admitted()) {
 			w.Header().Set("Connection", "close")
 			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrForbiddenPeer, Message: "the peer's uid is not admitted"})
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, v1alpha1.MaxBody)
+		limit := v1alpha1.BodyLimit(r.Method, r.URL.Path)
+		if limit > v1alpha1.MaxBody {
+			// A body this large is held whole in memory, and again as decoded, so few are read at once.
+			select {
+			case large <- struct{}{}:
+				defer func() { <-large }()
+			default:
+				w.Header().Set("Retry-After", "1")
+				w.Header().Set("Connection", "close")
+				answer(w, http.StatusServiceUnavailable, v1alpha1.Error{Error: v1alpha1.ErrTemporarilyUnavailable, Message: "the daemon is taking other large messages; repeat the request"})
+				return
+			}
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		mux.ServeHTTP(w, r)
 	})))
 }
+
+// maxLargeBodies is the most requests the daemon reads at once whose body may pass MaxBody (MSG-10).
+const maxLargeBodies = 2
 
 // Serve serves h on listener, each request carrying its connection's peer (T-4), until ctx ends.
 func Serve(ctx context.Context, listener net.Listener, h http.Handler) error {
@@ -238,7 +255,7 @@ var refusals = []refusal{
 func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		answer(w, http.StatusRequestEntityTooLarge, v1alpha1.Error{Error: v1alpha1.ErrRequestTooLarge, Message: "the body is larger than 1 MiB"})
+		answer(w, http.StatusRequestEntityTooLarge, v1alpha1.Error{Error: v1alpha1.ErrRequestTooLarge, Message: fmt.Sprintf("the body is larger than %d bytes, which this request allows", tooLarge.Limit)})
 		return
 	}
 	status, code := http.StatusInternalServerError, v1alpha1.ErrTemporarilyUnavailable
@@ -372,12 +389,17 @@ func (h *handler) entry(w http.ResponseWriter, r *http.Request, entry v1alpha1.E
 
 // putMessage gives a Bot one message (MSG-1).
 func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
-	var given v1alpha1.NewMessage
-	if err := decode(r, &given); err != nil {
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment)
+	given, err := v1alpha1.DecodeNewMessage(data)
+	if err != nil {
+		h.fail(w, r, fmt.Errorf("%w: %v", ErrInvalidRequest, err))
+		return
+	}
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files)
 	if err != nil {
 		h.fail(w, r, err)
 		return

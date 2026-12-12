@@ -95,6 +95,9 @@ type HostingOptions struct {
 	Logger *slog.Logger
 	// Now is the clock; time.Now where nil.
 	Now func() time.Time
+	// Attachments puts a message's files in its Bot's workspace (FILES-1). Nil, a message with files
+	// is refused no_home.
+	Attachments Attachments
 }
 
 // hostingServer answers interface 9.
@@ -103,6 +106,7 @@ type hostingServer struct {
 	log    *slog.Logger
 	now    func() time.Time
 	auth   *placeAuth
+	files  Attachments
 }
 
 // NewHostingHandler serves interface 9. A credential issued before this call is refused (CRED-2).
@@ -117,13 +121,15 @@ func NewHostingHandler(opts HostingOptions) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &hostingServer{places: opts.Places, log: opts.Logger, now: opts.Now, auth: auth}
+	s := &hostingServer{places: opts.Places, log: opts.Logger, now: opts.Now, auth: auth, files: opts.Attachments}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+hosting.AssignmentPath, s.authenticated(s.assignment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.AvailabilitySuffix, s.authenticated(s.report))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}", s.authenticated(s.task))
 	mux.HandleFunc("GET "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.EnvironmentSuffix,
 		s.authenticated(s.environment))
+	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.FilesSuffix,
+		s.authenticated(s.messageFiles))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		refuseHost(w, http.StatusNotFound, hosting.CodeNotFound, "no such call")
 	})
@@ -285,6 +291,51 @@ func (s *hostingServer) environment(w http.ResponseWriter, r *http.Request, sess
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, hosting.MessageEnvironment{Environment: session.Place.MessageEnvironment(name, message)})
+}
+
+// messageFiles puts the files the place keeps for one message of an assigned Bot in the Bot's
+// workspace and answers where each is (FILES-1). Nothing of a file but its name and size reaches a
+// log line or a refusal (FILES-4).
+func (s *hostingServer) messageFiles(w http.ResponseWriter, r *http.Request, session HostingSession) {
+	if !noBody(w, r) {
+		return
+	}
+	if len(r.URL.Query()) > 0 {
+		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the call takes no query parameter")
+		return
+	}
+	name, message := r.PathValue("name"), r.PathValue("message")
+	if !assignedTo(session, name) {
+		refuseHost(w, http.StatusForbidden, hosting.CodeUnknownBot, "the place assigned the instance no such bot")
+		return
+	}
+	if !hosting.ValidMessageID(message) {
+		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the message's identifier is not of MSG-1's form")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	files, err := session.Place.MessageFiles(name, message)
+	if err != nil {
+		s.log.Warn("a message's files are not read", "bot", name, "message", message, "error", err)
+		refuseHost(w, http.StatusServiceUnavailable, hosting.CodeTemporarilyUnavailable, "the message's files are not read")
+		return
+	}
+	put := hosting.MessageFiles{Files: []hosting.MessageFile{}}
+	if len(files) > 0 {
+		if s.files == nil {
+			refuseHost(w, http.StatusConflict, hosting.CodeNoHome, "the daemon puts no file in a workspace")
+			return
+		}
+		if put.Files, err = s.files.Deliver(r.Context(), name, message, files); errors.Is(err, ErrNoHome) {
+			refuseHost(w, http.StatusConflict, hosting.CodeNoHome, "the bot has no workspace to put the files in")
+			return
+		} else if err != nil {
+			s.log.Warn("a message's files are not put in the workspace", "bot", name, "message", message, "error", err)
+			refuseHost(w, http.StatusServiceUnavailable, hosting.CodeTemporarilyUnavailable, "the files are not put in the workspace now")
+			return
+		}
+	}
+	answer(w, http.StatusOK, put)
 }
 
 // assignedTo says whether the place assigned the Bot name to the session's instance.

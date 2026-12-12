@@ -98,7 +98,7 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	assert.True(t, assignment.PC)
 
 	// The host child reads a message's environment for its task, and no other message's (interface 9's ENV-1).
-	_, err = svc.GiveMessage("reviewer", "task-1", "hello", map[string]string{"API_KEY": "granted-value"})
+	_, err = svc.GiveMessage("reviewer", "task-1", "hello", map[string]string{"API_KEY": "granted-value"}, nil)
 	require.NoError(t, err)
 	environment := func(id string) (int, http.Header, map[string]string) {
 		var answer hosting.MessageEnvironment

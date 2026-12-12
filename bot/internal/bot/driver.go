@@ -18,6 +18,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
@@ -57,6 +58,9 @@ type DriverConfig struct {
 	// Environments answers the variables each message's task is given (interface 9's ENV-3). Nil, a
 	// task is given none.
 	Environments EnvironmentSource
+	// Files puts the files each message carries in the Bot's workspace before its task is given
+	// (interface 9's FILES-3). Nil, a task is given none.
+	Files FileSource
 	// Records keeps the outcome and result of each message a daemon holds a record of. Nil, none is
 	// kept.
 	Records *MessageRecords
@@ -82,14 +86,29 @@ type EnvironmentSource interface {
 	Environment(ctx context.Context, message string) (map[string]string, error)
 }
 
-// environmentUnavailable is a give that could not read its message's environment, so gave nothing.
-type environmentUnavailable struct{ err error }
-
-func (e *environmentUnavailable) Error() string {
-	return "read the message's environment: " + e.err.Error()
+// FileSource has the files of the message whose identifier is message put in the Bot's workspace and
+// answers where each is (interface 9's FILES-3). It answers none for a message that carries none, and
+// ErrNoHome where the Bot has no workspace to put them in.
+type FileSource interface {
+	Files(ctx context.Context, message string) ([]hosting.MessageFile, error)
 }
 
-func (e *environmentUnavailable) Unwrap() error { return e.err }
+// ErrNoHome is a message's files that the place cannot put in a workspace, for the Bot has none
+// (interface 9's FILES-1).
+var ErrNoHome = errors.New("the place has no workspace of the Bot to put the message's files in")
+
+// messageUnavailable is a give that could not read what its message carries, its environment or its
+// files, so gave nothing.
+type messageUnavailable struct {
+	what string
+	err  error
+}
+
+func (e *messageUnavailable) Error() string {
+	return "read the message's " + e.what + ": " + e.err.Error()
+}
+
+func (e *messageUnavailable) Unwrap() error { return e.err }
 
 // Driver is interface 2's caller for the Bot (ADR 0043 decision 7): it checks the adapter's harness,
 // opens the session bot, gives a task per message, one at a time, and long-polls the events to each
@@ -280,7 +299,7 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 	d.setReason("")
 	for {
 		if err := d.step(ctx, progressed); err != nil {
-			var unavailable *environmentUnavailable
+			var unavailable *messageUnavailable
 			if ctx.Err() == nil && !errors.As(err, &unavailable) {
 				d.setReason(ReasonAdapterUnavailable)
 			}
@@ -527,6 +546,20 @@ func taskRun(id string, attempt int) string {
 	return run[:128-17] + "." + hex.EncodeToString(sum[:8])
 }
 
+// filesNote tells the harness where the files of its message are in its workspace.
+func filesNote(files []hosting.MessageFile) string {
+	var note strings.Builder
+	note.WriteString("The message carries these files, put in your workspace:")
+	for _, f := range files {
+		fmt.Fprintf(&note, "\n- %s (%d bytes", f.Path, f.Size)
+		if f.Type != "" {
+			note.WriteString(", " + f.Type)
+		}
+		note.WriteString(")")
+	}
+	return note.String()
+}
+
 // give gives the current message's task. A task given before, on an earlier connection or by an
 // earlier process, is given again idempotently, and runs nothing a second time (TASK-1). A task the
 // adapter refuses as invalid, or as conflicting with another of its identifier, maxAttempts times
@@ -553,13 +586,28 @@ func (d *Driver) give(ctx context.Context) error {
 		env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
 		if err != nil {
 			d.setReason(ReasonSourceUnavailable)
-			return &environmentUnavailable{err: err}
+			return &messageUnavailable{what: "environment", err: err}
 		}
 		if len(env) > 0 && !releaseAtLeast(d.release, 0, 8) {
 			d.cfg.Logger.Warn("the adapter takes no task environment, added in 0.8.0; message rejected", "task", d.current.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
 		task.Environment = env
+	}
+	if d.cfg.Files != nil && ValidTaskID(d.current.ID) {
+		put, err := d.cfg.Files.Files(ctx, d.current.ID)
+		if errors.Is(err, ErrNoHome) {
+			d.cfg.Logger.Warn("the Bot has no workspace to put the message's files in; message rejected", "task", d.current.ID)
+			return d.finish(ctx, OutcomeRejected)
+		}
+		if err != nil {
+			d.setReason(ReasonSourceUnavailable)
+			return &messageUnavailable{what: "files", err: err}
+		}
+		if len(put) > 0 {
+			// The names are single components without a control character, so the note is lines.
+			task.Input = append(slices.Clone(task.Input), agent.Input{Text: filesNote(put)})
+		}
 	}
 	if model := d.cfg.Bot.Spec.Agent.WorkerModel; model != "" {
 		if !releaseAtLeast(d.release, 0, 8) {

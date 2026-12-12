@@ -275,6 +275,17 @@ type NewMessage struct {
 	// the Bot's owner gave the Bot (MSG-9). The daemon holds it in memory alone and never answers it.
 	// Since 0.8.0.
 	Environment map[string]string `json:"environment,omitempty"`
+	// Files are the files the Bot's task is given with the message, each whole (MSG-10). Since 0.12.0.
+	Files []MessageFile `json:"files,omitempty"`
+}
+
+// MessageFile is one file a message carries (MSG-10). Data is base64 in JSON.
+type MessageFile struct {
+	// Name is the file's name: one path component, as CheckFiles says.
+	Name string `json:"name"`
+	// Type is the file's media type, empty where the client does not know it.
+	Type string `json:"type,omitempty"`
+	Data []byte `json:"data"`
 }
 
 // Message is one message of a Bot (MSG-3). Outcome, Result and DoneAt are of a done message alone.

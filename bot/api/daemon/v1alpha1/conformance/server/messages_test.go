@@ -3,6 +3,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -167,5 +168,85 @@ func messagesEnvironment(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, refused.status, "%s: %s", label, refused.raw)
 		assert.Equal(t, v1alpha1.ErrInvalidRequest, refused.code, label)
 		assert.NotContains(t, refused.raw, envValue, "%s: the refusal names no value", label)
+	}
+}
+
+// sinceFiles skips a test of a message's files, release 0.12.0's, against a daemon that serves an
+// earlier one.
+func sinceFiles(test func(t *testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 11) {
+				t.Skipf("the daemon serves %s %s, before 0.12.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+// fileMarker is the content the files case gives, which no answer may hold.
+const fileMarker = "conformance-file-marker-5b1e"
+
+func giveFiles(t *testing.T, bot, id string, files []v1alpha1.MessageFile) answer {
+	t.Helper()
+	body, err := json.Marshal(v1alpha1.NewMessage{Content: "hello", Files: files})
+	require.NoError(t, err)
+	return api(t, http.MethodPut, messagePath(bot, id), body)
+}
+
+func messagesTakeFiles(t *testing.T) {
+	bot, id := unique("files"), unique("task")
+	putBot(t, bot, "")
+	// A file of 2 MiB makes the body larger than T-7's 1 MiB, which MSG-10 allows this call.
+	big := append([]byte(fileMarker), bytes.Repeat([]byte{'x'}, 2<<20)...)
+	got := giveFiles(t, bot, id, []v1alpha1.MessageFile{
+		{Name: "notes.txt", Type: "text/plain", Data: []byte(fileMarker)},
+		{Name: "a name with spaces and ünïcode.bin", Data: big},
+	})
+	require.Equal(t, http.StatusCreated, got.status, got.raw)
+	assert.NotContains(t, got.raw, fileMarker, "the PUT's answer holds no file (MSG-10)")
+	read := api(t, http.MethodGet, messagePath(bot, id), nil)
+	require.Equal(t, http.StatusOK, read.status, read.raw)
+	assert.NotContains(t, read.raw, fileMarker, "the message's GET holds no file (MSG-10)")
+	assert.NotContains(t, api(t, http.MethodGet, "/objects/Bot/"+bot, nil).raw, fileMarker, "the Bot's object holds no file (MSG-10)")
+}
+
+func messagesRefuseFiles(t *testing.T) {
+	bot := unique("files")
+	putBot(t, bot, "")
+	one := func(name string) []v1alpha1.MessageFile {
+		return []v1alpha1.MessageFile{{Name: name, Data: []byte(fileMarker)}}
+	}
+	many := make([]v1alpha1.MessageFile, v1alpha1.MaxMessageFiles+1)
+	for i := range many {
+		many[i] = v1alpha1.MessageFile{Name: unique("f"), Data: []byte("x")}
+	}
+	cases := map[string][]v1alpha1.MessageFile{
+		"an empty name":                   one(""),
+		"a name of '..'":                  one(".."),
+		"a name holding a slash":          one("a/b"),
+		"a name holding a backslash":      one(`a\b`),
+		"a name holding a control byte":   one("a\x00b"),
+		"a name past 255 bytes":           one(string(bytes.Repeat([]byte{'n'}, v1alpha1.MaxFileName+1))),
+		"two files of one name":           append(one("same"), one("same")...),
+		"a media type with a newline":     {{Name: "t", Type: "text/plain\nx", Data: []byte("x")}},
+		"more files than a message takes": many,
+		"a file past its bound":           {{Name: "big", Data: make([]byte, v1alpha1.MaxFileBytes+1)}},
+		"files past the bound in all": {
+			{Name: "a", Data: make([]byte, v1alpha1.MaxFileBytes)},
+			{Name: "b", Data: make([]byte, v1alpha1.MaxFileBytes)},
+			{Name: "c", Data: make([]byte, v1alpha1.MaxFilesBytes-2*v1alpha1.MaxFileBytes+1)},
+		},
+	}
+	for label, files := range cases {
+		id := unique("task")
+		refused := giveFiles(t, bot, id, files)
+		assert.Equal(t, http.StatusBadRequest, refused.status, "%s: %s", label, refused.raw)
+		assert.Equal(t, v1alpha1.ErrInvalidRequest, refused.code, label)
+		assert.NotContains(t, refused.raw, fileMarker, "%s: the refusal names no content", label)
+		held := api(t, http.MethodGet, messagePath(bot, id), nil)
+		assert.Equal(t, http.StatusNotFound, held.status, "%s: a refused message is not held: %s", label, held.raw)
 	}
 }

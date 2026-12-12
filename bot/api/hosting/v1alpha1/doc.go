@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.4.0"
+const SpecRelease = "0.5.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -39,7 +39,13 @@ const (
 	// MessagesSegment and EnvironmentSuffix name a message's environment (ENV-1). Since 0.4.0.
 	MessagesSegment   = "/messages/"
 	EnvironmentSuffix = "/environment"
+	// FilesSuffix names a message's files in place of EnvironmentSuffix (FILES-1). Since 0.5.0.
+	FilesSuffix = "/files"
 )
+
+// AttachmentsDir is the directory of the Bot's workspace a message's files are put in, a directory of
+// the message's identifier under it (FILES-2). Since 0.5.0.
+const AttachmentsDir = "/workspace/attachments/"
 
 // The query parameters of the assignment (ASSIGN-2).
 const (
@@ -98,6 +104,8 @@ const (
 	CodeUnknownHost Code = "unknown_host"
 	// CodeUnknownBot is a report or a task of a bot the place has not assigned to the host instance (REP-1, TASK-1).
 	CodeUnknownBot Code = "unknown_bot"
+	// CodeNoHome is a message's files for a bot that has no workspace to put them in (FILES-3).
+	CodeNoHome Code = "no_home"
 	// CodeNotFound is a call the protocol does not name.
 	CodeNotFound Code = "not_found"
 	// CodeTemporarilyUnavailable is a 429 past a limit, or a 503 the server cannot answer now.
@@ -107,7 +115,7 @@ const (
 // Codes is every code of Code, for a reader that checks an answer names one of them.
 var Codes = []Code{
 	CodeInvalid, CodeInvalidCredential, CodeInvalidDPoPProof, CodeInvalidKey, CodeUnknownHost,
-	CodeUnknownBot, CodeNotFound, CodeTemporarilyUnavailable,
+	CodeUnknownBot, CodeNoHome, CodeNotFound, CodeTemporarilyUnavailable,
 }
 
 // ErrorBody is every refusal's body (T-3).
@@ -207,6 +215,26 @@ var (
 type MessageEnvironment struct {
 	Environment map[string]string `json:"environment"`
 }
+
+// MessageFiles is the answer of a message's files (FILES-1): the files the place put in the bot's
+// workspace for the message, in the order the client gave them. Since 0.5.0.
+type MessageFiles struct {
+	Files []MessageFile `json:"files"`
+}
+
+// MessageFile is one file the place put in the workspace (FILES-2).
+type MessageFile struct {
+	// Name is the name the client gave the file, and Type its media type where it gave one.
+	Name string `json:"name"`
+	Type string `json:"type,omitempty"`
+	// Size is the file's length in bytes.
+	Size int64 `json:"size"`
+	// Path is where the file is in the workspace: AttachmentsDir, the message's identifier, and Name.
+	Path string `json:"path"`
+}
+
+// FilePath is where the place puts the file name of the message message in the workspace (FILES-2).
+func FilePath(message, name string) string { return AttachmentsDir + message + "/" + name }
 
 // ValidMessageID says whether id is interface 12's MSG-1 form of a message's identifier (ENV-1).
 func ValidMessageID(id string) bool { return messageForm.MatchString(id) }

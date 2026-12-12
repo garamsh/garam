@@ -96,7 +96,10 @@ func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, erro
 		}
 	}
 	storeMu.Unlock()
-	switched := 0
+	switched, err := p.switchClaudeTokens(bot, id)
+	if err != nil {
+		return switched, err
+	}
 	for _, name := range names {
 		storeMu.Lock()
 		c, ok := p.copies[name]
@@ -132,6 +135,7 @@ func (p *Provider) releaseWorkspace(name v1alpha1.Name) {
 	storeMu.Lock()
 	defer storeMu.Unlock()
 	delete(p.copies, name)
+	delete(p.tokens, name)
 }
 
 // renewLoop renews the logins of the engines the provider copies, every renewEvery, until ctx

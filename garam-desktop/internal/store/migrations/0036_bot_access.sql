@@ -1,4 +1,4 @@
--- The record of a cross-bot open (ADR-0257).
+-- The record of a cross-bot open (ADR-0258).
 -- Who opened another bot's mailbox, chat or workspace on this PC, and
 -- whether the organization of a registered bot was told.
 CREATE TABLE bot_access (

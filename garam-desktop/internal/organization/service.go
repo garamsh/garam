@@ -305,7 +305,7 @@ func (s *service) one(ctx context.Context, id string) (Joined, error) {
 // the owner chose, if any, and without it among the registered bots. No
 // bot is the representative by default: a bot is shown to an
 // organization only when its owner puts it there or it is registered
-// (ADR-0257).
+// (ADR-0258).
 func (s *service) joined(ctx context.Context) ([]Joined, error) {
 	records, err := s.repository.List(ctx)
 	if err != nil {

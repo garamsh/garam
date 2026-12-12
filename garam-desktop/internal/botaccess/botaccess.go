@@ -2,7 +2,7 @@
 // the record of every time one bot was opened by another subject. The
 // rule is one fixed table of three subjects with no policy language and
 // no custom roles; the OS and mvmd enforce, and the table decides what
-// the app offers and asks them for (ADR-0257).
+// the app offers and asks them for (ADR-0258).
 package botaccess
 
 import (

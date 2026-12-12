@@ -1,7 +1,7 @@
 // Package registeredbot is a bot this PC runs for an organization: a
 // second local bot, seeded with the SOUL of the one its owner offered
 // and nothing else of it, with a workspace and an inbox of its own and a
-// credential of its own, tagged with the organization (ADR-0257,
+// credential of its own, tagged with the organization (ADR-0258,
 // ADR-0251, ADR-0255). Nothing of the owner's bot is copied or shared,
 // and ending unlinks the bot without merging what it learned into any
 // other.

@@ -2173,7 +2173,7 @@ ADRs:
   organization's; asking is `iam:bot.request`; accepted, built in part:
   the platform routes and the organization's screens (#2780; the
   member's side on the desktop is #2794)
-- [0257](./adr/0257-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
+- [0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — accepting a registration makes a second local bot seeded with the
   SOUL alone, its credential in the keyring and its mail carried every
   30 seconds; a joined organization is shown no bot by default (narrows

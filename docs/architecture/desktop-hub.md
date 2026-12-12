@@ -674,7 +674,7 @@ Where the ADR is silent the hub decides (#2438):
   already joined takes its new name and keeps its settings.
 - The representative is the bot the owner chose and none otherwise: a
   joined organization is shown no bot by default
-  ([ADR 0257](./adr/0257-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md),
+  ([ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md),
   narrowing ADR 0225). A registered bot is one of this PC's bots and
   never the representative.
 - Leaving forgets the row, its registered bots and, where it was
@@ -736,7 +736,7 @@ Where the ADR is silent the hub decides (#2438):
   personal bot's open of a registered bot's mailbox is shown on screen
   as `botaccess:notice` unless the owner already shows that
   organization that bot
-  ([ADR 0257](./adr/0257-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)).
+  ([ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)).
 
 ## Open questions
 
@@ -745,7 +745,7 @@ Where the ADR is silent the hub decides (#2438):
 
 ## Decisions this rests on
 
-- [ADR 0257](./adr/0257-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
+- [ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — a registered bot is a second local bot seeded with the SOUL, the
   local rule table and the trace of cross-bot opens
 

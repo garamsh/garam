@@ -24,7 +24,7 @@ func NewMessageService(messages message.Service) *MessageService {
 
 // NewAccessedMessageService returns the service over messages whose
 // owner's reads of another bot's mailbox and chat go through the rule
-// table, which writes each to that bot's record (ADR-0257). The owner's
+// table, which writes each to that bot's record (ADR-0258). The owner's
 // sends do, through the messages given to the service. It is a function
 // rather than a method so the page's bindings do not carry it.
 func NewAccessedMessageService(messages message.Service, opens Opens) *MessageService {

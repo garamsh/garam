@@ -1,4 +1,4 @@
-# ADR 0257: A registered bot is a second local bot seeded with the SOUL alone, and a local rule table writes every cross-bot open
+# ADR 0258: A registered bot is a second local bot seeded with the SOUL alone, and a local rule table writes every cross-bot open
 
 > Status: accepted
 > Date: 2026-12-13

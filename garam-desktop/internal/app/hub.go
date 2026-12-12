@@ -63,10 +63,10 @@ type Hub struct {
 	// to them (bot ADR 0080).
 	Decisions orgpolicy.Service
 	// Registered are the bots this PC runs for organizations
-	// (ADR-0257).
+	// (ADR-0258).
 	Registered registeredbot.Service
 	// Access is the PC's rule table for who opens whose bot, and the
-	// record of each open (ADR-0257).
+	// record of each open (ADR-0258).
 	Access botaccess.Service
 	// Tools serves the bots' calls of the hub's tools over the daemon
 	// while it runs.
@@ -168,7 +168,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
 	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}
 	// Every chat and mail between bots, and the owner's to a bot, goes
-	// through the rule table (ADR-0257).
+	// through the rule table (ADR-0258).
 	gated := Gated{Service: messages, Opens: opens}
 	engine, err := documentgoja.New()
 	if err != nil {

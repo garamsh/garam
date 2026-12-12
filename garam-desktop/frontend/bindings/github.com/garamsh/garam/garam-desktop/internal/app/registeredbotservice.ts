@@ -4,7 +4,7 @@
 /**
  * RegisteredBotService is what the page does with the bots this PC runs
  * for organizations: it offers one by its SOUL, answers an invitation,
- * reads the record of who opened one, and ends one (ADR-0257).
+ * reads the record of who opened one, and ends one (ADR-0258).
  * @module
  */
 

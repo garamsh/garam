@@ -52,7 +52,7 @@ func (o Opens) open(ctx context.Context, actor, recipient string, target botacce
 
 // Gated is the hub's messages with the rule table in front of every
 // chat and mail that reaches another bot, from the owner, a personal bot
-// or a registered bot, and of every hand-off wake (ADR-0257).
+// or a registered bot, and of every hand-off wake (ADR-0258).
 type Gated struct {
 	message.Service
 	Opens Opens

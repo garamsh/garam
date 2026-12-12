@@ -23,7 +23,7 @@ type delivery struct {
 	tools    *bottooldaemon.Server
 	// registered and access are the carrier of the organizations' mail
 	// to the bots registered with them, and of the record of who opened
-	// those bots (ADR-0257).
+	// those bots (ADR-0258).
 	registered registeredbot.Service
 	access     botaccess.Service
 }

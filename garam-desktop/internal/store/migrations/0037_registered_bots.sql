@@ -1,5 +1,5 @@
 -- A bot registered with an organization is a second local bot seeded with
--- the SOUL alone (ADR-0257). The link names the organization's record of
+-- the SOUL alone (ADR-0258). The link names the organization's record of
 -- it; its credential is in the keyring, never here.
 CREATE TABLE registered_bots (
     seq INTEGER PRIMARY KEY,

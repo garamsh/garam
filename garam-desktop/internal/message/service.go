@@ -29,7 +29,7 @@ type Service interface {
 	// Receive keeps mail from a correspondent, a participant that stands
 	// for someone outside this PC, in the inbox of bot, unread. It
 	// wakes nobody and is held for nobody: the organization that sent
-	// it decided it may (ADR-0257). A sender that is a bot of this PC
+	// it decided it may (ADR-0258). A sender that is a bot of this PC
 	// or the owner is refused.
 	Receive(ctx context.Context, bot, correspondent, body string) (Message, error)
 	// Fits says whether Send takes body as a message's text: one with

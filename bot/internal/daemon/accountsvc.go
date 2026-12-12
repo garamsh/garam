@@ -365,6 +365,9 @@ func (s *service) afterAccountChange(harness string) {
 // harness's sign-in whose verified login the store takes. It refuses an account of a harness the place
 // keeps none of, an id it does not hold, and a harness that cannot sign one in. s.mu is held.
 func (s *service) accountSignInLocked(l *login, harness, account string) (func(context.Context) (LoginSignIn, error), error) {
+	if l.harness == nil {
+		return s.claudeSignInLocked(harness, account)
+	}
 	if account == "" || account == accounts.DefaultID {
 		return l.harness.SignIn, nil
 	}

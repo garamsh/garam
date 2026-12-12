@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -10,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
 // accountHarness is a codex login whose device sign-in makes the login folder of the person it is
@@ -214,11 +218,124 @@ type claudeStubNamed struct {
 
 func (c *claudeStubNamed) Harness() string { return c.name }
 
-func TestStartLogin_AClaudeSignInAnswersAClearErrorThatNamesTheIssue(t *testing.T) {
-	s, _, _, _ := signInPlace(t, "second")
-	for _, account := range []string{"", v1alpha1.NewAccount} {
-		_, err := s.StartLogin(context.Background(), "claude-code", account)
-		require.ErrorIs(t, err, ErrInvalidRequest)
-		assert.Contains(t, err.Error(), "garamsh/garam#2738")
+// claudeSignerStub stands in for Claude Code's sign-in: it records the folder it was started in and
+// finishes when the person does.
+type claudeSignerStub struct {
+	dir  string
+	run  *accountRun
+	fail bool
+}
+
+func (c *claudeSignerStub) SignInFolder(_ context.Context, dir string) (LoginSignIn, error) {
+	c.dir = dir
+	c.run = &accountRun{authorised: make(chan struct{}), ended: make(chan struct{})}
+
+	return c.run, nil
+}
+
+func claudeSignInPlace(t *testing.T) (*service, *claudeSignerStub, *accounts.Store) {
+	t.Helper()
+	dir := t.TempDir()
+	store := accounts.Open("", nil).WithClaude("", filepath.Join(dir, "claude"))
+	stub := &claudeSignerStub{}
+	opts := Options{
+		StateDir:        filepath.Join(dir, "state"),
+		DeclarationsDir: filepath.Join(dir, "declarations"),
+		BindingsDir:     filepath.Join(dir, "bindings"),
+		Accounts:        store,
+		ClaudeSigner:    stub,
+		LoginOwners:     []int{1000},
 	}
+	require.NoError(t, os.MkdirAll(opts.DeclarationsDir, 0o700))
+	require.NoError(t, os.MkdirAll(opts.BindingsDir, 0o700))
+	svc, err := NewService(opts)
+	require.NoError(t, err)
+
+	return svc.(*service), stub, store
+}
+
+func claudeSession(t *testing.T, s *service, state string) *v1alpha1.LoginSession {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		l, err := s.Login("claude-code")
+		return err == nil && l.Session != nil && l.Session.State == state
+	}, 5*time.Second, 10*time.Millisecond)
+	l, _ := s.Login("claude-code")
+
+	return l.Session
+}
+
+func TestStartLogin_ANewClaudeAccountMakesItsFolderAndRunsClaudeCodesLoginThere(t *testing.T) {
+	s, stub, store := claudeSignInPlace(t)
+	l, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
+	require.NoError(t, err)
+	assert.NotNil(t, l.Session)
+	claudeSession(t, s, v1alpha1.SessionWaitingForCode)
+
+	list, err := store.List("claude-code")
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.Equal(t, filepath.Join(store.Dir("claude-code"), list[0].ID), stub.dir, "the run is in the account's own folder")
+	info, err := os.Stat(stub.dir)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+
+	close(stub.run.authorised)
+	claudeSession(t, s, v1alpha1.SessionSucceeded)
+	list, err = store.List("claude-code")
+	require.NoError(t, err)
+	assert.Len(t, list, 1, "a completed sign-in keeps the account")
+}
+
+func TestStartLogin_AClaudeSignInThatDoesNotCompleteRemovesTheFolderItMade(t *testing.T) {
+	s, stub, store := claudeSignInPlace(t)
+	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
+	require.NoError(t, err)
+	claudeSession(t, s, v1alpha1.SessionWaitingForCode)
+
+	l, err := s.CancelLogin("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionCancelled, l.Session.State)
+	_, statErr := os.Stat(stub.dir)
+	assert.True(t, os.IsNotExist(statErr), "the folder a cancelled sign-in made is removed")
+	list, err := store.List("claude-code")
+	require.NoError(t, err)
+	assert.Empty(t, list)
+}
+
+func TestStartLogin_AHeldClaudeAccountSignsInAgainInItsFolderAndKeepsItWhenCancelled(t *testing.T) {
+	s, stub, store := claudeSignInPlace(t)
+	made, err := store.Create("Work")
+	require.NoError(t, err)
+	_, err = s.StartLogin(context.Background(), "claude-code", made.ID)
+	require.NoError(t, err)
+	claudeSession(t, s, v1alpha1.SessionWaitingForCode)
+	assert.Equal(t, filepath.Join(store.Dir("claude-code"), made.ID), stub.dir)
+	_, err = s.CancelLogin("claude-code")
+	require.NoError(t, err)
+	_, statErr := os.Stat(stub.dir)
+	assert.NoError(t, statErr, "a folder that was held stays")
+
+	_, err = s.StartLogin(context.Background(), "claude-code", "no-such-account")
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestClaudeLogin_IsNotAStoreTheDaemonReadsAndBlocksNoBot(t *testing.T) {
+	s, _, _ := claudeSignInPlace(t)
+	l, err := s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.LoginUnknown, l.State)
+	s.checkLogins(context.Background())
+	l, err = s.Login("claude-code")
+	require.NoError(t, err)
+	assert.Nil(t, l.CheckedAt, "no check or verification runs for it: the daemon reads no Claude login")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.False(t, s.loginBlocksLocked(&declaration.Bot{Spec: declaration.BotSpec{Agent: declaration.Agent{Harness: "claude-code"}}}))
+}
+
+func TestStartLogin_APlaceWithoutClaudeAccountsRunsNoClaudeSignIn(t *testing.T) {
+	s, _, _, _ := signInPlace(t, "second")
+	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
+	require.ErrorIs(t, err, ErrInvalidRequest)
 }

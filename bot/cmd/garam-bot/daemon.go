@@ -17,7 +17,9 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // daemonConfig is what the daemon subcommand's flags set.
@@ -270,6 +272,9 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	}
 	if cfg.claudeAccountsDir != "" || (sandbox && cfg.sandbox.engineLoginDir != "") {
 		opts.Accounts = accounts.Open(cfg.sandbox.engineLoginDir, nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
+		if opts.Accounts.Keeps(hostworkspace.ClaudeHarness) {
+			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{})
+		}
 		if sandbox && cfg.sandbox.engineLoginDir != "" {
 			for _, h := range engineLoginHarnesses {
 				runner, err := engineLoginRunner(cfg, h)

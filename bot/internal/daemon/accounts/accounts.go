@@ -410,6 +410,33 @@ func (s *Store) Create(label string) (Account, error) {
 	return Account{}, ErrNotFound
 }
 
+// Folder is the Claude Code configuration folder of a Claude account: the PC's own for the default
+// account, and the account's folder of the accounts folder for any other. It answers ErrNotFound for
+// an account the place does not hold, and for a folder that is a link or not a folder, which no
+// sign-in is run in (bot ADR 0077).
+func (s *Store) Folder(harness, id string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if harness != hostworkspace.ClaudeHarness {
+		return "", fmt.Errorf("%w: %q has no configuration folders", ErrNotFound, harness)
+	}
+	dir := s.claudeLogin
+	if id != "" && id != DefaultID {
+		if s.claudeDir == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
+			return "", ErrNotFound
+		}
+		dir = filepath.Join(s.claudeDir, id)
+	}
+	if dir == "" {
+		return "", ErrNotFound
+	}
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		return "", ErrNotFound
+	}
+
+	return dir, nil
+}
+
 // SetOrder puts the accounts in the order of ids, which must name every account of the harness once.
 func (s *Store) SetOrder(harness string, ids []string) error {
 	s.mu.Lock()

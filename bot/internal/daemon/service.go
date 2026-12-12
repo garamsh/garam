@@ -19,6 +19,7 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // tickInterval is how often Run re-reads the directories and ages what ages: it bounds how long a
@@ -348,6 +349,12 @@ func (s *service) start() error {
 	for _, harness := range s.opts.LoginHarnesses {
 		name := harness.Harness()
 		s.logins[name] = &login{Login: v1alpha1.Login{Harness: name, State: v1alpha1.LoginUnknown}, harness: harness}
+	}
+	if s.opts.ClaudeSigner != nil {
+		s.logins[hostworkspace.ClaudeHarness] = &login{Login: v1alpha1.Login{
+			Harness: hostworkspace.ClaudeHarness, State: v1alpha1.LoginUnknown,
+			Message: claudeLoginMessage,
+		}}
 	}
 	kept, err := s.load()
 	if err != nil {

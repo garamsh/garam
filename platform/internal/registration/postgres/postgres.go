@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -38,6 +39,19 @@ func (s *Store) Replace(ctx context.Context, org, owner grn.GRN, desktop string,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
+	// The count and the writes run in one transaction, and the owner's
+	// membership row is held first so two registrations of one member
+	// count one after the other.
+	if err := q.HoldMembership(ctx, db.HoldMembershipParams{OrgGrn: org.String(), UserGrn: owner.String()}); err != nil {
+		return nil, pgxerr.Classify(err, "hold membership", registration.ErrBotNotFound, nil)
+	}
+	others, err := q.CountOtherDesktops(ctx, db.CountOtherDesktopsParams{OrgGrn: org.String(), OwnerGrn: owner.String(), Desktop: desktop})
+	if err != nil {
+		return nil, pgxerr.Classify(err, "count desktops", nil, nil)
+	}
+	if int(others) >= registration.MaxDesktops {
+		return nil, registration.ErrTooManyDesktops
+	}
 	keep := make([]string, 0, len(entries))
 	for _, e := range entries {
 		id, err := newIdentifier()
@@ -87,7 +101,7 @@ func (s *Store) End(ctx context.Context, org, owner grn.GRN, desktop string) err
 }
 
 func (s *Store) ListByOrg(ctx context.Context, org grn.GRN) ([]registration.Bot, error) {
-	rows, err := s.q.ListRegisteredBotsOfOrg(ctx, org.String())
+	rows, err := s.q.ListRegisteredBotsOfOrg(ctx, db.ListRegisteredBotsOfOrgParams{OrgGrn: org.String(), Max: registration.MaxListed})
 	if err != nil {
 		return nil, pgxerr.Classify(err, "list registered bots", nil, nil)
 	}
@@ -113,8 +127,16 @@ func (s *Store) Get(ctx context.Context, g grn.GRN) (*registration.Bot, error) {
 
 func (s *Store) Send(ctx context.Context, botGRN, person grn.GRN, body string) (registration.Mail, error) {
 	r, err := s.q.SendRegisteredBotMail(ctx, db.SendRegisteredBotMailParams{
-		BotGrn: botGRN.String(), PersonGrn: person.String(), Body: body,
+		BotGrn: botGRN.String(), PersonGrn: person.String(), Body: body, MaxWaiting: registration.MaxWaiting,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		// The insert selects from the bot, so no row is either no bot
+		// or a full mailbox; the bot is read to tell them apart.
+		if _, err := s.q.GetRegisteredBot(ctx, botGRN.String()); err != nil {
+			return registration.Mail{}, pgxerr.Classify(err, "get registered bot", registration.ErrBotNotFound, nil)
+		}
+		return registration.Mail{}, registration.ErrMailboxFull
+	}
 	if err != nil {
 		return registration.Mail{}, pgxerr.Classify(err, "send mail", registration.ErrBotNotFound, nil)
 	}
@@ -149,13 +171,15 @@ func (s *Store) Reply(ctx context.Context, owner grn.GRN, desktop, id, body stri
 		ID: id, OwnerGrn: owner.String(), Desktop: desktop, Body: body,
 	})
 	if err != nil {
-		return registration.Mail{}, notFound(err, "reply to mail")
+		return registration.Mail{}, pgxerr.Classify(notFoundOnly(err), "reply to mail", registration.ErrMailNotFound, registration.ErrAnswered)
 	}
 	return mail(r.ID, r.BotGrn, r.PersonGrn, r.Direction, r.Body, r.InReplyTo, r.CreatedAt)
 }
 
-func (s *Store) Replies(ctx context.Context, person grn.GRN, max int) ([]registration.Mail, error) {
-	rows, err := s.q.ListRegisteredBotReplies(ctx, db.ListRegisteredBotRepliesParams{PersonGrn: person.String(), Max: int32(max)})
+func (s *Store) Replies(ctx context.Context, person grn.GRN, before time.Time, max int) ([]registration.Mail, error) {
+	rows, err := s.q.ListRegisteredBotReplies(ctx, db.ListRegisteredBotRepliesParams{
+		PersonGrn: person.String(), Before: pgtype.Timestamptz{Time: before, Valid: true}, Max: int32(max),
+	})
 	if err != nil {
 		return nil, pgxerr.Classify(err, "list replies", nil, nil)
 	}
@@ -169,6 +193,10 @@ func (s *Store) Replies(ctx context.Context, person grn.GRN, max int) ([]registr
 	}
 	return out, nil
 }
+
+// notFoundOnly leaves err for pgxerr.Classify, which reads a missing row as
+// the not found it is given.
+func notFoundOnly(err error) error { return err }
 
 // notFound answers mail the owner's desktop does not hold as missing,
 // so a desktop learns nothing about mail of another's.

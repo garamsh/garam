@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countOtherDesktops = `-- name: CountOtherDesktops :one
+SELECT count(DISTINCT desktop)::int FROM registered_bots
+WHERE org_grn = $1 AND owner_grn = $2 AND desktop <> $3
+`
+
+type CountOtherDesktopsParams struct {
+	OrgGrn   string
+	OwnerGrn string
+	Desktop  string
+}
+
+func (q *Queries) CountOtherDesktops(ctx context.Context, arg CountOtherDesktopsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countOtherDesktops, arg.OrgGrn, arg.OwnerGrn, arg.Desktop)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteRegisteredBotsExcept = `-- name: DeleteRegisteredBotsExcept :exec
 DELETE FROM registered_bots
 WHERE org_grn = $1 AND owner_grn = $2 AND desktop = $3
@@ -70,16 +88,31 @@ func (q *Queries) GetRegisteredBot(ctx context.Context, grn string) (GetRegister
 	return i, err
 }
 
+const holdMembership = `-- name: HoldMembership :exec
+SELECT 1 FROM org_members WHERE org_grn = $1 AND user_grn = $2 FOR UPDATE
+`
+
+type HoldMembershipParams struct {
+	OrgGrn  string
+	UserGrn string
+}
+
+func (q *Queries) HoldMembership(ctx context.Context, arg HoldMembershipParams) error {
+	_, err := q.db.Exec(ctx, holdMembership, arg.OrgGrn, arg.UserGrn)
+	return err
+}
+
 const listRegisteredBotReplies = `-- name: ListRegisteredBotReplies :many
 SELECT id, bot_grn, person_grn, direction, body, in_reply_to, created_at
 FROM registered_bot_mail
-WHERE person_grn = $1 AND direction = 'out'
+WHERE person_grn = $1 AND direction = 'out' AND created_at < $2
 ORDER BY created_at DESC, id
-LIMIT $2
+LIMIT $3
 `
 
 type ListRegisteredBotRepliesParams struct {
 	PersonGrn string
+	Before    pgtype.Timestamptz
 	Max       int32
 }
 
@@ -94,7 +127,7 @@ type ListRegisteredBotRepliesRow struct {
 }
 
 func (q *Queries) ListRegisteredBotReplies(ctx context.Context, arg ListRegisteredBotRepliesParams) ([]ListRegisteredBotRepliesRow, error) {
-	rows, err := q.db.Query(ctx, listRegisteredBotReplies, arg.PersonGrn, arg.Max)
+	rows, err := q.db.Query(ctx, listRegisteredBotReplies, arg.PersonGrn, arg.Before, arg.Max)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +216,13 @@ SELECT b.grn, b.org_grn, b.owner_grn, u.nickname AS owner_name, b.desktop, b.loc
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.org_grn = $1
 ORDER BY b.registered_at, b.grn
+LIMIT $2
 `
+
+type ListRegisteredBotsOfOrgParams struct {
+	OrgGrn string
+	Max    int32
+}
 
 type ListRegisteredBotsOfOrgRow struct {
 	Grn          string
@@ -197,8 +236,8 @@ type ListRegisteredBotsOfOrgRow struct {
 	RegisteredAt pgtype.Timestamptz
 }
 
-func (q *Queries) ListRegisteredBotsOfOrg(ctx context.Context, orgGrn string) ([]ListRegisteredBotsOfOrgRow, error) {
-	rows, err := q.db.Query(ctx, listRegisteredBotsOfOrg, orgGrn)
+func (q *Queries) ListRegisteredBotsOfOrg(ctx context.Context, arg ListRegisteredBotsOfOrgParams) ([]ListRegisteredBotsOfOrgRow, error) {
+	rows, err := q.db.Query(ctx, listRegisteredBotsOfOrg, arg.OrgGrn, arg.Max)
 	if err != nil {
 		return nil, err
 	}
@@ -230,6 +269,7 @@ func (q *Queries) ListRegisteredBotsOfOrg(ctx context.Context, orgGrn string) ([
 const listWaitingMailOfDesktop = `-- name: ListWaitingMailOfDesktop :many
 SELECT m.id, m.bot_grn, m.person_grn, m.direction, m.body, m.in_reply_to, m.created_at
 FROM registered_bot_mail m JOIN registered_bots b ON b.grn = m.bot_grn
+JOIN org_members s ON s.org_grn = b.org_grn AND s.user_grn = m.person_grn
 WHERE b.owner_grn = $1 AND b.desktop = $2
   AND m.direction = 'in' AND m.taken_at IS NULL
 ORDER BY m.created_at, m.id
@@ -284,6 +324,7 @@ const replyRegisteredBotMail = `-- name: ReplyRegisteredBotMail :one
 INSERT INTO registered_bot_mail (bot_grn, person_grn, direction, body, in_reply_to)
 SELECT m.bot_grn, m.person_grn, 'out', $1, m.id
 FROM registered_bot_mail m JOIN registered_bots b ON b.grn = m.bot_grn
+JOIN org_members s ON s.org_grn = b.org_grn AND s.user_grn = m.person_grn
 WHERE m.id = $2 AND m.direction = 'in'
   AND b.owner_grn = $3 AND b.desktop = $4
 RETURNING id, bot_grn, person_grn, direction, body, in_reply_to, created_at
@@ -328,14 +369,19 @@ func (q *Queries) ReplyRegisteredBotMail(ctx context.Context, arg ReplyRegistere
 
 const sendRegisteredBotMail = `-- name: SendRegisteredBotMail :one
 INSERT INTO registered_bot_mail (bot_grn, person_grn, direction, body)
-VALUES ($1, $2, 'in', $3)
+SELECT b.grn, $1::text, 'in', $2::text
+FROM registered_bots b
+WHERE b.grn = $3
+  AND (SELECT count(*) FROM registered_bot_mail w
+       WHERE w.bot_grn = b.grn AND w.direction = 'in' AND w.taken_at IS NULL) < $4::bigint
 RETURNING id, bot_grn, person_grn, direction, body, in_reply_to, created_at
 `
 
 type SendRegisteredBotMailParams struct {
-	BotGrn    string
-	PersonGrn string
-	Body      string
+	PersonGrn  string
+	Body       string
+	BotGrn     string
+	MaxWaiting int64
 }
 
 type SendRegisteredBotMailRow struct {
@@ -349,7 +395,12 @@ type SendRegisteredBotMailRow struct {
 }
 
 func (q *Queries) SendRegisteredBotMail(ctx context.Context, arg SendRegisteredBotMailParams) (SendRegisteredBotMailRow, error) {
-	row := q.db.QueryRow(ctx, sendRegisteredBotMail, arg.BotGrn, arg.PersonGrn, arg.Body)
+	row := q.db.QueryRow(ctx, sendRegisteredBotMail,
+		arg.PersonGrn,
+		arg.Body,
+		arg.BotGrn,
+		arg.MaxWaiting,
+	)
 	var i SendRegisteredBotMailRow
 	err := row.Scan(
 		&i.ID,

@@ -1467,7 +1467,7 @@ export interface paths {
         };
         /**
          * List the replies registered bots sent the signed-in person.
-         * @description Newest first, at most 100.
+         * @description Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
          */
         get: operations["listMyBotReplies"];
         put?: never;
@@ -1487,7 +1487,7 @@ export interface paths {
         };
         /**
          * List the personal bots registered with an organization, each with its owner. Requires the `member` role.
-         * @description Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+         * @description Every registered personal bot of the organization with the person whose bot it is (ADR-0249), the oldest 1000. Authorized as `iam:bot.read` on the organization.
          */
         get: operations["listRegisteredBots"];
         put?: never;
@@ -6459,7 +6459,10 @@ export interface operations {
     };
     listMyBotReplies: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only replies stored before this time. */
+                before?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

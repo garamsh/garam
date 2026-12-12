@@ -60,7 +60,14 @@ open pull requests.
    reads it with `listMyBotReplies`. The agent queue is not used: no
    agent process claims this mail, so the fence and the per-claim
    signature have no one to bind, and the owner's session is the
-   credential.
+   credential. Sending asks `iam:bot.read`, the action a member holds to
+   see the organization's bots, so a role that may read may also write
+   to a registered bot's inbox: this is chosen over a new action while
+   mail is the only thing an organization can do to such a bot, and a
+   dedicated action, such as `iam:bot.mail`, is what an organization
+   that needs to withhold it would ask for. The owner's session is the
+   whole credential: a stolen session reads and answers the owner's
+   inbox, as it does everything else the owner's account holds.
 5. **What a desktop sees is its owner's.** Listing, taking and replying
    are scoped to the signed-in person and the desktop identifier the
    request names, so mail of another person's or another desktop's is
@@ -69,6 +76,16 @@ open pull requests.
    `listRegisteredBots` answers each bot with its owner's GRN and
    name. Showing them, and the roles, groups and lead role a registered
    bot is given, are #2769's.
+
+7. **What one member can store is bounded.** A member registers bots
+   from at most ten desktops in one organization, fifty bots each; an
+   organization's listing answers its oldest thousand; a bot holds at
+   most a thousand mail it has not taken and refuses more with 429
+   until its desktop takes some; one piece of mail is answered once;
+   replies are read a hundred at a time, older ones by asking again
+   with `before`. Mail from a sender who has left the organization is
+   not delivered and cannot be answered. A name, a body or an
+   identifier holding a NUL character is refused as invalid.
 
 ## Consequences
 

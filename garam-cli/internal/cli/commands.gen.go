@@ -704,10 +704,13 @@ var apiOperations = []apiOperation{
 		ID: "listMyBotReplies", Method: "GET", Path: "/me/bot-replies",
 		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
 		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only replies stored before this time."},
+		},
 		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		Rows:    "mail",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListMyBotRepliesRequest(server)
+			return sdk.NewListMyBotRepliesRequest(server, nil)
 		},
 	},
 	{

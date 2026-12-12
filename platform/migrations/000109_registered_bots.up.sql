@@ -40,3 +40,7 @@ CREATE INDEX registered_bot_mail_waiting_idx ON registered_bot_mail (bot_grn, cr
     WHERE direction = 'in' AND taken_at IS NULL;
 CREATE INDEX registered_bot_mail_person_idx ON registered_bot_mail (person_grn, created_at)
     WHERE direction = 'out';
+
+-- A piece of mail is answered once.
+CREATE UNIQUE INDEX registered_bot_mail_answer_idx ON registered_bot_mail (in_reply_to)
+    WHERE direction = 'out';

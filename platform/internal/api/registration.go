@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
 	apigen "github.com/garamsh/garam/platform/api"
@@ -220,13 +221,17 @@ func (s *Server) ReplyToDesktopMail(w http.ResponseWriter, r *http.Request, desk
 }
 
 // ListMyBotReplies answers the replies registered bots sent the person.
-func (s *Server) ListMyBotReplies(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListMyBotReplies(w http.ResponseWriter, r *http.Request, params apigen.ListMyBotRepliesParams) {
 	c, err := s.registrationCall(r, nil)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	mail, err := s.registrations.Replies(r.Context(), c.user.GRN, registration.MaxMail)
+	before := time.Now().UTC().Add(time.Minute)
+	if params.Before != nil {
+		before = *params.Before
+	}
+	mail, err := s.registrations.Replies(r.Context(), c.user.GRN, before, registration.MaxMail)
 	if err != nil {
 		writeError(w, err)
 		return

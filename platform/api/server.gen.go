@@ -3383,6 +3383,12 @@ type OauthCallbackParams struct {
 	State string `form:"state" json:"state"`
 }
 
+// ListMyBotRepliesParams defines parameters for ListMyBotReplies.
+type ListMyBotRepliesParams struct {
+	// Before Only replies stored before this time.
+	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // ListOrgsParams defines parameters for ListOrgs.
 type ListOrgsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
@@ -3773,7 +3779,7 @@ type ServerInterface interface {
 	UpdateMe(w http.ResponseWriter, r *http.Request)
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	// (GET /me/bot-replies)
-	ListMyBotReplies(w http.ResponseWriter, r *http.Request)
+	ListMyBotReplies(w http.ResponseWriter, r *http.Request, params ListMyBotRepliesParams)
 	// ListDesktopMail List the mail waiting for a desktop's registered bots.
 	// (GET /me/desktops/{desktop}/mail)
 	ListDesktopMail(w http.ResponseWriter, r *http.Request, desktop Desktop)
@@ -4501,8 +4507,27 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 // ListMyBotReplies operation middleware
 func (siw *ServerInterfaceWrapper) ListMyBotReplies(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyBotRepliesParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMyBotReplies(w, r)
+		siw.Handler.ListMyBotReplies(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

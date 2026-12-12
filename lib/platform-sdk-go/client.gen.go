@@ -3384,6 +3384,12 @@ type OauthCallbackParams struct {
 	State string `form:"state" json:"state"`
 }
 
+// ListMyBotRepliesParams defines parameters for ListMyBotReplies.
+type ListMyBotRepliesParams struct {
+	// Before Only replies stored before this time.
+	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // ListOrgsParams defines parameters for ListOrgs.
 type ListOrgsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
@@ -4034,10 +4040,10 @@ type ClientInterface interface {
 
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100.
+	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
 	//
 	// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
-	ListMyBotReplies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDesktopMail List the mail waiting for a desktop's registered bots.
 	//
@@ -5278,7 +5284,7 @@ type ClientInterface interface {
 
 	// ListRegisteredBots List the personal bots registered with an organization, each with its owner. Requires the `member` role.
 	//
-	// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+	// Every registered personal bot of the organization with the person whose bot it is (ADR-0249), the oldest 1000. Authorized as `iam:bot.read` on the organization.
 	//
 	// Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
 	ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5878,11 +5884,11 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100.
+// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
 //
 // Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
-func (c *Client) ListMyBotReplies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListMyBotRepliesRequest(c.Server)
+func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyBotRepliesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -8642,7 +8648,7 @@ func (c *Client) RemoveProjectMember(ctx context.Context, org Org, projectSlug P
 
 // ListRegisteredBots List the personal bots registered with an organization, each with its owner. Requires the `member` role.
 //
-// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+// Every registered personal bot of the organization with the person whose bot it is (ADR-0249), the oldest 1000. Authorized as `iam:bot.read` on the organization.
 //
 // Corresponds with GET /orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
 func (c *Client) ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9497,7 +9503,7 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 }
 
 // NewListMyBotRepliesRequest constructs an http.Request for the ListMyBotReplies method
-func NewListMyBotRepliesRequest(server string) (*http.Request, error) {
+func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -9513,6 +9519,33 @@ func NewListMyBotRepliesRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -15777,12 +15810,12 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100.
+	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
-	ListMyBotRepliesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error)
+	ListMyBotRepliesWithResponse(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error)
 
 	// ListDesktopMailWithResponse List the mail waiting for a desktop's registered bots.
 	//
@@ -17173,7 +17206,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListRegisteredBotsWithResponse List the personal bots registered with an organization, each with its owner. Requires the `member` role.
 	//
-	// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+	// Every registered personal bot of the organization with the person whose bot it is (ADR-0249), the oldest 1000. Authorized as `iam:bot.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -26977,13 +27010,13 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100.
+// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /me/bot-replies (the `ListMyBotReplies` operationId).
-func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error) {
-	rsp, err := c.ListMyBotReplies(ctx, reqEditors...)
+func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error) {
+	rsp, err := c.ListMyBotReplies(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -29285,7 +29318,7 @@ func (c *ClientWithResponses) RemoveProjectMemberWithResponse(ctx context.Contex
 
 // ListRegisteredBotsWithResponse List the personal bots registered with an organization, each with its owner. Requires the `member` role.
 //
-// Every registered personal bot of the organization with the person whose bot it is (ADR-0249). Authorized as `iam:bot.read` on the organization.
+// Every registered personal bot of the organization with the person whose bot it is (ADR-0249), the oldest 1000. Authorized as `iam:bot.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //

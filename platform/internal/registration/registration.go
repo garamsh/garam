@@ -32,12 +32,27 @@ const (
 	// MaxMail bounds one read of waiting mail, so a desktop that was
 	// away takes it in pages.
 	MaxMail = 100
+	// MaxDesktops is how many desktops one member registers bots from in
+	// one organization, MaxListed how many registered bots one listing
+	// of an organization answers, and MaxWaiting how much mail a bot
+	// holds before its desktop takes it.
+	MaxDesktops = 10
+	MaxListed   = 1000
+	MaxWaiting  = 1000
 )
 
 // Sentinel errors.
 var (
 	ErrBotNotFound  = errorx.New(errorx.KindNotFound, "registered bot not found")
 	ErrMailNotFound = errorx.New(errorx.KindNotFound, "mail not found")
+	// ErrTooManyDesktops refuses a member's eleventh desktop in one
+	// organization.
+	ErrTooManyDesktops = errorx.New(errorx.KindResourceExhausted, "a member registers bots from at most 10 desktops in one organization")
+	// ErrMailboxFull refuses mail to a bot whose desktop has not taken
+	// what it holds.
+	ErrMailboxFull = errorx.New(errorx.KindResourceExhausted, "the bot holds as much mail as it may before its desktop takes it")
+	// ErrAnswered refuses a second reply to one piece of mail.
+	ErrAnswered = errorx.New(errorx.KindAlreadyExists, "the mail is answered already")
 )
 
 // Kind is why a bot is among the organization's members.
@@ -102,23 +117,29 @@ type Mail struct {
 type Store interface {
 	// Replace makes entries the whole registration of the desktop's bots
 	// in org by owner: a bot already held keeps its GRN, one new is
-	// given one, and one not named is removed with its mail. It answers
-	// the bots as held after.
+	// given one, and one not named is removed with its mail. A member's
+	// eleventh desktop in an organization is ErrTooManyDesktops. It
+	// answers the bots as held after.
 	Replace(ctx context.Context, org, owner grn.GRN, desktop string, entries []Entry) ([]Bot, error)
 	// End removes every registration the desktop holds in org.
 	End(ctx context.Context, org, owner grn.GRN, desktop string) error
+	// ListByOrg answers at most MaxListed bots, oldest first.
 	ListByOrg(ctx context.Context, org grn.GRN) ([]Bot, error)
 	Get(ctx context.Context, bot grn.GRN) (*Bot, error)
-	// Send stores mail from person to bot.
+	// Send stores mail from person to bot, or refuses it with
+	// ErrMailboxFull.
 	Send(ctx context.Context, bot, person grn.GRN, body string) (Mail, error)
 	// Waiting answers the mail the desktop has not taken, oldest first.
 	Waiting(ctx context.Context, owner grn.GRN, desktop string, max int) ([]Mail, error)
 	// Take marks mail taken, once; taking it again changes nothing.
 	Take(ctx context.Context, owner grn.GRN, desktop, id string) error
-	// Reply stores the desktop's answer to mail it holds.
+	// Reply stores the desktop's answer to mail it holds, once: a second
+	// is ErrAnswered.
 	Reply(ctx context.Context, owner grn.GRN, desktop, id, body string) (Mail, error)
-	// Replies answers the replies sent to person, newest first.
-	Replies(ctx context.Context, person grn.GRN, max int) ([]Mail, error)
+	// Replies answers the replies sent to person that were stored before
+	// the time given, newest first, so a caller reaches older ones by
+	// asking again before the oldest it holds.
+	Replies(ctx context.Context, person grn.GRN, before time.Time, max int) ([]Mail, error)
 }
 
 // NewBotGRN is the GRN garam gives a bot it registers in org.
@@ -140,6 +161,8 @@ func ValidateEntries(entries []Entry) error {
 	representatives := 0
 	for _, e := range entries {
 		switch {
+		case strings.ContainsRune(e.LocalID+e.Name, 0):
+			return errorx.New(errorx.KindInvalidArgument, "a bot's id and name hold no NUL character")
 		case e.LocalID == "" || utf8.RuneCountInString(e.LocalID) > MaxIDLength:
 			return errorx.New(errorx.KindInvalidArgument, "a bot's id is 1 to 128 characters")
 		case strings.TrimSpace(e.Name) == "" || utf8.RuneCountInString(e.Name) > MaxName:
@@ -164,15 +187,15 @@ func ValidateEntries(entries []Entry) error {
 
 // ValidateBody refuses mail with no text or more than a message holds.
 func ValidateBody(body string) error {
-	if strings.TrimSpace(body) == "" || utf8.RuneCountInString(body) > MaxBody {
-		return errorx.New(errorx.KindInvalidArgument, "mail is 1 to 65536 characters")
+	if strings.TrimSpace(body) == "" || utf8.RuneCountInString(body) > MaxBody || strings.ContainsRune(body, 0) {
+		return errorx.New(errorx.KindInvalidArgument, "mail is 1 to 65536 characters and holds no NUL character")
 	}
 	return nil
 }
 
 // ValidateDesktop refuses a desktop identifier that is empty or long.
 func ValidateDesktop(desktop string) error {
-	if desktop == "" || utf8.RuneCountInString(desktop) > MaxIDLength {
+	if desktop == "" || utf8.RuneCountInString(desktop) > MaxIDLength || strings.ContainsRune(desktop, 0) {
 		return errorx.New(errorx.KindInvalidArgument, "a desktop's id is 1 to 128 characters")
 	}
 	return nil

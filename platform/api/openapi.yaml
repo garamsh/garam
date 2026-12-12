@@ -3085,7 +3085,18 @@ paths:
       operationId: listMyBotReplies
       tags: [registration]
       summary: List the replies registered bots sent the signed-in person.
-      description: Newest first, at most 100.
+      description: >-
+        Newest first, at most 100. A caller reaches older replies by
+        asking again with `before` set to the oldest `createdAt` it
+        holds.
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: Only replies stored before this time.
+          schema:
+            type: string
+            format: date-time
       responses:
         '200':
           description: The replies.
@@ -3104,8 +3115,8 @@ paths:
       summary: List the personal bots registered with an organization, each with its owner. Requires the `member` role.
       description: >-
         Every registered personal bot of the organization with the
-        person whose bot it is (ADR-0249). Authorized as `iam:bot.read`
-        on the organization.
+        person whose bot it is (ADR-0249), the oldest 1000. Authorized
+        as `iam:bot.read` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
       responses:

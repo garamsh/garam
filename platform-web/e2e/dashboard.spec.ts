@@ -75,11 +75,9 @@ test.describe("signed in", () => {
     await page.getByRole("link", { name: /back to the menu/ }).click();
     await menu.getByRole("link", { name: "People", exact: true }).click();
     await expect(page).toHaveURL(`/console/orgs/${signedIn.orgSlug}/people`);
-    // Substring on purpose: a row's accessible name is all of its
-    // cells, and the assertion asks which role one of them shows.
     await expect(
-      page.getByRole("row", { name: signedIn.userSlug }),
-    ).toContainText("Owner");
+      page.getByRole("link", { name: signedIn.nickname, exact: true }),
+    ).toBeVisible();
 
     await expect(
       page.getByRole("link", { name: /back to the menu/ }),

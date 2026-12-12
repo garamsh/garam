@@ -2203,3 +2203,8 @@ ADRs:
   document a bot handles in `bot_material`, so the mixed-organization
   notice counts them beside delivered orders; amends 0253; accepted
   (#2786)
+- [0263](./adr/0263-admin-holds-an-overview-members-bots-and-requests-and-people-is-a-directory-of-the-organizations-people-and-bots.md)
+  — Admin lists Overview, Members, Bots and Requests, each a section of
+  its own, and People is a directory of the organization's people and
+  bots; Overview shows only what the API answers; amends 0260; accepted
+  (#2809)

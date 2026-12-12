@@ -33,7 +33,7 @@ test.describe("accessibility", () => {
   });
 
   test("Members passes axe", async ({ page, signedIn }) => {
-    await page.goto(`/console/orgs/${signedIn.orgSlug}/people`);
+    await page.goto(`/console/orgs/${signedIn.orgSlug}/members`);
     await expect(
       // Presence: the heading carries the list's count after the title.
       page.getByRole("heading", { level: 1, name: /^Members/ }),

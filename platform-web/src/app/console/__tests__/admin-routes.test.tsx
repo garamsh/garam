@@ -2,6 +2,10 @@ import { screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import MembersPage from "@/app/console/orgs/[org]/members/page";
+import OverviewPage from "@/app/console/orgs/[org]/overview/page";
+import RegisteredBotsPage from "@/app/console/orgs/[org]/registered-bots/page";
+import RequestsPage from "@/app/console/orgs/[org]/requests/page";
 import AppsPage from "@/app/console/orgs/[org]/apps/page";
 import AuditPage from "@/app/console/orgs/[org]/audit/page";
 import ConsentsPage from "@/app/console/orgs/[org]/consents/page";
@@ -43,6 +47,8 @@ function asMember() {
 }
 
 const ROUTES = [
+  ["overview", () => OverviewPage(params), "this organization's overview"],
+  ["members", () => MembersPage(withSearch), "this organization's members"],
   ["teams", () => TeamsPage(params), "this organization's groups"],
   ["projects", () => ProjectsPage(params), "this organization's projects"],
   ["places", () => PlacesPage(withSearch), "this organization's clusters"],
@@ -92,12 +98,40 @@ describe("the routes Admin holds, opened by a member", () => {
     ).toBeNull();
   });
 
+  it.each([
+    [
+      "registered-bots",
+      () => RegisteredBotsPage(params),
+      /cannot read this organization.s registered bots/i,
+    ],
+    [
+      "requests",
+      () => RequestsPage(params),
+      /cannot read the bots this organization asked/i,
+    ],
+  ] as const)(
+    "refuses /%s on the server and says so instead of listing",
+    async (_segment, page, said) => {
+      asMember();
+
+      await renderServerComponent(page());
+
+      expect(screen.getByText(said)).toBeInTheDocument();
+      expect(screen.queryByRole("table")).toBeNull();
+    },
+  );
+
   it("covers every section Admin lists", () => {
     const admin = SHELL_MENU.find((entry) => entry.id === "admin");
     const listed = flatItems(admin?.items ?? []).map((item) => item.segment);
 
     expect([...listed].sort()).toEqual(
-      [...ROUTES.map(([segment]) => segment), "settings"].sort(),
+      [
+        ...ROUTES.map(([segment]) => segment),
+        "registered-bots",
+        "requests",
+        "settings",
+      ].sort(),
     );
   });
 });

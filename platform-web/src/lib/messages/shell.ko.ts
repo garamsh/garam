@@ -19,7 +19,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.menu.bots": "봇",
   "shell.menu.people": "사람",
   "shell.menu.admin": "관리",
+  "shell.admin.overview": "개요",
   "shell.admin.members": "구성원",
+  "shell.admin.bots": "봇",
+  "shell.admin.requests": "요청",
   "shell.admin.groups": "그룹",
   "shell.admin.projects": "프로젝트",
   "shell.admin.permissions": "권한",
@@ -29,6 +32,5 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.admin.audit": "접근 기록",
   "shell.admin.settings": "설정",
   "shell.bots.bots": "봇",
-  "shell.bots.registered": "등록된 봇",
   "shell.bots.new": "새 봇",
 };

@@ -162,6 +162,10 @@ func (s *service) recordLocked(name, id string) (*bot.MessageRecords, bot.Messag
 // message is a record as the API answers it, its outcome in ACT-4's words.
 func message(r bot.MessageRecord) v1alpha1.Message {
 	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt}
+	if r.StartedAt != nil {
+		started := r.StartedAt.Truncate(time.Second)
+		m.StartedAt = &started
+	}
 	if r.Outcome == "" {
 		return m
 	}
@@ -244,4 +248,20 @@ func (s *service) sweepMessagesLocked() error {
 		}
 	}
 	return nil
+}
+
+// messageStartedLocked keeps that the task of the message messageID began now, which the message's
+// reader sees as its start (MSG-11). A task of no message, or of one the daemon does not hold, keeps
+// nothing. s.mu is held.
+func (s *service) messageStartedLocked(name, messageID string) {
+	if !bot.ValidTaskID(messageID) {
+		return
+	}
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return
+	}
+	if err := records.Start(messageID, s.clock().UTC()); err != nil {
+		s.log.Error("the start of a message is not kept", "bot", name, "message", messageID, "error", err)
+	}
 }

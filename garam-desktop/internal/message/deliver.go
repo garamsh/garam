@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
@@ -65,11 +64,8 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		switch {
 		// A given identifier is one an earlier run gave and did not
 		// record.
-		case err == nil:
-			return nil, s.repository.Given(ctx, id, s.now().UTC())
-		// Its start was earlier than this run knows, so none is kept.
-		case errors.Is(err, ErrGiven):
-			return nil, s.repository.Given(ctx, id, time.Time{})
+		case err == nil, errors.Is(err, ErrGiven):
+			return nil, s.repository.Given(ctx, id)
 		case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
 			return nil, s.fail(ctx, id, err)
 		}
@@ -79,8 +75,16 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if errors.Is(err, ErrGone) {
 		return nil, s.fail(ctx, id, err)
 	}
-	if err != nil || !result.Ended {
+	if err != nil {
 		return nil, err
+	}
+	if !result.Started.IsZero() {
+		if err := s.repository.Started(ctx, id, result.Started); err != nil {
+			return nil, err
+		}
+	}
+	if !result.Ended {
+		return nil, nil
 	}
 	state := TaskDone
 	if result.Failed {

@@ -49,8 +49,8 @@ const eventsQuery = "SELECT kind, id, sender, task, tool, body, at FROM (" +
 	"u.used_at AS at, u.seq AS seq FROM tool_uses u JOIN messages m ON m.id = u.task " +
 	"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) AND m.thread = ?3 " +
 	"UNION ALL " +
-	"SELECT 'workerStart', t.message, t.bot, t.message, '', '', t.given_at, 0 FROM tasks t JOIN messages m ON m.id = t.message " +
-	"WHERE t.given_at IS NOT NULL AND ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) AND m.thread = ?3 " +
+	"SELECT 'workerStart', t.message, t.bot, t.message, '', '', t.started_at, 0 FROM tasks t JOIN messages m ON m.id = t.message " +
+	"WHERE t.started_at IS NOT NULL AND ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) AND m.thread = ?3 " +
 	"UNION ALL " +
 	"SELECT 'answer', x.id, x.sender, m.id, '', x.body, x.sent_at, x.seq FROM messages x " +
 	"JOIN messages m ON m.id = x.chain " +

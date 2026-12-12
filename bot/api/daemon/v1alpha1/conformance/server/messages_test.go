@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -184,6 +185,39 @@ func sinceFiles(test func(t *testing.T)) func(*testing.T) {
 		}
 		test(t)
 	}
+}
+
+// sinceStart skips a test of a message's start, release 0.13.0's, against a daemon that serves an
+// earlier one.
+func sinceStart(test func(t *testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 13) {
+				t.Skipf("the daemon serves %s %s, before 0.13.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+func messagesAnswerStart(t *testing.T) {
+	bot, id := unique("start"), unique("task")
+	putBot(t, bot, "")
+	require.Equal(t, http.StatusCreated, give(t, bot, id, "hello").status)
+	assert.Nil(t, messageOf(t, bot, id).StartedAt, "a message whose task has not begun has no start (MSG-11)")
+
+	run(t, "task", "start", bot, "Works", "--message", id)
+	began := messageOf(t, bot, id).StartedAt
+	require.NotNil(t, began, "the message answers when its task began (MSG-11)")
+	assert.WithinDuration(t, time.Now(), *began, time.Minute)
+
+	run(t, "task", "start", bot, "Works again", "--message", id)
+	assert.Equal(t, began, messageOf(t, bot, id).StartedAt, "a task that begins again keeps the first start (MSG-11)")
+
+	run(t, "message", bot, id, v1alpha1.OutcomeDone, "hi")
+	assert.Equal(t, began, messageOf(t, bot, id).StartedAt, "a done message keeps its start (MSG-11)")
 }
 
 // fileMarker is the content the files case gives, which no answer may hold.

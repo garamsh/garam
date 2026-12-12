@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -110,7 +111,13 @@ func listen(t *testing.T) (*reference.Server, string) {
 	socket := filepath.Join(dir, "api.sock")
 	listener, err := v1alpha1.Listen(socket, -1)
 	require.NoError(t, err)
-	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}})
+	// Each reading of the clock is a second later than the last and later than the hub's own, so that what
+	// the daemon reports orders after what the hub kept before it.
+	var ticks atomic.Int64
+	base := time.Now()
+	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Now: func() time.Time {
+		return base.Add(time.Duration(ticks.Add(1)) * time.Second)
+	}})
 	server := &http.Server{Handler: api.Handler(), ConnContext: v1alpha1.ConnContext}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })

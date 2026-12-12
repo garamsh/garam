@@ -32,6 +32,10 @@ func (s *Server) StartMessageTask(name, summary, message string) error {
 	activity := s.activityLocked(name)
 	activity.Current = &v1alpha1.CurrentTask{Summary: summary, StartedAt: s.now()}
 	s.tools.messages[name] = message
+	if m := s.messages[name][message]; m != nil && m.StartedAt == nil {
+		started := activity.Current.StartedAt.UTC().Truncate(time.Second)
+		m.StartedAt = &started
+	}
 	s.activity[name] = &activity
 	s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 	return nil

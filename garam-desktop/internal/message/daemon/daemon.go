@@ -77,11 +77,15 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 	}
 	// Both are open strings, so what is not known is neither ended nor
 	// done.
-	return message.Result{
+	result := message.Result{
 		Ended:  m.State == v1alpha1.MessageDone,
 		Failed: m.Outcome != v1alpha1.OutcomeDone,
 		Text:   m.Result,
-	}, nil
+	}
+	if m.StartedAt != nil {
+		result.Started = m.StartedAt.UTC()
+	}
+	return result, nil
 }
 
 // Take implements message.Bots.

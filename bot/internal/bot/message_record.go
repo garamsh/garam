@@ -24,8 +24,11 @@ type MessageRecord struct {
 	Outcome agent.Outcome `json:"outcome,omitempty"`
 	Result  string        `json:"result,omitempty"`
 	GivenAt time.Time     `json:"givenAt"`
-	DoneAt  *time.Time    `json:"doneAt,omitempty"`
-	Taken   bool          `json:"taken,omitempty"`
+	// StartedAt is when the host first began the message's task, and nil until it does. A task that runs
+	// again on another engine account keeps its first start (MSG-11).
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+	DoneAt    *time.Time `json:"doneAt,omitempty"`
+	Taken     bool       `json:"taken,omitempty"`
 
 	// Retry, Said and Tried are the host's and the daemon's exchange over a task that failed where it may
 	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
@@ -112,6 +115,23 @@ func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string,
 	record.Retry, record.Said = "", ""
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the result of the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// Start records that the task of id began at startedAt. An id with no record, a message no daemon gave,
+// is left without one, and a record that holds a start already, or is done, is left as it is.
+func (r *MessageRecords) Start(id string, startedAt time.Time) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || record.StartedAt != nil || record.Outcome != "" {
+		return err
+	}
+	record.StartedAt = &startedAt
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("keep the start of the message %s: %w", id, err)
 	}
 	return nil
 }

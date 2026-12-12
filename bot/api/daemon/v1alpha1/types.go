@@ -288,15 +288,18 @@ type MessageFile struct {
 	Data []byte `json:"data"`
 }
 
-// Message is one message of a Bot (MSG-3). Outcome, Result and DoneAt are of a done message alone.
+// Message is one message of a Bot (MSG-3). Outcome, Result and DoneAt are of a done message alone, and
+// StartedAt of a message whose task began.
 type Message struct {
 	ID    string `json:"id"`
 	State string `json:"state"`
 	// Outcome is one of ACT-4's.
-	Outcome string     `json:"outcome,omitempty"`
-	Result  string     `json:"result,omitempty"`
-	GivenAt time.Time  `json:"givenAt"`
-	DoneAt  *time.Time `json:"doneAt,omitempty"`
+	Outcome string    `json:"outcome,omitempty"`
+	Result  string    `json:"result,omitempty"`
+	GivenAt time.Time `json:"givenAt"`
+	// StartedAt is when the Bot's host first began the message's task (MSG-11). Since 0.13.0.
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+	DoneAt    *time.Time `json:"doneAt,omitempty"`
 }
 
 // Tool is one MCP tool a Bot's garam-mode entry offers (TOOLS-1).

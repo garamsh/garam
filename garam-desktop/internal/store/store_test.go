@@ -379,7 +379,7 @@ func TestOpen_KeepsATaskGivenBeforeItsStartWasKeptWithNoStart(t *testing.T) {
 	require.NoError(t, err)
 	files, err := filepath.Glob("migrations/*.sql")
 	require.NoError(t, err)
-	before := slices.Index(files, filepath.Join("migrations", "0029_task_given_at.sql"))
+	before := slices.Index(files, filepath.Join("migrations", "0031_task_started_at.sql"))
 	require.Positive(t, before)
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)
@@ -403,8 +403,8 @@ func TestOpen_KeepsATaskGivenBeforeItsStartWasKeptWithNoStart(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	var state string
-	var givenAt sql.NullInt64
-	require.NoError(t, db.QueryRow("SELECT state, given_at FROM tasks WHERE message = 'm1'").Scan(&state, &givenAt))
+	var startedAt sql.NullInt64
+	require.NoError(t, db.QueryRow("SELECT state, started_at FROM tasks WHERE message = 'm1'").Scan(&state, &startedAt))
 	assert.Equal(t, "given", state)
-	assert.False(t, givenAt.Valid, "a task given before the column has no start")
+	assert.False(t, startedAt.Valid, "a task given before the column has no start")
 }

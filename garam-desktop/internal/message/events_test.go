@@ -112,6 +112,10 @@ func TestEvents_ShowTheWorkerStartingTheTask(t *testing.T) {
 	assert.Empty(t, h.events(t, "mira", ""), "a task nobody has taken up has no start")
 
 	h.deliver(t)
+	assert.Empty(t, h.events(t, "mira", ""), "a task the daemon holds waiting has not started")
+
+	require.NoError(t, h.api.StartMessageTask("mira", "start", start.ID))
+	h.deliver(t)
 	got := h.events(t, "mira", "")
 
 	require.Len(t, got, 1)
@@ -119,20 +123,43 @@ func TestEvents_ShowTheWorkerStartingTheTask(t *testing.T) {
 	assert.Equal(t, "mira", got[0].Sender)
 	assert.Equal(t, start.ID, got[0].Task)
 	assert.False(t, got[0].At.IsZero())
+	h.deliver(t)
+	assert.Equal(t, got, h.events(t, "mira", ""), "a later read keeps the first start")
 	assert.Empty(t, h.events(t, "mira", "other"), "another thread has none of them")
 	assert.Empty(t, h.events(t, "noor", ""), "another bot's conversation has none of them")
 }
 
-func TestEvents_ShowNoStartForATaskTheDaemonAlreadyHeld(t *testing.T) {
+func TestEvents_ShowTheStartOfATaskTheDaemonAlreadyHeldWhenItBegins(t *testing.T) {
 	h := team(t)
 	h.lost = 1
-	_, err := h.ask(t, "mira", "start")
+	task, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
 
 	h.deliver(t)
 	h.deliver(t)
+	assert.Empty(t, h.events(t, "mira", ""), "a task held and not begun has no start")
 
-	assert.Empty(t, h.events(t, "mira", ""), "a start nobody saw is not given the time it was found")
+	require.NoError(t, h.api.StartMessageTask("mira", "start", task.ID))
+	h.deliver(t)
+
+	got := h.events(t, "mira", "")
+	require.Len(t, got, 1)
+	assert.Equal(t, task.ID, got[0].Task)
+}
+
+func TestEvents_ShowTheStartOfATaskThatBeganAndEndedBetweenTwoReads(t *testing.T) {
+	h := team(t)
+	task, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	h.deliver(t)
+	require.NoError(t, h.api.StartMessageTask("mira", "start", task.ID))
+	require.NoError(t, h.api.FinishMessage("mira", task.ID, v1alpha1.OutcomeDone, "done"))
+
+	h.deliver(t)
+
+	got := h.events(t, "mira", "")
+	require.Len(t, got, 1, "the start of a task already ended")
+	assert.Equal(t, message.EventWorkerStart, got[0].Kind)
 }
 
 func TestEvents_AnswerTheNewestWhenThereAreMoreThanTheCap(t *testing.T) {
@@ -149,6 +176,8 @@ func TestEvents_AnswerTheNewestWhenThereAreMoreThanTheCap(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, h.api.FinishMessage("mira", last.ID, v1alpha1.OutcomeDone, ""))
 		h.deliver(t)
+		h.deliver(t)
+		require.NoError(t, h.api.StartMessageTask("mira", "task", next.ID))
 		h.deliver(t)
 		last = next
 	}

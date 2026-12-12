@@ -45,7 +45,7 @@ func (s *server) Capabilities(ctx context.Context, _ *CapabilitiesRequest) (*Cap
 		return nil, toStatus(err)
 	}
 
-	return &CapabilitiesResponse{Snapshot: caps.Snapshot, Egress: caps.Egress, Stdin: caps.Stdin, Labels: caps.Labels, PublicNetwork: caps.PublicNetwork, HostTools: caps.HostTools, Sockets: caps.Sockets, BoundedRead: caps.BoundedRead}, nil
+	return &CapabilitiesResponse{Snapshot: caps.Snapshot, Egress: caps.Egress, Stdin: caps.Stdin, Labels: caps.Labels, PublicNetwork: caps.PublicNetwork, HostTools: caps.HostTools, Sockets: caps.Sockets, BoundedRead: caps.BoundedRead, GatewayHosts: caps.GatewayHosts}, nil
 }
 
 func (s *server) Create(ctx context.Context, r *CreateRequest) (*CreateResponse, error) {

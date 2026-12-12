@@ -98,6 +98,9 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if len(spec.Labels) > 0 && !p.caps.Labels {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: labels", v1alpha1.ErrUnsupported)
 	}
+	if len(spec.GatewayHosts) > 0 && !p.caps.GatewayHosts {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts", v1alpha1.ErrUnsupported)
+	}
 	if len(spec.SocketDirs) > 0 && !p.caps.Sockets {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directories", v1alpha1.ErrUnsupported)
 	}
@@ -416,6 +419,7 @@ func clone(spec v1alpha1.Spec) v1alpha1.Spec {
 	spec.Egress = slices.Clone(spec.Egress)
 	spec.Labels = maps.Clone(spec.Labels)
 	spec.SocketDirs = slices.Clone(spec.SocketDirs)
+	spec.GatewayHosts = slices.Clone(spec.GatewayHosts)
 
 	return spec
 }

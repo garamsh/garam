@@ -19,6 +19,9 @@ type AccessBot struct {
 	// no tool proxy for, and GaramTools names its garam-mode entries, which it serves at sockets.
 	ServerTools bool
 	GaramTools  []string
+	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
+	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
+	AuthKind string
 }
 
 func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, bool) {
@@ -50,7 +53,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	}
 	answer := AccessBot{
 		UID: uid, Harness: bot.Spec.Agent.Harness, Attachments: slices.Clone(bot.Spec.Workspaces),
-		Egress: len(bot.Spec.Permissions.Egress) > 0,
+		Egress: len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 	}
 	for _, t := range bot.Spec.Permissions.Tools {
 		if t.Server == "" {

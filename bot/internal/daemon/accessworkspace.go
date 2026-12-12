@@ -144,6 +144,9 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		}
 		spec.SocketDirs = []workspace.SocketDir{dir}
 	}
+	// A claude-code bot signs in to Claude Code inside its Machine, which reaches Anthropic through the
+	// provider's egress gateway with no secret of the daemon's bound to these hosts (bot ADR 0077).
+	spec.GatewayHosts = gatewayHostsOf(c.bot, caps)
 	if caps.Egress && c.bot.Egress {
 		// The Bot's declared hosts are resolved to the prefixes the place's rule allows and written
 		// as the workspace's egress (NET-1). A host that does not resolve waits: the daemon retries

@@ -37,7 +37,9 @@ type Spec struct {
 	FromSnapshot string            `protobuf:"bytes,6,opt,name=from_snapshot,json=fromSnapshot,proto3" json:"from_snapshot,omitempty"`
 	Labels       map[string]string `protobuf:"bytes,7,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Release 0.9.0: directories of the caller's host the workspace sees read-only (SOCK-1).
-	SocketDirs    []*SocketDir `protobuf:"bytes,8,rep,name=socket_dirs,json=socketDirs,proto3" json:"socket_dirs,omitempty"`
+	SocketDirs []*SocketDir `protobuf:"bytes,8,rep,name=socket_dirs,json=socketDirs,proto3" json:"socket_dirs,omitempty"`
+	// Release 0.11.0: host:port destinations the workspace's egress gateway forwards to (GATE-1).
+	GatewayHosts  []string `protobuf:"bytes,9,rep,name=gateway_hosts,json=gatewayHosts,proto3" json:"gateway_hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -124,6 +126,13 @@ func (x *Spec) GetLabels() map[string]string {
 func (x *Spec) GetSocketDirs() []*SocketDir {
 	if x != nil {
 		return x.SocketDirs
+	}
+	return nil
+}
+
+func (x *Spec) GetGatewayHosts() []string {
+	if x != nil {
+		return x.GatewayHosts
 	}
 	return nil
 }
@@ -689,7 +698,9 @@ type CapabilitiesResponse struct {
 	// Release 0.9.0: a spec's socket_dirs are served (SOCK-1).
 	Sockets bool `protobuf:"varint,7,opt,name=sockets,proto3" json:"sockets,omitempty"`
 	// Release 0.10.0: ReadFile with a limit serves READ-1.
-	BoundedRead   bool `protobuf:"varint,8,opt,name=bounded_read,json=boundedRead,proto3" json:"bounded_read,omitempty"`
+	BoundedRead bool `protobuf:"varint,8,opt,name=bounded_read,json=boundedRead,proto3" json:"bounded_read,omitempty"`
+	// Release 0.11.0: a spec's gateway_hosts are served (GATE-1).
+	GatewayHosts  bool `protobuf:"varint,9,opt,name=gateway_hosts,json=gatewayHosts,proto3" json:"gateway_hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -776,6 +787,13 @@ func (x *CapabilitiesResponse) GetSockets() bool {
 func (x *CapabilitiesResponse) GetBoundedRead() bool {
 	if x != nil {
 		return x.BoundedRead
+	}
+	return false
+}
+
+func (x *CapabilitiesResponse) GetGatewayHosts() bool {
+	if x != nil {
+		return x.GatewayHosts
 	}
 	return false
 }
@@ -2038,7 +2056,7 @@ var File_api_workspace_v1alpha1_workspacewire_provider_proto protoreflect.FileDe
 
 const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\n" +
-	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\"\x90\x04\n" +
+	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\"\xb5\x04\n" +
 	"\x04Spec\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12A\n" +
 	"\tresources\x18\x02 \x01(\v2#.garam.workspace.v1alpha1.ResourcesR\tresources\x129\n" +
@@ -2048,7 +2066,8 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\rfrom_snapshot\x18\x06 \x01(\tR\ffromSnapshot\x12B\n" +
 	"\x06labels\x18\a \x03(\v2*.garam.workspace.v1alpha1.Spec.LabelsEntryR\x06labels\x12D\n" +
 	"\vsocket_dirs\x18\b \x03(\v2#.garam.workspace.v1alpha1.SocketDirR\n" +
-	"socketDirs\x1a6\n" +
+	"socketDirs\x12#\n" +
+	"\rgateway_hosts\x18\t \x03(\tR\fgatewayHosts\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
@@ -2090,7 +2109,7 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fspec_release\x18\x02 \x01(\tR\vspecRelease\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\"\x15\n" +
-	"\x13CapabilitiesRequest\"\xfb\x01\n" +
+	"\x13CapabilitiesRequest\"\xa0\x02\n" +
 	"\x14CapabilitiesResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x12\x16\n" +
 	"\x06egress\x18\x02 \x01(\bR\x06egress\x12\x14\n" +
@@ -2100,7 +2119,8 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\n" +
 	"host_tools\x18\x06 \x01(\bR\thostTools\x12\x18\n" +
 	"\asockets\x18\a \x01(\bR\asockets\x12!\n" +
-	"\fbounded_read\x18\b \x01(\bR\vboundedRead\"W\n" +
+	"\fbounded_read\x18\b \x01(\bR\vboundedRead\x12#\n" +
+	"\rgateway_hosts\x18\t \x01(\bR\fgatewayHosts\"W\n" +
 	"\rCreateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1e.garam.workspace.v1alpha1.SpecR\x04spec\"m\n" +

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/netip"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -52,6 +53,7 @@ func specMessage(s v1alpha1.Spec) *Spec {
 		}
 		m.Egress = append(m.Egress, rule)
 	}
+	m.GatewayHosts = slices.Clone(s.GatewayHosts)
 	for _, d := range s.SocketDirs {
 		m.SocketDirs = append(m.SocketDirs, &SocketDir{Host: d.Host, Path: d.Path})
 	}
@@ -99,6 +101,7 @@ func specValue(m *Spec) (v1alpha1.Spec, error) {
 		}
 		s.Egress = append(s.Egress, rule)
 	}
+	s.GatewayHosts = slices.Clone(m.GetGatewayHosts())
 	for _, d := range m.GetSocketDirs() {
 		s.SocketDirs = append(s.SocketDirs, v1alpha1.SocketDir{Host: d.GetHost(), Path: d.GetPath()})
 	}

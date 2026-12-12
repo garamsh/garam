@@ -1,6 +1,7 @@
 package naruworkspace
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,4 +73,19 @@ func TestMachineSpec_MapsEveryField(t *testing.T) {
 	want := spec
 	want.Env = map[string]string{"A": v1alpha1.Redacted}
 	assert.True(t, v1alpha1.SameSpec(want, back), "a read maps back to the spec, its env redacted: %+v", back)
+}
+
+// TestMachineSpec_ACallerGatewayHostsReachTheMachineWithNoSecretBound holds GATE-1 at naru's Machine
+// spec: the destinations are written as the Machine's gateway hosts, a read maps them back, and the
+// provider binds no secret to any of them (bot ADR 0077).
+func TestMachineSpec_ACallerGatewayHostsReachTheMachineWithNoSecretBound(t *testing.T) {
+	hosts := []string{"api.anthropic.com:443", "claude.ai:443", "console.anthropic.com:443", "platform.claude.com:443"}
+	spec := v1alpha1.Spec{Image: "example.test/img@sha256:" + strings.Repeat("a", 64), Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, GatewayHosts: hosts}
+	m := machineSpec(spec, 1<<30)
+	assert.Equal(t, hosts, m.GatewayHosts)
+	assert.Empty(t, m.SecretBindings, "no secret is bound to a subscription host: the gateway tunnels it")
+	assert.Equal(t, hosts, workspaceSpec(m).GatewayHosts)
+
+	m = machineSpec(v1alpha1.Spec{Image: spec.Image, Resources: spec.Resources}, 1<<30)
+	assert.Empty(t, m.GatewayHosts, "control: a spec with none writes none")
 }

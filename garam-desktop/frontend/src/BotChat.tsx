@@ -3,6 +3,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { ArrowUpIcon } from "lucide-react";
 import {
   type Dispatch,
+  type Ref,
   type SetStateAction,
   useCallback,
   useEffect,
@@ -24,11 +25,14 @@ export function BotChat({
   bot,
   draft,
   setDraft,
+  boxRef,
 }: {
   core: HubCore;
   bot: string;
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
+  // The box to write in, so the screen can move focus to it.
+  boxRef?: Ref<HTMLTextAreaElement>;
 }) {
   const t = useT();
   const read = useCallback(() => core.conversation(bot), [core, bot]);
@@ -40,9 +44,6 @@ export function BotChat({
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [count]);
-  const waiting = entries?.some(
-    (entry) => entry.task === "pending" || entry.task === "given",
-  );
   const send = () => {
     if (sending || !draft.trim()) return;
     setSending(true);
@@ -78,11 +79,6 @@ export function BotChat({
             names={(id) => (id === bot ? bot : t("conversation.you"))}
           />
         )}
-        {waiting && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {t("botChat.waiting", { name: bot })}
-          </p>
-        )}
         <div ref={end} />
       </div>
       <div className="flex flex-col gap-2 px-6 pb-6">
@@ -99,6 +95,7 @@ export function BotChat({
           className="flex items-end gap-2 rounded-2xl border bg-card p-2.5"
         >
           <Textarea
+            ref={boxRef}
             aria-label={t("botChat.message", { name: bot })}
             placeholder={t("botChat.message", { name: bot })}
             value={draft}

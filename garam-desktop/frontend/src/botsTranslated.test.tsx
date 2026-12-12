@@ -3,7 +3,6 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { BotCluster } from "./BotCluster";
 import { BotConnectors } from "./BotConnectors";
-import { BotConversations } from "./BotConversations";
 import { BotInbox } from "./BotInbox";
 import { BotInstructions } from "./BotInstructions";
 import { BotLookSetting } from "./BotLookSetting";
@@ -150,23 +149,6 @@ test("a bot's look setting is in Korean", () => {
   fireEvent.click(screen.getByRole("button", { name: "모습 변경" }));
   expect(screen.getByRole("button", { name: "모습 저장" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "취소" })).toBeTruthy();
-});
-
-test("a bot's conversations with other bots are in Korean", async () => {
-  korean(
-    <BotConversations
-      core={{ conversations: async () => [] } as never}
-      bot={{ id: "b", name: "Ada" } as never}
-      bots={new Set(["b"])}
-      names={() => "Ada"}
-      back={vi.fn()}
-    />,
-  );
-
-  expect(screen.getByText("Ada와(과) 다른 봇의 대화")).toBeTruthy();
-  expect(
-    await screen.findByText("Ada은(는) 아직 다른 봇과 대화하지 않았습니다."),
-  ).toBeTruthy();
 });
 
 test("times are on 24 hours in Korean and in English", () => {

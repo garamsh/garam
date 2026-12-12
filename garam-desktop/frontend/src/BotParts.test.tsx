@@ -86,11 +86,10 @@ test("unfolds the steps of the task in hand, only those since it began", async (
   const task = await screen.findByRole("button", {
     name: /^Reviewing PR #412/,
   });
-  await waitFor(() => expect(task.textContent).toContain("2 steps"));
   expect(screen.queryByRole("list", { name: /steps/ })).toBeNull();
   fireEvent.click(task);
 
-  const steps = within(screen.getByRole("list", { name: /steps/ }))
+  const steps = within(await screen.findByRole("list", { name: "2 steps" }))
     .getAllByRole("listitem")
     .map((item) => item.textContent);
   expect(steps).toHaveLength(2);
@@ -125,7 +124,10 @@ test("lists what an automation does next, and quotes an item", async () => {
 test("says nothing is in progress and leaves Up next out", async () => {
   work({}, { ...bot, activity: { finished: [] } });
 
-  expect(await screen.findByText("Nothing right now")).toBeDefined();
+  expect(
+    await screen.findByRole("region", { name: "In progress" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Reviewing/ })).toBeNull();
   expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Done" })).toBeNull();
 });
@@ -206,7 +208,7 @@ test("lists the memory lines, or says there is none, or why it failed", async ()
 
   render(<BotMemory core={core(MemoryState.MemoryForbidden, [])} bot="ada" />);
   expect((await screen.findByRole("alert")).textContent).toContain(
-    "unreadable",
+    "You may not read this bot’s memory.",
   );
 });
 
@@ -224,4 +226,85 @@ test("deletes after asking, and says an old daemon cannot wait", async () => {
   remove.mockResolvedValueOnce(true);
   fireEvent.click(screen.getByRole("button", { name: "Delete ada" }));
   await waitFor(() => expect(close).toHaveBeenCalled());
+});
+
+test("lists the tasks that wait in the hub before the automations", async () => {
+  work({
+    waiting: async () => [{ id: "m1", body: "Check the build" }] as never,
+    automations: async () => [mail],
+  });
+
+  const next = await screen.findByRole("region", { name: "Up next" });
+  await waitFor(() =>
+    expect(
+      within(next)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toHaveLength(2),
+  );
+  const items = within(next).getAllByRole("listitem");
+  expect(items[0].textContent).toBe("Check the build");
+  expect(items[1].textContent).toContain("Summarise the mail");
+});
+
+test("words the day an automation fires as Today or Tomorrow", async () => {
+  const at = (days: number) => {
+    const day = new Date();
+    day.setDate(day.getDate() + days);
+    day.setHours(9, 0, 0, 0);
+    return day.toISOString();
+  };
+  work({
+    automations: async () => [
+      { ...mail, id: "t", text: "Soon", nextAt: at(0) },
+      { ...mail, id: "u", text: "Later", nextAt: at(1) },
+    ],
+  });
+
+  const next = await screen.findByRole("region", { name: "Up next" });
+  await waitFor(() =>
+    expect(within(next).getAllByRole("listitem")).toHaveLength(2),
+  );
+  const [soon, later] = within(next).getAllByRole("listitem");
+  expect(soon.textContent).toContain("Today");
+  expect(later.textContent).toContain("Tomorrow");
+});
+
+test("shows a registered bot's served messaging tools as steps", async () => {
+  work({
+    conversationEvents: async () =>
+      [event("1", "2026-12-05T14:03:00", { tool: "send_chat" })] as never,
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: /^Reviewing/ }));
+
+  expect(
+    (await screen.findByRole("list", { name: "1 steps" })).textContent,
+  ).toContain("send_chat");
+});
+
+test("forgets a memory line, and says why it could not", async () => {
+  const forgetMemory = vi.fn(async () => ({
+    state: MemoryState.MemoryChanged,
+  }));
+  const core = {
+    ...stubCore(),
+    memory: async () => ({
+      state: MemoryState.MemoryRead,
+      file: "MEMORY.md",
+      lines: [{ number: 3, text: "Likes tea" }],
+      files: [],
+    }),
+    forgetMemory,
+  } as never;
+  render(<BotMemory core={core} bot="ada" />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Forget: Likes tea" }),
+  );
+
+  expect(forgetMemory).toHaveBeenCalledWith("ada", "MEMORY.md", 3, "Likes tea");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "The line changed meanwhile",
+  );
 });

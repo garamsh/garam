@@ -105,7 +105,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.idle": "대기 중",
   "conversation.botSettings": "봇 설정",
   "conversation.more": "더 보기",
-  "conversation.withBots": "봇과 함께",
   "conversation.inbox": "받은 편지함",
   "conversation.you": "나",
   "conversation.mailSent": "메일을 보냈습니다",

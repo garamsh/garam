@@ -68,6 +68,8 @@ type Repository interface {
 	// Heads answers each bot's one task that has not ended: the given
 	// one, or else the oldest pending one.
 	Heads(ctx context.Context) ([]Task, error)
+	// Waiting answers the bot's tasks that wait in the hub, oldest first.
+	Waiting(ctx context.Context, bot string) ([]Task, error)
 	// Given records that the daemon holds the task id.
 	Given(ctx context.Context, id string) error
 	// Started keeps that the bot's worker began the task id at at, and

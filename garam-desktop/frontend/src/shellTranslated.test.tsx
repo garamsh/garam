@@ -212,7 +212,6 @@ test("the conversation's header and composer are in Korean", () => {
       setDraft={() => {}}
       settings={() => {}}
       mail={() => {}}
-      bots={() => {}}
     />,
   );
   screen.getByText("대기 중");

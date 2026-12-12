@@ -37,7 +37,6 @@ export function Conversation({
   engine,
   settings,
   mail,
-  bots,
 }: {
   core: HubCore;
   other: Participant;
@@ -55,8 +54,6 @@ export function Conversation({
   settings: () => void;
   // Opens the other's inbox.
   mail: () => void;
-  // Opens the other's chats with other bots.
-  bots: () => void;
 }) {
   // A bot's name where the hub has it, and its id where not.
   const t = useT();
@@ -153,9 +150,6 @@ export function Conversation({
             <EllipsisIcon aria-hidden className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={bots}>
-              {t("conversation.withBots")}
-            </DropdownMenuItem>
             <DropdownMenuItem onSelect={mail}>
               {t("conversation.inbox")}
             </DropdownMenuItem>

@@ -134,3 +134,11 @@ export function SendMessage(bot: string, body: string): $CancellablePromise<mess
 export function SendMessageWithFiles(bot: string, body: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
     return $Call.ByID(1494032470, bot, body, files);
 }
+
+/**
+ * Waiting answers the messages whose tasks wait in the hub for the bot,
+ * oldest first.
+ */
+export function Waiting(bot: string): $CancellablePromise<message$0.Entry[] | null> {
+    return $Call.ByID(4079324449, bot);
+}

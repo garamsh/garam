@@ -105,7 +105,6 @@ export const shellEn = {
   "conversation.idle": "Idle",
   "conversation.botSettings": "Bot settings",
   "conversation.more": "More",
-  "conversation.withBots": "With bots",
   "conversation.inbox": "Inbox",
   "conversation.you": "You",
   "conversation.mailSent": "Mail sent",

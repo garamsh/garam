@@ -187,3 +187,25 @@ func TestEvents_AnswerTheNewestWhenThereAreMoreThanTheCap(t *testing.T) {
 	assert.Equal(t, message.EventWorkerStart, got[len(got)-1].Kind)
 	assert.Equal(t, last.ID, got[len(got)-1].Task, "the newest start is kept")
 }
+
+func TestWaiting_ListsTheTasksThatWaitForTheBotOldestFirst(t *testing.T) {
+	h := team(t)
+	first, err := h.ask(t, "mira", "first")
+	require.NoError(t, err)
+	second, err := h.ask(t, "mira", "second")
+	require.NoError(t, err)
+	_, err = h.ask(t, "noor", "elsewhere")
+	require.NoError(t, err)
+
+	waiting, err := h.Waiting(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Len(t, waiting, 2)
+	assert.Equal(t, []string{first.ID, second.ID}, []string{waiting[0].ID, waiting[1].ID})
+
+	h.deliver(t)
+	waiting, err = h.Waiting(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Len(t, waiting, 1, "the one the bot took up no longer waits")
+	assert.Equal(t, second.ID, waiting[0].ID)
+	assert.Equal(t, message.TaskPending, waiting[0].Task)
+}

@@ -566,3 +566,24 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingToolsAlone(t *testing.T) {
 	assert.ElementsMatch(t, []string{bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail}, names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
 }
+
+// A registered bot's steps are what the Work tab of its screen shows:
+// the messaging tools it was served are traced, and a tool it is
+// refused is not, so the screen never lists a step the rule table
+// denied.
+func TestCall_ARestrictedBotsServedCallsAreTracedAndRefusedOnesAreNot(t *testing.T) {
+	recorded := &messages{}
+	limited := func(context.Context, string) (bool, error) { return true, nil }
+	s := bottool.NewService(recorded, participants{}, newDocuments(), newProducts(), &orders{}, owned(), nil, limited)
+	withTask := func(name string) bottool.Call {
+		c := call(name, `{}`)
+		c.Bot, c.Task = "mira", "task-1"
+		return c
+	}
+
+	assert.False(t, s.Call(t.Context(), withTask(bottool.ListInbox)).Failed)
+	assert.True(t, s.Call(t.Context(), withTask(bottool.ListDocuments)).Failed)
+	assert.True(t, s.Call(t.Context(), withTask(bottool.ListParticipants)).Failed)
+
+	assert.Equal(t, [][3]string{{"mira", "task-1", bottool.ListInbox}}, recorded.used)
+}

@@ -190,6 +190,13 @@ export const core = {
   deleteBot: async (name: string) => await PlaceService.DeleteAfterTask(name),
   // The memory index of the Bot: one line for each memory.
   memory: async (name: string) => await MemoryService.Memory(name),
+  // Drops one line of the memory, where it still holds what was read.
+  forgetMemory: async (
+    name: string,
+    file: string,
+    number: number,
+    was: string,
+  ) => await MemoryService.ForgetMemoryLine(name, file, number, was),
   // Whether a change of the Bot waits for its current task.
   changePending: async (name: string) => await PlaceService.ChangePending(name),
   // Drops the change that waits; the task goes on and the bot stays as

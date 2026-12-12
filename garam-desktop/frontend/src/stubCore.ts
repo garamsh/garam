@@ -65,6 +65,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
     lines: [],
     files: [],
   }),
+  forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
   openLink: () => {},
   ...over,
 });

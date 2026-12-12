@@ -1,4 +1,4 @@
--- A bot has one chat with the owner (ADR-0262). The messages a topic
+-- A bot has one chat with the owner (ADR-0265). The messages a topic
 -- thread kept are in that chat now, in the order they were sent; the
 -- threads and the column that placed a message in one are gone.
 DROP INDEX messages_in_a_thread;

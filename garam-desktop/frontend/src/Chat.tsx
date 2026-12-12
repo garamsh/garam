@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 
-import { BotConversations } from "./BotConversations";
 import { useFormat, useT } from "./i18n";
 import { BotInbox } from "./BotInbox";
 import { ChatList } from "./ChatList";
@@ -53,7 +52,6 @@ export function Chat({
   // conversation.
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [mailing, setMailing] = useState(false);
-  const [reading, setReading] = useState(false);
   // The opened last acted on, so a later read of the participants
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
@@ -135,7 +133,6 @@ export function Chat({
       (one) => one.kind === "bot" && one.id === opened.participant,
     );
     setMailing(false);
-    setReading(false);
     setOpen(other);
     setShown(other && opened);
     setMissing(other ? undefined : opened.participant);
@@ -165,18 +162,6 @@ export function Chat({
         />
       );
     }
-    if (open && reading) {
-      return (
-        <BotConversations
-          key={open.id}
-          core={core}
-          bot={open}
-          bots={new Set(bots?.map((one) => one.id))}
-          names={nameOf(all)}
-          back={() => setReading(false)}
-        />
-      );
-    }
     if (open) {
       return (
         <Conversation
@@ -192,7 +177,6 @@ export function Chat({
           engine={open.harness ? engines.get(open.harness) : undefined}
           settings={() => botSettings(open.id)}
           mail={() => setMailing(true)}
-          bots={() => setReading(true)}
         />
       );
     }
@@ -213,7 +197,6 @@ export function Chat({
         working={working}
         choose={(bot) => {
           setMailing(false);
-          setReading(false);
           choose(bot);
         }}
       />

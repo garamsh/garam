@@ -37,7 +37,12 @@ export function BotWork({
     [core, bot.name],
   );
   const readAutomations = useCallback(() => core.automations(), [core]);
+  const readWaiting = useCallback(
+    () => core.waiting(bot.name),
+    [core, bot.name],
+  );
   const { data: events, failure: eventsFailure } = usePolled(readEvents);
+  const { data: waiting, failure: waitingFailure } = usePolled(readWaiting);
   const { data: automations, failure: automationsFailure } =
     usePolled(readAutomations);
   const { current, finished } = bot.activity;
@@ -49,14 +54,31 @@ export function BotWork({
         current && Date.parse(event.at) >= Date.parse(current.startedAt),
     )
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const next = (automations ?? [])
-    .filter((one) => one.bot === bot.name && one.on && one.nextAt)
-    .sort((a, b) => Date.parse(a.nextAt ?? "") - Date.parse(b.nextAt ?? ""));
-  const failure = eventsFailure ?? automationsFailure;
-  const day = (at: string) =>
-    new Date(at).toDateString() === new Date().toDateString()
-      ? format.time(at, { hour: "2-digit", minute: "2-digit" })
-      : format.date(at, { month: "short", day: "numeric" });
+  // What comes next: the tasks that wait in the hub for the bot, then
+  // its automations by when they fire.
+  const next: { id: string; text: string; at?: string }[] = [
+    ...(waiting ?? []).map((entry) => ({ id: entry.id, text: entry.body })),
+    ...(automations ?? [])
+      .filter((one) => one.bot === bot.name && one.on && one.nextAt)
+      .sort((a, b) => Date.parse(a.nextAt ?? "") - Date.parse(b.nextAt ?? ""))
+      .map((one) => ({
+        id: one.id,
+        text: one.text,
+        at: one.nextAt ?? undefined,
+      })),
+  ];
+  const failure = eventsFailure ?? waitingFailure ?? automationsFailure;
+  const day = (at: string) => {
+    const when = new Date(at);
+    const days = Math.round(
+      (new Date(when).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) /
+        86_400_000,
+    );
+    const time = format.time(at, { hour: "2-digit", minute: "2-digit" });
+    if (days === 0) return `${t("work.today")} ${time}`;
+    if (days === 1) return `${t("work.tomorrow")} ${time}`;
+    return format.date(at, { month: "short", day: "numeric" });
+  };
   return (
     <div className="flex flex-col gap-5 py-4">
       {failure && (
@@ -84,27 +106,25 @@ export function BotWork({
                 <span className="min-w-0 flex-1 truncate">
                   {current.summary}
                 </span>
-                <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
-                  {t("work.steps", { count: steps.length })}
-                  {open ? (
-                    <ChevronDownIcon aria-hidden className="size-3.5" />
-                  ) : (
-                    <ChevronRightIcon aria-hidden className="size-3.5" />
-                  )}
-                </span>
+                {open ? (
+                  <ChevronDownIcon
+                    aria-hidden
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                ) : (
+                  <ChevronRightIcon
+                    aria-hidden
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                )}
               </button>
               <QuoteButton words={current.summary} quote={quote} />
             </div>
-            {open && (
+            {open && steps.length > 0 && (
               <ol
                 aria-label={t("work.steps", { count: steps.length })}
                 className="flex flex-col gap-2 py-1 pr-4 pl-9"
               >
-                {steps.length === 0 && (
-                  <li className="text-[13px] text-muted-foreground">
-                    {t("work.noSteps")}
-                  </li>
-                )}
                 {steps.map((event) => (
                   <li
                     key={event.id}
@@ -129,11 +149,7 @@ export function BotWork({
               </ol>
             )}
           </>
-        ) : (
-          <p className="px-4 text-[13px] text-muted-foreground">
-            {t("work.nothing")}
-          </p>
-        )}
+        ) : null}
       </section>
       {next.length > 0 && (
         <section
@@ -154,12 +170,14 @@ export function BotWork({
                   className="size-2 shrink-0 rounded-full border-[1.5px] border-muted-foreground"
                 />
                 <span className="min-w-0 flex-1 truncate">{one.text}</span>
-                <time
-                  dateTime={one.nextAt ?? undefined}
-                  className="text-xs text-muted-foreground"
-                >
-                  {one.nextAt && day(one.nextAt)}
-                </time>
+                {one.at && (
+                  <time
+                    dateTime={one.at}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {day(one.at)}
+                  </time>
+                )}
                 <QuoteButton words={one.text} quote={quote} />
               </li>
             ))}
@@ -223,7 +241,7 @@ function QuoteButton({
       aria-label={`${t("work.quote")}: ${words}`}
       title={t("work.quote")}
       onClick={() => quote(words)}
-      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100"
+      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-50 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100"
     >
       <QuoteIcon aria-hidden className="size-3.5" />
     </button>

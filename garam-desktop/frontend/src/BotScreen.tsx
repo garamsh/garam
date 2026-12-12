@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { ListChecksIcon, SettingsIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { BotChat } from "./BotChat";
 import { BotSettings } from "./BotSettings";
@@ -43,6 +43,7 @@ export function BotScreen({
   >();
   const [tab, setTab] = useState<"work" | "settings">("work");
   const [draft, setDraft] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
   const [failure, setFailure] = useState<string>();
   // A change of the bot waits for its task, as the core holds it.
   const [pending, setPending] = useState(false);
@@ -72,6 +73,28 @@ export function BotScreen({
     );
   }
   const state = stateOf(bot, t, (at) => clock(at, format.time));
+  const tabs = [
+    ["work", t("work.tab"), ListChecksIcon],
+    ["settings", t("settings.tab"), SettingsIcon],
+  ] as const;
+  // Arrow keys, Home and End move between the tabs, as a tablist does.
+  const moveTab = (event: KeyboardEvent, from: "work" | "settings") => {
+    const at = tabs.findIndex(([key]) => key === from);
+    const to =
+      event.key === "ArrowRight"
+        ? (at + 1) % tabs.length
+        : event.key === "ArrowLeft"
+          ? (at + tabs.length - 1) % tabs.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? tabs.length - 1
+              : undefined;
+    if (to === undefined) return;
+    event.preventDefault();
+    setTab(tabs[to][0]);
+    document.getElementById(`${name}-tab-${tabs[to][0]}`)?.focus();
+  };
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -128,28 +151,33 @@ export function BotScreen({
             </div>
           </div>
         )}
-        <BotChat core={core} bot={name} draft={draft} setDraft={setDraft} />
+        <BotChat
+          core={core}
+          bot={name}
+          draft={draft}
+          setDraft={setDraft}
+          boxRef={box}
+        />
       </div>
       <aside
-        aria-label={t("botChat.title", { name })}
-        className="flex w-80 shrink-0 flex-col border-l bg-muted/30"
+        aria-label={t("work.panel", { name })}
+        className="flex w-[300px] shrink-0 flex-col border-l bg-muted/30"
       >
         <div
           role="tablist"
           className="flex h-16 shrink-0 items-center gap-1 border-b px-3"
         >
-          {(
-            [
-              ["work", t("work.tab"), ListChecksIcon],
-              ["settings", t("settings.tab"), SettingsIcon],
-            ] as const
-          ).map(([key, label, Icon]) => (
+          {tabs.map(([key, label, Icon]) => (
             <button
               key={key}
+              id={`${name}-tab-${key}`}
               type="button"
               role="tab"
               aria-selected={tab === key}
+              aria-controls={`${name}-panel`}
+              tabIndex={tab === key ? 0 : -1}
               onClick={() => setTab(key)}
+              onKeyDown={(event) => moveTab(event, key)}
               className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-muted-foreground hover:bg-muted aria-selected:bg-primary/10 aria-selected:text-primary"
             >
               <Icon aria-hidden className="size-3.5" />
@@ -157,15 +185,21 @@ export function BotScreen({
             </button>
           ))}
         </div>
-        <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          role="tabpanel"
+          id={`${name}-panel`}
+          aria-labelledby={`${name}-tab-${tab}`}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
           {tab === "work" ? (
             <BotWork
               core={core}
               bot={bot}
               openLink={core.openLink}
-              quote={(words) =>
-                setDraft((now) => `${now ? `${now}\n` : ""}> ${words}\n\n`)
-              }
+              quote={(words) => {
+                setDraft((now) => `${now ? `${now}\n` : ""}> ${words}\n\n`);
+                box.current?.focus();
+              }}
             />
           ) : (
             <BotSettings

@@ -120,6 +120,11 @@ func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
 	return r.tasks(ctx, head)
 }
 
+// Waiting implements message.Repository.
+func (r *Repository) Waiting(ctx context.Context, bot string) ([]message.Task, error) {
+	return r.tasks(ctx, "t.bot = ? AND t.state = 'pending'", bot)
+}
+
 // head holds for each bot's one task that has not ended: the given one,
 // or else the oldest pending one.
 const head = "t.message = (SELECT n.message FROM tasks n JOIN messages o ON o.id = n.message " +

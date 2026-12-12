@@ -359,47 +359,22 @@ test("keeps what was typed while a message was being sent", async () => {
   expect(box.value).toBe("And one more");
 });
 
-test("shows a bot's chats with other bots, which the owner only reads", async () => {
-  const bo = who("bo", Kind.KindBot, "Bo");
-  const conversations = vi.fn(async () => [
-    {
-      with: "bo",
-      last: { ...entry({ sender: "bo", recipient: "ada", body: "Done" }) },
-    },
-    { with: "owner", last: entry({}) },
-  ]);
-  const conversationBetween = vi.fn(async () => [
-    entry({ sender: "ada", recipient: "bo", body: "Check the report" }),
-    entry({ id: "2", sender: "bo", recipient: "ada", body: "Done" }),
-  ]);
+test("offers no list of a bot's chats: a bot has one chat", async () => {
   render(
     <Chat
       botSettings={() => {}}
       newBot={() => {}}
       core={hubOf({
-        participants: async () => [ada, bo, owner],
-        conversations,
-        conversationBetween,
+        participants: async () => [who("ada", Kind.KindBot, "Ada"), owner],
       })}
     />,
   );
   fireEvent.keyDown(await screen.findByRole("button", { name: "More" }), {
     key: "Enter",
   });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "With bots" }));
 
-  const list = await screen.findByRole("list", { name: "Conversations" });
-  expect(conversations).toHaveBeenCalledWith("ada");
-  expect([...list.children].map((row) => row.textContent)).toEqual([
-    "BoBo: Done",
-  ]);
-
-  fireEvent.click(within(list).getByRole("button"));
-
-  const said = await screen.findByRole("list", { name: "Conversation" });
-  expect(conversationBetween).toHaveBeenCalledWith("ada", "bo");
-  expect(said.textContent).toBe("Ada saidCheck the reportBo saidDone");
-  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(await screen.findByRole("menuitem", { name: "Inbox" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "With bots" })).toBeNull();
 });
 
 test("opens the chat a click names at its message, and at the end once another arrives", async () => {

@@ -1,10 +1,10 @@
-# ADR 0263: A bot has one chat, and its screen shows the chat beside its work and its settings
+# ADR 0265: A bot has one chat, and its screen shows the chat beside its work and its settings
 
 > Status: accepted
 > Date: 2026-12-13
 
 Drafted for #2807. It supersedes ADR-0230. 0262 is taken on `dev` by
-#2786, and this is the next free number.
+#2822, and this is the next free number.
 
 ## Context
 
@@ -39,16 +39,28 @@ Drafted for #2807. It supersedes ADR-0230. 0262 is taken on `dev` by
    pause.
 4. **Work shows three sections.** In progress is the task in hand, which
    unfolds the steps it took since it started, as the core's events
-   carry them. Up next is the bot's automations that are on, by the time
-   they fire next. Done is the tasks finished, with their outcome. An
-   item can be quoted into the chat's box. No step or task is invented:
-   a section with nothing in it says so or is left out.
+   carry them (the tool uses and answers of the bot and of the bots it
+   asked). Up next is the tasks that wait in the hub for the bot
+   (`MessageService.Waiting`), then its automations that are on, by the
+   time they fire next, worded Today, Tomorrow or by date. Done is the
+   tasks finished, with their outcome, in words and not by colour alone.
+   An item can be quoted into the chat's box, which takes focus. No step
+   or task is invented: a section with nothing in it has no sentence.
+   The daemon reports one task in hand for a bot and no subagents of
+   it, so a worker's or subagent's own items are not listed; #2832
+   asks the daemon for them.
 5. **Settings is a list of sections that unfold:** instructions with the
    bot's look, memory, model, workspace, connectors and automations,
    who may reach it, and Restart and Delete. Each section holds the
    control the earlier tabs held; delete waits for the task in hand and
    says where the daemon is too old to wait.
-6. **Every word is in the message catalogue, in English and Korean.**
+6. **The right panel is 300 pixels wide** and is a tablist: the arrow
+   keys, Home and End move between its tabs.
+7. **A registered bot's screen is the same screen,** and the rule table
+   holds as before (ADR-0258 decision 10): it is served the messaging
+   tools alone, a refused tool is not traced, and so a step Work lists
+   is one the table allowed.
+8. **Every word is in the message catalogue, in English and Korean.**
 
 ## Consequences
 

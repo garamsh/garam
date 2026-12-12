@@ -123,6 +123,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   restart: async () => {},
   deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
   memory: async () => ({ state: MemoryState.MemoryRead, lines: [], files: [] }),
+  forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
   openLink: () => {},
 });
 

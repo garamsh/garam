@@ -66,6 +66,9 @@ type Service interface {
 	// Conversations answers every chat the participant takes part in,
 	// the latest first.
 	Conversations(ctx context.Context, participant string) ([]Conversation, error)
+	// Waiting answers the messages whose tasks wait in the hub for the
+	// bot, oldest first: what its worker will take up next.
+	Waiting(ctx context.Context, bot string) ([]Entry, error)
 	// Inbox answers the mail the participant received, read and unread.
 	Inbox(ctx context.Context, participant string) ([]Mail, error)
 	// MarkRead marks one mail of the participant's inbox read.
@@ -283,6 +286,18 @@ func (s *service) RecordToolUse(ctx context.Context, bot, task, tool string) err
 
 func (s *service) Events(ctx context.Context, a, b string) ([]Event, error) {
 	return s.repository.Events(ctx, a, b)
+}
+
+func (s *service) Waiting(ctx context.Context, bot string) ([]Entry, error) {
+	tasks, err := s.repository.Waiting(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]Entry, 0, len(tasks))
+	for _, t := range tasks {
+		all = append(all, Entry{Message: t.Message, Task: t.State})
+	}
+	return all, nil
 }
 
 func (s *service) Conversations(ctx context.Context, participant string) ([]Conversation, error) {

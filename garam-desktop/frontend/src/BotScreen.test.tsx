@@ -146,6 +146,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       lines: [],
       files: [],
     }),
+    forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
     changePending: vi.fn(async () => waiting),
     cancelChange: vi.fn(async () => {
       waiting = false;
@@ -384,7 +385,7 @@ test("resumes a stopped bot", async () => {
   const core = fake(stopped);
   await openBot(core);
   expect(row()).toContain("Paused");
-  expect(screen.getByText("Nothing right now")).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Reviewing/ })).toBeNull();
 
   expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   await press("Resume");
@@ -465,4 +466,44 @@ test("says a bot that left the PC in Korean", async () => {
   expect(
     await screen.findByText("이 봇은 더 이상 이 PC에 없습니다."),
   ).toBeDefined();
+});
+
+test("moves between the tabs by arrow keys and names the panel by its tab", async () => {
+  await openBot(fake(busy));
+  const work = screen.getByRole("tab", { name: "Work" });
+  const settings = screen.getByRole("tab", { name: "Settings" });
+  expect(work.getAttribute("tabindex")).toBe("0");
+  expect(settings.getAttribute("tabindex")).toBe("-1");
+  expect(
+    screen.getByRole("complementary", {
+      name: "Work and settings of reviewer",
+    }),
+  ).toBeDefined();
+
+  fireEvent.keyDown(work, { key: "ArrowRight" });
+
+  expect(settings.getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement).toBe(settings);
+  const panel = document.getElementById("reviewer-panel");
+  expect(panel?.getAttribute("role")).toBe("tabpanel");
+  expect(panel?.getAttribute("aria-labelledby")).toBe(settings.id);
+  expect(settings.getAttribute("aria-controls")).toBe("reviewer-panel");
+  fireEvent.keyDown(settings, { key: "Home" });
+  expect(work.getAttribute("aria-selected")).toBe("true");
+});
+
+test("quoting an item moves focus to the box with the words in it", async () => {
+  await openBot(fake(busy));
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Quote in the chat: Reviewing PR #412",
+    }),
+  );
+
+  const box = screen.getByRole<HTMLTextAreaElement>("textbox", {
+    name: "Message reviewer",
+  });
+  expect(box.value).toBe("> Reviewing PR #412\n\n");
+  expect(document.activeElement).toBe(box);
 });

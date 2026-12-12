@@ -87,6 +87,15 @@ func (s *MessageService) ConversationEvents(ctx context.Context, bot string) ([]
 	return s.messages.Events(ctx, participant.OwnerID, bot)
 }
 
+// Waiting answers the messages whose tasks wait in the hub for the bot,
+// oldest first.
+func (s *MessageService) Waiting(ctx context.Context, bot string) ([]message.Entry, error) {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
+	return s.messages.Waiting(ctx, bot)
+}
+
 // Conversation answers the chat between the owner and the bot.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {

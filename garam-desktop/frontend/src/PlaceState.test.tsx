@@ -93,6 +93,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
       lines: [],
       files: [],
     }),
+    forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
     openLink: () => {},
     ...over,
   };

@@ -132,9 +132,8 @@ export const hubCore = {
   // The chat between two participants, which the owner only reads.
   conversationBetween: async (a: string, b: string) =>
     (await MessageService.ConversationBetween(a, b)) ?? [],
-  // Every chat the participant takes part in, the latest first.
-  conversations: async (participant: string) =>
-    (await MessageService.Conversations(participant)) ?? [],
+  // The messages whose tasks wait in the hub for the bot, oldest first.
+  waiting: async (bot: string) => (await MessageService.Waiting(bot)) ?? [],
   send: async (bot: string, body: string) => {
     await MessageService.SendMessage(bot, body);
   },

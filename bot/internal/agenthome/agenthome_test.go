@@ -144,14 +144,13 @@ func TestPrepare_WritesAHarnessOwnRootsAndLeavesWhatTheAdapterWroteItself(t *tes
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "skills"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "skills", "old.md"), []byte("old"), 0o644))
 	given := &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{
-		{Path: "AGENTS.md", Content: "Be brief."}, {Path: "prompts/p.md", Content: "p"},
+		{Path: "AGENTS.md", Content: "Be brief."},
 	}}
 
 	_, err := agenthome.Prepare(root, agenthome.ConfigFolder{Dir: dir, Harness: "codex"}, given, "t1")
 	require.NoError(t, err)
 
 	assert.Equal(t, "Be brief.", read(t, filepath.Join(dir, "AGENTS.md")))
-	assert.Equal(t, "p", read(t, filepath.Join(dir, "prompts", "p.md")))
 	assert.Equal(t, "gateway", read(t, filepath.Join(dir, "config.toml")), "the file the adapter wrote to reach the gateway stays")
 	assert.NoDirExists(t, filepath.Join(dir, "skills"), "a root the definition names not is emptied")
 }
@@ -161,7 +160,7 @@ func TestPrepare_RefusesConfigOutsideTheHarnessRootsOrWithNoFolderBeforeWritingA
 	given := func(path string) *v1alpha1.Home {
 		return &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{{Path: path, Content: "x"}}}
 	}
-	for _, path := range []string{"config.toml", "settings.json", "../escape", "skills", "auth.json"} {
+	for _, path := range []string{"config.toml", "settings.json", "../escape", "skills", "auth.json", "skills/../../x", "skills//a", "./AGENTS.md", "/AGENTS.md", "skills/a/../../../x"} {
 		_, err := agenthome.Prepare(root, agenthome.ConfigFolder{Dir: dir, Harness: "codex"}, given(path), "t1")
 		assert.Error(t, err, "%q", path)
 	}
@@ -169,4 +168,16 @@ func TestPrepare_RefusesConfigOutsideTheHarnessRootsOrWithNoFolderBeforeWritingA
 	assert.Error(t, err, "no folder to write in")
 	assert.NoDirExists(t, root, "nothing is made for a refused home")
 	assert.NoDirExists(t, dir)
+}
+
+func TestPrepare_RefusesAConfigFolderThatIsALinkWithoutFollowingIt(t *testing.T) {
+	root, outside := filepath.Join(t.TempDir(), "w"), t.TempDir()
+	dir := filepath.Join(t.TempDir(), "codex")
+	require.NoError(t, os.Symlink(outside, dir))
+	given := &v1alpha1.Home{Soul: "I am Mira.", Config: []v1alpha1.HomeFile{{Path: "AGENTS.md", Content: "Be brief."}}}
+
+	_, err := agenthome.Prepare(root, agenthome.ConfigFolder{Dir: dir, Harness: "codex"}, given, "t1")
+
+	assert.ErrorContains(t, err, "not a directory")
+	assert.NoFileExists(t, filepath.Join(outside, "AGENTS.md"), "the link is not followed")
 }

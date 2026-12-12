@@ -168,7 +168,7 @@ func TestHomeCheckConfig_HOME1PerHarness(t *testing.T) {
 	}
 	accepted := map[string][]string{
 		"claude-code": {"settings.json", "CLAUDE.md", "skills/tidy/SKILL.md", "agents/a.md", "commands/c.md"},
-		"codex":       {"AGENTS.md", "prompts/p.md", "skills/tidy/SKILL.md"},
+		"codex":       {"AGENTS.md", "skills/tidy/SKILL.md"},
 		"opencode":    {"agents/a.md", "commands/c.md"},
 	}
 	for harness, paths := range accepted {
@@ -186,6 +186,9 @@ func TestHomeCheckConfig_HOME1PerHarness(t *testing.T) {
 		}
 	}
 	assert.NoError(t, config().CheckConfig("antigravity"), "a harness with no roots takes a home without config")
+	for _, p := range []string{"skills/../../x", "skills//a", "./AGENTS.md", "/AGENTS.md", "skills/a/../b", "../AGENTS.md"} {
+		assert.Error(t, config(p).CheckConfig("codex"), "unclean: %q", p)
+	}
 	var none *v1alpha1.Home
 	assert.NoError(t, none.CheckConfig("codex"), "no home")
 }

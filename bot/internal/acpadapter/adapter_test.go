@@ -732,6 +732,15 @@ func configProfile() acpadapter.Profile {
 	return p
 }
 
+// opencodeConfigProfile is the fake agent as opencode's harness with opencode's own configuration folder.
+func opencodeConfigProfile() acpadapter.Profile {
+	p := fakeProfile()
+	p.Harness = "opencode"
+	p.ConfigDir = acpadapter.Profiles["opencode"].ConfigDir
+
+	return p
+}
+
 func (r *rig) homeWith(files ...v1alpha1.HomeFile) {
 	r.spec.WorkingDir, r.spec.Instructions = "", ""
 	r.spec.Home = &v1alpha1.Home{Soul: "I am Mira.", Config: files}
@@ -776,7 +785,7 @@ func TestAdapter_RefusesConfigurationFilesUnderTheUsersLoginOrOutsideTheHarnessR
 
 func TestAdapter_WritesTheDeclaredConfigIntoTheProfilesFolderAtEachTaskReplacingItsRootsWhole(t *testing.T) {
 	r := newRigIn(t, configProfile(), t.TempDir())
-	r.homeWith(v1alpha1.HomeFile{Path: "AGENTS.md", Content: "Be brief."}, v1alpha1.HomeFile{Path: "prompts/p.md", Content: "p"})
+	r.homeWith(v1alpha1.HomeFile{Path: "AGENTS.md", Content: "Be brief."}, v1alpha1.HomeFile{Path: "skills/p/SKILL.md", Content: "p"})
 	r.start("s", r.spec)
 	r.seen("s", "one")
 	dirs, err := filepath.Glob(filepath.Join(r.state, "acp-adapter-*", "home", "cfg"))
@@ -786,14 +795,14 @@ func TestAdapter_WritesTheDeclaredConfigIntoTheProfilesFolderAtEachTaskReplacing
 	got, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	require.NoError(t, err)
 	assert.Equal(t, "Be brief.", string(got))
-	assert.FileExists(t, filepath.Join(dir, "prompts", "p.md"))
+	assert.FileExists(t, filepath.Join(dir, "skills", "p", "SKILL.md"))
 
 	// What the Bot left in a root meanwhile does not outlast the next task's start.
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "prompts", "planted.md"), []byte("x"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "skills", "planted.md"), []byte("x"), 0o644))
 	require.NoError(t, os.Remove(filepath.Join(dir, "AGENTS.md")))
 	require.NoError(t, os.Symlink("/etc/hostname", filepath.Join(dir, "AGENTS.md")))
 	r.seen("s", "two")
-	assert.NoFileExists(t, filepath.Join(dir, "prompts", "planted.md"))
+	assert.NoFileExists(t, filepath.Join(dir, "skills", "planted.md"))
 	got, err = os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	require.NoError(t, err)
 	assert.Equal(t, "Be brief.", string(got), "a link at a root is replaced, not followed")
@@ -872,4 +881,29 @@ func TestAdapter_UnderAHomeWithTheUsersLoginMakesNoHomeFolderOnTheVolume(t *test
 	r.seenWith("s", "one", "")
 
 	assert.NoDirExists(t, filepath.Join(root, ".home"))
+}
+
+func TestAdapter_WritesOpencodesDeclaredConfigIntoItsFolderAndRefusesWhatIsNotItsRoot(t *testing.T) {
+	r := newRigIn(t, opencodeConfigProfile(), t.TempDir())
+	r.homeWith(v1alpha1.HomeFile{Path: "agents/reviewer.md", Content: "Review."}, v1alpha1.HomeFile{Path: "commands/ship.md", Content: "Ship."})
+	r.start("s", r.spec)
+	r.seen("s", "one")
+	dirs, err := filepath.Glob(filepath.Join(r.state, "acp-adapter-*", "home", "opencode"))
+	require.NoError(t, err)
+	require.Len(t, dirs, 1)
+
+	for path, want := range map[string]string{"agents/reviewer.md": "Review.", "commands/ship.md": "Ship."} {
+		got, err := os.ReadFile(filepath.Join(dirs[0], filepath.FromSlash(path)))
+		require.NoError(t, err, path)
+		assert.Equal(t, want, string(got), path)
+	}
+
+	// A file of codex's, and the one the adapter writes for the gateway, are no roots of opencode.
+	for _, path := range []string{"AGENTS.md", "opencode.json", "skills/a/SKILL.md"} {
+		refused := newRigIn(t, opencodeConfigProfile(), t.TempDir())
+		refused.homeWith(v1alpha1.HomeFile{Path: path, Content: "x"})
+		status, body := refused.do(http.MethodPut, "sessions/s", refused.spec)
+		assert.Equal(t, http.StatusBadRequest, status, path)
+		assert.Contains(t, string(body), "home.config", path)
+	}
 }

@@ -65,7 +65,7 @@ type ConfigRoot struct {
 // config.toml and opencode's opencode.json.
 var HomeConfigRoots = map[string][]ConfigRoot{
 	"claude-code": {{Name: "settings.json"}, {Name: "CLAUDE.md"}, {Name: "skills", Dir: true}, {Name: "agents", Dir: true}, {Name: "commands", Dir: true}},
-	"codex":       {{Name: "AGENTS.md"}, {Name: "prompts", Dir: true}, {Name: "skills", Dir: true}},
+	"codex":       {{Name: "AGENTS.md"}, {Name: "skills", Dir: true}},
 	"opencode":    {{Name: "agents", Dir: true}, {Name: "commands", Dir: true}},
 }
 
@@ -86,7 +86,7 @@ func checkHome(spec SessionSpec) error {
 	paths := map[string]bool{}
 	for _, f := range home.Config {
 		switch {
-		case f.Path == "" || path.IsAbs(f.Path) || path.Clean(f.Path) != f.Path || f.Path == "." || f.Path == ".." || strings.HasPrefix(f.Path, "../"):
+		case !cleanRelative(f.Path):
 			return fmt.Errorf("home.config path %q is not a clean relative path", f.Path)
 		case paths[f.Path]:
 			return fmt.Errorf("home.config path %q is repeated", f.Path)
@@ -97,9 +97,15 @@ func checkHome(spec SessionSpec) error {
 	return nil
 }
 
+// cleanRelative reports whether p is a relative path that path.Clean leaves as it is and that does not
+// leave the folder it is relative to.
+func cleanRelative(p string) bool {
+	return p != "" && !path.IsAbs(p) && path.Clean(p) == p && p != "." && p != ".." && !strings.HasPrefix(p, "../")
+}
+
 // CheckConfig returns an error for the first file of the home's config that lies outside the
 // configuration roots of harness (HomeConfigRoots): a file root is named alone, a directory root has
-// its files beneath it. A home with no config, or none, is taken.
+// its files beneath it. Each path is also held to be clean and relative here, since an adapter's write does not rely on an earlier check. A home with no config is taken.
 func (h *Home) CheckConfig(harness string) error {
 	if h == nil || len(h.Config) == 0 {
 		return nil
@@ -109,6 +115,9 @@ func (h *Home) CheckConfig(harness string) error {
 		return fmt.Errorf("home.config: the harness %s is given no configuration files", harness)
 	}
 	for _, f := range h.Config {
+		if !cleanRelative(f.Path) {
+			return fmt.Errorf("home.config path %q is not a clean relative path", f.Path)
+		}
 		root, _, nested := strings.Cut(f.Path, "/")
 		if !slices.ContainsFunc(roots, func(r ConfigRoot) bool { return r.Name == root && r.Dir == nested }) {
 			return fmt.Errorf("home.config path %q is not under a root of the harness %s: %v", f.Path, harness, rootNames(roots))

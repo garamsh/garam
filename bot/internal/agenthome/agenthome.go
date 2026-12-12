@@ -136,6 +136,11 @@ func replaceDir(path string) error {
 // writeConfig replaces each path the harness loads as configuration with the definition's, empty
 // where it names none (ADR 0059 decision 4). The harness's own state beside them is untouched.
 func writeConfig(configDir string, roots []string, files []v1alpha1.HomeFile) error {
+	// The folder is the adapter's own, so a link or a file at it is not followed or replaced: it is
+	// refused, which keeps what the adapter wrote there (the gateway's configuration).
+	if info, err := os.Lstat(configDir); err == nil && !info.IsDir() {
+		return fmt.Errorf("the configuration folder %s is not a directory", configDir)
+	}
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return err
 	}

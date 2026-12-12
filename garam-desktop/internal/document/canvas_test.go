@@ -123,9 +123,9 @@ func TestCanvas_IsShownAsOneSVGAPageThatRunsNothing(t *testing.T) {
 	hostile := `{"id":"e9","type":"text","x":0,"y":0,"text":"</text><script>alert(1)</script>","name":"\"><script>"}`
 	content := canvas(boxLine, labelLine, arrowLine, hostile) + "\n" + `# {"id":"p2","name":"<img src=x onerror=alert(1)>"}`
 
-	shown, err := document.HTML(document.Document{Summary: document.Summary{Format: document.FormatCanvas}, Content: content})
+	shown, err := document.HTML(document.Document{Summary: document.Summary{Format: document.FormatCanvas}, Content: content}, nil)
 	require.NoError(t, err)
-	svg, err := document.CanvasSVG(content, "p1")
+	svg, err := document.CanvasSVG(content, "p1", nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, 2, strings.Count(shown, "<svg "), "one image a page")
@@ -140,11 +140,11 @@ func TestCanvas_IsShownAsOneSVGAPageThatRunsNothing(t *testing.T) {
 func TestCanvas_ExportsOnePageOrRefusesOneItDoesNotHave(t *testing.T) {
 	content := canvas(boxLine) + "\n" + `# {"id":"p2","name":"Two"}` + "\n" + labelLine
 
-	first, err := document.CanvasSVG(content, "")
+	first, err := document.CanvasSVG(content, "", nil)
 	require.NoError(t, err)
-	second, err := document.CanvasSVG(content, "p2")
+	second, err := document.CanvasSVG(content, "p2", nil)
 	require.NoError(t, err)
-	_, missing := document.CanvasSVG(content, "p9")
+	_, missing := document.CanvasSVG(content, "p9", nil)
 
 	assert.Contains(t, first, "<rect x=\"10\"")
 	assert.NotContains(t, first, "<text")
@@ -155,7 +155,7 @@ func TestCanvas_ExportsOnePageOrRefusesOneItDoesNotHave(t *testing.T) {
 func TestCanvas_DoesNotDrawADeletedElement(t *testing.T) {
 	gone := strings.Replace(boxLine, `"seed":7`, `"isDeleted":true`, 1)
 
-	svg, err := document.CanvasSVG(canvas(gone), "")
+	svg, err := document.CanvasSVG(canvas(gone), "", nil)
 
 	require.NoError(t, err)
 	assert.NotContains(t, svg, "#e03131")

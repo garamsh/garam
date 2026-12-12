@@ -1,6 +1,9 @@
 import "@excalidraw/excalidraw/index.css";
 
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type {
+  BinaryFiles,
+  ExcalidrawImperativeAPI,
+} from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { Button } from "@garam/design/ui/button";
 import { Plus } from "lucide-react";
@@ -12,6 +15,8 @@ import {
   MAX_CANVAS_PAGES,
   newPage,
 } from "./canvasDocument";
+import type { CanvasImages } from "./canvasImages";
+import { message } from "./message";
 
 // Excalidraw is large and only a canvas needs it, so it is read when
 // the first canvas opens. Its fonts are served from the app itself.
@@ -36,9 +41,13 @@ const signature = (elements: readonly ExcalidrawElement[]) =>
 export function CanvasEditor({
   pages,
   change,
+  images,
 }: {
   pages: readonly CanvasPage[];
   change?: (pages: CanvasPage[]) => void;
+  // The hub's images of the canvas: shown on the board, and where there
+  // is change, put when one is added.
+  images?: CanvasImages;
 }) {
   const [current, setCurrent] = useState(pages[0].id);
   const [dark, setDark] = useState(darkNow);
@@ -53,6 +62,12 @@ export function CanvasEditor({
   // rewrites an element it restores, so the board is set to the pages
   // only where they moved from what it last had.
   const known = useRef("");
+  // The ids of the images the hub holds, and the sends waiting for an
+  // image to be put, so the element that names an image is written
+  // after it.
+  const held = useRef(new Set<string>());
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const waiting = useRef(0);
 
   useEffect(() => {
     const watch = new MutationObserver(() => setDark(darkNow()));
@@ -79,20 +94,66 @@ export function CanvasEditor({
     api.updateScene({ elements: page.elements });
   }, [api, shown, reverted]);
 
+  // The images the hub keeps are given to the board once.
+  useEffect(() => {
+    if (!api || !images) return;
+    let current = true;
+    images.list().then(
+      (files) => {
+        if (!current) return;
+        files.forEach((f) => held.current.add(f.id));
+        if (files.length > 0) api.addFiles(files);
+      },
+      (err) => current && setProblem(message(err)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, images]);
+
+  const revert = () => {
+    known.current = "";
+    setReverted((n) => n + 1);
+  };
+
   const send = (next: CanvasPage[]) => {
     const refused = canvasProblem(next);
     setProblem(refused);
-    if (refused) {
-      known.current = "";
-      setReverted((n) => n + 1);
-      return;
-    }
+    if (refused) return revert();
     change?.(next);
+  };
+
+  // Puts the images the elements name that the hub does not hold, then
+  // sends the pages. A send that comes while another waits goes after it.
+  const sendWith = (next: CanvasPage[], files: BinaryFiles) => {
+    const fresh = next
+      .flatMap((p) => p.elements)
+      .flatMap((e) => ("fileId" in e && e.fileId ? [e.fileId] : []))
+      .filter((id) => files[id] && !held.current.has(id));
+    if (fresh.length === 0 && waiting.current === 0) return send(next);
+    waiting.current++;
+    queue.current = queue.current
+      .then(async () => {
+        for (const id of fresh) {
+          if (held.current.has(id)) continue;
+          await images?.put(files[id]);
+          held.current.add(id);
+        }
+        send(next);
+      })
+      .catch((err) => {
+        setProblem(message(err));
+        revert();
+      })
+      .finally(() => {
+        waiting.current--;
+      });
   };
 
   const draw = (
     elements: readonly ExcalidrawElement[],
     state?: { newElement?: unknown; multiElement?: unknown },
+    files: BinaryFiles = {},
   ) => {
     // Excalidraw reports with every move of the pen. A stroke or a line
     // still being drawn is judged once it is done, so the board is not
@@ -102,10 +163,11 @@ export function CanvasEditor({
     const reported = signature(kept);
     if (reported === known.current) return;
     known.current = reported;
-    send(
+    sendWith(
       latest.current.map((p) =>
         p.id === page.id ? { ...p, elements: kept } : p,
       ),
+      files,
     );
   };
 
@@ -162,11 +224,13 @@ export function CanvasEditor({
             viewModeEnabled={!change}
             theme={dark ? "dark" : "light"}
             onChange={
-              change ? (elements, state) => draw(elements, state) : undefined
+              change
+                ? (elements, state, files) => draw(elements, state, files)
+                : undefined
             }
             UIOptions={{
               canvasActions: { loadScene: false, export: false },
-              tools: { image: false },
+              tools: { image: Boolean(change && images) },
             }}
           />
         </Suspense>

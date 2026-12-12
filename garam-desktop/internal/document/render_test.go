@@ -48,7 +48,7 @@ func TestHTML_KeepsNothingThatRunsLoadsOrNavigates(t *testing.T) {
 	for name, content := range hostile {
 		t.Run(name, func(t *testing.T) {
 			for _, format := range []document.Format{document.FormatHTML, document.FormatMarkdown} {
-				shown, err := document.HTML(document.Document{Content: "<p>before</p>\n\n" + content, Format: format})
+				shown, err := document.HTML(document.Document{Content: "<p>before</p>\n\n" + content, Format: format}, nil)
 				require.NoError(t, err)
 
 				assert.NotRegexp(t, forbidden, shown, format)
@@ -61,7 +61,7 @@ func TestHTML_KeepsNothingThatRunsLoadsOrNavigates(t *testing.T) {
 func TestHTML_MarkdownCarryingNothingButMarkdownIsHeldTheSame(t *testing.T) {
 	shown, err := document.HTML(document.Document{Format: document.FormatMarkdown, Content: "" +
 		"[a link](https://evil.example) and <https://evil.example/auto> and " +
-		"![an image](https://evil.example/i.png) and [js](javascript:alert(1))\n"})
+		"![an image](https://evil.example/i.png) and [js](javascript:alert(1))\n"}, nil)
 	require.NoError(t, err)
 
 	// An autolink's address stays, as text and not as a link.
@@ -102,7 +102,7 @@ func TestHTML_ShowsWhatADocumentSays(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			shown, err := document.HTML(document.Document{Format: c.format, Content: c.content})
+			shown, err := document.HTML(document.Document{Format: c.format, Content: c.content}, nil)
 			require.NoError(t, err)
 			for _, want := range c.holds {
 				assert.Contains(t, shown, want)
@@ -112,6 +112,6 @@ func TestHTML_ShowsWhatADocumentSays(t *testing.T) {
 }
 
 func TestHTML_RefusesAnotherFormat(t *testing.T) {
-	_, err := document.HTML(document.Document{Format: "pdf", Content: "x"})
+	_, err := document.HTML(document.Document{Format: "pdf", Content: "x"}, nil)
 	require.ErrorIs(t, err, document.ErrFormat)
 }

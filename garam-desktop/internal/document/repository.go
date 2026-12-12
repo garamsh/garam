@@ -22,6 +22,13 @@ type Repository interface {
 	// is ErrUnknown.
 	Remove(ctx context.Context, id string) error
 
+	// PutImage keeps i over one of its id, then forgets the other images
+	// of its canvas that limits.Keep refuses, and refuses i, with
+	// ErrImage, where the canvas would hold more than the limits allow.
+	PutImage(ctx context.Context, i Image, limits ImageLimits) error
+	// Images answers the images of the canvas id, with their bytes.
+	Images(ctx context.Context, id string) ([]Image, error)
+
 	// Head answers where the document's editing stands, and Live that
 	// with its Yjs state as it is kept. None is ErrUnknown.
 	Head(ctx context.Context, id string) (Head, error)

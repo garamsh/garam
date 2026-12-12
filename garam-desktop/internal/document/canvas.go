@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -75,6 +76,7 @@ type CanvasElement struct {
 	Text            string       `json:"text"`
 	FontSize        float64      `json:"fontSize"`
 	Name            string       `json:"name"`
+	FileID          string       `json:"fileId"`
 	IsDeleted       bool         `json:"isDeleted"`
 	Raw             string       `json:"-"`
 }
@@ -203,7 +205,7 @@ func parseElement(line string) (CanvasElement, error) {
 // first page where id is empty. It is made of the numbers, colors and
 // escaped text the canvas passed ParseCanvas with, and holds no script,
 // style sheet or address.
-func CanvasSVG(content, page string) (string, error) {
+func CanvasSVG(content, page string, images []Image) (string, error) {
 	pages, err := ParseCanvas(content)
 	if err != nil {
 		return "", err
@@ -214,19 +216,20 @@ func CanvasSVG(content, page string) (string, error) {
 			return "", ErrUnknownPage
 		}
 	}
-	return drawPage(pages[i]), nil
+	return drawPage(pages[i], imageSet(images)), nil
 }
 
 // canvasHTML is every page's SVG, one after the other, as a canvas's
 // document is shown.
-func canvasHTML(content string) (string, error) {
+func canvasHTML(content string, images []Image) (string, error) {
 	pages, err := ParseCanvas(content)
 	if err != nil {
 		return "", err
 	}
 	var b strings.Builder
+	set := imageSet(images)
 	for _, p := range pages {
-		b.WriteString("<figure><figcaption>" + html.EscapeString(p.Name) + "</figcaption>" + drawPage(p) + "</figure>")
+		b.WriteString("<figure><figcaption>" + html.EscapeString(p.Name) + "</figcaption>" + drawPage(p, set) + "</figure>")
 	}
 	return b.String(), nil
 }
@@ -235,7 +238,7 @@ func num(v float64) string { return strconv.FormatFloat(round(v), 'f', -1, 64) }
 
 func round(v float64) float64 { return math.Round(v*100) / 100 }
 
-func drawPage(p CanvasPage) string {
+func drawPage(p CanvasPage, images map[string]Image) string {
 	minX, minY, maxX, maxY := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
 	for _, e := range p.Elements {
 		if e.IsDeleted {
@@ -255,7 +258,7 @@ func drawPage(p CanvasPage) string {
 		num(minX), num(minY), num(maxX-minX), num(maxY-minY))
 	for _, e := range p.Elements {
 		if !e.IsDeleted {
-			drawElement(&b, e)
+			drawElement(&b, e, images)
 		}
 	}
 	b.WriteString("</svg>")
@@ -294,7 +297,7 @@ func textSize(e CanvasElement) (w, h float64) {
 	return w, float64(len(lines)) * fontSize(e) * 1.25
 }
 
-func drawElement(b *bytes.Buffer, e CanvasElement) {
+func drawElement(b *bytes.Buffer, e CanvasElement, images map[string]Image) {
 	stroke, fill := e.StrokeColor, e.BackgroundColor
 	if stroke == "" {
 		stroke = "#1e1e1e"
@@ -324,6 +327,11 @@ func drawElement(b *bytes.Buffer, e CanvasElement) {
 			fmt.Fprintf(b, `<text x="%s" y="%s" font-size="14" fill="#555555">%s</text>`, num(e.X), num(e.Y-6), html.EscapeString(e.Name))
 		}
 	case "image":
+		if img, ok := images[e.FileID]; ok {
+			fmt.Fprintf(b, `<image x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none" opacity="%s"%s href="data:%s;base64,%s"/>`,
+				num(e.X), num(e.Y), num(e.Width), num(e.Height), num(opacity), transform, img.Mime, base64.StdEncoding.EncodeToString(img.Data))
+			break
+		}
 		fmt.Fprintf(b, `<rect x="%s" y="%s" width="%s" height="%s" stroke="#999999" stroke-dasharray="4 4" fill="#eeeeee" opacity="%s"%s/>`,
 			num(e.X), num(e.Y), num(e.Width), num(e.Height), num(opacity), transform)
 	case "ellipse":
@@ -372,4 +380,14 @@ func drawArrowhead(b *bytes.Buffer, e CanvasElement, stroke string, width, opaci
 		num(x), num(y), num(x-size*math.Cos(angle-0.5)), num(y-size*math.Sin(angle-0.5)),
 		num(x), num(y), num(x-size*math.Cos(angle+0.5)), num(y-size*math.Sin(angle+0.5)),
 		html.EscapeString(stroke), num(width), num(opacity))
+}
+
+// imageSet is images by id, the ones a canvas draws its image elements
+// with.
+func imageSet(images []Image) map[string]Image {
+	set := make(map[string]Image, len(images))
+	for _, i := range images {
+		set[i.ID] = i
+	}
+	return set
 }

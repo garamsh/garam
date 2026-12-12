@@ -1,5 +1,6 @@
 import { CanvasEditor } from "./CanvasEditor";
 import { canvasOf } from "./canvasDocument";
+import type { CanvasImages } from "./canvasImages";
 
 // What a canvas document holds where it does not read as a canvas: the
 // text as it is, which nothing here writes over.
@@ -17,10 +18,16 @@ export function CanvasUnreadable({ content }: { content: string }) {
 }
 
 // A canvas looked at, or the text it is where it does not read as one.
-export function CanvasRead({ content }: { content: string }) {
+export function CanvasRead({
+  content,
+  images,
+}: {
+  content: string;
+  images?: CanvasImages;
+}) {
   const pages = canvasOf(content);
   return pages ? (
-    <CanvasEditor pages={pages} />
+    <CanvasEditor pages={pages} images={images} />
   ) : (
     <CanvasUnreadable content={content} />
   );

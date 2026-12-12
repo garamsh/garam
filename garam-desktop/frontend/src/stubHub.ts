@@ -62,6 +62,8 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   documentHtml: async () => "",
+  canvasImages: async () => [],
+  putCanvasImage: async () => {},
   createDocument: async () => {
     throw new Error("no hub");
   },

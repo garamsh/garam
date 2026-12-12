@@ -1,4 +1,5 @@
 import type { Word } from "./messages.en";
+import { settingsKo } from "./messages.settings.ko";
 
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.
@@ -242,4 +243,5 @@ export const ko: Record<Word, string> = {
   "members.readFailed": "구성원을 읽지 못했습니다: {reason}",
   "members.changeFailed": "구성원을 바꾸지 못했습니다: {reason}",
   "error.internal": "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
+  ...settingsKo,
 };

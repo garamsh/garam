@@ -10,19 +10,21 @@ import {
   type SecretAnswer,
   SecretState,
 } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
+import type { Word } from "./messages.en";
 import { nameOf } from "./names";
 import { usePolled } from "./usePolled";
 
 // What the owner does about a step a secret's answer did not take.
-const unanswered = (answer: SecretAnswer) => {
+const unanswered = (t: ReturnType<typeof useT>, answer: SecretAnswer) => {
   switch (answer.state) {
     case SecretState.SecretNoKeyring:
-      return "This computer has no keyring to keep a secret in. Install and start a Secret Service keyring, such as GNOME Keyring, then try again.";
+      return t("secrets.noKeyring");
     case SecretState.SecretKeyringLocked:
-      return "The keyring is locked. Unlock it when your computer asks, then try again.";
+      return t("secrets.locked");
     case SecretState.SecretKeyringRefused:
-      return `The keyring refused: ${answer.detail}`;
+      return t("secrets.refused", { detail: answer.detail });
     case SecretState.SecretDone:
       return "";
     default:
@@ -38,14 +40,17 @@ const sitesOf = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 // The owner's secrets: each one's name, the sites its value may go to
 // and the bots given it. A value goes in once and is never read back.
 export function Secrets({ core }: { core: HubCore }) {
+  const t = useT();
   const { data: secrets, failure, refresh } = usePolled(core.secrets);
   const names = nameOf(usePolled(core.participants).data);
   const [adding, setAdding] = useState(false);
 
   return (
-    <section aria-label="Secrets" className="flex flex-col gap-3">
+    <section aria-label={t("secrets.title")} className="flex flex-col gap-3">
       <div className="flex items-center gap-3 pt-2">
-        <h1 className="text-2xl font-bold tracking-tight">Secrets</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {t("secrets.title")}
+        </h1>
         {!adding && (
           <Button
             variant="outline"
@@ -53,16 +58,16 @@ export function Secrets({ core }: { core: HubCore }) {
             className="ml-auto"
             onClick={() => setAdding(true)}
           >
-            New secret
+            {t("secrets.new")}
           </Button>
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Values stay in your computer’s keyring and are never shown again.
+        {t("secrets.kept")}
       </p>
       {failure && (
         <p role="alert" className="text-xs text-danger">
-          Couldn’t read the secrets: {failure}
+          {t("secrets.unreadable", { reason: failure })}
         </p>
       )}
       {adding && (
@@ -76,7 +81,7 @@ export function Secrets({ core }: { core: HubCore }) {
         />
       )}
       {secrets?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No secrets yet.</p>
+        <p className="text-sm text-muted-foreground">{t("secrets.none")}</p>
       )}
       {secrets?.map((secret) => (
         <SecretCard
@@ -98,9 +103,10 @@ function SitesField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   return (
     <label className="flex flex-col gap-1.5 text-sm font-medium">
-      Allowed sites
+      {t("secrets.sites")}
       <Textarea
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -121,6 +127,7 @@ function NewSecretForm({
   added: () => void;
   cancel: () => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   // Held only until the secret is kept, which closes the form.
   const [value, setValue] = useState("");
@@ -138,11 +145,11 @@ function NewSecretForm({
     core.addSecret({ name, value, sites: sitesOf(sites) }).then(
       (answer) => {
         if (answer.state === SecretState.SecretDone) return added();
-        setFailure(unanswered(answer));
+        setFailure(unanswered(t, answer));
         setBusy(false);
       },
       (error) => {
-        setFailure(`Couldn’t add the secret: ${message(error)}`);
+        setFailure(t("secrets.addFailed", { reason: message(error) }));
         setBusy(false);
       },
     );
@@ -151,12 +158,12 @@ function NewSecretForm({
   return (
     <form
       onSubmit={submit}
-      aria-label="New secret"
+      aria-label={t("secrets.new")}
       className="rounded-xl border bg-card p-4"
     >
       <fieldset disabled={busy} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Name
+          {t("secrets.name")}
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -164,7 +171,7 @@ function NewSecretForm({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Value
+          {t("secrets.value")}
           <Input
             type="password"
             autoComplete="new-password"
@@ -181,10 +188,10 @@ function NewSecretForm({
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={cancel}>
-            Cancel
+            {t("secrets.cancel")}
           </Button>
           <Button type="submit" size="sm" disabled={!complete}>
-            {busy ? "Adding…" : "Add secret"}
+            {busy ? t("secrets.adding") : t("secrets.add")}
           </Button>
         </div>
       </fieldset>
@@ -203,6 +210,7 @@ function SecretCard({
   names: (id: string) => string;
   changed: () => void;
 }) {
+  const t = useT();
   // The field's text while the sites are being changed.
   const [draft, setDraft] = useState<string>();
   const [removing, setRemoving] = useState(false);
@@ -212,7 +220,7 @@ function SecretCard({
   const uses = secret.uses ?? [];
 
   const step = (
-    what: string,
+    failed: Word,
     call: () => Promise<SecretAnswer>,
     done: () => void,
   ) => {
@@ -222,13 +230,13 @@ function SecretCard({
       .then(
         (answer) => {
           if (answer.state !== SecretState.SecretDone) {
-            setFailure(unanswered(answer));
+            setFailure(unanswered(t, answer));
             return;
           }
           done();
           changed();
         },
-        (error) => setFailure(`Couldn’t ${what}: ${message(error)}`),
+        (error) => setFailure(t(failed, { reason: message(error) })),
       )
       .finally(() => setBusy(false));
   };
@@ -236,7 +244,7 @@ function SecretCard({
     event.preventDefault();
     if (draft === undefined || !sitesOf(draft).length) return;
     step(
-      "change the sites",
+      "secrets.changeFailed",
       // An empty value keeps the one the keyring holds.
       () =>
         core.changeSecret(secret.id, {
@@ -260,7 +268,7 @@ function SecretCard({
     >
       <h2 className="text-sm font-semibold break-words">{secret.name}</h2>
       {draft === undefined ? (
-        <ul aria-label="Allowed sites" className="flex flex-wrap gap-1">
+        <ul aria-label={t("secrets.sites")} className="flex flex-wrap gap-1">
           {sites.map((site) => (
             <li
               key={site}
@@ -271,28 +279,28 @@ function SecretCard({
           ))}
         </ul>
       ) : (
-        <form onSubmit={save} aria-label="Change allowed sites">
+        <form onSubmit={save} aria-label={t("secrets.changeSites")}>
           <fieldset disabled={busy} className="flex flex-col gap-2">
             <SitesField value={draft} onChange={setDraft} />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={close}>
-                Cancel
+                {t("secrets.cancel")}
               </Button>
               <Button type="submit" size="sm" disabled={!sitesOf(draft).length}>
-                Save
+                {t("secrets.save")}
               </Button>
             </div>
           </fieldset>
         </form>
       )}
       {uses.length > 0 && (
-        <ul aria-label="Bots given it" className="flex flex-col gap-1">
+        <ul aria-label={t("secrets.givenTo")} className="flex flex-col gap-1">
           {uses.map((use) => (
             <li key={use.bot} className="flex items-center gap-2 text-sm">
               {names(use.bot)}
               {!use.protected && (
                 <>
-                  <Badge variant="destructive">Not protected</Badge>
+                  <Badge variant="destructive">{t("secrets.notProtected")}</Badge>
                   <span className="font-mono text-xs text-muted-foreground">
                     {use.env}
                   </span>
@@ -310,16 +318,15 @@ function SecretCard({
       {removing && (
         <div
           role="group"
-          aria-label={`Remove ${secret.name}?`}
+          aria-label={t("secrets.removeAsk", { name: secret.name })}
           className="flex flex-col gap-2 rounded-lg border px-3 py-2"
         >
           <p className="text-sm">
-            Remove {secret.name}? Every bot loses it, and its value leaves the
-            keyring.
+            {t("secrets.removeWarn", { name: secret.name })}
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={close}>
-              Keep it
+              {t("secrets.keep")}
             </Button>
             <Button
               variant="destructive"
@@ -327,13 +334,13 @@ function SecretCard({
               disabled={busy}
               onClick={() =>
                 step(
-                  "remove the secret",
+                  "secrets.removeFailed",
                   () => core.removeSecret(secret.id),
                   close,
                 )
               }
             >
-              Remove {secret.name}
+              {t("secrets.removeNamed", { name: secret.name })}
             </Button>
           </div>
         </div>
@@ -345,10 +352,10 @@ function SecretCard({
             size="sm"
             onClick={() => setDraft(sites.join("\n"))}
           >
-            Edit sites
+            {t("secrets.editSites")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setRemoving(true)}>
-            Remove
+            {t("secrets.remove")}
           </Button>
         </div>
       )}

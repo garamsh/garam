@@ -19,6 +19,11 @@ func (s *service) UseSecret(ctx context.Context, bot, secret string) error {
 	return s.use(ctx, bot, permission.ActionSecretUse, secret, "use")
 }
 
+// ReachSite implements Service.
+func (s *service) ReachSite(ctx context.Context, bot, host string) error {
+	return s.use(ctx, bot, permission.ActionSiteReach, host, "reach")
+}
+
 // use checks bot's action on resource, and asks the owner for the
 // grant it needs. verb names the action in an error.
 func (s *service) use(ctx context.Context, bot string, action permission.Action, resource, verb string) error {
@@ -39,7 +44,17 @@ func (s *service) use(ctx context.Context, bot string, action permission.Action,
 		}
 		return errorx.Wrap(ErrNeedsGrant, fmt.Sprintf("%s %q", verb, resource))
 	}
-	return errorx.Wrap(ErrDenied, fmt.Sprintf("%s %q", verb, resource))
+	return errorx.Wrap(ErrDenied, fmt.Sprintf("%s %q%s", verb, resource, s.why(ctx, bot, action, resource)))
+}
+
+// why is the organization's reason for a denial, as ": reason", and
+// empty where the denial is the PC's own.
+func (s *service) why(ctx context.Context, bot string, action permission.Action, resource string) string {
+	reason, err := s.permission.Denial(ctx, bot, action, resource)
+	if err != nil || reason == "" {
+		return ""
+	}
+	return ": " + reason
 }
 
 // Requests implements Service.

@@ -12,5 +12,8 @@ import (
 // identifier; message.Service is one.
 type Requests interface {
 	UseSecret(ctx context.Context, bot, secret string) error
+	// ReachSite says whether bot may reach host, which only an
+	// organization the bot is shown to can refuse.
+	ReachSite(ctx context.Context, bot, host string) error
 	DeclineAll(ctx context.Context, action permission.Action, resource string) error
 }

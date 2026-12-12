@@ -3,7 +3,7 @@ import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
-import type { HubCore } from "./hub";
+import type { HubCore, OrganizationDecisions } from "./hub";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Bot, BotSettings, Core } from "./place";
@@ -15,6 +15,13 @@ const OWN = "cluster";
 // A DNS name whose last label begins with a letter, as the Bot's
 // declaration asks of an egress host.
 const HOST = /^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)*[a-z]([-a-z0-9]*[a-z0-9])?$/;
+
+// The words for what an organization decides.
+const ACTIONS = {
+  "tool-call": "botPermissions.action.tool-call",
+  "site-reach": "botPermissions.action.site-reach",
+  "secret-use": "botPermissions.action.secret-use",
+} as const;
 
 // What one bot may do: who holds a standing allow to chat with, mail
 // and wake it, with the PC-wide limits that stand over those allows,
@@ -37,6 +44,7 @@ export function BotPermissions({
   const [busy, setBusy] = useState(false);
 
   const [declared, setDeclared] = useState<BotSettings>();
+  const [decisions, setDecisions] = useState<OrganizationDecisions>();
   const [host, setHost] = useState("");
 
   useEffect(() => {
@@ -48,6 +56,23 @@ export function BotPermissions({
         ),
       );
   }, [core, name, t]);
+
+  const declaredHosts = (declared?.settings.environment.internet ?? []).join(
+    ",",
+  );
+  useEffect(() => {
+    if (!declared) return;
+    core
+      .organizationDecisions(
+        name,
+        declaredHosts ? declaredHosts.split(",") : [],
+      )
+      .then(setDecisions, (error: unknown) =>
+        setProblem(
+          t("botPermissions.readFailed", { reason: message(error, t) }),
+        ),
+      );
+  }, [core, name, declared, declaredHosts, t]);
 
   const run = (step: Promise<unknown>) => {
     setBusy(true);
@@ -103,6 +128,11 @@ export function BotPermissions({
     );
   };
 
+  const formatDateTime = (at: string) =>
+    new Date(at).toLocaleString(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
   const limits = data?.limits;
   return (
     <div className="flex flex-col gap-5">
@@ -251,6 +281,56 @@ export function BotPermissions({
           </p>
         )}
       </section>
+      {decisions?.organizations.map((one) => {
+        const held = one.decisions.filter((d) => !d.known || !d.allow);
+        return (
+          <section key={one.id} className="flex flex-col gap-2">
+            <h2 className="text-sm font-semibold">
+              {t("botPermissions.organization", { name: one.id })}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {one.unknown
+                ? t("botPermissions.organizationDoesNotKnow", {
+                    name: one.id,
+                  })
+                : one.fetchedAt
+                  ? t(
+                      one.offline
+                        ? "botPermissions.organizationOffline"
+                        : "botPermissions.organizationFetched",
+                      { at: formatDateTime(one.fetchedAt) },
+                    )
+                  : t("botPermissions.organizationNone")}
+            </p>
+            {held.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t("botPermissions.organizationDeniesNothing")}
+              </p>
+            ) : (
+              <ul className="divide-y rounded-xl border bg-card">
+                {held.map((d) => (
+                  <li
+                    key={`${d.action}/${d.target}`}
+                    className="flex items-center gap-3 px-4 py-2 text-sm"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="text-xs text-muted-foreground">
+                        {t(ACTIONS[d.action as keyof typeof ACTIONS])}{" "}
+                      </span>
+                      <span className="font-mono">
+                        {decisions.labels[d.target] ?? d.target}
+                      </span>
+                    </span>
+                    <span className="text-xs text-danger">
+                      {d.reason}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

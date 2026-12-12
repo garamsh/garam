@@ -428,6 +428,69 @@ func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 	return usage, nil
 }
 
+// Identity answers who is signed in as the GRN the platform names the
+// person by, which stays the same for the person across sign-ins.
+func (c *Client) Identity(ctx context.Context) (string, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	resp, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return "", errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return "", refusal(resp.HTTPResponse, resp.Body)
+	}
+	return resp.JSON200.Grn, nil
+}
+
+// BotCheck is one question of CheckBot: an action (tool-call,
+// site-reach or secret-use) and the tool, host or secret it is taken on.
+type BotCheck struct {
+	Action string
+	Target string
+}
+
+// BotDecision is the organization's answer to one BotCheck.
+type BotDecision struct {
+	BotCheck
+	Allow bool
+}
+
+// CheckBot asks org's policy whether its bot may take each of checks on
+// its PC, as the signed-in person who may read the organization's bots
+// (ADR-0248). The answers come in the order asked. A bot org holds no
+// declaration of is errorx.KindNotFound.
+func (c *Client) CheckBot(ctx context.Context, org, bot string, checks []BotCheck) ([]BotDecision, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	asked := make([]platformsdk.BotPermissionCheck, len(checks))
+	for i, k := range checks {
+		asked[i] = platformsdk.BotPermissionCheck{Action: platformsdk.BotPermissionAction(k.Action), Target: k.Target}
+	}
+	resp, err := api.CheckBotPermissionsWithResponse(ctx, org, bot, platformsdk.BotPermissionCheckRequest{Checks: asked})
+	if err != nil {
+		return nil, errorx.Wrap(err, "check the bot's permissions", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	if len(resp.JSON200.Results) != len(checks) {
+		return nil, errorx.New(errorx.KindUnavailable, "the API did not answer every bot permission check")
+	}
+	answers := make([]BotDecision, len(checks))
+	for i, r := range resp.JSON200.Results {
+		answers[i] = BotDecision{
+			BotCheck: BotCheck{Action: string(r.Action), Target: r.Target},
+			Allow:    r.Decision == platformsdk.Allow,
+		}
+	}
+	return answers, nil
+}
+
 // Web is the address of garam in a browser.
 func (c *Client) Web() string { return c.session.Endpoint }
 

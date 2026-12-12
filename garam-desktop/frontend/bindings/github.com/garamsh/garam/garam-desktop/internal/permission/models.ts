@@ -26,6 +26,13 @@ export enum Action {
      * SecretUse is a bot's use of one of the owner's secrets.
      */
     ActionSecretUse = "secret.use",
+
+    /**
+     * SiteReach is a bot's reach of a host with a secret. The PC's own
+     * rule for it is the secret's list of sites, which the secret
+     * checks; only an organization's decision comes through here.
+     */
+    ActionSiteReach = "site.reach",
 };
 
 /**

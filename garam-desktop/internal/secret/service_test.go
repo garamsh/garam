@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -68,6 +70,7 @@ type keyring struct {
 	absent  bool
 	refuse  bool
 	deletes []string
+	reads   int
 }
 
 func (k *keyring) Available(context.Context) error {
@@ -78,6 +81,7 @@ func (k *keyring) Available(context.Context) error {
 }
 
 func (k *keyring) Get(_ context.Context, ref string) (secret.Value, error) {
+	k.reads++
 	v, ok := k.values[ref]
 	if !ok {
 		return "", secret.ErrValueGone
@@ -107,12 +111,20 @@ type hub struct {
 
 func open(t *testing.T, path string, k *keyring, transport http.RoundTripper) hub {
 	t.Helper()
+	return openWith(t, path, k, transport)
+}
+
+// openWith is open with options on the permission service.
+func openWith(
+	t *testing.T, path string, k *keyring, transport http.RoundTripper, options ...permission.Option,
+) hub {
+	t.Helper()
 	db, err := store.Open(t.Context(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	participants := participant.NewService(participantsqlite.New(db), bots{})
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
-	permissions := permission.NewService(permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
+	permissions := permission.NewService(permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now, options...)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	return hub{
 		secrets:  secret.NewService(sqlite.New(db), k, permissions, messages, transport, reservedName),
@@ -649,3 +661,41 @@ func TestEnvironment_FollowsAGrantTheOwnerRevokes(t *testing.T) {
 
 // reservedName stands for the harness's own list, which the app wiring gives.
 func reservedName(name string) bool { return strings.HasPrefix(name, "ANTHROPIC_") }
+
+// denyingSites is an orgpolicy.Service whose organization denies the
+// sites it names and allows all else.
+type denyingSites struct {
+	orgpolicy.Service
+	denied []string
+}
+
+func (d denyingSites) Decide(_ context.Context, _ string, a orgpolicy.Action, target string) (orgpolicy.Decision, error) {
+	return orgpolicy.Decision{Covered: true, Allow: a != orgpolicy.SiteReach || !slices.Contains(d.denied, target)}, nil
+}
+
+func TestSend_IsRefusedWhereTheOrganizationDeniesTheHostBeforeTheValueIsRead(t *testing.T) {
+	s := newSite(t, echo)
+	host := strings.Split(s.host(), ":")[0]
+	path := filepath.Join(t.TempDir(), "hub.db")
+	k := &keyring{values: map[string]string{}}
+	h := openWith(t, path, k, s.server.Client().Transport,
+		permission.WithOrganizations(denyingSites{denied: []string{host}}))
+	db, err := store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = participant.NewService(participantsqlite.New(db), bots{}).
+		CreateBot(t.Context(), participant.NewBot{Name: "ann"})
+	require.NoError(t, err)
+	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
+	require.NoError(t, err)
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+	r := bearer(s)
+	r.Secret = added.ID
+	reads := k.reads
+
+	_, err = h.secrets.Send(t.Context(), "ann", r)
+
+	require.ErrorIs(t, err, message.ErrDenied)
+	assert.Empty(t, s.requests(), "nothing is sent to a site the organization denies")
+	assert.Equal(t, reads, k.reads, "the value is not read from the keyring")
+}

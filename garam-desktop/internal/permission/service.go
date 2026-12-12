@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 )
 
 // mailWindow is the hour the mail limit counts over.
@@ -29,16 +31,34 @@ type Service interface {
 }
 
 type service struct {
-	repository   Repository
-	participants Participants
-	history      History
-	now          func() time.Time
+	repository    Repository
+	participants  Participants
+	history       History
+	now           func() time.Time
+	organizations orgpolicy.Service
+}
+
+// Option changes what NewService makes.
+type Option func(*service)
+
+// WithOrganizations puts the decisions of the organizations a bot is
+// shown to over the PC's rules for the bot's tools, sites and secrets:
+// an organization's deny turns an allow or a needed grant into a deny,
+// and its allow lifts no deny of the PC's.
+func WithOrganizations(o orgpolicy.Service) Option {
+	return func(s *service) { s.organizations = o }
 }
 
 // NewService returns the Service over repository, asking participants
 // and history for the facts of a check.
-func NewService(repository Repository, participants Participants, history History, now func() time.Time) Service {
-	return &service{repository: repository, participants: participants, history: history, now: now}
+func NewService(
+	repository Repository, participants Participants, history History, now func() time.Time, options ...Option,
+) Service {
+	s := &service{repository: repository, participants: participants, history: history, now: now}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 
 func (s *service) Grant(ctx context.Context, g Grant) error {

@@ -98,6 +98,8 @@ func TestValidateAccess(t *testing.T) {
 		{"a little clock skew", registration.ActorOwner, registration.TargetChat, now.Add(time.Minute), true},
 		{"an unknown actor", "stranger", registration.TargetChat, now, false},
 		{"an unknown target", registration.ActorOwner, "workspace", now, false},
+		{"a time in 1970", registration.ActorOwner, registration.TargetChat, time.Unix(0, 0), false},
+		{"a rotation is no entry a bot writes", registration.ActorOwner, registration.TargetCredential, now, false},
 		{"no time", registration.ActorOwner, registration.TargetChat, time.Time{}, false},
 		{"a time that has not come", registration.ActorOwner, registration.TargetChat, now.Add(time.Hour), false},
 	}

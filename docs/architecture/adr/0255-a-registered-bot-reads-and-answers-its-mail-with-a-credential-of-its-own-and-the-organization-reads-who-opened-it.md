@@ -53,8 +53,14 @@ organization).
    active.** `issueRegisteredBotCredential` is the registration owner's
    call on an `active` registration; it answers the secret in that one
    response with `Cache-Control: no-store`, and it cannot be read
-   again. Issuing again replaces the credential and the previous one
-   stops at once. An administrator accepting the registration does not
+   again. The first collection is the only free one: a later
+   `issueRegisteredBotCredential` is a rotation, which revokes the old
+   credential at once and writes an entry with target `credential` to
+   the bot's access record (decision 5), in the same transaction, so a
+   credential is never minted silently and the organization reads who
+   rotated it and when. Rotations are capped at 1000 a bot. The issue
+   locks the registration row, so an end and an issue cannot
+   interleave and leave a credential beside an ended registration. An administrator accepting the registration does not
    receive it, since the person who accepts is not the bot's side of
    the handshake, and garam cannot hold the secret to hand it over
    later. The credential therefore arrives on the owner's desktop,
@@ -71,7 +77,10 @@ organization).
    - an organization that is deleted takes it by the same cascade.
 
    Authenticating also joins the state, so a credential row that
-   somehow outlived the state is refused.
+   somehow outlived the state is refused. The credential is found by
+   the SHA-256 of a 256-bit random secret in an indexed lookup rather
+   than compared in constant time: a hash of a secret with that much
+   entropy leaks nothing a timing difference could help guess.
 5. **The access trace has a table and a route.** The desktop writes an
    entry, with the bot's credential, when the owner or a personal bot
    acting for the owner opens this bot's mailbox or chat: an actor
@@ -79,10 +88,19 @@ organization).
    time the desktop opened it. It is the desktop that knows, since the
    open happens on the PC; garam records what it is told and enforces
    nothing there (ADR-0251 decision 6). An entry with an unknown actor
-   or target, or a time more than five minutes ahead, is refused. A bot
-   holds at most 10000 entries and refuses more with 429, so a
-   credential cannot grow the table without end and no entry the
-   organization has not read is dropped.
+   or target, or a time more than five minutes ahead or more than a
+   year behind, is refused; a bot cannot write the `credential` target,
+   which only a rotation writes. The writer is the party being audited,
+   so the trace holds what the desktop reports, and the organization
+   reads it as that and not as proof. Writes are limited so a flood
+   neither erases nor hides entries: a credential writes at most 60
+   entries a minute (429), a bot's record holds 10000 entries it wrote,
+   and past that further entries are refused with 429 and the
+   registration's `traceFullAt` is set, which every read of the
+   registration returns, so the organization sees a full record and not
+   a quiet one. Nothing is dropped, and a rotation is written beside a
+   full record. garam has no update or delete path for an entry, and the
+   database does not enforce that beyond the cascades.
 6. **The organization reads it.** `listRegisteredBotAccess` asks
    `iam:bot.register`, the administrators who accept registered bots
    (ADR-0251 decision 4), newest first and paged by time. A member
@@ -96,7 +114,8 @@ organization).
 - The desktop (#2776, #2781) holds one secret per registered bot and
   calls these routes with it; until it exists nothing calls them.
 - A bot that wants a new secret, or has lost it, asks its owner for
-  another: the owner's session issues it again.
+  another: the owner's session rotates it, and the organization reads
+  that it did.
 - A holder of the credential on a member's PC, the owner included, can
   read that bot's mail. That is the exposure ADR-0251 decision 6 states
   to the organization before it accepts, and it is why the trace exists.

@@ -3410,9 +3410,13 @@ paths:
       description: >-
         For an `active` registration the signed-in person owns. Answers
         the credential once; garam keeps its hash only, so it cannot be
-        read again. Issuing again replaces the credential, and ending the
-        registration, or its owner leaving or being removed, revokes it
-        (ADR-0255). The credential reaches this bot's mail and access
+        read again. The first call is free; a later one rotates the
+        credential: the old one stops at once and an entry with target
+        `credential` is written to the bot's access record, which the
+        organization's administrators read, so a credential is never
+        minted silently. A rotation past 1000 is refused with 429. Ending
+        the registration, or its owner leaving or being removed, revokes
+        the credential (ADR-0255). It reaches this bot's mail and access
         routes and nothing else, and the owner's session reaches none of
         them.
       parameters:
@@ -3432,6 +3436,8 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -3506,8 +3512,11 @@ paths:
         bot acting for them, opens this registered bot's mailbox or chats
         with it (ADR-0255, #2481). The organization reads the entries with
         `listRegisteredBotAccess`. An entry is kept after the registration
-        ends; a registration that is not active takes none. A record holds
-        10000 entries and refuses more with 429.
+        ends; a registration that is not active takes none. A bot's credential writes at most 60 entries
+        a minute (429), and a record holds 10000 entries it wrote: past
+        that further entries are refused with 429 and the registration's
+        `traceFullAt` is set, so the organization sees the record is full
+        and not quiet. Nothing is dropped.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -5135,6 +5144,7 @@ components:
       x-go-name: RegisteredBotMailId
       schema:
         type: string
+        maxLength: 64
     registeredBotSlug:
       name: bot
       in: path
@@ -7660,6 +7670,12 @@ components:
           type: string
           format: date-time
           description: When where the bot runs or its isolation last changed while active.
+        traceFullAt:
+          type: string
+          format: date-time
+          description: >-
+            When the bot's access record first refused an entry for being
+            full, so the organization sees it is full and not quiet.
         endedAt:
           type: string
           format: date-time
@@ -7740,7 +7756,7 @@ components:
           enum: [owner, personal_bot]
         target:
           type: string
-          enum: [mailbox, chat]
+          enum: [mailbox, chat, credential]
         openedAt:
           type: string
           format: date-time

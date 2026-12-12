@@ -327,9 +327,17 @@ func TestRegistrationStore_TheCredentialStandsForTheActiveRegistrationAlone(t *t
 	got, err := w.store.Authenticate(ctx, first.Hash)
 	require.NoError(t, err)
 	assert.Equal(t, b.GRN, got)
+	none, err := w.store.Accesses(ctx, b.GRN, time.Now().Add(time.Minute), registration.MaxTraceRead)
+	require.NoError(t, err)
+	assert.Empty(t, none, "the first collection writes no entry")
 	second := issue(t, w, b)
 	_, err = w.store.Authenticate(ctx, first.Hash)
-	assert.ErrorIs(t, err, registration.ErrCredentialInvalid, "issuing again replaces")
+	assert.ErrorIs(t, err, registration.ErrCredentialInvalid, "a rotation revokes the old at once")
+	rotations, err := w.store.Accesses(ctx, b.GRN, time.Now().Add(time.Minute), registration.MaxTraceRead)
+	require.NoError(t, err)
+	require.Len(t, rotations, 1, "and is written to the access record")
+	assert.Equal(t, registration.TargetCredential, rotations[0].Target)
+	assert.Equal(t, registration.ActorOwner, rotations[0].Actor)
 	_, err = w.store.Authenticate(ctx, second.Hash)
 	require.NoError(t, err)
 	_, err = w.store.Authenticate(ctx, registration.HashCredential("garam_rbt_unknown"))
@@ -423,4 +431,48 @@ func TestRegistrationStore_TheAccessRecordKeepsWhoOpenedTheBot(t *testing.T) {
 	kept, err := w.store.Accesses(ctx, b.GRN, time.Now().Add(time.Minute), registration.MaxTraceRead)
 	require.NoError(t, err)
 	assert.Len(t, kept, 3, "the record stays with the organization")
+}
+
+// TestRegistrationStore_AFloodNeitherErasesNorHidesEntries holds the
+// limits of the access record against the schema: a credential writes
+// at most a minute's worth of entries, a record that holds as many as
+// it may refuses more and marks the registration, and a rotation is
+// still written beside a full record.
+func TestRegistrationStore_AFloodNeitherErasesNorHidesEntries(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "regflood")
+	b := activeRegistration(t, w, w.owner)
+	issue(t, w, b)
+	opened := time.Now().Add(-time.Minute)
+
+	for i := 0; i < registration.MaxTraceWritesPerMinute; i++ {
+		_, err := w.store.RecordAccess(ctx, b.GRN, registration.ActorOwner, registration.TargetChat, opened)
+		require.NoError(t, err)
+	}
+	_, err := w.store.RecordAccess(ctx, b.GRN, registration.ActorOwner, registration.TargetChat, opened)
+	assert.ErrorIs(t, err, registration.ErrTraceRate, "past a minute's writes")
+	held, err := w.store.Get(ctx, b.GRN)
+	require.NoError(t, err)
+	assert.True(t, held.TraceFullAt.IsZero(), "a rate refusal does not say the record is full")
+
+	// Fill the record as old entries, so the rate window is clear.
+	_, err = w.pool.Exec(ctx, `INSERT INTO registered_bot_access_traces (bot_grn, actor, target, opened_at, recorded_at)
+		SELECT $1, 'owner', 'chat', now(), now() - interval '1 hour' FROM generate_series(1, $2::int)`,
+		b.GRN.String(), registration.MaxTraces-registration.MaxTraceWritesPerMinute)
+	require.NoError(t, err)
+	// Wait out the minute without sleeping: age the entries written above.
+	_, err = w.pool.Exec(ctx, `UPDATE registered_bot_access_traces SET recorded_at = now() - interval '1 hour'`)
+	require.NoError(t, err)
+	_, err = w.store.RecordAccess(ctx, b.GRN, registration.ActorOwner, registration.TargetChat, opened)
+	assert.ErrorIs(t, err, registration.ErrTraceFull)
+	held, err = w.store.Get(ctx, b.GRN)
+	require.NoError(t, err)
+	assert.False(t, held.TraceFullAt.IsZero(), "the organization sees the record is full")
+	assert.Equal(t, registration.MaxTraces, countRows(t, w.pool,
+		`SELECT count(*) FROM registered_bot_access_traces WHERE bot_grn = $1`, b.GRN.String()), "nothing was dropped")
+
+	issue(t, w, b)
+	assert.Equal(t, 1, countRows(t, w.pool,
+		`SELECT count(*) FROM registered_bot_access_traces WHERE bot_grn = $1 AND target = 'credential'`, b.GRN.String()),
+		"a rotation is written beside a full record")
 }

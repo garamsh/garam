@@ -23,6 +23,7 @@ type RegisteredBot struct {
 	DecidedAt      pgtype.Timestamptz
 	PlaceChangedAt pgtype.Timestamptz
 	EndedAt        pgtype.Timestamptz
+	TraceFullAt    pgtype.Timestamptz
 }
 
 type RegisteredBotAccessTrace struct {

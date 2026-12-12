@@ -492,6 +492,9 @@ func registeredBotToAPI(b registration.Bot, withSoul bool) apigen.RegisteredBot 
 	if !b.DecidedAt.IsZero() {
 		out.DecidedAt = &b.DecidedAt
 	}
+	if !b.TraceFullAt.IsZero() {
+		out.TraceFullAt = &b.TraceFullAt
+	}
 	if !b.PlaceChangedAt.IsZero() {
 		out.PlaceChangedAt = &b.PlaceChangedAt
 	}

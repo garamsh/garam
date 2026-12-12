@@ -265,6 +265,10 @@ func (m *memoryRegistrations) IssueCredential(_ context.Context, g, owner grn.GR
 	for old, held := range m.credentials {
 		if held == g {
 			delete(m.credentials, old)
+			m.accesses = append(m.accesses, registration.Access{
+				ID: "a" + strconv.Itoa(len(m.accesses)+1), Bot: g, Actor: registration.ActorOwner,
+				Target: registration.TargetCredential, OpenedAt: time.Now().UTC(), RecordedAt: time.Now().UTC(),
+			})
 		}
 	}
 	m.credentials[hash] = g
@@ -709,9 +713,18 @@ func TestRegistration_ACredentialIsTheirsAloneAndFollowsTheRegistration(t *testi
 	assert.Empty(t, f.store.credentials)
 
 	_, first := f.activeBotCredential(t, bot)
+	assert.Empty(t, decodeBody[apigen.BotAccessList](t, f.do(t, "GET", f.botPath(bot, "/access"), "", f.admin)).Entries,
+		"the first collection is free")
 	_, second := f.activeBotCredential(t, bot)
 	assert.NotEqual(t, first, second)
-	assert.Equal(t, http.StatusUnauthorized, f.bearerDo(t, "GET", f.botPath(bot, "/mail"), "", first).Code, "issuing again replaces it")
+	assert.Equal(t, http.StatusUnauthorized, f.bearerDo(t, "GET", f.botPath(bot, "/mail"), "", first).Code, "a rotation revokes the old at once")
+	rotations := decodeBody[apigen.BotAccessList](t, f.do(t, "GET", f.botPath(bot, "/access"), "", f.admin)).Entries
+	require.Len(t, rotations, 1, "a rotation is never silent: the organization reads it")
+	assert.Equal(t, apigen.BotAccessTargetCredential, rotations[0].Target)
+	assert.Equal(t, apigen.BotAccessActorOwner, rotations[0].Actor)
+	assert.Equal(t, http.StatusBadRequest, f.bearerDo(t, "POST", f.botPath(bot, "/access"),
+		`{"actor":"owner","target":"credential","openedAt":"`+time.Now().UTC().Add(-time.Second).Format(time.RFC3339)+`"}`, second).Code,
+		"the bot cannot write a rotation entry")
 	assert.Equal(t, http.StatusOK, f.bearerDo(t, "GET", f.botPath(bot, "/mail"), "", second).Code)
 
 	other := f.request(t, offerBody)

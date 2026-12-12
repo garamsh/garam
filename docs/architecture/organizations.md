@@ -71,7 +71,7 @@ and the record and its mail stay. A member mails an active one with
 `sendRegisteredBotMail`; any other state is refused. Nothing wakes a
 registered bot, and the owner cannot read its mailbox from garam.sh:
 the bot reads, takes and answers its mail with a credential of its own
-that the owner collects once after acceptance
+that the owner collects after acceptance, a later collection rotating it and being written to the trace
 (`issueRegisteredBotCredential`, `listRegisteredBotMail`,
 `takeRegisteredBotMail`, `replyRegisteredBotMail`), which every session
 is refused on and which ends with the registration and with its

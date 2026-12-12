@@ -72,6 +72,18 @@ func (q *Queries) AuthenticateRegisteredBot(ctx context.Context, tokenHash strin
 	return bot_grn, err
 }
 
+const countRegisteredBotAccesses = `-- name: CountRegisteredBotAccesses :one
+SELECT count(*)::bigint FROM registered_bot_access_traces
+WHERE bot_grn = $1 AND target <> 'credential'
+`
+
+func (q *Queries) CountRegisteredBotAccesses(ctx context.Context, botGrn string) (int64, error) {
+	row := q.db.QueryRow(ctx, countRegisteredBotAccesses, botGrn)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRegistrations = `-- name: CountRegistrations :one
 SELECT (count(*) FILTER (WHERE state <> 'ended'))::int AS open, count(*)::int AS total
 FROM registered_bots
@@ -115,7 +127,7 @@ func (q *Queries) EndRegisteredBot(ctx context.Context, grn string) error {
 }
 
 const getRegisteredBot = `-- name: GetRegisteredBot :one
-SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, u.nickname AS owner_name
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, b.trace_full_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.grn = $1
 `
@@ -143,9 +155,21 @@ func (q *Queries) GetRegisteredBot(ctx context.Context, grn string) (GetRegister
 		&i.RegisteredBot.DecidedAt,
 		&i.RegisteredBot.PlaceChangedAt,
 		&i.RegisteredBot.EndedAt,
+		&i.RegisteredBot.TraceFullAt,
 		&i.OwnerName,
 	)
 	return i, err
+}
+
+const hasRegisteredBotCredential = `-- name: HasRegisteredBotCredential :one
+SELECT EXISTS (SELECT 1 FROM registered_bot_credentials WHERE bot_grn = $1)
+`
+
+func (q *Queries) HasRegisteredBotCredential(ctx context.Context, botGrn string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasRegisteredBotCredential, botGrn)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const holdMembership = `-- name: HoldMembership :one
@@ -199,29 +223,8 @@ func (q *Queries) InsertRegisteredBot(ctx context.Context, arg InsertRegisteredB
 	return err
 }
 
-const issueRegisteredBotCredential = `-- name: IssueRegisteredBotCredential :one
-INSERT INTO registered_bot_credentials (bot_grn, token_hash)
-SELECT b.grn, $1::text FROM registered_bots b
-WHERE b.grn = $2 AND b.owner_grn = $3 AND b.state = 'active'
-ON CONFLICT (bot_grn) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now()
-RETURNING bot_grn
-`
-
-type IssueRegisteredBotCredentialParams struct {
-	TokenHash string
-	BotGrn    string
-	OwnerGrn  string
-}
-
-func (q *Queries) IssueRegisteredBotCredential(ctx context.Context, arg IssueRegisteredBotCredentialParams) (string, error) {
-	row := q.db.QueryRow(ctx, issueRegisteredBotCredential, arg.TokenHash, arg.BotGrn, arg.OwnerGrn)
-	var bot_grn string
-	err := row.Scan(&bot_grn)
-	return bot_grn, err
-}
-
 const listActiveRegisteredBots = `-- name: ListActiveRegisteredBots :many
-SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, u.nickname AS owner_name
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, b.trace_full_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.org_grn = $1 AND b.state = 'active'
 ORDER BY b.created_at, b.grn
@@ -262,6 +265,7 @@ func (q *Queries) ListActiveRegisteredBots(ctx context.Context, arg ListActiveRe
 			&i.RegisteredBot.DecidedAt,
 			&i.RegisteredBot.PlaceChangedAt,
 			&i.RegisteredBot.EndedAt,
+			&i.RegisteredBot.TraceFullAt,
 			&i.OwnerName,
 		); err != nil {
 			return nil, err
@@ -371,7 +375,7 @@ func (q *Queries) ListRegisteredBotReplies(ctx context.Context, arg ListRegister
 }
 
 const listRegisteredBots = `-- name: ListRegisteredBots :many
-SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, u.nickname AS owner_name
+SELECT b.grn, b.org_grn, b.owner_grn, b.name, b.state, b.started_by, b.runs_on, b.isolation, b.soul, b.soul_version, b.created_at, b.decided_at, b.place_changed_at, b.ended_at, b.trace_full_at, u.nickname AS owner_name
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
 WHERE b.org_grn = $1
   AND ($2::text IS NULL OR b.owner_grn = $2::text)
@@ -414,6 +418,7 @@ func (q *Queries) ListRegisteredBots(ctx context.Context, arg ListRegisteredBots
 			&i.RegisteredBot.DecidedAt,
 			&i.RegisteredBot.PlaceChangedAt,
 			&i.RegisteredBot.EndedAt,
+			&i.RegisteredBot.TraceFullAt,
 			&i.OwnerName,
 		); err != nil {
 			return nil, err
@@ -479,21 +484,68 @@ func (q *Queries) ListWaitingMailOfBot(ctx context.Context, arg ListWaitingMailO
 	return items, nil
 }
 
+const lockActiveBotOfOwner = `-- name: LockActiveBotOfOwner :one
+SELECT grn FROM registered_bots
+WHERE grn = $1 AND owner_grn = $2 AND state = 'active'
+FOR UPDATE
+`
+
+type LockActiveBotOfOwnerParams struct {
+	Grn      string
+	OwnerGrn string
+}
+
+func (q *Queries) LockActiveBotOfOwner(ctx context.Context, arg LockActiveBotOfOwnerParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockActiveBotOfOwner, arg.Grn, arg.OwnerGrn)
+	var grn string
+	err := row.Scan(&grn)
+	return grn, err
+}
+
+const markRegisteredBotTraceFull = `-- name: MarkRegisteredBotTraceFull :exec
+UPDATE registered_bots SET trace_full_at = COALESCE(trace_full_at, now()) WHERE grn = $1
+`
+
+func (q *Queries) MarkRegisteredBotTraceFull(ctx context.Context, grn string) error {
+	_, err := q.db.Exec(ctx, markRegisteredBotTraceFull, grn)
+	return err
+}
+
+const putRegisteredBotCredential = `-- name: PutRegisteredBotCredential :exec
+INSERT INTO registered_bot_credentials (bot_grn, token_hash) VALUES ($1, $2)
+ON CONFLICT (bot_grn) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now()
+`
+
+type PutRegisteredBotCredentialParams struct {
+	BotGrn    string
+	TokenHash string
+}
+
+func (q *Queries) PutRegisteredBotCredential(ctx context.Context, arg PutRegisteredBotCredentialParams) error {
+	_, err := q.db.Exec(ctx, putRegisteredBotCredential, arg.BotGrn, arg.TokenHash)
+	return err
+}
+
 const recordRegisteredBotAccess = `-- name: RecordRegisteredBotAccess :one
 INSERT INTO registered_bot_access_traces (bot_grn, actor, target, opened_at)
 SELECT b.grn, $1::text, $2::text, $3::timestamptz
 FROM registered_bots b
 WHERE b.grn = $4 AND b.state = 'active'
-  AND (SELECT count(*) FROM registered_bot_access_traces t WHERE t.bot_grn = b.grn) < $5::bigint
+  AND (SELECT count(*) FROM registered_bot_access_traces t
+       WHERE t.bot_grn = b.grn AND t.target <> 'credential') < $5::bigint
+  AND (SELECT count(*) FROM registered_bot_access_traces t
+       WHERE t.bot_grn = b.grn AND t.target <> 'credential'
+         AND t.recorded_at > now() - interval '1 minute') < $6::bigint
 RETURNING id, bot_grn, actor, target, opened_at, recorded_at
 `
 
 type RecordRegisteredBotAccessParams struct {
-	Actor     string
-	Target    string
-	OpenedAt  pgtype.Timestamptz
-	BotGrn    string
-	MaxTraces int64
+	Actor        string
+	Target       string
+	OpenedAt     pgtype.Timestamptz
+	BotGrn       string
+	MaxTraces    int64
+	MaxPerMinute int64
 }
 
 func (q *Queries) RecordRegisteredBotAccess(ctx context.Context, arg RecordRegisteredBotAccessParams) (RegisteredBotAccessTrace, error) {
@@ -503,6 +555,7 @@ func (q *Queries) RecordRegisteredBotAccess(ctx context.Context, arg RecordRegis
 		arg.OpenedAt,
 		arg.BotGrn,
 		arg.MaxTraces,
+		arg.MaxPerMinute,
 	)
 	var i RegisteredBotAccessTrace
 	err := row.Scan(
@@ -514,6 +567,26 @@ func (q *Queries) RecordRegisteredBotAccess(ctx context.Context, arg RecordRegis
 		&i.RecordedAt,
 	)
 	return i, err
+}
+
+const recordRegisteredBotRotation = `-- name: RecordRegisteredBotRotation :one
+INSERT INTO registered_bot_access_traces (bot_grn, actor, target, opened_at)
+SELECT $1::text, 'owner', 'credential', now()
+WHERE (SELECT count(*) FROM registered_bot_access_traces t
+       WHERE t.bot_grn = $1 AND t.target = 'credential') < $2::bigint
+RETURNING id
+`
+
+type RecordRegisteredBotRotationParams struct {
+	BotGrn       string
+	MaxRotations int64
+}
+
+func (q *Queries) RecordRegisteredBotRotation(ctx context.Context, arg RecordRegisteredBotRotationParams) (string, error) {
+	row := q.db.QueryRow(ctx, recordRegisteredBotRotation, arg.BotGrn, arg.MaxRotations)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const replyRegisteredBotMail = `-- name: ReplyRegisteredBotMail :one

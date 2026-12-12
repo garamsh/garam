@@ -143,6 +143,9 @@ type Bot struct {
 	// is active and until it ends.
 	DecidedAt time.Time
 	EndedAt   time.Time
+	// TraceFullAt is when the bot's access record first refused an
+	// entry for being full, and the zero time if it never did.
+	TraceFullAt time.Time
 	// PlaceChangedAt is when RunsOn or Isolation last changed while
 	// the registration was active, and the zero time if never.
 	PlaceChangedAt time.Time
@@ -233,9 +236,12 @@ type Store interface {
 	// the time given, newest first, so a caller reaches older ones by
 	// asking again before the oldest it holds.
 	Replies(ctx context.Context, person grn.GRN, before time.Time, max int) ([]Mail, error)
-	// IssueCredential keeps the hash of owner's active bot's credential,
-	// replacing the one it held. A bot that is not owner's is
-	// ErrBotNotFound and one that is not active ErrNotActive.
+	// IssueCredential keeps the hash of owner's active bot's credential.
+	// The first is free; one issued while the bot holds another rotates
+	// it: the old stops at once and an entry of target credential is
+	// written to the bot's access record in the same transaction. A bot
+	// that is not owner's is ErrBotNotFound, one that is not active
+	// ErrNotActive, and one rotated too often ErrTooManyRotations.
 	IssueCredential(ctx context.Context, bot, owner grn.GRN, hash string) error
 	// Authenticate answers the active bot a credential's hash stands
 	// for, or ErrCredentialInvalid.

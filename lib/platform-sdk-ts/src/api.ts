@@ -1601,7 +1601,7 @@ export interface paths {
         put?: never;
         /**
          * Issue the credential a registered bot acts with. Requires the registration's owner.
-         * @description For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. Issuing again replaces the credential, and ending the registration, or its owner leaving or being removed, revokes it (ADR-0255). The credential reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+         * @description For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
          */
         post: operations["issueRegisteredBotCredential"];
         delete?: never;
@@ -1665,7 +1665,7 @@ export interface paths {
         put?: never;
         /**
          * Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
-         * @description The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+         * @description The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
          */
         post: operations["recordRegisteredBotAccess"];
         delete?: never;
@@ -3587,6 +3587,11 @@ export interface components {
              * @description When where the bot runs or its isolation last changed while active.
              */
             placeChangedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
+             */
+            traceFullAt?: string;
             /** Format: date-time */
             endedAt?: string;
         };
@@ -3632,7 +3637,7 @@ export interface components {
             /** @enum {string} */
             actor: "owner" | "personal_bot";
             /** @enum {string} */
-            target: "mailbox" | "chat";
+            target: "mailbox" | "chat" | "credential";
             /** Format: date-time */
             openedAt: string;
             /** Format: date-time */
@@ -7050,6 +7055,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

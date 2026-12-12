@@ -349,14 +349,17 @@ func (e BotAccessActor) Valid() bool {
 
 // Defines values for BotAccessTarget.
 const (
-	BotAccessTargetChat    BotAccessTarget = "chat"
-	BotAccessTargetMailbox BotAccessTarget = "mailbox"
+	BotAccessTargetChat       BotAccessTarget = "chat"
+	BotAccessTargetCredential BotAccessTarget = "credential"
+	BotAccessTargetMailbox    BotAccessTarget = "mailbox"
 )
 
 // Valid indicates whether the value is a known member of the BotAccessTarget enum.
 func (e BotAccessTarget) Valid() bool {
 	switch e {
 	case BotAccessTargetChat:
+		return true
+	case BotAccessTargetCredential:
 		return true
 	case BotAccessTargetMailbox:
 		return true
@@ -3287,6 +3290,9 @@ type RegisteredBot struct {
 	SoulVersion *int                   `json:"soulVersion,omitempty"`
 	StartedBy   RegisteredBotStartedBy `json:"startedBy"`
 	State       RegisteredBotState     `json:"state"`
+
+	// TraceFullAt When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
+	TraceFullAt *time.Time `json:"traceFullAt,omitempty"`
 }
 
 // RegisteredBotStartedBy defines model for RegisteredBot.StartedBy.
@@ -5628,7 +5634,7 @@ type ClientInterface interface {
 
 	// RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5637,7 +5643,7 @@ type ClientInterface interface {
 
 	// RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5682,7 +5688,7 @@ type ClientInterface interface {
 
 	// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
 	//
-	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. Issuing again replaces the credential, and ending the registration, or its owner leaving or being removed, revokes it (ADR-0255). The credential reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
 	IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9289,7 +9295,7 @@ func (c *Client) ListRegisteredBotAccess(ctx context.Context, org Org, registere
 
 // RecordRegisteredBotAccessWithBody Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9308,7 +9314,7 @@ func (c *Client) RecordRegisteredBotAccessWithBody(ctx context.Context, org Org,
 
 // RecordRegisteredBotAccess Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9403,7 +9409,7 @@ func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registered
 
 // IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
 //
-// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. Issuing again replaces the credential, and ending the registration, or its owner leaving or being removed, revokes it (ADR-0255). The credential reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
 //
 // Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
 func (c *Client) IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18975,7 +18981,7 @@ type ClientWithResponsesInterface interface {
 
 	// RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18984,7 +18990,7 @@ type ClientWithResponsesInterface interface {
 
 	// RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 	//
-	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+	// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -19029,7 +19035,7 @@ type ClientWithResponsesInterface interface {
 
 	// IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
 	//
-	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. Issuing again replaces the credential, and ending the registration, or its owner leaving or being removed, revokes it (ADR-0255). The credential reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28848,6 +28854,8 @@ type IssueRegisteredBotCredentialResponse struct {
 	JSON404 *Error
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
 }
@@ -28875,6 +28883,11 @@ func (r IssueRegisteredBotCredentialResponse) GetJSON404() *Error {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r IssueRegisteredBotCredentialResponse) GetJSON409() *Error {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r IssueRegisteredBotCredentialResponse) GetJSON429() *Error {
+	return r.JSON429
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -32613,7 +32626,7 @@ func (c *ClientWithResponses) ListRegisteredBotAccessWithResponse(ctx context.Co
 
 // RecordRegisteredBotAccessWithBodyWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -32628,7 +32641,7 @@ func (c *ClientWithResponses) RecordRegisteredBotAccessWithBodyWithResponse(ctx 
 
 // RecordRegisteredBotAccessWithResponse Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.
 //
-// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A record holds 10000 entries and refuses more with 429.
+// The desktop writes one entry each time the owner, or a personal bot acting for them, opens this registered bot's mailbox or chats with it (ADR-0255, #2481). The organization reads the entries with `listRegisteredBotAccess`. An entry is kept after the registration ends; a registration that is not active takes none. A bot's credential writes at most 60 entries a minute (429), and a record holds 10000 entries it wrote: past that further entries are refused with 429 and the registration's `traceFullAt` is set, so the organization sees the record is full and not quiet. Nothing is dropped.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -32703,7 +32716,7 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Con
 
 // IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
 //
-// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. Issuing again replaces the credential, and ending the registration, or its owner leaving or being removed, revokes it (ADR-0255). The credential reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -40834,6 +40847,13 @@ func ParseIssueRegisteredBotCredentialResponse(rsp *http.Response) (*IssueRegist
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

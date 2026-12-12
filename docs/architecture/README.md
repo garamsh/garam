@@ -2148,7 +2148,7 @@ ADRs:
   — a registered bot reads, takes and answers its mail with a credential
   of its own (`garam_rbt_`, garam keeps its hash, the owner collects it
   once after acceptance), refused to every session, ended with the
-  registration and with its registrant; the desktop writes who opened
+  registration and with its registrant, a rotation written to the trace the organization reads; the desktop writes who opened
   the bot's mailbox or chat with it and an administrator reads it;
   completes 0251 decisions 9 and 12; accepted (#2775; desktop #2776,
   #2781)

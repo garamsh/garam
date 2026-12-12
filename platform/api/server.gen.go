@@ -348,14 +348,17 @@ func (e BotAccessActor) Valid() bool {
 
 // Defines values for BotAccessTarget.
 const (
-	BotAccessTargetChat    BotAccessTarget = "chat"
-	BotAccessTargetMailbox BotAccessTarget = "mailbox"
+	BotAccessTargetChat       BotAccessTarget = "chat"
+	BotAccessTargetCredential BotAccessTarget = "credential"
+	BotAccessTargetMailbox    BotAccessTarget = "mailbox"
 )
 
 // Valid indicates whether the value is a known member of the BotAccessTarget enum.
 func (e BotAccessTarget) Valid() bool {
 	switch e {
 	case BotAccessTargetChat:
+		return true
+	case BotAccessTargetCredential:
 		return true
 	case BotAccessTargetMailbox:
 		return true
@@ -3286,6 +3289,9 @@ type RegisteredBot struct {
 	SoulVersion *int                   `json:"soulVersion,omitempty"`
 	StartedBy   RegisteredBotStartedBy `json:"startedBy"`
 	State       RegisteredBotState     `json:"state"`
+
+	// TraceFullAt When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
+	TraceFullAt *time.Time `json:"traceFullAt,omitempty"`
 }
 
 // RegisteredBotStartedBy defines model for RegisteredBot.StartedBy.

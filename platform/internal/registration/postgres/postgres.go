@@ -307,13 +307,21 @@ func (s *Store) Replies(ctx context.Context, person grn.GRN, before time.Time, m
 	return out, nil
 }
 
+// IssueCredential locks the owner's active registration, so an end
+// cannot interleave, stores the hash, and writes the rotation to the
+// access record when it replaces another credential, all in one
+// transaction.
 func (s *Store) IssueCredential(ctx context.Context, botGRN, owner grn.GRN, hash string) error {
-	_, err := s.q.IssueRegisteredBotCredential(ctx, db.IssueRegisteredBotCredentialParams{
-		BotGrn: botGRN.String(), OwnerGrn: owner.String(), TokenHash: hash,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		// The insert selects from the owner's active bot, so no row is
-		// no such bot of theirs or one that is not active.
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return errorx.Wrap(err, "begin", errorx.KindUnavailable)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if _, err := q.LockActiveBotOfOwner(ctx, db.LockActiveBotOfOwnerParams{Grn: botGRN.String(), OwnerGrn: owner.String()}); err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return pgxerr.Classify(err, "lock registration", registration.ErrBotNotFound, nil)
+		}
 		held, err := s.read(ctx, botGRN)
 		if err != nil {
 			return err
@@ -323,7 +331,21 @@ func (s *Store) IssueCredential(ctx context.Context, botGRN, owner grn.GRN, hash
 		}
 		return registration.ErrNotActive
 	}
-	return pgxerr.Classify(err, "issue credential", registration.ErrBotNotFound, nil)
+	rotates, err := q.HasRegisteredBotCredential(ctx, botGRN.String())
+	if err != nil {
+		return pgxerr.Classify(err, "read credential", nil, nil)
+	}
+	if rotates {
+		if _, err := q.RecordRegisteredBotRotation(ctx, db.RecordRegisteredBotRotationParams{
+			BotGrn: botGRN.String(), MaxRotations: registration.MaxRotations,
+		}); err != nil {
+			return pgxerr.Classify(err, "record rotation", registration.ErrTooManyRotations, nil)
+		}
+	}
+	if err := q.PutRegisteredBotCredential(ctx, db.PutRegisteredBotCredentialParams{BotGrn: botGRN.String(), TokenHash: hash}); err != nil {
+		return pgxerr.Classify(err, "issue credential", registration.ErrBotNotFound, nil)
+	}
+	return pgxerr.Classify(tx.Commit(ctx), "commit", nil, nil)
 }
 
 func (s *Store) Authenticate(ctx context.Context, hash string) (grn.GRN, error) {
@@ -338,6 +360,7 @@ func (s *Store) RecordAccess(ctx context.Context, botGRN grn.GRN, actor registra
 	r, err := s.q.RecordRegisteredBotAccess(ctx, db.RecordRegisteredBotAccessParams{
 		BotGrn: botGRN.String(), Actor: string(actor), Target: string(target),
 		OpenedAt: pgtype.Timestamptz{Time: openedAt, Valid: true}, MaxTraces: registration.MaxTraces,
+		MaxPerMinute: registration.MaxTraceWritesPerMinute,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		held, err := s.read(ctx, botGRN)
@@ -346,6 +369,18 @@ func (s *Store) RecordAccess(ctx context.Context, botGRN grn.GRN, actor registra
 		}
 		if held.State != registration.StateActive {
 			return registration.Access{}, registration.ErrNotActive
+		}
+		n, err := s.q.CountRegisteredBotAccesses(ctx, botGRN.String())
+		if err != nil {
+			return registration.Access{}, pgxerr.Classify(err, "count accesses", nil, nil)
+		}
+		if n < registration.MaxTraces {
+			return registration.Access{}, registration.ErrTraceRate
+		}
+		// The mark is written outside the refused insert, so the
+		// organization reads that the record is full.
+		if err := s.q.MarkRegisteredBotTraceFull(ctx, botGRN.String()); err != nil {
+			return registration.Access{}, pgxerr.Classify(err, "mark trace full", nil, nil)
 		}
 		return registration.Access{}, registration.ErrTraceFull
 	}
@@ -411,7 +446,7 @@ func bot(r db.RegisteredBot, ownerName string) (registration.Bot, error) {
 		RunsOn: registration.RunsOn(r.RunsOn.String), Isolation: registration.Isolation(r.Isolation.String),
 		Soul: r.Soul.String, SoulVersion: int(r.SoulVersion.Int32),
 		CreatedAt: r.CreatedAt.Time.UTC(), DecidedAt: r.DecidedAt.Time.UTC(), EndedAt: r.EndedAt.Time.UTC(),
-		PlaceChangedAt: r.PlaceChangedAt.Time.UTC(),
+		PlaceChangedAt: r.PlaceChangedAt.Time.UTC(), TraceFullAt: r.TraceFullAt.Time.UTC(),
 	}, nil
 }
 

@@ -29,7 +29,9 @@ export async function OrderFiles({
           >
             <Paperclip aria-hidden className="size-4" />
             <span className="wrap-anywhere">{file.name}</span>
-            <span className="text-muted-foreground">{sizeText(t, file.size)}</span>
+            <span className="text-muted-foreground">
+              {sizeText(t, file.size)}
+            </span>
           </a>
         </li>
       ))}

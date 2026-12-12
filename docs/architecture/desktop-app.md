@@ -53,7 +53,8 @@ core's is written by hand. The bindings are committed:
 pins, and its `check-gen`, part of its `ci`, fails where they are not
 what the generator writes. The page holds no token, socket path or
 daemon address; the one address it reads is garam's own in a browser,
-to open it there. It is a shell (#2460, #2805): a 64-pixel rail, a
+to open it there. It is a shell
+([ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md), #2460, #2805): a 64-pixel rail, a
 column of 260 pixels, a tab bar above one content column, and a floating
 chat dock.
 
@@ -665,6 +666,8 @@ account's places and bots are is the platform's.
   — the folder is named `<service>-<surface>`
 - [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the local hub, which supersedes decision 6 of ADR-0202 in part
+- [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)
+  — the rail, the column, the tab bar and the chat dock
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

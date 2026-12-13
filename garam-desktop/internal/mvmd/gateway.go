@@ -55,8 +55,22 @@ func (g *Gateway) client(ctx context.Context) (*machineapi.Client, error) {
 	return client, nil
 }
 
-// Put implements secret.Gateway.
+// Ready implements secret.Gateway: the PC runs mvmd for garam.
+func (g *Gateway) Ready(ctx context.Context) (bool, error) {
+	host, err := g.repository.Get(ctx)
+	if err != nil {
+		return false, err
+	}
+	return host.Ready(), nil
+}
+
+// Put implements secret.Gateway. A site the gateway does not take is
+// refused only on a PC that runs mvmd for garam, before anything is sent.
 func (g *Gateway) Put(ctx context.Context, id string, value secret.Value, sites []string) error {
+	ready, err := g.Ready(ctx)
+	if err != nil || !ready {
+		return err
+	}
 	for _, site := range sites {
 		if machineapi.CheckGatewayHost(site) != nil {
 			return errorx.Wrap(ErrSite, site)

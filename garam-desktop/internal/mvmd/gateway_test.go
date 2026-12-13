@@ -131,7 +131,12 @@ func TestGateway_KeepsNothingOnAPCNotSetUp(t *testing.T) {
 			require.NoError(t, pc.repository.Put(t.Context(), host))
 			gateway := mvmd.NewGateway(pc.repository)
 
+			ready, err := gateway.Ready(t.Context())
+			require.NoError(t, err)
+			assert.False(t, ready)
 			require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}))
+			require.NoError(t, gateway.Put(t.Context(), "local", secret.Value("value"), []string{"192.0.2.10"}),
+				"a site mvmd does not take is no refusal on a PC that does not run mvmd")
 			require.NoError(t, gateway.Delete(t.Context(), "github"))
 			held, err := gateway.Held(t.Context())
 			require.NoError(t, err)

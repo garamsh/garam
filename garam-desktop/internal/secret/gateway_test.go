@@ -31,12 +31,15 @@ type kept struct {
 }
 
 // gateway is mvmd's egress gateway as a map. refuse fails every Put and
-// Delete.
+// Delete; off is a PC whose gateway is not ready.
 type gateway struct {
 	held    map[string]kept
 	refuse  bool
+	off     bool
 	deletes []string
 }
+
+func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
 
 func (g *gateway) Put(_ context.Context, id string, v secret.Value, sites []string) error {
 	if g.refuse {
@@ -125,6 +128,22 @@ func TestChange_PutsTheNewSitesWithTheValueTheKeyringHolds(t *testing.T) {
 	_, err = secrets.Change(t.Context(), added.ID, secret.Change{Name: "GitHub", Value: "ghp_new", Sites: []string{"uploads.github.com"}})
 	require.NoError(t, err)
 	assert.Equal(t, kept{value: "ghp_new", sites: []string{"uploads.github.com"}}, g.held[added.ID])
+}
+
+func TestAddChangeAndRemove_AskNothingOfAGatewayThatIsNotReady(t *testing.T) {
+	g := &gateway{held: map[string]kept{}, refuse: true, off: true}
+	secrets, k := withGateway(t, g)
+
+	added, err := secrets.Add(t.Context(), secret.NewSecret{Name: "Local", Value: value, Sites: []string{"192.0.2.10"}})
+	require.NoError(t, err)
+	reads := k.reads
+	_, err = secrets.Change(t.Context(), added.ID, secret.Change{Name: "Local", Sites: []string{"192.0.2.11"}})
+	require.NoError(t, err)
+	assert.Equal(t, reads, k.reads, "a change with no value reads no keyring for a gateway that is not ready")
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	require.NoError(t, secrets.Remove(t.Context(), added.ID))
+	assert.Empty(t, g.held)
+	assert.Empty(t, g.deletes)
 }
 
 func TestRemove_HasTheGatewayForgetTheSecretAfterTheHub(t *testing.T) {

@@ -137,8 +137,8 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if changed.Uses, err = s.uses(ctx, id); err != nil {
 		return Secret{}, err
 	}
-	if changed.Kind != KindHTTP {
-		return changed, nil
+	if in, err := s.inGateway(ctx, changed); err != nil || !in {
+		return changed, err
 	}
 	value := Value(c.Value)
 	if value == "" {
@@ -167,8 +167,8 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err := s.repository.Remove(ctx, id); err != nil {
 		return err
 	}
-	if was.Kind != KindHTTP {
-		return nil
+	if in, err := s.inGateway(ctx, was); err != nil || !in {
+		return err
 	}
 	return gatewayFailed(s.gateway.Delete(ctx, id))
 }

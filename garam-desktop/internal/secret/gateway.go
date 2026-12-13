@@ -15,6 +15,10 @@ import (
 // reach it: a model key's route is the LLM gateway, and a secret of
 // another kind is no HTTP value.
 type Gateway interface {
+	// Ready reports whether the gateway keeps secrets now. The hub asks
+	// nothing more of one that does not, so a PC without mvmd takes the
+	// same steps as before the gateway was added.
+	Ready(ctx context.Context) (bool, error)
 	// Put keeps value as the secret id's, sent only to sites, in place
 	// of what the gateway held under id. A PC with no gateway answers
 	// nil and keeps nothing.
@@ -46,6 +50,7 @@ func WithGateway(gateway Gateway) Option {
 // noGateway is the Gateway of a PC without one.
 type noGateway struct{}
 
+func (noGateway) Ready(context.Context) (bool, error)                { return false, nil }
 func (noGateway) Put(context.Context, string, Value, []string) error { return nil }
 func (noGateway) Delete(context.Context, string) error               { return nil }
 func (noGateway) Held(context.Context) ([]string, error)             { return nil, nil }
@@ -59,11 +64,22 @@ func gatewayFailed(err error) error {
 	return errorx.Wrap(ErrGateway, err.Error())
 }
 
-// putInGateway keeps an HTTP secret's value in the gateway; any other
-// kind is not kept there.
-func (s *service) putInGateway(ctx context.Context, kept Secret, value Value) error {
+// inGateway reports whether kept is a secret the gateway keeps now: an
+// HTTP secret, on a PC whose gateway is ready.
+func (s *service) inGateway(ctx context.Context, kept Secret) (bool, error) {
 	if kept.Kind != KindHTTP {
-		return nil
+		return false, nil
+	}
+	ready, err := s.gateway.Ready(ctx)
+	return ready, gatewayFailed(err)
+}
+
+// putInGateway keeps an HTTP secret's value in a gateway that is ready;
+// any other kind, and any secret on a PC with no gateway ready, is not
+// kept there.
+func (s *service) putInGateway(ctx context.Context, kept Secret, value Value) error {
+	if in, err := s.inGateway(ctx, kept); err != nil || !in {
+		return err
 	}
 	return gatewayFailed(s.gateway.Put(ctx, kept.ID, value, kept.Sites))
 }
@@ -74,6 +90,9 @@ func (s *service) putInGateway(ctx context.Context, kept Secret, value Value) er
 // It goes on past a secret the gateway refuses, and answers ErrGateway
 // naming each.
 func (s *service) SyncGateway(ctx context.Context) error {
+	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
+		return gatewayFailed(err)
+	}
 	kept, err := s.repository.List(ctx)
 	if err != nil {
 		return err

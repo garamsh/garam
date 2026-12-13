@@ -641,6 +641,141 @@ func (e ChatMessageKind) Valid() bool {
 	}
 }
 
+// Defines values for CoworkFieldKind.
+const (
+	CoworkFieldCheckbox CoworkFieldKind = "checkbox"
+	CoworkFieldDate     CoworkFieldKind = "date"
+	CoworkFieldNumber   CoworkFieldKind = "number"
+	CoworkFieldPerson   CoworkFieldKind = "person"
+	CoworkFieldSelect   CoworkFieldKind = "select"
+	CoworkFieldText     CoworkFieldKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the CoworkFieldKind enum.
+func (e CoworkFieldKind) Valid() bool {
+	switch e {
+	case CoworkFieldCheckbox:
+		return true
+	case CoworkFieldDate:
+		return true
+	case CoworkFieldNumber:
+		return true
+	case CoworkFieldPerson:
+		return true
+	case CoworkFieldSelect:
+		return true
+	case CoworkFieldText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeReserved.
+const (
+	CoworkReservedMemory CoworkNodeReserved = "memory"
+	CoworkReservedTrash  CoworkNodeReserved = "trash"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeReserved enum.
+func (e CoworkNodeReserved) Valid() bool {
+	switch e {
+	case CoworkReservedMemory:
+		return true
+	case CoworkReservedTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeType.
+const (
+	CoworkCanvasNode   CoworkNodeType = "canvas"
+	CoworkChatRoomNode CoworkNodeType = "chat_room"
+	CoworkDrawerNode   CoworkNodeType = "drawer"
+	CoworkFileNode     CoworkNodeType = "file"
+	CoworkPageNode     CoworkNodeType = "page"
+	CoworkScheduleNode CoworkNodeType = "schedule"
+	CoworkTodoNode     CoworkNodeType = "todo"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeType enum.
+func (e CoworkNodeType) Valid() bool {
+	switch e {
+	case CoworkCanvasNode:
+		return true
+	case CoworkChatRoomNode:
+		return true
+	case CoworkDrawerNode:
+		return true
+	case CoworkFileNode:
+		return true
+	case CoworkPageNode:
+		return true
+	case CoworkScheduleNode:
+		return true
+	case CoworkTodoNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeVersionKind.
+const (
+	CoworkVersionCreate  CoworkNodeVersionKind = "create"
+	CoworkVersionEdit    CoworkNodeVersionKind = "edit"
+	CoworkVersionFile    CoworkNodeVersionKind = "file"
+	CoworkVersionMove    CoworkNodeVersionKind = "move"
+	CoworkVersionRestore CoworkNodeVersionKind = "restore"
+	CoworkVersionTrash   CoworkNodeVersionKind = "trash"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeVersionKind enum.
+func (e CoworkNodeVersionKind) Valid() bool {
+	switch e {
+	case CoworkVersionCreate:
+		return true
+	case CoworkVersionEdit:
+		return true
+	case CoworkVersionFile:
+		return true
+	case CoworkVersionMove:
+		return true
+	case CoworkVersionRestore:
+		return true
+	case CoworkVersionTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkView.
+const (
+	CoworkViewBoard    CoworkView = "board"
+	CoworkViewCalendar CoworkView = "calendar"
+	CoworkViewList     CoworkView = "list"
+	CoworkViewTable    CoworkView = "table"
+)
+
+// Valid indicates whether the value is a known member of the CoworkView enum.
+func (e CoworkView) Valid() bool {
+	switch e {
+	case CoworkViewBoard:
+		return true
+	case CoworkViewCalendar:
+		return true
+	case CoworkViewList:
+		return true
+	case CoworkViewTable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CredentialEventAction.
 const (
 	EventIssue CredentialEventAction = "issue"
@@ -2548,6 +2683,164 @@ type Conversation struct {
 	// With The GRN of the other member or bot, or of the group.
 	With string `json:"with"`
 }
+
+// CoworkDrawer What a drawer says of its children.
+type CoworkDrawer struct {
+	DefaultType *CoworkNodeType `json:"defaultType,omitempty"`
+	Fields      *[]CoworkField  `json:"fields,omitempty"`
+
+	// Template The body a new child of the default type starts with.
+	Template *string     `json:"template,omitempty"`
+	View     *CoworkView `json:"view,omitempty"`
+}
+
+// CoworkField defines model for CoworkField.
+type CoworkField struct {
+	Kind CoworkFieldKind `json:"kind"`
+	Name string          `json:"name"`
+
+	// Options The values a `select` field takes, and only a `select` field.
+	Options *[]string `json:"options,omitempty"`
+}
+
+// CoworkFieldKind defines model for CoworkFieldKind.
+type CoworkFieldKind string
+
+// CoworkFile defines model for CoworkFile.
+type CoworkFile struct {
+	Bytes     int    `json:"bytes"`
+	MediaType string `json:"mediaType"`
+}
+
+// CoworkNode defines model for CoworkNode.
+type CoworkNode struct {
+	// Author The GRN of whoever made it.
+	Author string `json:"author"`
+
+	// Body Its markdown body, or a canvas; absent in a list.
+	Body      *string   `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+
+	// Editor The GRN of whoever last changed it.
+	Editor string      `json:"editor"`
+	File   *CoworkFile `json:"file,omitempty"`
+	Id     string      `json:"id"`
+	Name   string      `json:"name"`
+
+	// Parent The path of the drawer it is in, empty at the top.
+	Parent string `json:"parent"`
+
+	// Path The node's names from the top joined by `/`, its key in the space.
+	Path string `json:"path"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties CoworkProperties `json:"properties"`
+
+	// Reserved Set on the two drawers garam keeps.
+	Reserved *CoworkNodeReserved `json:"reserved,omitempty"`
+
+	// Size The bytes it keeps, its file included, its versions not.
+	Size int64 `json:"size"`
+
+	// TrashedFrom Set on a node moved to the trash, the path of the drawer it was in, empty for the top.
+	TrashedFrom *string        `json:"trashedFrom,omitempty"`
+	Type        CoworkNodeType `json:"type"`
+	Version     int            `json:"version"`
+}
+
+// CoworkNodeReserved Set on the two drawers garam keeps.
+type CoworkNodeReserved string
+
+// CoworkNodeChange defines model for CoworkNodeChange.
+type CoworkNodeChange struct {
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+
+	// Version The version the body was written over.
+	Version *int `json:"version,omitempty"`
+}
+
+// CoworkNodeDraft defines model for CoworkNodeDraft.
+type CoworkNodeDraft struct {
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+	Name   string        `json:"name"`
+
+	// Parent The path of the drawer it goes in, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+	Type       *CoworkNodeType   `json:"type,omitempty"`
+}
+
+// CoworkNodeList defines model for CoworkNodeList.
+type CoworkNodeList struct {
+	// Next The `after` of the next page, absent on the last.
+	Next  *string      `json:"next,omitempty"`
+	Nodes []CoworkNode `json:"nodes"`
+}
+
+// CoworkNodeMove defines model for CoworkNodeMove.
+type CoworkNodeMove struct {
+	// Name The name it takes there, its own where absent.
+	Name *string `json:"name,omitempty"`
+
+	// Parent The path of the drawer it goes to, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+}
+
+// CoworkNodeType defines model for CoworkNodeType.
+type CoworkNodeType string
+
+// CoworkNodeVersion defines model for CoworkNodeVersion.
+type CoworkNodeVersion struct {
+	At time.Time `json:"at"`
+
+	// Body Absent in a list.
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer         `json:"drawer,omitempty"`
+	Editor string                `json:"editor"`
+	Kind   CoworkNodeVersionKind `json:"kind"`
+	Path   string                `json:"path"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties CoworkProperties `json:"properties"`
+	Version    int              `json:"version"`
+}
+
+// CoworkNodeVersionKind defines model for CoworkNodeVersion.Kind.
+type CoworkNodeVersionKind string
+
+// CoworkNodeVersionList defines model for CoworkNodeVersionList.
+type CoworkNodeVersionList struct {
+	Versions []CoworkNodeVersion `json:"versions"`
+}
+
+// CoworkProperties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+type CoworkProperties map[string]any
+
+// CoworkUsage defines model for CoworkUsage.
+type CoworkUsage struct {
+	Bytes int64 `json:"bytes"`
+	Limit int64 `json:"limit"`
+}
+
+// CoworkView defines model for CoworkView.
+type CoworkView string
 
 // CreatedInstance defines model for CreatedInstance.
 type CreatedInstance struct {
@@ -4522,6 +4815,9 @@ type ChatWith = string
 // ContractVersion defines model for contractVersion.
 type ContractVersion = string
 
+// CoworkNodeID defines model for coworkNode.
+type CoworkNodeID = string
+
 // DeclarationID defines model for declaration.
 type DeclarationID = string
 
@@ -4699,6 +4995,23 @@ type ReadChatParams struct {
 
 	// UpTo The identifier of the last message of the conversation the caller was shown.
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
+}
+
+// ListCoworkNodesParams defines parameters for ListCoworkNodes.
+type ListCoworkNodesParams struct {
+	// Parent The path of a drawer, names joined by `/`.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+
+	// After The name the page before ended at.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// SearchCoworkParams defines parameters for SearchCowork.
+type SearchCoworkParams struct {
+	Q string `form:"q" json:"q"`
+
+	// Under The path of the drawer or subtree to search.
+	Under *string `form:"under,omitempty" json:"under,omitempty"`
 }
 
 // ListCredentialEventsParams defines parameters for ListCredentialEvents.
@@ -4976,6 +5289,15 @@ type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
+
+// CreateCoworkNodeJSONRequestBody defines body for CreateCoworkNode for application/json ContentType.
+type CreateCoworkNodeJSONRequestBody = CoworkNodeDraft
+
+// ChangeCoworkNodeJSONRequestBody defines body for ChangeCoworkNode for application/json ContentType.
+type ChangeCoworkNodeJSONRequestBody = CoworkNodeChange
+
+// MoveCoworkNodeJSONRequestBody defines body for MoveCoworkNode for application/json ContentType.
+type MoveCoworkNodeJSONRequestBody = CoworkNodeMove
 
 // CreateDocumentFolderJSONRequestBody defines body for CreateDocumentFolder for application/json ContentType.
 type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
@@ -6155,6 +6477,139 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+	ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCoworkNodeWithBody Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNodeWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCoworkNode Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNode(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TrashCoworkNode Move a node and what it holds to the trash. Requires `iam:document.write`.
+	//
+	// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+	TrashCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkNode Read a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+	GetCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkNodeWithBody Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkNode Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
+	//
+	// The file is sent as an attachment and never rendered (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+	GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCoworkFileWithBody Keep a file in a file node. Requires `iam:document.write`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+	PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCoworkNodeWithBody Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCoworkNode Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PurgeCoworkNode Delete for good a node in the trash. Requires `iam:document.write`.
+	//
+	// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+	PurgeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreCoworkNode Bring a node back from the trash. Requires `iam:document.write`.
+	//
+	// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+	RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
+	//
+	// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+	ListCoworkNodeVersions(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkNodeVersion Read one version of a node. Requires `iam:document.read`.
+	//
+	// The version with its body, properties and drawer (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+	GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+	SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
+	//
+	// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+	GetCoworkUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCredentialEvents List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 	//
@@ -9875,6 +10330,309 @@ func (c *Client) WithdrawOrgConsent(ctx context.Context, org Org, otherSlug Othe
 // Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 func (c *Client) GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGrantOrgConsentRequest(c.Server, org, otherSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+func (c *Client) ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkNodesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCoworkNodeWithBody Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *Client) CreateCoworkNodeWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCoworkNodeRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCoworkNode Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *Client) CreateCoworkNode(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCoworkNodeRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TrashCoworkNode Move a node and what it holds to the trash. Requires `iam:document.write`.
+//
+// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+func (c *Client) TrashCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTrashCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkNode Read a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+func (c *Client) GetCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkNodeWithBody Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *Client) ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkNodeRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkNode Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkNodeRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
+//
+// The file is sent as an attachment and never rendered (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkFileRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutCoworkFileWithBody Keep a file in a file node. Requires `iam:document.write`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+func (c *Client) PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCoworkFileRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCoworkNodeWithBody Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *Client) MoveCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCoworkNodeRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCoworkNode Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *Client) MoveCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCoworkNodeRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PurgeCoworkNode Delete for good a node in the trash. Requires `iam:document.write`.
+//
+// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+func (c *Client) PurgeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPurgeCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreCoworkNode Bring a node back from the trash. Requires `iam:document.write`.
+//
+// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+func (c *Client) RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
+//
+// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+func (c *Client) ListCoworkNodeVersions(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkNodeVersionsRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkNodeVersion Read one version of a node. Requires `iam:document.read`.
+//
+// The version with its body, properties and drawer (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+func (c *Client) GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkNodeVersionRequest(c.Server, org, coworkNodeID, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+func (c *Client) SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchCoworkRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
+//
+// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+func (c *Client) GetCoworkUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkUsageRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -17329,6 +18087,674 @@ func NewGrantOrgConsentRequest(server string, org Org, otherSlug OtherSlug) (*ht
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCoworkNodesRequest constructs an http.Request for the ListCoworkNodes method
+func NewListCoworkNodesRequest(server string, org Org, params *ListCoworkNodesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Parent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parent", *params.Parent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateCoworkNodeRequest calls the generic CreateCoworkNode builder with application/json body
+func NewCreateCoworkNodeRequest(server string, org Org, body CreateCoworkNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCoworkNodeRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateCoworkNodeRequestWithBody constructs an http.Request for the CreateCoworkNode method, with any body, and a specified content type
+func NewCreateCoworkNodeRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTrashCoworkNodeRequest constructs an http.Request for the TrashCoworkNode method
+func NewTrashCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkNodeRequest constructs an http.Request for the GetCoworkNode method
+func NewGetCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkNodeRequest calls the generic ChangeCoworkNode builder with application/json body
+func NewChangeCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkNodeRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkNodeRequestWithBody constructs an http.Request for the ChangeCoworkNode method, with any body, and a specified content type
+func NewChangeCoworkNodeRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCoworkFileRequest constructs an http.Request for the GetCoworkFile method
+func NewGetCoworkFileRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutCoworkFileRequestWithBody constructs an http.Request for the PutCoworkFile method, with any body, and a specified content type
+func NewPutCoworkFileRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveCoworkNodeRequest calls the generic MoveCoworkNode builder with application/json body
+func NewMoveCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveCoworkNodeRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewMoveCoworkNodeRequestWithBody constructs an http.Request for the MoveCoworkNode method, with any body, and a specified content type
+func NewMoveCoworkNodeRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/move"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPurgeCoworkNodeRequest constructs an http.Request for the PurgeCoworkNode method
+func NewPurgeCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/purge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRestoreCoworkNodeRequest constructs an http.Request for the RestoreCoworkNode method
+func NewRestoreCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCoworkNodeVersionsRequest constructs an http.Request for the ListCoworkNodeVersions method
+func NewListCoworkNodeVersionsRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkNodeVersionRequest constructs an http.Request for the GetCoworkNodeVersion method
+func NewGetCoworkNodeVersionRequest(server string, org Org, coworkNodeID CoworkNodeID, version int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/versions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSearchCoworkRequest constructs an http.Request for the SearchCowork method
+func NewSearchCoworkRequest(server string, org Org, params *SearchCoworkParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Under != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "under", *params.Under, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkUsageRequest constructs an http.Request for the GetCoworkUsage method
+func NewGetCoworkUsageRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -25526,6 +26952,159 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*GrantOrgConsentResponse, error)
 
+	// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+	ListCoworkNodesWithResponse(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*ListCoworkNodesResponse, error)
+
+	// CreateCoworkNodeWithBodyWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error)
+
+	// CreateCoworkNodeWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNodeWithResponse(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error)
+
+	// TrashCoworkNodeWithResponse Move a node and what it holds to the trash. Requires `iam:document.write`.
+	//
+	// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+	TrashCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*TrashCoworkNodeResponse, error)
+
+	// GetCoworkNodeWithResponse Read a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+	GetCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkNodeResponse, error)
+
+	// ChangeCoworkNodeWithBodyWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
+
+	// ChangeCoworkNodeWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
+
+	// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
+	//
+	// The file is sent as an attachment and never rendered (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+	GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error)
+
+	// PutCoworkFileWithBodyWithResponse Keep a file in a file node. Requires `iam:document.write`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+	PutCoworkFileWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkFileResponse, error)
+
+	// MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error)
+
+	// MoveCoworkNodeWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error)
+
+	// PurgeCoworkNodeWithResponse Delete for good a node in the trash. Requires `iam:document.write`.
+	//
+	// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+	PurgeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PurgeCoworkNodeResponse, error)
+
+	// RestoreCoworkNodeWithResponse Bring a node back from the trash. Requires `iam:document.write`.
+	//
+	// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+	RestoreCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*RestoreCoworkNodeResponse, error)
+
+	// ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
+	//
+	// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+	ListCoworkNodeVersionsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkNodeVersionsResponse, error)
+
+	// GetCoworkNodeVersionWithResponse Read one version of a node. Requires `iam:document.read`.
+	//
+	// The version with its body, properties and drawer (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+	GetCoworkNodeVersionWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*GetCoworkNodeVersionResponse, error)
+
+	// SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+	SearchCoworkWithResponse(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*SearchCoworkResponse, error)
+
+	// GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
+	//
+	// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+	GetCoworkUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkUsageResponse, error)
+
 	// ListCredentialEventsWithResponse List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 	//
 	// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
@@ -32870,6 +34449,1063 @@ func (r GrantOrgConsentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GrantOrgConsentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkNodesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkNodesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkNodesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkNodesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkNodesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON201() *CoworkNode {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TrashCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TrashCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TrashCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TrashCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TrashCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCoworkFileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkFileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutCoworkFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutCoworkFileResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutCoworkFileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutCoworkFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutCoworkFileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutCoworkFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r PutCoworkFileResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PutCoworkFileResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PutCoworkFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutCoworkFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCoworkFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCoworkFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutCoworkFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PurgeCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PurgeCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PurgeCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PurgeCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PurgeCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkNodeVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeVersionList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON200() *CoworkNodeVersionList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkNodeVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkNodeVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkNodeVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkNodeVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkNodeVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeVersion
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON200() *CoworkNodeVersion {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkNodeVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkNodeVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkNodeVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkNodeVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchCoworkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchCoworkResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchCoworkResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SearchCoworkResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SearchCoworkResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SearchCoworkResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchCoworkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchCoworkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchCoworkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchCoworkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkUsage
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON200() *CoworkUsage {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -44851,6 +47487,261 @@ func (c *ClientWithResponses) GrantOrgConsentWithResponse(ctx context.Context, o
 	return ParseGrantOrgConsentResponse(rsp)
 }
 
+// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+func (c *ClientWithResponses) ListCoworkNodesWithResponse(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*ListCoworkNodesResponse, error) {
+	rsp, err := c.ListCoworkNodes(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkNodesResponse(rsp)
+}
+
+// CreateCoworkNodeWithBodyWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *ClientWithResponses) CreateCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error) {
+	rsp, err := c.CreateCoworkNodeWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCoworkNodeResponse(rsp)
+}
+
+// CreateCoworkNodeWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *ClientWithResponses) CreateCoworkNodeWithResponse(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error) {
+	rsp, err := c.CreateCoworkNode(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCoworkNodeResponse(rsp)
+}
+
+// TrashCoworkNodeWithResponse Move a node and what it holds to the trash. Requires `iam:document.write`.
+//
+// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+func (c *ClientWithResponses) TrashCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*TrashCoworkNodeResponse, error) {
+	rsp, err := c.TrashCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTrashCoworkNodeResponse(rsp)
+}
+
+// GetCoworkNodeWithResponse Read a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+func (c *ClientWithResponses) GetCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkNodeResponse, error) {
+	rsp, err := c.GetCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkNodeResponse(rsp)
+}
+
+// ChangeCoworkNodeWithBodyWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *ClientWithResponses) ChangeCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error) {
+	rsp, err := c.ChangeCoworkNodeWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkNodeResponse(rsp)
+}
+
+// ChangeCoworkNodeWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *ClientWithResponses) ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error) {
+	rsp, err := c.ChangeCoworkNode(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkNodeResponse(rsp)
+}
+
+// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
+//
+// The file is sent as an attachment and never rendered (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+func (c *ClientWithResponses) GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error) {
+	rsp, err := c.GetCoworkFile(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkFileResponse(rsp)
+}
+
+// PutCoworkFileWithBodyWithResponse Keep a file in a file node. Requires `iam:document.write`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+func (c *ClientWithResponses) PutCoworkFileWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkFileResponse, error) {
+	rsp, err := c.PutCoworkFileWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCoworkFileResponse(rsp)
+}
+
+// MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *ClientWithResponses) MoveCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error) {
+	rsp, err := c.MoveCoworkNodeWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCoworkNodeResponse(rsp)
+}
+
+// MoveCoworkNodeWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *ClientWithResponses) MoveCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error) {
+	rsp, err := c.MoveCoworkNode(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCoworkNodeResponse(rsp)
+}
+
+// PurgeCoworkNodeWithResponse Delete for good a node in the trash. Requires `iam:document.write`.
+//
+// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+func (c *ClientWithResponses) PurgeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PurgeCoworkNodeResponse, error) {
+	rsp, err := c.PurgeCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePurgeCoworkNodeResponse(rsp)
+}
+
+// RestoreCoworkNodeWithResponse Bring a node back from the trash. Requires `iam:document.write`.
+//
+// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+func (c *ClientWithResponses) RestoreCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*RestoreCoworkNodeResponse, error) {
+	rsp, err := c.RestoreCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreCoworkNodeResponse(rsp)
+}
+
+// ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
+//
+// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+func (c *ClientWithResponses) ListCoworkNodeVersionsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkNodeVersionsResponse, error) {
+	rsp, err := c.ListCoworkNodeVersions(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkNodeVersionsResponse(rsp)
+}
+
+// GetCoworkNodeVersionWithResponse Read one version of a node. Requires `iam:document.read`.
+//
+// The version with its body, properties and drawer (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+func (c *ClientWithResponses) GetCoworkNodeVersionWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*GetCoworkNodeVersionResponse, error) {
+	rsp, err := c.GetCoworkNodeVersion(ctx, org, coworkNodeID, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkNodeVersionResponse(rsp)
+}
+
+// SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+func (c *ClientWithResponses) SearchCoworkWithResponse(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*SearchCoworkResponse, error) {
+	rsp, err := c.SearchCowork(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchCoworkResponse(rsp)
+}
+
+// GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
+//
+// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+func (c *ClientWithResponses) GetCoworkUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkUsageResponse, error) {
+	rsp, err := c.GetCoworkUsage(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkUsageResponse(rsp)
+}
+
 // ListCredentialEventsWithResponse List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 //
 // Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
@@ -52209,6 +55100,856 @@ func ParseGrantOrgConsentResponse(rsp *http.Response) (*GrantOrgConsentResponse,
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkNodesResponse parses an HTTP response from a ListCoworkNodesWithResponse call
+func ParseListCoworkNodesResponse(rsp *http.Response) (*ListCoworkNodesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkNodesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateCoworkNodeResponse parses an HTTP response from a CreateCoworkNodeWithResponse call
+func ParseCreateCoworkNodeResponse(rsp *http.Response) (*CreateCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTrashCoworkNodeResponse parses an HTTP response from a TrashCoworkNodeWithResponse call
+func ParseTrashCoworkNodeResponse(rsp *http.Response) (*TrashCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TrashCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkNodeResponse parses an HTTP response from a GetCoworkNodeWithResponse call
+func ParseGetCoworkNodeResponse(rsp *http.Response) (*GetCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkNodeResponse parses an HTTP response from a ChangeCoworkNodeWithResponse call
+func ParseChangeCoworkNodeResponse(rsp *http.Response) (*ChangeCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkFileResponse parses an HTTP response from a GetCoworkFileWithResponse call
+func ParseGetCoworkFileResponse(rsp *http.Response) (*GetCoworkFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCoworkFileResponse parses an HTTP response from a PutCoworkFileWithResponse call
+func ParsePutCoworkFileResponse(rsp *http.Response) (*PutCoworkFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCoworkFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveCoworkNodeResponse parses an HTTP response from a MoveCoworkNodeWithResponse call
+func ParseMoveCoworkNodeResponse(rsp *http.Response) (*MoveCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePurgeCoworkNodeResponse parses an HTTP response from a PurgeCoworkNodeWithResponse call
+func ParsePurgeCoworkNodeResponse(rsp *http.Response) (*PurgeCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PurgeCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreCoworkNodeResponse parses an HTTP response from a RestoreCoworkNodeWithResponse call
+func ParseRestoreCoworkNodeResponse(rsp *http.Response) (*RestoreCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkNodeVersionsResponse parses an HTTP response from a ListCoworkNodeVersionsWithResponse call
+func ParseListCoworkNodeVersionsResponse(rsp *http.Response) (*ListCoworkNodeVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkNodeVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeVersionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkNodeVersionResponse parses an HTTP response from a GetCoworkNodeVersionWithResponse call
+func ParseGetCoworkNodeVersionResponse(rsp *http.Response) (*GetCoworkNodeVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkNodeVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchCoworkResponse parses an HTTP response from a SearchCoworkWithResponse call
+func ParseSearchCoworkResponse(rsp *http.Response) (*SearchCoworkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchCoworkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkUsageResponse parses an HTTP response from a GetCoworkUsageWithResponse call
+func ParseGetCoworkUsageResponse(rsp *http.Response) (*GetCoworkUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkUsage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

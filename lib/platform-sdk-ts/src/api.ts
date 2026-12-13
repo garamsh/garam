@@ -2810,6 +2810,222 @@ export interface paths {
         patch: operations["changeDocument"];
         trace?: never;
     };
+    "/orgs/{org}/cowork/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+         * @description The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+         */
+        get: operations["listCoworkNodes"];
+        put?: never;
+        /**
+         * Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+         * @description The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+         */
+        post: operations["createCoworkNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a node of the organization's Cowork. Requires `iam:document.read`.
+         * @description The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+         */
+        get: operations["getCoworkNode"];
+        put?: never;
+        post?: never;
+        /**
+         * Move a node and what it holds to the trash. Requires `iam:document.write`.
+         * @description The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+         */
+        delete: operations["trashCoworkNode"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a node's body, properties or drawer. Requires `iam:document.write`.
+         * @description Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+         */
+        patch: operations["changeCoworkNode"];
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+         * @description The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+         */
+        post: operations["moveCoworkNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring a node back from the trash. Requires `iam:document.write`.
+         * @description A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+         */
+        post: operations["restoreCoworkNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete for good a node in the trash. Requires `iam:document.write`.
+         * @description The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+         */
+        post: operations["purgeCoworkNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a node's versions. Requires `iam:document.read`.
+         * @description Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+         */
+        get: operations["listCoworkNodeVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one version of a node. Requires `iam:document.read`.
+         * @description The version with its body, properties and drawer (ADR-0287).
+         */
+        get: operations["getCoworkNodeVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file node's file. Requires `iam:document.read`.
+         * @description The file is sent as an attachment and never rendered (ADR-0287).
+         */
+        get: operations["getCoworkFile"];
+        /**
+         * Keep a file in a file node. Requires `iam:document.write`.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+         */
+        put: operations["putCoworkFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the organization's Cowork. Requires `iam:document.read`.
+         * @description The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+         */
+        get: operations["searchCowork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much the organization's Cowork holds. Requires `iam:document.read`.
+         * @description The bytes of every node, version and file, and the limit they count against (ADR-0287).
+         */
+        get: operations["getCoworkUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/presence": {
         parameters: {
             query?: never;
@@ -5254,6 +5470,118 @@ export interface components {
             folder?: string;
             access?: components["schemas"]["DocumentAccess"];
         };
+        /** @enum {string} */
+        CoworkNodeType: "drawer" | "page" | "chat_room" | "schedule" | "todo" | "file" | "canvas";
+        /** @enum {string} */
+        CoworkFieldKind: "text" | "number" | "date" | "person" | "select" | "checkbox";
+        /** @enum {string} */
+        CoworkView: "list" | "table" | "board" | "calendar";
+        CoworkField: {
+            name: string;
+            kind: components["schemas"]["CoworkFieldKind"];
+            /** @description The values a `select` field takes, and only a `select` field. */
+            options?: string[];
+        };
+        /** @description What a drawer says of its children. */
+        CoworkDrawer: {
+            fields?: components["schemas"]["CoworkField"][];
+            defaultType?: components["schemas"]["CoworkNodeType"];
+            /** @description The body a new child of the default type starts with. */
+            template?: string;
+            view?: components["schemas"]["CoworkView"];
+        };
+        /** @description Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox. */
+        CoworkProperties: {
+            [key: string]: unknown;
+        };
+        CoworkFile: {
+            mediaType: string;
+            bytes: number;
+        };
+        CoworkNode: {
+            id: string;
+            /** @description The node's names from the top joined by `/`, its key in the space. */
+            path: string;
+            /** @description The path of the drawer it is in, empty at the top. */
+            parent: string;
+            name: string;
+            type: components["schemas"]["CoworkNodeType"];
+            /**
+             * @description Set on the two drawers garam keeps.
+             * @enum {string}
+             */
+            reserved?: "trash" | "memory";
+            /** @description Its markdown body, or a canvas; absent in a list. */
+            body?: string;
+            properties: components["schemas"]["CoworkProperties"];
+            drawer?: components["schemas"]["CoworkDrawer"];
+            /** @description Set on a node moved to the trash, the path of the drawer it was in, empty for the top. */
+            trashedFrom?: string;
+            file?: components["schemas"]["CoworkFile"];
+            /** @description The GRN of whoever made it. */
+            author: string;
+            /** @description The GRN of whoever last changed it. */
+            editor: string;
+            version: number;
+            /**
+             * Format: int64
+             * @description The bytes it keeps, its file included, its versions not.
+             */
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        CoworkNodeList: {
+            nodes: components["schemas"]["CoworkNode"][];
+            /** @description The `after` of the next page, absent on the last. */
+            next?: string;
+        };
+        CoworkNodeDraft: {
+            /** @description The path of the drawer it goes in, the top where absent. */
+            parent?: string;
+            name: string;
+            type?: components["schemas"]["CoworkNodeType"];
+            body?: string;
+            properties?: components["schemas"]["CoworkProperties"];
+            drawer?: components["schemas"]["CoworkDrawer"];
+        };
+        CoworkNodeChange: {
+            body?: string;
+            /** @description The version the body was written over. */
+            version?: number;
+            properties?: components["schemas"]["CoworkProperties"];
+            drawer?: components["schemas"]["CoworkDrawer"];
+        };
+        CoworkNodeMove: {
+            /** @description The path of the drawer it goes to, the top where absent. */
+            parent?: string;
+            /** @description The name it takes there, its own where absent. */
+            name?: string;
+        };
+        CoworkNodeVersion: {
+            version: number;
+            /** @enum {string} */
+            kind: "create" | "edit" | "move" | "trash" | "restore" | "file";
+            path: string;
+            /** @description Absent in a list. */
+            body?: string;
+            properties: components["schemas"]["CoworkProperties"];
+            drawer?: components["schemas"]["CoworkDrawer"];
+            editor: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkNodeVersionList: {
+            versions: components["schemas"]["CoworkNodeVersion"][];
+        };
+        CoworkUsage: {
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            limit: number;
+        };
         ProductDraft: {
             name: string;
             /** @description The GRN of a member, a group or a bot of the organization. */
@@ -5484,6 +5812,8 @@ export interface components {
         chatUpTo: string;
         /** @description A document's identifier. */
         document: string;
+        /** @description A Cowork node's identifier. */
+        coworkNode: string;
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -11280,6 +11610,443 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkNodes: {
+        parameters: {
+            query?: {
+                /** @description The path of a drawer, names joined by `/`. */
+                parent?: string;
+                /** @description The name the page before ended at. */
+                after?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNodeDraft"];
+            };
+        };
+        responses: {
+            /** @description The node. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The node. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    trashCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The node in the trash. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNodeChange"];
+            };
+        };
+        responses: {
+            /** @description The node as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNodeMove"];
+            };
+        };
+        responses: {
+            /** @description The node where it now is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    restoreCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The node where it now is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    purgeCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkNodeVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeVersionList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkNodeVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeVersion"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The node. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    searchCowork: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description The path of the drawer or subtree to search. */
+                under?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkUsage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -5,13 +5,17 @@ package cli
 import (
 	"io"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 
 	sdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-var _ = uuid.Parse
+var (
+	_ = uuid.Parse
+	_ = strconv.Atoi
+)
 
 // apiOperations are the operations of
 // platform/api/openapi.yaml the CLI derives a command for.
@@ -1682,6 +1686,167 @@ var apiOperations = []apiOperation{
 		BodyType: "application/json",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeDocumentRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listCoworkNodes", Method: "GET", Path: "/orgs/{org}/cowork/nodes",
+		Words: []string{"cowork", "nodes"}, Verb: "list", Short: "List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "query", Kind: "string", Required: false, Help: "The path of a drawer, names joined by `/`."},
+			{Name: "after", In: "query", Kind: "string", Required: false, Help: "The name the page before ended at."},
+		},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkNodesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "createCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes",
+		Words: []string{"cowork", "nodes"}, Verb: "create", Short: "Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The path of the drawer it goes in, the top where absent."},
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "type", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
+			{Name: "drawer", In: "body", Kind: "json", Required: false, Help: "What a drawer says of its children."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateCoworkNodeRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getCoworkNode", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}",
+		Words: []string{"cowork", "nodes"}, Verb: "get", Short: "Read a node of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "changeCoworkNode", Method: "PATCH", Path: "/orgs/{org}/cowork/nodes/{node}",
+		Words: []string{"cowork", "nodes"}, Verb: "change", Short: "Change a node's body, properties or drawer. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "The version the body was written over."},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
+			{Name: "drawer", In: "body", Kind: "json", Required: false, Help: "What a drawer says of its children."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeCoworkNodeRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "trashCoworkNode", Method: "DELETE", Path: "/orgs/{org}/cowork/nodes/{node}",
+		Words: []string{"cowork", "nodes"}, Verb: "trash", Short: "Move a node and what it holds to the trash. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTrashCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "moveCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/move",
+		Words: []string{"cowork", "nodes"}, Verb: "move", Short: "Move or rename a node within the organization's Cowork. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The path of the drawer it goes to, the top where absent."},
+			{Name: "name", In: "body", Kind: "string", Required: false, Help: "The name it takes there, its own where absent."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewMoveCoworkNodeRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "restoreCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/restore",
+		Words: []string{"cowork", "nodes"}, Verb: "restore", Short: "Bring a node back from the trash. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRestoreCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "purgeCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/purge",
+		Words: []string{"cowork", "nodes"}, Verb: "purge", Short: "Delete for good a node in the trash. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPurgeCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listCoworkNodeVersions", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/versions",
+		Words: []string{"cowork", "nodes", "versions"}, Verb: "list", Short: "List a node's versions. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "editor", "at"},
+		Rows:    "versions",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkNodeVersionsRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "getCoworkNodeVersion", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/versions/{version}",
+		Words: []string{"cowork", "nodes", "versions"}, Verb: "get", Short: "Read one version of a node. Requires `iam:document.read`.",
+		Args: []string{"node", "version"}, FromOrg: true,
+		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "editor", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p2, err := strconv.Atoi(path[2])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewGetCoworkNodeVersionRequest(server, path[0], path[1], p2)
+		},
+	},
+	{
+		ID: "getCoworkFile", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/file",
+		Words: []string{"cowork", "nodes", "file"}, Verb: "get", Short: "Download a file node's file. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkFileRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "putCoworkFile", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/file",
+		Words: []string{"cowork", "nodes", "file"}, Verb: "put", Short: "Keep a file in a file node. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		BodyType: "application/octet-stream",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutCoworkFileRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "searchCowork", Method: "GET", Path: "/orgs/{org}/cowork/search",
+		Words: []string{"cowork"}, Verb: "search", Short: "Search the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "q", In: "query", Kind: "string", Required: true, Help: ""},
+			{Name: "under", In: "query", Kind: "string", Required: false, Help: "The path of the drawer or subtree to search."},
+		},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSearchCoworkRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "getCoworkUsage", Method: "GET", Path: "/orgs/{org}/cowork/usage",
+		Words: []string{"cowork", "usage"}, Verb: "get", Short: "How much the organization's Cowork holds. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"bytes", "limit"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkUsageRequest(server, path[0])
 		},
 	},
 	{

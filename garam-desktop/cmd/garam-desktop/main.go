@@ -98,7 +98,7 @@ func main() {
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(app.NewMvmdService(hub.Mvmd, hub.Secrets)),
-			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets}),
+			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, link: hub.MvmdLink}),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),

@@ -33,8 +33,9 @@ func (r *Repository) Get(ctx context.Context) (mvmd.Host, error) {
 		notAfter, setUpAt int64
 	)
 	err := r.db.QueryRowContext(ctx,
-		"SELECT state, machine_api, certificate, key_file, ca, not_after, missing, error, set_up_at FROM mvmd_host WHERE id = 1").
-		Scan(&host.State, &host.MachineAPI, &host.Certificate, &host.Key, &host.CA, &notAfter, &missing, &host.Error, &setUpAt)
+		"SELECT state, machine_api, certificate, key_file, ca, proxy, proxy_ca, not_after, missing, error, set_up_at FROM mvmd_host WHERE id = 1").
+		Scan(&host.State, &host.MachineAPI, &host.Certificate, &host.Key, &host.CA, &host.Proxy, &host.ProxyCA, &notAfter, &missing,
+			&host.Error, &setUpAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return mvmd.Host{State: mvmd.StateUnasked}, nil
 	}
@@ -55,12 +56,12 @@ func (r *Repository) Put(ctx context.Context, host mvmd.Host) error {
 		return errorx.Wrap(err, "write the conditions this PC's mvmd misses")
 	}
 	_, err = r.db.ExecContext(ctx,
-		"INSERT INTO mvmd_host (id, state, machine_api, certificate, key_file, ca, not_after, missing, error, set_up_at) "+
-			"VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET state = excluded.state, "+
+		"INSERT INTO mvmd_host (id, state, machine_api, certificate, key_file, ca, proxy, proxy_ca, not_after, missing, error, set_up_at) "+
+			"VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET state = excluded.state, "+
 			"machine_api = excluded.machine_api, certificate = excluded.certificate, key_file = excluded.key_file, "+
-			"ca = excluded.ca, not_after = excluded.not_after, missing = excluded.missing, error = excluded.error, "+
+			"ca = excluded.ca, proxy = excluded.proxy, proxy_ca = excluded.proxy_ca, not_after = excluded.not_after, missing = excluded.missing, error = excluded.error, "+
 			"set_up_at = excluded.set_up_at",
-		host.State, host.MachineAPI, host.Certificate, host.Key, host.CA, milli(host.NotAfter), string(missing),
+		host.State, host.MachineAPI, host.Certificate, host.Key, host.CA, host.Proxy, host.ProxyCA, milli(host.NotAfter), string(missing),
 		host.Error, milli(host.At))
 	if err != nil {
 		return errorx.Wrap(err, "keep this PC's mvmd")

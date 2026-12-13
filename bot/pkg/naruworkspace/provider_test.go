@@ -410,3 +410,38 @@ func TestCreate_BindsOnlyASecretTheCallerHolds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []machineapi.SecretBinding{{Placeholder: "garam-stand-in-0123456789abcdef", Secret: "s-github"}}, m.Spec.SecretBindings)
 }
+
+// A certificate the desktop hub holds is handed to the provider, which registers and keeps nothing
+// and answers ErrNoCredential until it has one (garamsh/garam#2485, decision (a)).
+func TestExternal_ServesOnlyWithTheHandedPair(t *testing.T) {
+	f := newFleet(t)
+	cfg := f.config(nil, nil)
+	cfg.TokenFile, cfg.External = "", true
+	p, err := naruworkspace.New(cfg)
+	require.NoError(t, err)
+	require.ErrorIs(t, p.Establish(t.Context()), naruworkspace.ErrNoCredential, "no pair is handed yet")
+
+	_, key, cert := f.server.ClientWithPair(callerName, machineapifake.CallerRole)
+	_, otherKey, _ := f.server.ClientWithPair(callerName, machineapifake.CallerRole)
+	require.Error(t, p.SetCredential(naruworkspace.Credential{Key: otherKey, Certificate: cert.Raw}),
+		"a key that is not the certificate's is refused")
+	require.ErrorIs(t, p.Establish(t.Context()), naruworkspace.ErrNoCredential, "a refused pair is not taken")
+
+	require.NoError(t, p.SetCredential(naruworkspace.Credential{Key: key, Certificate: cert.Raw}))
+	require.NoError(t, p.Establish(t.Context()))
+	_, _, err = p.Create(t.Context(), "handed", workspaceSpec())
+	require.NoError(t, err, "the handed pair calls the Machine API")
+}
+
+func TestExternal_TakesNoTokenFileAndNoStore(t *testing.T) {
+	f := newFleet(t)
+	cfg := f.config(&memoryStore{}, nil)
+	cfg.External = true
+	_, err := naruworkspace.New(cfg)
+	require.Error(t, err)
+
+	own, err := naruworkspace.New(f.config(&memoryStore{}, nil))
+	require.NoError(t, err)
+	_, key, cert := f.server.ClientWithPair(callerName, machineapifake.CallerRole)
+	require.ErrorIs(t, own.SetCredential(naruworkspace.Credential{Key: key, Certificate: cert.Raw}), naruworkspace.ErrNotExternal)
+}

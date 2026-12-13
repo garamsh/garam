@@ -86,6 +86,7 @@ test("switches the space from the rail and shows its menu", async () => {
   ).toBeDefined();
   expect(items("Globex menu")).toEqual([
     "Chat",
+    "Cowork",
     "Documents",
     "Products",
     "Bots",
@@ -96,7 +97,13 @@ test("switches the space from the rail and shows its menu", async () => {
   click("You");
 
   expect(await screen.findByRole("list", { name: "You menu" })).toBeDefined();
-  expect(items("You menu")).toEqual(["Chat", "Documents", "Bots", "Inbox"]);
+  expect(items("You menu")).toEqual([
+    "Chat",
+    "Cowork",
+    "Documents",
+    "Bots",
+    "Inbox",
+  ]);
 });
 
 test("lists People and no Admin to a member, and People shows their membership", async () => {
@@ -105,6 +112,7 @@ test("lists People and no Admin to a member, and People shows their membership",
   click("Back to the Acme menu");
   expect(items("Acme menu")).toEqual([
     "Chat",
+    "Cowork",
     "Documents",
     "Products",
     "Bots",
@@ -481,6 +489,13 @@ test("words the rail, the menu, the tabs and the dock in Korean", async () => {
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(screen.getByRole("tablist", { name: "열린 화면" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Acme 메뉴로 돌아가기" }));
-  expect(items("Acme 메뉴")).toEqual(["채팅", "문서", "제품", "봇", "사람"]);
+  expect(items("Acme 메뉴")).toEqual([
+    "채팅",
+    "Cowork",
+    "문서",
+    "제품",
+    "봇",
+    "사람",
+  ]);
   expect(screen.getByRole("button", { name: "관리" })).toBeDefined();
 });

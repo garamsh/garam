@@ -1,5 +1,6 @@
 import { botsKo } from "./messages.bots.ko";
 import { chatKo } from "./messages.chat.ko";
+import { coworkKo } from "./messages.cowork.ko";
 import { docsKo } from "./messages.docs.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./messages.inbox.ko";
@@ -330,4 +331,5 @@ export const ko: Record<Word, string> = {
   ...inboxKo,
   ...shellKo,
   ...orgKo,
+  ...coworkKo,
 };

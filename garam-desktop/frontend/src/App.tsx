@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { BotScreen } from "./BotScreen";
+import { Cowork } from "./Cowork";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
@@ -73,7 +74,14 @@ interface State {
 // A screen of the window: one a menu names, Settings, or the card a
 // bot is made with, "first" where it is the PC's first.
 type Screen =
-  "chat" | "documents" | "bots" | "inbox" | "store" | "people" | "admin";
+  | "chat"
+  | "cowork"
+  | "documents"
+  | "bots"
+  | "inbox"
+  | "store"
+  | "people"
+  | "admin";
 type View = Screen | "settings" | "new" | "first";
 
 // A screen kept open in the tab bar: a menu of a space, or Settings.
@@ -607,6 +615,7 @@ export function App({ core }: { core: Core }) {
                 shown === "people" ||
                 shown === "admin" ||
                 shown === "inbox" ||
+                shown === "cowork" ||
                 shown === "documents") &&
                 !signingIn) ||
               // Bots fills the room once it has a bot to show.
@@ -877,6 +886,20 @@ export function App({ core }: { core: Core }) {
                   go("chat");
                   setOpenedChat({ participant, message });
                 }}
+              />
+            ) : shown === "cowork" ? (
+              <Cowork
+                key={space}
+                core={core}
+                space={space}
+                title={spaceName(space)}
+                subtitle={
+                  space === YOU
+                    ? t("cowork.youSubtitle", {
+                        name: person?.name ?? t("shell.you"),
+                      })
+                    : undefined
+                }
               />
             ) : shown === "documents" && org ? (
               <OrgDocuments

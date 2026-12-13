@@ -94,7 +94,8 @@ func TestCoworkService_WritesAsTheOwnerAndTellsThePageWhatChanged(t *testing.T) 
 	store, err := disk.Open(root, time.Now)
 	require.NoError(t, err)
 	var told []app.CoworkNamed
-	s := app.NewCoworkService(store, func(event string, data any) {
+	pins := disk.OpenPins(disk.PinsPath(filepath.Join(t.TempDir(), "hub.db")))
+	s := app.NewCoworkService(store, pins, func(event string, data any) {
 		assert.Equal(t, app.CoworkChanged, event)
 		told = append(told, data.(app.CoworkNamed))
 	})
@@ -110,4 +111,12 @@ func TestCoworkService_WritesAsTheOwnerAndTellsThePageWhatChanged(t *testing.T) 
 	found, err := s.SearchCowork(t.Context(), "", "plan")
 	require.NoError(t, err)
 	require.Len(t, found, 1)
+
+	require.NoError(t, s.PinCoworkNode(t.Context(), "", n.ID))
+	pinned, err := s.CoworkPins(t.Context(), "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{n.ID}, pinned)
+	tree, err := s.CoworkTree(t.Context())
+	require.NoError(t, err)
+	require.Len(t, tree, 1)
 }

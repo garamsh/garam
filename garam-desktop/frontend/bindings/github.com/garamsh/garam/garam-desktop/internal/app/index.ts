@@ -19,6 +19,7 @@ import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
 import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
+import * as OrgCoworkService from "./orgcoworkservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
@@ -47,6 +48,7 @@ export {
     MaterialService,
     MemoryService,
     MessageService,
+    OrgCoworkService,
     OrganizationService,
     ParticipantService,
     PlaceService,

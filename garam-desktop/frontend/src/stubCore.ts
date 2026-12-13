@@ -8,6 +8,7 @@ import {
 } from "./place";
 import { stubAccount } from "./stubAccount";
 import { stubCluster } from "./stubCluster";
+import { stubCowork } from "./stubCowork";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
 import { stubOrganization } from "./stubOrganization";
@@ -22,6 +23,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   ...stubSettings,
   ...stubHub,
   ...stubOrganization,
+  ...stubCowork,
   ...stubRegisteredBots,
   ...stubCluster,
   ...stubWorkspace,

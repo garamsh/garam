@@ -310,3 +310,44 @@ func TestNode_FindsANodeMovedOutsideTheStore(t *testing.T) {
 	require.NoError(t, os.Rename(filepath.Join(root, "Note.md"), filepath.Join(root, "Box", "Note.md")))
 	assert.Equal(t, "Box/Note", mustNode(t, s, page.ID).Path)
 }
+
+func TestTree_ListsWhatIsOutsideTheTrashAndTheMemory(t *testing.T) {
+	s, _ := open(t)
+	create(t, s, document.NodeDraft{Name: "Box", Type: document.NodeDrawer})
+	create(t, s, document.NodeDraft{Parent: "Box", Name: "In", Body: ptr("text")})
+	gone := create(t, s, document.NodeDraft{Name: "Gone"})
+	_, err := s.TrashNode(t.Context(), "owner", gone.ID)
+	require.NoError(t, err)
+
+	tree, err := s.Tree(t.Context())
+	require.NoError(t, err)
+	paths := []string{}
+	for _, n := range tree {
+		assert.Empty(t, n.Body)
+		paths = append(paths, n.Path)
+	}
+	assert.Equal(t, []string{"Box", "Box/In"}, paths)
+}
+
+func TestPins_KeepEachSpacesPinsInOrder(t *testing.T) {
+	p := disk.OpenPins(disk.PinsPath(filepath.Join(t.TempDir(), "hub.db")))
+	none, err := p.Pinned(t.Context(), "")
+	require.NoError(t, err)
+	assert.Empty(t, none)
+
+	require.NoError(t, p.Pin(t.Context(), "", "a"))
+	require.NoError(t, p.Pin(t.Context(), "", "b"))
+	require.NoError(t, p.Pin(t.Context(), "", "a"))
+	require.NoError(t, p.Pin(t.Context(), "org-1", "c"))
+	mine, err := p.Pinned(t.Context(), "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "b"}, mine)
+
+	require.NoError(t, p.Unpin(t.Context(), "", "a"))
+	mine, err = p.Pinned(t.Context(), "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"b"}, mine)
+	org, err := p.Pinned(t.Context(), "org-1")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"c"}, org)
+}

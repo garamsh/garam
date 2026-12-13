@@ -17,6 +17,7 @@ import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
 import { clusterCore } from "./cluster";
+import { coworkCore } from "./cowork";
 import { organizationCore } from "./organization";
 import { registeredBotCore } from "./registeredBots";
 import { workspaceCore } from "./workspaceKind";
@@ -112,6 +113,7 @@ export const core = {
   ...accountCore,
   ...hubCore,
   ...organizationCore,
+  ...coworkCore,
   ...registeredBotCore,
   ...clusterCore,
   ...workspaceCore,

@@ -62,8 +62,9 @@ The rail holds the garam mark; a badge for the person's own space (You)
 and one for each organization, the one shown marked; a + that offers
 joining or creating an organization; the Store, only with an organization
 joined; and, at the bottom, the gear for Settings and the account menu.
-A space has a menu the column shows: You has Chat, Documents, Bots and
-Inbox; an organization has Chat, Documents, Products, Bots and People,
+A space has a menu the column shows: You has Chat, Cowork, Documents,
+Bots and Inbox; an organization has Chat, Cowork, Documents, Products,
+Bots and People,
 for every member, and an owner or admin also sees Admin, last. People
 lists who is in the organization with the person's own membership, and
 Admin holds the members' management. What is hidden from a member is a courtesy of the page:
@@ -77,7 +78,7 @@ answers such a refusal as `permission denied`, not as a role,
 A menu picked drills down: the column shows that
 screen's list under a top row, as tall as the tab bar, with a back
 arrow to the menu. The screens whose list lives in the column (Chat,
-Bots, Documents and Inbox, ADR-0264 amending ADR-0261) place it there
+Cowork, Bots, Documents and Inbox, ADR-0264 amending ADR-0261) place it there
 through a slot of the shell; the others keep their list in the screen. Each screen opened keeps a tab in the tab bar, named
 by its space and menu, and closing the one shown opens its neighbour.
 The dock, at the bottom right, starts collapsed, lists the bots the Chat
@@ -116,7 +117,16 @@ Documents puts a search and the tree of folders and documents in the
 column; the + of its header makes a document or a folder in the folder
 selected, and the screen shows a document with its folder, its editors,
 its Share button (the folder's access pane) and a menu of its details
-and removal. A row's time reads as the time today, the weekday within
+and removal. Cowork, in every space
+([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md), #2883),
+puts in the column the label of where the space keeps it (this PC, or
+the organization's server), the nodes pinned on this PC, the tree with
+a row's `+` and `⋯` shown on hover, focus or selection, a new node at
+its end, and the bots' memory and the trash at the bottom. The screen
+opens on the top drawer, the person's schedule and to-dos above what
+it holds; a drawer shows as cards, a table, a board or a calendar, the
+`+` asks for a type with the drawer's default first, and an empty
+drawer offers its first item. A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
 keys (#2821).
@@ -736,6 +746,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
+  — the Cowork screens: the node tree in the column, pins kept on the
+  PC, the type picker and a drawer's four views
 - [ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
   — a personal space's Cowork kept on this PC as markdown node files
   in the organization's node format

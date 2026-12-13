@@ -172,9 +172,10 @@ func (p *Provider) Run(ctx context.Context) error {
 }
 
 // Capabilities reports what README §Mapping onto naru's Machine API states: snapshots of the
-// volume, egress rules, no exec input, and BoundedRead as the place configured it.
+// volume, egress rules, no exec input, the egress gateway's hosts and secret bindings, and
+// BoundedRead as the place configured it.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, GatewayHosts: true, BoundedRead: p.cfg.BoundedRead}, nil
+	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, GatewayHosts: true, SecretBindings: true, BoundedRead: p.cfg.BoundedRead}, nil
 }
 
 // list replaces the record with the Machines orch lists, and follows the log from the cursor the
@@ -298,6 +299,8 @@ func cloneSpec(spec v1alpha1.Spec) v1alpha1.Spec {
 	spec.Env = maps.Clone(spec.Env)
 	spec.Ports = slices.Clone(spec.Ports)
 	spec.Egress = slices.Clone(spec.Egress)
+	spec.GatewayHosts = slices.Clone(spec.GatewayHosts)
+	spec.SecretBindings = slices.Clone(spec.SecretBindings)
 	for i := range spec.Egress {
 		spec.Egress[i].Ports = slices.Clone(spec.Egress[i].Ports)
 	}

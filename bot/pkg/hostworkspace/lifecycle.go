@@ -55,6 +55,9 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if err := spec.CheckHost(); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
+	if len(spec.SecretBindings) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: secret bindings: the host sandbox has no egress gateway (GATE-2)", v1alpha1.ErrUnsupported)
+	}
 	if spec.FromSnapshot != "" {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: the host sandbox takes no snapshot", v1alpha1.ErrUnsupported)
 	}

@@ -22,11 +22,11 @@ func TestReference(t *testing.T) {
 		caps  v1alpha1.Capabilities
 		image string
 	}{
-		{"every capability", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true, Sockets: true, BoundedRead: true}, ""},
+		{"every capability", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true, Sockets: true, BoundedRead: true, GatewayHosts: true, SecretBindings: true}, ""},
 		{"no capability", v1alpha1.Capabilities{}, image},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			conformance.Run(t, conformance.Subject{Provider: workspacefake.New(tc.caps), Image: tc.image, Resources: resources})
+			conformance.Run(t, conformance.Subject{Provider: workspacefake.New(tc.caps), Image: tc.image, Resources: resources, BoundSecret: "conformance"})
 		})
 	}
 }

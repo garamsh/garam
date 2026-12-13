@@ -51,6 +51,8 @@ func Cases() []Case {
 		{Requirement: "SOCK-1", Name: "socket directories are refused without the sockets capability", run: socketsRefused},
 		{Requirement: "GATE-1", Name: "gateway hosts are refused without the capability", run: gatewayRefused},
 		{Requirement: "GATE-1", Name: "gateway hosts are kept and answered by reads", run: gatewayKept},
+		{Requirement: "GATE-2", Name: "secret bindings are refused without the capability", run: bindingsRefused},
+		{Requirement: "GATE-2", Name: "secret bindings are kept and answered by reads", run: bindingsKept},
 		{Requirement: "NET-1", Name: "egress rules are refused without the egress capability", run: egressRefused},
 		{Requirement: "NET-1", Name: "egress rules are taken with the egress capability", run: egressTaken},
 		{Requirement: "NET-1", Name: "a rule-less workspace on the public network reaches no private, link-local or host address", run: publicNetworkKeepsPrivate},
@@ -697,5 +699,37 @@ func gatewayKept(t *testing.T, e *env) {
 	}
 	if !slices.Equal(got.Spec.GatewayHosts, spec.GatewayHosts) {
 		t.Fatalf("a read answered gateway hosts %v, want %v", got.Spec.GatewayHosts, spec.GatewayHosts)
+	}
+}
+
+func bindingsRefused(t *testing.T, e *env) {
+	if e.caps.SecretBindings {
+		t.Skip("the implementation offers secret bindings")
+	}
+	spec := e.spec()
+	spec.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "conformance-stand-in", Secret: "conformance"}}
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+	wantErr(t, "Create with a secret binding", err, v1alpha1.ErrUnsupported)
+	e.running(t, e.spec()) // control: the spec without it is taken
+}
+
+func bindingsKept(t *testing.T, e *env) {
+	if !e.caps.SecretBindings {
+		t.Skip("the implementation offers no secret bindings")
+	}
+	if e.BoundSecret == "" {
+		t.Fatal("the implementation offers secret bindings and the subject names no secret its caller holds")
+	}
+	spec := e.spec()
+	spec.SecretBindings = []v1alpha1.SecretBinding{
+		{Placeholder: "conformance-stand-in-a", Secret: e.BoundSecret},
+		{Placeholder: "conformance-stand-in-b", Secret: e.BoundSecret},
+	}
+	got, err := e.Provider.Get(t.Context(), e.running(t, spec))
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if !slices.Equal(got.Spec.SecretBindings, spec.SecretBindings) {
+		t.Fatalf("a read answered secret bindings %v, want %v", got.Spec.SecretBindings, spec.SecretBindings)
 	}
 }

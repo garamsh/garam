@@ -337,3 +337,33 @@ func TestReadFileBounded_ClosesTheResponseAtTheBound(t *testing.T) {
 		t.Fatal("the server was still sending after the read passed its bound")
 	}
 }
+
+// TestCreate_BindsOnlyASecretTheCallerHolds holds GATE-2 over naru: a binding to a secret the
+// caller does not hold is ErrInvalid, and once it holds it the Machine binds it and a read answers
+// the binding as written.
+func TestCreate_BindsOnlyASecretTheCallerHolds(t *testing.T) {
+	f := newFleet(t)
+	p := run(t, f.config(&memoryStore{}, nil))
+	caps, err := p.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.True(t, caps.SecretBindings)
+	spec := workspaceSpec()
+	spec.GatewayHosts = []string{"api.github.com:443"}
+	spec.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "garam-stand-in-0123456789abcdef", Secret: "s-github"}}
+
+	_, _, err = p.Create(t.Context(), "bound", spec)
+	require.ErrorIs(t, err, v1alpha1.ErrInvalid, "the caller holds no secret s-github")
+
+	_, _, err = f.server.Client(callerName).PutSecret(t.Context(), "s-github",
+		machineapi.SecretRequest{Value: "the value", Hosts: []string{"api.github.com"}})
+	require.NoError(t, err)
+	_, created, err := p.Create(t.Context(), "bound", spec)
+	require.NoError(t, err)
+	assert.True(t, created)
+	ws, err := p.Get(t.Context(), "bound")
+	require.NoError(t, err)
+	assert.Equal(t, spec.SecretBindings, ws.Spec.SecretBindings)
+	m, err := f.server.Client(callerName).Machine(t.Context(), "bound")
+	require.NoError(t, err)
+	assert.Equal(t, []machineapi.SecretBinding{{Placeholder: "garam-stand-in-0123456789abcdef", Secret: "s-github"}}, m.Spec.SecretBindings)
+}

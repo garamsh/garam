@@ -369,8 +369,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   up, the hub asks nothing of the gateway. Values go in plaintext over
   mutual TLS to the PC, which a Machine API of spec release 7 refuses,
   so there each HTTP secret is `gatewayRefused` until the hub seals it
-  (#2795). A bot's Machine binding the secrets it was given is #2485's
-  next part.
+  (#2795). Interface 3's release 0.12.0 lets a Machine bind a stand-in
+  to such a secret by name, so its value stays in the gateway
+  (garam-bot ADR 0085); the daemon binding the secrets a bot was given,
+  on a Machine of this PC, is #2485's next part.
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside

@@ -41,6 +41,11 @@ func machineSpec(spec v1alpha1.Spec, rootDiskBytes uint64) machineapi.Spec {
 	// The hosts a subscription-login bot reaches are on the list and have no secret bound to them, so
 	// the gateway tunnels them without interception (bot ADR 0077).
 	m.GatewayHosts = slices.Clone(spec.GatewayHosts)
+	// Each stand-in the workspace sends is replaced in the gateway by the caller's secret it names,
+	// for that secret's hosts alone, so the value never enters the Machine (GATE-2, mvmd MA-53).
+	for _, b := range spec.SecretBindings {
+		m.SecretBindings = append(m.SecretBindings, machineapi.SecretBinding{Placeholder: b.Placeholder, Secret: b.Secret})
+	}
 	if spec.FromSnapshot != "" {
 		m.FromSnapshot = &machineapi.SnapshotSource{Snapshot: string(spec.FromSnapshot)}
 	}
@@ -74,6 +79,9 @@ func workspaceSpec(m machineapi.Spec) v1alpha1.Spec {
 		spec.Egress = append(spec.Egress, rule)
 	}
 	spec.GatewayHosts = slices.Clone(m.GatewayHosts)
+	for _, b := range m.SecretBindings {
+		spec.SecretBindings = append(spec.SecretBindings, v1alpha1.SecretBinding{Placeholder: b.Placeholder, Secret: b.Secret})
+	}
 	if m.FromSnapshot != nil {
 		spec.FromSnapshot = v1alpha1.Name(m.FromSnapshot.Snapshot)
 	}

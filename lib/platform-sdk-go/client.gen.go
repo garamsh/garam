@@ -6569,6 +6569,20 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
 	MoveCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UnpinCoworkNode Unpin a node. Requires `iam:document.write`.
+	//
+	// Takes the node's pin off, if it has one (ADR-0288).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+	UnpinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PinCoworkNode Pin a node for the organization. Requires `iam:document.write`.
+	//
+	// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+	PinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PurgeCoworkNode Delete for good a node in the trash. Requires `iam:document.write`.
 	//
 	// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
@@ -6597,12 +6611,26 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
 	GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCoworkPins The organization's pinned nodes. Requires `iam:document.read`.
+	//
+	// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+	ListCoworkPins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
 	//
 	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
 	//
 	// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
 	SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+	//
+	// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+	GetCoworkTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
 	//
@@ -10541,6 +10569,40 @@ func (c *Client) MoveCoworkNode(ctx context.Context, org Org, coworkNodeID Cowor
 	return c.Client.Do(req)
 }
 
+// UnpinCoworkNode Unpin a node. Requires `iam:document.write`.
+//
+// Takes the node's pin off, if it has one (ADR-0288).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+func (c *Client) UnpinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnpinCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PinCoworkNode Pin a node for the organization. Requires `iam:document.write`.
+//
+// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+func (c *Client) PinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPinCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PurgeCoworkNode Delete for good a node in the trash. Requires `iam:document.write`.
 //
 // The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
@@ -10609,6 +10671,23 @@ func (c *Client) GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID
 	return c.Client.Do(req)
 }
 
+// ListCoworkPins The organization's pinned nodes. Requires `iam:document.read`.
+//
+// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+//
+// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+func (c *Client) ListCoworkPins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPinsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
 //
 // The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
@@ -10616,6 +10695,23 @@ func (c *Client) GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID
 // Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
 func (c *Client) SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchCoworkRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+//
+// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+//
+// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+func (c *Client) GetCoworkTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkTreeRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -18488,6 +18584,88 @@ func NewMoveCoworkNodeRequestWithBody(server string, org Org, coworkNodeID Cowor
 	return req, nil
 }
 
+// NewUnpinCoworkNodeRequest constructs an http.Request for the UnpinCoworkNode method
+func NewUnpinCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/pin"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPinCoworkNodeRequest constructs an http.Request for the PinCoworkNode method
+func NewPinCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/pin"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPurgeCoworkNodeRequest constructs an http.Request for the PurgeCoworkNode method
 func NewPurgeCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
 	var err error
@@ -18659,6 +18837,40 @@ func NewGetCoworkNodeVersionRequest(server string, org Org, coworkNodeID CoworkN
 	return req, nil
 }
 
+// NewListCoworkPinsRequest constructs an http.Request for the ListCoworkPins method
+func NewListCoworkPinsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/pins"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSearchCoworkRequest constructs an http.Request for the SearchCowork method
 func NewSearchCoworkRequest(server string, org Org, params *SearchCoworkParams) (*http.Request, error) {
 	var err error
@@ -18718,6 +18930,40 @@ func NewSearchCoworkRequest(server string, org Org, params *SearchCoworkParams) 
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkTreeRequest constructs an http.Request for the GetCoworkTree method
+func NewGetCoworkTreeRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/tree"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -27051,6 +27297,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
 	MoveCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error)
 
+	// UnpinCoworkNodeWithResponse Unpin a node. Requires `iam:document.write`.
+	//
+	// Takes the node's pin off, if it has one (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+	UnpinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*UnpinCoworkNodeResponse, error)
+
+	// PinCoworkNodeWithResponse Pin a node for the organization. Requires `iam:document.write`.
+	//
+	// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+	PinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PinCoworkNodeResponse, error)
+
 	// PurgeCoworkNodeWithResponse Delete for good a node in the trash. Requires `iam:document.write`.
 	//
 	// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
@@ -27087,6 +27351,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
 	GetCoworkNodeVersionWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*GetCoworkNodeVersionResponse, error)
 
+	// ListCoworkPinsWithResponse The organization's pinned nodes. Requires `iam:document.read`.
+	//
+	// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+	ListCoworkPinsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListCoworkPinsResponse, error)
+
 	// SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
 	//
 	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
@@ -27095,6 +27368,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
 	SearchCoworkWithResponse(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*SearchCoworkResponse, error)
+
+	// GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+	//
+	// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+	GetCoworkTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkTreeResponse, error)
 
 	// GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
 	//
@@ -35091,6 +35373,144 @@ func (r MoveCoworkNodeResponse) ContentType() string {
 	return ""
 }
 
+type UnpinCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UnpinCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnpinCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnpinCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnpinCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PinCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PinCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PinCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PinCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PinCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PurgeCoworkNodeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35381,6 +35801,68 @@ func (r GetCoworkNodeVersionResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkPinsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPinsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPinsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPinsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPinsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SearchCoworkResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35444,6 +35926,68 @@ func (r SearchCoworkResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SearchCoworkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkTreeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkTreeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkTreeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkTreeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkTreeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -47652,6 +48196,36 @@ func (c *ClientWithResponses) MoveCoworkNodeWithResponse(ctx context.Context, or
 	return ParseMoveCoworkNodeResponse(rsp)
 }
 
+// UnpinCoworkNodeWithResponse Unpin a node. Requires `iam:document.write`.
+//
+// Takes the node's pin off, if it has one (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+func (c *ClientWithResponses) UnpinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*UnpinCoworkNodeResponse, error) {
+	rsp, err := c.UnpinCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnpinCoworkNodeResponse(rsp)
+}
+
+// PinCoworkNodeWithResponse Pin a node for the organization. Requires `iam:document.write`.
+//
+// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+func (c *ClientWithResponses) PinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PinCoworkNodeResponse, error) {
+	rsp, err := c.PinCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePinCoworkNodeResponse(rsp)
+}
+
 // PurgeCoworkNodeWithResponse Delete for good a node in the trash. Requires `iam:document.write`.
 //
 // The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
@@ -47712,6 +48286,21 @@ func (c *ClientWithResponses) GetCoworkNodeVersionWithResponse(ctx context.Conte
 	return ParseGetCoworkNodeVersionResponse(rsp)
 }
 
+// ListCoworkPinsWithResponse The organization's pinned nodes. Requires `iam:document.read`.
+//
+// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+func (c *ClientWithResponses) ListCoworkPinsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListCoworkPinsResponse, error) {
+	rsp, err := c.ListCoworkPins(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPinsResponse(rsp)
+}
+
 // SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
 //
 // The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
@@ -47725,6 +48314,21 @@ func (c *ClientWithResponses) SearchCoworkWithResponse(ctx context.Context, org 
 		return nil, err
 	}
 	return ParseSearchCoworkResponse(rsp)
+}
+
+// GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+//
+// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+func (c *ClientWithResponses) GetCoworkTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkTreeResponse, error) {
+	rsp, err := c.GetCoworkTree(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkTreeResponse(rsp)
 }
 
 // GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
@@ -55622,6 +56226,120 @@ func ParseMoveCoworkNodeResponse(rsp *http.Response) (*MoveCoworkNodeResponse, e
 	return response, nil
 }
 
+// ParseUnpinCoworkNodeResponse parses an HTTP response from a UnpinCoworkNodeWithResponse call
+func ParseUnpinCoworkNodeResponse(rsp *http.Response) (*UnpinCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnpinCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePinCoworkNodeResponse parses an HTTP response from a PinCoworkNodeWithResponse call
+func ParsePinCoworkNodeResponse(rsp *http.Response) (*PinCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PinCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePurgeCoworkNodeResponse parses an HTTP response from a PurgeCoworkNodeWithResponse call
 func ParsePurgeCoworkNodeResponse(rsp *http.Response) (*PurgeCoworkNodeResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -55855,6 +56573,53 @@ func ParseGetCoworkNodeVersionResponse(rsp *http.Response) (*GetCoworkNodeVersio
 	return response, nil
 }
 
+// ParseListCoworkPinsResponse parses an HTTP response from a ListCoworkPinsWithResponse call
+func ParseListCoworkPinsResponse(rsp *http.Response) (*ListCoworkPinsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPinsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSearchCoworkResponse parses an HTTP response from a SearchCoworkWithResponse call
 func ParseSearchCoworkResponse(rsp *http.Response) (*SearchCoworkResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -55882,6 +56647,53 @@ func ParseSearchCoworkResponse(rsp *http.Response) (*SearchCoworkResponse, error
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkTreeResponse parses an HTTP response from a GetCoworkTreeWithResponse call
+func ParseGetCoworkTreeResponse(rsp *http.Response) (*GetCoworkTreeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkTreeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

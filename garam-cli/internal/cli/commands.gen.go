@@ -1850,6 +1850,42 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getCoworkTree", Method: "GET", Path: "/orgs/{org}/cowork/tree",
+		Words: []string{"cowork", "tree"}, Verb: "get", Short: "Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkTreeRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listCoworkPins", Method: "GET", Path: "/orgs/{org}/cowork/pins",
+		Words: []string{"cowork", "pins"}, Verb: "list", Short: "The organization's pinned nodes. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkPinsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "pinCoworkNode", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/pin",
+		Words: []string{"cowork", "nodes"}, Verb: "pin", Short: "Pin a node for the organization. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPinCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "unpinCoworkNode", Method: "DELETE", Path: "/orgs/{org}/cowork/nodes/{node}/pin",
+		Words: []string{"cowork", "nodes", "pin"}, Verb: "unpin", Short: "Unpin a node. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUnpinCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "listPresence", Method: "GET", Path: "/orgs/{org}/presence",
 		Words: []string{"presence"}, Verb: "list", Short: "Who of the organization is online. Requires `iam:presence.read`.",
 		Args: []string(nil), FromOrg: true,

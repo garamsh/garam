@@ -701,7 +701,8 @@ export interface SecretAnswer {
     "state": SecretState;
 
     /**
-     * Secret is set where Add or Change is done.
+     * Secret is set where Add or Change is done, or done in the keyring
+     * alone (SecretGatewayRefused).
      */
     "secret"?: secret$0.Secret | null;
 
@@ -744,6 +745,13 @@ export enum SecretState {
      * a value.
      */
     SecretKeyringRefused = "keyringRefused",
+
+    /**
+     * SecretGatewayRefused is a step the keyring took and mvmd's egress
+     * gateway did not: the hub tries the gateway again at its next
+     * start.
+     */
+    SecretGatewayRefused = "gatewayRefused",
 };
 
 /**

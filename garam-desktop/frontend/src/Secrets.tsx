@@ -38,6 +38,8 @@ const unanswered = (t: ReturnType<typeof useT>, answer: SecretAnswer) => {
       return t("secrets.locked");
     case SecretState.SecretKeyringRefused:
       return t("secrets.refused", { detail: answer.detail });
+    case SecretState.SecretGatewayRefused:
+      return t("secrets.gatewayRefused", { detail: answer.detail });
     case SecretState.SecretDone:
       return "";
     default:
@@ -269,7 +271,14 @@ function NewSecretForm({
       })
       .then(
         (answer) => {
-          if (answer.state === SecretState.SecretDone) return added();
+          // A secret the gateway did not take is kept in the keyring all
+          // the same, and the core tries the gateway again at its next
+          // start, so it is added.
+          if (
+            answer.state === SecretState.SecretDone ||
+            answer.state === SecretState.SecretGatewayRefused
+          )
+            return added();
           setFailure(unanswered(t, answer));
           setBusy(false);
         },
@@ -414,6 +423,13 @@ function SecretCard({
     call()
       .then(
         (answer) => {
+          if (answer.state === SecretState.SecretGatewayRefused) {
+            // The keyring took the step and the gateway did not.
+            done();
+            changed();
+            setFailure(unanswered(t, answer));
+            return;
+          }
           if (answer.state !== SecretState.SecretDone) {
             setFailure(unanswered(t, answer));
             return;

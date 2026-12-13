@@ -348,6 +348,29 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a minute at most, and answers the status, the headers and at most
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
+- `internal/mvmd/` sets the PC up to run mvmd for garam (ADR-0263).
+  At the app's first start with `/usr/bin/mvmctl` installed it runs
+  `pkexec /usr/bin/mvmctl setup single-host --user <login>` once,
+  after the window is up, and keeps in `hub.db` (`mvmd_host`, `sqlite/`)
+  what it came to: `ready` with the Machine API's URL and the paths of
+  the caller files, `noKvm`, `hostUnfit`, `failed`, `refused` or
+  `noPkexec`; a PC without mvmd is `notInstalled` and keeps nothing.
+  No state is asked again at a start; `MvmdService.Enable`, which the
+  owner turns protection on with, runs setup again. A caller
+  certificate in its last 30 days renews at the start. On a PC set up,
+  `Gateway` keeps each HTTP secret as a caller-owned secret of the
+  Machine API, named by its identifier, its sites as the hosts, the
+  value substituted in headers only; `internal/secret/` puts it after
+  an add or a change and deletes it after a removal, answers a step the
+  gateway did not take as `gatewayRefused` with the hub's step kept,
+  and `SyncGateway` brings the gateway in step at every start. A site
+  that is an address is refused before anything is sent; a model key
+  and a secret of another kind are not put (#2796). On a PC not set
+  up, the hub asks nothing of the gateway. Values go in plaintext over
+  mutual TLS to the PC, which a Machine API of spec release 7 refuses,
+  so there each HTTP secret is `gatewayRefused` until the hub seals it
+  (#2795). A bot's Machine binding the secrets it was given is #2485's
+  next part.
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside
@@ -747,3 +770,6 @@ platform's, in [organizations.md](./organizations.md) and
   — a canvas's images are kept in `hub.db` and drawn as data images
 - [ADR 0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
   — a bot's own workspace alone by path, and the isolation value
+- [ADR 0263](./adr/0263-the-desktop-sets-mvmd-up-once-with-one-admin-prompt-and-keeps-each-http-secret-in-its-egress-gateway-as-a-caller-owned-secret.md)
+  — mvmd set up once with one admin prompt, and each HTTP secret kept
+  in its egress gateway as a caller-owned secret

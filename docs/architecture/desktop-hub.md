@@ -365,10 +365,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   gateway did not take as `gatewayRefused` with the hub's step kept,
   and `SyncGateway` brings the gateway in step at every start. A site
   that is an address is refused before anything is sent; a model key
-  and a secret of another kind are not put (#2796). Values go in
-  plaintext over mutual TLS to the PC until mvmd's spec release 7 lets
-  the hub seal them (#2795). A bot's Machine binding the secrets it was
-  given is #2485's next part.
+  and a secret of another kind are not put (#2796). On a PC not set
+  up, the hub asks nothing of the gateway. Values go in plaintext over
+  mutual TLS to the PC, which a Machine API of spec release 7 refuses,
+  so there each HTTP secret is `gatewayRefused` until the hub seals it
+  (#2795). A bot's Machine binding the secrets it was given is #2485's
+  next part.
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside

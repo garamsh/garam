@@ -30,8 +30,12 @@ so this takes 0263.
   `query` and `provider` from release 6), and a Machine binds them by
   `gatewayHosts` and `secretBindings`; single-host mode serves both
   (mvmd ADR 0081, 0083, `machines.md` MA-51 to MA-53).
-- **What is open in mvmd.** mvmd#1033 (draft) makes release 7 seal a
-  value to a gateway key and refuse a plaintext one.
+- **What changed in mvmd while this was written.** mvmd#1033 merged
+  on 2026-12-12: spec release 7 seals a value to a gateway key, refuses
+  a plaintext one, and lists the keys at `GET .../gateway-keys` (mvmd
+  ADR 0104). `mvmctl setup single-host` places no gateway key; until
+  one is placed in `/var/lib/mvm-egress/keys`, the host takes no secret
+  (mvmd `docs/operations/egress-gateway.md`, The gateway key).
 - **What garam has.** A secret is a name, a kind, its sites and a value
   in the keyring (ADR-0227, ADR-0247). The desktop already runs
   privileged steps through pkexec (garam-bot ADR 0057).
@@ -87,8 +91,9 @@ Rejected:
   It would put the value in any body that holds the placeholder, which
   a site can echo; headers alone are mvmd's default, and the hub's own
   `send_with_secret` still serves a body or a query.
-- **Sealing the value now.** mvmd#1033 is a draft; the hub follows it
-  once it merges (#2795).
+- **Sealing the value now.** mvmd#1033 was a draft when this was
+  decided; the hub follows it in #2795, which needs a gateway key on
+  the PC as well.
 
 ## What it supersedes
 
@@ -101,8 +106,14 @@ Rejected:
 - A PC with mvmd asks for admin rights once, after the window is up;
   one without mvmd, or whose owner refuses, runs as before, its secrets
   in the keyring alone.
-- mvmd's records hold the HTTP secrets' values until mvmd#1033 lets the
-  hub seal them (#2795).
+- mvmd's records hold the HTTP secrets' values until the hub seals
+  them (#2795). A Machine API of release 7 or later refuses the
+  plaintext value, so on such a PC every HTTP secret is answered
+  `gatewayRefused`, kept in the keyring alone, until #2795 lands and a
+  gateway key is on the PC.
+- On a PC without mvmd, or whose setup did not end `ready`, the hub
+  asks nothing of the gateway: no site is checked against it and no
+  value is read for it.
 - A secret whose value mvmd refuses (above 8 KiB, or a line break) or
   whose site is an address is kept in the keyring and named as not
   taken by the gateway.

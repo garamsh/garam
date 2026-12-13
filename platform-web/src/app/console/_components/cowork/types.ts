@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import type { CoworkNodeType } from "@/features/orgs";
+import type { CoworkNode, CoworkNodeType } from "@/features/orgs";
 
 /** Each node type's icon, as mockup 14's icon board draws it. */
 export const TYPE_ICON: Record<CoworkNodeType, LucideIcon> = {
@@ -45,4 +45,19 @@ export type TreeNode = {
 export function coworkHref(org: string, id?: string): string {
   const base = `/console/orgs/${org}/cowork`;
   return id ? `${base}/${encodeURIComponent(id)}` : base;
+}
+
+/** The tree's view of a node the platform answered with. */
+export function treeNode(node: CoworkNode): TreeNode {
+  return {
+    id: node.id,
+    path: node.path,
+    parent: node.parent,
+    name: node.name,
+    type: node.type,
+    ...(node.reserved ? { reserved: node.reserved } : {}),
+    ...(node.drawer?.defaultType
+      ? { defaultType: node.drawer.defaultType }
+      : {}),
+  };
 }

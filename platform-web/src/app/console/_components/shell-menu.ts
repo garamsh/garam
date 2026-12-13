@@ -25,7 +25,8 @@ export type ShellItem = {
 
 /** One entry of an organization's menu (mockup 8, decision 3). */
 export type ShellEntry = {
-  id: "chat" | "cowork" | "documents" | "bots" | "people" | "products" | "admin";
+  id:
+    "chat" | "cowork" | "documents" | "bots" | "people" | "products" | "admin";
   label: MessageKey;
   icon: LucideIcon;
   /** The page the entry opens. */

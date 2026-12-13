@@ -68,22 +68,34 @@ const base = (org: string) => `/orgs/${orgPath(org)}/cowork`;
 export function lookupCoworkTree(
   org: string,
 ): Promise<RefusableRead<CoworkNodeList>> {
-  return refusableRead(garamFetchAuthenticated(`${base(org)}/tree`, ListParser));
+  return refusableRead(
+    garamFetchAuthenticated(`${base(org)}/tree`, ListParser),
+  );
 }
 
 /** The organization's pinned nodes, first pinned first. */
 export function lookupCoworkPins(
   org: string,
 ): Promise<RefusableRead<CoworkNodeList>> {
-  return refusableRead(garamFetchAuthenticated(`${base(org)}/pins`, ListParser));
+  return refusableRead(
+    garamFetchAuthenticated(`${base(org)}/pins`, ListParser),
+  );
 }
 
-/** What a drawer holds, by name; `""` is the top. */
+/**
+ * What a drawer holds, by name, 200 to a page; `""` is the top and
+ * `after` the name the page before ended at.
+ */
 export function lookupCoworkChildren(
   org: string,
   parent: string,
+  after?: string,
 ): Promise<RefusableRead<CoworkNodeList>> {
-  const query = parent ? `?${new URLSearchParams({ parent })}` : "";
+  const search = new URLSearchParams({
+    ...(parent ? { parent } : {}),
+    ...(after ? { after } : {}),
+  }).toString();
+  const query = search ? `?${search}` : "";
   return refusableRead(
     garamFetchAuthenticated(`${base(org)}/nodes${query}`, ListParser),
   );

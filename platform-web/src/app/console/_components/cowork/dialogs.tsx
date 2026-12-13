@@ -6,8 +6,12 @@ import { Input } from "@garam/design/ui/input";
 import { cn } from "@garam/design/lib/utils";
 import {
   createCoworkNode,
+  pinCoworkNode,
+  purgeCoworkNode,
   renameCoworkNode,
+  restoreCoworkNode,
   trashCoworkNode,
+  unpinCoworkNode,
   type RegistrationState,
 } from "@/features/orgs/actions";
 import { COWORK_TYPES, type CoworkNodeType } from "@/features/orgs";
@@ -19,7 +23,16 @@ import { MAX_DEPTH, TYPE_ICON, depthOf, type TreeNode } from "./types";
 const idle: RegistrationState = { status: "idle" };
 const done = (state: RegistrationState) => state.status === "done";
 
-type Controlled = { open: boolean; onOpenChange: (open: boolean) => void };
+/**
+ * How a dialog opens: from its own `trigger`, or from a menu or a row
+ * that holds `open` itself and says where focus goes back.
+ */
+type Controlled = {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  trigger?: React.ReactElement;
+  returnFocus?: React.RefObject<HTMLElement | null>;
+};
 
 /**
  * The `+` of a drawer: a name and the type picker (mockup 14 screen
@@ -165,6 +178,99 @@ export function TrashDialog({
       initialState={idle}
       fields={{ org, id: node.id }}
       confirmLabel={t("cowork.toTrash")}
+      dismissLabel={t("cowork.dismiss")}
+      pendingLabel={t("cowork.pending")}
+      destructive
+      done={done}
+    />
+  );
+}
+
+/** Pins a node for the organization, or takes its pin off (ADR-0288). */
+export function PinDialog({
+  org,
+  node,
+  pinned,
+  ...controlled
+}: Controlled & { org: string; node: TreeNode; pinned: boolean }) {
+  const t = useTranslator();
+  const label = pinned ? t("cowork.unpin") : t("cowork.pin");
+  return (
+    <ActionDialog
+      {...controlled}
+      title={label}
+      description={
+        <p>
+          {pinned
+            ? t("cowork.unpinSaid", { name: node.name })
+            : t("cowork.pinSaid", { name: node.name })}
+        </p>
+      }
+      action={pinned ? unpinCoworkNode : pinCoworkNode}
+      initialState={idle}
+      fields={{ org, id: node.id }}
+      confirmLabel={label}
+      dismissLabel={t("cowork.dismiss")}
+      pendingLabel={t("cowork.pending")}
+      done={done}
+    />
+  );
+}
+
+/** Puts a node in the trash back in the drawer it came from. */
+export function RestoreDialog({
+  org,
+  id,
+  name,
+  from,
+  trigger,
+}: {
+  org: string;
+  id: string;
+  name: string;
+  /** The drawer it came from, as words. */
+  from: string;
+  trigger: React.ReactElement;
+}) {
+  const t = useTranslator();
+  return (
+    <ActionDialog
+      trigger={trigger}
+      title={t("cowork.restore")}
+      description={<p>{t("cowork.restoreSaid", { name, path: from })}</p>}
+      action={restoreCoworkNode}
+      initialState={idle}
+      fields={{ org, id }}
+      confirmLabel={t("cowork.restore")}
+      dismissLabel={t("cowork.dismiss")}
+      pendingLabel={t("cowork.pending")}
+      done={done}
+    />
+  );
+}
+
+/** Deletes a node in the trash, with what it holds, for good. */
+export function PurgeDialog({
+  org,
+  id,
+  name,
+  trigger,
+}: {
+  org: string;
+  id: string;
+  name: string;
+  trigger: React.ReactElement;
+}) {
+  const t = useTranslator();
+  return (
+    <ActionDialog
+      trigger={trigger}
+      title={t("cowork.purge")}
+      description={<p>{t("cowork.purgeSaid", { name })}</p>}
+      action={purgeCoworkNode}
+      initialState={idle}
+      fields={{ org, id }}
+      confirmLabel={t("cowork.purge")}
       dismissLabel={t("cowork.dismiss")}
       pendingLabel={t("cowork.pending")}
       destructive

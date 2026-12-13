@@ -363,8 +363,20 @@ type Workspace struct {
 // Status is what the implementation last learned of the workspace.
 type Status struct {
 	Phase Phase
-	// Reason says why a pending, failed or unknown workspace is so.
+	// Reason says why a pending, failed or unknown workspace is so. On a stopped workspace it is set
+	// only where the place stopped it on its own, and names why: StopEgressLimit is the one this
+	// release names, and a caller reads another as a stop of another kind (LIFE-6).
 	Reason string
+}
+
+// StopEgressLimit is the Reason of a workspace its place stopped for its egress: more tries at a mail
+// port, or more new connections, than the place allows in its window (LIFE-6).
+const StopEgressLimit = "egress-limit"
+
+// StoppedByPlace reports whether the workspace is stopped and its place, not its caller, stopped it.
+// A caller does not start such a workspace on its own (LIFE-6).
+func (s Status) StoppedByPlace() bool {
+	return s.Phase == PhaseStopped && s.Reason != ""
 }
 
 // ExecRequest is one command: Command[0] is run with the rest as its arguments, not through a

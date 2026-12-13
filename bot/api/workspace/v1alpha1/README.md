@@ -59,7 +59,8 @@ What this interface does not carry:
 - **LIFE-3.** `Stop` and `Start` set the desired state and are idempotent, and the workspace reaches `PhaseStopped` and `PhaseRunning`. `Stop` gives the workspace `grace` to stop before it is ended.
 - **LIFE-4.** `Delete` is idempotent. It deletes the workspace and its data volume and keeps its snapshots. Once the backend has let go of the workspace, `Get` MUST answer `ErrNotFound` and the name MUST take a new `Create`. Until then a `Create` of the name MAY answer `ErrDeleting`.
 - **LIFE-5.** A call that names a workspace or a snapshot the caller does not have MUST answer `ErrNotFound`.
-- The phases are `pending` (recorded and not yet running: being placed, started, restored or moved), `running`, `stopping`, `stopped`, `failed` and `unknown`. `Status.Reason` says why a workspace is pending, failed or unknown.
+- The phases are `pending` (recorded and not yet running: being placed, started, restored or moved), `running`, `stopping`, `stopped`, `failed` and `unknown`. `Status.Reason` says why a workspace is pending, failed or unknown, and why its place stopped a stopped one (LIFE-6).
+- **LIFE-6.** A place may stop a workspace on its own, as a Machine's host stops it for its egress. Such a workspace is `stopped` with `Status.Reason` set to why, and a workspace its caller stopped is `stopped` with no reason. `StopEgressLimit`, `egress-limit`, is the reason this release names: more tries at a mail port, or more new connections, than the place allows in its window. A caller reads another reason as a stop of another kind. `Status.StoppedByPlace` reports such a workspace. A caller MUST NOT start it on its own, as on a later use, since that undoes the stop: it stays stopped until someone answerable for it starts it, and `Start` then clears the reason (release 0.13.0, ADR 0086).
 - **DATA-1.** What is written under `DataPath` MUST read back the same after a stop and a start.
 
 ## Guest access
@@ -203,7 +204,7 @@ The naru Machine provider is a client of `machines/v1alpha1` (`garamsh/naru` `li
 | `pending`, `starting`, `moving` | `pending` |
 | `running` | `running` |
 | `stopping`, `deleting` | `stopping` |
-| `stopped` | `stopped` |
+| `stopped` | `stopped`, with `status.stopReason` as `Status.Reason` where the host stopped it on its own (mvmd MA-64, LIFE-6). The host's words for the stop go to `Config.Warn`, once a stop |
 | `failed` | `failed` |
 | `lost`: its host was abandoned, and it does not come back by itself | `failed`, with naru's reason. The caller deletes it |
 | `unknown`, and any phase the client reads as `unknown` | `unknown` |
@@ -250,6 +251,7 @@ Each mapping is its implementation issue's to build, and this section is what th
 - **A bounded read** is READ-1's release 0.10.0: an optional interface the caller asserts for, a capability, a sentinel, and a field of the wire's `ReadFile` whose absence is FILE-1's read. Each leaves every implementation that passed the suite before passing it.
 - **Gateway hosts** are GATE-1's release 0.11.0: a spec field, a capability and a wire field (`gateway_hosts`, number 9 in `Spec` and in `CapabilitiesResponse`) whose absence is a spec with none. A provider that reports no `GatewayHosts` (every provider but the naru Machine) refuses a spec that has any with `ErrUnsupported` and serves every other spec as before, so each implementation that passed the suite before passes it.
 - **Secret bindings** are GATE-2's release 0.12.0: a spec field, a capability and a wire field (`secret_bindings`, number 10 in `Spec`, a repeated `SecretBinding`, and in `CapabilitiesResponse`) whose absence is a spec with none. A provider that reports no `SecretBindings` (every provider but the naru Machine) refuses a spec that has any with `ErrUnsupported` and serves every other spec as before, so each implementation that passed the suite before passes it. The same release has the Pod, container, host sandbox and mvmd runtime providers refuse a spec with `GatewayHosts` as GATE-1 says, which they had taken and ignored.
+- **A stop by the place** is LIFE-6's release 0.13.0: a reason on a `stopped` workspace and a rule for its caller, over the wire's existing `reason`, so no field is added. An implementation that never stops a workspace on its own answers a stopped one with no reason, as before, and passes the suite as before.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST read a phase it does not know as `unknown`, and a snapshot phase it does not know as `SnapshotUnknown`. This is what makes adding a phase a compatible release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.

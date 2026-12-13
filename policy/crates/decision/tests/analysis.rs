@@ -47,6 +47,12 @@ const DELEGABLE: [&str; 10] = [
     "iam:operator.read",
     "iam:bot.replace",
 ];
+/// The actions of a bot on its PC (ADR-0248), as the schema names them.
+const PC_ACTIONS: [&str; 3] = [
+    "Iam::Action::\"bot.tool-call\"",
+    "Iam::Action::\"bot.site-reach\"",
+    "Iam::Action::\"bot.secret-use\"",
+];
 /// ADR-0137's rejected first draft of tenant isolation.
 const CONTAINMENT: &str =
     "forbid (principal, action, resource) unless { principal in resource.org };";
@@ -267,8 +273,9 @@ fn action_of(request: &RequestEnv) -> String {
 /// With no link, the tier allows a bot's or an installation's
 /// sending (ADR-0024), a
 /// hosted operator's ten delegable operations (ADR-0146) and a
-/// supervisor's activation (ADR-0164), and nothing else, so every
-/// other grant is a link someone can read.
+/// supervisor's activation (ADR-0164), a bot's calls of a tool, reaches
+/// of a site and uses of a secret on a bot (ADR-0248), an installation's
+/// hosting on itself (ADR-0246), and nothing else, so every other grant is a link someone can read.
 #[tokio::test]
 #[ignore = "needs cvc5: make -C policy suites"]
 async fn the_tier_alone_allows_only_sending_delegated_operations_and_a_supervisors_activation() {
@@ -279,6 +286,8 @@ async fn the_tier_alone_allows_only_sending_delegated_operations_and_a_superviso
     let mut solver = compiler();
     let mut sending = 0;
     let mut supervised = 0;
+    let mut pc_actions = 0;
+    let mut hosting = 0;
     let mut delegated = Vec::new();
     let mut proved = 0;
     for request in every_request(schema.schema()) {
@@ -299,6 +308,20 @@ async fn the_tier_alone_allows_only_sending_delegated_operations_and_a_superviso
                 assert!(denied, "the tier alone allows on {request:?}");
                 proved += 1;
             }
+        } else if PC_ACTIONS.contains(&action_of(&request).as_str()) {
+            // A bot on a bot, which tenant isolation narrows to its own
+            // organization; no other principal or resource.
+            let allowed = request.principal().to_string() == "Iam::Bot"
+                && request.resource().to_string() == "Iam::Bot";
+            assert_eq!(!denied, allowed, "the tier on {request:?}");
+            pc_actions += usize::from(allowed);
+        } else if action_of(&request) == cedar_action("iam:bot.host") {
+            // An installation on an installation, which the permit
+            // narrows to itself.
+            let allowed = request.principal().to_string() == "Iam::Installation"
+                && request.resource().to_string() == "Iam::Installation";
+            assert_eq!(!denied, allowed, "the tier on {request:?}");
+            hosting += usize::from(allowed);
         } else if action_of(&request) == cedar_action("iam:message.send") {
             // Between two bots, or from an installation to one.
             let principal = request.principal().to_string();
@@ -316,6 +339,8 @@ async fn the_tier_alone_allows_only_sending_delegated_operations_and_a_superviso
     }
     assert_eq!(sending, 2);
     assert_eq!(supervised, 1);
+    assert_eq!(pc_actions, PC_ACTIONS.len());
+    assert_eq!(hosting, 1);
     delegated.sort();
     delegated.dedup();
     let mut expected = delegable.clone();

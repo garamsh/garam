@@ -122,9 +122,13 @@ test.describe("password accounts", () => {
     expect(new Set(held.map((cookie) => cookie.value)).size).toBe(2);
     // The membership the invitation named, held by the account the
     // password signed in as. Substring on purpose: the card link's
-    // accessible name carries the org's slug beside its name.
+    // accessible name carries the org's slug beside its name. The rail
+    // links the org too, by an icon with the name only as its label, so
+    // the card is the link that shows the name as text.
     await expect(
-      signingIn.getByRole("link", { name: signedIn.orgName }),
+      signingIn
+        .getByRole("link", { name: signedIn.orgName })
+        .filter({ hasText: signedIn.orgName }),
     ).toBeVisible();
 
     // The password travelled in a body. No request either browser made

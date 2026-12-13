@@ -113,7 +113,7 @@ test.describe("people", () => {
     await expect(members).toContainText(member.nickname);
   });
 
-  test("keeps inviting on a member's page, inactive with the reason", async ({
+  test("keeps the Members page, and its inviting, from a plain member (ADR-0271)", async ({
     page,
     context,
     signedIn,
@@ -135,12 +135,9 @@ test.describe("people", () => {
 
     await page.goto(members);
     await expect(
-      page.getByRole("row", { name: member.nickname }),
-    ).toContainText("Member");
-    await expect(invite).toHaveAttribute("aria-disabled", "true");
-    await expect(invite).toHaveAccessibleDescription(
-      "No policy lets you invite members.",
-    );
+      page.getByText("You can't view this organization's members"),
+    ).toBeVisible();
+    await expect(invite).toHaveCount(0);
   });
 
   for (const theme of ["light", "dark"] as const) {

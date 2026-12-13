@@ -609,6 +609,11 @@ keyring, and calls the connectors' servers itself.
   `.history/<node id>/`. The person's bots on this PC read the tree
   there as it stands, and the app offers no other place to keep it
   ([ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)).
+- A chat room at `a/b` keeps its members, messages and meetings as JSON
+  lines in the file `a/b` beside its node file; its members are the
+  person and the bots they run. The room screen draws the talk and,
+  beside it, the meeting on now, whose page holds the notes
+  ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
 
 ## The releases it requires
 
@@ -746,6 +751,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
+  — a chat room of people and bots, its meetings' notes in a page and
+  their action items as to-dos
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views

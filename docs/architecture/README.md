@@ -2316,3 +2316,8 @@ ADRs:
   drawer's default first, and a drawer shown as cards, a table, a board
   or a calendar; pins are kept on the PC; extends 0261 and 0290;
   accepted (#2883)
+- [0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
+  — a Cowork chat room holds a space's people and bots, kept by the
+  node store apart from Chat and the Inbox; a meeting started in it is a
+  page whose body is the notes, a bot may take them, and an action item
+  is a to-do linked from them; extends 0287 and 0290; accepted (#2885)

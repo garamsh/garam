@@ -187,6 +187,17 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.not_file": "파일 항목만 파일을 둡니다.",
   "error.cowork.file_size": "파일은 {mib} MiB까지입니다.",
   "error.cowork.no_file": "이 파일 항목에는 아직 파일이 없습니다.",
+  "error.cowork.not_room": "채팅방에서만 이야기하고 회의할 수 있습니다.",
+  "error.cowork.room_message":
+    "메시지는 비어 있지 않고 32 KiB 이하여야 합니다.",
+  "error.cowork.room_member": "이 공간의 사람과 봇만 방에 들어올 수 있습니다.",
+  "error.cowork.room_members": "한 방에는 사람과 봇이 {max}명까지 있습니다.",
+  "error.cowork.not_in_room": "그 봇은 이 방에 없습니다.",
+  "error.cowork.room_cursor": "방의 메시지가 바뀌었습니다. 다시 읽어 주세요.",
+  "error.cowork.meeting_live":
+    "이 방에서 이미 회의 중입니다. 그 회의를 끝낸 뒤 시작하세요.",
+  "error.cowork.meeting_ended": "이미 끝난 회의입니다.",
+  "error.cowork.unknown_meeting": "이 방에 그런 회의가 없습니다.",
   "error.document.author":
     "이 PC의 참여자만 문서를 쓸 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
   "error.document.unknown": "그런 문서가 없습니다.",

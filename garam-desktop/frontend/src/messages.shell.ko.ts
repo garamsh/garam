@@ -6,7 +6,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.readPersonFailed": "로그인한 사용자를 읽지 못했습니다: {reason}",
   "shell.signOutFailed": "로그아웃하지 못했습니다: {reason}",
   "shell.accessNotice":
-    "내 봇이 {organization}에 등록된 봇의 우편함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
+    "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
   "shell.accessNoticeDismiss": "닫기",
   "shell.registrationEnded":
     "{organization}에서 {name}의 등록을 끝냈습니다. 이 봇은 이 PC에서 제거되었고, 봇이 만든 것은 {organization}의 것입니다.",
@@ -111,15 +111,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.attach": "파일 붙이기",
   "conversation.files": "보낼 파일",
   "conversation.detach": "{name} 빼기",
-  "conversation.mailNoFiles":
-    "메일에는 파일을 담을 수 없습니다. 파일을 빼거나 채팅으로 보내세요.",
   "conversation.you": "나",
-  "conversation.mailSent": "메일을 보냈습니다",
-  "conversation.mailTo": "{name}에게 메일",
   "conversation.messageTo": "{name}에게 메시지",
-  "conversation.sendAs": "보내는 방식",
-  "conversation.asChat": "채팅",
-  "conversation.asMail": "메일",
   "conversation.send": "보내기",
   "star.star": "별표",
   "markdown.copyCode": "코드 복사",
@@ -127,7 +120,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.message.body_invalid":
     "메시지에는 데몬이 받을 수 있는 길이의 내용이 있어야 합니다.",
   "error.message.denied":
-    "보내지 못했습니다. 메일 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
+    "보내지 못했습니다. 메시지 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
   "error.message.daemon_unreachable":
     "지금은 이 PC의 데몬에 물어볼 수 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
   "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",

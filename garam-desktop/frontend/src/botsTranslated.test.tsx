@@ -9,7 +9,6 @@ import { BotList } from "./BotList";
 import { BotUsage } from "./BotUsage";
 import { LooksContext } from "./HubAvatar";
 import { LanguageProvider, useFormat } from "./i18n";
-import { MailList } from "./MailList";
 import { stubCore } from "./stubCore";
 
 afterEach(() => {
@@ -77,26 +76,6 @@ test("a bot's connectors are in Korean", async () => {
   );
 
   expect(await screen.findByRole("button", { name: "Mail 부여" })).toBeTruthy();
-});
-
-test("a mail's date is in Korean", () => {
-  korean(
-    <MailList
-      label="메일"
-      names={() => "Ada"}
-      mails={[
-        {
-          id: "m",
-          sender: "b",
-          recipient: "me",
-          body: "hi",
-          sentAt: "2026-03-04T12:00:00Z",
-        } as never,
-      ]}
-    />,
-  );
-
-  expect(screen.getByText(/2026\. 3\. 4\./)).toBeTruthy();
 });
 
 test("a bot's instructions are in Korean", async () => {

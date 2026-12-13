@@ -177,7 +177,7 @@ export const settingsEn = {
   "automations.save": "Save",
   "automations.create": "Create automation",
   "hub.title": "Bot-to-bot limits",
-  "hub.mailsPerHour": "Mails a sender may send in an hour",
+  "hub.mailsPerHour": "Messages a sender may send in an hour",
   "hub.wakeDepth": "Deepest wake of a chain",
   "hub.wakes": "Wakes a chain may hold",
   "hub.saveFailed": "Couldn’t save the settings: {reason}",

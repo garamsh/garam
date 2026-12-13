@@ -124,12 +124,14 @@ func (s *MessageService) Conversations(ctx context.Context, participant string) 
 	return s.messages.Conversations(ctx, participant)
 }
 
-// Inbox answers the participant's mail, read and unread.
-func (s *MessageService) Inbox(ctx context.Context, participant string) ([]message.Mail, error) {
+// Exchanged answers the mail the participant sent or received, its
+// threads with each participant on the other end, in order. What it
+// sent reads as read.
+func (s *MessageService) Exchanged(ctx context.Context, participant string) ([]message.Mail, error) {
 	if err := s.opened(ctx, participant, botaccess.TargetMailbox); err != nil {
 		return nil, err
 	}
-	return s.messages.Inbox(ctx, participant)
+	return s.messages.Exchanged(ctx, participant)
 }
 
 // MarkRead marks one of the owner's mails read.

@@ -2294,3 +2294,9 @@ ADRs:
   drawers three deep, each drawer a schema for what it holds, with a
   trash, the bots' memory, a version per change, scoped search and a
   size limit; extends 0277; accepted (#2881)
+- [0289](./adr/0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)
+  — the desktop's Inbox holds messages, a thread for each counterpart,
+  and notifications that point to where something happened, what needs
+  the owner on top; Chat lists only the bots the owner runs and sends
+  chat alone; the screens never say "mail"; amends 0264; accepted
+  (#2880)

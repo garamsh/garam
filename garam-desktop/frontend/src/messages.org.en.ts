@@ -122,7 +122,7 @@ export const orgEn = {
   "access.line": "{actor} opened {bot}’s {target}",
   "access.actor.owner": "The owner",
   "access.actor.personal_bot": "The owner’s bot",
-  "access.target.mailbox": "mailbox",
+  "access.target.mailbox": "Inbox",
   "access.target.chat": "chat",
   "access.target.credential": "key",
   "access.audit": "Audit records",

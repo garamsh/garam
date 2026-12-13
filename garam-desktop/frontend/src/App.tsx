@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import { PlusIcon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -113,6 +113,8 @@ export function App({ core }: { core: Core }) {
   const [inStore, setInStore] = useState(false);
   // Whether the Chat list is finding someone to start a chat with.
   const [finding, setFinding] = useState(false);
+  // Whether the Inbox shows a new message being written.
+  const [composing, setComposing] = useState(false);
   // What the + of Documents asked for, a new object each click.
   const [documentsAsk, setDocumentsAsk] = useState<DocumentsAsk>();
   const [column, setColumn] = useState<"menu" | "list">("list");
@@ -684,6 +686,17 @@ export function App({ core }: { core: Core }) {
                       >
                         <PlusIcon aria-hidden />
                       </Button>
+                    ) : active === "inbox" ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("inbox.newMessage")}
+                        title={t("inbox.newMessage")}
+                        aria-pressed={composing}
+                        onClick={() => setComposing(!composing)}
+                      >
+                        <PencilIcon aria-hidden />
+                      </Button>
                     ) : active === "documents" && !org ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger
@@ -855,7 +868,16 @@ export function App({ core }: { core: Core }) {
                 }}
               />
             ) : shown === "inbox" ? (
-              <Inbox core={core} organizations={orgNames} />
+              <Inbox
+                core={core}
+                organizations={orgNames}
+                composing={composing}
+                setComposing={setComposing}
+                openChat={(participant, message) => {
+                  go("chat");
+                  setOpenedChat({ participant, message });
+                }}
+              />
             ) : shown === "documents" && org ? (
               <OrgDocuments
                 core={core}

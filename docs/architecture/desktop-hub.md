@@ -372,11 +372,16 @@ The app around them is [desktop-app.md](./desktop-app.md).
   value. A site
   that is an address is refused before anything is sent; a model key
   and a secret of another kind are not put (#2796). On a PC not set
-  up, the hub asks nothing of the gateway. Values go in plaintext over
-  mutual TLS to the PC, which a Machine API of spec release 7 refuses,
-  so there each HTTP secret is `gatewayRefused` until the hub seals it
-  (#2795). Interface 3's release 0.12.0 lets a Machine bind a stand-in
-  to such a secret by name, so its value stays in the gateway
+  up, the hub asks nothing of the gateway. To a Machine API of spec
+  release 7 or later each value is sealed to the gateway key the setup
+  names (`gatewayKey`, kept as `mvmd_host.gateway_key`): the hub reads
+  its public half at each put and seals only where the Machine API
+  lists that key with the same bytes, else it sends nothing and answers
+  `gatewayRefused`; a setup run again rotates the key, and the next
+  start or Enable seals every secret to it (ADR-0297). To an earlier
+  release a value goes in plaintext over mutual TLS to the PC.
+  Interface 3's release 0.12.0 lets a Machine bind a stand-in to such
+  a secret by name, so its value stays in the gateway
   (garam-bot ADR 0085). `app.MvmdLink` hands the daemon, over
   interface 12's `PUT .../providers/mvmd/link`, the Machine API, the
   loopback mvm-proxy, the caller's certificate and key read from their
@@ -789,3 +794,6 @@ platform's, in [organizations.md](./organizations.md) and
 - [ADR 0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — a gateway copy of each HTTP secret for each bot given it, stand-ins
   for bots on mvmd, and the link handed to the daemon
+- [ADR 0297](./adr/0297-the-desktop-seals-each-http-secret-to-the-gateway-key-mvmds-setup-gave-it-and-puts-nothing-where-the-machine-api-does-not-list-that-key-as-the-setup-gave-it.md)
+  — each HTTP secret sealed to the gateway key mvmd's setup gave the
+  hub, from spec release 7

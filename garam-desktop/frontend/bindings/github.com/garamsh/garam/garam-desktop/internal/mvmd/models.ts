@@ -24,6 +24,21 @@ export interface Host {
     "ca": string;
 
     /**
+     * Proxy is mvm-proxy's host:port on the PC's loopback, and ProxyCA
+     * the file of the one authority its certificate chains to (mvmd ADR
+     * 0108). Both are empty for a PC set up before setup answered them.
+     */
+    "proxy": string;
+    "proxyCa": string;
+
+    /**
+     * GatewayKey is the file of the public half of the gateway key the
+     * setup made, which the hub seals each HTTP secret to (mvmd ADR
+     * 0113); empty where the setup gave none.
+     */
+    "gatewayKey": string;
+
+    /**
      * NotAfter is when the caller certificate ends.
      */
     "notAfter": string;

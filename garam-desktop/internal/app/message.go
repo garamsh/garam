@@ -46,14 +46,13 @@ func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (mes
 	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
 }
 
-// SendMessageWithFiles keeps the owner's chat to the bot in a
-// conversation of it, "default" or a topic's id from Threads, with the
+// SendMessageWithFiles keeps the owner's chat to the bot with the
 // files attached to it. The core keeps their bytes.
 func (s *MessageService) SendMessageWithFiles(
-	ctx context.Context, bot, thread, body string, files []message.Upload,
+	ctx context.Context, bot, body string, files []message.Upload,
 ) (message.Message, error) {
 	return s.send(ctx, message.Draft{
-		Kind: message.KindChat, Recipient: bot, Body: body, Thread: thread, Files: files,
+		Kind: message.KindChat, Recipient: bot, Body: body, Files: files,
 	})
 }
 
@@ -61,45 +60,6 @@ func (s *MessageService) SendMessageWithFiles(
 // chat, in the order it was attached.
 func (s *MessageService) MessageFile(ctx context.Context, id string, index int) (message.Upload, error) {
 	return s.messages.File(ctx, id, index)
-}
-
-// SendMessageIn keeps the owner's chat to the bot in a conversation of
-// it: "default" or a topic's id from Threads.
-func (s *MessageService) SendMessageIn(ctx context.Context, bot, thread, body string) (message.Message, error) {
-	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body, Thread: thread})
-}
-
-// Threads answers the bot's open conversations with the owner: the
-// default one first, then the topics.
-func (s *MessageService) Threads(ctx context.Context, bot string) ([]message.Thread, error) {
-	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
-		return nil, err
-	}
-	return s.messages.Threads(ctx, bot)
-}
-
-// CreateThread opens a topic conversation with the bot.
-func (s *MessageService) CreateThread(ctx context.Context, bot, title string) (message.Thread, error) {
-	return s.messages.CreateThread(ctx, bot, title)
-}
-
-// RenameThread retitles a topic conversation.
-func (s *MessageService) RenameThread(ctx context.Context, thread, title string) error {
-	return s.messages.RenameThread(ctx, thread, title)
-}
-
-// CloseThread closes a topic conversation, which stays readable.
-func (s *MessageService) CloseThread(ctx context.Context, thread string) error {
-	return s.messages.CloseThread(ctx, thread)
-}
-
-// ConversationIn answers the chat of the owner with the bot in one of
-// its conversations, a closed one included.
-func (s *MessageService) ConversationIn(ctx context.Context, bot, thread string) ([]message.Entry, error) {
-	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
-		return nil, err
-	}
-	return s.messages.ConversationIn(ctx, participant.OwnerID, bot, thread)
 }
 
 // SendMail keeps the owner's mail to recipient, answering the message
@@ -118,14 +78,22 @@ func (s *MessageService) send(ctx context.Context, draft message.Draft) (message
 }
 
 // ConversationEvents answers what happened in the chat of the owner
-// with the bot in the thread besides messages: the tools the bot used
-// and the answers other bots sent it, in order. An empty thread is the
-// default one.
-func (s *MessageService) ConversationEvents(ctx context.Context, bot, thread string) ([]message.Event, error) {
+// with the bot besides messages: the tools the bot used and the
+// answers other bots sent it, in order.
+func (s *MessageService) ConversationEvents(ctx context.Context, bot string) ([]message.Event, error) {
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return nil, err
 	}
-	return s.messages.Events(ctx, participant.OwnerID, bot, thread)
+	return s.messages.Events(ctx, participant.OwnerID, bot)
+}
+
+// Waiting answers the messages whose tasks wait in the hub for the bot,
+// oldest first.
+func (s *MessageService) Waiting(ctx context.Context, bot string) ([]message.Entry, error) {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
+	return s.messages.Waiting(ctx, bot)
 }
 
 // Conversation answers the chat between the owner and the bot.
@@ -156,12 +124,14 @@ func (s *MessageService) Conversations(ctx context.Context, participant string) 
 	return s.messages.Conversations(ctx, participant)
 }
 
-// Inbox answers the participant's mail, read and unread.
-func (s *MessageService) Inbox(ctx context.Context, participant string) ([]message.Mail, error) {
+// Exchanged answers the mail the participant sent or received, its
+// threads with each participant on the other end, in order. What it
+// sent reads as read.
+func (s *MessageService) Exchanged(ctx context.Context, participant string) ([]message.Mail, error) {
 	if err := s.opened(ctx, participant, botaccess.TargetMailbox); err != nil {
 		return nil, err
 	}
-	return s.messages.Inbox(ctx, participant)
+	return s.messages.Exchanged(ctx, participant)
 }
 
 // MarkRead marks one of the owner's mails read.

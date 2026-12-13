@@ -91,6 +91,25 @@ func TestSend_MailWaitsInTheInboxAndWakesNobody(t *testing.T) {
 	assert.True(t, h.inbox(t, "mira")[0].Read)
 }
 
+func TestExchanged_HoldsTheMailEachWayAndWhatWasSentReadsAsRead(t *testing.T) {
+	h := team(t)
+	sent, err := h.post(t, message.KindMail, participant.OwnerID, "mira", "read this", "")
+	require.NoError(t, err)
+	_, err = h.post(t, message.KindChat, participant.OwnerID, "mira", "a chat", "")
+	require.NoError(t, err)
+
+	mine, err := h.Exchanged(t.Context(), participant.OwnerID)
+	require.NoError(t, err)
+	theirs, err := h.Exchanged(t.Context(), "mira")
+	require.NoError(t, err)
+
+	require.Len(t, mine, 1, "a chat is no mail")
+	assert.Equal(t, sent.ID, mine[0].ID)
+	assert.True(t, mine[0].Read, "what the owner sent is the recipient's to read")
+	require.Len(t, theirs, 1)
+	assert.False(t, theirs[0].Read)
+}
+
 func TestSend_ToAGroupGoesToItsLead(t *testing.T) {
 	h := team(t)
 	group, err := h.participants.CreateGroup(t.Context(),

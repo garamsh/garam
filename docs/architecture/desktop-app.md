@@ -62,11 +62,18 @@ The rail holds the garam mark; a badge for the person's own space (You)
 and one for each organization, the one shown marked; a + that offers
 joining or creating an organization; the Store, only with an organization
 joined; and, at the bottom, the gear for Settings and the account menu.
-A space has a menu the column shows: You has Chat, Documents, Bots and
-Inbox; an organization has Chat, Documents, Products, Bots and People,
-for every member, and an owner or admin also sees Admin, last. People
-opens the members for an owner or admin and the person's own membership
-for a member. What is hidden from a member is a courtesy of the page:
+A space has a menu the column shows
+([ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)):
+You has Chat, Inbox, Cowork and Bots; an organization has Cowork,
+Products, Bots and People for every member, and an owner or admin also
+sees Admin, apart at the bottom (`menuOf` in `shellMenu.ts`). The rail
+opens You on Chat and an organization on Cowork. Documents is no menu:
+a row at the foot of Cowork's column opens it until #2890 moves its
+documents into Cowork; an organization's Chat, the bots the person runs
+that it registered, is opened from the dock. Every icon is Lucide's, as
+mockup 14's icon board names it (ADR-0292 decision 5). People
+lists who is in the organization with the person's own membership, and
+Admin holds the members' management. What is hidden from a member is a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
 page shows (`TestGroupFlow_RoleEnforcement` and
 `TestUpdateOrgMember_Refusals` in `platform/internal/api`; the core
@@ -77,8 +84,8 @@ answers such a refusal as `permission denied`, not as a role,
 A menu picked drills down: the column shows that
 screen's list under a top row, as tall as the tab bar, with a back
 arrow to the menu. The screens whose list lives in the column (Chat,
-Bots) place it there through a slot of the shell; the others keep their
-list in the screen. Each screen opened keeps a tab in the tab bar, named
+Cowork, Bots, Documents and Inbox, ADR-0264 amending ADR-0261) place it there
+through a slot of the shell; the others keep their list in the screen. Each screen opened keeps a tab in the tab bar, named
 by its space and menu, and closing the one shown opens its neighbour.
 The dock, at the bottom right, starts collapsed, lists the bots the Chat
 screen lists, and opens one as a chat room, or as the full Chat screen;
@@ -94,25 +101,71 @@ joined and the current one, and binds them through `OrganizationService`
 reads and changes the current one through it. An organization's space is
 the current organization of the core, so choosing a space chooses it.
 
-Settings is two groups of sections. The current organization's, by what
-the signed-in person is to it: for an owner or admin, This PC here (the
-main bot, the bots registered with the organization, leaving), members, groups and
-leads, permissions and computers; for a member, This PC here and their membership. With no
-organization, Join / Create: joining one of the account's organizations,
-and a link to garam.sh, which makes accounts and organizations. The role
-is read through `OrganizationService.Role`, which asks `/me` and the
-organization's members; one the organization does not list, or the core
-could not read, is a member's. This PC's group: connectors, secrets,
-automations and bot-to-bot limits. The hub holds the groups on this PC,
-under no organization, and every organization chosen shows the same
-ones. Members lists the organization's people with their roles
+The You space's screens
+([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
+fill the content column to its edges. In an organization's space Chat lists its registered bots alone and
+Documents is a table of the documents they made
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, in the column, those
+the owner has a conversation with, as a row of the name, when the last
+message went and what it said, with a green dot on a bot at work; the +
+of the column's header finds anyone, bot or person, to start a chat
+with. There is one chat for each bot or person (the default thread), and
+the page offers no topics to open, rename or close. A conversation has a
+header with the status and where the bot runs, a button to what the bot
+is doing, and a menu to its chats with other bots; its composer takes
+files, sent with the message through `sendWithFiles`, and a Chat or Mail
+choice. Inbox is a column of a mailbox choice (the owner's own, or one
+bot's, read only: opening it marks nothing read and offers no reply),
+the filters All, Needs you and Mail, and the rows of the grant requests,
+held mails and mails; the screen shows the one opened. A held mail is
+allowed once, allowed for good between its two, denied, or left.
+Documents puts a search and the tree of folders and documents in the
+column; the + of its header makes a document or a folder in the folder
+selected, and the screen shows a document with its folder, its editors,
+its Share button (the folder's access pane) and a menu of its details
+and removal. Cowork, in every space
+([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md), #2883),
+puts in the column the label of where the space keeps it (this PC, or
+the organization's server), the nodes pinned on this PC, the tree with
+a row's `+` and `⋯` shown on hover, focus or selection, a new node at
+its end, and the bots' memory and the trash at the bottom. The screen
+opens on the top drawer, the person's schedule and to-dos above what
+it holds; a drawer shows as cards, a table, a board or a calendar, the
+`+` asks for a type with the drawer's default first, and an empty
+drawer offers its first item. A row's time reads as the time today, the weekday within
+six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
+Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
+keys (#2821).
+
+Settings holds the person's sections (profile, AI accounts, notifications,
+look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
+limits, advanced) and, with no organization or when asked for, Join /
+Create: joining one of the account's organizations, and a link to garam.sh,
+which makes accounts and organizations. The organization's own screens
+are its space's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
+Bots lists the registered bots of the organization on this PC and the
+offers, invitations and requests to create a bot that wait for an answer
+(`RegisteredBotService`, `BotRequestService`), and the detail of an
+active registration holds the bot's own screen below the registration
+([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)); People lists who is in it
+with the person's own membership and leaving; Admin, for an owner or
+admin, holds an overview, members with the invitations to the
+organization, groups, bots and clusters, the requests of bots to join,
+the access log and the organization's settings
+([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
+which asks `/me` and the organization's members; one the organization does
+not list, or the core could not read, is a member's. The hub holds the groups
+on this PC, under no organization, and every organization chosen shows the
+same ones. Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
 calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
 an admin is not offered an owner's row or the owner role, and the
-platform refuses what the role does not allow. This PC here offers two
+platform refuses what the role does not allow. Leaving offers two
 leaves: `OrganizationService.Leave` only forgets the organization on this PC
-and keeps the person's membership; `OrganizationService.LeaveMembership`
+and keeps the person's membership; it also ends this PC's registered bots
+with the organization through the ended path
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)); `OrganizationService.LeaveMembership`
 leaves it on the platform (`POST /orgs/{org}/leave`) and nothing else. The
 screen calls it, then `Leave`; a refusal (the last owner must hand
 ownership over first) stops before `Leave`, and a `Leave` that fails
@@ -120,9 +173,36 @@ after the platform accepted is retried alone, never leaving again. Permissions a
 are read through `AdministrationService`:
 the organization's permission rules, what the person may do in it as
 `permission-checks` answers (a fixed list of organization-level actions),
-and its clusters (the platform's operators) and bots; the screens change
-nothing. Usage has no screen: the core binds none of what it reads, and
+and its clusters (the platform's operators) and bots; those screens change
+nothing. The same service reads and decides the organization's bot
+requests and registrations, the access of its registered bots, its audit
+records and its invitations, each checked by the organization's own
+server. Usage has no screen: the core binds none of what it reads, and
 it is not listed.
+
+A bot of this PC has one screen
+([ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md),
+#2807): its one chat in the centre, and at the right, always open, a
+Work tab (the task in hand with its steps, the automations that run
+next, the tasks done, each quotable into the chat) and a Settings tab
+(instructions, memory, model, workspace, connectors, who may reach it,
+restart and delete). Pause or Resume is in the header.
+
+The Store is an icon on the rail that opens the shop window for the
+person and not for an organization
+([ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md),
+#2810): Browse and Your orders in the list column, and beside it the
+shop window, a product, or an order with its steps, conversation and
+result. An organization's Products screen is the
+maker's side: a work board, the received orders and the promotion, all
+read from the platform. The shop window filters by kind and says how long a
+product takes, a product shows its chain and the maker's counts, an order
+form attaches documents, and an order says whose turn it is and offers its
+files to save; the maker side states a product's kind and duration and
+hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). A clicked notification of an item
+opens the organization's Products, and the count beside Store is the open
+items on its products' boards, read from the platform; the hub's own
+product and order screens are gone.
 
 The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, it opens on the card that makes the first
@@ -523,6 +603,24 @@ in the person's data directory and its connectors' tokens in the
 keyring, and calls the connectors' servers itself.
 [desktop-hub.md](./desktop-hub.md) describes it.
 
+- A personal space's Cowork is on this PC alone, in
+  `$XDG_DATA_HOME/garam/desktop/cowork/` (`~/.local/share` where that
+  is unset or relative), beside `hub.db`, the folder 0700 and its
+  files 0600. The node at path `a/b` is the file `a/b.md`, its
+  properties and its ID, type, author, editor, version and times on
+  top between `---` lines as `key: value` with a JSON value, its body
+  below; a drawer's children are in the folder `a/b` and a file node's
+  file is the file `a/b`. The trash and the bots' memory are `.trash`
+  and `.memory`, and each version of a node is a file under
+  `.history/<node id>/`. The person's bots on this PC read the tree
+  there as it stands, and the app offers no other place to keep it
+  ([ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)).
+- A chat room at `a/b` keeps its members, messages and meetings as JSON
+  lines in the file `a/b` beside its node file; its members are the
+  person and the bots they run. The room screen draws the talk and,
+  beside it, the meeting on now, whose page holds the notes
+  ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+
 ## The releases it requires
 
 - Interface 12 `v1alpha1`, at a `SpecRelease` of 0.1 or later within
@@ -659,6 +757,18 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
+  — the space menus, Documents opened from Cowork's column, and the one
+  Lucide icon set
+- [ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
+  — a chat room of people and bots, its meetings' notes in a page and
+  their action items as to-dos
+- [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
+  — the Cowork screens: the node tree in the column, pins kept on the
+  PC, the type picker and a drawer's four views
+- [ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
+  — a personal space's Cowork kept on this PC as markdown node files
+  in the organization's node format
 - [ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster through the
   `/me` route and says what a cluster cannot host
@@ -683,6 +793,18 @@ account's places and bots are is the platform's.
   — the local hub, which supersedes decision 6 of ADR-0202 in part
 - [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)
   — the rail, the column, the tab bar and the chat dock
+- [ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
+  — the You space's Chat, Inbox and Documents, and the tab keys
+- [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
+  — a bot's one chat beside its work and settings
+- [ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
+  — an organization space's Chat and Documents, and the organization,
+  scope and live dot the lists show
+- [ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
+  — the Store on the rail and an organization's Products on the platform
+- [ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
+  — files, kind, duration, chain, maker counts and turn on the Store, and
+  the hub-backed product and order screens removed
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

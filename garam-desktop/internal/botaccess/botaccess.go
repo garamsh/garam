@@ -49,6 +49,8 @@ type Target string
 const (
 	TargetMailbox Target = "mailbox"
 	TargetChat    Target = "chat"
+	// TargetDocument is a document the bot made.
+	TargetDocument Target = "document"
 )
 
 // Action is what a subject does to a target. The first version has one.

@@ -77,11 +77,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   held messages, grant requests, the task each chat to a bot becomes and
   the bot's reply, with its SQLite code in `sqlite/` and its daemon code
   in `daemon/`. It answers the chat between any two participants and
-  every chat one takes part in, latest first. A bot has a default
-  conversation and topic conversations with the owner (ADR 0230): each
-  chat message is in one thread, a task carries its thread's title,
-  hand-off path and earlier messages, and a bot's `send_chat` names the
-  conversation it answers. `internal/app/` binds
+  every chat one takes part in, latest first, and the mail one
+  exchanged, sent and received, its Inbox threads (ADR 0289). A bot has one
+  chat with the owner (ADR 0265, which supersedes ADR 0230's topic
+  conversations; migration 0039 folded the topics kept into it), and a
+  bot's `send_chat` answers it. `internal/app/` binds
   sending, conversations, the inbox, held messages, grant requests and
   the settings to the page.
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
@@ -123,7 +123,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   refused when it is sent. The result is kept before it is taken, in the
   step that ends the task, so a reply is made once. A task that ended
   with no result keeps no reply.
-- The page's chat lists the participants as one list, creates a bot
+- The page's chat lists the bots the owner runs, on this PC or a
+  cluster, and no person (ADR 0289); it sends chat alone. It creates a bot
   from a name and a SOUL, and shows a conversation, which it reads
   again 2 seconds after each answer. A bot's conversation leads to its
   chats with other bots, latest first, which the owner opens and reads
@@ -132,12 +133,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
   daemon refuses a Bot without one and the page asks for none, one with
   no engine `claude-code`, and one with no host its engine's hosts; it
   reaches them where the PC's daemon gives workspaces a network.
-- The page's inbox shows what waits for the owner, the grant requests
-  and the held messages, above the owner's mail, which opening marks
-  read and a reply answers. A held message shows, on the owner's
-  asking, the chat between its sender and its recipient. A bot's
-  conversation leads to that bot's inbox, where the owner mails it and
-  marks nothing read. A settings screen changes the settings of
+- The page's Inbox (ADR 0289) has Messages, one thread for each
+  participant the owner exchanged mail with, which opening marks read
+  and a reply or a new message adds to, and Notifications: the grant
+  requests and the held messages pinned on top, then each bot whose
+  chat's last word is its own, which opens that chat. A held message
+  shows, on the owner's asking, the chat between its sender and its
+  recipient. "Other inboxes on this PC" shows a bot's threads, where
+  the owner writes nothing and marks nothing read. The screens say
+  "message", never "mail". A settings screen changes the settings of
   decision 13. All of it reads the core again 2 seconds after each
   answer, but the settings, read as the screen opens.
 - A person is notified once for each chat a bot sends them, a task's
@@ -444,81 +448,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `list_connectors` tells a bot which connectors it is given, and
   `ask_for_connector` asks the owner for one it is not, refused with
   `needs-grant` until the owner gives it.
-- `internal/product/` holds the products, their processes and their
-  items, with its SQLite code in `sqlite/`: a product's name, manager,
-  organization, promotion and whether it is published, a process's name, owner and next processes, an item's
-  process, parent, title, content and state, and each item's moves
-  (from which process, to which, by whom, when, and what came of the
-  wake). Names are at most 200 characters, and an item's title and
-  content follow a document's limits, so a bot reads the largest item
-  in one tool answer. A bot's hand-on, creation or finish is first
-  checked through the `Waker` to come from the task it has in hand, and
-  each kept is kept with its move; the next owner is then woken through
-  the `Waker`. A wake held, denied or failing leaves the item moved. A
-  move no answer was kept for is asked again under the same identifier
-  at start and every minute while the app runs, the app waiting for a
-  pass to stop before it closes the database; one that fails each time
-  is asked each time, and the app's log says why. A move whose wake was
-  held reads what the owner's approval or refusal made of it, which the
-  `Waker` answers and which is kept once read. Removing a product
-  refuses, through the `Waker`, the wakes still held about its items
-  before it removes them. `internal/app/` binds the products, processes
-  and items to the page, as the owner, and the rules are under Products
-  below. A product belongs to an organization this PC joined
-  ([ADR 0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)):
-  `Products` lists the current organization's and none for this PC
-  only, `SetPromotion`, `Publish` and `Unpublish` keep what the Store
-  shows, and `list_products` tells a bot each product's organization
-  and whether it is published.
-  An order on a published product ([ADR 0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)) is an item at
-  its first process kept beside a record in `internal/order/`; the
-  Store's `StoreService` and the bots' `place_order`, `list_orders` and
-  `read_order` place and read it, and its result is the item's content
-  kept when it is first read done.
-- The app's `Waker` is `internal/message/`'s `Wake`, which keeps a
-  move's wake as the actor's chat to the owner of the process reached,
-  a group's lead for a group, naming the group and the item, under the
-  move's identifier. `Check` decides it as a `wake` with the hand-off
-  as its context, in the actor's chain: the owner's starts one, and a
-  bot's is that of the task it names, one deeper, which may have ended
-  by the time it is asked again. Allowed, it gives a bot a
-  task whose input is the move's text, or notifies a person and shows
-  in their chat; needing a grant, it is held, and approving it for good
-  grants `wake`; denied, it is kept refused. Asked again under the same
-  identifier it answers what it came to and wakes nobody twice. An
-  actor, the owner or a bot, whose move reaches themself or a group
-  they lead wakes nobody, and nothing is held. The `Waker` also answers
-  whether a bot acts from the task it has in hand, as `Send` checks it,
-  what a held wake came to once the owner answered it, and refuses the
-  held wakes about items a removal takes.
-- A person is notified once for each hand-off to them, recorded as
-  told before it is sent as a reply is, as "the actor handed you" and
-  the item's title; a click raises the window and has the page open the
-  item (`open-item`).
+- The hub keeps no products, processes, items or orders. They live on the
+  platform and a registered bot works them through `internal/bottool/`'s
+  `Board`, which `internal/account/` implements with the platform SDK
+  and the bearer of the bot's own credential (`registeredbot.Acting`),
+  so the platform decides each call as that bot under the organization's
+  policy ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md), ADR-0255). A personal bot has no
+  credential and is served no board tool. The platform wakes the next
+  owner of an item by mail; the hub keeps no wake of its own.
+- A click on a notification opens the Products of the organization the
+  person works in, choosing the first organization joined where This PC
+  only was chosen; a person in no organization has no Products and the
+  click only raises the window ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The hub's own products screen,
+  process flow and item page are removed.
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- The page's products screen, the sidebar's Store, lists the
-  products as cards, each with its name. It creates, changes and removes one, the removal confirmed and naming
-  the processes and items it takes. A product shows its processes as a
-  flow in columns by their distance from the first, a branch stacked
-  in one column, each with its owner, what follows it and its items as
-  cards. It adds, changes and removes a process and creates an item,
-  and shows the core's refusals in its words. An item shows its
-  content, its sub-items nested with their process and state, and its
-  moves: from, to, by whom, when, and whether the next owner was told
-  or the wake held for the owner's approval in the inbox. It is
-  changed, handed on to one or more next processes, the dialog saying
-  first that several make a sub-item in each, and finished at a final
-  process. The open items of processes the owner owns or leads are
-  listed at the top, and counted beside Store in the sidebar; the
-  `open-item` event a clicked notification sends opens that item there,
-  choosing the first organization where This PC only was chosen, also
-  for a click from before the core said who is signed in. A person in no organization has no Store, and the click only raises the
-  window.
-  A manager or owner is chosen from the participants and groups by
-  name, and no product, process, item or picker view shows whether a
-  participant is a person or a bot (decision 3). All of it reads the
-  core again 2 seconds after each answer.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants
@@ -576,6 +520,10 @@ is kept in `bot_material` (`internal/material/`: where the messages'
 repository keeps a message and where the hub's tools read or write a
 document), and the notice counts those beside the delivered orders
 ([ADR-0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)).
+`material.Service.Tagged(kind)` lists each item of a kind with its
+organizations, bound by `MaterialService`, and `document.Service.Editing`
+lists each document being edited, bound as `DocumentsEditing`
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)).
 The organization's list of registered bots shows it
 once the registered bot's record carries the value (#2779;
 [ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
@@ -594,61 +542,26 @@ once the registered bot's record carries the value (#2779;
 
 ## Products
 
-A product belongs to one organization, the one current when it was
-made, and has a manager: a person, a bot or a group. Processes form
-chains and branches; items move along them and may split into sub-items,
-and handing an item on wakes the next owner (decisions 14 and 15).
-Where the ADR is silent the hub decides (#2438):
+A product belongs to one organization and is kept by the platform, not
+by the hub ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The rules of who acts, how an item is
+handed on, split and finished, and what an order carries are the
+platform's, in [organizations.md](./organizations.md) and
+[authz.md](./authz.md). What the hub decides is how a bot reaches them:
 
-- **Organization.** A product is made in the current organization and
-  never moves; with this PC only chosen none is made and none is
-  listed. A product, its items and their actions are opened in every
-  joined organization; one of an organization this PC left is kept and
-  answered as no such product until it joins again. Products kept
-  before they had one go to the current organization, else the first
-  joined, else the first one chosen (ADR 0234 decisions 1 to 3).
-- **Promotion and publishing.** The manager (a group through its lead)
-  and the owner write a promotion: a title (200 characters), a short
-  intro (300), an introduction (128 KiB) and a cover image as a
-  PNG, JPEG, WebP or GIF `data:` URL of at most 512 KiB, never SVG. A
-  product is published with a title, a short intro and a process, and
-  while published keeps them (ADR 0234 decisions 4 and 5).
-- **Who acts.** The owner does everything, and only the owner creates a
-  product. A product's manager changes and removes the product, adds,
-  changes and removes its processes, and creates, changes, hands on and
-  finishes any of its items. A process's owner creates items in it and
-  changes, hands on and finishes the items in it. A group does each
-  through its lead; its other members do not. Nobody else changes
-  anything, and everyone reads everything. An actor is a participant,
-  never a group, and who acts is the caller's identity, never an
-  argument. This is the product domain's own rule, not an action of
-  `Check`.
-- **Next processes** are other processes of the same product, never the
-  process itself. A cycle through other processes is kept, so a review
-  can send an item back; the wake chain's limits stop a runaway loop of
-  bots.
-- **Handing on** names one or more of the item's process's next
-  processes. One moves the item there. Several make a sub-item in each,
-  with the same title and its content copied, and the parent waits in
-  its process; the parent's own move of the split wakes nobody, each
-  sub-item's move wakes its owner. A sub-item may be handed on and split
-  in turn.
-- **Done and the join.** An item at a final process is finished and is
-  done. A parent whose sub-items are all done is open again in its own
-  process, to be handed on again or, at a final process, finished; its
-  process's owner is woken for it as a hand-off from the owner of the
-  last sub-item's process. No other join exists.
-- **States** are open (at its process, its owner's to act on), waiting
-  (on its sub-items) and done. A done item is not changed or handed on
-  again; a waiting one is changed but neither handed on nor finished.
-- **Creating** an item wakes its process's owner with no hand-off, so a
-  bot creating an item in another's process is held unless a lead rule
-  or a grant covers it. Creating one in a process of one's own, or of a
-  group one leads, wakes nobody, for a bot as for the owner (#2451).
-- **Removing** a process needs it to hold no item and to be no
-  process's next; removing a product removes its processes, items and
-  moves, and refuses the hand-offs about its items still held for the
-  owner, so no approval wakes a bot for an item gone.
+- **As itself.** A registered bot calls the platform's products and
+  orders routes with the bearer of its own credential, so the organization's
+  policy decides the call with the bot as principal. The system policy
+  lets it read products and work their items (`iam:product.read` and
+  `iam:product.work`) and not manage them; an organization narrows that
+  with a forbid. A bot never acts as its owner.
+- **Tools.** `list_products`, `read_product`, `list_items`, `read_item`,
+  `add_item`, `change_item`, `hand_on`, `finish_item`, `place_order`,
+  `list_orders` and `read_order` are served to a bot registered with an
+  organization and to no other. A registered bot not credentialed on this
+  PC, or no longer registered, is refused with a plain answer.
+- **Orders.** A bot places an order for itself and reads only its own;
+  the platform answers whose turn an order waits for and its result files.
+
 
 ## Connectors, automations and documents
 
@@ -681,6 +594,14 @@ Where the ADR is silent the hub decides (#2438):
   through Yjs kept in the hub; a bot writes through the hub's tools
   over the version it read, and a folder's rules say who edits and who
   only suggests (ADR 0228).
+- A personal space's Cowork is files on this PC, not rows of `hub.db`:
+  `internal/document/disk/` keeps the tree under `cowork/` beside
+  `hub.db`, each node a markdown file with its properties on top, in
+  the node format `internal/document/node.go` copies from the
+  platform's, its versions under `.history/`; `CoworkService` binds it
+  to the page as the owner (ADR 0290). The Cowork's pins, the personal
+  space's and each organization's, are this PC's, in
+  `cowork-pins.json` beside `hub.db` (ADR 0291).
 
 ## Organizations
 
@@ -691,22 +612,20 @@ Where the ADR is silent the hub decides (#2438):
   [ADR 0249](./adr/0249-a-personal-bot-is-registered-with-an-organization-the-way-a-person-joins-it-and-its-owner-can-end-the-registration.md)
   for registering a bot rather than publishing it). `internal/organization/` keeps
   each joined organization with garam's identifier for it, its name,
-  when it was joined, the representative bot the owner chose and the
-  bots registered with it, and the one organization the app works in, or
+  when it was joined and the bots registered with it, and the one organization the app works in, or
   none for this PC only; its SQLite code is in `sqlite/`.
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
-- The representative is the bot the owner chose and none otherwise: a
-  joined organization is shown no bot by default
-  ([ADR 0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md),
-  narrowing ADR 0225). A registered bot is one of this PC's bots and
-  never the representative.
+- A joined organization is shown a registered bot and no other: a
+  registered bot is a second local bot made from a SOUL, and the
+  owner's own bots are never shown
+  ([ADR 0268](./adr/0268-the-desktop-shows-an-organization-only-a-registered-bot-and-retires-the-owners-own-bot-path.md),
+  amending ADR 0225 and 0249; ADR 0258).
 - Leaving forgets the row, its registered bots and, where it was
   current, the choice; this PC's bots, chats and documents stay.
 - `internal/app/`'s `OrganizationService` binds the overview (current,
-  joined, joinable while signed in), joining, choosing, the
-  representative, the registered bots, ending a bot's registration and leaving. It reads the account
+  joined, joinable while signed in), joining, choosing, ending a bot's registration and leaving. It reads the account
   through `AccountOrganizations`, over `internal/account/`, which the
   domain package does not import.
 - `Role` answers the signed-in account's role in an organization. The
@@ -797,6 +716,9 @@ Where the ADR is silent the hub decides (#2438):
 - [ADR 0262](./adr/0262-the-desktop-records-the-organization-of-each-mail-chat-message-and-document-a-bot-handles.md)
   — the organization of each mail, chat message and document a bot
   handles, counted by the mixed-organization notice
+- [ADR 0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
+  — the organization of each mail or document, and who is editing, each
+  read in one call for the lists
 
 - [ADR 0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the hub
@@ -827,12 +749,18 @@ Where the ADR is silent the hub decides (#2438):
   — documents edited live through Yjs in `hub.db`, bots' changes merged
   over the version they read, versions, folders' rules, suggestions and
   draft copies; supersedes 0219 decision 18 in part
+- [ADR 0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
+  — the Cowork screens, with pins kept on this PC for every space
+- [ADR 0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
+  — a personal space's Cowork kept on this PC as markdown node files in
+  the organization's node format, with a history, a trash and the
+  bots' memory
 - [ADR 0229](./adr/0229-a-canvas-is-a-document-of-pages-and-excalidraw-element-lines-that-the-hub-reads-draws-as-svg-and-keeps-within-limits.md)
   — a canvas is a document of pages and Excalidraw element lines,
   drawn as SVG and kept within limits
-- [ADR 0230](./adr/0230-a-bot-has-a-default-conversation-and-topic-conversations-that-each-keep-their-own-messages-and-hand-off-while-soul-and-memory-stay-the-bots.md)
-  — a default conversation and topic conversations for each bot, each
-  with its own messages and hand-off, SOUL and memory the bot's
+- [ADR 0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
+  — a bot has one chat, replacing the topic conversations of ADR 0230,
+  and its screen shows the chat beside its work and settings
 - [ADR 0233](./adr/0233-the-app-shows-a-bots-memory-and-changes-or-forgets-one-line-of-it-through-the-daemon-which-writes-the-file-the-bot-reads-next.md)
   — a bot's memory read and changed through the daemon, which writes
   the file; the hub writes nothing in the volume

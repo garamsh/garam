@@ -24,3 +24,10 @@ type Record struct {
 	Organization string
 	At           time.Time
 }
+
+// Tag is the organization one item of a kind belongs to. An item that
+// bots of two organizations handled has a tag for each.
+type Tag struct {
+	Item         string `json:"item"`
+	Organization string `json:"organization"`
+}

@@ -1,4 +1,13 @@
-import { Bot, ShieldCheck, UsersRound, type LucideIcon } from "lucide-react";
+import {
+  Bot,
+  Files,
+  LayoutGrid,
+  MessagesSquare,
+  Package,
+  Settings,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 import type { MessageKey } from "@/lib/messages";
 
@@ -14,9 +23,13 @@ export type ShellItem = {
   children?: readonly ShellItem[];
 };
 
-/** One entry of an organization's menu (mockup 8, decision 3). */
+/**
+ * One entry of an organization's menu (mockup 8, decision 3), or a
+ * section the menu no longer lists whose list column still stands.
+ */
 export type ShellEntry = {
-  id: "bots" | "people" | "admin";
+  id:
+    "chat" | "cowork" | "documents" | "bots" | "people" | "products" | "admin";
   label: MessageKey;
   icon: LucideIcon;
   /** The page the entry opens. */
@@ -27,35 +40,61 @@ export type ShellEntry = {
   action?: { label: MessageKey; segment: string };
   /** Shown to administrators only (decision 3). */
   adminOnly?: boolean;
+  /**
+   * Left out of the menu (mockup 14): the chat dock opens Chat, and
+   * Cowork's column opens Documents, until Cowork chat rooms and pages
+   * take their place (ADR-0292).
+   */
+  unlisted?: boolean;
 };
 
-/** The organization's menu, in the order the first screen lists it. */
+/**
+ * The organization's menu, in the order the first screen lists it
+ * (mockup 14): Cowork, Products, Bots and People, and Admin apart at
+ * the bottom, each with its icon from mockup 14's Lucide board; then
+ * the sections the menu no longer lists.
+ */
 export const SHELL_MENU: readonly ShellEntry[] = [
+  {
+    id: "cowork",
+    label: "shell.menu.cowork",
+    icon: LayoutGrid,
+    home: "cowork",
+    items: [{ label: "shell.cowork.cowork", segment: "cowork" }],
+  },
+  {
+    id: "products",
+    label: "shell.menu.products",
+    icon: Package,
+    home: "products",
+    items: [{ label: "shell.products.products", segment: "products" }],
+  },
   {
     id: "bots",
     label: "shell.menu.bots",
     icon: Bot,
     home: "agents",
-    items: [
-      { label: "shell.bots.bots", segment: "agents" },
-      { label: "shell.bots.registered", segment: "registered-bots" },
-    ],
+    items: [{ label: "shell.bots.bots", segment: "agents" }],
     action: { label: "shell.bots.new", segment: "agents/new" },
   },
   {
     id: "people",
     label: "shell.menu.people",
-    icon: UsersRound,
+    icon: Users,
     home: "people",
-    items: [{ label: "shell.admin.members", segment: "people" }],
+    items: [{ label: "shell.menu.people", segment: "people" }],
   },
   {
     id: "admin",
     label: "shell.menu.admin",
-    icon: ShieldCheck,
-    home: "settings",
+    icon: Settings,
+    home: "overview",
     adminOnly: true,
     items: [
+      { label: "shell.admin.overview", segment: "overview" },
+      { label: "shell.admin.members", segment: "members" },
+      { label: "shell.admin.bots", segment: "registered-bots" },
+      { label: "shell.admin.requests", segment: "requests" },
       {
         label: "shell.admin.settings",
         segment: "settings",
@@ -70,6 +109,23 @@ export const SHELL_MENU: readonly ShellEntry[] = [
         ],
       },
     ],
+  },
+  {
+    id: "chat",
+    label: "shell.menu.chat",
+    icon: MessagesSquare,
+    home: "chat",
+    items: [{ label: "shell.chat.chat", segment: "chat" }],
+    action: { label: "chat.new", segment: "chat?new=1" },
+    unlisted: true,
+  },
+  {
+    id: "documents",
+    label: "shell.menu.documents",
+    icon: Files,
+    home: "documents",
+    items: [{ label: "shell.documents.documents", segment: "documents" }],
+    unlisted: true,
   },
 ];
 

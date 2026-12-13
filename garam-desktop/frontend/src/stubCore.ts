@@ -3,13 +3,16 @@ import {
   AdmitOutcome,
   DeveloperOutcome,
   ListingState,
+  MemoryState,
   StartOutcome,
 } from "./place";
 import { stubAccount } from "./stubAccount";
 import { stubCluster } from "./stubCluster";
+import { stubCowork } from "./stubCowork";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubSettings } from "./stubSettings";
 import { stubWorkspace } from "./workspaceKind";
 
@@ -20,6 +23,8 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   ...stubSettings,
   ...stubHub,
   ...stubOrganization,
+  ...stubCowork,
+  ...stubRegisteredBots,
   ...stubCluster,
   ...stubWorkspace,
   listBots: async () => ({
@@ -58,6 +63,13 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
+  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  memory: async () => ({
+    state: MemoryState.MemoryRead,
+    lines: [],
+    files: [],
+  }),
+  forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
   openLink: () => {},
   ...over,
 });

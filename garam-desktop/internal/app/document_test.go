@@ -2,13 +2,16 @@ package app_test
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
@@ -84,4 +87,36 @@ func TestDocumentService_SendsThePageEachChange(t *testing.T) {
 		app.DocumentUpdated{Document: "d1", Update: []byte{1, 2}, Session: "s1"},
 		app.DocumentNamed{Document: "d2"},
 	}, page.data)
+}
+
+func TestCoworkService_WritesAsTheOwnerAndTellsThePageWhatChanged(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "cowork")
+	store, err := disk.Open(root, time.Now)
+	require.NoError(t, err)
+	var told []app.CoworkNamed
+	pins := disk.OpenPins(disk.PinsPath(filepath.Join(t.TempDir(), "hub.db")))
+	s := app.NewCoworkService(store, pins, func(event string, data any) {
+		assert.Equal(t, app.CoworkChanged, event)
+		told = append(told, data.(app.CoworkNamed))
+	})
+	assert.Equal(t, root, s.CoworkLocation())
+
+	n, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Name: "Plan"})
+	require.NoError(t, err)
+	assert.Equal(t, participant.OwnerID, n.Author)
+	_, err = s.CreateCoworkNode(t.Context(), document.NodeDraft{Name: "Plan"})
+	require.ErrorIs(t, err, document.ErrTaken)
+	assert.Equal(t, []app.CoworkNamed{{Node: n.ID}}, told, "a refused write tells nothing")
+
+	found, err := s.SearchCowork(t.Context(), "", "plan")
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+
+	require.NoError(t, s.PinCoworkNode(t.Context(), "", n.ID))
+	pinned, err := s.CoworkPins(t.Context(), "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{n.ID}, pinned)
+	tree, err := s.CoworkTree(t.Context())
+	require.NoError(t, err)
+	require.Len(t, tree, 1)
 }

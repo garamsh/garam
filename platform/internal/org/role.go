@@ -163,6 +163,44 @@ const (
 	// The member's own answer is theirs and asks nothing of it.
 	ActionBotRequest = "iam:bot.request"
 
+	// The organization's products (ADR-0266). Reading them, their board
+	// and the orders they received is ActionProductRead and working the
+	// board is ActionProductWork, both a member's; making, changing,
+	// publishing and removing a product and its processes is
+	// ActionProductManage, an administrator's. Ordering from the Store
+	// in the organization's name is ActionProductOrder, also an
+	// administrator's (ADR-0267).
+	ActionProductRead   = "iam:product.read"
+	ActionProductWork   = "iam:product.work"
+	ActionProductManage = "iam:product.manage"
+	ActionProductOrder  = "iam:product.order"
+
+	// The organization's chat (ADR-0274). Reading the conversations a
+	// member takes part in and marking them read is ActionChatRead, and
+	// writing to a member, a bot or a group is ActionChatPost, both a
+	// member's: who may read a conversation beyond the role is its
+	// participants and a group's members.
+	ActionChatRead = "iam:chat.read"
+	ActionChatPost = "iam:chat.post"
+
+	// Presence and work items (ADR-0278). A member reads who is online
+	// and what each has been given, reports their own presence and that
+	// of the bots they own, gives work to a member or a bot, and moves
+	// work they were given, gave or whose bot they own.
+	ActionPresenceRead   = "iam:presence.read"
+	ActionPresenceReport = "iam:presence.report"
+	ActionWorkRead       = "iam:work.read"
+	ActionWorkGive       = "iam:work.give"
+	ActionWorkUpdate     = "iam:work.update"
+	// The organization's documents (ADR-0277). Reading them is
+	// ActionDocumentRead, writing one, or changing one a member may edit,
+	// is ActionDocumentWrite, and changing a document's access, or any
+	// document whatever its access, is ActionDocumentManage. The author of
+	// a document holds the last for it without the permission.
+	ActionDocumentRead   = "iam:document.read"
+	ActionDocumentWrite  = "iam:document.write"
+	ActionDocumentManage = "iam:document.manage"
+
 	// Reading the agents an org holds and watching one work. The org
 	// owns the constants for the reason it owns the policy ones: the
 	// api server enforces them, and internal/agent does not import
@@ -260,6 +298,10 @@ var actions = []string{
 	ActionInstallationDelete,
 	ActionInstanceRead, ActionInstanceRegister, ActionInstanceUpdate,
 	ActionInstanceReissue, ActionInstanceDelete, ActionBotPlace, ActionBotRead, ActionBotRegister, ActionBotRequest,
+	ActionProductRead, ActionProductWork, ActionProductManage, ActionProductOrder,
+	ActionChatRead, ActionChatPost,
+	ActionPresenceRead, ActionPresenceReport, ActionWorkRead, ActionWorkGive, ActionWorkUpdate,
+	ActionDocumentRead, ActionDocumentWrite, ActionDocumentManage,
 	ActionAgentWatch, ActionAgentRename, ActionAgentCreate,
 	ActionAgentConfigure, ActionAgentRecover, ActionAgentEnroll, ActionAgentReplace,
 	ActionAgentTemplateRead, ActionAgentTemplatePublish,
@@ -323,6 +365,20 @@ var machineActions = []struct {
 	{ActionBotRead, true},
 	{ActionBotRegister, false},
 	{ActionBotRequest, false},
+	{ActionProductRead, true},
+	{ActionProductWork, true},
+	{ActionProductManage, false},
+	{ActionProductOrder, false},
+	{ActionChatRead, true},
+	{ActionChatPost, true},
+	{ActionPresenceRead, true},
+	{ActionPresenceReport, true},
+	{ActionWorkRead, true},
+	{ActionWorkGive, true},
+	{ActionWorkUpdate, true},
+	{ActionDocumentRead, true},
+	{ActionDocumentWrite, true},
+	{ActionDocumentManage, false},
 	{ActionAgentRename, true},
 	{ActionAgentCreate, true},
 	{ActionAgentConfigure, false},

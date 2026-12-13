@@ -52,3 +52,25 @@ func (r *Repository) Organizations(ctx context.Context, bot string) ([]string, e
 	}
 	return all, nil
 }
+
+// Tagged implements material.Repository.
+func (r *Repository) Tagged(ctx context.Context, kind material.Kind) ([]material.Tag, error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT DISTINCT item, organization FROM bot_material WHERE kind = ? ORDER BY item, organization", string(kind))
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the organization of each item bots handled")
+	}
+	defer func() { _ = rows.Close() }()
+	tags := []material.Tag{}
+	for rows.Next() {
+		var tag material.Tag
+		if err := rows.Scan(&tag.Item, &tag.Organization); err != nil {
+			return nil, errorx.Wrap(err, "read the organization of each item bots handled")
+		}
+		tags = append(tags, tag)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errorx.Wrap(err, "read the organization of each item bots handled")
+	}
+	return tags, nil
+}

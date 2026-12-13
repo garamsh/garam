@@ -626,6 +626,156 @@ func (e ChangeEventChange) Valid() bool {
 	}
 }
 
+// Defines values for ChatMessageKind.
+const (
+	ChatMessageKindChat ChatMessageKind = "chat"
+)
+
+// Valid indicates whether the value is a known member of the ChatMessageKind enum.
+func (e ChatMessageKind) Valid() bool {
+	switch e {
+	case ChatMessageKindChat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkFieldKind.
+const (
+	CoworkFieldCheckbox CoworkFieldKind = "checkbox"
+	CoworkFieldDate     CoworkFieldKind = "date"
+	CoworkFieldNumber   CoworkFieldKind = "number"
+	CoworkFieldPerson   CoworkFieldKind = "person"
+	CoworkFieldSelect   CoworkFieldKind = "select"
+	CoworkFieldText     CoworkFieldKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the CoworkFieldKind enum.
+func (e CoworkFieldKind) Valid() bool {
+	switch e {
+	case CoworkFieldCheckbox:
+		return true
+	case CoworkFieldDate:
+		return true
+	case CoworkFieldNumber:
+		return true
+	case CoworkFieldPerson:
+		return true
+	case CoworkFieldSelect:
+		return true
+	case CoworkFieldText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeReserved.
+const (
+	CoworkReservedMemory CoworkNodeReserved = "memory"
+	CoworkReservedTrash  CoworkNodeReserved = "trash"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeReserved enum.
+func (e CoworkNodeReserved) Valid() bool {
+	switch e {
+	case CoworkReservedMemory:
+		return true
+	case CoworkReservedTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeType.
+const (
+	CoworkCanvasNode   CoworkNodeType = "canvas"
+	CoworkChatRoomNode CoworkNodeType = "chat_room"
+	CoworkDrawerNode   CoworkNodeType = "drawer"
+	CoworkFileNode     CoworkNodeType = "file"
+	CoworkPageNode     CoworkNodeType = "page"
+	CoworkScheduleNode CoworkNodeType = "schedule"
+	CoworkTodoNode     CoworkNodeType = "todo"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeType enum.
+func (e CoworkNodeType) Valid() bool {
+	switch e {
+	case CoworkCanvasNode:
+		return true
+	case CoworkChatRoomNode:
+		return true
+	case CoworkDrawerNode:
+		return true
+	case CoworkFileNode:
+		return true
+	case CoworkPageNode:
+		return true
+	case CoworkScheduleNode:
+		return true
+	case CoworkTodoNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeVersionKind.
+const (
+	CoworkVersionCreate  CoworkNodeVersionKind = "create"
+	CoworkVersionEdit    CoworkNodeVersionKind = "edit"
+	CoworkVersionFile    CoworkNodeVersionKind = "file"
+	CoworkVersionMove    CoworkNodeVersionKind = "move"
+	CoworkVersionRestore CoworkNodeVersionKind = "restore"
+	CoworkVersionTrash   CoworkNodeVersionKind = "trash"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeVersionKind enum.
+func (e CoworkNodeVersionKind) Valid() bool {
+	switch e {
+	case CoworkVersionCreate:
+		return true
+	case CoworkVersionEdit:
+		return true
+	case CoworkVersionFile:
+		return true
+	case CoworkVersionMove:
+		return true
+	case CoworkVersionRestore:
+		return true
+	case CoworkVersionTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkView.
+const (
+	CoworkViewBoard    CoworkView = "board"
+	CoworkViewCalendar CoworkView = "calendar"
+	CoworkViewList     CoworkView = "list"
+	CoworkViewTable    CoworkView = "table"
+)
+
+// Valid indicates whether the value is a known member of the CoworkView enum.
+func (e CoworkView) Valid() bool {
+	switch e {
+	case CoworkViewBoard:
+		return true
+	case CoworkViewCalendar:
+		return true
+	case CoworkViewList:
+		return true
+	case CoworkViewTable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CredentialEventAction.
 const (
 	EventIssue CredentialEventAction = "issue"
@@ -797,6 +947,48 @@ func (e DeviceTokenRequestGrantType) Valid() bool {
 	case RefreshToken:
 		return true
 	case UrnIetfParamsOauthGrantTypeDeviceCode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentAccess.
+const (
+	Edit DocumentAccess = "edit"
+	View DocumentAccess = "view"
+)
+
+// Valid indicates whether the value is a known member of the DocumentAccess enum.
+func (e DocumentAccess) Valid() bool {
+	switch e {
+	case Edit:
+		return true
+	case View:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentFormat.
+const (
+	Canvas DocumentFormat = "canvas"
+	Html   DocumentFormat = "html"
+	Md     DocumentFormat = "md"
+	Txt    DocumentFormat = "txt"
+)
+
+// Valid indicates whether the value is a known member of the DocumentFormat enum.
+func (e DocumentFormat) Valid() bool {
+	switch e {
+	case Canvas:
+		return true
+	case Html:
+		return true
+	case Md:
+		return true
+	case Txt:
 		return true
 	default:
 		return false
@@ -1012,13 +1204,13 @@ func (e IssuerConfigurationSubjectTypesSupported) Valid() bool {
 
 // Defines values for IssuerConfigurationTokenEndpointAuthMethodsSupported.
 const (
-	None IssuerConfigurationTokenEndpointAuthMethodsSupported = "none"
+	IssuerConfigurationTokenEndpointAuthMethodsSupportedNone IssuerConfigurationTokenEndpointAuthMethodsSupported = "none"
 )
 
 // Valid indicates whether the value is a known member of the IssuerConfigurationTokenEndpointAuthMethodsSupported enum.
 func (e IssuerConfigurationTokenEndpointAuthMethodsSupported) Valid() bool {
 	switch e {
-	case None:
+	case IssuerConfigurationTokenEndpointAuthMethodsSupportedNone:
 		return true
 	default:
 		return false
@@ -1223,6 +1415,144 @@ func (e OperatorKeyState) Valid() bool {
 	}
 }
 
+// Defines values for OrderFor.
+const (
+	OrderForBot          OrderFor = "bot"
+	OrderForMe           OrderFor = "me"
+	OrderForOrganization OrderFor = "organization"
+)
+
+// Valid indicates whether the value is a known member of the OrderFor enum.
+func (e OrderFor) Valid() bool {
+	switch e {
+	case OrderForBot:
+		return true
+	case OrderForMe:
+		return true
+	case OrderForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderState.
+const (
+	OrderStateDelivered OrderState = "delivered"
+	OrderStateOpen      OrderState = "open"
+	OrderStateWithdrawn OrderState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the OrderState enum.
+func (e OrderState) Valid() bool {
+	switch e {
+	case OrderStateDelivered:
+		return true
+	case OrderStateOpen:
+		return true
+	case OrderStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderTurn.
+const (
+	OrderTurnMaker   OrderTurn = "maker"
+	OrderTurnNone    OrderTurn = "none"
+	OrderTurnOrderer OrderTurn = "orderer"
+)
+
+// Valid indicates whether the value is a known member of the OrderTurn enum.
+func (e OrderTurn) Valid() bool {
+	switch e {
+	case OrderTurnMaker:
+		return true
+	case OrderTurnNone:
+		return true
+	case OrderTurnOrderer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderDraftFor.
+const (
+	OrderDraftForBot          OrderDraftFor = "bot"
+	OrderDraftForMe           OrderDraftFor = "me"
+	OrderDraftForOrganization OrderDraftFor = "organization"
+)
+
+// Valid indicates whether the value is a known member of the OrderDraftFor enum.
+func (e OrderDraftFor) Valid() bool {
+	switch e {
+	case OrderDraftForBot:
+		return true
+	case OrderDraftForMe:
+		return true
+	case OrderDraftForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderFileRole.
+const (
+	Attachment OrderFileRole = "attachment"
+	Result     OrderFileRole = "result"
+)
+
+// Valid indicates whether the value is a known member of the OrderFileRole enum.
+func (e OrderFileRole) Valid() bool {
+	switch e {
+	case Attachment:
+		return true
+	case Result:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderMessageKind.
+const (
+	Change  OrderMessageKind = "change"
+	Message OrderMessageKind = "message"
+)
+
+// Valid indicates whether the value is a known member of the OrderMessageKind enum.
+func (e OrderMessageKind) Valid() bool {
+	switch e {
+	case Change:
+		return true
+	case Message:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderMessageSide.
+const (
+	OrderMessageSideMaker   OrderMessageSide = "maker"
+	OrderMessageSideOrderer OrderMessageSide = "orderer"
+)
+
+// Valid indicates whether the value is a known member of the OrderMessageSide enum.
+func (e OrderMessageSide) Valid() bool {
+	switch e {
+	case OrderMessageSideMaker:
+		return true
+	case OrderMessageSideOrderer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionBasis.
 const (
 	BasisOperation       PermissionBasis = "operation"
@@ -1331,6 +1661,75 @@ func (e PolicyStatus) Valid() bool {
 	}
 }
 
+// Defines values for PresenceStatus.
+const (
+	Away    PresenceStatus = "away"
+	Offline PresenceStatus = "offline"
+	Online  PresenceStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the PresenceStatus enum.
+func (e PresenceStatus) Valid() bool {
+	switch e {
+	case Away:
+		return true
+	case Offline:
+		return true
+	case Online:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductItemState.
+const (
+	ProductItemStateDone    ProductItemState = "done"
+	ProductItemStateOpen    ProductItemState = "open"
+	ProductItemStateWaiting ProductItemState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ProductItemState enum.
+func (e ProductItemState) Valid() bool {
+	switch e {
+	case ProductItemStateDone:
+		return true
+	case ProductItemStateOpen:
+		return true
+	case ProductItemStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductKind.
+const (
+	Code   ProductKind = "code"
+	Design ProductKind = "design"
+	Docs   ProductKind = "docs"
+	Ops    ProductKind = "ops"
+	Other  ProductKind = "other"
+)
+
+// Valid indicates whether the value is a known member of the ProductKind enum.
+func (e ProductKind) Valid() bool {
+	switch e {
+	case Code:
+		return true
+	case Design:
+		return true
+	case Docs:
+		return true
+	case Ops:
+		return true
+	case Other:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RegisteredBotStartedBy.
 const (
 	RegisteredBotStartedByOrganization RegisteredBotStartedBy = "organization"
@@ -1393,22 +1792,22 @@ func (e ReportConnectorMode) Valid() bool {
 
 // Defines values for ReportedObjectKind.
 const (
-	Bot            ReportedObjectKind = "Bot"
-	BotPool        ReportedObjectKind = "BotPool"
-	Workspace      ReportedObjectKind = "Workspace"
-	WorkspaceClass ReportedObjectKind = "WorkspaceClass"
+	ReportedObjectKindBot            ReportedObjectKind = "Bot"
+	ReportedObjectKindBotPool        ReportedObjectKind = "BotPool"
+	ReportedObjectKindWorkspace      ReportedObjectKind = "Workspace"
+	ReportedObjectKindWorkspaceClass ReportedObjectKind = "WorkspaceClass"
 )
 
 // Valid indicates whether the value is a known member of the ReportedObjectKind enum.
 func (e ReportedObjectKind) Valid() bool {
 	switch e {
-	case Bot:
+	case ReportedObjectKindBot:
 		return true
-	case BotPool:
+	case ReportedObjectKindBotPool:
 		return true
-	case Workspace:
+	case ReportedObjectKindWorkspace:
 		return true
-	case WorkspaceClass:
+	case ReportedObjectKindWorkspaceClass:
 		return true
 	default:
 		return false
@@ -1577,6 +1976,27 @@ const (
 func (e TokenExchangeResponseIssuedTokenType) Valid() bool {
 	switch e {
 	case TokenExchangeResponseIssuedTokenTypeUrnIetfParamsOauthTokenTypeAccessToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkState.
+const (
+	WorkStateDone    WorkState = "done"
+	WorkStateWaiting WorkState = "waiting"
+	WorkStateWorking WorkState = "working"
+)
+
+// Valid indicates whether the value is a known member of the WorkState enum.
+func (e WorkState) Valid() bool {
+	switch e {
+	case WorkStateDone:
+		return true
+	case WorkStateWaiting:
+		return true
+	case WorkStateWorking:
 		return true
 	default:
 		return false
@@ -2134,6 +2554,11 @@ type BotPermissionCheckResult struct {
 // BotPermissionCheckResultDecision defines model for BotPermissionCheckResult.Decision.
 type BotPermissionCheckResultDecision string
 
+// BotPresenceReport defines model for BotPresenceReport.
+type BotPresenceReport struct {
+	Status PresenceStatus `json:"status"`
+}
+
 // BotRunsOn defines model for BotRunsOn.
 type BotRunsOn string
 
@@ -2192,11 +2617,332 @@ type ChangeEvent struct {
 // ChangeEventChange defines model for ChangeEvent.Change.
 type ChangeEventChange string
 
+// ChatDraft defines model for ChatDraft.
+type ChatDraft struct {
+	Body string `json:"body"`
+
+	// RepliedTo The identifier of the message this one answers, in the same conversation.
+	RepliedTo *string `json:"repliedTo,omitempty"`
+
+	// To The GRN of a member or bot of the organization, or of a group.
+	To string `json:"to"`
+}
+
+// ChatList defines model for ChatList.
+type ChatList struct {
+	Conversations []Conversation `json:"conversations"`
+
+	// Next The `before` of the next page of conversations, absent on the last.
+	Next *string `json:"next,omitempty"`
+
+	// Unread How many messages across all the caller's conversations the caller has not read.
+	Unread int `json:"unread"`
+}
+
+// ChatMessage defines model for ChatMessage.
+type ChatMessage struct {
+	Body string          `json:"body"`
+	Id   string          `json:"id"`
+	Kind ChatMessageKind `json:"kind"`
+
+	// Recipient The GRN of the member, bot or group it went to.
+	Recipient string  `json:"recipient"`
+	RepliedTo *string `json:"repliedTo,omitempty"`
+
+	// Sender The GRN of the member or bot who wrote it.
+	Sender  string    `json:"sender"`
+	SentAt  time.Time `json:"sentAt"`
+	ToGroup bool      `json:"toGroup"`
+}
+
+// ChatMessageKind defines model for ChatMessage.Kind.
+type ChatMessageKind string
+
+// ChatMessageList defines model for ChatMessageList.
+type ChatMessageList struct {
+	// CanPost Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate.
+	CanPost  bool          `json:"canPost"`
+	Messages []ChatMessage `json:"messages"`
+
+	// Next The `before` of the page of older messages, absent when there is none.
+	Next *string `json:"next,omitempty"`
+}
+
 // ControlEndpointWrite defines model for ControlEndpointWrite.
 type ControlEndpointWrite struct {
 	// Url Example: https://control.example.com/garam
 	Url string `json:"url"`
 }
+
+// Conversation defines model for Conversation.
+type Conversation struct {
+	Group  bool         `json:"group"`
+	Last   *ChatMessage `json:"last,omitempty"`
+	Unread int          `json:"unread"`
+
+	// With The GRN of the other member or bot, or of the group.
+	With string `json:"with"`
+}
+
+// CoworkActionItem defines model for CoworkActionItem.
+type CoworkActionItem struct {
+	Body *string `json:"body,omitempty"`
+
+	// Name The to-do's name.
+	Name string `json:"name"`
+
+	// Parent The drawer the to-do goes in, the meeting page's own where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+}
+
+// CoworkDrawer What a drawer says of its children.
+type CoworkDrawer struct {
+	DefaultType *CoworkNodeType `json:"defaultType,omitempty"`
+	Fields      *[]CoworkField  `json:"fields,omitempty"`
+
+	// Template The body a new child of the default type starts with.
+	Template *string     `json:"template,omitempty"`
+	View     *CoworkView `json:"view,omitempty"`
+}
+
+// CoworkField defines model for CoworkField.
+type CoworkField struct {
+	Kind CoworkFieldKind `json:"kind"`
+	Name string          `json:"name"`
+
+	// Options The values a `select` field takes, and only a `select` field.
+	Options *[]string `json:"options,omitempty"`
+}
+
+// CoworkFieldKind defines model for CoworkFieldKind.
+type CoworkFieldKind string
+
+// CoworkFile defines model for CoworkFile.
+type CoworkFile struct {
+	Bytes     int    `json:"bytes"`
+	MediaType string `json:"mediaType"`
+}
+
+// CoworkMeeting defines model for CoworkMeeting.
+type CoworkMeeting struct {
+	// EndedAt Absent while the meeting is on.
+	EndedAt *time.Time `json:"endedAt,omitempty"`
+	Id      string     `json:"id"`
+
+	// Name The meeting page's name.
+	Name string `json:"name"`
+
+	// NoteTaker Who was asked to take the notes, absent for none.
+	NoteTaker *string `json:"noteTaker,omitempty"`
+
+	// Page The meeting page's node, whose body is the notes.
+	Page     string `json:"page"`
+	PagePath string `json:"pagePath"`
+
+	// Room The chat room's node.
+	Room      string    `json:"room"`
+	StartedAt time.Time `json:"startedAt"`
+	StartedBy string    `json:"startedBy"`
+}
+
+// CoworkMeetingDraft defines model for CoworkMeetingDraft.
+type CoworkMeetingDraft struct {
+	// Body The notes it starts with, the drawer's template where absent.
+	Body *string `json:"body,omitempty"`
+
+	// Name The meeting page's name.
+	Name string `json:"name"`
+
+	// NoteTaker A member or bot of the organization asked to take the notes.
+	NoteTaker *string `json:"noteTaker,omitempty"`
+
+	// Parent The drawer the meeting page goes in, the room's own where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+}
+
+// CoworkNode defines model for CoworkNode.
+type CoworkNode struct {
+	// Author The GRN of whoever made it.
+	Author string `json:"author"`
+
+	// Body Its markdown body, or a canvas; absent in a list.
+	Body      *string   `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+
+	// Editor The GRN of whoever last changed it.
+	Editor string      `json:"editor"`
+	File   *CoworkFile `json:"file,omitempty"`
+	Id     string      `json:"id"`
+	Name   string      `json:"name"`
+
+	// Parent The path of the drawer it is in, empty at the top.
+	Parent string `json:"parent"`
+
+	// Path The node's names from the top joined by `/`, its key in the space.
+	Path string `json:"path"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties CoworkProperties `json:"properties"`
+
+	// Reserved Set on the two drawers garam keeps.
+	Reserved *CoworkNodeReserved `json:"reserved,omitempty"`
+
+	// Size The bytes it keeps, its file included, its versions not.
+	Size int64 `json:"size"`
+
+	// TrashedFrom Set on a node moved to the trash, the path of the drawer it was in, empty for the top.
+	TrashedFrom *string        `json:"trashedFrom,omitempty"`
+	Type        CoworkNodeType `json:"type"`
+	Version     int            `json:"version"`
+}
+
+// CoworkNodeReserved Set on the two drawers garam keeps.
+type CoworkNodeReserved string
+
+// CoworkNodeChange defines model for CoworkNodeChange.
+type CoworkNodeChange struct {
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+
+	// Version The version the body was written over.
+	Version *int `json:"version,omitempty"`
+}
+
+// CoworkNodeDraft defines model for CoworkNodeDraft.
+type CoworkNodeDraft struct {
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+	Name   string        `json:"name"`
+
+	// Parent The path of the drawer it goes in, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+	Type       *CoworkNodeType   `json:"type,omitempty"`
+}
+
+// CoworkNodeList defines model for CoworkNodeList.
+type CoworkNodeList struct {
+	// Next The `after` of the next page, absent on the last.
+	Next  *string      `json:"next,omitempty"`
+	Nodes []CoworkNode `json:"nodes"`
+}
+
+// CoworkNodeMove defines model for CoworkNodeMove.
+type CoworkNodeMove struct {
+	// Name The name it takes there, its own where absent.
+	Name *string `json:"name,omitempty"`
+
+	// Parent The path of the drawer it goes to, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+}
+
+// CoworkNodeType defines model for CoworkNodeType.
+type CoworkNodeType string
+
+// CoworkNodeVersion defines model for CoworkNodeVersion.
+type CoworkNodeVersion struct {
+	At time.Time `json:"at"`
+
+	// Body Absent in a list.
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer         `json:"drawer,omitempty"`
+	Editor string                `json:"editor"`
+	Kind   CoworkNodeVersionKind `json:"kind"`
+	Path   string                `json:"path"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties CoworkProperties `json:"properties"`
+	Version    int              `json:"version"`
+}
+
+// CoworkNodeVersionKind defines model for CoworkNodeVersion.Kind.
+type CoworkNodeVersionKind string
+
+// CoworkNodeVersionList defines model for CoworkNodeVersionList.
+type CoworkNodeVersionList struct {
+	Versions []CoworkNodeVersion `json:"versions"`
+}
+
+// CoworkProperties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+type CoworkProperties map[string]any
+
+// CoworkRoom defines model for CoworkRoom.
+type CoworkRoom struct {
+	// Joinable The members and active bots of the organization, who may be added.
+	Joinable []CoworkRoomMember `json:"joinable"`
+	Live     *CoworkMeeting     `json:"live,omitempty"`
+
+	// Meetings The latest 20, the one on now first.
+	Meetings []CoworkMeeting    `json:"meetings"`
+	Members  []CoworkRoomMember `json:"members"`
+}
+
+// CoworkRoomMember defines model for CoworkRoomMember.
+type CoworkRoomMember struct {
+	Bot bool `json:"bot"`
+
+	// Id The member's or the bot's GRN.
+	Id string `json:"id"`
+
+	// Name Their nickname or the bot's name, empty where neither is kept.
+	Name string `json:"name"`
+}
+
+// CoworkRoomMembers defines model for CoworkRoomMembers.
+type CoworkRoomMembers struct {
+	Members []string `json:"members"`
+}
+
+// CoworkRoomMessage defines model for CoworkRoomMessage.
+type CoworkRoomMessage struct {
+	Body   string    `json:"body"`
+	Id     string    `json:"id"`
+	Sender string    `json:"sender"`
+	SentAt time.Time `json:"sentAt"`
+}
+
+// CoworkRoomMessageDraft defines model for CoworkRoomMessageDraft.
+type CoworkRoomMessageDraft struct {
+	Body string `json:"body"`
+}
+
+// CoworkRoomMessageList defines model for CoworkRoomMessageList.
+type CoworkRoomMessageList struct {
+	Messages []CoworkRoomMessage `json:"messages"`
+
+	// Next The `before` of the page of older messages, absent on the first.
+	Next *string `json:"next,omitempty"`
+}
+
+// CoworkUsage defines model for CoworkUsage.
+type CoworkUsage struct {
+	Bytes int64 `json:"bytes"`
+	Limit int64 `json:"limit"`
+}
+
+// CoworkView defines model for CoworkView.
+type CoworkView string
 
 // CreatedInstance defines model for CreatedInstance.
 type CreatedInstance struct {
@@ -2381,6 +3127,134 @@ type DeviceTokenRequestClientId string
 
 // DeviceTokenRequestGrantType defines model for DeviceTokenRequest.GrantType.
 type DeviceTokenRequestGrantType string
+
+// Document defines model for Document.
+type Document struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access DocumentAccess `json:"access"`
+
+	// Author The GRN of the member who wrote it.
+	Author string `json:"author"`
+
+	// CanEdit Whether the caller may change the content, the title, the description and the folder: its access is `edit`, or the caller is its author or holds `iam:document.manage`. The caller's `iam:document.write` is separate.
+	CanEdit bool `json:"canEdit"`
+
+	// CanShare Whether the caller may change its access, being its author or a holder of `iam:document.manage`.
+	CanShare    bool      `json:"canShare"`
+	ChangedAt   time.Time `json:"changedAt"`
+	Content     string    `json:"content"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Description string    `json:"description"`
+
+	// Editor The GRN of the member who last changed it, its author until another does.
+	Editor string `json:"editor"`
+
+	// Folder The identifier of the folder it is in, absent at the top.
+	Folder *string        `json:"folder,omitempty"`
+	Format DocumentFormat `json:"format"`
+	Id     string         `json:"id"`
+	Title  string         `json:"title"`
+
+	// Version The number of its latest version of content, 1 when written.
+	Version int `json:"version"`
+}
+
+// DocumentAccess What the organization's members may do to a document beyond reading it.
+type DocumentAccess string
+
+// DocumentChange defines model for DocumentChange.
+type DocumentChange struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access      *DocumentAccess `json:"access,omitempty"`
+	Content     *string         `json:"content,omitempty"`
+	Description *string         `json:"description,omitempty"`
+
+	// Folder The identifier of the folder to move it to, empty for the top.
+	Folder *string `json:"folder,omitempty"`
+	Title  *string `json:"title,omitempty"`
+
+	// Version The version the content was written over.
+	Version *int `json:"version,omitempty"`
+}
+
+// DocumentDraft defines model for DocumentDraft.
+type DocumentDraft struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access      *DocumentAccess `json:"access,omitempty"`
+	Content     string          `json:"content"`
+	Description *string         `json:"description,omitempty"`
+
+	// Folder The identifier of a folder of the organization, absent for the top.
+	Folder *string        `json:"folder,omitempty"`
+	Format DocumentFormat `json:"format"`
+	Title  string         `json:"title"`
+}
+
+// DocumentFolder defines model for DocumentFolder.
+type DocumentFolder struct {
+	Documents int    `json:"documents"`
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+}
+
+// DocumentFolderDraft defines model for DocumentFolderDraft.
+type DocumentFolderDraft struct {
+	Name string `json:"name"`
+}
+
+// DocumentFolderList defines model for DocumentFolderList.
+type DocumentFolderList struct {
+	Folders []DocumentFolder `json:"folders"`
+
+	// Top How many documents are in no folder.
+	Top int `json:"top"`
+}
+
+// DocumentFormat defines model for DocumentFormat.
+type DocumentFormat string
+
+// DocumentList defines model for DocumentList.
+type DocumentList struct {
+	Documents []DocumentSummary `json:"documents"`
+
+	// Next The `before` of the next page, absent on the last.
+	Next *string `json:"next,omitempty"`
+}
+
+// DocumentMove defines model for DocumentMove.
+type DocumentMove struct {
+	// Folder The folder to move into; none is the top.
+	Folder *string `json:"folder,omitempty"`
+}
+
+// DocumentMoved defines model for DocumentMoved.
+type DocumentMoved struct {
+	Moved int `json:"moved"`
+}
+
+// DocumentSummary defines model for DocumentSummary.
+type DocumentSummary struct {
+	// Access What the organization's members may do to a document beyond reading it.
+	Access DocumentAccess `json:"access"`
+
+	// Author The GRN of the member who wrote it.
+	Author      string    `json:"author"`
+	ChangedAt   time.Time `json:"changedAt"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Description string    `json:"description"`
+
+	// Editor The GRN of the member who last changed it, its author until another does.
+	Editor string `json:"editor"`
+
+	// Folder The identifier of the folder it is in, absent at the top.
+	Folder *string        `json:"folder,omitempty"`
+	Format DocumentFormat `json:"format"`
+	Id     string         `json:"id"`
+	Title  string         `json:"title"`
+
+	// Version The number of its latest version of content, 1 when written.
+	Version int `json:"version"`
+}
 
 // Error defines model for Error.
 type Error struct {
@@ -2914,6 +3788,9 @@ type Notifications struct {
 	// Chats A bot writes to the person or replies.
 	Chats bool `json:"chats"`
 
+	// Email The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280).
+	Email bool `json:"email"`
+
 	// Faults A bot stops responding or fails to start.
 	Faults bool `json:"faults"`
 
@@ -2924,6 +3801,7 @@ type Notifications struct {
 // NotificationsPatch defines model for NotificationsPatch.
 type NotificationsPatch struct {
 	Chats    *bool `json:"chats,omitempty"`
+	Email    *bool `json:"email,omitempty"`
 	Faults   *bool `json:"faults,omitempty"`
 	HandOffs *bool `json:"handOffs,omitempty"`
 }
@@ -3122,6 +4000,112 @@ type OperatorRegistration struct {
 	//
 	// Example: Field cluster one
 	Name *OperatorName `json:"name,omitempty"`
+}
+
+// Order defines model for Order.
+type Order struct {
+	DeliveredAt *time.Time `json:"deliveredAt,omitempty"`
+	For         OrderFor   `json:"for"`
+
+	// ForSubject The GRN the order is placed in the name of.
+	ForSubject string `json:"forSubject"`
+	Id         string `json:"id"`
+
+	// Maker The maker organization's identifier.
+	Maker    string    `json:"maker"`
+	PlacedAt time.Time `json:"placedAt"`
+
+	// PlacedBy The GRN of the person who placed it.
+	PlacedBy string `json:"placedBy"`
+
+	// Product The product ordered; left out once its maker removed it.
+	Product     *string    `json:"product,omitempty"`
+	ProductName string     `json:"productName"`
+	Request     string     `json:"request"`
+	Result      string     `json:"result"`
+	State       OrderState `json:"state"`
+	Title       string     `json:"title"`
+
+	// Turn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+	Turn OrderTurn `json:"turn"`
+}
+
+// OrderFor defines model for Order.For.
+type OrderFor string
+
+// OrderState defines model for Order.State.
+type OrderState string
+
+// OrderTurn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+type OrderTurn string
+
+// OrderDetail defines model for OrderDetail.
+type OrderDetail struct {
+	// Files The documents attached and the result files handed over.
+	Files    []OrderFile    `json:"files"`
+	Messages []OrderMessage `json:"messages"`
+	Order    Order          `json:"order"`
+	Steps    []OrderStep    `json:"steps"`
+}
+
+// OrderDraft defines model for OrderDraft.
+type OrderDraft struct {
+	// Files The identifiers of files uploaded to attach as documents.
+	Files   *[]string     `json:"files,omitempty"`
+	For     OrderDraftFor `json:"for"`
+	Request *string       `json:"request,omitempty"`
+
+	// Subject The organization's identifier or the bot's GRN the order is placed for; left out for `me`.
+	Subject *string `json:"subject,omitempty"`
+	Title   string  `json:"title"`
+}
+
+// OrderDraftFor defines model for OrderDraft.For.
+type OrderDraftFor string
+
+// OrderFile defines model for OrderFile.
+type OrderFile struct {
+	CreatedAt time.Time     `json:"createdAt"`
+	Id        string        `json:"id"`
+	MediaType string        `json:"mediaType"`
+	Name      string        `json:"name"`
+	Role      OrderFileRole `json:"role"`
+	Size      int           `json:"size"`
+}
+
+// OrderFileRole defines model for OrderFile.Role.
+type OrderFileRole string
+
+// OrderList defines model for OrderList.
+type OrderList struct {
+	Orders []Order `json:"orders"`
+}
+
+// OrderMessage defines model for OrderMessage.
+type OrderMessage struct {
+	At     time.Time        `json:"at"`
+	Author string           `json:"author"`
+	Body   string           `json:"body"`
+	Id     string           `json:"id"`
+	Kind   OrderMessageKind `json:"kind"`
+	Side   OrderMessageSide `json:"side"`
+}
+
+// OrderMessageKind defines model for OrderMessage.Kind.
+type OrderMessageKind string
+
+// OrderMessageSide defines model for OrderMessage.Side.
+type OrderMessageSide string
+
+// OrderMessageDraft defines model for OrderMessageDraft.
+type OrderMessageDraft struct {
+	Body string `json:"body"`
+}
+
+// OrderStep defines model for OrderStep.
+type OrderStep struct {
+	At      time.Time `json:"at"`
+	Process string    `json:"process"`
 }
 
 // OrgConsent One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses.
@@ -3351,6 +4335,162 @@ type PreferencesPatch struct {
 	Notifications *NotificationsPatch `json:"notifications,omitempty"`
 }
 
+// PresenceEntry defines model for PresenceEntry.
+type PresenceEntry struct {
+	// SeenAt When the participant last reported.
+	SeenAt time.Time      `json:"seenAt"`
+	Status PresenceStatus `json:"status"`
+
+	// Who The GRN of the member, agent or bot.
+	Who string `json:"who"`
+}
+
+// PresenceList defines model for PresenceList.
+type PresenceList struct {
+	Entries []PresenceEntry `json:"entries"`
+}
+
+// PresenceReport defines model for PresenceReport.
+type PresenceReport struct {
+	Status PresenceStatus `json:"status"`
+
+	// Who The GRN of an active registered bot the caller owns; absent for the caller.
+	Who *string `json:"who,omitempty"`
+}
+
+// PresenceStatus defines model for PresenceStatus.
+type PresenceStatus string
+
+// Product defines model for Product.
+type Product struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Manager   string    `json:"manager"`
+	Name      string    `json:"name"`
+	OpenItems int       `json:"openItems"`
+
+	// Org The organization's slug.
+	Org       string               `json:"org"`
+	Processes int                  `json:"processes"`
+	Promotion ProductPromotionView `json:"promotion"`
+	Published bool                 `json:"published"`
+}
+
+// ProductBoard defines model for ProductBoard.
+type ProductBoard struct {
+	Items     []ProductItem    `json:"items"`
+	Processes []ProductProcess `json:"processes"`
+	Product   Product          `json:"product"`
+}
+
+// ProductDraft defines model for ProductDraft.
+type ProductDraft struct {
+	// Manager The GRN of a member, a group or a bot of the organization.
+	Manager string `json:"manager"`
+	Name    string `json:"name"`
+}
+
+// ProductHandOn defines model for ProductHandOn.
+type ProductHandOn struct {
+	Next []string `json:"next"`
+}
+
+// ProductItem defines model for ProductItem.
+type ProductItem struct {
+	ChangedAt time.Time `json:"changedAt"`
+	Content   string    `json:"content"`
+	Id        string    `json:"id"`
+
+	// Parent The item this one was split from, absent for none.
+	Parent   *string          `json:"parent,omitempty"`
+	Process  string           `json:"process"`
+	Product  string           `json:"product"`
+	State    ProductItemState `json:"state"`
+	SubItems []string         `json:"subItems"`
+	Title    string           `json:"title"`
+}
+
+// ProductItemState defines model for ProductItem.State.
+type ProductItemState string
+
+// ProductItemDraft defines model for ProductItemDraft.
+type ProductItemDraft struct {
+	Content *string `json:"content,omitempty"`
+	Process string  `json:"process"`
+	Title   string  `json:"title"`
+}
+
+// ProductItemText defines model for ProductItemText.
+type ProductItemText struct {
+	Content *string `json:"content,omitempty"`
+	Title   string  `json:"title"`
+}
+
+// ProductKind What the Store files a product under.
+type ProductKind string
+
+// ProductList defines model for ProductList.
+type ProductList struct {
+	Products []Product `json:"products"`
+}
+
+// ProductProcess defines model for ProductProcess.
+type ProductProcess struct {
+	Id      string   `json:"id"`
+	Name    string   `json:"name"`
+	Next    []string `json:"next"`
+	Owner   string   `json:"owner"`
+	Product string   `json:"product"`
+}
+
+// ProductProcessDraft defines model for ProductProcessDraft.
+type ProductProcessDraft struct {
+	Name string `json:"name"`
+
+	// Next The processes after this one, of the same product.
+	Next *[]string `json:"next,omitempty"`
+
+	// Owner The GRN of a member, a group or a bot of the organization.
+	Owner string `json:"owner"`
+}
+
+// ProductPromotion What the Store shows of a product.
+type ProductPromotion struct {
+	// DurationHours Hours the product usually takes; 0 or left out for none stated.
+	DurationHours *int `json:"durationHours,omitempty"`
+
+	// Image A data: URL of a PNG, JPEG, WebP or GIF, empty for none.
+	Image *string `json:"image,omitempty"`
+
+	// Introduction Plain text of at most 128 KiB.
+	Introduction string `json:"introduction"`
+
+	// Kind What the Store files a product under.
+	Kind    *ProductKind `json:"kind,omitempty"`
+	Summary string       `json:"summary"`
+	Title   string       `json:"title"`
+}
+
+// ProductPromotionView defines model for ProductPromotionView.
+type ProductPromotionView struct {
+	// DurationHours How many hours the product usually takes; 0 where its maker states none.
+	DurationHours int `json:"durationHours"`
+
+	// HasImage The cover is read at the product's image path.
+	HasImage     bool   `json:"hasImage"`
+	Introduction string `json:"introduction"`
+
+	// Kind What the Store files a product under.
+	Kind    ProductKind `json:"kind"`
+	Summary string      `json:"summary"`
+	Title   string      `json:"title"`
+}
+
+// ProductPublication defines model for ProductPublication.
+type ProductPublication struct {
+	Published bool `json:"published"`
+}
+
 // Project defines model for Project.
 type Project struct {
 	// Grn Example: grn:acme/iam/project/frontend
@@ -3419,7 +4559,7 @@ type RegisteredBotCredential struct {
 	// Bot The registered bot's GRN.
 	Bot string `json:"bot"`
 
-	// Token The credential, presented as `Authorization: Bearer <token>` on the bot's mail and access routes. Answered once.
+	// Token The credential, presented as `Authorization: Bearer <token>` on the bot's mail, chat and access routes. Answered once.
 	Token string `json:"token"`
 }
 
@@ -3605,6 +4745,58 @@ type SessionToken struct {
 // SessionTokenTokenType defines model for SessionToken.TokenType.
 type SessionTokenTokenType string
 
+// StoreChainLink One process of how a product is made and the ones after it.
+type StoreChainLink struct {
+	Id   string   `json:"id"`
+	Name string   `json:"name"`
+	Next []string `json:"next"`
+}
+
+// StoreMaker What the Store says of the organization that makes a product.
+type StoreMaker struct {
+	// Bots Its active registered bots.
+	Bots int `json:"bots"`
+
+	// People Its members.
+	People int `json:"people"`
+
+	// Products Its published products.
+	Products int `json:"products"`
+}
+
+// StoreProduct defines model for StoreProduct.
+type StoreProduct struct {
+	// Chain How the product is made, its processes in the order they were added. Left out of the listing.
+	Chain     *[]StoreChainLink `json:"chain,omitempty"`
+	CreatedAt time.Time         `json:"createdAt"`
+
+	// DurationHours Hours the product usually takes; 0 where none is stated.
+	DurationHours int    `json:"durationHours"`
+	HasImage      bool   `json:"hasImage"`
+	Id            string `json:"id"`
+
+	// Introduction The introduction; the listing leaves it empty.
+	Introduction string `json:"introduction"`
+
+	// Kind What the Store files a product under.
+	Kind ProductKind `json:"kind"`
+
+	// Maker What the Store says of the organization that makes a product.
+	Maker *StoreMaker `json:"maker,omitempty"`
+	Name  string      `json:"name"`
+
+	// Org The maker organization's identifier.
+	Org     string `json:"org"`
+	OrgName string `json:"orgName"`
+	Summary string `json:"summary"`
+	Title   string `json:"title"`
+}
+
+// StoreProductList defines model for StoreProductList.
+type StoreProductList struct {
+	Products []StoreProduct `json:"products"`
+}
+
 // TokenExchangeRequest RFC 8693's token exchange request (ADR-0141).
 type TokenExchangeRequest struct {
 	// Audience The one service the token is for.
@@ -3660,6 +4852,41 @@ type UserPatch struct {
 	Nickname string `json:"nickname"`
 }
 
+// WorkChange defines model for WorkChange.
+type WorkChange struct {
+	State WorkState `json:"state"`
+}
+
+// WorkDraft defines model for WorkDraft.
+type WorkDraft struct {
+	// Assignee The GRN of a member or bot of the organization.
+	Assignee string  `json:"assignee"`
+	Context  *string `json:"context,omitempty"`
+	Title    string  `json:"title"`
+}
+
+// WorkItem defines model for WorkItem.
+type WorkItem struct {
+	Assignee string `json:"assignee"`
+
+	// Context Where the work lives, such as a product and its process.
+	Context   *string   `json:"context,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	GivenBy   string    `json:"givenBy"`
+	Id        string    `json:"id"`
+	State     WorkState `json:"state"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// WorkItemList defines model for WorkItemList.
+type WorkItemList struct {
+	Items []WorkItem `json:"items"`
+}
+
+// WorkState defines model for WorkState.
+type WorkState string
+
 // AgentSlug defines model for agent.
 type AgentSlug = string
 
@@ -3678,11 +4905,35 @@ type BotCreationRequestID = string
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
 
+// ChatBefore defines model for chatBefore.
+type ChatBefore = string
+
+// ChatUpTo defines model for chatUpTo.
+type ChatUpTo = string
+
+// ChatWith defines model for chatWith.
+type ChatWith = string
+
 // ContractVersion defines model for contractVersion.
 type ContractVersion = string
 
+// CoworkMeetingID defines model for coworkMeeting.
+type CoworkMeetingID = string
+
+// CoworkNodeID defines model for coworkNode.
+type CoworkNodeID = string
+
+// CoworkRoomBefore defines model for coworkRoomBefore.
+type CoworkRoomBefore = string
+
 // DeclarationID defines model for declaration.
 type DeclarationID = string
+
+// DocumentID defines model for document.
+type DocumentID = string
+
+// FileName defines model for fileName.
+type FileName = string
 
 // GroupSlug defines model for group.
 type GroupSlug = string
@@ -3711,6 +4962,12 @@ type Offset = int
 // OperatorSlug defines model for operator.
 type OperatorSlug = string
 
+// OrderID defines model for order.
+type OrderID = string
+
+// OrderFileID defines model for orderFile.
+type OrderFileID = string
+
 // Org defines model for org.
 type Org = string
 
@@ -3728,6 +4985,15 @@ type PermissionAction = string
 
 // PermissionResourceId defines model for permissionResourceId.
 type PermissionResourceId = string
+
+// ProductID defines model for product.
+type ProductID = string
+
+// ProductItemID defines model for productItem.
+type ProductItemID = string
+
+// ProductProcessID defines model for productProcess.
+type ProductProcessID = string
 
 // ProjectSlug defines model for project.
 type ProjectSlug = string
@@ -3815,6 +5081,53 @@ type ListChangeEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListChatsParams defines parameters for ListChats.
+type ListChatsParams struct {
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ListChatMessagesParams defines parameters for ListChatMessages.
+type ListChatMessagesParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ReadChatParams defines parameters for ReadChat.
+type ReadChatParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+
+	// UpTo The identifier of the last message of the conversation the caller was shown.
+	UpTo ChatUpTo `form:"upTo" json:"upTo"`
+}
+
+// ListCoworkNodesParams defines parameters for ListCoworkNodes.
+type ListCoworkNodesParams struct {
+	// Parent The path of a drawer, names joined by `/`.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+
+	// After The name the page before ended at.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// ListCoworkRoomMessagesParams defines parameters for ListCoworkRoomMessages.
+type ListCoworkRoomMessagesParams struct {
+	// Before The `next` of the later page; the latest page where absent.
+	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// SearchCoworkParams defines parameters for SearchCowork.
+type SearchCoworkParams struct {
+	Q string `form:"q" json:"q"`
+
+	// Under The path of the drawer or subtree to search.
+	Under *string `form:"under,omitempty" json:"under,omitempty"`
+}
+
 // ListCredentialEventsParams defines parameters for ListCredentialEvents.
 type ListCredentialEventsParams struct {
 	// Subject The GRN of the operator, agent or supervisor.
@@ -3823,6 +5136,15 @@ type ListCredentialEventsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDocumentsParams defines parameters for ListDocuments.
+type ListDocumentsParams struct {
+	// Folder A folder's identifier, or `top`.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty"`
+
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // ListGroupsParams defines parameters for ListGroups.
@@ -3909,6 +5231,12 @@ type ListPermissionHoldersParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// AddOrderResultParams defines parameters for AddOrderResult.
+type AddOrderResultParams struct {
+	// Name The file's name, without a path.
+	Name FileName `form:"name" json:"name"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
@@ -3920,6 +5248,36 @@ type ListProjectsParams struct {
 type ListRegisteredBotAccessParams struct {
 	// Before Only entries opened before this time.
 	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ListBotChatsParams defines parameters for ListBotChats.
+type ListBotChatsParams struct {
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ListBotChatMessagesParams defines parameters for ListBotChatMessages.
+type ListBotChatMessagesParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+
+	// Before The `next` of the page before, to read the page after it. Opaque.
+	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ReadBotChatParams defines parameters for ReadBotChat.
+type ReadBotChatParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+
+	// UpTo The identifier of the last message of the conversation the caller was shown.
+	UpTo ChatUpTo `form:"upTo" json:"upTo"`
+}
+
+// ListBotCoworkRoomMessagesParams defines parameters for ListBotCoworkRoomMessages.
+type ListBotCoworkRoomMessagesParams struct {
+	// Before The `next` of the later page; the latest page where absent.
+	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // SearchOrgParams defines parameters for SearchOrg.
@@ -3938,10 +5296,31 @@ type ListSendEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListWorkItemsParams defines parameters for ListWorkItems.
+type ListWorkItemsParams struct {
+	// Assignee The GRN of the member or bot.
+	Assignee string `form:"assignee" json:"assignee"`
+}
+
 // DescribeGrnParams defines parameters for DescribeGrn.
 type DescribeGrnParams struct {
 	// Grn The name to describe.
 	Grn string `form:"grn" json:"grn"`
+}
+
+// UploadOrderFileParams defines parameters for UploadOrderFile.
+type UploadOrderFileParams struct {
+	// Name The file's name, without a path.
+	Name FileName `form:"name" json:"name"`
+}
+
+// ListStoreProductsParams defines parameters for ListStoreProducts.
+type ListStoreProductsParams struct {
+	// Q Words the title, short intro or organization name holds.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Kind Only the products of this kind.
+	Kind *ProductKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
@@ -4028,6 +5407,42 @@ type InviteBotRegistrationJSONRequestBody = BotInvitation
 // CheckBotPermissionsJSONRequestBody defines body for CheckBotPermissions for application/json ContentType.
 type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
+// PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
+type PostChatMessageJSONRequestBody = ChatDraft
+
+// CreateCoworkNodeJSONRequestBody defines body for CreateCoworkNode for application/json ContentType.
+type CreateCoworkNodeJSONRequestBody = CoworkNodeDraft
+
+// ChangeCoworkNodeJSONRequestBody defines body for ChangeCoworkNode for application/json ContentType.
+type ChangeCoworkNodeJSONRequestBody = CoworkNodeChange
+
+// MoveCoworkNodeJSONRequestBody defines body for MoveCoworkNode for application/json ContentType.
+type MoveCoworkNodeJSONRequestBody = CoworkNodeMove
+
+// StartCoworkMeetingJSONRequestBody defines body for StartCoworkMeeting for application/json ContentType.
+type StartCoworkMeetingJSONRequestBody = CoworkMeetingDraft
+
+// AddCoworkMeetingTodoJSONRequestBody defines body for AddCoworkMeetingTodo for application/json ContentType.
+type AddCoworkMeetingTodoJSONRequestBody = CoworkActionItem
+
+// SetCoworkRoomMembersJSONRequestBody defines body for SetCoworkRoomMembers for application/json ContentType.
+type SetCoworkRoomMembersJSONRequestBody = CoworkRoomMembers
+
+// PostCoworkRoomMessageJSONRequestBody defines body for PostCoworkRoomMessage for application/json ContentType.
+type PostCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
+
+// CreateDocumentFolderJSONRequestBody defines body for CreateDocumentFolder for application/json ContentType.
+type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
+
+// CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
+type CreateDocumentJSONRequestBody = DocumentDraft
+
+// MoveOwnDocumentsJSONRequestBody defines body for MoveOwnDocuments for application/json ContentType.
+type MoveOwnDocumentsJSONRequestBody = DocumentMove
+
+// ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
+type ChangeDocumentJSONRequestBody = DocumentChange
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
 
@@ -4097,6 +5512,39 @@ type SetOperatorManagerJSONRequestBody = OperatorManagerWrite
 // CheckPermissionsJSONRequestBody defines body for CheckPermissions for application/json ContentType.
 type CheckPermissionsJSONRequestBody = PermissionCheckRequest
 
+// ReportPresenceJSONRequestBody defines body for ReportPresence for application/json ContentType.
+type ReportPresenceJSONRequestBody = PresenceReport
+
+// AddProductItemJSONRequestBody defines body for AddProductItem for application/json ContentType.
+type AddProductItemJSONRequestBody = ProductItemDraft
+
+// ChangeProductItemJSONRequestBody defines body for ChangeProductItem for application/json ContentType.
+type ChangeProductItemJSONRequestBody = ProductItemText
+
+// HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
+type HandOnProductItemJSONRequestBody = ProductHandOn
+
+// SayToOrdererJSONRequestBody defines body for SayToOrderer for application/json ContentType.
+type SayToOrdererJSONRequestBody = OrderMessageDraft
+
+// ChangeProductProcessJSONRequestBody defines body for ChangeProductProcess for application/json ContentType.
+type ChangeProductProcessJSONRequestBody = ProductProcessDraft
+
+// CreateProductJSONRequestBody defines body for CreateProduct for application/json ContentType.
+type CreateProductJSONRequestBody = ProductDraft
+
+// ChangeProductJSONRequestBody defines body for ChangeProduct for application/json ContentType.
+type ChangeProductJSONRequestBody = ProductDraft
+
+// AddProductProcessJSONRequestBody defines body for AddProductProcess for application/json ContentType.
+type AddProductProcessJSONRequestBody = ProductProcessDraft
+
+// PromoteProductJSONRequestBody defines body for PromoteProduct for application/json ContentType.
+type PromoteProductJSONRequestBody = ProductPromotion
+
+// PublishProductJSONRequestBody defines body for PublishProduct for application/json ContentType.
+type PublishProductJSONRequestBody = ProductPublication
+
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = ProjectCreate
 
@@ -4118,6 +5566,12 @@ type AnswerBotInvitationJSONRequestBody = BotOffer
 // ApproveBotRegistrationJSONRequestBody defines body for ApproveBotRegistration for application/json ContentType.
 type ApproveBotRegistrationJSONRequestBody = BotApproval
 
+// PostBotChatMessageJSONRequestBody defines body for PostBotChatMessage for application/json ContentType.
+type PostBotChatMessageJSONRequestBody = ChatDraft
+
+// PostBotCoworkRoomMessageJSONRequestBody defines body for PostBotCoworkRoomMessage for application/json ContentType.
+type PostBotCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
+
 // SetBotIsolationJSONRequestBody defines body for SetBotIsolation for application/json ContentType.
 type SetBotIsolationJSONRequestBody = BotIsolationBody
 
@@ -4127,6 +5581,9 @@ type SendRegisteredBotMailJSONRequestBody = BotMailBody
 // ReplyRegisteredBotMailJSONRequestBody defines body for ReplyRegisteredBotMail for application/json ContentType.
 type ReplyRegisteredBotMailJSONRequestBody = BotMailBody
 
+// ReportRegisteredBotPresenceJSONRequestBody defines body for ReportRegisteredBotPresence for application/json ContentType.
+type ReportRegisteredBotPresenceJSONRequestBody = BotPresenceReport
+
 // SetBotRunsOnJSONRequestBody defines body for SetBotRunsOn for application/json ContentType.
 type SetBotRunsOnJSONRequestBody = BotRunsOnBody
 
@@ -4135,6 +5592,21 @@ type ReviseBotSoulJSONRequestBody = BotSoul
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
+
+// GiveWorkJSONRequestBody defines body for GiveWork for application/json ContentType.
+type GiveWorkJSONRequestBody = WorkDraft
+
+// ChangeWorkItemJSONRequestBody defines body for ChangeWorkItem for application/json ContentType.
+type ChangeWorkItemJSONRequestBody = WorkChange
+
+// AskOrderChangesJSONRequestBody defines body for AskOrderChanges for application/json ContentType.
+type AskOrderChangesJSONRequestBody = OrderMessageDraft
+
+// SayToMakerJSONRequestBody defines body for SayToMaker for application/json ContentType.
+type SayToMakerJSONRequestBody = OrderMessageDraft
+
+// PlaceOrderJSONRequestBody defines body for PlaceOrder for application/json ContentType.
+type PlaceOrderJSONRequestBody = OrderDraft
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -5081,6 +6553,45 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/change-events (the `ListChangeEvents` operationId).
 	ListChangeEvents(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListChats List the caller's conversations. Requires `iam:chat.read`.
+	//
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	//
+	// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
+	ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListChatMessages Read one conversation. Requires `iam:chat.read`.
+	//
+	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+	//
+	// Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
+	ListChatMessages(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	//
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+	PostChatMessageWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	//
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+	PostChatMessage(ctx context.Context, org Org, body PostChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadChat Mark a conversation read. Requires `iam:chat.read`.
+	//
+	// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
+	//
+	// Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
+	ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrgConsents List the org's cross-organization consents. Requires the `admin` role.
 	//
 	// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -5101,6 +6612,260 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+	ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCoworkNodeWithBody Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNodeWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCoworkNode Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNode(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TrashCoworkNode Move a node and what it holds to the trash. Requires `iam:document.write`.
+	//
+	// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+	TrashCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkNode Read a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+	GetCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkNodeWithBody Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkNode Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
+	//
+	// The file is sent as an attachment and never rendered (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+	GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCoworkFileWithBody Keep a file in a file node. Requires `iam:document.write`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+	PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCoworkNodeWithBody Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCoworkNode Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnpinCoworkNode Unpin a node. Requires `iam:document.write`.
+	//
+	// Takes the node's pin off, if it has one (ADR-0288).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+	UnpinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PinCoworkNode Pin a node for the organization. Requires `iam:document.write`.
+	//
+	// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+	PinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PurgeCoworkNode Delete for good a node in the trash. Requires `iam:document.write`.
+	//
+	// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+	PurgeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreCoworkNode Bring a node back from the trash. Requires `iam:document.write`.
+	//
+	// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+	RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkRoom Who is in a chat room and its meetings. Requires `iam:document.read`.
+	//
+	// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+	GetCoworkRoom(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartCoworkMeetingWithBody Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeetingWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartCoworkMeeting Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndCoworkMeeting End a meeting of a chat room. Requires `iam:document.write`.
+	//
+	// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+	EndCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddCoworkMeetingTodoWithBody Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodoWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddCoworkMeetingTodo Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodo(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkRoomMembersWithBody Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembersWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkRoomMembers Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembers(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkRoomMessages Read a chat room. Requires `iam:document.read`.
+	//
+	// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+	ListCoworkRoomMessages(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostCoworkRoomMessageWithBody Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessageWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostCoworkRoomMessage Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessage(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
+	//
+	// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+	ListCoworkNodeVersions(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkNodeVersion Read one version of a node. Requires `iam:document.read`.
+	//
+	// The version with its body, properties and drawer (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+	GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkPins The organization's pinned nodes. Requires `iam:document.read`.
+	//
+	// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+	ListCoworkPins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+	SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+	//
+	// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+	GetCoworkTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
+	//
+	// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+	GetCoworkUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCredentialEvents List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 	//
@@ -5123,6 +6888,99 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDocumentFolders List the organization's document folders. Requires `iam:document.read`.
+	//
+	// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+	//
+	// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+	ListDocumentFolders(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocumentFolderWithBody Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolderWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocumentFolder Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolder(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDocuments List the organization's documents. Requires `iam:document.read`.
+	//
+	// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+	//
+	// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+	ListDocuments(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocumentWithBody Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocumentWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDocument Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveOwnDocumentsWithBody Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDocument Read a document. Requires `iam:document.read`.
+	//
+	// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+	//
+	// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+	GetDocument(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDocumentWithBody Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocumentWithBody(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDocument Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocument(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListGroups List an organization's groups. Requires the `member` role.
 	//
@@ -5833,6 +7691,275 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/permission-holders (the `ListPermissionHolders` operationId).
 	ListPermissionHolders(ctx context.Context, org Org, params *ListPermissionHoldersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListPresence Who of the organization is online. Requires `iam:presence.read`.
+	//
+	// The status that holds now of every member, agent and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+	//
+	// Corresponds with GET /orgs/{org}/presence (the `ListPresence` operationId).
+	ListPresence(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportPresenceWithBody Report a participant's status. Requires `iam:presence.report`.
+	//
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+	ReportPresenceWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportPresence Report a participant's status. Requires `iam:presence.report`.
+	//
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+	ReportPresence(ctx context.Context, org Org, body ReportPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddProductItemWithBody Add an item to a process. Requires `iam:product.work`.
+	//
+	// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+	AddProductItemWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddProductItem Add an item to a process. Requires `iam:product.work`.
+	//
+	// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+	AddProductItem(ctx context.Context, org Org, body AddProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeProductItemWithBody Rewrite an item's title and content. Requires `iam:product.work`.
+	//
+	// An item that is done is not changed again (409).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+	ChangeProductItemWithBody(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeProductItem Rewrite an item's title and content. Requires `iam:product.work`.
+	//
+	// An item that is done is not changed again (409).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+	ChangeProductItem(ctx context.Context, org Org, productItemID ProductItemID, body ChangeProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishProductItem Finish an item at a final process. Requires `iam:product.work`.
+	//
+	// The last sub-item finished opens its parent again.
+	//
+	// Corresponds with POST /orgs/{org}/product-items/{item}/finish (the `FinishProductItem` operationId).
+	FinishProductItem(ctx context.Context, org Org, productItemID ProductItemID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandOnProductItemWithBody Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+	//
+	// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+	HandOnProductItemWithBody(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandOnProductItem Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+	//
+	// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+	HandOnProductItem(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+	GetReceivedOrder(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddOrderResultWithBody Hand over a result file of an order. Requires `iam:product.work`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+	AddOrderResultWithBody(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveOrderResult Remove a result file of an order. Requires `iam:product.work`.
+	//
+	// An attached document is the orderer's record and is not removed.
+	//
+	// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+	RemoveOrderResult(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReceivedOrderFile Download a file of an order the organization received. Requires `iam:product.read`.
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+	GetReceivedOrderFile(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToOrdererWithBody Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrdererWithBody(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToOrderer Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrderer(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveProductProcess Remove a process. Requires `iam:product.manage`.
+	//
+	// A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
+	//
+	// Corresponds with DELETE /orgs/{org}/product-processes/{process} (the `RemoveProductProcess` operationId).
+	RemoveProductProcess(ctx context.Context, org Org, productProcessID ProductProcessID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeProductProcessWithBody Change a process. Requires `iam:product.manage`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+	ChangeProductProcessWithBody(ctx context.Context, org Org, productProcessID ProductProcessID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeProductProcess Change a process. Requires `iam:product.manage`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+	ChangeProductProcess(ctx context.Context, org Org, productProcessID ProductProcessID, body ChangeProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProducts List the organization's products. Requires `iam:product.read`.
+	//
+	// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
+	//
+	// Corresponds with GET /orgs/{org}/products (the `ListProducts` operationId).
+	ListProducts(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProductWithBody Make a product. Requires `iam:product.manage`.
+	//
+	// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+	CreateProductWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProduct Make a product. Requires `iam:product.manage`.
+	//
+	// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+	CreateProduct(ctx context.Context, org Org, body CreateProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveProduct Remove a product with its processes and items. Requires `iam:product.manage`.
+	//
+	// Corresponds with DELETE /orgs/{org}/products/{product} (the `RemoveProduct` operationId).
+	RemoveProduct(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProduct Read a product. Requires `iam:product.read`.
+	//
+	// Corresponds with GET /orgs/{org}/products/{product} (the `GetProduct` operationId).
+	GetProduct(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeProductWithBody Rename a product or name its manager again. Requires `iam:product.manage`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+	ChangeProductWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeProduct Rename a product or name its manager again. Requires `iam:product.manage`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+	ChangeProduct(ctx context.Context, org Org, productID ProductID, body ChangeProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProductBoard Read a product's process board. Requires `iam:product.read`.
+	//
+	// The processes in the order they were made and the items in them, oldest first.
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/board (the `GetProductBoard` operationId).
+	GetProductBoard(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProductImage Read a product's cover image. Requires `iam:product.read`.
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/image (the `GetProductImage` operationId).
+	GetProductImage(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListReceivedOrders List the orders a product received. Requires `iam:product.read`.
+	//
+	// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+	ListReceivedOrders(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddProductProcessWithBody Add a process to a product. Requires `iam:product.manage`.
+	//
+	// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+	AddProductProcessWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddProductProcess Add a process to a product. Requires `iam:product.manage`.
+	//
+	// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+	AddProductProcess(ctx context.Context, org Org, productID ProductID, body AddProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PromoteProductWithBody Write what the Store shows of a product. Requires `iam:product.manage`.
+	//
+	// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+	PromoteProductWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PromoteProduct Write what the Store shows of a product. Requires `iam:product.manage`.
+	//
+	// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+	PromoteProduct(ctx context.Context, org Org, productID ProductID, body PromoteProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PublishProductWithBody Show a product in the Store, or hide it. Requires `iam:product.manage`.
+	//
+	// Only a product with a promotion and a process is published.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+	PublishProductWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PublishProduct Show a product in the Store, or hide it. Requires `iam:product.manage`.
+	//
+	// Only a product with a promotion and a process is published.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+	PublishProduct(ctx context.Context, org Org, productID ProductID, body PublishProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListProjects List an organization's projects. Requires the `member` role.
 	//
 	// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -6008,9 +8135,73 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
 	ApproveBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListBotChats List the registered bot's conversations. Presents the bot's credential.
+	//
+	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+	ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
+	//
+	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+	ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+	PostBotChatMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBotChatMessage Say something as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+	PostBotChatMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body PostBotChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
+	//
+	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+	ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
+	//
+	// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+	ListBotCoworkRoomMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
 	//
-	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
 	IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6082,6 +8273,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresenceWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresence(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
 	//
@@ -6157,6 +8366,49 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
 	TransferOrgOwnership(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListWorkItems List what a member or bot has been given. Requires `iam:work.read`.
+	//
+	// The work items of one participant of the organization, the open ones first and each group newest first, at most 200. Any member reads another's (ADR-0278). A participant of another organization answers 404.
+	//
+	// Corresponds with GET /orgs/{org}/work-items (the `ListWorkItems` operationId).
+	ListWorkItems(ctx context.Context, org Org, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GiveWorkWithBody Give work to a member or a bot. Requires `iam:work.give`.
+	//
+	// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+	GiveWorkWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GiveWork Give work to a member or a bot. Requires `iam:work.give`.
+	//
+	// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+	GiveWork(ctx context.Context, org Org, body GiveWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeWorkItemWithBody Move a work item. Requires `iam:work.update`.
+	//
+	// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+	ChangeWorkItemWithBody(ctx context.Context, org Org, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeWorkItem Move a work item. Requires `iam:work.update`.
+	//
+	// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+	ChangeWorkItem(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRegistry List the services, their types and their actions. Requires a signed-in caller.
 	//
 	// What the service manifests declare (ADR-0143): each service, the entity types a GRN of it names, with each type's parent types, and each action of it with the types it applies to. It answers from the manifests the platform was built with and reads no organization, so it holds nothing of one and asks the caller for no permission beyond a session.
@@ -6170,6 +8422,112 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 	DescribeGrn(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+	UploadOrderFileWithBody(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyOrders List the orders the caller placed. Requires a signed-in person.
+	//
+	// Newest first. An order placed for an organization or a bot is the placing person's to read.
+	//
+	// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+	ListMyOrders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyOrder Read an order the caller placed. Requires a signed-in person.
+	//
+	// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+	//
+	// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+	GetMyOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskOrderChangesWithBody Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChangesWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskOrderChanges Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChanges(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyOrderFile Download a file of an order the caller placed. Requires a signed-in person.
+	//
+	// An attached document or a result file; the file is sent as an attachment with its own media type.
+	//
+	// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+	GetMyOrderFile(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToMakerWithBody Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMakerWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SayToMaker Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMaker(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawOrder Withdraw an order the maker has not delivered. Requires a signed-in person.
+	//
+	// A delivered order is not withdrawn; changes are asked for instead.
+	//
+	// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+	WithdrawOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListStoreProducts List the published products. Requires a signed-in person.
+	//
+	// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+	//
+	// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+	ListStoreProducts(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStoreProduct Read a published product. Requires a signed-in person.
+	//
+	// The product's promotion, with its introduction. A product that is not published is not found.
+	//
+	// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+	GetStoreProduct(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStoreProductImage Read a published product's cover image. Requires a signed-in person.
+	//
+	// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+	GetStoreProductImage(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PlaceOrderWithBody Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrderWithBody(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PlaceOrder Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrder(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetIssuerConfiguration Read garam's issuer metadata.
@@ -8123,6 +10481,95 @@ func (c *Client) ListChangeEvents(ctx context.Context, org Org, params *ListChan
 	return c.Client.Do(req)
 }
 
+// ListChats List the caller's conversations. Requires `iam:chat.read`.
+//
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+//
+// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
+func (c *Client) ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChatsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListChatMessages Read one conversation. Requires `iam:chat.read`.
+//
+// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+//
+// Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
+func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChatMessagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
+//
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostChatMessageRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
+//
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+func (c *Client) PostChatMessage(ctx context.Context, org Org, body PostChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostChatMessageRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadChat Mark a conversation read. Requires `iam:chat.read`.
+//
+// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
+//
+// Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
+func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadChatRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListOrgConsents List the org's cross-organization consents. Requires the `admin` role.
 //
 // Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -8174,6 +10621,580 @@ func (c *Client) GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSl
 	return c.Client.Do(req)
 }
 
+// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+func (c *Client) ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkNodesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCoworkNodeWithBody Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *Client) CreateCoworkNodeWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCoworkNodeRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCoworkNode Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *Client) CreateCoworkNode(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCoworkNodeRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TrashCoworkNode Move a node and what it holds to the trash. Requires `iam:document.write`.
+//
+// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+func (c *Client) TrashCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTrashCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkNode Read a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+func (c *Client) GetCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkNodeWithBody Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *Client) ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkNodeRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkNode Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkNodeRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
+//
+// The file is sent as an attachment and never rendered (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkFileRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutCoworkFileWithBody Keep a file in a file node. Requires `iam:document.write`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+func (c *Client) PutCoworkFileWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCoworkFileRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCoworkNodeWithBody Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *Client) MoveCoworkNodeWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCoworkNodeRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCoworkNode Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *Client) MoveCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCoworkNodeRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnpinCoworkNode Unpin a node. Requires `iam:document.write`.
+//
+// Takes the node's pin off, if it has one (ADR-0288).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+func (c *Client) UnpinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnpinCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PinCoworkNode Pin a node for the organization. Requires `iam:document.write`.
+//
+// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+func (c *Client) PinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPinCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PurgeCoworkNode Delete for good a node in the trash. Requires `iam:document.write`.
+//
+// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+func (c *Client) PurgeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPurgeCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreCoworkNode Bring a node back from the trash. Requires `iam:document.write`.
+//
+// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+func (c *Client) RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkRoom Who is in a chat room and its meetings. Requires `iam:document.read`.
+//
+// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+func (c *Client) GetCoworkRoom(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkRoomRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartCoworkMeetingWithBody Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *Client) StartCoworkMeetingWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkMeetingRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartCoworkMeeting Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *Client) StartCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkMeetingRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndCoworkMeeting End a meeting of a chat room. Requires `iam:document.write`.
+//
+// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+func (c *Client) EndCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndCoworkMeetingRequest(c.Server, org, coworkNodeID, coworkMeetingID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddCoworkMeetingTodoWithBody Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *Client) AddCoworkMeetingTodoWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddCoworkMeetingTodoRequestWithBody(c.Server, org, coworkNodeID, coworkMeetingID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddCoworkMeetingTodo Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *Client) AddCoworkMeetingTodo(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddCoworkMeetingTodoRequest(c.Server, org, coworkNodeID, coworkMeetingID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkRoomMembersWithBody Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *Client) SetCoworkRoomMembersWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkRoomMembersRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkRoomMembers Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *Client) SetCoworkRoomMembers(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkRoomMembersRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkRoomMessages Read a chat room. Requires `iam:document.read`.
+//
+// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+func (c *Client) ListCoworkRoomMessages(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkRoomMessagesRequest(c.Server, org, coworkNodeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostCoworkRoomMessageWithBody Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *Client) PostCoworkRoomMessageWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostCoworkRoomMessageRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostCoworkRoomMessage Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *Client) PostCoworkRoomMessage(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostCoworkRoomMessageRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
+//
+// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+func (c *Client) ListCoworkNodeVersions(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkNodeVersionsRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkNodeVersion Read one version of a node. Requires `iam:document.read`.
+//
+// The version with its body, properties and drawer (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+func (c *Client) GetCoworkNodeVersion(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkNodeVersionRequest(c.Server, org, coworkNodeID, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkPins The organization's pinned nodes. Requires `iam:document.read`.
+//
+// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+//
+// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+func (c *Client) ListCoworkPins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPinsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+func (c *Client) SearchCowork(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchCoworkRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+//
+// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+//
+// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+func (c *Client) GetCoworkTree(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkTreeRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
+//
+// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+//
+// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+func (c *Client) GetCoworkUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkUsageRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCredentialEvents List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 //
 // Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
@@ -8206,6 +11227,209 @@ func (c *Client) ListCredentialEvents(ctx context.Context, org Org, params *List
 // Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 func (c *Client) GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOrgDeletionPreviewRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDocumentFolders List the organization's document folders. Requires `iam:document.read`.
+//
+// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+//
+// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+func (c *Client) ListDocumentFolders(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDocumentFoldersRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocumentFolderWithBody Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *Client) CreateDocumentFolderWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentFolderRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocumentFolder Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *Client) CreateDocumentFolder(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentFolderRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDocuments List the organization's documents. Requires `iam:document.read`.
+//
+// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+//
+// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+func (c *Client) ListDocuments(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDocumentsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocumentWithBody Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *Client) CreateDocumentWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDocument Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *Client) CreateDocument(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDocumentRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveOwnDocumentsWithBody Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *Client) MoveOwnDocumentsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveOwnDocumentsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *Client) MoveOwnDocuments(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveOwnDocumentsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDocument Read a document. Requires `iam:document.read`.
+//
+// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+//
+// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+func (c *Client) GetDocument(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDocumentRequest(c.Server, org, documentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDocumentWithBody Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *Client) ChangeDocumentWithBody(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDocumentRequestWithBody(c.Server, org, documentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDocument Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *Client) ChangeDocument(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDocumentRequest(c.Server, org, documentID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9765,6 +12989,625 @@ func (c *Client) ListPermissionHolders(ctx context.Context, org Org, params *Lis
 	return c.Client.Do(req)
 }
 
+// ListPresence Who of the organization is online. Requires `iam:presence.read`.
+//
+// The status that holds now of every member, agent and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+//
+// Corresponds with GET /orgs/{org}/presence (the `ListPresence` operationId).
+func (c *Client) ListPresence(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPresenceRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportPresenceWithBody Report a participant's status. Requires `iam:presence.report`.
+//
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+func (c *Client) ReportPresenceWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportPresenceRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportPresence Report a participant's status. Requires `iam:presence.report`.
+//
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+func (c *Client) ReportPresence(ctx context.Context, org Org, body ReportPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportPresenceRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddProductItemWithBody Add an item to a process. Requires `iam:product.work`.
+//
+// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+func (c *Client) AddProductItemWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddProductItemRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddProductItem Add an item to a process. Requires `iam:product.work`.
+//
+// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+func (c *Client) AddProductItem(ctx context.Context, org Org, body AddProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddProductItemRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeProductItemWithBody Rewrite an item's title and content. Requires `iam:product.work`.
+//
+// An item that is done is not changed again (409).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+func (c *Client) ChangeProductItemWithBody(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeProductItemRequestWithBody(c.Server, org, productItemID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeProductItem Rewrite an item's title and content. Requires `iam:product.work`.
+//
+// An item that is done is not changed again (409).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+func (c *Client) ChangeProductItem(ctx context.Context, org Org, productItemID ProductItemID, body ChangeProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeProductItemRequest(c.Server, org, productItemID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishProductItem Finish an item at a final process. Requires `iam:product.work`.
+//
+// The last sub-item finished opens its parent again.
+//
+// Corresponds with POST /orgs/{org}/product-items/{item}/finish (the `FinishProductItem` operationId).
+func (c *Client) FinishProductItem(ctx context.Context, org Org, productItemID ProductItemID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishProductItemRequest(c.Server, org, productItemID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandOnProductItemWithBody Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+//
+// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+func (c *Client) HandOnProductItemWithBody(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandOnProductItemRequestWithBody(c.Server, org, productItemID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandOnProductItem Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+//
+// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+func (c *Client) HandOnProductItem(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandOnProductItemRequest(c.Server, org, productItemID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+func (c *Client) GetReceivedOrder(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReceivedOrderRequest(c.Server, org, orderID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddOrderResultWithBody Hand over a result file of an order. Requires `iam:product.work`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+func (c *Client) AddOrderResultWithBody(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddOrderResultRequestWithBody(c.Server, org, orderID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveOrderResult Remove a result file of an order. Requires `iam:product.work`.
+//
+// An attached document is the orderer's record and is not removed.
+//
+// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+func (c *Client) RemoveOrderResult(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveOrderResultRequest(c.Server, org, orderID, orderFileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReceivedOrderFile Download a file of an order the organization received. Requires `iam:product.read`.
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+func (c *Client) GetReceivedOrderFile(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReceivedOrderFileRequest(c.Server, org, orderID, orderFileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToOrdererWithBody Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *Client) SayToOrdererWithBody(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToOrdererRequestWithBody(c.Server, org, orderID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToOrderer Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *Client) SayToOrderer(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToOrdererRequest(c.Server, org, orderID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveProductProcess Remove a process. Requires `iam:product.manage`.
+//
+// A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
+//
+// Corresponds with DELETE /orgs/{org}/product-processes/{process} (the `RemoveProductProcess` operationId).
+func (c *Client) RemoveProductProcess(ctx context.Context, org Org, productProcessID ProductProcessID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveProductProcessRequest(c.Server, org, productProcessID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeProductProcessWithBody Change a process. Requires `iam:product.manage`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+func (c *Client) ChangeProductProcessWithBody(ctx context.Context, org Org, productProcessID ProductProcessID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeProductProcessRequestWithBody(c.Server, org, productProcessID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeProductProcess Change a process. Requires `iam:product.manage`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+func (c *Client) ChangeProductProcess(ctx context.Context, org Org, productProcessID ProductProcessID, body ChangeProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeProductProcessRequest(c.Server, org, productProcessID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProducts List the organization's products. Requires `iam:product.read`.
+//
+// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
+//
+// Corresponds with GET /orgs/{org}/products (the `ListProducts` operationId).
+func (c *Client) ListProducts(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProductsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProductWithBody Make a product. Requires `iam:product.manage`.
+//
+// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+func (c *Client) CreateProductWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProductRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProduct Make a product. Requires `iam:product.manage`.
+//
+// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+func (c *Client) CreateProduct(ctx context.Context, org Org, body CreateProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProductRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveProduct Remove a product with its processes and items. Requires `iam:product.manage`.
+//
+// Corresponds with DELETE /orgs/{org}/products/{product} (the `RemoveProduct` operationId).
+func (c *Client) RemoveProduct(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveProductRequest(c.Server, org, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProduct Read a product. Requires `iam:product.read`.
+//
+// Corresponds with GET /orgs/{org}/products/{product} (the `GetProduct` operationId).
+func (c *Client) GetProduct(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProductRequest(c.Server, org, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeProductWithBody Rename a product or name its manager again. Requires `iam:product.manage`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+func (c *Client) ChangeProductWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeProductRequestWithBody(c.Server, org, productID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeProduct Rename a product or name its manager again. Requires `iam:product.manage`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+func (c *Client) ChangeProduct(ctx context.Context, org Org, productID ProductID, body ChangeProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeProductRequest(c.Server, org, productID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProductBoard Read a product's process board. Requires `iam:product.read`.
+//
+// The processes in the order they were made and the items in them, oldest first.
+//
+// Corresponds with GET /orgs/{org}/products/{product}/board (the `GetProductBoard` operationId).
+func (c *Client) GetProductBoard(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProductBoardRequest(c.Server, org, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProductImage Read a product's cover image. Requires `iam:product.read`.
+//
+// Corresponds with GET /orgs/{org}/products/{product}/image (the `GetProductImage` operationId).
+func (c *Client) GetProductImage(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProductImageRequest(c.Server, org, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListReceivedOrders List the orders a product received. Requires `iam:product.read`.
+//
+// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+//
+// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+func (c *Client) ListReceivedOrders(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListReceivedOrdersRequest(c.Server, org, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddProductProcessWithBody Add a process to a product. Requires `iam:product.manage`.
+//
+// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+func (c *Client) AddProductProcessWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddProductProcessRequestWithBody(c.Server, org, productID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddProductProcess Add a process to a product. Requires `iam:product.manage`.
+//
+// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+func (c *Client) AddProductProcess(ctx context.Context, org Org, productID ProductID, body AddProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddProductProcessRequest(c.Server, org, productID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PromoteProductWithBody Write what the Store shows of a product. Requires `iam:product.manage`.
+//
+// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+func (c *Client) PromoteProductWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPromoteProductRequestWithBody(c.Server, org, productID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PromoteProduct Write what the Store shows of a product. Requires `iam:product.manage`.
+//
+// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+func (c *Client) PromoteProduct(ctx context.Context, org Org, productID ProductID, body PromoteProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPromoteProductRequest(c.Server, org, productID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PublishProductWithBody Show a product in the Store, or hide it. Requires `iam:product.manage`.
+//
+// Only a product with a promotion and a process is published.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+func (c *Client) PublishProductWithBody(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPublishProductRequestWithBody(c.Server, org, productID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PublishProduct Show a product in the Store, or hide it. Requires `iam:product.manage`.
+//
+// Only a product with a promotion and a process is published.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+func (c *Client) PublishProduct(ctx context.Context, org Org, productID ProductID, body PublishProductJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPublishProductRequest(c.Server, org, productID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListProjects List an organization's projects. Requires the `member` role.
 //
 // Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -10170,9 +14013,153 @@ func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registered
 	return c.Client.Do(req)
 }
 
+// ListBotChats List the registered bot's conversations. Presents the bot's credential.
+//
+// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotChatsRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
+//
+// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotChatMessagesRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
+//
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+func (c *Client) PostBotChatMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBotChatMessageRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBotChatMessage Say something as the registered bot. Presents the bot's credential.
+//
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+func (c *Client) PostBotChatMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body PostBotChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBotChatMessageRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
+//
+// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+func (c *Client) ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadBotChatRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
+//
+// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+func (c *Client) ListBotCoworkRoomMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotCoworkRoomMessagesRequest(c.Server, org, registeredBotSlug, coworkNodeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *Client) PostBotCoworkRoomMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBotCoworkRoomMessageRequestWithBody(c.Server, org, registeredBotSlug, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *Client) PostBotCoworkRoomMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBotCoworkRoomMessageRequest(c.Server, org, registeredBotSlug, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
 //
-// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
 //
 // Corresponds with POST /orgs/{org}/registered-bots/{bot}/credential (the `IssueRegisteredBotCredential` operationId).
 func (c *Client) IssueRegisteredBotCredential(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10325,6 +14312,44 @@ func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registered
 // Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTakeRegisteredBotMailRequest(c.Server, org, registeredBotSlug, registeredBotMailId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *Client) ReportRegisteredBotPresenceWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportRegisteredBotPresenceRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *Client) ReportRegisteredBotPresence(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportRegisteredBotPresenceRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10489,6 +14514,99 @@ func (c *Client) TransferOrgOwnership(ctx context.Context, org Org, body Transfe
 	return c.Client.Do(req)
 }
 
+// ListWorkItems List what a member or bot has been given. Requires `iam:work.read`.
+//
+// The work items of one participant of the organization, the open ones first and each group newest first, at most 200. Any member reads another's (ADR-0278). A participant of another organization answers 404.
+//
+// Corresponds with GET /orgs/{org}/work-items (the `ListWorkItems` operationId).
+func (c *Client) ListWorkItems(ctx context.Context, org Org, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWorkItemsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GiveWorkWithBody Give work to a member or a bot. Requires `iam:work.give`.
+//
+// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+func (c *Client) GiveWorkWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGiveWorkRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GiveWork Give work to a member or a bot. Requires `iam:work.give`.
+//
+// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+func (c *Client) GiveWork(ctx context.Context, org Org, body GiveWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGiveWorkRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeWorkItemWithBody Move a work item. Requires `iam:work.update`.
+//
+// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+func (c *Client) ChangeWorkItemWithBody(ctx context.Context, org Org, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeWorkItemRequestWithBody(c.Server, org, item, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeWorkItem Move a work item. Requires `iam:work.update`.
+//
+// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+func (c *Client) ChangeWorkItem(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeWorkItemRequest(c.Server, org, item, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRegistry List the services, their types and their actions. Requires a signed-in caller.
 //
 // What the service manifests declare (ADR-0143): each service, the entity types a GRN of it names, with each type's parent types, and each action of it with the types it applies to. It answers from the manifests the platform was built with and reads no organization, so it holds nothing of one and asks the caller for no permission beyond a session.
@@ -10513,6 +14631,252 @@ func (c *Client) GetRegistry(ctx context.Context, reqEditors ...RequestEditorFn)
 // Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 func (c *Client) DescribeGrn(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDescribeGrnRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+func (c *Client) UploadOrderFileWithBody(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadOrderFileRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyOrders List the orders the caller placed. Requires a signed-in person.
+//
+// Newest first. An order placed for an organization or a bot is the placing person's to read.
+//
+// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+func (c *Client) ListMyOrders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyOrdersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyOrder Read an order the caller placed. Requires a signed-in person.
+//
+// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+//
+// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+func (c *Client) GetMyOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyOrderRequest(c.Server, orderID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskOrderChangesWithBody Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *Client) AskOrderChangesWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskOrderChangesRequestWithBody(c.Server, orderID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskOrderChanges Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *Client) AskOrderChanges(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskOrderChangesRequest(c.Server, orderID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyOrderFile Download a file of an order the caller placed. Requires a signed-in person.
+//
+// An attached document or a result file; the file is sent as an attachment with its own media type.
+//
+// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+func (c *Client) GetMyOrderFile(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyOrderFileRequest(c.Server, orderID, orderFileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToMakerWithBody Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *Client) SayToMakerWithBody(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToMakerRequestWithBody(c.Server, orderID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SayToMaker Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *Client) SayToMaker(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSayToMakerRequest(c.Server, orderID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawOrder Withdraw an order the maker has not delivered. Requires a signed-in person.
+//
+// A delivered order is not withdrawn; changes are asked for instead.
+//
+// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+func (c *Client) WithdrawOrder(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawOrderRequest(c.Server, orderID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListStoreProducts List the published products. Requires a signed-in person.
+//
+// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+//
+// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+func (c *Client) ListStoreProducts(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListStoreProductsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStoreProduct Read a published product. Requires a signed-in person.
+//
+// The product's promotion, with its introduction. A product that is not published is not found.
+//
+// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+func (c *Client) GetStoreProduct(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStoreProductRequest(c.Server, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStoreProductImage Read a published product's cover image. Requires a signed-in person.
+//
+// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+func (c *Client) GetStoreProductImage(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStoreProductImageRequest(c.Server, productID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PlaceOrderWithBody Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *Client) PlaceOrderWithBody(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlaceOrderRequestWithBody(c.Server, productID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PlaceOrder Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *Client) PlaceOrder(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPlaceOrderRequest(c.Server, productID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13979,6 +18343,248 @@ func NewListChangeEventsRequest(server string, org Org, params *ListChangeEvents
 	return req, nil
 }
 
+// NewListChatsRequest constructs an http.Request for the ListChats method
+func NewListChatsRequest(server string, org Org, params *ListChatsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/chat"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListChatMessagesRequest constructs an http.Request for the ListChatMessages method
+func NewListChatMessagesRequest(server string, org Org, params *ListChatMessagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/chat/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostChatMessageRequest calls the generic PostChatMessage builder with application/json body
+func NewPostChatMessageRequest(server string, org Org, body PostChatMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostChatMessageRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewPostChatMessageRequestWithBody constructs an http.Request for the PostChatMessage method, with any body, and a specified content type
+func NewPostChatMessageRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/chat/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReadChatRequest constructs an http.Request for the ReadChat method
+func NewReadChatRequest(server string, org Org, params *ReadChatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/chat/read"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "upTo", params.UpTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListOrgConsentsRequest constructs an http.Request for the ListOrgConsents method
 func NewListOrgConsentsRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -14088,6 +18694,1204 @@ func NewGrantOrgConsentRequest(server string, org Org, otherSlug OtherSlug) (*ht
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCoworkNodesRequest constructs an http.Request for the ListCoworkNodes method
+func NewListCoworkNodesRequest(server string, org Org, params *ListCoworkNodesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Parent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parent", *params.Parent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateCoworkNodeRequest calls the generic CreateCoworkNode builder with application/json body
+func NewCreateCoworkNodeRequest(server string, org Org, body CreateCoworkNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCoworkNodeRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateCoworkNodeRequestWithBody constructs an http.Request for the CreateCoworkNode method, with any body, and a specified content type
+func NewCreateCoworkNodeRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTrashCoworkNodeRequest constructs an http.Request for the TrashCoworkNode method
+func NewTrashCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkNodeRequest constructs an http.Request for the GetCoworkNode method
+func NewGetCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkNodeRequest calls the generic ChangeCoworkNode builder with application/json body
+func NewChangeCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkNodeRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkNodeRequestWithBody constructs an http.Request for the ChangeCoworkNode method, with any body, and a specified content type
+func NewChangeCoworkNodeRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCoworkFileRequest constructs an http.Request for the GetCoworkFile method
+func NewGetCoworkFileRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutCoworkFileRequestWithBody constructs an http.Request for the PutCoworkFile method, with any body, and a specified content type
+func NewPutCoworkFileRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/file"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveCoworkNodeRequest calls the generic MoveCoworkNode builder with application/json body
+func NewMoveCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveCoworkNodeRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewMoveCoworkNodeRequestWithBody constructs an http.Request for the MoveCoworkNode method, with any body, and a specified content type
+func NewMoveCoworkNodeRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/move"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUnpinCoworkNodeRequest constructs an http.Request for the UnpinCoworkNode method
+func NewUnpinCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/pin"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPinCoworkNodeRequest constructs an http.Request for the PinCoworkNode method
+func NewPinCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/pin"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPurgeCoworkNodeRequest constructs an http.Request for the PurgeCoworkNode method
+func NewPurgeCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/purge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRestoreCoworkNodeRequest constructs an http.Request for the RestoreCoworkNode method
+func NewRestoreCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkRoomRequest constructs an http.Request for the GetCoworkRoom method
+func NewGetCoworkRoomRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartCoworkMeetingRequest calls the generic StartCoworkMeeting builder with application/json body
+func NewStartCoworkMeetingRequest(server string, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartCoworkMeetingRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewStartCoworkMeetingRequestWithBody constructs an http.Request for the StartCoworkMeeting method, with any body, and a specified content type
+func NewStartCoworkMeetingRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/meetings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEndCoworkMeetingRequest constructs an http.Request for the EndCoworkMeeting method
+func NewEndCoworkMeetingRequest(server string, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "meeting", coworkMeetingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/meetings/" + pathParam2 + "/end"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddCoworkMeetingTodoRequest calls the generic AddCoworkMeetingTodo builder with application/json body
+func NewAddCoworkMeetingTodoRequest(server string, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddCoworkMeetingTodoRequestWithBody(server, org, coworkNodeID, coworkMeetingID, "application/json", bodyReader)
+}
+
+// NewAddCoworkMeetingTodoRequestWithBody constructs an http.Request for the AddCoworkMeetingTodo method, with any body, and a specified content type
+func NewAddCoworkMeetingTodoRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "meeting", coworkMeetingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/meetings/" + pathParam2 + "/todos"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetCoworkRoomMembersRequest calls the generic SetCoworkRoomMembers builder with application/json body
+func NewSetCoworkRoomMembersRequest(server string, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetCoworkRoomMembersRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewSetCoworkRoomMembersRequestWithBody constructs an http.Request for the SetCoworkRoomMembers method, with any body, and a specified content type
+func NewSetCoworkRoomMembersRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/members"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkRoomMessagesRequest constructs an http.Request for the ListCoworkRoomMessages method
+func NewListCoworkRoomMessagesRequest(server string, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostCoworkRoomMessageRequest calls the generic PostCoworkRoomMessage builder with application/json body
+func NewPostCoworkRoomMessageRequest(server string, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostCoworkRoomMessageRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewPostCoworkRoomMessageRequestWithBody constructs an http.Request for the PostCoworkRoomMessage method, with any body, and a specified content type
+func NewPostCoworkRoomMessageRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkNodeVersionsRequest constructs an http.Request for the ListCoworkNodeVersions method
+func NewListCoworkNodeVersionsRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkNodeVersionRequest constructs an http.Request for the GetCoworkNodeVersion method
+func NewGetCoworkNodeVersionRequest(server string, org Org, coworkNodeID CoworkNodeID, version int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/versions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCoworkPinsRequest constructs an http.Request for the ListCoworkPins method
+func NewListCoworkPinsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/pins"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSearchCoworkRequest constructs an http.Request for the SearchCowork method
+func NewSearchCoworkRequest(server string, org Org, params *SearchCoworkParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Under != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "under", *params.Under, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkTreeRequest constructs an http.Request for the GetCoworkTree method
+func NewGetCoworkTreeRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/tree"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkUsageRequest constructs an http.Request for the GetCoworkUsage method
+func NewGetCoworkUsageRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -14206,6 +20010,349 @@ func NewGetOrgDeletionPreviewRequest(server string, org Org) (*http.Request, err
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListDocumentFoldersRequest constructs an http.Request for the ListDocumentFolders method
+func NewListDocumentFoldersRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/document-folders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDocumentFolderRequest calls the generic CreateDocumentFolder builder with application/json body
+func NewCreateDocumentFolderRequest(server string, org Org, body CreateDocumentFolderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDocumentFolderRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateDocumentFolderRequestWithBody constructs an http.Request for the CreateDocumentFolder method, with any body, and a specified content type
+func NewCreateDocumentFolderRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/document-folders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDocumentsRequest constructs an http.Request for the ListDocuments method
+func NewListDocumentsRequest(server string, org Org, params *ListDocumentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Folder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "folder", *params.Folder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDocumentRequest calls the generic CreateDocument builder with application/json body
+func NewCreateDocumentRequest(server string, org Org, body CreateDocumentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDocumentRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateDocumentRequestWithBody constructs an http.Request for the CreateDocument method, with any body, and a specified content type
+func NewCreateDocumentRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveOwnDocumentsRequest calls the generic MoveOwnDocuments builder with application/json body
+func NewMoveOwnDocumentsRequest(server string, org Org, body MoveOwnDocumentsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveOwnDocumentsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewMoveOwnDocumentsRequestWithBody constructs an http.Request for the MoveOwnDocuments method, with any body, and a specified content type
+func NewMoveOwnDocumentsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/mine"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDocumentRequest constructs an http.Request for the GetDocument method
+func NewGetDocumentRequest(server string, org Org, documentID DocumentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "document", documentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeDocumentRequest calls the generic ChangeDocument builder with application/json body
+func NewChangeDocumentRequest(server string, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeDocumentRequestWithBody(server, org, documentID, "application/json", bodyReader)
+}
+
+// NewChangeDocumentRequestWithBody constructs an http.Request for the ChangeDocument method, with any body, and a specified content type
+func NewChangeDocumentRequestWithBody(server string, org Org, documentID DocumentID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "document", documentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/documents/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -17310,6 +23457,1137 @@ func NewListPermissionHoldersRequest(server string, org Org, params *ListPermiss
 	return req, nil
 }
 
+// NewListPresenceRequest constructs an http.Request for the ListPresence method
+func NewListPresenceRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/presence"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportPresenceRequest calls the generic ReportPresence builder with application/json body
+func NewReportPresenceRequest(server string, org Org, body ReportPresenceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportPresenceRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewReportPresenceRequestWithBody constructs an http.Request for the ReportPresence method, with any body, and a specified content type
+func NewReportPresenceRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/presence"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAddProductItemRequest calls the generic AddProductItem builder with application/json body
+func NewAddProductItemRequest(server string, org Org, body AddProductItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddProductItemRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewAddProductItemRequestWithBody constructs an http.Request for the AddProductItem method, with any body, and a specified content type
+func NewAddProductItemRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-items"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChangeProductItemRequest calls the generic ChangeProductItem builder with application/json body
+func NewChangeProductItemRequest(server string, org Org, productItemID ProductItemID, body ChangeProductItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeProductItemRequestWithBody(server, org, productItemID, "application/json", bodyReader)
+}
+
+// NewChangeProductItemRequestWithBody constructs an http.Request for the ChangeProductItem method, with any body, and a specified content type
+func NewChangeProductItemRequestWithBody(server string, org Org, productItemID ProductItemID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "item", productItemID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-items/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFinishProductItemRequest constructs an http.Request for the FinishProductItem method
+func NewFinishProductItemRequest(server string, org Org, productItemID ProductItemID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "item", productItemID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-items/" + pathParam1 + "/finish"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewHandOnProductItemRequest calls the generic HandOnProductItem builder with application/json body
+func NewHandOnProductItemRequest(server string, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewHandOnProductItemRequestWithBody(server, org, productItemID, "application/json", bodyReader)
+}
+
+// NewHandOnProductItemRequestWithBody constructs an http.Request for the HandOnProductItem method, with any body, and a specified content type
+func NewHandOnProductItemRequestWithBody(server string, org Org, productItemID ProductItemID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "item", productItemID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-items/" + pathParam1 + "/hand-on"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetReceivedOrderRequest constructs an http.Request for the GetReceivedOrder method
+func NewGetReceivedOrderRequest(server string, org Org, orderID OrderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddOrderResultRequestWithBody constructs an http.Request for the AddOrderResult method, with any body, and a specified content type
+func NewAddOrderResultRequestWithBody(server string, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveOrderResultRequest constructs an http.Request for the RemoveOrderResult method
+func NewRemoveOrderResultRequest(server string, org Org, orderID OrderID, orderFileID OrderFileID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "file", orderFileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/files/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetReceivedOrderFileRequest constructs an http.Request for the GetReceivedOrderFile method
+func NewGetReceivedOrderFileRequest(server string, org Org, orderID OrderID, orderFileID OrderFileID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "file", orderFileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/files/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSayToOrdererRequest calls the generic SayToOrderer builder with application/json body
+func NewSayToOrdererRequest(server string, org Org, orderID OrderID, body SayToOrdererJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSayToOrdererRequestWithBody(server, org, orderID, "application/json", bodyReader)
+}
+
+// NewSayToOrdererRequestWithBody constructs an http.Request for the SayToOrderer method, with any body, and a specified content type
+func NewSayToOrdererRequestWithBody(server string, org Org, orderID OrderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-orders/" + pathParam1 + "/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveProductProcessRequest constructs an http.Request for the RemoveProductProcess method
+func NewRemoveProductProcessRequest(server string, org Org, productProcessID ProductProcessID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "process", productProcessID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-processes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeProductProcessRequest calls the generic ChangeProductProcess builder with application/json body
+func NewChangeProductProcessRequest(server string, org Org, productProcessID ProductProcessID, body ChangeProductProcessJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeProductProcessRequestWithBody(server, org, productProcessID, "application/json", bodyReader)
+}
+
+// NewChangeProductProcessRequestWithBody constructs an http.Request for the ChangeProductProcess method, with any body, and a specified content type
+func NewChangeProductProcessRequestWithBody(server string, org Org, productProcessID ProductProcessID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "process", productProcessID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-processes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListProductsRequest constructs an http.Request for the ListProducts method
+func NewListProductsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateProductRequest calls the generic CreateProduct builder with application/json body
+func NewCreateProductRequest(server string, org Org, body CreateProductJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProductRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateProductRequestWithBody constructs an http.Request for the CreateProduct method, with any body, and a specified content type
+func NewCreateProductRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveProductRequest constructs an http.Request for the RemoveProduct method
+func NewRemoveProductRequest(server string, org Org, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProductRequest constructs an http.Request for the GetProduct method
+func NewGetProductRequest(server string, org Org, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeProductRequest calls the generic ChangeProduct builder with application/json body
+func NewChangeProductRequest(server string, org Org, productID ProductID, body ChangeProductJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeProductRequestWithBody(server, org, productID, "application/json", bodyReader)
+}
+
+// NewChangeProductRequestWithBody constructs an http.Request for the ChangeProduct method, with any body, and a specified content type
+func NewChangeProductRequestWithBody(server string, org Org, productID ProductID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetProductBoardRequest constructs an http.Request for the GetProductBoard method
+func NewGetProductBoardRequest(server string, org Org, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/board"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProductImageRequest constructs an http.Request for the GetProductImage method
+func NewGetProductImageRequest(server string, org Org, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/image"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListReceivedOrdersRequest constructs an http.Request for the ListReceivedOrders method
+func NewListReceivedOrdersRequest(server string, org Org, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/orders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddProductProcessRequest calls the generic AddProductProcess builder with application/json body
+func NewAddProductProcessRequest(server string, org Org, productID ProductID, body AddProductProcessJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddProductProcessRequestWithBody(server, org, productID, "application/json", bodyReader)
+}
+
+// NewAddProductProcessRequestWithBody constructs an http.Request for the AddProductProcess method, with any body, and a specified content type
+func NewAddProductProcessRequestWithBody(server string, org Org, productID ProductID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/processes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPromoteProductRequest calls the generic PromoteProduct builder with application/json body
+func NewPromoteProductRequest(server string, org Org, productID ProductID, body PromoteProductJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPromoteProductRequestWithBody(server, org, productID, "application/json", bodyReader)
+}
+
+// NewPromoteProductRequestWithBody constructs an http.Request for the PromoteProduct method, with any body, and a specified content type
+func NewPromoteProductRequestWithBody(server string, org Org, productID ProductID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/promotion"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPublishProductRequest calls the generic PublishProduct builder with application/json body
+func NewPublishProductRequest(server string, org Org, productID ProductID, body PublishProductJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPublishProductRequestWithBody(server, org, productID, "application/json", bodyReader)
+}
+
+// NewPublishProductRequestWithBody constructs an http.Request for the PublishProduct method, with any body, and a specified content type
+func NewPublishProductRequestWithBody(server string, org Org, productID ProductID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/products/" + pathParam1 + "/publication"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListProjectsRequest constructs an http.Request for the ListProjects method
 func NewListProjectsRequest(server string, org Org, params *ListProjectsParams) (*http.Request, error) {
 	var err error
@@ -18102,6 +25380,412 @@ func NewApproveBotRegistrationRequestWithBody(server string, org Org, registered
 	return req, nil
 }
 
+// NewListBotChatsRequest constructs an http.Request for the ListBotChats method
+func NewListBotChatsRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/chat"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotChatMessagesRequest constructs an http.Request for the ListBotChatMessages method
+func NewListBotChatMessagesRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/chat/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostBotChatMessageRequest calls the generic PostBotChatMessage builder with application/json body
+func NewPostBotChatMessageRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body PostBotChatMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostBotChatMessageRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewPostBotChatMessageRequestWithBody constructs an http.Request for the PostBotChatMessage method, with any body, and a specified content type
+func NewPostBotChatMessageRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/chat/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReadBotChatRequest constructs an http.Request for the ReadBotChat method
+func NewReadBotChatRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/chat/read"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "upTo", params.UpTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotCoworkRoomMessagesRequest constructs an http.Request for the ListBotCoworkRoomMessages method
+func NewListBotCoworkRoomMessagesRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/nodes/" + pathParam2 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostBotCoworkRoomMessageRequest calls the generic PostBotCoworkRoomMessage builder with application/json body
+func NewPostBotCoworkRoomMessageRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostBotCoworkRoomMessageRequestWithBody(server, org, registeredBotSlug, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewPostBotCoworkRoomMessageRequestWithBody constructs an http.Request for the PostBotCoworkRoomMessage method, with any body, and a specified content type
+func NewPostBotCoworkRoomMessageRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/nodes/" + pathParam2 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewIssueRegisteredBotCredentialRequest constructs an http.Request for the IssueRegisteredBotCredential method
 func NewIssueRegisteredBotCredentialRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
 	var err error
@@ -18397,6 +26081,60 @@ func NewTakeRegisteredBotMailRequest(server string, org Org, registeredBotSlug R
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewReportRegisteredBotPresenceRequest calls the generic ReportRegisteredBotPresence builder with application/json body
+func NewReportRegisteredBotPresenceRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportRegisteredBotPresenceRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewReportRegisteredBotPresenceRequestWithBody constructs an http.Request for the ReportRegisteredBotPresence method, with any body, and a specified content type
+func NewReportRegisteredBotPresenceRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/presence"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -18698,6 +26436,164 @@ func NewTransferOrgOwnershipRequestWithBody(server string, org Org, contentType 
 	return req, nil
 }
 
+// NewListWorkItemsRequest constructs an http.Request for the ListWorkItems method
+func NewListWorkItemsRequest(server string, org Org, params *ListWorkItemsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/work-items"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "assignee", params.Assignee, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGiveWorkRequest calls the generic GiveWork builder with application/json body
+func NewGiveWorkRequest(server string, org Org, body GiveWorkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewGiveWorkRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewGiveWorkRequestWithBody constructs an http.Request for the GiveWork method, with any body, and a specified content type
+func NewGiveWorkRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/work-items"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChangeWorkItemRequest calls the generic ChangeWorkItem builder with application/json body
+func NewChangeWorkItemRequest(server string, org Org, item string, body ChangeWorkItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeWorkItemRequestWithBody(server, org, item, "application/json", bodyReader)
+}
+
+// NewChangeWorkItemRequestWithBody constructs an http.Request for the ChangeWorkItem method, with any body, and a specified content type
+func NewChangeWorkItemRequestWithBody(server string, org Org, item string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "item", item, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/work-items/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRegistryRequest constructs an http.Request for the GetRegistry method
 func NewGetRegistryRequest(server string) (*http.Request, error) {
 	var err error
@@ -18771,6 +26667,469 @@ func NewDescribeGrnRequest(server string, params *DescribeGrnParams) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUploadOrderFileRequestWithBody constructs an http.Request for the UploadOrderFile method, with any body, and a specified content type
+func NewUploadOrderFileRequestWithBody(server string, params *UploadOrderFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyOrdersRequest constructs an http.Request for the ListMyOrders method
+func NewListMyOrdersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyOrderRequest constructs an http.Request for the GetMyOrder method
+func NewGetMyOrderRequest(server string, orderID OrderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAskOrderChangesRequest calls the generic AskOrderChanges builder with application/json body
+func NewAskOrderChangesRequest(server string, orderID OrderID, body AskOrderChangesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAskOrderChangesRequestWithBody(server, orderID, "application/json", bodyReader)
+}
+
+// NewAskOrderChangesRequestWithBody constructs an http.Request for the AskOrderChanges method, with any body, and a specified content type
+func NewAskOrderChangesRequestWithBody(server string, orderID OrderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMyOrderFileRequest constructs an http.Request for the GetMyOrderFile method
+func NewGetMyOrderFileRequest(server string, orderID OrderID, orderFileID OrderFileID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "file", orderFileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/files/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSayToMakerRequest calls the generic SayToMaker builder with application/json body
+func NewSayToMakerRequest(server string, orderID OrderID, body SayToMakerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSayToMakerRequestWithBody(server, orderID, "application/json", bodyReader)
+}
+
+// NewSayToMakerRequestWithBody constructs an http.Request for the SayToMaker method, with any body, and a specified content type
+func NewSayToMakerRequestWithBody(server string, orderID OrderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawOrderRequest constructs an http.Request for the WithdrawOrder method
+func NewWithdrawOrderRequest(server string, orderID OrderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "order", orderID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/orders/" + pathParam0 + "/withdrawal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListStoreProductsRequest constructs an http.Request for the ListStoreProducts method
+func NewListStoreProductsRequest(server string, params *ListStoreProductsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetStoreProductRequest constructs an http.Request for the GetStoreProduct method
+func NewGetStoreProductRequest(server string, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetStoreProductImageRequest constructs an http.Request for the GetStoreProductImage method
+func NewGetStoreProductImageRequest(server string, productID ProductID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products/" + pathParam0 + "/image"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPlaceOrderRequest calls the generic PlaceOrder builder with application/json body
+func NewPlaceOrderRequest(server string, productID ProductID, body PlaceOrderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPlaceOrderRequestWithBody(server, productID, "application/json", bodyReader)
+}
+
+// NewPlaceOrderRequestWithBody constructs an http.Request for the PlaceOrder method, with any body, and a specified content type
+func NewPlaceOrderRequestWithBody(server string, productID ProductID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product", productID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/store/products/" + pathParam0 + "/orders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -19794,6 +28153,51 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/change-events (the `ListChangeEvents` operationId).
 	ListChangeEventsWithResponse(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*ListChangeEventsResponse, error)
 
+	// ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
+	//
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
+	ListChatsWithResponse(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*ListChatsResponse, error)
+
+	// ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
+	//
+	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
+	ListChatMessagesWithResponse(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*ListChatMessagesResponse, error)
+
+	// PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	//
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+	PostChatMessageWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostChatMessageResponse, error)
+
+	// PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	//
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+	PostChatMessageWithResponse(ctx context.Context, org Org, body PostChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostChatMessageResponse, error)
+
+	// ReadChatWithResponse Mark a conversation read. Requires `iam:chat.read`.
+	//
+	// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
+	ReadChatWithResponse(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*ReadChatResponse, error)
+
 	// ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
 	//
 	// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -19821,6 +28225,294 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*GrantOrgConsentResponse, error)
 
+	// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+	ListCoworkNodesWithResponse(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*ListCoworkNodesResponse, error)
+
+	// CreateCoworkNodeWithBodyWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error)
+
+	// CreateCoworkNodeWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+	CreateCoworkNodeWithResponse(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error)
+
+	// TrashCoworkNodeWithResponse Move a node and what it holds to the trash. Requires `iam:document.write`.
+	//
+	// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+	TrashCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*TrashCoworkNodeResponse, error)
+
+	// GetCoworkNodeWithResponse Read a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+	GetCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkNodeResponse, error)
+
+	// ChangeCoworkNodeWithBodyWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
+
+	// ChangeCoworkNodeWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+	ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
+
+	// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
+	//
+	// The file is sent as an attachment and never rendered (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+	GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error)
+
+	// PutCoworkFileWithBodyWithResponse Keep a file in a file node. Requires `iam:document.write`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+	PutCoworkFileWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkFileResponse, error)
+
+	// MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error)
+
+	// MoveCoworkNodeWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	//
+	// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+	MoveCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error)
+
+	// UnpinCoworkNodeWithResponse Unpin a node. Requires `iam:document.write`.
+	//
+	// Takes the node's pin off, if it has one (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+	UnpinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*UnpinCoworkNodeResponse, error)
+
+	// PinCoworkNodeWithResponse Pin a node for the organization. Requires `iam:document.write`.
+	//
+	// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+	PinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PinCoworkNodeResponse, error)
+
+	// PurgeCoworkNodeWithResponse Delete for good a node in the trash. Requires `iam:document.write`.
+	//
+	// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+	PurgeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PurgeCoworkNodeResponse, error)
+
+	// RestoreCoworkNodeWithResponse Bring a node back from the trash. Requires `iam:document.write`.
+	//
+	// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+	RestoreCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*RestoreCoworkNodeResponse, error)
+
+	// GetCoworkRoomWithResponse Who is in a chat room and its meetings. Requires `iam:document.read`.
+	//
+	// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+	GetCoworkRoomWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkRoomResponse, error)
+
+	// StartCoworkMeetingWithBodyWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error)
+
+	// StartCoworkMeetingWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error)
+
+	// EndCoworkMeetingWithResponse End a meeting of a chat room. Requires `iam:document.write`.
+	//
+	// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+	EndCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*EndCoworkMeetingResponse, error)
+
+	// AddCoworkMeetingTodoWithBodyWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodoWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error)
+
+	// AddCoworkMeetingTodoWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodoWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error)
+
+	// SetCoworkRoomMembersWithBodyWithResponse Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembersWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error)
+
+	// SetCoworkRoomMembersWithResponse Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembersWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error)
+
+	// ListCoworkRoomMessagesWithResponse Read a chat room. Requires `iam:document.read`.
+	//
+	// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+	ListCoworkRoomMessagesWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListCoworkRoomMessagesResponse, error)
+
+	// PostCoworkRoomMessageWithBodyWithResponse Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error)
+
+	// PostCoworkRoomMessageWithResponse Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessageWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error)
+
+	// ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
+	//
+	// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+	ListCoworkNodeVersionsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkNodeVersionsResponse, error)
+
+	// GetCoworkNodeVersionWithResponse Read one version of a node. Requires `iam:document.read`.
+	//
+	// The version with its body, properties and drawer (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+	GetCoworkNodeVersionWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*GetCoworkNodeVersionResponse, error)
+
+	// ListCoworkPinsWithResponse The organization's pinned nodes. Requires `iam:document.read`.
+	//
+	// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+	ListCoworkPinsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListCoworkPinsResponse, error)
+
+	// SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+	SearchCoworkWithResponse(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*SearchCoworkResponse, error)
+
+	// GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+	//
+	// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+	GetCoworkTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkTreeResponse, error)
+
+	// GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
+	//
+	// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+	GetCoworkUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkUsageResponse, error)
+
 	// ListCredentialEventsWithResponse List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 	//
 	// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
@@ -19846,6 +28538,105 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreviewWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetOrgDeletionPreviewResponse, error)
+
+	// ListDocumentFoldersWithResponse List the organization's document folders. Requires `iam:document.read`.
+	//
+	// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+	ListDocumentFoldersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListDocumentFoldersResponse, error)
+
+	// CreateDocumentFolderWithBodyWithResponse Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolderWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error)
+
+	// CreateDocumentFolderWithResponse Make a document folder. Requires `iam:document.write`.
+	//
+	// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+	CreateDocumentFolderWithResponse(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error)
+
+	// ListDocumentsWithResponse List the organization's documents. Requires `iam:document.read`.
+	//
+	// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+	ListDocumentsWithResponse(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*ListDocumentsResponse, error)
+
+	// CreateDocumentWithBodyWithResponse Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocumentWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error)
+
+	// CreateDocumentWithResponse Write a new document. Requires `iam:document.write`.
+	//
+	// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+	CreateDocumentWithResponse(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error)
+
+	// MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error)
+
+	// MoveOwnDocumentsWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+	//
+	// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+	MoveOwnDocumentsWithResponse(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error)
+
+	// GetDocumentWithResponse Read a document. Requires `iam:document.read`.
+	//
+	// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+	GetDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*GetDocumentResponse, error)
+
+	// ChangeDocumentWithBodyWithResponse Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocumentWithBodyWithResponse(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error)
+
+	// ChangeDocumentWithResponse Change a document. Requires `iam:document.write`.
+	//
+	// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+	ChangeDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error)
 
 	// ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 	//
@@ -20632,6 +29423,299 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/permission-holders (the `ListPermissionHolders` operationId).
 	ListPermissionHoldersWithResponse(ctx context.Context, org Org, params *ListPermissionHoldersParams, reqEditors ...RequestEditorFn) (*ListPermissionHoldersResponse, error)
 
+	// ListPresenceWithResponse Who of the organization is online. Requires `iam:presence.read`.
+	//
+	// The status that holds now of every member, agent and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/presence (the `ListPresence` operationId).
+	ListPresenceWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPresenceResponse, error)
+
+	// ReportPresenceWithBodyWithResponse Report a participant's status. Requires `iam:presence.report`.
+	//
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+	ReportPresenceWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportPresenceResponse, error)
+
+	// ReportPresenceWithResponse Report a participant's status. Requires `iam:presence.report`.
+	//
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+	ReportPresenceWithResponse(ctx context.Context, org Org, body ReportPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportPresenceResponse, error)
+
+	// AddProductItemWithBodyWithResponse Add an item to a process. Requires `iam:product.work`.
+	//
+	// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+	AddProductItemWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddProductItemResponse, error)
+
+	// AddProductItemWithResponse Add an item to a process. Requires `iam:product.work`.
+	//
+	// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+	AddProductItemWithResponse(ctx context.Context, org Org, body AddProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddProductItemResponse, error)
+
+	// ChangeProductItemWithBodyWithResponse Rewrite an item's title and content. Requires `iam:product.work`.
+	//
+	// An item that is done is not changed again (409).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+	ChangeProductItemWithBodyWithResponse(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeProductItemResponse, error)
+
+	// ChangeProductItemWithResponse Rewrite an item's title and content. Requires `iam:product.work`.
+	//
+	// An item that is done is not changed again (409).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+	ChangeProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, body ChangeProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeProductItemResponse, error)
+
+	// FinishProductItemWithResponse Finish an item at a final process. Requires `iam:product.work`.
+	//
+	// The last sub-item finished opens its parent again.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-items/{item}/finish (the `FinishProductItem` operationId).
+	FinishProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, reqEditors ...RequestEditorFn) (*FinishProductItemResponse, error)
+
+	// HandOnProductItemWithBodyWithResponse Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+	//
+	// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+	HandOnProductItemWithBodyWithResponse(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandOnProductItemResponse, error)
+
+	// HandOnProductItemWithResponse Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+	//
+	// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+	HandOnProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*HandOnProductItemResponse, error)
+
+	// GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+	GetReceivedOrderWithResponse(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*GetReceivedOrderResponse, error)
+
+	// AddOrderResultWithBodyWithResponse Hand over a result file of an order. Requires `iam:product.work`.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+	AddOrderResultWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddOrderResultResponse, error)
+
+	// RemoveOrderResultWithResponse Remove a result file of an order. Requires `iam:product.work`.
+	//
+	// An attached document is the orderer's record and is not removed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+	RemoveOrderResultWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*RemoveOrderResultResponse, error)
+
+	// GetReceivedOrderFileWithResponse Download a file of an order the organization received. Requires `iam:product.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+	GetReceivedOrderFileWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetReceivedOrderFileResponse, error)
+
+	// SayToOrdererWithBodyWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrdererWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error)
+
+	// SayToOrdererWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+	SayToOrdererWithResponse(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error)
+
+	// RemoveProductProcessWithResponse Remove a process. Requires `iam:product.manage`.
+	//
+	// A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/product-processes/{process} (the `RemoveProductProcess` operationId).
+	RemoveProductProcessWithResponse(ctx context.Context, org Org, productProcessID ProductProcessID, reqEditors ...RequestEditorFn) (*RemoveProductProcessResponse, error)
+
+	// ChangeProductProcessWithBodyWithResponse Change a process. Requires `iam:product.manage`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+	ChangeProductProcessWithBodyWithResponse(ctx context.Context, org Org, productProcessID ProductProcessID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeProductProcessResponse, error)
+
+	// ChangeProductProcessWithResponse Change a process. Requires `iam:product.manage`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+	ChangeProductProcessWithResponse(ctx context.Context, org Org, productProcessID ProductProcessID, body ChangeProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeProductProcessResponse, error)
+
+	// ListProductsWithResponse List the organization's products. Requires `iam:product.read`.
+	//
+	// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/products (the `ListProducts` operationId).
+	ListProductsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListProductsResponse, error)
+
+	// CreateProductWithBodyWithResponse Make a product. Requires `iam:product.manage`.
+	//
+	// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+	CreateProductWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProductResponse, error)
+
+	// CreateProductWithResponse Make a product. Requires `iam:product.manage`.
+	//
+	// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+	CreateProductWithResponse(ctx context.Context, org Org, body CreateProductJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProductResponse, error)
+
+	// RemoveProductWithResponse Remove a product with its processes and items. Requires `iam:product.manage`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/products/{product} (the `RemoveProduct` operationId).
+	RemoveProductWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*RemoveProductResponse, error)
+
+	// GetProductWithResponse Read a product. Requires `iam:product.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/products/{product} (the `GetProduct` operationId).
+	GetProductWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*GetProductResponse, error)
+
+	// ChangeProductWithBodyWithResponse Rename a product or name its manager again. Requires `iam:product.manage`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+	ChangeProductWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeProductResponse, error)
+
+	// ChangeProductWithResponse Rename a product or name its manager again. Requires `iam:product.manage`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+	ChangeProductWithResponse(ctx context.Context, org Org, productID ProductID, body ChangeProductJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeProductResponse, error)
+
+	// GetProductBoardWithResponse Read a product's process board. Requires `iam:product.read`.
+	//
+	// The processes in the order they were made and the items in them, oldest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/board (the `GetProductBoard` operationId).
+	GetProductBoardWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*GetProductBoardResponse, error)
+
+	// GetProductImageWithResponse Read a product's cover image. Requires `iam:product.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/image (the `GetProductImage` operationId).
+	GetProductImageWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*GetProductImageResponse, error)
+
+	// ListReceivedOrdersWithResponse List the orders a product received. Requires `iam:product.read`.
+	//
+	// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+	ListReceivedOrdersWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*ListReceivedOrdersResponse, error)
+
+	// AddProductProcessWithBodyWithResponse Add a process to a product. Requires `iam:product.manage`.
+	//
+	// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+	AddProductProcessWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddProductProcessResponse, error)
+
+	// AddProductProcessWithResponse Add a process to a product. Requires `iam:product.manage`.
+	//
+	// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+	AddProductProcessWithResponse(ctx context.Context, org Org, productID ProductID, body AddProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*AddProductProcessResponse, error)
+
+	// PromoteProductWithBodyWithResponse Write what the Store shows of a product. Requires `iam:product.manage`.
+	//
+	// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+	PromoteProductWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteProductResponse, error)
+
+	// PromoteProductWithResponse Write what the Store shows of a product. Requires `iam:product.manage`.
+	//
+	// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+	PromoteProductWithResponse(ctx context.Context, org Org, productID ProductID, body PromoteProductJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteProductResponse, error)
+
+	// PublishProductWithBodyWithResponse Show a product in the Store, or hide it. Requires `iam:product.manage`.
+	//
+	// Only a product with a promotion and a process is published.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+	PublishProductWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PublishProductResponse, error)
+
+	// PublishProductWithResponse Show a product in the Store, or hide it. Requires `iam:product.manage`.
+	//
+	// Only a product with a promotion and a process is published.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+	PublishProductWithResponse(ctx context.Context, org Org, productID ProductID, body PublishProductJSONRequestBody, reqEditors ...RequestEditorFn) (*PublishProductResponse, error)
+
 	// ListProjectsWithResponse List an organization's projects. Requires the `member` role.
 	//
 	// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -20825,9 +29909,81 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
 	ApproveBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error)
 
+	// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
+	//
+	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+	ListBotChatsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*ListBotChatsResponse, error)
+
+	// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
+	//
+	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+	ListBotChatMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*ListBotChatMessagesResponse, error)
+
+	// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+	PostBotChatMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotChatMessageResponse, error)
+
+	// PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+	PostBotChatMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body PostBotChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotChatMessageResponse, error)
+
+	// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
+	//
+	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+	ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error)
+
+	// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
+	//
+	// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+	ListBotCoworkRoomMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkRoomMessagesResponse, error)
+
+	// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error)
+
+	// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error)
+
 	// IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
 	//
-	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+	// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -20905,6 +30061,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*TakeRegisteredBotMailResponse, error)
+
+	// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresenceWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error)
+
+	// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+	//
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+	ReportRegisteredBotPresenceWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error)
 
 	// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
 	//
@@ -20984,6 +30158,51 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
 	TransferOrgOwnershipWithResponse(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*TransferOrgOwnershipResponse, error)
 
+	// ListWorkItemsWithResponse List what a member or bot has been given. Requires `iam:work.read`.
+	//
+	// The work items of one participant of the organization, the open ones first and each group newest first, at most 200. Any member reads another's (ADR-0278). A participant of another organization answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/work-items (the `ListWorkItems` operationId).
+	ListWorkItemsWithResponse(ctx context.Context, org Org, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*ListWorkItemsResponse, error)
+
+	// GiveWorkWithBodyWithResponse Give work to a member or a bot. Requires `iam:work.give`.
+	//
+	// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+	GiveWorkWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*GiveWorkResponse, error)
+
+	// GiveWorkWithResponse Give work to a member or a bot. Requires `iam:work.give`.
+	//
+	// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+	GiveWorkWithResponse(ctx context.Context, org Org, body GiveWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*GiveWorkResponse, error)
+
+	// ChangeWorkItemWithBodyWithResponse Move a work item. Requires `iam:work.update`.
+	//
+	// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+	ChangeWorkItemWithBodyWithResponse(ctx context.Context, org Org, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error)
+
+	// ChangeWorkItemWithResponse Move a work item. Requires `iam:work.update`.
+	//
+	// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+	ChangeWorkItemWithResponse(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error)
+
 	// GetRegistryWithResponse List the services, their types and their actions. Requires a signed-in caller.
 	//
 	// What the service manifests declare (ADR-0143): each service, the entity types a GRN of it names, with each type's parent types, and each action of it with the types it applies to. It answers from the manifests the platform was built with and reads no organization, so it holds nothing of one and asks the caller for no permission beyond a session.
@@ -21001,6 +30220,126 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /registry/grn (the `DescribeGrn` operationId).
 	DescribeGrnWithResponse(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*DescribeGrnResponse, error)
+
+	// UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
+	//
+	// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+	UploadOrderFileWithBodyWithResponse(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadOrderFileResponse, error)
+
+	// ListMyOrdersWithResponse List the orders the caller placed. Requires a signed-in person.
+	//
+	// Newest first. An order placed for an organization or a bot is the placing person's to read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+	ListMyOrdersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyOrdersResponse, error)
+
+	// GetMyOrderWithResponse Read an order the caller placed. Requires a signed-in person.
+	//
+	// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+	GetMyOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*GetMyOrderResponse, error)
+
+	// AskOrderChangesWithBodyWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChangesWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error)
+
+	// AskOrderChangesWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+	//
+	// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+	AskOrderChangesWithResponse(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error)
+
+	// GetMyOrderFileWithResponse Download a file of an order the caller placed. Requires a signed-in person.
+	//
+	// An attached document or a result file; the file is sent as an attachment with its own media type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+	GetMyOrderFileWithResponse(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetMyOrderFileResponse, error)
+
+	// SayToMakerWithBodyWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMakerWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error)
+
+	// SayToMakerWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+	SayToMakerWithResponse(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error)
+
+	// WithdrawOrderWithResponse Withdraw an order the maker has not delivered. Requires a signed-in person.
+	//
+	// A delivered order is not withdrawn; changes are asked for instead.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+	WithdrawOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*WithdrawOrderResponse, error)
+
+	// ListStoreProductsWithResponse List the published products. Requires a signed-in person.
+	//
+	// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+	ListStoreProductsWithResponse(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*ListStoreProductsResponse, error)
+
+	// GetStoreProductWithResponse Read a published product. Requires a signed-in person.
+	//
+	// The product's promotion, with its introduction. A product that is not published is not found.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+	GetStoreProductWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductResponse, error)
+
+	// GetStoreProductImageWithResponse Read a published product's cover image. Requires a signed-in person.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+	GetStoreProductImageWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductImageResponse, error)
+
+	// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrderWithBodyWithResponse(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error)
+
+	// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
+	//
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+	PlaceOrderWithResponse(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error)
 }
 
 type GetIssuerConfigurationResponse struct {
@@ -26068,6 +35407,296 @@ func (r ListChangeEventsResponse) ContentType() string {
 	return ""
 }
 
+type ListChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChatsResponse) GetJSON200() *ChatList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListChatsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListChatsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListChatsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListChatsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListChatMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatMessageList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChatMessagesResponse) GetJSON200() *ChatMessageList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListChatMessagesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListChatMessagesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListChatMessagesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListChatMessagesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListChatMessagesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChatMessagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChatMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChatMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChatMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostChatMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ChatMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostChatMessageResponse) GetJSON201() *ChatMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostChatMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostChatMessageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostChatMessageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostChatMessageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostChatMessageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PostChatMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostChatMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostChatMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostChatMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReadChatResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReadChatResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReadChatResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReadChatResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReadChatResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrgConsentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26261,6 +35890,1899 @@ func (r GrantOrgConsentResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkNodesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkNodesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkNodesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkNodesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkNodesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkNodesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON201() *CoworkNode {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TrashCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r TrashCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TrashCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TrashCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TrashCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TrashCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCoworkFileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkFileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutCoworkFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutCoworkFileResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutCoworkFileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutCoworkFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutCoworkFileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutCoworkFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r PutCoworkFileResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PutCoworkFileResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PutCoworkFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutCoworkFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCoworkFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCoworkFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutCoworkFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MoveCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UnpinCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UnpinCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UnpinCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnpinCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnpinCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnpinCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PinCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PinCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PinCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PinCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PinCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PinCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PurgeCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PurgeCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PurgeCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PurgeCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PurgeCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PurgeCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreCoworkNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RestoreCoworkNodeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreCoworkNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreCoworkNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreCoworkNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkRoomResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoom
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON200() *CoworkRoom {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkRoomResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkRoomResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkRoomResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkRoomResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartCoworkMeetingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkMeeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON201() *CoworkMeeting {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StartCoworkMeetingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartCoworkMeetingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartCoworkMeetingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartCoworkMeetingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndCoworkMeetingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkMeeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON200() *CoworkMeeting {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EndCoworkMeetingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndCoworkMeetingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndCoworkMeetingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndCoworkMeetingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddCoworkMeetingTodoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON201() *CoworkNode {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddCoworkMeetingTodoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddCoworkMeetingTodoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddCoworkMeetingTodoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddCoworkMeetingTodoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetCoworkRoomMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoom
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON200() *CoworkRoom {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetCoworkRoomMembersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetCoworkRoomMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetCoworkRoomMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetCoworkRoomMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkRoomMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoomMessageList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON200() *CoworkRoomMessageList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkRoomMessagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkRoomMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkRoomMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkRoomMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostCoworkRoomMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkRoomMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON201() *CoworkRoomMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PostCoworkRoomMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostCoworkRoomMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostCoworkRoomMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostCoworkRoomMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkNodeVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeVersionList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON200() *CoworkNodeVersionList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkNodeVersionsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkNodeVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkNodeVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkNodeVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkNodeVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkNodeVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeVersion
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON200() *CoworkNodeVersion {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkNodeVersionResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkNodeVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkNodeVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkNodeVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkNodeVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkPinsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkPinsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPinsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPinsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPinsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPinsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchCoworkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchCoworkResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchCoworkResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SearchCoworkResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SearchCoworkResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SearchCoworkResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchCoworkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchCoworkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchCoworkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchCoworkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkTreeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkTreeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkTreeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkTreeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkTreeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkTreeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkUsage
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON200() *CoworkUsage {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkUsageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkUsageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListCredentialEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26379,6 +37901,538 @@ func (r GetOrgDeletionPreviewResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOrgDeletionPreviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDocumentFoldersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentFolderList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON200() *DocumentFolderList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDocumentFoldersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDocumentFoldersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDocumentFoldersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDocumentFoldersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDocumentFoldersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDocumentFolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DocumentFolder
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON201() *DocumentFolder {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateDocumentFolderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDocumentFolderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDocumentFolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDocumentFolderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDocumentFolderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDocumentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDocumentsResponse) GetJSON200() *DocumentList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDocumentsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDocumentsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListDocumentsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDocumentsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDocumentsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDocumentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDocumentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDocumentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDocumentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Document
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDocumentResponse) GetJSON201() *Document {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateDocumentResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateDocumentResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateDocumentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateDocumentResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateDocumentResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveOwnDocumentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DocumentMoved
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON200() *DocumentMoved {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MoveOwnDocumentsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveOwnDocumentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveOwnDocumentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveOwnDocumentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveOwnDocumentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Document
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDocumentResponse) GetJSON200() *Document {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDocumentResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetDocumentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDocumentResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetDocumentResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Document
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeDocumentResponse) GetJSON200() *Document {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeDocumentResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeDocumentResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeDocumentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeDocumentResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ChangeDocumentResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeDocumentResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeDocumentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30881,6 +42935,1767 @@ func (r ListPermissionHoldersResponse) ContentType() string {
 	return ""
 }
 
+type ListPresenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PresenceList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPresenceResponse) GetJSON200() *PresenceList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListPresenceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListPresenceResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListPresenceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListPresenceResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPresenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPresenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPresenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPresenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportPresenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReportPresenceResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReportPresenceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReportPresenceResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReportPresenceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReportPresenceResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportPresenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportPresenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportPresenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportPresenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddProductItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ProductItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddProductItemResponse) GetJSON201() *ProductItem {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddProductItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AddProductItemResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddProductItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddProductItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddProductItemResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddProductItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddProductItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddProductItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddProductItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeProductItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeProductItemResponse) GetJSON200() *ProductItem {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeProductItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeProductItemResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeProductItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeProductItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ChangeProductItemResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeProductItemResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeProductItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeProductItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeProductItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeProductItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishProductItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductItem
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FinishProductItemResponse) GetJSON200() *ProductItem {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r FinishProductItemResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r FinishProductItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r FinishProductItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r FinishProductItemResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r FinishProductItemResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishProductItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishProductItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishProductItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishProductItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HandOnProductItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r HandOnProductItemResponse) GetJSON200() *ProductItem {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r HandOnProductItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r HandOnProductItemResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r HandOnProductItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r HandOnProductItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r HandOnProductItemResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r HandOnProductItemResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r HandOnProductItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r HandOnProductItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HandOnProductItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HandOnProductItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetReceivedOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON200() *OrderDetail {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetReceivedOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReceivedOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReceivedOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReceivedOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReceivedOrderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddOrderResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderFile
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddOrderResultResponse) GetJSON201() *OrderFile {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddOrderResultResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AddOrderResultResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddOrderResultResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddOrderResultResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddOrderResultResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r AddOrderResultResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r AddOrderResultResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddOrderResultResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddOrderResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddOrderResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddOrderResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddOrderResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveOrderResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RemoveOrderResultResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveOrderResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveOrderResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveOrderResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveOrderResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetReceivedOrderFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetReceivedOrderFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReceivedOrderFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReceivedOrderFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReceivedOrderFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReceivedOrderFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SayToOrdererResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SayToOrdererResponse) GetJSON201() *OrderMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SayToOrdererResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SayToOrdererResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SayToOrdererResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SayToOrdererResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SayToOrdererResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SayToOrdererResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SayToOrdererResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SayToOrdererResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SayToOrdererResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SayToOrdererResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveProductProcessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RemoveProductProcessResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveProductProcessResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveProductProcessResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveProductProcessResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RemoveProductProcessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveProductProcessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveProductProcessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveProductProcessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveProductProcessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeProductProcessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductProcess
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeProductProcessResponse) GetJSON200() *ProductProcess {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeProductProcessResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeProductProcessResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeProductProcessResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeProductProcessResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeProductProcessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeProductProcessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeProductProcessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeProductProcessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeProductProcessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProductsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProductsResponse) GetJSON200() *ProductList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListProductsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListProductsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListProductsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListProductsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProductsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProductsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProductsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProductsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Product
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateProductResponse) GetJSON201() *Product {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateProductResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateProductResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RemoveProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveProductResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RemoveProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Product
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProductResponse) GetJSON200() *Product {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetProductResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Product
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeProductResponse) GetJSON200() *Product {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeProductResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeProductResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProductBoardResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductBoard
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProductBoardResponse) GetJSON200() *ProductBoard {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProductBoardResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetProductBoardResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProductBoardResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetProductBoardResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProductBoardResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProductBoardResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProductBoardResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProductBoardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProductImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProductImageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetProductImageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProductImageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetProductImageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProductImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProductImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProductImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProductImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListReceivedOrdersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON200() *OrderList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListReceivedOrdersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListReceivedOrdersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListReceivedOrdersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListReceivedOrdersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListReceivedOrdersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddProductProcessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ProductProcess
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddProductProcessResponse) GetJSON201() *ProductProcess {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddProductProcessResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AddProductProcessResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddProductProcessResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddProductProcessResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddProductProcessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddProductProcessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddProductProcessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddProductProcessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddProductProcessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PromoteProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Product
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PromoteProductResponse) GetJSON200() *Product {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PromoteProductResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PromoteProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PromoteProductResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PromoteProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PromoteProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PromoteProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PromoteProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PromoteProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PromoteProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PublishProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Product
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PublishProductResponse) GetJSON200() *Product {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PublishProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PublishProductResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PublishProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PublishProductResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PublishProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PublishProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PublishProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PublishProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PublishProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListProjectsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31999,6 +45814,427 @@ func (r ApproveBotRegistrationResponse) ContentType() string {
 	return ""
 }
 
+type ListBotChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotChatsResponse) GetJSON200() *ChatList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListBotChatsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotChatsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListBotChatsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotChatsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotChatMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatMessageList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotChatMessagesResponse) GetJSON200() *ChatMessageList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListBotChatMessagesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotChatMessagesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListBotChatMessagesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotChatMessagesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotChatMessagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotChatMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotChatMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotChatMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostBotChatMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ChatMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostBotChatMessageResponse) GetJSON201() *ChatMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostBotChatMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostBotChatMessageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostBotChatMessageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostBotChatMessageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PostBotChatMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostBotChatMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostBotChatMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostBotChatMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadBotChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReadBotChatResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReadBotChatResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReadBotChatResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReadBotChatResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadBotChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadBotChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadBotChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadBotChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotCoworkRoomMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoomMessageList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON200() *CoworkRoomMessageList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotCoworkRoomMessagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotCoworkRoomMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotCoworkRoomMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotCoworkRoomMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostBotCoworkRoomMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkRoomMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON201() *CoworkRoomMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PostBotCoworkRoomMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostBotCoworkRoomMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostBotCoworkRoomMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostBotCoworkRoomMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type IssueRegisteredBotCredentialResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32448,6 +46684,68 @@ func (r TakeRegisteredBotMailResponse) ContentType() string {
 	return ""
 }
 
+type ReportRegisteredBotPresenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReportRegisteredBotPresenceResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportRegisteredBotPresenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportRegisteredBotPresenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportRegisteredBotPresenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportRegisteredBotPresenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetBotRunsOnResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32814,6 +47112,234 @@ func (r TransferOrgOwnershipResponse) ContentType() string {
 	return ""
 }
 
+type ListWorkItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkItemList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorkItemsResponse) GetJSON200() *WorkItemList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListWorkItemsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListWorkItemsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListWorkItemsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListWorkItemsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListWorkItemsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorkItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorkItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorkItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorkItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GiveWorkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WorkItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r GiveWorkResponse) GetJSON201() *WorkItem {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GiveWorkResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GiveWorkResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GiveWorkResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GiveWorkResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GiveWorkResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GiveWorkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GiveWorkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GiveWorkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GiveWorkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeWorkItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeWorkItemResponse) GetJSON200() *WorkItem {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeWorkItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeWorkItemResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeWorkItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeWorkItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeWorkItemResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeWorkItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeWorkItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeWorkItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeWorkItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRegistryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32911,6 +47437,730 @@ func (r DescribeGrnResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DescribeGrnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UploadOrderFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderFile
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r UploadOrderFileResponse) GetJSON201() *OrderFile {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UploadOrderFileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UploadOrderFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r UploadOrderFileResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r UploadOrderFileResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UploadOrderFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadOrderFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadOrderFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadOrderFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadOrderFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyOrdersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyOrdersResponse) GetJSON200() *OrderList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyOrdersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyOrdersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyOrdersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyOrdersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyOrdersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyOrdersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrderDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyOrderResponse) GetJSON200() *OrderDetail {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMyOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyOrderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AskOrderChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Order
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AskOrderChangesResponse) GetJSON200() *Order {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AskOrderChangesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AskOrderChangesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AskOrderChangesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AskOrderChangesResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AskOrderChangesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AskOrderChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AskOrderChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AskOrderChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AskOrderChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyOrderFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMyOrderFileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMyOrderFileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetMyOrderFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyOrderFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyOrderFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyOrderFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyOrderFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SayToMakerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrderMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SayToMakerResponse) GetJSON201() *OrderMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SayToMakerResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SayToMakerResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SayToMakerResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SayToMakerResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SayToMakerResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SayToMakerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SayToMakerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SayToMakerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SayToMakerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Order
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WithdrawOrderResponse) GetJSON200() *Order {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r WithdrawOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r WithdrawOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r WithdrawOrderResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r WithdrawOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawOrderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListStoreProductsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StoreProductList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListStoreProductsResponse) GetJSON200() *StoreProductList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListStoreProductsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListStoreProductsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListStoreProductsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListStoreProductsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListStoreProductsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListStoreProductsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListStoreProductsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetStoreProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StoreProduct
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetStoreProductResponse) GetJSON200() *StoreProduct {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetStoreProductResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetStoreProductResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetStoreProductResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStoreProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStoreProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStoreProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStoreProductResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetStoreProductImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetStoreProductImageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetStoreProductImageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetStoreProductImageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStoreProductImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStoreProductImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStoreProductImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStoreProductImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PlaceOrderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Order
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PlaceOrderResponse) GetJSON201() *Order {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PlaceOrderResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PlaceOrderResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PlaceOrderResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PlaceOrderResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PlaceOrderResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PlaceOrderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PlaceOrderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PlaceOrderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PlaceOrderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34540,6 +49790,81 @@ func (c *ClientWithResponses) ListChangeEventsWithResponse(ctx context.Context, 
 	return ParseListChangeEventsResponse(rsp)
 }
 
+// ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
+//
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
+func (c *ClientWithResponses) ListChatsWithResponse(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*ListChatsResponse, error) {
+	rsp, err := c.ListChats(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChatsResponse(rsp)
+}
+
+// ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
+//
+// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
+func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*ListChatMessagesResponse, error) {
+	rsp, err := c.ListChatMessages(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChatMessagesResponse(rsp)
+}
+
+// PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+//
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostChatMessageResponse, error) {
+	rsp, err := c.PostChatMessageWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostChatMessageResponse(rsp)
+}
+
+// PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+//
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
+func (c *ClientWithResponses) PostChatMessageWithResponse(ctx context.Context, org Org, body PostChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostChatMessageResponse, error) {
+	rsp, err := c.PostChatMessage(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostChatMessageResponse(rsp)
+}
+
+// ReadChatWithResponse Mark a conversation read. Requires `iam:chat.read`.
+//
+// Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
+func (c *ClientWithResponses) ReadChatWithResponse(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*ReadChatResponse, error) {
+	rsp, err := c.ReadChat(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadChatResponse(rsp)
+}
+
 // ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
 //
 // Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
@@ -34585,6 +49910,486 @@ func (c *ClientWithResponses) GrantOrgConsentWithResponse(ctx context.Context, o
 	return ParseGrantOrgConsentResponse(rsp)
 }
 
+// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
+func (c *ClientWithResponses) ListCoworkNodesWithResponse(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*ListCoworkNodesResponse, error) {
+	rsp, err := c.ListCoworkNodes(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkNodesResponse(rsp)
+}
+
+// CreateCoworkNodeWithBodyWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *ClientWithResponses) CreateCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error) {
+	rsp, err := c.CreateCoworkNodeWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCoworkNodeResponse(rsp)
+}
+
+// CreateCoworkNodeWithResponse Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+//
+// The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes (the `CreateCoworkNode` operationId).
+func (c *ClientWithResponses) CreateCoworkNodeWithResponse(ctx context.Context, org Org, body CreateCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkNodeResponse, error) {
+	rsp, err := c.CreateCoworkNode(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCoworkNodeResponse(rsp)
+}
+
+// TrashCoworkNodeWithResponse Move a node and what it holds to the trash. Requires `iam:document.write`.
+//
+// The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node} (the `TrashCoworkNode` operationId).
+func (c *ClientWithResponses) TrashCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*TrashCoworkNodeResponse, error) {
+	rsp, err := c.TrashCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTrashCoworkNodeResponse(rsp)
+}
+
+// GetCoworkNodeWithResponse Read a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node} (the `GetCoworkNode` operationId).
+func (c *ClientWithResponses) GetCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkNodeResponse, error) {
+	rsp, err := c.GetCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkNodeResponse(rsp)
+}
+
+// ChangeCoworkNodeWithBodyWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *ClientWithResponses) ChangeCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error) {
+	rsp, err := c.ChangeCoworkNodeWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkNodeResponse(rsp)
+}
+
+// ChangeCoworkNodeWithResponse Change a node's body, properties or drawer. Requires `iam:document.write`.
+//
+// Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
+func (c *ClientWithResponses) ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error) {
+	rsp, err := c.ChangeCoworkNode(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkNodeResponse(rsp)
+}
+
+// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
+//
+// The file is sent as an attachment and never rendered (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
+func (c *ClientWithResponses) GetCoworkFileWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkFileResponse, error) {
+	rsp, err := c.GetCoworkFile(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkFileResponse(rsp)
+}
+
+// PutCoworkFileWithBodyWithResponse Keep a file in a file node. Requires `iam:document.write`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/file (the `PutCoworkFile` operationId).
+func (c *ClientWithResponses) PutCoworkFileWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkFileResponse, error) {
+	rsp, err := c.PutCoworkFileWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCoworkFileResponse(rsp)
+}
+
+// MoveCoworkNodeWithBodyWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *ClientWithResponses) MoveCoworkNodeWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error) {
+	rsp, err := c.MoveCoworkNodeWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCoworkNodeResponse(rsp)
+}
+
+// MoveCoworkNodeWithResponse Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+//
+// The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/move (the `MoveCoworkNode` operationId).
+func (c *ClientWithResponses) MoveCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body MoveCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkNodeResponse, error) {
+	rsp, err := c.MoveCoworkNode(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCoworkNodeResponse(rsp)
+}
+
+// UnpinCoworkNodeWithResponse Unpin a node. Requires `iam:document.write`.
+//
+// Takes the node's pin off, if it has one (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/nodes/{node}/pin (the `UnpinCoworkNode` operationId).
+func (c *ClientWithResponses) UnpinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*UnpinCoworkNodeResponse, error) {
+	rsp, err := c.UnpinCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnpinCoworkNodeResponse(rsp)
+}
+
+// PinCoworkNodeWithResponse Pin a node for the organization. Requires `iam:document.write`.
+//
+// Pins a node to the top of the organization's tree; a pin is no version. A reserved node or one in the trash is refused, and so is a pin past 20 (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
+func (c *ClientWithResponses) PinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PinCoworkNodeResponse, error) {
+	rsp, err := c.PinCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePinCoworkNodeResponse(rsp)
+}
+
+// PurgeCoworkNodeWithResponse Delete for good a node in the trash. Requires `iam:document.write`.
+//
+// The node, what it holds, their versions and their files are deleted. Its author deletes it, and a holder of `iam:document.manage` deletes any (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/purge (the `PurgeCoworkNode` operationId).
+func (c *ClientWithResponses) PurgeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PurgeCoworkNodeResponse, error) {
+	rsp, err := c.PurgeCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePurgeCoworkNodeResponse(rsp)
+}
+
+// RestoreCoworkNodeWithResponse Bring a node back from the trash. Requires `iam:document.write`.
+//
+// A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
+func (c *ClientWithResponses) RestoreCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*RestoreCoworkNodeResponse, error) {
+	rsp, err := c.RestoreCoworkNode(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreCoworkNodeResponse(rsp)
+}
+
+// GetCoworkRoomWithResponse Who is in a chat room and its meetings. Requires `iam:document.read`.
+//
+// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+func (c *ClientWithResponses) GetCoworkRoomWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkRoomResponse, error) {
+	rsp, err := c.GetCoworkRoom(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkRoomResponse(rsp)
+}
+
+// StartCoworkMeetingWithBodyWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *ClientWithResponses) StartCoworkMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error) {
+	rsp, err := c.StartCoworkMeetingWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkMeetingResponse(rsp)
+}
+
+// StartCoworkMeetingWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *ClientWithResponses) StartCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error) {
+	rsp, err := c.StartCoworkMeeting(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkMeetingResponse(rsp)
+}
+
+// EndCoworkMeetingWithResponse End a meeting of a chat room. Requires `iam:document.write`.
+//
+// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+func (c *ClientWithResponses) EndCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*EndCoworkMeetingResponse, error) {
+	rsp, err := c.EndCoworkMeeting(ctx, org, coworkNodeID, coworkMeetingID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndCoworkMeetingResponse(rsp)
+}
+
+// AddCoworkMeetingTodoWithBodyWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *ClientWithResponses) AddCoworkMeetingTodoWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error) {
+	rsp, err := c.AddCoworkMeetingTodoWithBody(ctx, org, coworkNodeID, coworkMeetingID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddCoworkMeetingTodoResponse(rsp)
+}
+
+// AddCoworkMeetingTodoWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *ClientWithResponses) AddCoworkMeetingTodoWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error) {
+	rsp, err := c.AddCoworkMeetingTodo(ctx, org, coworkNodeID, coworkMeetingID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddCoworkMeetingTodoResponse(rsp)
+}
+
+// SetCoworkRoomMembersWithBodyWithResponse Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *ClientWithResponses) SetCoworkRoomMembersWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error) {
+	rsp, err := c.SetCoworkRoomMembersWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkRoomMembersResponse(rsp)
+}
+
+// SetCoworkRoomMembersWithResponse Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *ClientWithResponses) SetCoworkRoomMembersWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error) {
+	rsp, err := c.SetCoworkRoomMembers(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkRoomMembersResponse(rsp)
+}
+
+// ListCoworkRoomMessagesWithResponse Read a chat room. Requires `iam:document.read`.
+//
+// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+func (c *ClientWithResponses) ListCoworkRoomMessagesWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListCoworkRoomMessagesResponse, error) {
+	rsp, err := c.ListCoworkRoomMessages(ctx, org, coworkNodeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkRoomMessagesResponse(rsp)
+}
+
+// PostCoworkRoomMessageWithBodyWithResponse Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostCoworkRoomMessageWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostCoworkRoomMessageResponse(rsp)
+}
+
+// PostCoworkRoomMessageWithResponse Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostCoworkRoomMessageWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostCoworkRoomMessage(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostCoworkRoomMessageResponse(rsp)
+}
+
+// ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
+//
+// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions (the `ListCoworkNodeVersions` operationId).
+func (c *ClientWithResponses) ListCoworkNodeVersionsWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkNodeVersionsResponse, error) {
+	rsp, err := c.ListCoworkNodeVersions(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkNodeVersionsResponse(rsp)
+}
+
+// GetCoworkNodeVersionWithResponse Read one version of a node. Requires `iam:document.read`.
+//
+// The version with its body, properties and drawer (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/versions/{version} (the `GetCoworkNodeVersion` operationId).
+func (c *ClientWithResponses) GetCoworkNodeVersionWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, version int, reqEditors ...RequestEditorFn) (*GetCoworkNodeVersionResponse, error) {
+	rsp, err := c.GetCoworkNodeVersion(ctx, org, coworkNodeID, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkNodeVersionResponse(rsp)
+}
+
+// ListCoworkPinsWithResponse The organization's pinned nodes. Requires `iam:document.read`.
+//
+// The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/pins (the `ListCoworkPins` operationId).
+func (c *ClientWithResponses) ListCoworkPinsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListCoworkPinsResponse, error) {
+	rsp, err := c.ListCoworkPins(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPinsResponse(rsp)
+}
+
+// SearchCoworkWithResponse Search the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/search (the `SearchCowork` operationId).
+func (c *ClientWithResponses) SearchCoworkWithResponse(ctx context.Context, org Org, params *SearchCoworkParams, reqEditors ...RequestEditorFn) (*SearchCoworkResponse, error) {
+	rsp, err := c.SearchCowork(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchCoworkResponse(rsp)
+}
+
+// GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+//
+// The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/tree (the `GetCoworkTree` operationId).
+func (c *ClientWithResponses) GetCoworkTreeWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkTreeResponse, error) {
+	rsp, err := c.GetCoworkTree(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkTreeResponse(rsp)
+}
+
+// GetCoworkUsageWithResponse How much the organization's Cowork holds. Requires `iam:document.read`.
+//
+// The bytes of every node, version and file, and the limit they count against (ADR-0287).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/usage (the `GetCoworkUsage` operationId).
+func (c *ClientWithResponses) GetCoworkUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetCoworkUsageResponse, error) {
+	rsp, err := c.GetCoworkUsage(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkUsageResponse(rsp)
+}
+
 // ListCredentialEventsWithResponse List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 //
 // Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
@@ -34621,6 +50426,171 @@ func (c *ClientWithResponses) GetOrgDeletionPreviewWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetOrgDeletionPreviewResponse(rsp)
+}
+
+// ListDocumentFoldersWithResponse List the organization's document folders. Requires `iam:document.read`.
+//
+// Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/document-folders (the `ListDocumentFolders` operationId).
+func (c *ClientWithResponses) ListDocumentFoldersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListDocumentFoldersResponse, error) {
+	rsp, err := c.ListDocumentFolders(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDocumentFoldersResponse(rsp)
+}
+
+// CreateDocumentFolderWithBodyWithResponse Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *ClientWithResponses) CreateDocumentFolderWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error) {
+	rsp, err := c.CreateDocumentFolderWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentFolderResponse(rsp)
+}
+
+// CreateDocumentFolderWithResponse Make a document folder. Requires `iam:document.write`.
+//
+// A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/document-folders (the `CreateDocumentFolder` operationId).
+func (c *ClientWithResponses) CreateDocumentFolderWithResponse(ctx context.Context, org Org, body CreateDocumentFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentFolderResponse, error) {
+	rsp, err := c.CreateDocumentFolder(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentFolderResponse(rsp)
+}
+
+// ListDocumentsWithResponse List the organization's documents. Requires `iam:document.read`.
+//
+// The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/documents (the `ListDocuments` operationId).
+func (c *ClientWithResponses) ListDocumentsWithResponse(ctx context.Context, org Org, params *ListDocumentsParams, reqEditors ...RequestEditorFn) (*ListDocumentsResponse, error) {
+	rsp, err := c.ListDocuments(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDocumentsResponse(rsp)
+}
+
+// CreateDocumentWithBodyWithResponse Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *ClientWithResponses) CreateDocumentWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error) {
+	rsp, err := c.CreateDocumentWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentResponse(rsp)
+}
+
+// CreateDocumentWithResponse Write a new document. Requires `iam:document.write`.
+//
+// The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents (the `CreateDocument` operationId).
+func (c *ClientWithResponses) CreateDocumentWithResponse(ctx context.Context, org Org, body CreateDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDocumentResponse, error) {
+	rsp, err := c.CreateDocument(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDocumentResponse(rsp)
+}
+
+// MoveOwnDocumentsWithBodyWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *ClientWithResponses) MoveOwnDocumentsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error) {
+	rsp, err := c.MoveOwnDocumentsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveOwnDocumentsResponse(rsp)
+}
+
+// MoveOwnDocumentsWithResponse Move the documents the caller made into a folder. Requires `iam:document.write`.
+//
+// Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/documents/mine (the `MoveOwnDocuments` operationId).
+func (c *ClientWithResponses) MoveOwnDocumentsWithResponse(ctx context.Context, org Org, body MoveOwnDocumentsJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveOwnDocumentsResponse, error) {
+	rsp, err := c.MoveOwnDocuments(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveOwnDocumentsResponse(rsp)
+}
+
+// GetDocumentWithResponse Read a document. Requires `iam:document.read`.
+//
+// The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/documents/{document} (the `GetDocument` operationId).
+func (c *ClientWithResponses) GetDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, reqEditors ...RequestEditorFn) (*GetDocumentResponse, error) {
+	rsp, err := c.GetDocument(ctx, org, documentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDocumentResponse(rsp)
+}
+
+// ChangeDocumentWithBodyWithResponse Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *ClientWithResponses) ChangeDocumentWithBodyWithResponse(ctx context.Context, org Org, documentID DocumentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error) {
+	rsp, err := c.ChangeDocumentWithBody(ctx, org, documentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDocumentResponse(rsp)
+}
+
+// ChangeDocumentWithResponse Change a document. Requires `iam:document.write`.
+//
+// Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/documents/{document} (the `ChangeDocument` operationId).
+func (c *ClientWithResponses) ChangeDocumentWithResponse(ctx context.Context, org Org, documentID DocumentID, body ChangeDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDocumentResponse, error) {
+	rsp, err := c.ChangeDocument(ctx, org, documentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDocumentResponse(rsp)
 }
 
 // ListGroupsWithResponse List an organization's groups. Requires the `member` role.
@@ -35912,6 +51882,509 @@ func (c *ClientWithResponses) ListPermissionHoldersWithResponse(ctx context.Cont
 	return ParseListPermissionHoldersResponse(rsp)
 }
 
+// ListPresenceWithResponse Who of the organization is online. Requires `iam:presence.read`.
+//
+// The status that holds now of every member, agent and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/presence (the `ListPresence` operationId).
+func (c *ClientWithResponses) ListPresenceWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPresenceResponse, error) {
+	rsp, err := c.ListPresence(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPresenceResponse(rsp)
+}
+
+// ReportPresenceWithBodyWithResponse Report a participant's status. Requires `iam:presence.report`.
+//
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+func (c *ClientWithResponses) ReportPresenceWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportPresenceResponse, error) {
+	rsp, err := c.ReportPresenceWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportPresenceResponse(rsp)
+}
+
+// ReportPresenceWithResponse Report a participant's status. Requires `iam:presence.report`.
+//
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/presence (the `ReportPresence` operationId).
+func (c *ClientWithResponses) ReportPresenceWithResponse(ctx context.Context, org Org, body ReportPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportPresenceResponse, error) {
+	rsp, err := c.ReportPresence(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportPresenceResponse(rsp)
+}
+
+// AddProductItemWithBodyWithResponse Add an item to a process. Requires `iam:product.work`.
+//
+// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+func (c *ClientWithResponses) AddProductItemWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddProductItemResponse, error) {
+	rsp, err := c.AddProductItemWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddProductItemResponse(rsp)
+}
+
+// AddProductItemWithResponse Add an item to a process. Requires `iam:product.work`.
+//
+// The item opens in the process named. The caller is its product's manager or the process's owner, or holds `iam:product.manage`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-items (the `AddProductItem` operationId).
+func (c *ClientWithResponses) AddProductItemWithResponse(ctx context.Context, org Org, body AddProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddProductItemResponse, error) {
+	rsp, err := c.AddProductItem(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddProductItemResponse(rsp)
+}
+
+// ChangeProductItemWithBodyWithResponse Rewrite an item's title and content. Requires `iam:product.work`.
+//
+// An item that is done is not changed again (409).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+func (c *ClientWithResponses) ChangeProductItemWithBodyWithResponse(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeProductItemResponse, error) {
+	rsp, err := c.ChangeProductItemWithBody(ctx, org, productItemID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeProductItemResponse(rsp)
+}
+
+// ChangeProductItemWithResponse Rewrite an item's title and content. Requires `iam:product.work`.
+//
+// An item that is done is not changed again (409).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/product-items/{item} (the `ChangeProductItem` operationId).
+func (c *ClientWithResponses) ChangeProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, body ChangeProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeProductItemResponse, error) {
+	rsp, err := c.ChangeProductItem(ctx, org, productItemID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeProductItemResponse(rsp)
+}
+
+// FinishProductItemWithResponse Finish an item at a final process. Requires `iam:product.work`.
+//
+// The last sub-item finished opens its parent again.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-items/{item}/finish (the `FinishProductItem` operationId).
+func (c *ClientWithResponses) FinishProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, reqEditors ...RequestEditorFn) (*FinishProductItemResponse, error) {
+	rsp, err := c.FinishProductItem(ctx, org, productItemID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishProductItemResponse(rsp)
+}
+
+// HandOnProductItemWithBodyWithResponse Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+//
+// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+func (c *ClientWithResponses) HandOnProductItemWithBodyWithResponse(ctx context.Context, org Org, productItemID ProductItemID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandOnProductItemResponse, error) {
+	rsp, err := c.HandOnProductItemWithBody(ctx, org, productItemID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandOnProductItemResponse(rsp)
+}
+
+// HandOnProductItemWithResponse Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
+//
+// The caller is the product's manager or the owner of the process the item is in, or holds `iam:product.manage`. With several next processes the item waits as a parent and a sub-item opens in each.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
+func (c *ClientWithResponses) HandOnProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*HandOnProductItemResponse, error) {
+	rsp, err := c.HandOnProductItem(ctx, org, productItemID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandOnProductItemResponse(rsp)
+}
+
+// GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
+func (c *ClientWithResponses) GetReceivedOrderWithResponse(ctx context.Context, org Org, orderID OrderID, reqEditors ...RequestEditorFn) (*GetReceivedOrderResponse, error) {
+	rsp, err := c.GetReceivedOrder(ctx, org, orderID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReceivedOrderResponse(rsp)
+}
+
+// AddOrderResultWithBodyWithResponse Hand over a result file of an order. Requires `iam:product.work`.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it), and its name ends in an extension a file of an order may have (415 for any other). An order holds at most 20 result files; a withdrawn order takes none.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/files (the `AddOrderResult` operationId).
+func (c *ClientWithResponses) AddOrderResultWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, params *AddOrderResultParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddOrderResultResponse, error) {
+	rsp, err := c.AddOrderResultWithBody(ctx, org, orderID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddOrderResultResponse(rsp)
+}
+
+// RemoveOrderResultWithResponse Remove a result file of an order. Requires `iam:product.work`.
+//
+// An attached document is the orderer's record and is not removed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/product-orders/{order}/files/{file} (the `RemoveOrderResult` operationId).
+func (c *ClientWithResponses) RemoveOrderResultWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*RemoveOrderResultResponse, error) {
+	rsp, err := c.RemoveOrderResult(ctx, org, orderID, orderFileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveOrderResultResponse(rsp)
+}
+
+// GetReceivedOrderFileWithResponse Download a file of an order the organization received. Requires `iam:product.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/product-orders/{order}/files/{file} (the `GetReceivedOrderFile` operationId).
+func (c *ClientWithResponses) GetReceivedOrderFileWithResponse(ctx context.Context, org Org, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetReceivedOrderFileResponse, error) {
+	rsp, err := c.GetReceivedOrderFile(ctx, org, orderID, orderFileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReceivedOrderFileResponse(rsp)
+}
+
+// SayToOrdererWithBodyWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *ClientWithResponses) SayToOrdererWithBodyWithResponse(ctx context.Context, org Org, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error) {
+	rsp, err := c.SayToOrdererWithBody(ctx, org, orderID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToOrdererResponse(rsp)
+}
+
+// SayToOrdererWithResponse Write to the orderer of an order the organization received. Requires `iam:product.work`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/product-orders/{order}/messages (the `SayToOrderer` operationId).
+func (c *ClientWithResponses) SayToOrdererWithResponse(ctx context.Context, org Org, orderID OrderID, body SayToOrdererJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToOrdererResponse, error) {
+	rsp, err := c.SayToOrderer(ctx, org, orderID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToOrdererResponse(rsp)
+}
+
+// RemoveProductProcessWithResponse Remove a process. Requires `iam:product.manage`.
+//
+// A process that holds an item, or that another names as next, is not removed (409), nor is the last process of a published product.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/product-processes/{process} (the `RemoveProductProcess` operationId).
+func (c *ClientWithResponses) RemoveProductProcessWithResponse(ctx context.Context, org Org, productProcessID ProductProcessID, reqEditors ...RequestEditorFn) (*RemoveProductProcessResponse, error) {
+	rsp, err := c.RemoveProductProcess(ctx, org, productProcessID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveProductProcessResponse(rsp)
+}
+
+// ChangeProductProcessWithBodyWithResponse Change a process. Requires `iam:product.manage`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+func (c *ClientWithResponses) ChangeProductProcessWithBodyWithResponse(ctx context.Context, org Org, productProcessID ProductProcessID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeProductProcessResponse, error) {
+	rsp, err := c.ChangeProductProcessWithBody(ctx, org, productProcessID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeProductProcessResponse(rsp)
+}
+
+// ChangeProductProcessWithResponse Change a process. Requires `iam:product.manage`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/product-processes/{process} (the `ChangeProductProcess` operationId).
+func (c *ClientWithResponses) ChangeProductProcessWithResponse(ctx context.Context, org Org, productProcessID ProductProcessID, body ChangeProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeProductProcessResponse, error) {
+	rsp, err := c.ChangeProductProcess(ctx, org, productProcessID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeProductProcessResponse(rsp)
+}
+
+// ListProductsWithResponse List the organization's products. Requires `iam:product.read`.
+//
+// Every product of the organization, oldest first, at most 1000, with how many processes and open items each holds (ADR-0266).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/products (the `ListProducts` operationId).
+func (c *ClientWithResponses) ListProductsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListProductsResponse, error) {
+	rsp, err := c.ListProducts(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProductsResponse(rsp)
+}
+
+// CreateProductWithBodyWithResponse Make a product. Requires `iam:product.manage`.
+//
+// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+func (c *ClientWithResponses) CreateProductWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProductResponse, error) {
+	rsp, err := c.CreateProductWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProductResponse(rsp)
+}
+
+// CreateProductWithResponse Make a product. Requires `iam:product.manage`.
+//
+// A product has a name and a manager: a member, a group or a bot of the organization, named by GRN. It starts unpublished with no process.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/products (the `CreateProduct` operationId).
+func (c *ClientWithResponses) CreateProductWithResponse(ctx context.Context, org Org, body CreateProductJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProductResponse, error) {
+	rsp, err := c.CreateProduct(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProductResponse(rsp)
+}
+
+// RemoveProductWithResponse Remove a product with its processes and items. Requires `iam:product.manage`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/products/{product} (the `RemoveProduct` operationId).
+func (c *ClientWithResponses) RemoveProductWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*RemoveProductResponse, error) {
+	rsp, err := c.RemoveProduct(ctx, org, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveProductResponse(rsp)
+}
+
+// GetProductWithResponse Read a product. Requires `iam:product.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/products/{product} (the `GetProduct` operationId).
+func (c *ClientWithResponses) GetProductWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*GetProductResponse, error) {
+	rsp, err := c.GetProduct(ctx, org, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProductResponse(rsp)
+}
+
+// ChangeProductWithBodyWithResponse Rename a product or name its manager again. Requires `iam:product.manage`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+func (c *ClientWithResponses) ChangeProductWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeProductResponse, error) {
+	rsp, err := c.ChangeProductWithBody(ctx, org, productID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeProductResponse(rsp)
+}
+
+// ChangeProductWithResponse Rename a product or name its manager again. Requires `iam:product.manage`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/products/{product} (the `ChangeProduct` operationId).
+func (c *ClientWithResponses) ChangeProductWithResponse(ctx context.Context, org Org, productID ProductID, body ChangeProductJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeProductResponse, error) {
+	rsp, err := c.ChangeProduct(ctx, org, productID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeProductResponse(rsp)
+}
+
+// GetProductBoardWithResponse Read a product's process board. Requires `iam:product.read`.
+//
+// The processes in the order they were made and the items in them, oldest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/products/{product}/board (the `GetProductBoard` operationId).
+func (c *ClientWithResponses) GetProductBoardWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*GetProductBoardResponse, error) {
+	rsp, err := c.GetProductBoard(ctx, org, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProductBoardResponse(rsp)
+}
+
+// GetProductImageWithResponse Read a product's cover image. Requires `iam:product.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/products/{product}/image (the `GetProductImage` operationId).
+func (c *ClientWithResponses) GetProductImageWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*GetProductImageResponse, error) {
+	rsp, err := c.GetProductImage(ctx, org, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProductImageResponse(rsp)
+}
+
+// ListReceivedOrdersWithResponse List the orders a product received. Requires `iam:product.read`.
+//
+// Newest first. The maker organization's members read them; an order's orderer is named by GRN.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/products/{product}/orders (the `ListReceivedOrders` operationId).
+func (c *ClientWithResponses) ListReceivedOrdersWithResponse(ctx context.Context, org Org, productID ProductID, reqEditors ...RequestEditorFn) (*ListReceivedOrdersResponse, error) {
+	rsp, err := c.ListReceivedOrders(ctx, org, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListReceivedOrdersResponse(rsp)
+}
+
+// AddProductProcessWithBodyWithResponse Add a process to a product. Requires `iam:product.manage`.
+//
+// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+func (c *ClientWithResponses) AddProductProcessWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddProductProcessResponse, error) {
+	rsp, err := c.AddProductProcessWithBody(ctx, org, productID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddProductProcessResponse(rsp)
+}
+
+// AddProductProcessWithResponse Add a process to a product. Requires `iam:product.manage`.
+//
+// A process has a name, an owner and the processes after it: none makes it final, one a chain, several a branch.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/products/{product}/processes (the `AddProductProcess` operationId).
+func (c *ClientWithResponses) AddProductProcessWithResponse(ctx context.Context, org Org, productID ProductID, body AddProductProcessJSONRequestBody, reqEditors ...RequestEditorFn) (*AddProductProcessResponse, error) {
+	rsp, err := c.AddProductProcess(ctx, org, productID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddProductProcessResponse(rsp)
+}
+
+// PromoteProductWithBodyWithResponse Write what the Store shows of a product. Requires `iam:product.manage`.
+//
+// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+func (c *ClientWithResponses) PromoteProductWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteProductResponse, error) {
+	rsp, err := c.PromoteProductWithBody(ctx, org, productID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePromoteProductResponse(rsp)
+}
+
+// PromoteProductWithResponse Write what the Store shows of a product. Requires `iam:product.manage`.
+//
+// The card's title, short intro, a longer introduction in plain text and the cover image as a data: URL of a PNG, JPEG, WebP or GIF of at most 512 KiB. A published product whose promotion no longer has a title and a short intro is unpublished with it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/promotion (the `PromoteProduct` operationId).
+func (c *ClientWithResponses) PromoteProductWithResponse(ctx context.Context, org Org, productID ProductID, body PromoteProductJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteProductResponse, error) {
+	rsp, err := c.PromoteProduct(ctx, org, productID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePromoteProductResponse(rsp)
+}
+
+// PublishProductWithBodyWithResponse Show a product in the Store, or hide it. Requires `iam:product.manage`.
+//
+// Only a product with a promotion and a process is published.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+func (c *ClientWithResponses) PublishProductWithBodyWithResponse(ctx context.Context, org Org, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PublishProductResponse, error) {
+	rsp, err := c.PublishProductWithBody(ctx, org, productID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePublishProductResponse(rsp)
+}
+
+// PublishProductWithResponse Show a product in the Store, or hide it. Requires `iam:product.manage`.
+//
+// Only a product with a promotion and a process is published.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/products/{product}/publication (the `PublishProduct` operationId).
+func (c *ClientWithResponses) PublishProductWithResponse(ctx context.Context, org Org, productID ProductID, body PublishProductJSONRequestBody, reqEditors ...RequestEditorFn) (*PublishProductResponse, error) {
+	rsp, err := c.PublishProduct(ctx, org, productID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePublishProductResponse(rsp)
+}
+
 // ListProjectsWithResponse List an organization's projects. Requires the `member` role.
 //
 // Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -36243,9 +52716,129 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Con
 	return ParseApproveBotRegistrationResponse(rsp)
 }
 
+// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
+//
+// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+func (c *ClientWithResponses) ListBotChatsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*ListBotChatsResponse, error) {
+	rsp, err := c.ListBotChats(ctx, org, registeredBotSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotChatsResponse(rsp)
+}
+
+// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
+//
+// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+func (c *ClientWithResponses) ListBotChatMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*ListBotChatMessagesResponse, error) {
+	rsp, err := c.ListBotChatMessages(ctx, org, registeredBotSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotChatMessagesResponse(rsp)
+}
+
+// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
+//
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+func (c *ClientWithResponses) PostBotChatMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotChatMessageResponse, error) {
+	rsp, err := c.PostBotChatMessageWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBotChatMessageResponse(rsp)
+}
+
+// PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's credential.
+//
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
+func (c *ClientWithResponses) PostBotChatMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body PostBotChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotChatMessageResponse, error) {
+	rsp, err := c.PostBotChatMessage(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBotChatMessageResponse(rsp)
+}
+
+// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
+//
+// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+func (c *ClientWithResponses) ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error) {
+	rsp, err := c.ReadBotChat(ctx, org, registeredBotSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadBotChatResponse(rsp)
+}
+
+// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
+//
+// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+func (c *ClientWithResponses) ListBotCoworkRoomMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkRoomMessagesResponse, error) {
+	rsp, err := c.ListBotCoworkRoomMessages(ctx, org, registeredBotSlug, coworkNodeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotCoworkRoomMessagesResponse(rsp)
+}
+
+// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostBotCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostBotCoworkRoomMessageWithBody(ctx, org, registeredBotSlug, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBotCoworkRoomMessageResponse(rsp)
+}
+
+// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostBotCoworkRoomMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostBotCoworkRoomMessage(ctx, org, registeredBotSlug, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBotCoworkRoomMessageResponse(rsp)
+}
+
 // IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
 //
-// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail and access routes and nothing else, and the owner's session reaches none of them.
+// For an `active` registration the signed-in person owns. Answers the credential once; garam keeps its hash only, so it cannot be read again. The first call is free; a later one rotates the credential: the old one stops at once and an entry with target `credential` is written to the bot's access record, which the organization's administrators read, so a credential is never minted silently. A rotation past 1000 is refused with 429. Ending the registration, or its owner leaving or being removed, revokes the credential (ADR-0255). It reaches this bot's mail, chat and access routes and nothing else, and the owner's session reaches none of them.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36378,6 +52971,36 @@ func (c *ClientWithResponses) TakeRegisteredBotMailWithResponse(ctx context.Cont
 	return ParseTakeRegisteredBotMailResponse(rsp)
 }
 
+// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *ClientWithResponses) ReportRegisteredBotPresenceWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error) {
+	rsp, err := c.ReportRegisteredBotPresenceWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportRegisteredBotPresenceResponse(rsp)
+}
+
+// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
+//
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
+func (c *ClientWithResponses) ReportRegisteredBotPresenceWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error) {
+	rsp, err := c.ReportRegisteredBotPresence(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportRegisteredBotPresenceResponse(rsp)
+}
+
 // SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
 //
 // The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
@@ -36504,6 +53127,81 @@ func (c *ClientWithResponses) TransferOrgOwnershipWithResponse(ctx context.Conte
 	return ParseTransferOrgOwnershipResponse(rsp)
 }
 
+// ListWorkItemsWithResponse List what a member or bot has been given. Requires `iam:work.read`.
+//
+// The work items of one participant of the organization, the open ones first and each group newest first, at most 200. Any member reads another's (ADR-0278). A participant of another organization answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/work-items (the `ListWorkItems` operationId).
+func (c *ClientWithResponses) ListWorkItemsWithResponse(ctx context.Context, org Org, params *ListWorkItemsParams, reqEditors ...RequestEditorFn) (*ListWorkItemsResponse, error) {
+	rsp, err := c.ListWorkItems(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorkItemsResponse(rsp)
+}
+
+// GiveWorkWithBodyWithResponse Give work to a member or a bot. Requires `iam:work.give`.
+//
+// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+func (c *ClientWithResponses) GiveWorkWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*GiveWorkResponse, error) {
+	rsp, err := c.GiveWorkWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGiveWorkResponse(rsp)
+}
+
+// GiveWorkWithResponse Give work to a member or a bot. Requires `iam:work.give`.
+//
+// Keeps a work item for the assignee, who is a member, agent or active registered bot of the organization, in the state `working` (ADR-0278).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/work-items (the `GiveWork` operationId).
+func (c *ClientWithResponses) GiveWorkWithResponse(ctx context.Context, org Org, body GiveWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*GiveWorkResponse, error) {
+	rsp, err := c.GiveWork(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGiveWorkResponse(rsp)
+}
+
+// ChangeWorkItemWithBodyWithResponse Move a work item. Requires `iam:work.update`.
+//
+// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+func (c *ClientWithResponses) ChangeWorkItemWithBodyWithResponse(ctx context.Context, org Org, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error) {
+	rsp, err := c.ChangeWorkItemWithBody(ctx, org, item, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeWorkItemResponse(rsp)
+}
+
+// ChangeWorkItemWithResponse Move a work item. Requires `iam:work.update`.
+//
+// Sets the state of a work item. Its assignee, the member who gave it and the owner of an assignee bot may; anyone else, and an item of another organization, is answered 404 alike (ADR-0278).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
+func (c *ClientWithResponses) ChangeWorkItemWithResponse(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error) {
+	rsp, err := c.ChangeWorkItem(ctx, org, item, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeWorkItemResponse(rsp)
+}
+
 // GetRegistryWithResponse List the services, their types and their actions. Requires a signed-in caller.
 //
 // What the service manifests declare (ADR-0143): each service, the entity types a GRN of it names, with each type's parent types, and each action of it with the types it applies to. It answers from the manifests the platform was built with and reads no organization, so it holds nothing of one and asks the caller for no permission beyond a session.
@@ -36532,6 +53230,210 @@ func (c *ClientWithResponses) DescribeGrnWithResponse(ctx context.Context, param
 		return nil, err
 	}
 	return ParseDescribeGrnResponse(rsp)
+}
+
+// UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
+//
+// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/files (the `UploadOrderFile` operationId).
+func (c *ClientWithResponses) UploadOrderFileWithBodyWithResponse(ctx context.Context, params *UploadOrderFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadOrderFileResponse, error) {
+	rsp, err := c.UploadOrderFileWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadOrderFileResponse(rsp)
+}
+
+// ListMyOrdersWithResponse List the orders the caller placed. Requires a signed-in person.
+//
+// Newest first. An order placed for an organization or a bot is the placing person's to read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/orders (the `ListMyOrders` operationId).
+func (c *ClientWithResponses) ListMyOrdersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyOrdersResponse, error) {
+	rsp, err := c.ListMyOrders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyOrdersResponse(rsp)
+}
+
+// GetMyOrderWithResponse Read an order the caller placed. Requires a signed-in person.
+//
+// The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/orders/{order} (the `GetMyOrder` operationId).
+func (c *ClientWithResponses) GetMyOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*GetMyOrderResponse, error) {
+	rsp, err := c.GetMyOrder(ctx, orderID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyOrderResponse(rsp)
+}
+
+// AskOrderChangesWithBodyWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *ClientWithResponses) AskOrderChangesWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error) {
+	rsp, err := c.AskOrderChangesWithBody(ctx, orderID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskOrderChangesResponse(rsp)
+}
+
+// AskOrderChangesWithResponse Ask for changes to a delivered order. Requires a signed-in person.
+//
+// The order opens again, its item is reopened where the product's last process holds it, and the ask is a line of the conversation.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/changes (the `AskOrderChanges` operationId).
+func (c *ClientWithResponses) AskOrderChangesWithResponse(ctx context.Context, orderID OrderID, body AskOrderChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*AskOrderChangesResponse, error) {
+	rsp, err := c.AskOrderChanges(ctx, orderID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskOrderChangesResponse(rsp)
+}
+
+// GetMyOrderFileWithResponse Download a file of an order the caller placed. Requires a signed-in person.
+//
+// An attached document or a result file; the file is sent as an attachment with its own media type.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/orders/{order}/files/{file} (the `GetMyOrderFile` operationId).
+func (c *ClientWithResponses) GetMyOrderFileWithResponse(ctx context.Context, orderID OrderID, orderFileID OrderFileID, reqEditors ...RequestEditorFn) (*GetMyOrderFileResponse, error) {
+	rsp, err := c.GetMyOrderFile(ctx, orderID, orderFileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyOrderFileResponse(rsp)
+}
+
+// SayToMakerWithBodyWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *ClientWithResponses) SayToMakerWithBodyWithResponse(ctx context.Context, orderID OrderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error) {
+	rsp, err := c.SayToMakerWithBody(ctx, orderID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToMakerResponse(rsp)
+}
+
+// SayToMakerWithResponse Write to the maker of an order the caller placed. Requires a signed-in person.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/messages (the `SayToMaker` operationId).
+func (c *ClientWithResponses) SayToMakerWithResponse(ctx context.Context, orderID OrderID, body SayToMakerJSONRequestBody, reqEditors ...RequestEditorFn) (*SayToMakerResponse, error) {
+	rsp, err := c.SayToMaker(ctx, orderID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSayToMakerResponse(rsp)
+}
+
+// WithdrawOrderWithResponse Withdraw an order the maker has not delivered. Requires a signed-in person.
+//
+// A delivered order is not withdrawn; changes are asked for instead.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/orders/{order}/withdrawal (the `WithdrawOrder` operationId).
+func (c *ClientWithResponses) WithdrawOrderWithResponse(ctx context.Context, orderID OrderID, reqEditors ...RequestEditorFn) (*WithdrawOrderResponse, error) {
+	rsp, err := c.WithdrawOrder(ctx, orderID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawOrderResponse(rsp)
+}
+
+// ListStoreProductsWithResponse List the published products. Requires a signed-in person.
+//
+// The products every organization shows in the Store, newest first, each with what it promises and who makes it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/products (the `ListStoreProducts` operationId).
+func (c *ClientWithResponses) ListStoreProductsWithResponse(ctx context.Context, params *ListStoreProductsParams, reqEditors ...RequestEditorFn) (*ListStoreProductsResponse, error) {
+	rsp, err := c.ListStoreProducts(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListStoreProductsResponse(rsp)
+}
+
+// GetStoreProductWithResponse Read a published product. Requires a signed-in person.
+//
+// The product's promotion, with its introduction. A product that is not published is not found.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/products/{product} (the `GetStoreProduct` operationId).
+func (c *ClientWithResponses) GetStoreProductWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductResponse, error) {
+	rsp, err := c.GetStoreProduct(ctx, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStoreProductResponse(rsp)
+}
+
+// GetStoreProductImageWithResponse Read a published product's cover image. Requires a signed-in person.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /store/products/{product}/image (the `GetStoreProductImage` operationId).
+func (c *ClientWithResponses) GetStoreProductImageWithResponse(ctx context.Context, productID ProductID, reqEditors ...RequestEditorFn) (*GetStoreProductImageResponse, error) {
+	rsp, err := c.GetStoreProductImage(ctx, productID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStoreProductImageResponse(rsp)
+}
+
+// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *ClientWithResponses) PlaceOrderWithBodyWithResponse(ctx context.Context, productID ProductID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error) {
+	rsp, err := c.PlaceOrderWithBody(ctx, productID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlaceOrderResponse(rsp)
+}
+
+// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
+//
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /store/products/{product}/orders (the `PlaceOrder` operationId).
+func (c *ClientWithResponses) PlaceOrderWithResponse(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error) {
+	rsp, err := c.PlaceOrder(ctx, productID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePlaceOrderResponse(rsp)
 }
 
 // ParseGetIssuerConfigurationResponse parses an HTTP response from a GetIssuerConfigurationWithResponse call
@@ -40513,6 +57415,239 @@ func ParseListChangeEventsResponse(rsp *http.Response) (*ListChangeEventsRespons
 	return response, nil
 }
 
+// ParseListChatsResponse parses an HTTP response from a ListChatsWithResponse call
+func ParseListChatsResponse(rsp *http.Response) (*ListChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListChatMessagesResponse parses an HTTP response from a ListChatMessagesWithResponse call
+func ParseListChatMessagesResponse(rsp *http.Response) (*ListChatMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChatMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatMessageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostChatMessageResponse parses an HTTP response from a PostChatMessageWithResponse call
+func ParsePostChatMessageResponse(rsp *http.Response) (*PostChatMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostChatMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ChatMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadChatResponse parses an HTTP response from a ReadChatWithResponse call
+func ParseReadChatResponse(rsp *http.Response) (*ReadChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListOrgConsentsResponse parses an HTTP response from a ListOrgConsentsWithResponse call
 func ParseListOrgConsentsResponse(rsp *http.Response) (*ListOrgConsentsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -40664,6 +57799,1533 @@ func ParseGrantOrgConsentResponse(rsp *http.Response) (*GrantOrgConsentResponse,
 	return response, nil
 }
 
+// ParseListCoworkNodesResponse parses an HTTP response from a ListCoworkNodesWithResponse call
+func ParseListCoworkNodesResponse(rsp *http.Response) (*ListCoworkNodesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkNodesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateCoworkNodeResponse parses an HTTP response from a CreateCoworkNodeWithResponse call
+func ParseCreateCoworkNodeResponse(rsp *http.Response) (*CreateCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTrashCoworkNodeResponse parses an HTTP response from a TrashCoworkNodeWithResponse call
+func ParseTrashCoworkNodeResponse(rsp *http.Response) (*TrashCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TrashCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkNodeResponse parses an HTTP response from a GetCoworkNodeWithResponse call
+func ParseGetCoworkNodeResponse(rsp *http.Response) (*GetCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkNodeResponse parses an HTTP response from a ChangeCoworkNodeWithResponse call
+func ParseChangeCoworkNodeResponse(rsp *http.Response) (*ChangeCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkFileResponse parses an HTTP response from a GetCoworkFileWithResponse call
+func ParseGetCoworkFileResponse(rsp *http.Response) (*GetCoworkFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCoworkFileResponse parses an HTTP response from a PutCoworkFileWithResponse call
+func ParsePutCoworkFileResponse(rsp *http.Response) (*PutCoworkFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCoworkFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveCoworkNodeResponse parses an HTTP response from a MoveCoworkNodeWithResponse call
+func ParseMoveCoworkNodeResponse(rsp *http.Response) (*MoveCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUnpinCoworkNodeResponse parses an HTTP response from a UnpinCoworkNodeWithResponse call
+func ParseUnpinCoworkNodeResponse(rsp *http.Response) (*UnpinCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnpinCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePinCoworkNodeResponse parses an HTTP response from a PinCoworkNodeWithResponse call
+func ParsePinCoworkNodeResponse(rsp *http.Response) (*PinCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PinCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePurgeCoworkNodeResponse parses an HTTP response from a PurgeCoworkNodeWithResponse call
+func ParsePurgeCoworkNodeResponse(rsp *http.Response) (*PurgeCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PurgeCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreCoworkNodeResponse parses an HTTP response from a RestoreCoworkNodeWithResponse call
+func ParseRestoreCoworkNodeResponse(rsp *http.Response) (*RestoreCoworkNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreCoworkNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkRoomResponse parses an HTTP response from a GetCoworkRoomWithResponse call
+func ParseGetCoworkRoomResponse(rsp *http.Response) (*GetCoworkRoomResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkRoomResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoom
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartCoworkMeetingResponse parses an HTTP response from a StartCoworkMeetingWithResponse call
+func ParseStartCoworkMeetingResponse(rsp *http.Response) (*StartCoworkMeetingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartCoworkMeetingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkMeeting
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndCoworkMeetingResponse parses an HTTP response from a EndCoworkMeetingWithResponse call
+func ParseEndCoworkMeetingResponse(rsp *http.Response) (*EndCoworkMeetingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndCoworkMeetingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkMeeting
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddCoworkMeetingTodoResponse parses an HTTP response from a AddCoworkMeetingTodoWithResponse call
+func ParseAddCoworkMeetingTodoResponse(rsp *http.Response) (*AddCoworkMeetingTodoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddCoworkMeetingTodoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetCoworkRoomMembersResponse parses an HTTP response from a SetCoworkRoomMembersWithResponse call
+func ParseSetCoworkRoomMembersResponse(rsp *http.Response) (*SetCoworkRoomMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetCoworkRoomMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoom
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkRoomMessagesResponse parses an HTTP response from a ListCoworkRoomMessagesWithResponse call
+func ParseListCoworkRoomMessagesResponse(rsp *http.Response) (*ListCoworkRoomMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkRoomMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoomMessageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostCoworkRoomMessageResponse parses an HTTP response from a PostCoworkRoomMessageWithResponse call
+func ParsePostCoworkRoomMessageResponse(rsp *http.Response) (*PostCoworkRoomMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostCoworkRoomMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkRoomMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkNodeVersionsResponse parses an HTTP response from a ListCoworkNodeVersionsWithResponse call
+func ParseListCoworkNodeVersionsResponse(rsp *http.Response) (*ListCoworkNodeVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkNodeVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeVersionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkNodeVersionResponse parses an HTTP response from a GetCoworkNodeVersionWithResponse call
+func ParseGetCoworkNodeVersionResponse(rsp *http.Response) (*GetCoworkNodeVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkNodeVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkPinsResponse parses an HTTP response from a ListCoworkPinsWithResponse call
+func ParseListCoworkPinsResponse(rsp *http.Response) (*ListCoworkPinsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPinsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchCoworkResponse parses an HTTP response from a SearchCoworkWithResponse call
+func ParseSearchCoworkResponse(rsp *http.Response) (*SearchCoworkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchCoworkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkTreeResponse parses an HTTP response from a GetCoworkTreeWithResponse call
+func ParseGetCoworkTreeResponse(rsp *http.Response) (*GetCoworkTreeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkTreeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkUsageResponse parses an HTTP response from a GetCoworkUsageWithResponse call
+func ParseGetCoworkUsageResponse(rsp *http.Response) (*GetCoworkUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkUsage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListCredentialEventsResponse parses an HTTP response from a ListCredentialEventsWithResponse call
 func ParseListCredentialEventsResponse(rsp *http.Response) (*ListCredentialEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -40752,6 +59414,433 @@ func ParseGetOrgDeletionPreviewResponse(rsp *http.Response) (*GetOrgDeletionPrev
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDocumentFoldersResponse parses an HTTP response from a ListDocumentFoldersWithResponse call
+func ParseListDocumentFoldersResponse(rsp *http.Response) (*ListDocumentFoldersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDocumentFoldersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentFolderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDocumentFolderResponse parses an HTTP response from a CreateDocumentFolderWithResponse call
+func ParseCreateDocumentFolderResponse(rsp *http.Response) (*CreateDocumentFolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDocumentFolderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DocumentFolder
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDocumentsResponse parses an HTTP response from a ListDocumentsWithResponse call
+func ParseListDocumentsResponse(rsp *http.Response) (*ListDocumentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDocumentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDocumentResponse parses an HTTP response from a CreateDocumentWithResponse call
+func ParseCreateDocumentResponse(rsp *http.Response) (*CreateDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Document
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveOwnDocumentsResponse parses an HTTP response from a MoveOwnDocumentsWithResponse call
+func ParseMoveOwnDocumentsResponse(rsp *http.Response) (*MoveOwnDocumentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveOwnDocumentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DocumentMoved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDocumentResponse parses an HTTP response from a GetDocumentWithResponse call
+func ParseGetDocumentResponse(rsp *http.Response) (*GetDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Document
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeDocumentResponse parses an HTTP response from a ChangeDocumentWithResponse call
+func ParseChangeDocumentResponse(rsp *http.Response) (*ChangeDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Document
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -44525,6 +63614,1419 @@ func ParseListPermissionHoldersResponse(rsp *http.Response) (*ListPermissionHold
 	return response, nil
 }
 
+// ParseListPresenceResponse parses an HTTP response from a ListPresenceWithResponse call
+func ParseListPresenceResponse(rsp *http.Response) (*ListPresenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPresenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PresenceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportPresenceResponse parses an HTTP response from a ReportPresenceWithResponse call
+func ParseReportPresenceResponse(rsp *http.Response) (*ReportPresenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportPresenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddProductItemResponse parses an HTTP response from a AddProductItemWithResponse call
+func ParseAddProductItemResponse(rsp *http.Response) (*AddProductItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddProductItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ProductItem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeProductItemResponse parses an HTTP response from a ChangeProductItemWithResponse call
+func ParseChangeProductItemResponse(rsp *http.Response) (*ChangeProductItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeProductItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductItem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFinishProductItemResponse parses an HTTP response from a FinishProductItemWithResponse call
+func ParseFinishProductItemResponse(rsp *http.Response) (*FinishProductItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishProductItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductItem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseHandOnProductItemResponse parses an HTTP response from a HandOnProductItemWithResponse call
+func ParseHandOnProductItemResponse(rsp *http.Response) (*HandOnProductItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HandOnProductItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductItem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetReceivedOrderResponse parses an HTTP response from a GetReceivedOrderWithResponse call
+func ParseGetReceivedOrderResponse(rsp *http.Response) (*GetReceivedOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReceivedOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddOrderResultResponse parses an HTTP response from a AddOrderResultWithResponse call
+func ParseAddOrderResultResponse(rsp *http.Response) (*AddOrderResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddOrderResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveOrderResultResponse parses an HTTP response from a RemoveOrderResultWithResponse call
+func ParseRemoveOrderResultResponse(rsp *http.Response) (*RemoveOrderResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveOrderResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetReceivedOrderFileResponse parses an HTTP response from a GetReceivedOrderFileWithResponse call
+func ParseGetReceivedOrderFileResponse(rsp *http.Response) (*GetReceivedOrderFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReceivedOrderFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSayToOrdererResponse parses an HTTP response from a SayToOrdererWithResponse call
+func ParseSayToOrdererResponse(rsp *http.Response) (*SayToOrdererResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SayToOrdererResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveProductProcessResponse parses an HTTP response from a RemoveProductProcessWithResponse call
+func ParseRemoveProductProcessResponse(rsp *http.Response) (*RemoveProductProcessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveProductProcessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeProductProcessResponse parses an HTTP response from a ChangeProductProcessWithResponse call
+func ParseChangeProductProcessResponse(rsp *http.Response) (*ChangeProductProcessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeProductProcessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductProcess
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProductsResponse parses an HTTP response from a ListProductsWithResponse call
+func ParseListProductsResponse(rsp *http.Response) (*ListProductsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProductsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateProductResponse parses an HTTP response from a CreateProductWithResponse call
+func ParseCreateProductResponse(rsp *http.Response) (*CreateProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Product
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveProductResponse parses an HTTP response from a RemoveProductWithResponse call
+func ParseRemoveProductResponse(rsp *http.Response) (*RemoveProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProductResponse parses an HTTP response from a GetProductWithResponse call
+func ParseGetProductResponse(rsp *http.Response) (*GetProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Product
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeProductResponse parses an HTTP response from a ChangeProductWithResponse call
+func ParseChangeProductResponse(rsp *http.Response) (*ChangeProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Product
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProductBoardResponse parses an HTTP response from a GetProductBoardWithResponse call
+func ParseGetProductBoardResponse(rsp *http.Response) (*GetProductBoardResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProductBoardResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductBoard
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProductImageResponse parses an HTTP response from a GetProductImageWithResponse call
+func ParseGetProductImageResponse(rsp *http.Response) (*GetProductImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProductImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListReceivedOrdersResponse parses an HTTP response from a ListReceivedOrdersWithResponse call
+func ParseListReceivedOrdersResponse(rsp *http.Response) (*ListReceivedOrdersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListReceivedOrdersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddProductProcessResponse parses an HTTP response from a AddProductProcessWithResponse call
+func ParseAddProductProcessResponse(rsp *http.Response) (*AddProductProcessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddProductProcessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ProductProcess
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePromoteProductResponse parses an HTTP response from a PromoteProductWithResponse call
+func ParsePromoteProductResponse(rsp *http.Response) (*PromoteProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PromoteProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Product
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePublishProductResponse parses an HTTP response from a PublishProductWithResponse call
+func ParsePublishProductResponse(rsp *http.Response) (*PublishProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PublishProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Product
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListProjectsResponse parses an HTTP response from a ListProjectsWithResponse call
 func ParseListProjectsResponse(rsp *http.Response) (*ListProjectsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -45415,6 +65917,340 @@ func ParseApproveBotRegistrationResponse(rsp *http.Response) (*ApproveBotRegistr
 	return response, nil
 }
 
+// ParseListBotChatsResponse parses an HTTP response from a ListBotChatsWithResponse call
+func ParseListBotChatsResponse(rsp *http.Response) (*ListBotChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotChatMessagesResponse parses an HTTP response from a ListBotChatMessagesWithResponse call
+func ParseListBotChatMessagesResponse(rsp *http.Response) (*ListBotChatMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotChatMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatMessageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostBotChatMessageResponse parses an HTTP response from a PostBotChatMessageWithResponse call
+func ParsePostBotChatMessageResponse(rsp *http.Response) (*PostBotChatMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostBotChatMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ChatMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadBotChatResponse parses an HTTP response from a ReadBotChatWithResponse call
+func ParseReadBotChatResponse(rsp *http.Response) (*ReadBotChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadBotChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotCoworkRoomMessagesResponse parses an HTTP response from a ListBotCoworkRoomMessagesWithResponse call
+func ParseListBotCoworkRoomMessagesResponse(rsp *http.Response) (*ListBotCoworkRoomMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotCoworkRoomMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoomMessageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostBotCoworkRoomMessageResponse parses an HTTP response from a PostBotCoworkRoomMessageWithResponse call
+func ParsePostBotCoworkRoomMessageResponse(rsp *http.Response) (*PostBotCoworkRoomMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostBotCoworkRoomMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkRoomMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseIssueRegisteredBotCredentialResponse parses an HTTP response from a IssueRegisteredBotCredentialWithResponse call
 func ParseIssueRegisteredBotCredentialResponse(rsp *http.Response) (*IssueRegisteredBotCredentialResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -45777,6 +66613,56 @@ func ParseTakeRegisteredBotMailResponse(rsp *http.Response) (*TakeRegisteredBotM
 	return response, nil
 }
 
+// ParseReportRegisteredBotPresenceResponse parses an HTTP response from a ReportRegisteredBotPresenceWithResponse call
+func ParseReportRegisteredBotPresenceResponse(rsp *http.Response) (*ReportRegisteredBotPresenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportRegisteredBotPresenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetBotRunsOnResponse parses an HTTP response from a SetBotRunsOnWithResponse call
 func ParseSetBotRunsOnResponse(rsp *http.Response) (*SetBotRunsOnResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -46071,6 +66957,189 @@ func ParseTransferOrgOwnershipResponse(rsp *http.Response) (*TransferOrgOwnershi
 	return response, nil
 }
 
+// ParseListWorkItemsResponse parses an HTTP response from a ListWorkItemsWithResponse call
+func ParseListWorkItemsResponse(rsp *http.Response) (*ListWorkItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorkItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkItemList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGiveWorkResponse parses an HTTP response from a GiveWorkWithResponse call
+func ParseGiveWorkResponse(rsp *http.Response) (*GiveWorkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GiveWorkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WorkItem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeWorkItemResponse parses an HTTP response from a ChangeWorkItemWithResponse call
+func ParseChangeWorkItemResponse(rsp *http.Response) (*ChangeWorkItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeWorkItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkItem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetRegistryResponse parses an HTTP response from a GetRegistryWithResponse call
 func ParseGetRegistryResponse(rsp *http.Response) (*GetRegistryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -46138,6 +67207,565 @@ func ParseDescribeGrnResponse(rsp *http.Response) (*DescribeGrnResponse, error) 
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUploadOrderFileResponse parses an HTTP response from a UploadOrderFileWithResponse call
+func ParseUploadOrderFileResponse(rsp *http.Response) (*UploadOrderFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadOrderFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyOrdersResponse parses an HTTP response from a ListMyOrdersWithResponse call
+func ParseListMyOrdersResponse(rsp *http.Response) (*ListMyOrdersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyOrdersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyOrderResponse parses an HTTP response from a GetMyOrderWithResponse call
+func ParseGetMyOrderResponse(rsp *http.Response) (*GetMyOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrderDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAskOrderChangesResponse parses an HTTP response from a AskOrderChangesWithResponse call
+func ParseAskOrderChangesResponse(rsp *http.Response) (*AskOrderChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AskOrderChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Order
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyOrderFileResponse parses an HTTP response from a GetMyOrderFileWithResponse call
+func ParseGetMyOrderFileResponse(rsp *http.Response) (*GetMyOrderFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyOrderFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSayToMakerResponse parses an HTTP response from a SayToMakerWithResponse call
+func ParseSayToMakerResponse(rsp *http.Response) (*SayToMakerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SayToMakerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrderMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawOrderResponse parses an HTTP response from a WithdrawOrderWithResponse call
+func ParseWithdrawOrderResponse(rsp *http.Response) (*WithdrawOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Order
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListStoreProductsResponse parses an HTTP response from a ListStoreProductsWithResponse call
+func ParseListStoreProductsResponse(rsp *http.Response) (*ListStoreProductsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListStoreProductsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StoreProductList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetStoreProductResponse parses an HTTP response from a GetStoreProductWithResponse call
+func ParseGetStoreProductResponse(rsp *http.Response) (*GetStoreProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStoreProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StoreProduct
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetStoreProductImageResponse parses an HTTP response from a GetStoreProductImageWithResponse call
+func ParseGetStoreProductImageResponse(rsp *http.Response) (*GetStoreProductImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStoreProductImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePlaceOrderResponse parses an HTTP response from a PlaceOrderWithResponse call
+func ParsePlaceOrderResponse(rsp *http.Response) (*PlaceOrderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PlaceOrderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Order
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

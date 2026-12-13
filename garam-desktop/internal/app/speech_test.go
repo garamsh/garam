@@ -67,7 +67,7 @@ func TestReplyNotifierRun_WordsAChatInTheChosenLanguage(t *testing.T) {
 	var sent []app.Notification
 	send := func(n app.Notification) error { sent = append(sent, n); return nil }
 	sleep := func(context.Context, time.Duration) error { return context.Canceled }
-	app.NewReplyNotifier(replied{}, nil, send, sleep, chose("ko")).Run(t.Context(), func(err error) { t.Error(err) })
+	app.NewReplyNotifier(replied{}, send, sleep, chose("ko")).Run(t.Context(), func(err error) { t.Error(err) })
 	assert.Equal(t, []app.Notification{{ID: "m1", Chat: "mira", Title: "mira님이 답했습니다", Body: "garam을 열어 읽어 보세요."}}, sent)
 }
 
@@ -119,13 +119,4 @@ func TestNotifier_WordsABotThatCouldNotStartInKorean(t *testing.T) {
 	}
 	app.NewNotifier(list, send, sleep, chose("ko")).Run(ctx, func(err error) { t.Error(err) })
 	assert.Equal(t, []app.Notification{{Bot: "tester", Title: "tester 시작하지 못함", Body: "garam을 열어 이유를 확인하세요."}}, sent)
-}
-
-func TestReplyNotifierRun_WordsAHandOffInKorean(t *testing.T) {
-	var sent []app.Notification
-	send := func(n app.Notification) error { sent = append(sent, n); return nil }
-	sleep := func(context.Context, time.Duration) error { return context.Canceled }
-	titles := func(context.Context, string) (string, error) { return "초안", nil }
-	app.NewReplyNotifier(handed{}, titles, send, sleep, chose("ko")).Run(t.Context(), func(err error) { t.Error(err) })
-	assert.Equal(t, []app.Notification{{ID: "w1", Item: "draft", Title: "mira님이 초안을(를) 넘겼습니다", Body: "garam을 열어 확인하세요."}}, sent)
 }

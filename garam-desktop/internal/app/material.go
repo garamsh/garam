@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
@@ -135,6 +136,31 @@ func (a documentAuthors) Author(ctx context.Context, id string) (string, error) 
 type recordedTools struct {
 	bottool.Service
 	material *lateMaterial
+	// opens writes a bot's read of another bot's document to that bot's
+	// record; nil writes none.
+	opens *DocumentOpens
+}
+
+// readingTools are the tools that read the content of a document,
+// which a bot may not make or change but another bot may open.
+var readingTools = map[string]bool{
+	bottool.ReadDocument:     true,
+	bottool.ReadCanvas:       true,
+	bottool.ExportCanvasPage: true,
+	bottool.ListVersions:     true,
+	bottool.ListSuggestions:  true,
+}
+
+// opened writes the open of the document id by bot to the record of the
+// bot that made it. A bot the table denies is not refused here: the
+// read stood, and the document's own access decided it.
+func (t recordedTools) opened(ctx context.Context, bot, id string) {
+	if t.opens == nil || id == "" {
+		return
+	}
+	if err := t.opens.Open(ctx, bot, id); err != nil && !errors.Is(err, botaccess.ErrDenied) {
+		slog.WarnContext(ctx, "the open of a document was not recorded", "error", err)
+	}
 }
 
 // documentArgument names the argument that holds the document's
@@ -178,6 +204,9 @@ func (t recordedTools) Call(ctx context.Context, c bottool.Call) bottool.Answer 
 		}
 		id, _ := args[name].(string)
 		t.material.document(ctx, c.Bot, id)
+		if readingTools[c.Name] {
+			t.opened(ctx, c.Bot, id)
+		}
 		return a
 	}
 	if name, ok := documentAnswer[c.Name]; ok {

@@ -158,3 +158,62 @@ export {
   lookupBotCreationRequests,
   type BotCreationRequest,
 } from "./api/bot-requests";
+export {
+  lookupChatMessages,
+  lookupChats,
+  type ChatList,
+  type ChatMessages,
+  type ChatMessage,
+  type Conversation,
+} from "./api/chat";
+export {
+  lookupPresence,
+  lookupWorkItems,
+  type PresenceStatus,
+  type WorkItem,
+  type WorkState,
+} from "./api/presence";
+export {
+  lookupDocument,
+  lookupDocumentFolders,
+  lookupDocuments,
+  type DocumentFolder,
+  type DocumentFolderList,
+  type DocumentList,
+  type DocumentSummary,
+  type OrgDocument,
+} from "./api/documents";
+export {
+  COWORK_TYPES,
+  lookupCoworkChildren,
+  lookupCoworkNode,
+  lookupCoworkPins,
+  lookupCoworkTree,
+  type CoworkDrawer,
+  type CoworkNode,
+  type CoworkNodeList,
+  type CoworkNodeType,
+} from "./api/cowork";
+export {
+  lookupProductBoard,
+  lookupProductOrder,
+  lookupProductOrders,
+  lookupProducts,
+  type Product,
+  type ProductBoard,
+  type OrderFile,
+  type ProductOrder,
+  type ProductOrderDetail,
+  type ProductItem,
+  type ProductProcess,
+} from "./api/products";
+export {
+  lookupMyOrder,
+  lookupMyOrders,
+  lookupOrderingNames,
+  lookupStoreProduct,
+  lookupStoreProducts,
+  type OrderingName,
+  type StoreProduct,
+} from "./api/store";
+export { storeKinds, type StoreKind } from "./store-kinds";

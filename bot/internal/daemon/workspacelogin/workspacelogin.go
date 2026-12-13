@@ -39,7 +39,7 @@ const MaxCode = 1024
 const execTimeout = 20 * time.Second
 
 // ErrNoAddress is Address's answer when the login printed none in time.
-var ErrNoAddress = errors.New("Claude Code's sign-in printed no address in time")
+var ErrNoAddress = errors.New("the sign-in of Claude Code printed no address in time")
 
 // SignIn is one sign-in running in one workspace.
 type SignIn struct {
@@ -91,7 +91,7 @@ func Start(ctx context.Context, ex Execer, name workspace.Name, cfg Config) (*Si
 	}
 	dir := strings.TrimSpace(string(res.Stdout))
 	if res.ExitCode != 0 || !path.IsAbs(dir) || strings.ContainsAny(dir, "\r\n") {
-		return nil, errors.New("Claude Code's sign-in could not be started in the workspace")
+		return nil, errors.New("the sign-in of Claude Code could not be started in the workspace")
 	}
 	s.dir = dir
 

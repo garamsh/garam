@@ -58,11 +58,7 @@ type Service interface {
 	Join(ctx context.Context, id string) (Joined, error)
 	// Choose makes id current, empty for this PC only.
 	Choose(ctx context.Context, id string) error
-	// SetRepresentative makes bot the representative of id, empty for
-	// the default.
-	SetRepresentative(ctx context.Context, id, bot string) (Joined, error)
-	// SetRegistered registers exactly bots with id, beside the
-	// representative.
+	// SetRegistered registers exactly bots with id.
 	SetRegistered(ctx context.Context, id string, bots []string) (Joined, error)
 	// EndRegistration ends bot's registration with id, which its owner
 	// may do at any time: the organization no longer lists it, and the
@@ -70,7 +66,7 @@ type Service interface {
 	// registered is left as it is.
 	EndRegistration(ctx context.Context, id, bot string) (Joined, error)
 	// Showing answers the identifiers of the joined organizations bot
-	// is shown to, as the representative or a registered bot, in the
+	// is shown to, as a registered bot, in the
 	// order they were joined. It reads no account.
 	Showing(ctx context.Context, bot string) ([]string, error)
 	// Leave forgets id. This PC's bots and documents stay.
@@ -122,7 +118,7 @@ func (s *service) Showing(ctx context.Context, bot string) ([]string, error) {
 	}
 	shown := []string{}
 	for _, j := range joined {
-		if j.Representative == bot || slices.Contains(j.Registered, bot) {
+		if slices.Contains(j.Registered, bot) {
 			shown = append(shown, j.ID)
 		}
 	}
@@ -240,22 +236,6 @@ func (s *service) Choose(ctx context.Context, id string) error {
 	return s.repository.SetCurrent(ctx, id)
 }
 
-func (s *service) SetRepresentative(ctx context.Context, id, bot string) (Joined, error) {
-	if bot != "" {
-		bots, err := s.bots(ctx)
-		if err != nil {
-			return Joined{}, err
-		}
-		if !slices.ContainsFunc(bots, func(p participant.Participant) bool { return p.ID == bot }) {
-			return Joined{}, ErrBot
-		}
-	}
-	if err := s.repository.SetRepresentative(ctx, id, bot); err != nil {
-		return Joined{}, err
-	}
-	return s.one(ctx, id)
-}
-
 func (s *service) SetRegistered(ctx context.Context, id string, registered []string) (Joined, error) {
 	bots, err := s.bots(ctx)
 	if err != nil {
@@ -301,11 +281,10 @@ func (s *service) one(ctx context.Context, id string) (Joined, error) {
 	return joined[i], nil
 }
 
-// joined answers every joined organization, each with the representative
-// the owner chose, if any, and without it among the registered bots. No
-// bot is the representative by default: a bot is shown to an
-// organization only when its owner puts it there or it is registered
-// (ADR-0258).
+// joined answers every joined organization, each with the bots
+// registered with it. A bot is shown to an organization only when it is
+// a registered bot, made from a SOUL its owner offered or its
+// organization asked for (ADR-0258).
 func (s *service) joined(ctx context.Context) ([]Joined, error) {
 	records, err := s.repository.List(ctx)
 	if err != nil {
@@ -313,13 +292,7 @@ func (s *service) joined(ctx context.Context) ([]Joined, error) {
 	}
 	joined := make([]Joined, 0, len(records))
 	for _, r := range records {
-		j := Joined{
-			ID: r.ID, Name: r.Name, JoinedAt: r.JoinedAt,
-			Representative: r.Representative, Chosen: r.Representative != "",
-		}
-		j.Registered = slices.DeleteFunc(slices.Clone(r.Registered), func(bot string) bool {
-			return bot == j.Representative
-		})
+		j := Joined{ID: r.ID, Name: r.Name, JoinedAt: r.JoinedAt, Registered: slices.Clone(r.Registered)}
 		if j.Registered == nil {
 			j.Registered = []string{}
 		}

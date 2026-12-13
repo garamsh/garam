@@ -27,8 +27,8 @@ export function Isolation(bot: string): $CancellablePromise<$models.BotIsolation
 
 /**
  * Mixed answers how many organizations' material the bot has handled:
- * those whose products it ordered from and got a result back. The PC
- * holds no other record of where material came from.
+ * those whose products it ordered from and got a result back, and
+ * those of the mail, chat messages and documents it handled.
  */
 export function Mixed(bot: string): $CancellablePromise<$models.MixedOrganizations> {
     return $Call.ByID(442471649, bot);

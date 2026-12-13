@@ -17,6 +17,8 @@ import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
 import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
+import { stubCowork } from "./stubCowork";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 import {
   AdmitOutcome,
   DeveloperOutcome,
@@ -25,6 +27,7 @@ import {
   Fault,
   type Listing,
   ListingState,
+  MemoryState,
   StartOutcome,
 } from "./place";
 import { LanguageProvider } from "./i18n";
@@ -55,6 +58,8 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubHub,
     ...stubWorkspace,
     ...stubOrganization,
+    ...stubCowork,
+    ...stubRegisteredBots,
     ...stubCluster,
     listBots: async () => listing,
     daemonStatus: async () => ({
@@ -86,6 +91,13 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     stop: async () => ({ afterCurrentUnsupported: false }),
     start: async () => {},
     restart: async () => {},
+    deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+    memory: async () => ({
+      state: MemoryState.MemoryRead,
+      lines: [],
+      files: [],
+    }),
+    forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
     openLink: () => {},
     ...over,
   };

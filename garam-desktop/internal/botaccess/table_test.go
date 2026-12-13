@@ -9,7 +9,7 @@ import (
 )
 
 func TestAllows(t *testing.T) {
-	targets := []botaccess.Target{botaccess.TargetMailbox, botaccess.TargetChat}
+	targets := []botaccess.Target{botaccess.TargetMailbox, botaccess.TargetChat, botaccess.TargetDocument}
 	tests := []struct {
 		name    string
 		subject botaccess.Subject

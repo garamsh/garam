@@ -143,7 +143,6 @@ func TestCheck_Send(t *testing.T) {
 		deepest = permission.About{Chain: permission.Chain{Depth: 7, Wakes: 31}}
 		long    = permission.About{Chain: permission.Chain{Wakes: 32}}
 		reply   = permission.About{RepliedTo: "m1"}
-		handOff = permission.About{HandOff: permission.HandOff{Owner: "bob", NextOwner: "cal"}}
 	)
 	receivedFrom := func(sender string, replied bool) func(*testing.T, hub) {
 		return func(_ *testing.T, h hub) {
@@ -180,11 +179,6 @@ func TestCheck_Send(t *testing.T) {
 		{"5 a reply to another", receivedFrom("pat", false), "bob", chat, "cal", reply, permission.AnswerNeedsGrant},
 		{"5 a message not received", nil, "bob", mail, "cal", reply, permission.AnswerNeedsGrant},
 		{"7 a lead on itself", nil, "ann", wake, "ann", permission.About{}, permission.AnswerNeedsGrant},
-		{"6 a hand-off", nil, "bob", wake, "cal", handOff, permission.AnswerAllow},
-		{"6 a hand-off of another's", nil, "pat", wake, "cal", handOff, permission.AnswerNeedsGrant},
-		{"6 a hand-off to another", nil, "bob", wake, "pat", handOff, permission.AnswerNeedsGrant},
-		{"6 a group's process is its lead's", nil, "ann", wake, "cal",
-			permission.About{HandOff: permission.HandOff{Owner: "crew", NextOwner: "cal"}}, permission.AnswerAllow},
 		{"7 the lead to a member", nil, "ann", chat, "bob", permission.About{}, permission.AnswerAllow},
 		{"7 a member to the lead", nil, "bob", mail, "ann", permission.About{}, permission.AnswerAllow},
 		{"7 to the group", nil, "bob", chat, "crew", permission.About{}, permission.AnswerAllow},

@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
-	"github.com/garamsh/garam/garam-desktop/internal/order"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 type fakeParticipants struct {
@@ -29,11 +31,12 @@ func (f fakeParticipants) WorkspaceDefault(context.Context) (participant.Workspa
 }
 
 type fakeOrders struct {
-	order.Service
-	got []order.Order
+	bottool.Board
+	got []bottool.Order
+	err error
 }
 
-func (f fakeOrders) Orders(context.Context, string) ([]order.Order, error) { return f.got, nil }
+func (f fakeOrders) Orders(context.Context, string) ([]bottool.Order, error) { return f.got, f.err }
 
 type fakeMaterial struct {
 	material.Service
@@ -70,12 +73,12 @@ func TestBotStatusIsolation_ReadsTheKindTheBotNamesOrTheDefault(t *testing.T) {
 }
 
 func TestBotStatusMixed_CountsDeliveredOrdersOfEachOrganizationOnce(t *testing.T) {
-	orders := []order.Order{
-		{Organization: "a", State: order.StateDelivered},
-		{Organization: "a", State: order.StateDelivered},
-		{Organization: "b", State: order.StateDelivered},
-		{Organization: "c", State: order.StateWithdrawn},
-		{Organization: "", State: order.StateDelivered},
+	orders := []bottool.Order{
+		{Maker: "a", State: "delivered"},
+		{Maker: "a", State: "delivered"},
+		{Maker: "b", State: "delivered"},
+		{Maker: "c", State: "withdrawn"},
+		{Maker: "", State: "delivered"},
 	}
 	s := NewBotStatusService(nil, nil, fakeOrders{got: orders}, fakeMaterial{})
 	got, err := s.Mixed(context.Background(), "ada")
@@ -92,7 +95,7 @@ func TestBotStatusMixed_CountsDeliveredOrdersOfEachOrganizationOnce(t *testing.T
 }
 
 func TestBotStatusMixed_CountsTheOrganizationsOfMailChatAndDocumentsWithThoseOfOrders(t *testing.T) {
-	orders := []order.Order{{Organization: "a", State: order.StateDelivered}}
+	orders := []bottool.Order{{Maker: "a", State: "delivered"}}
 	s := NewBotStatusService(nil, nil, fakeOrders{got: orders}, fakeMaterial{got: []string{"a", "b"}})
 	got, err := s.Mixed(context.Background(), "ada")
 	if err != nil {
@@ -104,5 +107,19 @@ func TestBotStatusMixed_CountsTheOrganizationsOfMailChatAndDocumentsWithThoseOfO
 	none, err := NewBotStatusService(nil, nil, fakeOrders{}, fakeMaterial{got: []string{"b"}}).Mixed(context.Background(), "ada")
 	if err != nil || none.Count != 1 || none.Mixed {
 		t.Fatalf("got %+v, %v, want the one organization of what it handled, not mixed", none, err)
+	}
+}
+
+func TestBotStatusMixed_ReadsNoOrdersOfABotThatIsNoOrganizations(t *testing.T) {
+	for _, err := range []error{registeredbot.ErrNotRegistered, registeredbot.ErrNoCredential} {
+		s := NewBotStatusService(nil, nil, fakeOrders{err: err}, fakeMaterial{got: []string{"b"}})
+		got, mixedErr := s.Mixed(context.Background(), "ada")
+		if mixedErr != nil || got.Count != 1 || got.Mixed {
+			t.Fatalf("got %+v, %v, want the one organization of what it handled", got, mixedErr)
+		}
+	}
+	gone := errors.New("offline")
+	if _, err := NewBotStatusService(nil, nil, fakeOrders{err: gone}, fakeMaterial{}).Mixed(context.Background(), "ada"); !errors.Is(err, gone) {
+		t.Fatalf("err = %v, want the platform's failure", err)
 	}
 }

@@ -32,6 +32,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if len(spec.SocketDirs) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directories: a Pod runs on a node, not on the caller's host", v1alpha1.ErrUnsupported)
 	}
+	if len(spec.GatewayHosts) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the Pod provider does not forward them", v1alpha1.ErrUnsupported)
+	}
 	if err := checkLabels(spec); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}

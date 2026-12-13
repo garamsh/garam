@@ -578,7 +578,9 @@ platform's, in [organizations.md](./organizations.md) and
   `hub.db`, each node a markdown file with its properties on top, in
   the node format `internal/document/node.go` copies from the
   platform's, its versions under `.history/`; `CoworkService` binds it
-  to the page as the owner (ADR 0290).
+  to the page as the owner (ADR 0290). The Cowork's pins, the personal
+  space's and each organization's, are this PC's, in
+  `cowork-pins.json` beside `hub.db` (ADR 0291).
 
 ## Organizations
 
@@ -726,6 +728,8 @@ platform's, in [organizations.md](./organizations.md) and
   — documents edited live through Yjs in `hub.db`, bots' changes merged
   over the version they read, versions, folders' rules, suggestions and
   draft copies; supersedes 0219 decision 18 in part
+- [ADR 0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
+  — the Cowork screens, with pins kept on this PC for every space
 - [ADR 0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
   — a personal space's Cowork kept on this PC as markdown node files in
   the organization's node format, with a history, a trash and the

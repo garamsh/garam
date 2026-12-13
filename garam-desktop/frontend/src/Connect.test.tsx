@@ -32,6 +32,7 @@ import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
 import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
+import { stubCowork } from "./stubCowork";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import { PROGRESS_MS } from "./useConnection";
 
@@ -79,6 +80,7 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   ...stubHub,
   ...stubWorkspace,
   ...stubOrganization,
+  ...stubCowork,
   ...stubRegisteredBots,
   ...stubCluster,
   listBots: async () => ({

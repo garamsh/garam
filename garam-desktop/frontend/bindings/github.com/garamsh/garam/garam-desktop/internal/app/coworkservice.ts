@@ -3,7 +3,8 @@
 
 /**
  * CoworkService is the personal space's Cowork as the owner reads and
- * writes it on this PC: what the page writes is the owner's.
+ * writes it on this PC: what the page writes is the owner's. It keeps
+ * every space's pins.
  * @module
  */
 
@@ -57,6 +58,22 @@ export function CoworkNode(id: string): $CancellablePromise<document$0.Node> {
 }
 
 /**
+ * CoworkPins answers the nodes space pins, the first pinned first;
+ * space is empty for the person's own.
+ */
+export function CoworkPins(space: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3421171361, space);
+}
+
+/**
+ * CoworkTree answers every node outside the trash and the bots' memory,
+ * without their bodies, a drawer before what it holds.
+ */
+export function CoworkTree(): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(3427976097);
+}
+
+/**
  * CoworkVersion answers one version of a node.
  */
 export function CoworkVersion(id: string, version: number): $CancellablePromise<document$0.NodeVersion> {
@@ -83,6 +100,13 @@ export function CreateCoworkNode(draft: document$0.NodeDraft): $CancellablePromi
  */
 export function MoveCoworkNode(id: string, move: document$0.NodeMove): $CancellablePromise<document$0.Node> {
     return $Call.ByID(199788288, id, move);
+}
+
+/**
+ * PinCoworkNode pins node on top of space's tree.
+ */
+export function PinCoworkNode(space: string, node: string): $CancellablePromise<void> {
+    return $Call.ByID(1062827538, space, node);
 }
 
 /**
@@ -119,4 +143,11 @@ export function SearchCowork(under: string, query: string): $CancellablePromise<
  */
 export function TrashCoworkNode(id: string): $CancellablePromise<document$0.Node> {
     return $Call.ByID(517527687, id);
+}
+
+/**
+ * UnpinCoworkNode takes node off space's pins.
+ */
+export function UnpinCoworkNode(space: string, node: string): $CancellablePromise<void> {
+    return $Call.ByID(3683205631, space, node);
 }

@@ -313,17 +313,49 @@ type CoworkStore interface {
 	Location() string
 }
 
+// CoworkPins are the nodes each space pins on top of its tree, kept on
+// this PC (ADR-0291); the person's own space is the empty one.
+type CoworkPins interface {
+	Pinned(ctx context.Context, space string) ([]string, error)
+	Pin(ctx context.Context, space, node string) error
+	Unpin(ctx context.Context, space, node string) error
+}
+
 // CoworkService is the personal space's Cowork as the owner reads and
-// writes it on this PC: what the page writes is the owner's.
+// writes it on this PC: what the page writes is the owner's. It keeps
+// every space's pins.
 type CoworkService struct {
 	nodes CoworkStore
+	pins  CoworkPins
 	emit  func(event string, data any)
 }
 
-// NewCoworkService returns the service over the personal Cowork, which
-// sends the page each change it makes through emit.
-func NewCoworkService(nodes CoworkStore, emit func(event string, data any)) *CoworkService {
-	return &CoworkService{nodes: nodes, emit: emit}
+// NewCoworkService returns the service over the personal Cowork and the
+// pins, which sends the page each change it makes through emit.
+func NewCoworkService(nodes CoworkStore, pins CoworkPins, emit func(event string, data any)) *CoworkService {
+	return &CoworkService{nodes: nodes, pins: pins, emit: emit}
+}
+
+// CoworkTree answers every node outside the trash and the bots' memory,
+// without their bodies, a drawer before what it holds.
+func (s *CoworkService) CoworkTree(ctx context.Context) ([]document.Node, error) {
+	return s.nodes.Tree(ctx)
+}
+
+// CoworkPins answers the nodes space pins, the first pinned first;
+// space is empty for the person's own.
+func (s *CoworkService) CoworkPins(ctx context.Context, space string) ([]string, error) {
+	return s.pins.Pinned(ctx, space)
+}
+
+// PinCoworkNode pins node on top of space's tree.
+func (s *CoworkService) PinCoworkNode(ctx context.Context, space, node string) error {
+	return s.pins.Pin(ctx, space, node)
+}
+
+// UnpinCoworkNode takes node off space's pins.
+func (s *CoworkService) UnpinCoworkNode(ctx context.Context, space, node string) error {
+	return s.pins.Unpin(ctx, space, node)
 }
 
 // changed sends the page that the node id changed, where err is nil.

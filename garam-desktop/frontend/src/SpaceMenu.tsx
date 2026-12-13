@@ -5,6 +5,7 @@ import {
   ChevronRightIcon,
   FileTextIcon,
   InboxIcon,
+  LayoutGridIcon,
   MessageCircleIcon,
   ShieldCheckIcon,
   UsersIcon,
@@ -16,6 +17,7 @@ import { MENU_WORDS, type MenuKey } from "./shellMenu";
 
 const ICONS: Record<MenuKey, LucideIcon> = {
   chat: MessageCircleIcon,
+  cowork: LayoutGridIcon,
   documents: FileTextIcon,
   products: BoxIcon,
   bots: BotIcon,

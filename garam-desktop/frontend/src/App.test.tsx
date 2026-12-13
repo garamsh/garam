@@ -22,6 +22,7 @@ import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { toMenu } from "./shellTesting";
 import { organizationsOf } from "./stubOrganization";
+import { stubCowork } from "./stubCowork";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import { stubCluster } from "./stubCluster";
@@ -85,6 +86,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubHub,
   ...stubWorkspace,
   ...stubOrganization,
+  ...stubCowork,
   ...stubRegisteredBots,
   ...stubCluster,
   listBots: async () => ({

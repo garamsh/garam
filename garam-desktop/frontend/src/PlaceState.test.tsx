@@ -17,6 +17,7 @@ import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
 import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
+import { stubCowork } from "./stubCowork";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import {
   AdmitOutcome,
@@ -57,6 +58,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubHub,
     ...stubWorkspace,
     ...stubOrganization,
+    ...stubCowork,
     ...stubRegisteredBots,
     ...stubCluster,
     listBots: async () => listing,

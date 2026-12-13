@@ -263,6 +263,9 @@ type NodeStore interface {
 	// Children answers the nodes in the drawer at parent, empty for the
 	// top, by name and without their bodies.
 	Children(ctx context.Context, parent string) ([]Node, error)
+	// Tree answers every node outside the trash and the bots' memory,
+	// without their bodies, a drawer before what it holds.
+	Tree(ctx context.Context) ([]Node, error)
 	// Node answers a node with its body.
 	Node(ctx context.Context, id string) (Node, error)
 	CreateNode(ctx context.Context, author string, d NodeDraft) (Node, error)

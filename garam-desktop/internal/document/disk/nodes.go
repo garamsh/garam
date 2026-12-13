@@ -531,3 +531,20 @@ func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error
 	}
 	return n, data, nil
 }
+
+// Tree implements document.NodeStore: what is outside the trash and
+// the bots' memory, without bodies, a drawer before what it holds.
+func (s *Store) Tree(_ context.Context) ([]document.Node, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []document.Node{}
+	err := s.walk("", func(n document.Node) error {
+		if n.Reserved != "" || document.InTrash(n.Path) || document.InMemory(n.Path) {
+			return nil
+		}
+		n.Body = ""
+		out = append(out, n)
+		return nil
+	})
+	return out, err
+}

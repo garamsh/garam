@@ -1,3 +1,4 @@
+import { coworkEn } from "./messages.cowork.en";
 import { docsEn } from "./messages.docs.en";
 import { inboxEn } from "./messages.inbox.en";
 import { settingsEn } from "./messages.settings.en";
@@ -332,6 +333,7 @@ export const en = {
   ...inboxEn,
   ...shellEn,
   ...orgEn,
+  ...coworkEn,
 } as const;
 
 // A word of the app.

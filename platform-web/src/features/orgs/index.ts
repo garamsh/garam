@@ -185,7 +185,7 @@ export {
 } from "./api/documents";
 export {
   COWORK_TYPES,
-  TODO_STATUSES,
+  COWORK_STATUSES,
   lookupCoworkChildren,
   lookupCoworkNode,
   lookupCoworkPeople,

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { LocalTime } from "@/components/local-time";
 import {
-  TODO_STATUSES,
+  COWORK_STATUSES,
   type CoworkDrawer,
   type CoworkNode,
   type CoworkPerson,
@@ -253,7 +253,7 @@ export function Children({
         ]
       : [
           ...(todos.length > 0
-            ? TODO_STATUSES.map((status) => ({
+            ? COWORK_STATUSES.map((status) => ({
                 key: `status-${status}`,
                 label: statusSaid(status, t),
                 nodes: todos.filter((node) => node.todo?.status === status),

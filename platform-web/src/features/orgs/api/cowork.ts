@@ -23,7 +23,7 @@ export type CoworkTodo = components["schemas"]["CoworkTodo"];
 export type CoworkTodoStatus = components["schemas"]["CoworkTodoStatus"];
 
 /** Where a to-do stands, in the order a board lays them out (ADR-0294). */
-export const TODO_STATUSES = [
+export const COWORK_STATUSES = [
   "planned",
   "doing",
   "waiting",
@@ -62,7 +62,7 @@ const Schedule = z.object({
 const Todo = z.object({
   assignee: z.string().optional(),
   accountable: z.string(),
-  status: z.enum(TODO_STATUSES),
+  status: z.enum(COWORK_STATUSES),
   due: z.string().optional(),
   runs: z.array(
     z.object({

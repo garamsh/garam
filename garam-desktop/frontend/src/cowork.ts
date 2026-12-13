@@ -1,4 +1,5 @@
 import {
+  CoworkRoomService,
   CoworkService,
   OrgCoworkService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -18,6 +19,13 @@ export type NodeChange = document.NodeChange;
 export type NodeMove = document.NodeMove;
 export type Drawer = document.Drawer;
 export type Field = document.Field;
+export type Room = document.Room;
+export type RoomMember = document.RoomMember;
+export type RoomMessage = document.RoomMessage;
+export type RoomMessagePage = document.RoomMessagePage;
+export type Meeting = document.Meeting;
+export type MeetingDraft = document.MeetingDraft;
+export type ActionItem = document.ActionItem;
 
 // The paths of the two drawers garam keeps in every Cowork.
 export const TRASH = ".trash";
@@ -43,6 +51,19 @@ export interface CoworkSpace {
   pins: () => Promise<string[]>;
   pin: (id: string) => Promise<void>;
   unpin: (id: string) => Promise<void>;
+  // A chat room (ADR-0293): who is in it and its meetings, what is
+  // said in it, a page at a time, and the meetings held in it.
+  room: (id: string) => Promise<Room>;
+  setRoomMembers: (id: string, members: string[]) => Promise<Room>;
+  roomMessages: (id: string, before: string) => Promise<RoomMessagePage>;
+  postRoomMessage: (id: string, body: string) => Promise<RoomMessage>;
+  startMeeting: (id: string, draft: MeetingDraft) => Promise<Meeting>;
+  endMeeting: (room: string, meeting: string) => Promise<Meeting>;
+  addActionItem: (
+    room: string,
+    meeting: string,
+    item: ActionItem,
+  ) => Promise<CoworkNode>;
 }
 
 // The pins are this PC's for every space (ADR-0291).
@@ -66,6 +87,19 @@ const personal: CoworkSpace = {
   restore: async (id) => await CoworkService.RestoreCoworkNode(id),
   purge: async (id) => await CoworkService.PurgeCoworkNode(id),
   ...pinsOf(""),
+  room: async (id) => await CoworkRoomService.CoworkRoom(id),
+  setRoomMembers: async (id, members) =>
+    await CoworkRoomService.SetCoworkRoomMembers(id, members),
+  roomMessages: async (id, before) =>
+    await CoworkRoomService.CoworkRoomMessages(id, before),
+  postRoomMessage: async (id, body) =>
+    await CoworkRoomService.PostCoworkRoomMessage(id, body),
+  startMeeting: async (id, draft) =>
+    await CoworkRoomService.StartCoworkMeeting(id, draft),
+  endMeeting: async (room, meeting) =>
+    await CoworkRoomService.EndCoworkMeeting(room, meeting),
+  addActionItem: async (room, meeting, item) =>
+    await CoworkRoomService.AddCoworkActionItem(room, meeting, item),
 };
 
 const organization = (org: string): CoworkSpace => ({
@@ -81,6 +115,19 @@ const organization = (org: string): CoworkSpace => ({
   restore: async (id) => await OrgCoworkService.Restore(org, id),
   purge: async (id) => await OrgCoworkService.Purge(org, id),
   ...pinsOf(org),
+  room: async (id) => await OrgCoworkService.Room(org, id),
+  setRoomMembers: async (id, members) =>
+    await OrgCoworkService.SetRoomMembers(org, id, members),
+  roomMessages: async (id, before) =>
+    await OrgCoworkService.RoomMessages(org, id, before),
+  postRoomMessage: async (id, body) =>
+    await OrgCoworkService.PostRoomMessage(org, id, body),
+  startMeeting: async (id, draft) =>
+    await OrgCoworkService.StartMeeting(org, id, draft),
+  endMeeting: async (room, meeting) =>
+    await OrgCoworkService.EndMeeting(org, room, meeting),
+  addActionItem: async (room, meeting, item) =>
+    await OrgCoworkService.AddActionItem(org, room, meeting, item),
 });
 
 // What the page asks of the core about a space's Cowork: the person's

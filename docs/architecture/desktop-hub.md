@@ -354,16 +354,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   after the window is up, and keeps in `hub.db` (`mvmd_host`, `sqlite/`)
   what it came to: `ready` with the Machine API's URL and the paths of
   the caller files, `noKvm`, `hostUnfit`, `failed`, `refused` or
-  `noPkexec`; a PC without mvmd is `notInstalled` and keeps nothing.
+  `noPkexec`, with mvm-proxy's address and authority where the setup
+  names them (migration 0046); a PC without mvmd is `notInstalled` and
+  keeps nothing.
   No state is asked again at a start; `MvmdService.Enable`, which the
   owner turns protection on with, runs setup again. A caller
   certificate in its last 30 days renews at the start. On a PC set up,
-  `Gateway` keeps each HTTP secret as a caller-owned secret of the
-  Machine API, named by its identifier, its sites as the hosts, the
-  value substituted in headers only; `internal/secret/` puts it after
-  an add or a change and deletes it after a removal, answers a step the
+  `Gateway` keeps a copy of each HTTP secret for each bot given and
+  allowed it, as a caller-owned secret of the Machine API named by
+  `secret.GatewayName`, its sites as the hosts, the value substituted
+  in headers only (ADR-0296); `internal/secret/` brings the gateway in
+  step after an add, a change, a removal, a give and a take-back, so a
+  take-back deletes that bot's copy at once, answers a step the
   gateway did not take as `gatewayRefused` with the hub's step kept,
-  and `SyncGateway` brings the gateway in step at every start. A site
+  and `SyncGateway` brings the gateway in step at every start. A bot on
+  mvmd is given `secret.StandIn` in its variable in place of the
+  value. A site
   that is an address is refused before anything is sent; a model key
   and a secret of another kind are not put (#2796). On a PC not set
   up, the hub asks nothing of the gateway. Values go in plaintext over
@@ -371,8 +377,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   so there each HTTP secret is `gatewayRefused` until the hub seals it
   (#2795). Interface 3's release 0.12.0 lets a Machine bind a stand-in
   to such a secret by name, so its value stays in the gateway
-  (garam-bot ADR 0085); the daemon binding the secrets a bot was given,
-  on a Machine of this PC, is #2485's next part.
+  (garam-bot ADR 0085). `app.MvmdLink` hands the daemon, over
+  interface 12's `PUT .../providers/mvmd/link`, the Machine API, the
+  loopback mvm-proxy, the caller's certificate and key read from their
+  files, and each bot's bindings from `secret.Service.Bindings`, at the
+  app's start and each minute where the link changed or the daemon's
+  mvmd provider is not ready; it alone renews (ADR-0296, garam-bot ADR
+  0086).
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside
@@ -775,3 +786,6 @@ platform's, in [organizations.md](./organizations.md) and
 - [ADR 0263](./adr/0263-the-desktop-sets-mvmd-up-once-with-one-admin-prompt-and-keeps-each-http-secret-in-its-egress-gateway-as-a-caller-owned-secret.md)
   — mvmd set up once with one admin prompt, and each HTTP secret kept
   in its egress gateway as a caller-owned secret
+- [ADR 0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
+  — a gateway copy of each HTTP secret for each bot given it, stand-ins
+  for bots on mvmd, and the link handed to the daemon

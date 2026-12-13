@@ -51,7 +51,7 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 			}
 			return Secret{}, err
 		}
-		return added, s.putInGateway(ctx, added, Value(n.Value))
+		return added, s.SyncGateway(ctx)
 	}
 	return Secret{}, ErrTaken
 }
@@ -137,16 +137,7 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if changed.Uses, err = s.uses(ctx, id); err != nil {
 		return Secret{}, err
 	}
-	if in, err := s.inGateway(ctx, changed); err != nil || !in {
-		return changed, err
-	}
-	value := Value(c.Value)
-	if value == "" {
-		if value, err = s.keyring.Get(ctx, ref(id)); err != nil {
-			return changed, gatewayFailed(err)
-		}
-	}
-	return changed, s.putInGateway(ctx, changed, value)
+	return changed, s.SyncGateway(ctx)
 }
 
 // Remove deletes the keyring entry, then the grant requests and the
@@ -167,10 +158,10 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err := s.repository.Remove(ctx, id); err != nil {
 		return err
 	}
-	if in, err := s.inGateway(ctx, was); err != nil || !in {
-		return err
+	if was.Kind != KindHTTP {
+		return nil
 	}
-	return gatewayFailed(s.gateway.Delete(ctx, id))
+	return s.SyncGateway(ctx)
 }
 
 // checkName answers name trimmed, or ErrNoName.

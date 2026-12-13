@@ -13,11 +13,15 @@ import (
 
 // mvmdStart is mvmd's part of the app's start, once the window is up:
 // the one admin prompt of a PC never set up, a due renewal and the
-// egress gateway brought in step (ADR-0263). It binds nothing to the
-// page.
+// egress gateway brought in step (ADR-0263), then the daemon handed
+// mvmd's link for as long as the app runs (bot ADR 0086). It binds
+// nothing to the page.
 type mvmdStart struct {
 	host    *mvmd.Service
 	secrets secret.Service
+	// link hands the daemon mvmd's link once the start has run, until
+	// the app ends; nil without a daemon.
+	link *app.MvmdLink
 	// done closes when the start has ended.
 	done chan struct{}
 }
@@ -30,6 +34,9 @@ func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOpt
 		defer close(m.done)
 		if err := app.StartMvmd(ctx, m.host, m.secrets); err != nil {
 			slog.Error("set mvmd up and bring its egress gateway in step", "error", err)
+		}
+		if m.link != nil {
+			m.link.Run(ctx)
 		}
 	}()
 	return nil

@@ -66,6 +66,11 @@ type Host struct {
 	Certificate string `json:"certificate"`
 	Key         string `json:"key"`
 	CA          string `json:"ca"`
+	// Proxy is mvm-proxy's host:port on the PC's loopback, and ProxyCA
+	// the file of the one authority its certificate chains to (mvmd ADR
+	// 0108). Both are empty for a PC set up before setup answered them.
+	Proxy   string `json:"proxy"`
+	ProxyCA string `json:"proxyCa"`
 	// NotAfter is when the caller certificate ends.
 	NotAfter time.Time `json:"notAfter"`
 	// Missing are the conditions a PC of StateNoKVM or StateHostUnfit

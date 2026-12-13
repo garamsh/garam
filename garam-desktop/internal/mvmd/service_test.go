@@ -24,7 +24,8 @@ var now = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 // readyLine is mvmctl's answer for a host set up.
 const readyLine = `{"state":"ready","machineApi":"https://127.0.0.1:7600","zone":"garam.run","caller":"garam",` +
 	`"certificate":"/var/lib/mvmctl/callers/garam/tls.crt","key":"/var/lib/mvmctl/callers/garam/tls.key",` +
-	`"ca":"/var/lib/mvmctl/callers/garam/ca.crt","notAfter":"2027-03-11T07:00:00Z"}`
+	`"ca":"/var/lib/mvmctl/callers/garam/ca.crt","notAfter":"2027-03-11T07:00:00Z",` +
+	`"proxy":"127.0.0.1:7643","proxyCa":"/var/lib/mvmctl/callers/garam/proxy-ca.crt"}`
 
 // runner is pkexec as a script: it answers out and code, or err where
 // the program cannot be run, and records each command line.
@@ -80,6 +81,7 @@ func TestFirstRun_SetsUpOnceAndKeepsTheCallerFiles(t *testing.T) {
 		State: mvmd.StateReady, MachineAPI: "https://127.0.0.1:7600",
 		Certificate: "/var/lib/mvmctl/callers/garam/tls.crt", Key: "/var/lib/mvmctl/callers/garam/tls.key",
 		CA: "/var/lib/mvmctl/callers/garam/ca.crt", NotAfter: time.Date(2027, 3, 11, 7, 0, 0, 0, time.UTC), At: now,
+		Proxy: "127.0.0.1:7643", ProxyCA: "/var/lib/mvmctl/callers/garam/proxy-ca.crt",
 	}
 	assert.Equal(t, want, host)
 	assert.Equal(t, [][]string{{"pkexec", path, "setup", "single-host", "--user", "alice"}}, r.runs)

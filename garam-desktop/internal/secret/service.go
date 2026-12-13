@@ -45,6 +45,10 @@ type Service interface {
 	// secret taken back or removed is in no answer after. It is held
 	// only to give one message, and never kept.
 	Environment(ctx context.Context, bot string) (map[string]Value, error)
+	// Bindings answers, by bot, what each bot's workspace binds where
+	// the gateway puts its secrets in: a binding of every HTTP secret it
+	// is granted and allowed, whose copy the gateway keeps (ADR-0296).
+	Bindings(ctx context.Context) (map[string][]Binding, error)
 
 	// Send sends r as bot. It asks the hub's permission check whether
 	// the bot may use the secret, asking the owner for the grant it
@@ -65,7 +69,13 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	gateway    Gateway
-	client     *http.Client
+	// allowed says whether a bot granted a secret may use it now, the
+	// organization's decision included; nil allows every bot granted it.
+	allowed func(ctx context.Context, bot, id string) (bool, error)
+	// standIns says whether a bot works where the gateway puts its
+	// secrets in, so its variables carry stand-ins; nil says none does.
+	standIns func(ctx context.Context, bot string) (bool, error)
+	client   *http.Client
 	// reserved says whether the bot's harness reserves a variable's name.
 	reserved func(name string) bool
 }

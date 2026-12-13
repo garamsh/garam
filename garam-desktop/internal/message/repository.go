@@ -31,6 +31,9 @@ type Repository interface {
 	Conversations(ctx context.Context, participant string) ([]Conversation, error)
 	// Inbox answers the mail recipient received, in order.
 	Inbox(ctx context.Context, recipient string) ([]Mail, error)
+	// Exchanged answers the mail participant sent or received, in
+	// order. What it sent reads as read: only its recipient marks one.
+	Exchanged(ctx context.Context, participant string) ([]Mail, error)
 	// Unread counts the mail recipient has not read.
 	Unread(ctx context.Context, recipient string) (int, error)
 	// Read marks the mail id read. It reports false for none of

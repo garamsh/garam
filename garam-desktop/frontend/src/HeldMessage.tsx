@@ -10,9 +10,9 @@ import type { Names } from "./names";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
 
-// A mail no permission rule allows, and what the owner can do about it.
-// done is told when the mail is no longer waiting here.
-export function HeldMail({
+// A message no permission rule allows, and what the owner can do about it.
+// done is told when the message is no longer waiting here.
+export function HeldMessage({
   core,
   held,
   names,

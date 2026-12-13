@@ -62,6 +62,15 @@ export function Conversations(participant: string): $CancellablePromise<message$
 }
 
 /**
+ * Exchanged answers the mail the participant sent or received, its
+ * threads with each participant on the other end, in order. What it
+ * sent reads as read.
+ */
+export function Exchanged(participant: string): $CancellablePromise<message$0.Mail[] | null> {
+    return $Call.ByID(246920677, participant);
+}
+
+/**
  * GrantRequests answers the grant requests waiting for the owner.
  */
 export function GrantRequests(): $CancellablePromise<message$0.Request[] | null> {
@@ -73,13 +82,6 @@ export function GrantRequests(): $CancellablePromise<message$0.Request[] | null>
  */
 export function HeldMessages(): $CancellablePromise<message$0.Message[] | null> {
     return $Call.ByID(491577865);
-}
-
-/**
- * Inbox answers the participant's mail, read and unread.
- */
-export function Inbox(participant: string): $CancellablePromise<message$0.Mail[] | null> {
-    return $Call.ByID(1595277610, participant);
 }
 
 /**

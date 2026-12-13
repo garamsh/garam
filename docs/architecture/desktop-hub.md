@@ -77,7 +77,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   held messages, grant requests, the task each chat to a bot becomes and
   the bot's reply, with its SQLite code in `sqlite/` and its daemon code
   in `daemon/`. It answers the chat between any two participants and
-  every chat one takes part in, latest first. A bot has one
+  every chat one takes part in, latest first, and the mail one
+  exchanged, sent and received, its Inbox threads (ADR 0289). A bot has one
   chat with the owner (ADR 0265, which supersedes ADR 0230's topic
   conversations; migration 0039 folded the topics kept into it), and a
   bot's `send_chat` answers it. `internal/app/` binds
@@ -122,7 +123,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   refused when it is sent. The result is kept before it is taken, in the
   step that ends the task, so a reply is made once. A task that ended
   with no result keeps no reply.
-- The page's chat lists the participants as one list, creates a bot
+- The page's chat lists the bots the owner runs, on this PC or a
+  cluster, and no person (ADR 0289); it sends chat alone. It creates a bot
   from a name and a SOUL, and shows a conversation, which it reads
   again 2 seconds after each answer. A bot's conversation leads to its
   chats with other bots, latest first, which the owner opens and reads
@@ -131,12 +133,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
   daemon refuses a Bot without one and the page asks for none, one with
   no engine `claude-code`, and one with no host its engine's hosts; it
   reaches them where the PC's daemon gives workspaces a network.
-- The page's inbox shows what waits for the owner, the grant requests
-  and the held messages, above the owner's mail, which opening marks
-  read and a reply answers. A held message shows, on the owner's
-  asking, the chat between its sender and its recipient. A bot's
-  conversation leads to that bot's inbox, where the owner mails it and
-  marks nothing read. A settings screen changes the settings of
+- The page's Inbox (ADR 0289) has Messages, one thread for each
+  participant the owner exchanged mail with, which opening marks read
+  and a reply or a new message adds to, and Notifications: the grant
+  requests and the held messages pinned on top, then each bot whose
+  chat's last word is its own, which opens that chat. A held message
+  shows, on the owner's asking, the chat between its sender and its
+  recipient. "Other inboxes on this PC" shows a bot's threads, where
+  the owner writes nothing and marks nothing read. The screens say
+  "message", never "mail". A settings screen changes the settings of
   decision 13. All of it reads the core again 2 seconds after each
   answer, but the settings, read as the screen opens.
 - A person is notified once for each chat a bot sends them, a task's

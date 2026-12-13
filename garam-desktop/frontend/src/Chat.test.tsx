@@ -210,7 +210,7 @@ test("opens the bot's settings from the header", async () => {
   expect(botSettings).toHaveBeenCalledWith("ada");
 });
 
-test("sends the draft as a mail where Mail is chosen, and names the engine", async () => {
+test("sends the draft as a chat, with no other way, and names the engine", async () => {
   const send = vi.fn(async () => {});
   const sendMail = vi.fn(async () => {});
   render(
@@ -239,18 +239,14 @@ test("sends the draft as a mail where Mail is chosen, and names the engine", asy
   );
   expect(await screen.findByText("Claude Code")).toBeDefined();
 
-  const chat = screen.getByRole("button", { name: "Chat" });
-  expect(chat.getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
-  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
+  expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Message to Ada"), {
     target: { value: "Later" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  await waitFor(() =>
-    expect(sendMail).toHaveBeenCalledWith("ada", "Later", ""),
-  );
-  expect(send).not.toHaveBeenCalled();
+  await waitFor(() => expect(send).toHaveBeenCalledWith("ada", "Later"));
+  expect(sendMail).not.toHaveBeenCalled();
 });
 
 test("lists the tools the bot used and the answers of other bots", async () => {
@@ -563,35 +559,41 @@ test("shows no Idle where the place could not say which bots work", async () => 
   expect(screen.queryByText(/Idle/)).toBeNull();
 });
 
-test("says a mail was sent, or why not", async () => {
-  let fail = false;
-  const sendMail = async () => {
-    if (fail) throw new Error("over the limit");
-  };
+test("lists only the bots the owner runs, and no person", async () => {
+  const outside = who("org:acme", Kind.KindPerson, "Acme");
   render(
     <Chat
-      finding={false}
+      finding
       setFinding={() => {}}
       botSettings={() => {}}
       newBot={() => {}}
-      core={hubOf({ sendMail })}
+      core={hubOf({
+        participants: async () => [ada, owner, outside],
+        conversations: async () => [
+          {
+            with: "org:acme",
+            last: {
+              id: "x1",
+              kind: MessageKind.KindChat,
+              sender: "org:acme",
+              recipient: "owner",
+              group: "",
+              body: "Hello",
+              repliedTo: "",
+              sentAt: "2026-12-11T10:00:00Z",
+              state: State.StateSent,
+            },
+          },
+        ],
+      })}
     />,
   );
-  await screen.findByRole("heading", { level: 1, name: "Ada" });
-  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
-  const box = () => screen.getByLabelText("Mail to Ada");
-
-  fireEvent.change(box(), { target: { value: "One" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect((await screen.findByRole("status")).textContent).toBe("Mail sent");
-
-  fail = true;
-  fireEvent.change(box(), { target: { value: "Two" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Couldn’t send: over the limit",
+  const found = await screen.findByRole("list", { name: "Bots" });
+  await waitFor(() =>
+    expect(within(found).getAllByRole("button")).toHaveLength(1),
   );
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(within(found).getByRole("button").textContent).toContain("Ada");
+  expect(screen.queryByText("Acme")).toBeNull();
 });
 
 test("keeps a draft per conversation and follows the bot chosen", async () => {
@@ -654,7 +656,7 @@ test("says no bot matches what finding was asked for", async () => {
   expect(screen.getByText("No bot matches")).toBeDefined();
 });
 
-test("starts a chat with whom finding names, a person or a bot", async () => {
+test("starts a chat with the bot finding names, and offers no person", async () => {
   const setFinding = vi.fn();
   render(
     <Chat
@@ -675,11 +677,12 @@ test("starts a chat with whom finding names, a person or a bot", async () => {
   await screen.findByRole("heading", { level: 1, name: "Ada" });
   const bots = screen.getByRole("list", { name: "Bots" });
 
-  fireEvent.click(within(bots).getByRole("button", { name: /Kim/ }));
+  expect(within(bots).queryByRole("button", { name: /Kim/ })).toBeNull();
+  fireEvent.click(within(bots).getByRole("button", { name: /Bo/ }));
 
   expect(setFinding).toHaveBeenCalledWith(false);
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Kim" }),
+    await screen.findByRole("heading", { level: 1, name: "Bo" }),
   ).toBeDefined();
 });
 
@@ -734,48 +737,6 @@ test("has no topics to open, rename or close", async () => {
   await screen.findByRole("heading", { level: 1, name: "Ada" });
 
   expect(screen.queryByRole("button", { name: /topic/i })).toBeNull();
-});
-
-test("sends no mail with files or without words, and says so", async () => {
-  const sendMail = vi.fn(async () => {});
-  const sendWithFiles = vi.fn(async () => {});
-  render(
-    <Chat
-      finding={false}
-      setFinding={() => {}}
-      botSettings={() => {}}
-      newBot={() => {}}
-      core={hubOf({ sendMail, sendWithFiles })}
-    />,
-  );
-  await screen.findByRole("heading", { level: 1, name: "Ada" });
-  const file = new File(["hi"], "notes.txt", { type: "text/plain" });
-  fireEvent.change(
-    document.querySelector<HTMLInputElement>("input[type=file]")!,
-    { target: { files: [file] } },
-  );
-  await screen.findByText("notes.txt");
-
-  fireEvent.click(screen.getByRole("button", { name: "Mail" }));
-  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
-    target: { value: "Read this" },
-  });
-
-  expect(screen.getByRole("status").textContent).toBe(
-    "A mail carries no files. Leave them out, or send as Chat.",
-  );
-  const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
-  expect(send.disabled).toBe(true);
-
-  fireEvent.click(screen.getByRole("button", { name: "Leave out notes.txt" }));
-  expect(screen.queryByRole("status")).toBeNull();
-  expect(send.disabled).toBe(false);
-  fireEvent.change(screen.getByLabelText("Mail to Ada"), {
-    target: { value: " " },
-  });
-  expect(send.disabled).toBe(true);
-  expect(sendMail).not.toHaveBeenCalled();
-  expect(sendWithFiles).not.toHaveBeenCalled();
 });
 
 test("an organization's chat lists its bots alone, one chat with each", async () => {

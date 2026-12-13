@@ -60,6 +60,10 @@ type Service interface {
 	Waiting(ctx context.Context, bot string) ([]Entry, error)
 	// Inbox answers the mail the participant received, read and unread.
 	Inbox(ctx context.Context, participant string) ([]Mail, error)
+	// Exchanged answers the mail the participant sent or received, in
+	// order: its threads, one for each participant on the other end.
+	// What it sent reads as read.
+	Exchanged(ctx context.Context, participant string) ([]Mail, error)
 	// MarkRead marks one mail of the participant's inbox read.
 	MarkRead(ctx context.Context, participant, id string) error
 
@@ -295,6 +299,10 @@ func (s *service) Conversations(ctx context.Context, participant string) ([]Conv
 
 func (s *service) Inbox(ctx context.Context, participant string) ([]Mail, error) {
 	return s.repository.Inbox(ctx, participant)
+}
+
+func (s *service) Exchanged(ctx context.Context, participant string) ([]Mail, error) {
+	return s.repository.Exchanged(ctx, participant)
 }
 
 func (s *service) MarkRead(ctx context.Context, participant, id string) error {

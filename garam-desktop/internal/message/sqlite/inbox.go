@@ -67,6 +67,25 @@ func (r *Repository) Inbox(ctx context.Context, recipient string) (all []message
 	return all, rows.Err()
 }
 
+// Exchanged implements message.Repository.
+func (r *Repository) Exchanged(ctx context.Context, participant string) (all []message.Mail, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+", CASE WHEN m.recipient = ? THEN m.read ELSE 1 END "+
+		"FROM messages m WHERE m.kind = 'mail' AND m.state = 'sent' AND (m.recipient = ? OR m.sender = ?) "+
+		"ORDER BY m.seq", participant, participant, participant)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the mail exchanged")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var mail message.Mail
+		if err := scan(rows, &mail.Message, &mail.Read); err != nil {
+			return nil, errorx.Wrap(err, "read the mail exchanged")
+		}
+		all = append(all, mail)
+	}
+	return all, rows.Err()
+}
+
 // Unread implements message.Repository.
 func (r *Repository) Unread(ctx context.Context, recipient string) (int, error) {
 	return r.count(ctx, "SELECT COUNT(*) FROM messages "+

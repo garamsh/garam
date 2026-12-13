@@ -111,4 +111,15 @@ Each item below is one issue, sized for one worker. Claim it with a
 "가져감: <name>" comment on the issue
 ([discussions #10](https://github.com/orgs/garamsh/discussions/10)).
 
-Issues are listed here once filed.
+- [#2879](https://github.com/garamsh/garam/issues/2879) — space menu and the Lucide icon set, desktop and web
+- [#2880](https://github.com/garamsh/garam/issues/2880) — Inbox messages and notifications, no "mail", Chat lists only my bots
+- [#2881](https://github.com/garamsh/garam/issues/2881) — the organization Cowork node store (blocks the rest except #2879, #2880 and #2882)
+- [#2882](https://github.com/garamsh/garam/issues/2882) — the personal Cowork store on the PC
+- [#2883](https://github.com/garamsh/garam/issues/2883) — desktop Cowork screens
+- [#2884](https://github.com/garamsh/garam/issues/2884) — web Cowork screens
+- [#2885](https://github.com/garamsh/garam/issues/2885) — chat rooms and meetings
+- [#2886](https://github.com/garamsh/garam/issues/2886) — schedule and to-do nodes
+- [#2887](https://github.com/garamsh/garam/issues/2887) — `#` and `@` references and backlinks
+- [#2888](https://github.com/garamsh/garam/issues/2888) — Share, Publish, Export and a personal page's shared copy
+- [#2889](https://github.com/garamsh/garam/issues/2889) — Cowork tools for bots
+- [#2890](https://github.com/garamsh/garam/issues/2890) — move Documents into Cowork and remove its screens (last)

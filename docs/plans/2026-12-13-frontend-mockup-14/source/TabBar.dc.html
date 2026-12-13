@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TabBar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; align-items: flex-end; gap: 2px; height: 42px; padding: 6px 10px 0; box-sizing: border-box; background: #F4F5F7; border-bottom: 1px solid #E3E5E7; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; position: relative">
+  <div role="tablist" aria-label="Open screens" style="flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 2px; overflow: hidden">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <div style="{{t.wrap}}">
+        <a role="tab" aria-selected="{{t.on}}" href="{{t.href}}" onClick="{{t.pick}}" title="{{t.label}}" style="{{t.link}}">
+          <span style="{{t.ico}}">{{t.initial}}</span>
+          <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{t.label}}</span>
+          <sc-if value="{{t.dirty}}" hint-placeholder-val="{{ false }}"><span title="Unsent draft" style="flex: none; width: 6px; height: 6px; border-radius: 50%; background: #CC7200"></span></sc-if>
+        </a>
+        <button type="button" onClick="{{t.close}}" aria-label="Close {{t.label}}" title="Close (Ctrl+W)" style="flex: none; width: 20px; height: 20px; margin-right: 6px; border: none; border-radius: 5px; background: transparent; color: #8A8E95; cursor: pointer; font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center">×</button>
+      </div>
+    </sc-for>
+  </div>
+  <button type="button" onClick="{{toggleNew}}" aria-expanded="{{newOpen}}" aria-label="New tab" title="New tab (Ctrl+T) · Ctrl+click any link opens it in a tab" style="flex: none; align-self: center; width: 28px; height: 28px; border: none; border-radius: 7px; background: transparent; color: #5A5E65; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center">+</button>
+  <sc-if value="{{newOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 40px; right: 10px; z-index: 6; width: 240px; padding: 6px; border: 1px solid #E3E5E7; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(23,24,27,0.14); display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{newItems}}" as="n" hint-placeholder-count="5">
+        <button type="button" onClick="{{n.add}}" style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border: none; border-radius: 7px; background: transparent; cursor: pointer; font-size: 13px; color: #17181B; text-align: left; font-family: inherit"><span style="{{n.ico}}">{{n.initial}}</span>{{n.label}}</button>
+      </sc-for>
+      <div style="padding: 6px 8px 2px; font-size: 12px; color: #8A8E95">Ctrl+click any link to open it in a new tab.</div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["store","org","ocowork","cowork","ochat","odocs","oprod","inbox","compose","settings","doc","chat","bots"],"default":"org"},"$preview":{"width":1032,"height":42}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tabs: ['ocowork', 'compose', 'oprod', 'odocs'], sel: null, newOpen: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const T = {
+      org: { label: 'garamsh · Settings', initial: 'G', bg: '#3567DE', href: 'Org.dc.html' },
+      ochat: { label: 'garamsh · #release', initial: 'G', bg: '#3567DE', href: 'OChat.dc.html' },
+      ocowork: { label: 'garamsh · Weekly sync', initial: 'G', bg: '#3567DE', href: 'OCowork.dc.html' },
+      cowork: { label: 'Cowork · This week', initial: 'C', bg: '#6B4FC8', href: 'Cowork.dc.html' },
+      odocs: { label: 'garamsh · 릴리스 노트', initial: 'G', bg: '#3567DE', href: 'OCowork.dc.html' },
+      oprod: { label: 'garamsh · garam release', initial: 'G', bg: '#3567DE', href: 'OProducts.dc.html' },
+      inbox: { label: 'Inbox', initial: '✉', bg: '#5A5E65', href: 'Inbox.dc.html' },
+      compose: { label: 'Message · Mina', initial: '✉', bg: '#5A5E65', href: 'Inbox.dc.html', dirty: true },
+      settings: { label: 'Settings', initial: '⚙', bg: '#5A5E65', href: 'Settings.dc.html' },
+      doc: { label: 'Cover mockups v2', initial: 'D', bg: '#8A8E95', href: 'Cowork.dc.html' },
+      chat: { label: 'Chat · Loa', initial: 'L', bg: '#3567DE', href: 'Chat.dc.html' },
+      bots: { label: 'Bots · Loa', initial: 'B', bg: '#1C6B38', href: 'Bots.dc.html' },
+      obots: { label: 'garamsh · Bots', initial: 'G', bg: '#3567DE', href: 'OBots.dc.html' },
+      store: { label: 'Store', initial: '◆', bg: '#1C6B38', href: 'Store.dc.html' },
+      opeople: { label: 'garamsh · People', initial: 'G', bg: '#3567DE', href: 'OPeople.dc.html' }
+    };
+    const prop = this.props.active ?? 'org';
+    const list = s.tabs.indexOf(prop) < 0 && s.sel === null ? [prop].concat(s.tabs) : s.tabs;
+    const cur = s.sel || prop;
+    const ico = (t) => 'flex: none; width: 18px; height: 18px; border-radius: 5px; background: ' + t.bg + '; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center';
+    return {
+      tabs: list.map(id => {
+        const t = T[id]; const on = id === cur;
+        return { label: t.label, initial: t.initial, href: t.href, on, dirty: !!t.dirty, ico: ico(t),
+          wrap: 'flex: 0 1 200px; min-width: 96px; display: flex; align-items: center; height: 36px; border-radius: 9px 9px 0 0; ' + (on ? 'background: #fff; border: 1px solid #E3E5E7; border-bottom-color: #fff; margin-bottom: -1px; box-shadow: 0 -1px 4px rgba(23,24,27,0.04)' : 'background: transparent; border: 1px solid transparent'),
+          link: 'flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 6px 0 10px; text-decoration: none; font-size: 13px; ' + (on ? 'color: #17181B; font-weight: 600' : 'color: #5A5E65; font-weight: 500'),
+          pick: () => this.setState({ sel: id, tabs: list }),
+          close: (e) => { if (e && e.preventDefault) e.preventDefault(); const n = list.filter(x => x !== id); this.setState({ tabs: n, sel: on ? (n[0] || null) : cur }); } };
+      }),
+      newOpen: s.newOpen,
+      toggleNew: () => this.setState({ newOpen: !s.newOpen }),
+      newItems: [['chat', 'Chat with my bot'], ['compose', 'New message'], ['cowork', 'Cowork page'], ['ocowork', 'garamsh Cowork'], ['oprod', 'garamsh product']].map(([id, label]) => ({ label, initial: T[id].initial, ico: ico(T[id]),
+        add: () => this.setState({ tabs: list.filter(x => x !== id).concat([id]), sel: id, newOpen: false }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

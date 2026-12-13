@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>garamsh Products</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+body{margin:0;background:#fff}
+a{color:#3567DE}
+button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; position: relative; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; background: #fff">
+  <dc-import name="Sidebar" space="garamsh" active="products" hint-size="64px,860px"></dc-import>
+  <nav aria-label="garamsh products" style="flex: 0 0 260px; box-sizing: border-box; min-height: 860px; background: #F4F5F7; border-right: 1px solid #E3E5E7; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: auto">
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><dc-import name="SpaceMenu" space="garamsh" active="products" hint-size="236px,780px"></dc-import></sc-if>
+<sc-if value="{{listOpen}}" hint-placeholder-val="{{ true }}">
+<header style="flex: none; display: flex; align-items: center; height: 42px; margin: -16px -12px 8px; padding: 0 8px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box"><button type="button" onClick="{{openMenu}}" aria-label="Back to garamsh menu" title="Back to garamsh menu" style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 32px; padding: 0 6px 0 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A5E65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #17181B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Products</span></button><button type="button" aria-label="New" title="New" style="display: flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border: none; border-radius: 8px; background: transparent; color: #3A3D42; cursor: pointer; text-decoration: none; font-size: 18px; font-weight: 500; font-family: inherit">+</button></header>
+
+<a href="OProducts.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border-radius: 8px; text-decoration: none; color: #17181B; background: #E6EFFF"><span style="flex: none; width: 26px; height: 26px; border-radius: 7px; background: #204EC3; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px">▣</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">garam release</span></span><span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #3567DE; color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span></a><a href="OProducts.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border-radius: 8px; text-decoration: none; color: #17181B; background: transparent"><span style="flex: none; width: 26px; height: 26px; border-radius: 7px; background: #204EC3; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px">▣</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">mvmd release</span></span></a><a href="OProducts.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border-radius: 8px; text-decoration: none; color: #17181B; background: transparent"><span style="flex: none; width: 26px; height: 26px; border-radius: 7px; background: #204EC3; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px">▣</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Weekly report</span></span></a><div style="flex: 1"></div><a href="Store.dc.html" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; border-radius: 8px; color: #3A3D42; text-decoration: none; font-size: 13px">See in Store ↗</a>
+
+</sc-if>
+</nav>
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <dc-import name="TabBar" active="oprod" hint-size="100%,42px"></dc-import>
+    <main style="flex: 1; min-width: 0; padding: 18px 24px 120px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box">
+
+      <header style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 10px; background: #204EC3; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">▣</span>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            
+            <h1 style="margin: 0; font-size: 20px; font-weight: 700">garam release</h1>
+          </div>
+        </div>
+        <div role="tablist" aria-label="Product view" style="display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #F0F1F3">
+          <sc-for list="{{views}}" as="v" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{v.on}}" onClick="{{v.go}}" style="{{v.style}}">{{v.label}}</button></sc-for>
+        </div>
+      </header>
+
+      <sc-if value="{{isWork}}" hint-placeholder-val="{{ true }}">
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 10px">
+          <sc-for list="{{steps}}" as="st" hint-placeholder-count="5">
+            <section aria-label="{{st.name}}" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: #F6F7F9; min-height: 360px">
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 2px 4px">
+                <span style="font-size: 13px; font-weight: 700">{{st.name}}</span>
+                <span title="Lead: {{st.lead}}" style="{{st.leadAv}}">{{st.leadInitial}}</span>
+              </div>
+              <sc-for list="{{st.cards}}" as="c" hint-placeholder-count="2">
+                <button type="button" onClick="{{c.go}}" style="{{c.style}}">
+                  <span style="font-size: 13px; font-weight: 600; line-height: 1.4">{{c.title}}</span>
+                  <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px">
+                    <span style="{{c.av}}">{{c.initial}}</span>
+                    <span style="{{c.stateStyle}}">{{c.state}}</span>
+                  </span>
+                </button>
+              </sc-for>
+              <button type="button" style="height: 30px; border: 1px dashed #C9CCD1; border-radius: 8px; background: transparent; color: #5A5E65; font-size: 12px; cursor: pointer">+ Add</button>
+            </section>
+          </sc-for>
+        </div>
+        <sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid #E3E5E7; border-radius: 12px">
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">{{sel.title}}</span><span style="font-size: 13px; color: #5A5E65">{{sel.detail}}</span></span>
+            <span style="display: flex; gap: 8px">
+              <a href="OCowork.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid #D3D4D7; border-radius: 8px; color: #17181B; text-decoration: none; font-size: 13px; font-weight: 600">Discuss in Cowork</a>
+              <button type="button" style="height: 32px; padding: 0 12px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer">{{sel.action}}</button>
+            </span>
+          </div>
+        </sc-if>
+      </sc-if>
+
+      <sc-if value="{{isOrders}}" hint-placeholder-val="{{ false }}">
+        <div style="border: 1px solid #E3E5E7; border-radius: 12px; overflow: hidden">
+          <sc-for list="{{orders}}" as="o" hint-placeholder-count="3">
+            <div style="display: grid; grid-template-columns: 1.6fr 1.2fr 1fr 110px; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid #EEF0F4; font-size: 13px">
+              <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">{{o.title}}</span><span style="color: #5A5E65">{{o.from}}</span></span>
+              <span>{{o.step}}</span><span style="color: #5A5E65">{{o.when}}</span>
+              <button type="button" style="height: 30px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer">{{o.action}}</button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isAbout}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 0 0 280px; border: 1px solid #E3E5E7; border-radius: 12px; overflow: hidden">
+            <div style="height: 140px; background: linear-gradient(135deg, #3567DE, #16202E)"></div>
+            <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 700">garam release</span><span style="font-size: 13px; color: #5A5E65">릴리스 준비부터 배포까지 맡아 드립니다.</span><span style="font-size: 12px; color: #8A8E95">garamsh</span></div>
+          </div>
+          <div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+            <span><b>Manager</b> · Loa (sauce)</span><span><b>Team</b> · sauce, Mina, Reviewer, Ops</span><span><b>Store</b> · Listed · 2 open orders</span>
+          </div>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+  <dc-import name="ChatDock" context="garamsh · garam release" bot="loa" minimized="true" hint-size="380px,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'work', sel: 'c4' }; }
+  renderVals() {
+    const s = this.state;
+    const P = { sauce: ['sauce', 'S', '#D5D8DB', true, '#17181B'], mina: ['Mina', 'M', '#B5487A', true], rev: ['Reviewer', 'V', '#1C6B38'], ops: ['Ops', 'O', '#16202E'], loa: ['Loa', 'L', '#3567DE'] };
+    const av = (k, n) => { const p = P[k]; return 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: ' + (p[3] ? '50%' : '6px') + '; background: ' + p[2] + '; color: ' + (p[4] || '#fff') + '; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700'; };
+    const ST = { 'Needs you': '#FDECEA;color:#A2271D', Working: '#FFF1DE;color:#8A4B00', Done: '#E3F3E8;color:#1C6B38', Waiting: '#EEF0F4;color:#5A5E65' };
+    const STEPS = [
+      ['Plan', 'loa', [['c1', '0.1 범위 확정', 'sauce', 'Done', 'Decided with sauce on Dec 12.', 'Open']]],
+      ['Build', 'mina', [['c2', 'Store 카드 화면', 'mina', 'Working', 'Mina is on it · due Thu.', 'Open'], ['c3', '조직 공간 메뉴', 'sauce', 'Waiting', 'Waits for the design decision.', 'Open']]],
+      ['Review', 'rev', [['c5', 'PR 2774', 'rev', 'Done', 'Reviewed · ready to merge.', 'Merge']]],
+      ['Deploy', 'ops', [['c4', 'garam-dev 배포', 'ops', 'Needs you', 'Failed twice: image tag was empty. Ops can retry after the tag fix.', 'Let Ops retry']]],
+      ['Deliver', 'rev', [['c6', '주문 #12 결과물', 'rev', 'Waiting', 'Goes to the customer when Deploy is done.', 'Open']]]
+    ];
+    let sel = null;
+    const steps = STEPS.map(([name, lead, cards]) => ({ name, lead: P[lead][0], leadInitial: P[lead][1], leadAv: av(lead, 22),
+      cards: cards.map(([id, title, who, state, detail, action]) => { if (id === s.sel) sel = { title, detail, action };
+        return {
+      title, initial: P[who][1], av: av(who, 22), state, stateStyle: 'font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: ' + ST[state],
+          style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: #fff; text-align: left; cursor: pointer; border: 1px solid ' + (id === s.sel ? '#3567DE' : '#E3E5E7'),
+          go: () => this.setState({ sel: id }) }; }) }));
+    const views = [['work', 'Work'], ['orders', 'Orders 2'], ['about', 'About']];
+    return {
+      menuOpen: !!this.state.menuOpen, listOpen: !this.state.menuOpen, openMenu: () => this.setState({ menuOpen: true }), 
+      views: views.map(([id, label]) => ({ label, on: id === s.view, go: () => this.setState({ view: id }),
+        style: 'height: 30px; padding: 0 12px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; ' + (id === s.view ? 'background: #fff; color: #17181B; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08)' : 'background: transparent; color: #5A5E65') })),
+      isWork: s.view === 'work', isOrders: s.view === 'orders', isAbout: s.view === 'about',
+      steps, hasSel: !!sel, sel: sel || { title: '', detail: '', action: '' },
+      orders: [['주문 #12 · 랜딩 릴리스', 'From Jun (person)', 'Deliver · waiting', 'Mon', 'Open'], ['주문 #13 · 문서 번역', 'From Translator bot · Mina Studio', 'Plan', 'Today', 'Accept']].map(([title, from, step, when, action]) => ({ title, from, step, when, action }))
+    };
+  }
+}
+</script>
+</body>
+</html>

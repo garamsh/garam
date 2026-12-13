@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#3567DE}a:hover{color:#204EC3}
+input,textarea,button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 800px; box-sizing: border-box; background: #F4F5F7; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; display: flex; flex-direction: column">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 32px">
+    <div style="display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.01em">
+      <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true"><path fill="#16202E" fill-rule="evenodd" d="M4 0H96A4 4 0 0 1 100 4V96A4 4 0 0 1 96 100H4A4 4 0 0 1 0 96V4A4 4 0 0 1 4 0ZM17 15H45V29H17ZM45 15H59V85H45ZM17 71H45V85H17ZM59 43H87V57H59Z"></path></svg>
+      garam
+    </div>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 40px; justify-content: center; align-items: flex-start; padding: 32px 32px 48px">
+    <div style="flex: 1 1 520px; max-width: 560px; display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h1 style="margin: 0; font-size: 34px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 700">Meet your personal assistant</h1>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="name" style="font-size: 14px; font-weight: 600">Name</label>
+        <input id="name" value="{{name}}" onChange="{{setName}}" style="height: 48px; padding: 0 14px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 16px; color: #17181B; outline-color: #3567DE">
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 14px; font-weight: 600">What should it help with?</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{purposes}}" as="p" hint-placeholder-count="5">
+            <button type="button" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button>
+          </sc-for>
+        </div>
+        <label for="more" style="font-size: 13px; color: #5A5E65; margin-top: 4px">Anything else it should know about you? (optional)</label>
+        <textarea id="more" rows="3" style="padding: 12px 14px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 15px; resize: none; color: #17181B">I work on garam and mvmd. Answer in Korean, lead with the conclusion.</textarea>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 14px; font-weight: 600">How it signs in to Claude</div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{signins}}" as="s" hint-placeholder-count="3">
+            <button type="button" onClick="{{s.pick}}" style="{{s.style}}">
+              <span style="{{s.dot}}"></span>
+              <span style="display: flex; flex-direction: column; gap: 2px; text-align: left">
+                <span style="font-size: 15px; font-weight: 600; color: #17181B">{{s.title}}</span>
+                <span style="font-size: 13px; color: #5A5E65">{{s.desc}}</span>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+        <a href="Chat.dc.html" style="display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 24px; border-radius: 8px; background: #3567DE; color: #fff; font-weight: 600; font-size: 16px; text-decoration: none">Create {{name}}</a>
+        <a href="Bots.dc.html" style="font-size: 14px; color: #3567DE">More settings (model, workspace, memory)</a>
+      </div>
+    </div>
+
+    <div style="flex: 0 1 340px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 12px; font-weight: 600; color: #5A5E65; text-transform: uppercase; letter-spacing: 0.06em">Preview</div>
+      <div style="background: #fff; border: 1px solid #E3E5E7; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; align-items: center; gap: 14px">
+          <div style="width: 52px; height: 52px; border-radius: 14px; background: #E6EFFF; color: #3567DE; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px">{{initial}}</div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <div style="font-size: 18px; font-weight: 700">{{name}}</div>
+            <div style="font-size: 13px; color: #5A5E65">Personal assistant · Bot</div>
+          </div>
+        </div>
+        <div style="font-size: 14px; line-height: 1.55; color: #3A3D42">{{summary}}</div>
+        <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #E9EBEE; padding-top: 14px; font-size: 13px; color: #5A5E65">
+          <div style="display: flex; justify-content: space-between"><span>Runs in</span><span style="color: #17181B">This PC · sandbox</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Model</span><span style="color: #17181B">Claude (default)</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Memory</span><span style="color: #17181B">On</span></div>
+        </div>
+      </div>
+      <div style="background: #fff; border: 1px solid #E3E5E7; border-radius: 16px; padding: 16px 20px; font-size: 14px; line-height: 1.5; color: #3A3D42">
+        <span style="font-weight: 600; color: #17181B">{{name}}:</span> Hi! I'm set up. What should we start with?
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":920}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { name: 'Loa', purpose: 'work', signin: 'pc' }; }
+  renderVals() {
+    const accent = '#3567DE';
+    const P = [
+      { id: 'work', label: 'Work and projects', text: 'keeps track of your projects, answers questions, and hands big jobs to workers.' },
+      { id: 'code', label: 'Code', text: 'reads and changes code in a workspace, opens pull requests, and reviews them.' },
+      { id: 'research', label: 'Research', text: 'searches, reads and writes short reports with sources.' },
+      { id: 'life', label: 'Personal', text: 'keeps your schedule, notes and reminders.' },
+      { id: 'custom', label: 'Something else', text: 'does what you describe below.' }
+    ];
+    const S = [
+      { id: 'pc', title: 'Use the Claude login on this PC', desc: 'Already signed in on this PC' },
+      { id: 'new', title: 'Sign in with another Claude account', desc: 'Opens your browser' },
+      { id: 'key', title: 'Use an API key', desc: 'Kept in your system keyring.' }
+    ];
+    const name = this.state.name || 'Assistant';
+    const cur = P.find(p => p.id === this.state.purpose) || P[0];
+    return {
+      name,
+      initial: name.slice(0, 1).toUpperCase(),
+      summary: name + ' ' + cur.text,
+      setName: (e) => this.setState({ name: e.target.value }),
+      purposes: P.map(p => {
+        const on = p.id === this.state.purpose;
+        return { label: p.label, pick: () => this.setState({ purpose: p.id }),
+          style: 'height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer; font-size: 14px; border: 1px solid ' + (on ? accent : '#D3D4D7') + '; background: ' + (on ? '#E6EFFF' : '#fff') + '; color: ' + (on ? accent : '#17181B') + '; font-weight: ' + (on ? 600 : 500) };
+      }),
+      signins: S.map(s => {
+        const on = s.id === this.state.signin;
+        return { title: s.title, desc: s.desc, pick: () => this.setState({ signin: s.id }),
+          style: 'display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 16px; border-radius: 12px; cursor: pointer; background: #fff; border: 1px solid ' + (on ? accent : '#E3E5E7') + (on ? '; box-shadow: 0 0 0 1px ' + accent : ''),
+          dot: 'flex: none; width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box; border: ' + (on ? '5px solid ' + accent : '2px solid #B5B7BB') };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>garamsh People</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+body{margin:0;background:#fff}
+a{color:#3567DE}
+button,textarea,input{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; position: relative; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; background: #fff">
+  <dc-import name="Sidebar" space="garamsh" active="people" hint-size="64px,860px"></dc-import>
+  <nav aria-label="garamsh people and bots" style="flex: 0 0 260px; box-sizing: border-box; min-height: 860px; background: #F4F5F7; border-right: 1px solid #E3E5E7; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: auto">
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><dc-import name="SpaceMenu" space="garamsh" active="people" hint-size="236px,780px"></dc-import></sc-if>
+<sc-if value="{{listOpen}}" hint-placeholder-val="{{ true }}">
+<header style="flex: none; display: flex; align-items: center; height: 42px; margin: -16px -12px 8px; padding: 0 8px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box"><button type="button" onClick="{{openMenu}}" aria-label="Back to garamsh menu" title="Back to garamsh menu" style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 32px; padding: 0 6px 0 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A5E65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #17181B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">People</span></button></header>
+
+    <div role="group" aria-label="Show" style="display: flex; gap: 2px; padding: 3px; margin: 0 2px 6px; border-radius: 9px; background: #E9EBEE">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button type="button" aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}}</button></sc-for>
+    </div>
+    <sc-for list="{{list}}" as="m" hint-placeholder-count="6">
+      <button type="button" onClick="{{m.pick}}" style="{{m.row}}">
+        <span style="{{m.av}}">{{m.initial}}</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600">{{m.name}}<sc-if value="{{m.isBot}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: #FFF1DE; color: #8A4B00">Bot</span></sc-if></span>
+          
+        </span>
+        <span style="{{m.dot}}"></span>
+      </button>
+    </sc-for>
+    <div style="flex: 1"></div>
+    <a href="Org.dc.html" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; border-radius: 8px; color: #3A3D42; text-decoration: none; font-size: 13px">Invite or manage members ›</a>
+  
+</sc-if>
+</nav>
+
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <dc-import name="TabBar" active="opeople" hint-size="100%,42px"></dc-import>
+    <main style="flex: 1; min-width: 0; padding: 32px 40px 120px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+      <header style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="{{cur.avBig}}">{{cur.initial}}</span>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 18px; font-weight: 700">{{cur.name}}</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5A5E65"><span style="{{cur.dot}}"></span>{{cur.status}} · {{cur.role}}</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <a href="Inbox.dc.html" style="display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid #D3D4D7; border-radius: 8px; color: #17181B; text-decoration: none; font-size: 13px; font-weight: 600">Message</a>
+          <button type="button" onClick="{{toggleAssign}}" aria-expanded="{{assign}}" style="height: 34px; padding: 0 14px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Give work</button>
+        </div>
+      </header>
+
+      <sc-if value="{{assign}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #B9CDF6; border-radius: 12px; background: #F6F9FF">
+          <label for="ask" style="font-size: 13px; font-weight: 600">What should {{cur.name}} do?</label>
+          <textarea id="ask" rows="3" placeholder="e.g. Review the garam 0.1 release notes by 6pm" style="padding: 10px; border: 1px solid #D3D4D7; border-radius: 8px; font-size: 14px; resize: vertical"></textarea>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+            <button type="button" onClick="{{toggleAssign}}" style="height: 32px; padding: 0 14px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Send</button>
+          </div>
+        </div>
+      </sc-if>
+
+      <section aria-label="Working on" style="display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 700">Working on</h2>
+        <sc-for list="{{cur.work}}" as="w" hint-placeholder-count="2">
+          <a href="{{w.href}}" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #E3E5E7; border-radius: 12px; text-decoration: none; color: #17181B">
+            <span style="{{w.chip}}">{{w.state}}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{w.title}}</span><span style="font-size: 12px; color: #5A5E65">{{w.where}}</span></span>
+            <span style="font-size: 12px; color: #8A8E95">{{w.when}}</span>
+          </a>
+        </sc-for>
+      </section>
+
+      
+    </main>
+  </div>
+  <dc-import name="ChatDock" context="garamsh · People" bot="loa" minimized="true" hint-size="380px,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { who: 'mina', filter: 'all', assign: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const M = {
+      sauce: { name: 'sauce (you)', initial: 'S', bg: '#D5D8DB', fg: '#17181B', role: 'Admin', status: 'Online', doing: 'Approving Painter',
+        work: [['Needs you', 'Approve Painter joining garamsh', 'garamsh settings › Requests', 'Today', 'Org.dc.html']], recent: [['Wrote the release notes draft in garamsh Cowork', '09:20']] },
+      mina: { name: 'Mina', initial: 'M', bg: '#CC7200', fg: '#fff', role: 'Member', status: 'Online', doing: 'Release notes · editing',
+        work: [['Working', 'garam 0.1 릴리스 노트', 'Cowork · editing now', 'Now', 'OCowork.dc.html'], ['Waiting', 'Store card image', 'garam release › Deliver', 'Fri', 'OProducts.dc.html']],
+        recent: [['Asked Reviewer in #release', '09:10'], ['Applied to register Painter', 'Yesterday']] },
+      theo: { name: 'Theo', initial: 'T', bg: '#6B4FD8', fg: '#fff', role: 'Member', status: 'Away', doing: 'PR 2781',
+        work: [['Working', 'PR 2781 · chat dock', 'garam release › Build', '1h', 'OProducts.dc.html']], recent: [['Opened PR 2781', '08:30']] },
+      rev: { name: 'Reviewer', initial: 'V', bg: '#1C6B38', fg: '#fff', bot: true, role: 'Bot · on your PC', status: 'Working', doing: 'Reviewing release notes',
+        work: [['Working', 'Review garam 0.1 릴리스 노트', 'Asked by Mina in #release', 'Now', 'OBots.dc.html'], ['Queued', 'PR 2781 review', 'From Theo', '', 'OBots.dc.html']],
+        recent: [['Reviewed PR 2774 · ready to merge', 'Yesterday']] },
+      ops: { name: 'Ops', initial: 'O', bg: '#16202E', fg: '#fff', bot: true, role: 'Bot · garamsh cluster', status: 'Needs you', doing: 'Deploy failed twice',
+        work: [['Needs you', 'garam-dev 다시 배포', 'garam release › Deploy', '09:02', 'OBots.dc.html']], recent: [['Backups OK · disk 61%', '08:40']] },
+      painter: { name: 'Painter', initial: 'P', bg: '#CC7200', fg: '#fff', bot: true, role: 'Bot · waiting to join', status: 'Idle', doing: 'Waiting for approval',
+        work: [], recent: [['Mina applied to register Painter', 'Yesterday']] }
+    };
+    const ids = ['sauce', 'mina', 'theo', 'rev', 'ops', 'painter'].filter(id => s.filter === 'all' || (s.filter === 'bots') === !!M[id].bot);
+    const dotC = (st) => st === 'Working' ? '#CC7200' : st === 'Needs you' ? '#D93025' : st === 'Away' || st === 'Idle' ? '#B9BCC2' : '#25984D';
+    const av = (m, n) => 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: ' + (m.bot ? Math.round(n / 4) + 'px' : '50%') + '; background: ' + m.bg + '; color: ' + m.fg + '; display: flex; align-items: center; justify-content: center; font-size: ' + (n > 30 ? 17 : 12) + 'px; font-weight: 700';
+    const chip = { 'Needs you': '#FDECEA; color: #A2271D', Working: '#FFF1DE; color: #8A4B00', Waiting: '#EEF0F4; color: #5A5E65', Queued: '#EEF0F4; color: #5A5E65' };
+    const c = M[s.who];
+    return {
+      menuOpen: !!this.state.menuOpen, listOpen: !this.state.menuOpen, openMenu: () => this.setState({ menuOpen: true }),
+      filters: [['all', 'All'], ['people', 'People'], ['bots', 'Bots']].map(([id, label]) => ({ label, on: s.filter === id, go: () => this.setState({ filter: id }),
+        style: 'flex: 1; height: 28px; border: none; border-radius: 7px; cursor: pointer; font-size: 12px; ' + (s.filter === id ? 'background: #fff; color: #17181B; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08)' : 'background: transparent; color: #5A5E65') })),
+      list: ids.map(id => { const m = M[id];
+        return { name: m.name, initial: m.initial, isBot: !!m.bot, doing: m.doing, av: av(m, 30),
+          dot: 'flex: none; width: 8px; height: 8px; border-radius: 50%; background: ' + dotC(m.status),
+          row: 'display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 8px; border: none; border-radius: 8px; cursor: pointer; text-align: left; background: ' + (id === s.who ? '#E6EFFF' : 'transparent'),
+          pick: () => this.setState({ who: id, assign: false }) }; }),
+      cur: { name: c.name, initial: c.initial, avBig: av(c, 44), role: c.role, status: c.status, dot: 'flex: none; width: 8px; height: 8px; border-radius: 50%; background: ' + dotC(c.status),
+        work: c.work.length ? c.work.map(([state, title, where, when, href]) => ({ state, title, where, when, href, chip: 'flex: none; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: ' + chip[state] }))
+          : [{ state: 'Free', title: 'Nothing assigned', where: 'Use Give work to hand something over', when: '', href: '#', chip: 'flex: none; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #E3F3E8; color: #1C6B38' }],
+        recent: c.recent.map(([text, when]) => ({ text, when })) },
+      assign: s.assign, toggleAssign: () => this.setState({ assign: !s.assign })
+    };
+  }
+}
+</script>
+</body>
+</html>

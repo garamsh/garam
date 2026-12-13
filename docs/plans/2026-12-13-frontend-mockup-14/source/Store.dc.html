@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+body{margin:0;background:#fff}
+a{color:#3567DE}
+button,input,textarea{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; position: relative; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; background: #fff">
+  <dc-import name="Sidebar" space="store" active="products" hint-size="64px,860px"></dc-import>
+  <nav aria-label="Store" style="flex: 0 0 260px; box-sizing: border-box; min-height: 860px; background: #F4F5F7; border-right: 1px solid #E3E5E7; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: auto">
+    <header style="flex: none; display: flex; align-items: center; gap: 8px; height: 42px; margin: -16px -12px 8px; padding: 0 14px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box">
+      <span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 6px; background: #1C6B38; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"></path> <path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"></path> <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"></path></svg></span>
+      <span style="flex: 1; font-size: 15px; font-weight: 700">Store</span>
+    </header>
+    <button type="button" onClick="{{goBrowse}}" style="{{browseStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect> <rect width="7" height="7" x="14" y="3" rx="1"></rect> <rect width="7" height="7" x="14" y="14" rx="1"></rect> <rect width="7" height="7" x="3" y="14" rx="1"></rect></svg>Browse</button>
+    <div style="margin: 14px 10px 4px; font-size: 12px; font-weight: 600; color: #8A8E95">Your orders</div>
+    <sc-for list="{{navOrders}}" as="o" hint-placeholder-count="3">
+      <button type="button" onClick="{{o.go}}" style="{{o.style}}">
+        <span style="{{o.thumb}}"></span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left"><span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.title}}</span><span style="font-size: 12px; color: #5A5E65">{{o.org}}</span></span>
+        <span style="{{o.chip}}">{{o.state}}</span>
+      </button>
+    </sc-for>
+  </nav>
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <dc-import name="TabBar" active="store" hint-size="100%,42px"></dc-import>
+    <main style="flex: 1; min-width: 0; padding: 18px 24px 120px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box">
+
+      <sc-if value="{{isBrowse}}" hint-placeholder-val="{{ true }}">
+        <header style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 700; flex: 1">Store</h1>
+          <label style="display: flex; align-items: center; gap: 8px; width: 300px; height: 36px; padding: 0 12px; border: 1px solid #D3D4D7; border-radius: 10px; box-sizing: border-box; color: #8A8E95"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path> <circle cx="11" cy="11" r="8"></circle></svg><input aria-label="Search the Store" placeholder="Search products or organizations" style="flex: 1; min-width: 0; border: none; outline: none; font-size: 14px; background: transparent; color: #17181B"></label>
+        </header>
+        <div role="tablist" aria-label="Kinds" style="display: flex; gap: 6px; flex-wrap: wrap">
+          <sc-for list="{{kinds}}" as="k" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{k.on}}" onClick="{{k.go}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px">
+          <sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+            <button type="button" onClick="{{c.go}}" style="display: flex; flex-direction: column; padding: 0; border: 1px solid #E3E5E7; border-radius: 14px; overflow: hidden; background: #fff; cursor: pointer; text-align: left">
+              <span style="{{c.img}}"><span style="font-size: 30px; line-height: 1">{{c.mark}}</span></span>
+              <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px">
+                <span style="font-size: 15px; font-weight: 700">{{c.title}}</span>
+                <span style="font-size: 13px; color: #5A5E65; line-height: 1.45">{{c.intro}}</span>
+                <span style="display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: #5A5E65"><span style="{{c.orgBadge}}">{{c.orgInitial}}</span>{{c.org}}</span>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isProduct}}" hint-placeholder-val="{{ false }}">
+        <button type="button" onClick="{{goBrowse}}" style="align-self: flex-start; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 2px; border: none; border-radius: 7px; background: transparent; color: #5A5E65; cursor: pointer; font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Store</button>
+        <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start">
+          <div style="flex: 0 1 420px; min-width: 280px; display: flex; flex-direction: column; gap: 12px">
+            <div style="{{p.hero}}"><span style="font-size: 56px; line-height: 1">{{p.mark}}</span></div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #E3E5E7; border-radius: 12px">
+              <span style="{{p.orgBadge32}}">{{p.orgInitial}}</span>
+              <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">{{p.org}}</span><span style="font-size: 12px; color: #5A5E65">{{p.orgSub}}</span></span>
+            </div>
+          </div>
+          <div style="flex: 1 1 360px; min-width: 300px; display: flex; flex-direction: column; gap: 14px">
+            <h1 style="margin: 0; font-size: 22px; font-weight: 700">{{p.title}}</h1>
+            <p style="margin: 0; font-size: 15px; color: #3A3D42; line-height: 1.6">{{p.about}}</p>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <span style="font-size: 13px; font-weight: 700">You get</span>
+              <sc-for list="{{p.gets}}" as="g" hint-placeholder-count="3"><span style="display: flex; gap: 8px; font-size: 14px; color: #3A3D42"><span style="color: #1C6B38">✓</span>{{g.text}}</span></sc-for>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <span style="font-size: 13px; font-weight: 700">How it's made</span>
+              <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><sc-for list="{{p.steps}}" as="st" hint-placeholder-count="4"><span style="height: 26px; padding: 0 10px; border-radius: 999px; background: #F0F1F3; font-size: 13px; display: inline-flex; align-items: center">{{st.text}}</span></sc-for></span>
+              <span style="font-size: 13px; color: #5A5E65">{{p.time}}</span>
+            </div>
+
+            <sc-if value="{{showOrderBtn}}" hint-placeholder-val="{{ true }}">
+              <button type="button" onClick="{{startOrder}}" style="align-self: flex-start; height: 40px; padding: 0 20px; border: none; border-radius: 10px; background: #3567DE; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer">Order</button>
+            </sc-if>
+
+            <sc-if value="{{ordering}}" hint-placeholder-val="{{ false }}">
+              <section aria-label="New order" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #C9D8F8; border-radius: 14px; background: #F7F9FE">
+                <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 700">What do you need?</span><textarea rows="3" value="{{draft}}" onInput="{{typeDraft}}" placeholder="{{p.ask}}" style="resize: vertical; padding: 10px 12px; border: 1px solid #D3D4D7; border-radius: 10px; font-size: 14px; background: #fff"></textarea></label>
+                <button type="button" style="align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px dashed #B9BCC2; border-radius: 8px; background: #fff; color: #3A3D42; cursor: pointer; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path></svg>Attach from Cowork</button>
+                <div style="display: flex; flex-direction: column; gap: 6px">
+                  <span style="font-size: 13px; font-weight: 700">Order as</span>
+                  <span role="radiogroup" aria-label="Order as" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{asList}}" as="a" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{a.on}}" onClick="{{a.go}}" style="{{a.style}}"><span style="{{a.badge}}">{{a.initial}}</span>{{a.label}}</button></sc-for></span>
+                  <span style="font-size: 12px; color: #5A5E65">{{asNote}}</span>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid #DCE4F5">
+                  <span style="font-size: 12px; color: #5A5E65">Free for now · no payment in this version</span>
+                  <span style="display: flex; gap: 8px"><button type="button" onClick="{{cancelOrder}}" style="height: 34px; padding: 0 14px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Cancel</button><button type="button" onClick="{{placeOrder}}" style="height: 34px; padding: 0 16px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer">Send order</button></span>
+                </div>
+              </section>
+            </sc-if>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isOrder}}" hint-placeholder-val="{{ false }}">
+        <header style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+          <span style="{{o.thumb40}}"></span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <h1 style="margin: 0; font-size: 20px; font-weight: 700">{{o.title}}</h1>
+            <span style="font-size: 13px; color: #5A5E65">{{o.product}} · {{o.org}} · ordered {{o.when}} as {{o.as}}</span>
+          </div>
+          <span style="{{o.chipBig}}">{{o.state}}</span>
+        </header>
+
+        <ol aria-label="Progress" style="list-style: none; margin: 0; padding: 14px 16px; display: flex; align-items: center; gap: 0; border: 1px solid #E3E5E7; border-radius: 12px">
+          <sc-for list="{{o.track}}" as="t" hint-placeholder-count="5">
+            <li style="flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0">
+              <span style="{{t.dot}}">{{t.mark}}</span>
+              <span style="display: flex; flex-direction: column; min-width: 0"><span style="{{t.label}}">{{t.name}}</span><span style="font-size: 12px; color: #8A8E95">{{t.sub}}</span></span>
+              <span style="{{t.line}}"></span>
+            </li>
+          </sc-for>
+        </ol>
+
+        <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+          <section aria-label="Messages" style="flex: 1 1 420px; min-width: 320px; display: flex; flex-direction: column; border: 1px solid #E3E5E7; border-radius: 12px; overflow: hidden">
+            <div style="padding: 10px 14px; border-bottom: 1px solid #EEF0F4; font-size: 13px; font-weight: 700">Order comments · {{o.org}} · replies notify your Inbox</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; padding: 14px">
+              <sc-for list="{{o.msgs}}" as="m" hint-placeholder-count="3">
+                <div style="display: flex; gap: 10px; align-items: flex-start">
+                  <span style="{{m.av}}">{{m.initial}}</span>
+                  <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 13px"><b>{{m.who}}</b> <span style="color: #8A8E95">{{m.when}}</span></span><span style="font-size: 14px; line-height: 1.5; color: #17181B">{{m.text}}</span></span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid #EEF0F4"><input aria-label="Message" placeholder="Message {{o.org}}" style="flex: 1; height: 34px; padding: 0 12px; border: 1px solid #D3D4D7; border-radius: 8px; font-size: 14px"><button type="button" style="height: 34px; padding: 0 14px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Send</button></div>
+          </section>
+
+          <aside style="flex: 0 1 320px; min-width: 280px; display: flex; flex-direction: column; gap: 12px">
+            <section aria-label="Results" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #E3E5E7; border-radius: 12px">
+              <span style="font-size: 13px; font-weight: 700">Results</span>
+              <sc-if value="{{o.hasFiles}}" hint-placeholder-val="{{ true }}">
+                <sc-for list="{{o.files}}" as="f" hint-placeholder-count="2">
+                  <span style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: #F6F7F9"><span style="width: 28px; height: 28px; border-radius: 6px; background: #fff; border: 1px solid #E3E5E7; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #5A5E65">{{f.kind}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">{{f.name}}</span><span style="font-size: 12px; color: #8A8E95">{{f.sub}}</span></span></span>
+                </sc-for>
+                <span style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <button type="button" onClick="{{accept}}" style="{{acceptStyle}}">{{acceptLabel}}</button>
+                  <button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Ask for changes</button>
+                </span>
+                <span style="font-size: 12px; color: #5A5E65">Accepting saves the files to your Cowork.</span>
+              </sc-if>
+              <sc-if value="{{o.noFiles}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5A5E65">{{o.waitText}}</span></sc-if>
+            </section>
+            <section aria-label="Usage" style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #E3E5E7; border-radius: 12px">
+              <span style="font-size: 13px; font-weight: 700">Usage</span>
+              <span style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #5A5E65">Bot time so far</span><b>{{o.hours}}</b></span>
+              <span style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #5A5E65">You pay</span><b>Nothing</b></span>
+              <span style="font-size: 12px; color: #8A8E95; line-height: 1.5">Counts toward {{o.org}}'s plan, not yours. AI runs on their keys.</span>
+            </section>
+          </aside>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+  <dc-import name="ChatDock" context="Store" bot="loa" minimized="true" hint-size="380px,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'browse', kind: 'all', sel: 'rel', order: 'o12', ordering: false, as: 'me', draft: '', placed: false, accepted: {} }; }
+  renderVals() {
+    const s = this.state;
+    const ORG = { garamsh: ['garamsh', 'G', '#3567DE', '4 products · people and bots'], mina: ['Mina Studio', 'M', '#CC7200', '2 products · 1 person, 2 bots'], hanul: ['Hanul Labs', 'H', '#6B4FBB', '3 products · 2 people, 5 bots'] };
+    const PR = {
+      rel: { title: 'garam release', org: 'garamsh', kind: 'code', mark: '▣', g: '#3567DE, #16202E', intro: '릴리스 준비부터 배포까지 맡아 드립니다.', about: '저장소를 알려 주시면 변경 정리, 릴리스 노트, 검토, 배포까지 한 번에 해 드립니다.', gets: ['릴리스 노트', '검토된 PR 목록', '배포 기록'], steps: ['Plan', 'Build', 'Review', 'Deploy', 'Deliver'], time: 'Usually 2 days', ask: '어떤 저장소의 어떤 버전인가요?' },
+      tr: { title: '문서 번역', org: 'mina', kind: 'docs', mark: '文', g: '#E39A3B, #8A4B00', intro: '한·영·일 문서를 용어를 맞춰 번역해요.', about: '문서를 붙이면 번역 봇이 옮기고 Mina가 마지막에 읽어 봅니다. 용어집이 있으면 같이 붙여 주세요.', gets: ['번역된 문서', '용어집'], steps: ['Plan', 'Translate', 'Review', 'Deliver'], time: 'Usually 1 day', ask: '어떤 문서를 어느 언어로요?' },
+      ill: { title: '캐릭터 일러스트', org: 'mina', kind: 'design', mark: '✎', g: '#F2B8CF, #B5487A', intro: '봇 아바타와 캐릭터 시트를 그려요.', about: '설명이나 참고 그림을 주시면 시안 세 개를 보내고, 고른 것을 다듬어 드립니다.', gets: ['시안 3개', '고른 캐릭터 시트', 'PNG·SVG'], steps: ['Brief', 'Sketch', 'Pick', 'Finish', 'Deliver'], time: 'Usually 3 days', ask: '어떤 캐릭터인가요? 참고 그림이 있으면 붙여 주세요.' },
+      rep: { title: 'Weekly report', org: 'garamsh', kind: 'docs', mark: '▤', g: '#6FA0F0, #204EC3', intro: '한 주의 이슈와 PR을 한 장으로 정리해요.', about: '저장소와 기간을 주시면 한 주 동안 바뀐 것과 막힌 것을 정리해 드립니다.', gets: ['주간 보고 문서'], steps: ['Collect', 'Write', 'Deliver'], time: 'Every Monday', ask: '어떤 저장소를 볼까요?' },
+      sec: { title: '보안 점검', org: 'hanul', kind: 'code', mark: '⛨', g: '#9C86E0, #3E2B85', intro: '저장소의 의존성과 비밀 노출을 점검해요.', about: '읽기 권한만 받아 점검하고, 고칠 곳을 이슈로 정리해 드립니다.', gets: ['점검 보고서', '고칠 곳 이슈 목록'], steps: ['Plan', 'Scan', 'Review', 'Deliver'], time: 'Usually 1 day', ask: '어떤 저장소인가요?' },
+      ops: { title: '클러스터 셋업', org: 'hanul', kind: 'ops', mark: '⎈', g: '#7FC79A, #1C6B38', intro: '쿠버네티스 클러스터를 세우고 넘겨 드려요.', about: '서버 정보를 주시면 클러스터를 세우고, 운영 문서와 함께 넘겨 드립니다.', gets: ['동작하는 클러스터', '운영 문서'], steps: ['Plan', 'Build', 'Test', 'Handover'], time: 'Usually 4 days', ask: '서버가 몇 대이고 어디에 있나요?' }
+    };
+    const badge = (o, n) => 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: ' + Math.round(n / 3.2) + 'px; background: ' + ORG[o][2] + '; color: #fff; display: flex; align-items: center; justify-content: center; font-size: ' + (n > 24 ? 14 : 12) + 'px; font-weight: 800';
+    const img = (pr, h) => 'height: ' + h + 'px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.92); background: linear-gradient(135deg, ' + pr.g + ')' + (h > 200 ? '; border-radius: 16px' : '');
+    const thumb = (pr, n) => 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: ' + (n > 30 ? 10 : 7) + 'px; background: linear-gradient(135deg, ' + pr.g + ')';
+    const SC = { 'Waiting for you': '#FDECEA;color:#A2271D', 'In progress': '#FFF1DE;color:#8A4B00', Delivered: '#E3F3E8;color:#1C6B38', Sent: '#EEF0F4;color:#5A5E65' };
+    const chip = (st, big) => 'flex: none; font-size: 12px; font-weight: 600; padding: ' + (big ? '4px 10px' : '1px 6px') + '; border-radius: ' + (big ? 999 : 4) + 'px; background: ' + SC[st];
+    const AS = { me: ['You', 'S', '#D5D8DB', '#17181B', true], garamsh: ['garamsh', 'G', '#3567DE', '#fff'], loa: ['Loa (bot)', 'L', '#3567DE', '#fff', false] };
+    const ORDERS = [
+      { id: 'o12', title: '캐릭터 시트 · Loa', pr: 'ill', when: 'Mon', as: 'You', at: 2, state: 'Waiting for you', hours: '3.2 h',
+        files: [['PNG', 'loa-sheet-a.png', 'Sketch A · 2.1 MB'], ['PNG', 'loa-sheet-b.png', 'Sketch B · 1.9 MB'], ['PNG', 'loa-sheet-c.png', 'Sketch C · 2.4 MB']],
+        msgs: [['me', 'You', 'Mon 10:02', '개인 비서 캐릭터예요. 부드럽고 단순하게, 파란색 계열로요.'], ['painter', 'Painter (bot)', 'Mon 15:40', '시안 세 개를 올렸어요. 마음에 드는 것을 골라 주세요.'], ['mina', 'Mina', 'Mon 15:42', 'B가 화면 아이콘으로 작게 볼 때 가장 잘 읽혀요.']] },
+      { id: 'o9', title: '릴리스 노트 번역', pr: 'tr', when: 'Today', as: 'garamsh', at: 1, state: 'In progress', hours: '0.6 h', files: [],
+        msgs: [['loa', 'Loa (bot)', '09:15', 'garamsh 이름으로 주문합니다. 0.1 릴리스 노트를 영어와 일본어로 부탁해요.'], ['tr', 'Translator (bot)', '09:20', '받았어요. 용어집을 garam 문서에서 가져와 맞출게요. 오늘 안에 보내 드려요.']] },
+      { id: 'o4', title: '주간 보고 · 12월 1주', pr: 'rep', when: 'Dec 8', as: 'You', at: 3, state: 'Delivered', hours: '0.4 h',
+        files: [['DOC', '주간 보고 12-01~12-07', 'Saved to Cowork']], msgs: [['ops', 'Ops (bot)', 'Dec 8 09:00', '이번 주 보고를 보내 드렸어요.']] }
+    ];
+    if (s.placed) ORDERS.unshift({ id: 'new', title: s.draft ? s.draft.slice(0, 24) : PR[s.sel].title, pr: s.sel, when: 'Now', as: AS[s.as][0], at: 0, state: 'Sent', hours: '0 h', files: [], msgs: [['me', AS[s.as][0], 'Now', s.draft || PR[s.sel].ask]] });
+    const PEOPLE = { me: ['S', '#D5D8DB', true, '#17181B'], painter: ['P', '#CC7200'], mina: ['M', '#B5487A', true], loa: ['L', '#3567DE'], tr: ['T', '#8A4B00'], ops: ['O', '#16202E'] };
+    const av = (k) => { const p = PEOPLE[k]; return 'flex: none; width: 28px; height: 28px; border-radius: ' + (p[2] ? '50%' : '7px') + '; background: ' + p[1] + '; color: ' + (p[3] || '#fff') + '; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700'; };
+    const row = (on) => 'display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 10px; border: none; border-radius: 8px; cursor: pointer; font-family: inherit; color: #17181B; background: ' + (on ? '#E6EFFF' : 'transparent');
+    const isBrowse = s.view === 'browse', isProduct = s.view === 'product', isOrder = s.view === 'order';
+    const cur = ORDERS.find(o => o.id === s.order) || ORDERS[0];
+    const cpr = PR[cur.pr];
+    const accepted = !!s.accepted[cur.id] || cur.state === 'Delivered';
+    const p = PR[s.sel];
+    const KINDS = [['all', 'All'], ['code', 'Code'], ['docs', 'Documents'], ['design', 'Design'], ['ops', 'Operations']];
+    return {
+      goBrowse: () => this.setState({ view: 'browse', ordering: false }),
+      browseStyle: row(isBrowse || isProduct) + '; font-size: 14px; font-weight: ' + (isBrowse || isProduct ? 600 : 500) + '; min-height: 36px; color: ' + (isBrowse || isProduct ? '#3567DE' : '#3A3D42'),
+      navOrders: ORDERS.map(o => ({ title: o.title, org: ORG[PR[o.pr].org][0], state: o.state === 'Waiting for you' ? 'Your turn' : o.state === 'In progress' ? 'Working' : o.state, chip: chip(o.state), thumb: thumb(PR[o.pr], 26),
+        style: row(isOrder && o.id === cur.id), go: () => this.setState({ view: 'order', order: o.id, ordering: false }) })),
+      isBrowse, isProduct, isOrder,
+      kinds: KINDS.map(([id, label]) => ({ label, on: id === s.kind, go: () => this.setState({ kind: id }),
+        style: 'height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer; font-size: 13px; ' + (id === s.kind ? 'border: 1px solid #17181B; background: #17181B; color: #fff; font-weight: 600' : 'border: 1px solid #D3D4D7; background: #fff; color: #3A3D42') })),
+      cards: Object.keys(PR).filter(id => s.kind === 'all' || PR[id].kind === s.kind).map(id => { const pr = PR[id];
+        return { title: pr.title, intro: pr.intro, mark: pr.mark, img: img(pr, 120), org: ORG[pr.org][0], orgInitial: ORG[pr.org][1], orgBadge: badge(pr.org, 18), go: () => this.setState({ view: 'product', sel: id, ordering: false }) }; }),
+      p: { title: p.title, about: p.about, mark: p.mark, hero: img(p, 260), org: ORG[p.org][0], orgSub: ORG[p.org][3], orgInitial: ORG[p.org][1], orgBadge32: badge(p.org, 32), ask: p.ask, time: p.time,
+        gets: p.gets.map(text => ({ text })), steps: p.steps.map((text, i) => ({ text: (i ? '→ ' : '') + text })) },
+      showOrderBtn: !s.ordering, ordering: s.ordering,
+      startOrder: () => this.setState({ ordering: true }), cancelOrder: () => this.setState({ ordering: false }),
+      draft: s.draft, typeDraft: (e) => this.setState({ draft: e && e.target ? e.target.value : '' }),
+      asList: Object.keys(AS).map(id => { const a = AS[id]; const on = id === s.as;
+        return { label: a[0], initial: a[1], on, go: () => this.setState({ as: id }),
+          badge: 'width: 20px; height: 20px; border-radius: ' + (a[4] ? '50%' : '6px') + '; background: ' + a[2] + '; color: ' + a[3] + '; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700',
+          style: 'display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 6px; border-radius: 999px; cursor: pointer; font-size: 13px; background: #fff; ' + (on ? 'border: 2px solid #3567DE; font-weight: 600' : 'border: 1px solid #D3D4D7') }; }),
+      asNote: { me: 'Results come to your Inbox and Cowork.', garamsh: 'Results go to garamsh Cowork. Admins and the asking bot see the order.', loa: 'Loa places it and tells you when results arrive.' }[s.as],
+      placeOrder: () => this.setState({ placed: true, ordering: false, view: 'order', order: 'new' }),
+      o: { title: cur.title, product: cpr.title, org: ORG[cpr.org][0], when: cur.when, as: cur.as, state: accepted && cur.state === 'Waiting for you' ? 'Delivered' : cur.state,
+        chipBig: chip(accepted && cur.state === 'Waiting for you' ? 'Delivered' : cur.state, true), thumb40: thumb(cpr, 40), hours: cur.hours,
+        hasFiles: cur.files.length > 0, noFiles: cur.files.length === 0,
+        waitText: cur.state === 'Sent' ? ORG[cpr.org][0] + ' will accept the order and start. You\'ll get a message here.' : 'Results appear here when ' + ORG[cpr.org][0] + ' delivers.',
+        files: cur.files.map(([kind, name, sub]) => ({ kind, name, sub })),
+        msgs: cur.msgs.map(([k, who, when, text]) => ({ who, when, text, initial: PEOPLE[k][0], av: av(k) })),
+        track: ['Sent'].concat(cpr.steps).map((name, i, all) => { const at = cur.state === 'Delivered' || accepted ? all.length - 1 : cur.at + 1; const done = i < at, now = i === at;
+          return { name, sub: i === 0 ? cur.when : now ? (cur.state === 'Waiting for you' ? 'Your pick' : 'Now') : '', mark: done ? '✓' : String(i + 1),
+            dot: 'flex: none; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; ' + (done ? 'background: #1C6B38; color: #fff' : now ? 'background: #3567DE; color: #fff; box-shadow: 0 0 0 3px #DCE6FB' : 'background: #EEF0F4; color: #8A8E95'),
+            label: 'font-size: 13px; white-space: nowrap; ' + (now ? 'font-weight: 700; color: #17181B' : done ? 'font-weight: 500; color: #3A3D42' : 'color: #8A8E95'),
+            line: i === all.length - 1 ? 'display: none' : 'flex: 1; height: 2px; min-width: 12px; margin: 0 6px; border-radius: 2px; background: ' + (done ? '#1C6B38' : '#E3E5E7') }; }) },
+      accept: () => this.setState({ accepted: Object.assign({}, s.accepted, { [cur.id]: true }) }),
+      acceptLabel: accepted ? 'Saved to Cowork' : cur.state === 'Waiting for you' ? 'Pick B and continue' : 'Accept',
+      acceptStyle: 'height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; ' + (accepted ? 'border: 1px solid #D3D4D7; background: #fff; color: #1C6B38' : 'border: none; background: #3567DE; color: #fff')
+    };
+  }
+}
+</script>
+</body>
+</html>

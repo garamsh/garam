@@ -9,6 +9,7 @@ import * as BotRequestService from "./botrequestservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
+import * as CoworkService from "./coworkservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
@@ -36,6 +37,7 @@ export {
     BotStatusService,
     ClusterService,
     ConnectorService,
+    CoworkService,
     DaemonService,
     DocumentService,
     EngineAccountService,
@@ -75,6 +77,7 @@ export type {
     BotIsolation,
     BotPermissions,
     ConnectorAnswer,
+    CoworkFile,
     DaemonAdmit,
     DaemonDeveloperMode,
     DaemonStart,

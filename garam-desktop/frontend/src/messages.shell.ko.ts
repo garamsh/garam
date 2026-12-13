@@ -167,6 +167,33 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.document.too_large": "문서 내용은 {kib} KiB 이하여야 합니다.",
   "error.document.encoding":
     "문서는 UTF-8 텍스트여야 하며, 탭과 줄바꿈 외의 제어 문자는 넣을 수 없습니다.",
+  "error.cowork.name":
+    "이름은 한 줄에 1~{max}자이며 빗금을 담지 않고 점으로 시작하지 않습니다.",
+  "error.cowork.type":
+    "서랍, 페이지, 채팅방, 일정, 할 일, 파일, 캔버스 중에서 고르세요.",
+  "error.cowork.body": "이 종류의 항목은 본문을 두지 않습니다.",
+  "error.cowork.path": "Cowork 안의 자리가 아닙니다.",
+  "error.cowork.not_drawer": "서랍만 다른 항목을 담습니다.",
+  "error.cowork.depth": "서랍은 {max}단계까지만 겹칩니다.",
+  "error.cowork.into_itself":
+    "서랍은 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
+  "error.cowork.field":
+    "서랍의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
+  "error.cowork.view": "표, 보드, 캘린더, 목록 중에서 고르세요.",
+  "error.cowork.property":
+    "값은 서랍의 필드 하나에 속하고 그 필드가 받는 값이어야 합니다.",
+  "error.cowork.query": "1~200자로 검색하세요.",
+  "error.cowork.reserved":
+    "휴지통과 봇 메모리는 garam이 관리합니다. 휴지통의 항목은 복원한 뒤에 바꾸세요.",
+  "error.cowork.unknown": "그런 항목이 없습니다.",
+  "error.cowork.unknown_parent": "그 자리에 서랍이 없습니다.",
+  "error.cowork.taken":
+    "이 서랍에 같은 이름의 항목이 이미 있습니다. 다른 이름을 고르세요.",
+  "error.cowork.not_trashed":
+    "휴지통에 있는 항목만 복원하거나 영구히 지웁니다.",
+  "error.cowork.not_file": "파일 항목만 파일을 둡니다.",
+  "error.cowork.file_size": "파일은 {mib} MiB까지입니다.",
+  "error.cowork.no_file": "이 파일 항목에는 아직 파일이 없습니다.",
   "error.document.author":
     "이 PC의 참여자만 문서를 쓸 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
   "error.document.unknown": "그런 문서가 없습니다.",

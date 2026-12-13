@@ -2294,3 +2294,8 @@ ADRs:
   drawers three deep, each drawer a schema for what it holds, with a
   trash, the bots' memory, a version per change, scoped search and a
   size limit; extends 0277; accepted (#2881)
+- [0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
+  — a personal space keeps its Cowork on this PC as markdown node
+  files with properties on top, in the organization's node format whose
+  rules the desktop copies, with a history, a trash and the bots'
+  memory; counterpart of 0287; accepted (#2882)

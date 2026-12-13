@@ -206,6 +206,14 @@ export enum ConnectorState {
 };
 
 /**
+ * CoworkFile is a file node with its file.
+ */
+export interface CoworkFile {
+    "node": document$0.Node;
+    "data": string | null;
+}
+
+/**
  * DaemonAdmit is the answer of an admit.
  */
 export interface DaemonAdmit {

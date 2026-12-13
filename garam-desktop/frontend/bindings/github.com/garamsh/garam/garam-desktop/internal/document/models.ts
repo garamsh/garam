@@ -120,6 +120,18 @@ export interface Draft {
 }
 
 /**
+ * Drawer is what a drawer node says of its children: the fields their
+ * properties follow, the type and the template a new child takes where
+ * it names none, and how it shows them.
+ */
+export interface Drawer {
+    "fields": Field[] | null;
+    "defaultType": NodeType;
+    "template": string;
+    "view": View;
+}
+
+/**
  * Editing is a document being edited now and who edits it.
  */
 export interface Editing {
@@ -134,6 +146,43 @@ export interface Editing {
 export interface Editor {
     "participant": string;
     "since": string;
+}
+
+/**
+ * Field is one column of a drawer's children.
+ */
+export interface Field {
+    "name": string;
+    "kind": FieldKind;
+    "options"?: string[] | null;
+}
+
+/**
+ * FieldKind is what a drawer field holds.
+ */
+export enum FieldKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of field.
+     */
+    FieldText = "text",
+    FieldNumber = "number",
+    FieldDate = "date",
+    FieldPerson = "person",
+    FieldSelect = "select",
+    FieldCheckbox = "checkbox",
+};
+
+/**
+ * FileInfo is what a file node's file is.
+ */
+export interface FileInfo {
+    "mediaType": string;
+    "bytes": number;
 }
 
 /**
@@ -304,6 +353,136 @@ export interface NewSuggestion {
 }
 
 /**
+ * Node is one node of a personal Cowork.
+ */
+export interface Node {
+    "id": string;
+    "path": string;
+    "parent": string;
+    "name": string;
+    "type": NodeType;
+
+    /**
+     * Reserved is set on the two drawers garam keeps.
+     */
+    "reserved"?: Reserved;
+
+    /**
+     * Body is empty in a list and a search, which carry no body.
+     */
+    "body": string;
+    "properties": Properties;
+
+    /**
+     * Drawer is set on a drawer and on nothing else.
+     */
+    "drawer"?: Drawer | null;
+
+    /**
+     * TrashedFrom is the path of the drawer it was in before it went to
+     * the trash, empty for the top; set on what was deleted and on nothing
+     * under it.
+     */
+    "trashedFrom"?: string | null;
+
+    /**
+     * File is set on a file node that holds a file.
+     */
+    "file"?: FileInfo | null;
+    "author": string;
+    "editor": string;
+    "version": number;
+    "createdAt": string;
+    "changedAt": string;
+}
+
+/**
+ * NodeChange is a change to a node: each field that is set is changed.
+ * A body written over Version, an earlier version, is merged into what
+ * others wrote since.
+ */
+export interface NodeChange {
+    "body": string | null;
+    "version": number;
+    "properties": Properties;
+    "drawer": Drawer | null;
+}
+
+/**
+ * NodeDraft is a node to be made in the drawer at Parent.
+ */
+export interface NodeDraft {
+    "parent": string;
+    "name": string;
+
+    /**
+     * Type is the drawer's default type where empty.
+     */
+    "type": NodeType;
+
+    /**
+     * Body is the drawer's template where nil.
+     */
+    "body": string | null;
+    "properties": Properties;
+
+    /**
+     * Drawer is what a new drawer says of its children, the default
+     * drawer where nil.
+     */
+    "drawer": Drawer | null;
+}
+
+/**
+ * NodeMove names where a node goes: a drawer and the name it takes
+ * there, its own where empty.
+ */
+export interface NodeMove {
+    "parent": string;
+    "name": string;
+}
+
+/**
+ * NodeType is what a node is. The seven are fixed for the first release.
+ */
+export enum NodeType {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The types of node.
+     */
+    NodeDrawer = "drawer",
+    NodePage = "page",
+    NodeChatRoom = "chat_room",
+    NodeSchedule = "schedule",
+    NodeTodo = "todo",
+    NodeFile = "file",
+    NodeCanvas = "canvas",
+};
+
+/**
+ * NodeVersion is one version of a node.
+ */
+export interface NodeVersion {
+    "version": number;
+    "kind": string;
+    "path": string;
+    "body": string;
+    "properties": Properties;
+    "drawer"?: Drawer | null;
+    "editor": string;
+    "at": string;
+}
+
+/**
+ * Properties are a node's values of its drawer's fields, by field name.
+ */
+export type Properties = { [_ in string]?: any } | null;
+
+/**
  * Range is a span of a document's content, counted in UTF-16 code
  * units, as the page's editor and Yjs count.
  */
@@ -311,6 +490,32 @@ export interface Range {
     "start": number;
     "end": number;
 }
+
+/**
+ * Reserved names a drawer garam keeps at the top of every Cowork; the
+ * person neither makes, moves, renames nor trashes one.
+ */
+export enum Reserved {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reserved drawers.
+     *
+     * ReservedTrash holds what was deleted until it is deleted for good
+     * or restored.
+     */
+    ReservedTrash = "trash",
+
+    /**
+     * ReservedMemory holds the bots' memory: a bot's memory is the bot's
+     * and its owner's (#2889). The owner of this PC reads it and writes
+     * nothing in it here.
+     */
+    ReservedMemory = "memory",
+};
 
 /**
  * Rule sets a participant's level in a folder, and at the top where
@@ -496,3 +701,21 @@ export interface Version {
     "format": Format;
     "content"?: string;
 }
+
+/**
+ * View is how a drawer shows its children.
+ */
+export enum View {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The views of a drawer.
+     */
+    ViewList = "list",
+    ViewTable = "table",
+    ViewBoard = "board",
+    ViewCalendar = "calendar",
+};

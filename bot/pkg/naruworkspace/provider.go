@@ -130,12 +130,7 @@ func New(cfg Config) (*Provider, error) {
 func (p *Provider) httpClient(withCert bool) *http.Client {
 	conf := &tls.Config{RootCAs: p.cfg.Roots, MinVersion: tls.VersionTLS13}
 	if withCert {
-		conf.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			if pair := p.pair.Load(); pair != nil {
-				return pair, nil
-			}
-			return &tls.Certificate{}, nil
-		}
+		conf.GetClientCertificate = p.clientCertificate
 	}
 
 	return &http.Client{
@@ -145,6 +140,14 @@ func (p *Provider) httpClient(withCert bool) *http.Client {
 			return http.ErrUseLastResponse
 		},
 	}
+}
+
+// clientCertificate is the caller's current pair, or none while the provider holds none.
+func (p *Provider) clientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+	if pair := p.pair.Load(); pair != nil {
+		return pair, nil
+	}
+	return &tls.Certificate{}, nil
 }
 
 // Establish loads the caller's credential, registering once with the token file's token where it

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -265,6 +266,48 @@ func TestDial_SendsTheServiceNameOfThePort(t *testing.T) {
 		assert.Equal(t, want, tlsConn.ConnectionState().ServerName)
 		_ = conn.Close()
 	}
+}
+
+// A single host's proxy routes a Machine's services to its caller alone, so Dial presents the
+// caller's certificate there (garamsh/garam#2813, mvmd ADR 0108), and a connection without it reaches
+// nothing.
+func TestDial_ReachesASingleHostsProxyWithTheCallersCertificate(t *testing.T) {
+	f := newFleet(t)
+	f.singleHost()
+	p := run(t, f.config(&memoryStore{}, nil))
+	_, _, err := p.Create(t.Context(), "single", workspaceSpec())
+	require.NoError(t, err)
+	waitPhase(t, p, "single", v1alpha1.PhaseRunning)
+
+	conn, err := p.Dial(t.Context(), "single", workspaceSpec().Ports[0])
+	require.NoError(t, err)
+	defer func() { _ = conn.Close() }()
+	assertEchoes(t, conn)
+
+	m, err := f.server.Client(callerName).Machine(t.Context(), "single")
+	require.NoError(t, err)
+	anonymous, err := tls.Dial("tcp", f.proxy.addr, &tls.Config{
+		ServerName: fmt.Sprintf("m-%s.%s", m.ID, zone), RootCAs: f.proxy.roots, MinVersion: tls.VersionTLS12,
+	})
+	if err == nil {
+		defer func() { _ = anonymous.Close() }()
+		_, _ = anonymous.Write([]byte("x"))
+		_ = anonymous.SetReadDeadline(time.Now().Add(2 * time.Second))
+		_, err = anonymous.Read(make([]byte, 1))
+	}
+	assert.Error(t, err, "control: the single host's proxy echoes nothing to a client without the caller's certificate")
+}
+
+// assertEchoes writes to conn and reads the same back, as the conformance image's port answers.
+func assertEchoes(t *testing.T, conn net.Conn) {
+	t.Helper()
+	_, err := conn.Write([]byte("ping"))
+	require.NoError(t, err)
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	got := make([]byte, 4)
+	_, err = io.ReadFull(conn, got)
+	require.NoError(t, err)
+	assert.Equal(t, "ping", string(got))
 }
 
 type warnings struct {

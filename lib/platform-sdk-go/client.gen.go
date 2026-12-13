@@ -4997,6 +4997,13 @@ type ReadChatParams struct {
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
 
+// ListCoworkMemoryParams defines parameters for ListCoworkMemory.
+type ListCoworkMemoryParams struct {
+	// Parent The path of a drawer in the bot's memory, names joined by `/`.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListCoworkNodesParams defines parameters for ListCoworkNodes.
 type ListCoworkNodesParams struct {
 	// Parent The path of a drawer, names joined by `/`.
@@ -5289,6 +5296,12 @@ type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
+
+// RememberCoworkJSONRequestBody defines body for RememberCowork for application/json ContentType.
+type RememberCoworkJSONRequestBody = CoworkNodeDraft
+
+// ChangeCoworkMemoryJSONRequestBody defines body for ChangeCoworkMemory for application/json ContentType.
+type ChangeCoworkMemoryJSONRequestBody = CoworkNodeChange
 
 // CreateCoworkNodeJSONRequestBody defines body for CreateCoworkNode for application/json ContentType.
 type CreateCoworkNodeJSONRequestBody = CoworkNodeDraft
@@ -6478,6 +6491,63 @@ type ClientInterface interface {
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCoworkMemory List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+	ListCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RememberCoworkWithBody Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	RememberCoworkWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RememberCowork Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	RememberCowork(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetCoworkMemory Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
+	//
+	// The node and what it holds are deleted with their versions; the memory has no trash, which members read. The bot's drawer itself is not deleted (ADR-0295).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/memory/{bot}/{node} (the `ForgetCoworkMemory` operationId).
+	ForgetCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkMemory Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+	GetCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkMemoryWithBody Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	ChangeCoworkMemoryWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeCoworkMemory Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	ChangeCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
 	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
@@ -6534,6 +6604,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
 	ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+	ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 	//
@@ -10368,6 +10445,133 @@ func (c *Client) GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSl
 	return c.Client.Do(req)
 }
 
+// ListCoworkMemory List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+//
+// Corresponds with GET /orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+func (c *Client) ListCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkMemoryRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RememberCoworkWithBody Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+func (c *Client) RememberCoworkWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRememberCoworkRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RememberCowork Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+func (c *Client) RememberCowork(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRememberCoworkRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetCoworkMemory Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
+//
+// The node and what it holds are deleted with their versions; the memory has no trash, which members read. The bot's drawer itself is not deleted (ADR-0295).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/memory/{bot}/{node} (the `ForgetCoworkMemory` operationId).
+func (c *Client) ForgetCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetCoworkMemoryRequest(c.Server, org, registeredBotSlug, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkMemory Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+//
+// Corresponds with GET /orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+func (c *Client) GetCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkMemoryRequest(c.Server, org, registeredBotSlug, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkMemoryWithBody Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+func (c *Client) ChangeCoworkMemoryWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkMemoryRequestWithBody(c.Server, org, registeredBotSlug, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeCoworkMemory Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+func (c *Client) ChangeCoworkMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeCoworkMemoryRequest(c.Server, org, registeredBotSlug, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 //
 // The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
@@ -10485,6 +10689,23 @@ func (c *Client) ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNo
 // Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
 func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeCoworkNodeRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+func (c *Client) ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkBacklinksRequest(c.Server, org, coworkNodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -18190,6 +18411,297 @@ func NewGrantOrgConsentRequest(server string, org Org, otherSlug OtherSlug) (*ht
 	return req, nil
 }
 
+// NewListCoworkMemoryRequest constructs an http.Request for the ListCoworkMemory method
+func NewListCoworkMemoryRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/memory/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Parent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parent", *params.Parent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRememberCoworkRequest calls the generic RememberCowork builder with application/json body
+func NewRememberCoworkRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRememberCoworkRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewRememberCoworkRequestWithBody constructs an http.Request for the RememberCowork method, with any body, and a specified content type
+func NewRememberCoworkRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/memory/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewForgetCoworkMemoryRequest constructs an http.Request for the ForgetCoworkMemory method
+func NewForgetCoworkMemoryRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/memory/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCoworkMemoryRequest constructs an http.Request for the GetCoworkMemory method
+func NewGetCoworkMemoryRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/memory/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeCoworkMemoryRequest calls the generic ChangeCoworkMemory builder with application/json body
+func NewChangeCoworkMemoryRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeCoworkMemoryRequestWithBody(server, org, registeredBotSlug, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewChangeCoworkMemoryRequestWithBody constructs an http.Request for the ChangeCoworkMemory method, with any body, and a specified content type
+func NewChangeCoworkMemoryRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/memory/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListCoworkNodesRequest constructs an http.Request for the ListCoworkNodes method
 func NewListCoworkNodesRequest(server string, org Org, params *ListCoworkNodesParams) (*http.Request, error) {
 	var err error
@@ -18442,6 +18954,47 @@ func NewChangeCoworkNodeRequestWithBody(server string, org Org, coworkNodeID Cow
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkBacklinksRequest constructs an http.Request for the ListCoworkBacklinks method
+func NewListCoworkBacklinksRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/backlinks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -27198,6 +27751,69 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*GrantOrgConsentResponse, error)
 
+	// ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+	ListCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*ListCoworkMemoryResponse, error)
+
+	// RememberCoworkWithBodyWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	RememberCoworkWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error)
+
+	// RememberCoworkWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+	RememberCoworkWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error)
+
+	// ForgetCoworkMemoryWithResponse Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
+	//
+	// The node and what it holds are deleted with their versions; the memory has no trash, which members read. The bot's drawer itself is not deleted (ADR-0295).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/cowork/memory/{bot}/{node} (the `ForgetCoworkMemory` operationId).
+	ForgetCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ForgetCoworkMemoryResponse, error)
+
+	// GetCoworkMemoryWithResponse Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	//
+	// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+	GetCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkMemoryResponse, error)
+
+	// ChangeCoworkMemoryWithBodyWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	ChangeCoworkMemoryWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error)
+
+	// ChangeCoworkMemoryWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	//
+	// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+	ChangeCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error)
+
 	// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
 	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
@@ -27260,6 +27876,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
 	ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
+
+	// ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+	ListCoworkBacklinksWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkBacklinksResponse, error)
 
 	// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 	//
@@ -34737,6 +35362,393 @@ func (r GrantOrgConsentResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkMemoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkMemoryResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListCoworkMemoryResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkMemoryResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkMemoryResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkMemoryResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkMemoryResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkMemoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkMemoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkMemoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkMemoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RememberCoworkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RememberCoworkResponse) GetJSON201() *CoworkNode {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RememberCoworkResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RememberCoworkResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RememberCoworkResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RememberCoworkResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RememberCoworkResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RememberCoworkResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RememberCoworkResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RememberCoworkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RememberCoworkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RememberCoworkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RememberCoworkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetCoworkMemoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ForgetCoworkMemoryResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ForgetCoworkMemoryResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ForgetCoworkMemoryResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ForgetCoworkMemoryResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetCoworkMemoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetCoworkMemoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetCoworkMemoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetCoworkMemoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkMemoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkMemoryResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkMemoryResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkMemoryResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkMemoryResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkMemoryResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkMemoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkMemoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkMemoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkMemoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeCoworkMemoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ChangeCoworkMemoryResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeCoworkMemoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeCoworkMemoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeCoworkMemoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeCoworkMemoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListCoworkNodesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35125,6 +36137,75 @@ func (r ChangeCoworkNodeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkBacklinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkBacklinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkBacklinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkBacklinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkBacklinksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -48031,6 +49112,111 @@ func (c *ClientWithResponses) GrantOrgConsentWithResponse(ctx context.Context, o
 	return ParseGrantOrgConsentResponse(rsp)
 }
 
+// ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/memory/{bot} (the `ListCoworkMemory` operationId).
+func (c *ClientWithResponses) ListCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListCoworkMemoryParams, reqEditors ...RequestEditorFn) (*ListCoworkMemoryResponse, error) {
+	rsp, err := c.ListCoworkMemory(ctx, org, registeredBotSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkMemoryResponse(rsp)
+}
+
+// RememberCoworkWithBodyWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+func (c *ClientWithResponses) RememberCoworkWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error) {
+	rsp, err := c.RememberCoworkWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRememberCoworkResponse(rsp)
+}
+
+// RememberCoworkWithResponse Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/memory/{bot} (the `RememberCowork` operationId).
+func (c *ClientWithResponses) RememberCoworkWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkJSONRequestBody, reqEditors ...RequestEditorFn) (*RememberCoworkResponse, error) {
+	rsp, err := c.RememberCowork(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRememberCoworkResponse(rsp)
+}
+
+// ForgetCoworkMemoryWithResponse Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
+//
+// The node and what it holds are deleted with their versions; the memory has no trash, which members read. The bot's drawer itself is not deleted (ADR-0295).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/cowork/memory/{bot}/{node} (the `ForgetCoworkMemory` operationId).
+func (c *ClientWithResponses) ForgetCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ForgetCoworkMemoryResponse, error) {
+	rsp, err := c.ForgetCoworkMemory(ctx, org, registeredBotSlug, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetCoworkMemoryResponse(rsp)
+}
+
+// GetCoworkMemoryWithResponse Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+//
+// The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/memory/{bot}/{node} (the `GetCoworkMemory` operationId).
+func (c *ClientWithResponses) GetCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkMemoryResponse, error) {
+	rsp, err := c.GetCoworkMemory(ctx, org, registeredBotSlug, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkMemoryResponse(rsp)
+}
+
+// ChangeCoworkMemoryWithBodyWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+func (c *ClientWithResponses) ChangeCoworkMemoryWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error) {
+	rsp, err := c.ChangeCoworkMemoryWithBody(ctx, org, registeredBotSlug, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkMemoryResponse(rsp)
+}
+
+// ChangeCoworkMemoryWithResponse Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+//
+// As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /orgs/{org}/cowork/memory/{bot}/{node} (the `ChangeCoworkMemory` operationId).
+func (c *ClientWithResponses) ChangeCoworkMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body ChangeCoworkMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkMemoryResponse, error) {
+	rsp, err := c.ChangeCoworkMemory(ctx, org, registeredBotSlug, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeCoworkMemoryResponse(rsp)
+}
+
 // ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 //
 // The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
@@ -48134,6 +49320,21 @@ func (c *ClientWithResponses) ChangeCoworkNodeWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseChangeCoworkNodeResponse(rsp)
+}
+
+// ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+func (c *ClientWithResponses) ListCoworkBacklinksWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkBacklinksResponse, error) {
+	rsp, err := c.ListCoworkBacklinks(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkBacklinksResponse(rsp)
 }
 
 // GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
@@ -55710,6 +56911,321 @@ func ParseGrantOrgConsentResponse(rsp *http.Response) (*GrantOrgConsentResponse,
 	return response, nil
 }
 
+// ParseListCoworkMemoryResponse parses an HTTP response from a ListCoworkMemoryWithResponse call
+func ParseListCoworkMemoryResponse(rsp *http.Response) (*ListCoworkMemoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkMemoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRememberCoworkResponse parses an HTTP response from a RememberCoworkWithResponse call
+func ParseRememberCoworkResponse(rsp *http.Response) (*RememberCoworkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RememberCoworkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetCoworkMemoryResponse parses an HTTP response from a ForgetCoworkMemoryWithResponse call
+func ParseForgetCoworkMemoryResponse(rsp *http.Response) (*ForgetCoworkMemoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetCoworkMemoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkMemoryResponse parses an HTTP response from a GetCoworkMemoryWithResponse call
+func ParseGetCoworkMemoryResponse(rsp *http.Response) (*GetCoworkMemoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkMemoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeCoworkMemoryResponse parses an HTTP response from a ChangeCoworkMemoryWithResponse call
+func ParseChangeCoworkMemoryResponse(rsp *http.Response) (*ChangeCoworkMemoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeCoworkMemoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListCoworkNodesResponse parses an HTTP response from a ListCoworkNodesWithResponse call
 func ParseListCoworkNodesResponse(rsp *http.Response) (*ListCoworkNodesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -56016,6 +57532,60 @@ func ParseChangeCoworkNodeResponse(rsp *http.Response) (*ChangeCoworkNodeRespons
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkBacklinksResponse parses an HTTP response from a ListCoworkBacklinksWithResponse call
+func ParseListCoworkBacklinksResponse(rsp *http.Response) (*ListCoworkBacklinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkBacklinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

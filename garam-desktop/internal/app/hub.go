@@ -105,6 +105,10 @@ type HubParts struct {
 	// Isolation says how a bot working in a kind is isolated on this PC.
 	// Nil says on_this_pc.
 	Isolation func(ctx context.Context, kind participant.WorkspaceKind) string
+	// Cowork is the personal Cowork kept on this PC, which the owner's
+	// bots work in through the hub's tools (ADR-0295). Nil serves them
+	// none.
+	Cowork document.NodeStore
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
@@ -199,6 +203,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		agent.ReservedEnvironmentName)
 	board := boardOf(platform2, registered)
+	coworks := bottool.Coworks{Organization: coworkOf(platform2, registered)}
+	if parts.Cowork != nil {
+		coworks.Personal = bottool.PersonalCowork{Nodes: parts.Cowork}
+	}
 	return Hub{
 		Board:         board,
 		Organizations: organizations,
@@ -213,7 +221,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Documents:     documents,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, connected, secrets,
+		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil

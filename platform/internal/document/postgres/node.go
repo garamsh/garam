@@ -7,6 +7,7 @@ import (
 	"mime"
 	"path"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -125,13 +126,14 @@ func ensureReserved(ctx context.Context, q *db.Queries, org grn.GRN) error {
 }
 
 // drawerAt locks the drawer at p and answers what it says of its
-// children: nil for the top. A path under the bots' memory is refused,
-// and one that is not a drawer is refused as one.
-func drawerAt(ctx context.Context, q *db.Queries, org grn.GRN, p string) (*document.Drawer, error) {
+// children: nil for the top. A path in the bots' memory the call does
+// not reach (document.Reaches) is refused, and one that is not a drawer
+// is refused as one.
+func drawerAt(ctx context.Context, q *db.Queries, org grn.GRN, p, reach string) (*document.Drawer, error) {
 	if p == "" {
 		return nil, nil
 	}
-	if document.InMemory(p) {
+	if !document.Reaches(p, reach) {
 		return nil, document.ErrReserved
 	}
 	row, err := q.LockNodeAtPath(ctx, db.LockNodeAtPathParams{OrgGrn: org.String(), Path: p})
@@ -144,8 +146,9 @@ func drawerAt(ctx context.Context, q *db.Queries, org grn.GRN, p string) (*docum
 	return decodeDrawer(row.Drawer)
 }
 
-// lock locks a node of the organization and reads it.
-func lock(ctx context.Context, q *db.Queries, org grn.GRN, id string) (document.Node, error) {
+// lock locks a node of the organization and reads it; one in the bots'
+// memory the call does not reach answers as unknown.
+func lock(ctx context.Context, q *db.Queries, org grn.GRN, id, reach string) (document.Node, error) {
 	pid, err := nodeID(id)
 	if err != nil {
 		return document.Node{}, err
@@ -158,10 +161,16 @@ func lock(ctx context.Context, q *db.Queries, org grn.GRN, id string) (document.
 	if err != nil {
 		return document.Node{}, err
 	}
-	if document.InMemory(n.Path) && n.Reserved == "" {
-		return document.Node{}, document.ErrUnknownNode
+	return n, hidden(n, reach)
+}
+
+// hidden refuses, as unknown, a node in the bots' memory the call does
+// not reach. The memory drawer itself is the tree's.
+func hidden(n document.Node, reach string) error {
+	if n.Reserved == "" && !document.Reaches(n.Path, reach) {
+		return document.ErrUnknownNode
 	}
-	return n, nil
+	return nil
 }
 
 // fits refuses a write that would take the organization past its
@@ -224,9 +233,13 @@ func refreshSize(ctx context.Context, q *db.Queries, id pgtype.UUID) (int64, err
 
 // Children implements document.NodeStore.
 func (s *Store) Children(ctx context.Context, org grn.GRN, parent, after string) ([]document.Node, error) {
+	return s.children(ctx, org, parent, after, "")
+}
+
+func (s *Store) children(ctx context.Context, org grn.GRN, parent, after, reach string) ([]document.Node, error) {
 	var out []document.Node
 	err := s.tx(ctx, org, "list nodes", func(q *db.Queries) error {
-		if _, err := drawerAt(ctx, q, org, parent); err != nil {
+		if _, err := drawerAt(ctx, q, org, parent, reach); err != nil {
 			return err
 		}
 		rows, err := q.ListNodeChildren(ctx, db.ListNodeChildrenParams{
@@ -250,6 +263,10 @@ func (s *Store) Children(ctx context.Context, org grn.GRN, parent, after string)
 
 // Node implements document.NodeStore.
 func (s *Store) Node(ctx context.Context, org grn.GRN, id string) (document.Node, error) {
+	return s.node(ctx, org, id, "")
+}
+
+func (s *Store) node(ctx context.Context, org grn.GRN, id, reach string) (document.Node, error) {
 	pid, err := nodeID(id)
 	if err != nil {
 		return document.Node{}, err
@@ -262,16 +279,24 @@ func (s *Store) Node(ctx context.Context, org grn.GRN, id string) (document.Node
 	if err != nil {
 		return document.Node{}, err
 	}
-	if document.InMemory(n.Path) && n.Reserved == "" {
-		return document.Node{}, document.ErrUnknownNode
-	}
-	return n, nil
+	return n, hidden(n, reach)
 }
 
 // CreateNode implements document.NodeStore.
 func (s *Store) CreateNode(ctx context.Context, org grn.GRN, author string, d document.NodeDraft) (document.Node, error) {
+	return s.create(ctx, org, author, d, "", nil)
+}
+
+// create makes a node, with first run in the same transaction before
+// it.
+func (s *Store) create(ctx context.Context, org grn.GRN, author string, d document.NodeDraft, reach string, first func(q *db.Queries) error) (document.Node, error) {
 	var made document.Node
 	err := s.tx(ctx, org, "create node", func(q *db.Queries) error {
+		if first != nil {
+			if err := first(q); err != nil {
+				return err
+			}
+		}
 		parent, err := document.CleanPath(d.Parent)
 		if err != nil {
 			return err
@@ -279,7 +304,7 @@ func (s *Store) CreateNode(ctx context.Context, org grn.GRN, author string, d do
 		if document.InTrash(parent) {
 			return document.ErrReserved
 		}
-		in, err := drawerAt(ctx, q, org, parent)
+		in, err := drawerAt(ctx, q, org, parent, reach)
 		if err != nil {
 			return err
 		}
@@ -323,7 +348,7 @@ func (s *Store) CreateNode(ctx context.Context, org grn.GRN, author string, d do
 			Properties: d.Properties, Drawer: d.Drawer, Author: author, Editor: author, Version: 1, Size: size,
 			CreatedAt: row.CreatedAt.Time, ChangedAt: row.ChangedAt.Time,
 		}
-		return nil
+		return planWakes(ctx, q, made)
 	})
 	return made, err
 }
@@ -334,16 +359,22 @@ func (s *Store) CreateNode(ctx context.Context, org grn.GRN, author string, d do
 // whose fields change keeps, in each of its children, the values its
 // fields still hold.
 func (s *Store) ChangeNode(ctx context.Context, org grn.GRN, editor, id string, c document.NodeChange) (document.Node, error) {
+	return s.change(ctx, org, editor, id, c, "")
+}
+
+// change changes a node the call reaches; the drawer reach itself is
+// not changed.
+func (s *Store) change(ctx context.Context, org grn.GRN, editor, id string, c document.NodeChange, reach string) (document.Node, error) {
 	var next document.Node
 	err := s.tx(ctx, org, "change node", func(q *db.Queries) error {
-		cur, err := lock(ctx, q, org, id)
+		cur, err := lock(ctx, q, org, id, reach)
 		if err != nil {
 			return err
 		}
-		if cur.Reserved != "" || document.InTrash(cur.Path) {
+		if cur.Reserved != "" || document.InTrash(cur.Path) || cur.Path == reach {
 			return document.ErrReserved
 		}
-		in, err := drawerAt(ctx, q, org, cur.Parent)
+		in, err := drawerAt(ctx, q, org, cur.Parent, reach)
 		if err != nil {
 			return err
 		}
@@ -384,11 +415,45 @@ func (s *Store) ChangeNode(ctx context.Context, org grn.GRN, editor, id string, 
 			return err
 		}
 		if c.Drawer != nil && next.Type == document.NodeDrawer {
-			return refit(ctx, q, org, next.Path, next.Drawer)
+			if err := refit(ctx, q, org, next.Path, next.Drawer); err != nil {
+				return err
+			}
 		}
-		return nil
+		return planWakes(ctx, q, next)
 	})
 	return next, err
+}
+
+// planWakes keeps the wakes a meeting owes at its start, replacing what
+// it owed before: one for each person or bot its properties name, while
+// the start is still to come. A meeting in the bots' memory owes none.
+// What a later move or trash changes is read again when the wake is
+// taken, so nothing is planned for it here.
+func planWakes(ctx context.Context, q *db.Queries, n document.Node) error {
+	if n.Type != document.NodeSchedule {
+		return nil
+	}
+	pid, err := nodeID(n.ID)
+	if err != nil {
+		return err
+	}
+	if err := q.DeleteNodeWakes(ctx, pid); err != nil {
+		return pgxerr.Classify(err, "forget a meeting's wakes", nil, nil)
+	}
+	at, ok := document.Starts(n)
+	if !ok || !at.After(time.Now()) || document.InMemory(n.Path) {
+		return nil
+	}
+	for _, who := range document.Named(n.Properties) {
+		if _, err := grn.Parse(who); err != nil {
+			continue
+		}
+		err := q.InsertNodeWake(ctx, db.InsertNodeWakeParams{NodeID: pid, Who: who, At: pgtype.Timestamptz{Time: at, Valid: true}})
+		if err != nil {
+			return pgxerr.Classify(err, "plan a meeting's wake", nil, nil)
+		}
+	}
+	return nil
 }
 
 // refit keeps, in each child of the drawer at p, the values the
@@ -479,7 +544,7 @@ func relocate(ctx context.Context, q *db.Queries, org grn.GRN, editor string, cu
 func (s *Store) MoveNode(ctx context.Context, org grn.GRN, editor, id string, m document.NodeMove) (document.Node, error) {
 	var moved document.Node
 	err := s.tx(ctx, org, "move node", func(q *db.Queries) error {
-		cur, err := lock(ctx, q, org, id)
+		cur, err := lock(ctx, q, org, id, "")
 		if err != nil {
 			return err
 		}
@@ -505,7 +570,7 @@ func (s *Store) MoveNode(ctx context.Context, org grn.GRN, editor, id string, m 
 		if parent == cur.Parent && name == cur.Name {
 			return document.ErrNoChange
 		}
-		in, err := drawerAt(ctx, q, org, parent)
+		in, err := drawerAt(ctx, q, org, parent, "")
 		if err != nil {
 			return err
 		}
@@ -519,7 +584,7 @@ func (s *Store) MoveNode(ctx context.Context, org grn.GRN, editor, id string, m 
 func (s *Store) TrashNode(ctx context.Context, org grn.GRN, editor, id string) (document.Node, error) {
 	var trashed document.Node
 	err := s.tx(ctx, org, "trash node", func(q *db.Queries) error {
-		cur, err := lock(ctx, q, org, id)
+		cur, err := lock(ctx, q, org, id, "")
 		if err != nil {
 			return err
 		}
@@ -540,7 +605,7 @@ func (s *Store) TrashNode(ctx context.Context, org grn.GRN, editor, id string) (
 func (s *Store) RestoreNode(ctx context.Context, org grn.GRN, editor, id string) (document.Node, error) {
 	var restored document.Node
 	err := s.tx(ctx, org, "restore node", func(q *db.Queries) error {
-		cur, err := lock(ctx, q, org, id)
+		cur, err := lock(ctx, q, org, id, "")
 		if err != nil {
 			return err
 		}
@@ -548,7 +613,7 @@ func (s *Store) RestoreNode(ctx context.Context, org grn.GRN, editor, id string)
 			return document.ErrNotTrashed
 		}
 		parent := *cur.TrashedFrom
-		in, err := drawerAt(ctx, q, org, parent)
+		in, err := drawerAt(ctx, q, org, parent, "")
 		if err != nil {
 			// The drawer it was in is gone or is no drawer now: it
 			// comes back at the top.
@@ -579,7 +644,7 @@ func (s *Store) RestoreNode(ctx context.Context, org grn.GRN, editor, id string)
 // PurgeNode implements document.NodeStore.
 func (s *Store) PurgeNode(ctx context.Context, org grn.GRN, editor, id string, privileged bool) error {
 	return s.tx(ctx, org, "purge node", func(q *db.Queries) error {
-		cur, err := lock(ctx, q, org, id)
+		cur, err := lock(ctx, q, org, id, "")
 		if err != nil {
 			return err
 		}
@@ -646,14 +711,20 @@ func (s *Store) Version(ctx context.Context, org grn.GRN, id string, v int) (doc
 
 // Search implements document.NodeStore.
 func (s *Store) Search(ctx context.Context, org grn.GRN, under, query string) ([]document.Node, error) {
+	return s.search(ctx, org, under, query, "")
+}
+
+func (s *Store) search(ctx context.Context, org grn.GRN, under, query, reach string) ([]document.Node, error) {
 	under, err := document.CleanPath(under)
 	if err != nil {
 		return nil, err
 	}
-	if document.InMemory(under) {
+	if !document.Reaches(under, reach) {
 		return nil, document.ErrReserved
 	}
-	rows, err := s.q.SearchNodes(ctx, db.SearchNodesParams{OrgGrn: org.String(), Under: under, Query: query, Max: document.SearchResults})
+	rows, err := s.q.SearchNodes(ctx, db.SearchNodesParams{
+		OrgGrn: org.String(), Under: under, Query: query, Reach: reach, Max: document.SearchResults,
+	})
 	if err != nil {
 		return nil, pgxerr.Classify(err, "search nodes", nil, nil)
 	}
@@ -676,7 +747,7 @@ func (s *Store) PutFile(ctx context.Context, org grn.GRN, editor, id string, dat
 	}
 	var n document.Node
 	err := s.tx(ctx, org, "put file", func(q *db.Queries) error {
-		cur, err := lock(ctx, q, org, id)
+		cur, err := lock(ctx, q, org, id, "")
 		if err != nil {
 			return err
 		}
@@ -784,7 +855,7 @@ func (s *Store) Pins(ctx context.Context, org grn.GRN) ([]document.Node, error) 
 // Pin implements document.NodeStore.
 func (s *Store) Pin(ctx context.Context, org grn.GRN, id string, on bool) error {
 	return s.tx(ctx, org, "pin node", func(q *db.Queries) error {
-		cur, err := lock(ctx, q, org, id)
+		cur, err := lock(ctx, q, org, id, "")
 		if err != nil {
 			return err
 		}

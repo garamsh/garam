@@ -2316,3 +2316,10 @@ ADRs:
   drawer's default first, and a drawer shown as cards, a table, a board
   or a calendar; pins are kept on the PC; extends 0261 and 0290;
   accepted (#2883)
+- [0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
+  — a bot finds, acts, wakes and remembers in Cowork through fifteen
+  hub tools, in the personal Cowork as a participant and in its
+  organization's as itself; a body links and mentions by markdown
+  links, each bot keeps its own memory drawer that its owner reads, and
+  a mention, an assignment or a meeting's start wakes it; extends 0287
+  and 0290; accepted (#2889)

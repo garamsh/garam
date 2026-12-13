@@ -21,10 +21,11 @@ import (
 // versionFile is the name of version v's file in a node's history.
 func versionFile(v int) string { return strconv.Itoa(v) + ext }
 
-// writable refuses a node the person does not change here: a reserved
-// drawer, what is in the trash and what is in the bots' memory.
-func writable(n document.Node) error {
-	if n.Reserved != "" || document.InTrash(n.Path) || document.InMemory(n.Path) {
+// writable refuses a node the caller does not change here: a reserved
+// drawer, what is in the trash and what is in the bots' memory, but for
+// what is in the bot's own drawer reach (ADR-0295), empty for none.
+func writable(n document.Node, reach string) error {
+	if n.Reserved != "" || document.InTrash(n.Path) || !document.Reaches(n.Path, reach) || n.Path == reach {
 		return document.ErrReserved
 	}
 	return nil
@@ -63,11 +64,16 @@ func (s *Store) Node(_ context.Context, id string) (document.Node, error) {
 func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraft) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.create(author, d, "")
+}
+
+// create makes a node, in the bots' memory only in the drawer reach.
+func (s *Store) create(author string, d document.NodeDraft, reach string) (document.Node, error) {
 	parent, err := document.CleanPath(d.Parent)
 	if err != nil {
 		return document.Node{}, err
 	}
-	if document.InTrash(parent) || document.InMemory(parent) {
+	if document.InTrash(parent) || !document.Reaches(parent, reach) {
 		return document.Node{}, document.ErrReserved
 	}
 	in, err := s.drawerAt(parent)
@@ -109,11 +115,16 @@ func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraf
 func (s *Store) ChangeNode(_ context.Context, editor, id string, c document.NodeChange) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.change(editor, id, c, "")
+}
+
+// change changes a node, in the bots' memory only in the drawer reach.
+func (s *Store) change(editor, id string, c document.NodeChange, reach string) (document.Node, error) {
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
 	}
-	if err := writable(cur); err != nil {
+	if err := writable(cur, reach); err != nil {
 		return document.Node{}, err
 	}
 	in, err := s.drawerAt(cur.Parent)
@@ -248,7 +259,7 @@ func (s *Store) MoveNode(_ context.Context, editor, id string, m document.NodeMo
 	if err != nil {
 		return document.Node{}, err
 	}
-	if err := writable(cur); err != nil {
+	if err := writable(cur, ""); err != nil {
 		return document.Node{}, err
 	}
 	parent, err := document.CleanPath(m.Parent)
@@ -285,7 +296,7 @@ func (s *Store) TrashNode(_ context.Context, editor, id string) (document.Node, 
 	if err != nil {
 		return document.Node{}, err
 	}
-	if err := writable(cur); err != nil {
+	if err := writable(cur, ""); err != nil {
 		return document.Node{}, err
 	}
 	name, err := s.freeName(document.TrashPath, cur.Name)
@@ -345,25 +356,7 @@ func (s *Store) PurgeNode(_ context.Context, id string) error {
 	if cur.Reserved != "" || !document.InTrash(cur.Path) {
 		return document.ErrNotTrashed
 	}
-	ids := []string{cur.ID}
-	if cur.Type == document.NodeDrawer {
-		if err := s.walk(cur.Path, func(n document.Node) error { ids = append(ids, n.ID); return nil }); err != nil {
-			return err
-		}
-	}
-	if err := os.Remove(s.file(cur.Path)); err != nil {
-		return errorx.Wrap(err, "delete a node")
-	}
-	if err := os.RemoveAll(s.place(cur.Path)); err != nil {
-		return errorx.Wrap(err, "delete a node")
-	}
-	for _, gone := range ids {
-		if err := os.RemoveAll(filepath.Join(s.root, historyDir, gone)); err != nil {
-			return errorx.Wrap(err, "delete a node's history")
-		}
-		delete(s.index, gone)
-	}
-	return nil
+	return s.remove(cur)
 }
 
 // version reads version v of the node id. None is ErrUnknownVersion.
@@ -449,9 +442,15 @@ func (s *Store) Search(_ context.Context, under, query string) ([]document.Node,
 	if _, err := s.drawerAt(under); err != nil {
 		return nil, err
 	}
+	return s.search(under, query)
+}
+
+// search answers the nodes under the drawer at under whose name or body
+// holds query, which is checked, the latest change first.
+func (s *Store) search(under, query string) ([]document.Node, error) {
 	q := strings.ToLower(query)
 	found := []document.Node{}
-	err = s.walk(under, func(n document.Node) error {
+	err := s.walk(under, func(n document.Node) error {
 		if n.Reserved != "" || document.InTrash(n.Path) && !document.InTrash(under) ||
 			document.InMemory(n.Path) && !document.InMemory(under) {
 			return nil
@@ -478,7 +477,7 @@ func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (docu
 	if err != nil {
 		return document.Node{}, err
 	}
-	if err := writable(cur); err != nil {
+	if err := writable(cur, ""); err != nil {
 		return document.Node{}, err
 	}
 	if cur.Type != document.NodeFile {

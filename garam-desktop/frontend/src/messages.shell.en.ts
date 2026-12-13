@@ -6,7 +6,7 @@ export const shellEn = {
   "shell.readPersonFailed": "Couldn’t read who is signed in: {reason}",
   "shell.signOutFailed": "Couldn’t sign out: {reason}",
   "shell.accessNotice":
-    "One of your bots opened the mailbox of a bot registered with {organization}; that organization can see it.",
+    "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",
   "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
     "{organization} ended the registration of {name}. The bot was removed from this PC, and what it built belongs to {organization}.",
@@ -111,15 +111,8 @@ export const shellEn = {
   "conversation.attach": "Attach files",
   "conversation.files": "Files to send",
   "conversation.detach": "Leave out {name}",
-  "conversation.mailNoFiles":
-    "A mail carries no files. Leave them out, or send as Chat.",
   "conversation.you": "You",
-  "conversation.mailSent": "Mail sent",
-  "conversation.mailTo": "Mail to {name}",
   "conversation.messageTo": "Message to {name}",
-  "conversation.sendAs": "Send as",
-  "conversation.asChat": "Chat",
-  "conversation.asMail": "Mail",
   "conversation.send": "Send",
   "star.star": "Star",
   "markdown.copyCode": "Copy code",
@@ -127,7 +120,7 @@ export const shellEn = {
   "error.message.body_invalid":
     "A message needs text, and not more than the daemon takes.",
   "error.message.denied":
-    "Not sent: over the mail limit or the wake chain’s, or bots may not message each other.",
+    "Not sent: over the message limit or the wake chain’s, or bots may not message each other.",
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
   "error.message.gone": "The daemon has no such bot or message.",

@@ -14,8 +14,9 @@ import { usePolled } from "./usePolled";
 // work, where each runs and on which engine.
 export type ChatCore = HubCore & Pick<Core, "listBots" | "readBot" | "engines">;
 
-// The chats of the owner, one with each bot or person, and the one
-// opened. opened is a chat to open at its message, as a clicked
+// The chats of the owner, one with each bot it runs, and the one
+// opened: a person, or a bot another runs, gets a message in the
+// Inbox. opened is a chat to open at its message, as a clicked
 // notification asks, a new object each click. botSettings opens a bot's
 // screen. finding shows the list of everyone to start a chat with.
 // scope narrows the chats to an organization's bots, one chat with each
@@ -71,14 +72,8 @@ export function Chat({
     core.participants().then(setAll, (error) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
-  // Everyone the owner can chat with: the bots, and the people.
-  const others = useMemo(
-    () =>
-      all?.filter(
-        (one) => one.id !== OWNER && (!scope || scope.bots.has(one.id)),
-      ),
-    [all, scope],
-  );
+  // Everyone the owner can chat with: the bots it runs, on this PC or
+  // a cluster.
   const bots = useMemo(
     () =>
       all?.filter(
@@ -137,12 +132,12 @@ export function Chat({
   );
   const chats = useMemo(() => {
     const had = [...last.keys()]
-      .map((id) => others?.find((one) => one.id === id))
+      .map((id) => bots?.find((one) => one.id === id))
       .filter((one) => one !== undefined);
     return open && !had.some((one) => one.id === open.id)
       ? [open, ...had]
       : had;
-  }, [last, others, open]);
+  }, [last, bots, open]);
   const working = useMemo(
     () =>
       new Set(
@@ -159,15 +154,15 @@ export function Chat({
   // With nothing named, the latest chat shows, or the first bot where
   // there is none yet.
   useEffect(() => {
-    if (open || opened || !others || !chatsRead.data) return;
-    const first = chats[0] ?? others[0];
+    if (open || opened || !bots || !chatsRead.data) return;
+    const first = chats[0] ?? bots[0];
     if (first) setOpen(first);
-  }, [open, opened, others, chatsRead.data, chats]);
+  }, [open, opened, bots, chatsRead.data, chats]);
   useEffect(() => {
     if (!opened || !all || acted.current === opened) return;
     acted.current = opened;
     const other = all.find(
-      (one) => one.id !== OWNER && one.id === opened.participant,
+      (one) => one.kind === "bot" && one.id === opened.participant,
     );
     setOpen(other);
     setShown(other && opened);
@@ -231,7 +226,7 @@ export function Chat({
     <>
       <ChatList
         chats={chats}
-        everyone={others ?? []}
+        everyone={bots ?? []}
         last={last}
         open={open?.id}
         working={working}

@@ -140,9 +140,11 @@ export const hubCore = {
   sendMail: async (recipient: string, body: string, repliedTo: string) => {
     await MessageService.SendMail(recipient, body, repliedTo);
   },
-  // The participant's mail, oldest first.
-  inbox: async (participant: string) =>
-    (await MessageService.Inbox(participant)) ?? [],
+  // The mail the participant sent or received, oldest first: its
+  // threads with each participant on the other end. What it sent reads
+  // as read.
+  exchanged: async (participant: string) =>
+    (await MessageService.Exchanged(participant)) ?? [],
   // Marks one of the owner's mails read.
   markRead: async (mail: string) => {
     await MessageService.MarkRead(mail);

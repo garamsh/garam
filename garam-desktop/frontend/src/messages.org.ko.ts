@@ -122,7 +122,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "access.line": "{actor}이(가) {bot}의 {target}을(를) 열었습니다",
   "access.actor.owner": "주인",
   "access.actor.personal_bot": "주인의 봇",
-  "access.target.mailbox": "받은편지함",
+  "access.target.mailbox": "받은 편지함",
   "access.target.chat": "대화",
   "access.target.credential": "키",
   "access.audit": "감사 기록",

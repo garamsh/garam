@@ -177,7 +177,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "automations.save": "저장",
   "automations.create": "자동화 만들기",
   "hub.title": "봇 간 메시지 한도",
-  "hub.mailsPerHour": "발신자가 한 시간에 보낼 수 있는 메일 수",
+  "hub.mailsPerHour": "발신자가 한 시간에 보낼 수 있는 메시지 수",
   "hub.wakeDepth": "체인에서 허용하는 최대 깨우기 깊이",
   "hub.wakes": "체인이 가질 수 있는 깨우기 수",
   "hub.saveFailed": "설정을 저장하지 못했습니다: {reason}",

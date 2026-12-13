@@ -123,11 +123,11 @@ func TestMessageService_TheOwnersReadOfABotsMailboxAndChatIsWrittenToItsRecord(t
 	access := &opened{}
 	service := NewAccessedMessageService(inboxes{}, Opens{Access: access, Participants: known{}})
 
-	_, err := service.Inbox(t.Context(), "reg")
+	_, err := service.Exchanged(t.Context(), "reg")
 	require.NoError(t, err)
 	_, err = service.Conversations(t.Context(), "reg")
 	require.NoError(t, err)
-	_, err = service.Inbox(t.Context(), participant.OwnerID)
+	_, err = service.Exchanged(t.Context(), participant.OwnerID)
 	require.NoError(t, err)
 
 	assert.Equal(t, []botaccess.Request{
@@ -139,7 +139,7 @@ func TestMessageService_TheOwnersReadOfABotsMailboxAndChatIsWrittenToItsRecord(t
 // inboxes is a message.Service with nothing in any mailbox.
 type inboxes struct{ message.Service }
 
-func (inboxes) Inbox(context.Context, string) ([]message.Mail, error) { return nil, nil }
+func (inboxes) Exchanged(context.Context, string) ([]message.Mail, error) { return nil, nil }
 
 func (inboxes) Conversations(context.Context, string) ([]message.Conversation, error) {
 	return nil, nil

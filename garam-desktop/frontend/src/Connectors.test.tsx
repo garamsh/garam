@@ -291,12 +291,13 @@ test("says a removal the keyring stopped in words the owner acts on", async () =
 test("a grant in the inbox names the connector and shows on the connectors screen", async () => {
   const { core } = hubWith([files]);
   render(<Inbox core={core} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
   fireEvent.click(
     await screen.findByRole("button", {
       name: /Bo asks to use the connector Files/,
     }),
   );
-  const request = screen.getByRole("region", { name: "Opened mail" });
+  const request = screen.getByRole("region", { name: "Opened" });
   const grant = within(request).getByRole<HTMLButtonElement>("button", {
     name: "Grant",
   });

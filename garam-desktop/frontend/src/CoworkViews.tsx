@@ -3,7 +3,7 @@ import {
   ArchiveIcon,
   CalendarIcon,
   PlusIcon,
-  SquareCheckIcon,
+  SquareCheckBigIcon,
 } from "lucide-react";
 
 import { typeWord } from "./CoworkPicker";
@@ -256,7 +256,7 @@ function Agenda({
       )}
       {card(
         NodeType.NodeTodo,
-        SquareCheckIcon,
+        SquareCheckBigIcon,
         "cowork.myTodos",
         "cowork.noTodos",
       )}

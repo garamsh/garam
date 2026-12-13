@@ -286,15 +286,16 @@ export function App({ core }: { core: Core }) {
       ),
     [hub],
   );
-  // The app opens on the chats where there is a bot, and on making the
-  // first one where there is none. Until the daemon answers, its own
+  // The app opens on the chats where there is a bot, or on an
+  // organization's Cowork, the first of its menu, and on making the
+  // first bot where there is none. Until the daemon answers, its own
   // screen says why.
   useEffect(() => {
     if (view !== undefined || !state.read || hub === undefined) return;
-    if (state.read.bots.length || looks.size) setView("chat");
+    if (state.read.bots.length || looks.size) setView(org ? "cowork" : "chat");
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, hub, looks]);
+  }, [view, state.read, hub, looks, org]);
 
   useEffect(() => {
     core.signedIn().then(setSignedIn, (error: unknown) => {
@@ -633,7 +634,10 @@ export function App({ core }: { core: Core }) {
                 orgs={orgs}
                 space={space}
                 choose={(id) =>
-                  enter({ space: id, menu: "chat" }, { drill: false })
+                  enter(
+                    { space: id, menu: id === YOU ? "chat" : "cowork" },
+                    { drill: false },
+                  )
                 }
                 join={() =>
                   enter(
@@ -900,6 +904,7 @@ export function App({ core }: { core: Core }) {
                       })
                     : undefined
                 }
+                documents={() => enter({ space, menu: "documents" })}
               />
             ) : shown === "documents" && org ? (
               <OrgDocuments

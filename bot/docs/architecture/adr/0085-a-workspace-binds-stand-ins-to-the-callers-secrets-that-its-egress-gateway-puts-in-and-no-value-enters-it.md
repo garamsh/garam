@@ -21,9 +21,9 @@ Decided for garamsh/garam#2485, the second part, after garam ADR-0263 (the deskt
 
 ## Consequences
 
-- A caller of the naru Machine provider can give a workspace a secret it never holds. The value is in the gateway's records, root's to read on the host (mvmd machines.md, "Where a secret's value is plaintext").
+- A caller of the naru Machine provider can give a workspace a secret it never holds. From mvmd's spec release 7 the caller puts the value sealed to a gateway key, so the Machine API's records hold it sealed, and it is plaintext only in the gateway that opens it and to whoever holds that key's private half, root on the gateway's host among them (mvmd machines.md, "Where a secret's value is plaintext", mvmd ADR 0104). A binding names the secret either way, so this release does not depend on which.
 - The bindings are part of the Machine's spec, so a change of them is a different spec: `Create` of the same name answers `ErrConflict`, and a caller that wants new bindings makes the workspace again. The Machine API has no update of a spec yet (garamsh/mvmd#884). A caller that must take a secret back at once deletes the secret it bound rather than waiting for a new workspace: the gateway then refuses a request that needs it (MA-53).
-- No caller sets bindings yet. The PC daemon setting a Bot's bindings from the desktop hub's `secret.use` check, with the daemon linking the naru provider on a single host, is garam#2485's next part.
+- No caller sets bindings yet. The PC daemon setting a Bot's bindings from the desktop hub's `secret.use` check, with the daemon linking the naru provider on a single host, is garam#2485's next part. There the daemon calls the Machine API with the caller certificate and key the hub hands it over interface 12 and keeps in memory alone, renewing and registering nothing itself (the decision on garam#2485, 2026-12-13, option (a)).
 
 ## Rejected
 

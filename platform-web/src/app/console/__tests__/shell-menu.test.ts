@@ -9,12 +9,18 @@ import {
 } from "@/app/console/_components/shell-menu";
 
 describe("the organization's menu", () => {
-  it("lists Bots, People and Admin in that order", () => {
-    expect(SHELL_MENU.map((entry) => entry.id)).toEqual([
-      "bots",
-      "people",
-      "admin",
-    ]);
+  it("lists Cowork, Products, Bots, People and Admin in that order", () => {
+    expect(
+      SHELL_MENU.filter((entry) => !entry.unlisted).map((entry) => entry.id),
+    ).toEqual(["cowork", "products", "bots", "people", "admin"]);
+  });
+
+  it("lists neither Chat nor Documents, whose columns still stand", () => {
+    expect(
+      SHELL_MENU.filter((entry) => entry.unlisted).map((entry) => entry.id),
+    ).toEqual(["chat", "documents"]);
+    expect(entryOf("chat")?.id).toBe("chat");
+    expect(entryOf("documents")?.id).toBe("documents");
   });
 
   it("reaches every section but Home exactly once", () => {
@@ -36,8 +42,12 @@ describe("the organization's menu", () => {
   });
 
   it("places a section under its entry and the landing page under none", () => {
-    expect(entryOf("registered-bots")?.id).toBe("bots");
+    expect(entryOf("registered-bots")?.id).toBe("admin");
     expect(entryOf("audit")?.id).toBe("admin");
+    expect(entryOf("overview")?.id).toBe("admin");
+    expect(entryOf("members")?.id).toBe("admin");
+    expect(entryOf("requests")?.id).toBe("admin");
+    expect(entryOf("people")?.id).toBe("people");
     expect(entryOf("")).toBeUndefined();
     expect(entryOf("operators")).toBeUndefined();
   });

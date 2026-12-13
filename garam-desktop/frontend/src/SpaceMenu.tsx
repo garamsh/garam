@@ -1,12 +1,13 @@
 import { cn } from "@garam/design/lib/utils";
 import {
   BotIcon,
-  BoxIcon,
+  BotMessageSquareIcon,
   ChevronRightIcon,
-  FileTextIcon,
+  FilesIcon,
   InboxIcon,
-  MessageCircleIcon,
-  ShieldCheckIcon,
+  LayoutGridIcon,
+  PackageIcon,
+  SettingsIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -14,14 +15,16 @@ import {
 import { useT } from "./i18n";
 import { MENU_WORDS, type MenuKey } from "./shellMenu";
 
-const ICONS: Record<MenuKey, LucideIcon> = {
-  chat: MessageCircleIcon,
-  documents: FileTextIcon,
-  products: BoxIcon,
+// The icon set of mockup 14's icon board: Lucide, one stroke.
+export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
+  chat: BotMessageSquareIcon,
+  cowork: LayoutGridIcon,
+  documents: FilesIcon,
+  products: PackageIcon,
   bots: BotIcon,
   people: UsersIcon,
   inbox: InboxIcon,
-  admin: ShieldCheckIcon,
+  admin: SettingsIcon,
 };
 
 // The column's first view: the space's menu. Admin, where the person
@@ -44,7 +47,7 @@ export function SpaceMenu({
   const main = items.filter((item) => item !== "admin");
   const admin = items.includes("admin");
   const row = (item: MenuKey) => {
-    const Icon = ICONS[item];
+    const Icon = MENU_ICONS[item];
     const count = item === "products" ? waiting : 0;
     return (
       <li key={item}>

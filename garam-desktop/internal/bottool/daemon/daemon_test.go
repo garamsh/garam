@@ -33,55 +33,20 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
-	"github.com/garamsh/garam/garam-desktop/internal/order"
-	ordersqlite "github.com/garamsh/garam/garam-desktop/internal/order/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
-	"github.com/garamsh/garam/garam-desktop/internal/product"
-	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
-// wakes records each wake a move of an item asks and answers it as
-// having woken nobody, as the app does until the hub wakes the next
-// owner (#2439).
-type wakes struct {
-	mu    sync.Mutex
-	asked []product.Wake
-}
-
-func (w *wakes) Wake(_ context.Context, wake product.Wake) (product.Woken, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.asked = append(w.asked, wake)
-	return product.WokenNobody, nil
-}
-
-// Acts lets every actor move an item from any task.
-func (*wakes) Acts(context.Context, string, string) error { return nil }
-
-// Outcome is never asked: no wake is held.
-func (*wakes) Outcome(_ context.Context, id string) (product.Woken, error) {
-	return "", fmt.Errorf("no wake %q is held", id)
-}
-
-// Withdraw holds nothing to refuse.
-func (*wakes) Withdraw(context.Context, []string) error { return nil }
-
-func (w *wakes) last() product.Wake {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if len(w.asked) == 0 {
-		return product.Wake{}
-	}
-	return w.asked[len(w.asked)-1]
-}
+// noBoard is the bottool.Board of a hub whose bots reach no platform: it
+// is never asked, for these bots are none an organization registered.
+type noBoard struct{ bottool.Board }
 
 // hub is the app over the reference daemon, with the bots mira and
 // noor, each declaring the hub's tools entry as the app writes it, and
@@ -94,9 +59,6 @@ type hub struct {
 	participants participant.Service
 	permissions  permission.Service
 	documents    document.Service
-	products     product.Service
-	orders       order.Service
-	wakes        *wakes
 	connectors   connectors.Service
 	keys         *keys
 	secrets      secret.Service
@@ -151,9 +113,6 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	engine, err := documentgoja.New()
 	require.NoError(t, err)
 	h.documents = document.NewService(documentsqlite.New(db), h.participants, engine, time.Now)
-	h.wakes = &wakes{}
-	h.products = product.NewService(productsqlite.New(db), h.participants, joined{}, h.wakes, time.Now)
-	h.orders = order.NewService(ordersqlite.New(db), h.products, h.participants, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
 		oauth.New())
 	h.secrets = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h, func(string) bool { return false })
@@ -172,7 +131,7 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	tools := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets, never),
+		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, h.connectors, h.secrets, never),
 		h.participants,
 		place.New(nil), place.ClockSleep)
 	if republish > 0 {
@@ -610,7 +569,7 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	server := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, h.products, h.orders, h.connectors, h.secrets, never),
+		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, h.connectors, h.secrets, never),
 		h.participants,
 		client,
 		func(_ context.Context, d time.Duration) error {

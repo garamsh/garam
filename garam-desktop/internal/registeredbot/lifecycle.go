@@ -18,7 +18,7 @@ func (s *service) Request(ctx context.Context, org string, o Offer) (Registratio
 		return Registration{}, err
 	}
 	r := s.kept(org, remote, o.SOUL)
-	r.Isolation = o.Isolation
+	r.Isolation, r.WorkspaceKind = o.Isolation, o.WorkspaceKind
 	return r, s.repository.Add(ctx, r)
 }
 
@@ -85,7 +85,7 @@ func (s *service) Answer(ctx context.Context, id string, o Offer) (Registration,
 	if err != nil {
 		return Registration{}, err
 	}
-	r.Name, r.State, r.SoulVersion, r.SOUL, r.Isolation = o.Name, remote.State, remote.SoulVersion, o.SOUL, o.Isolation
+	r.Name, r.State, r.SoulVersion, r.SOUL, r.Isolation, r.WorkspaceKind = o.Name, remote.State, remote.SoulVersion, o.SOUL, o.Isolation, o.WorkspaceKind
 	return r, s.repository.Save(ctx, r)
 }
 
@@ -164,7 +164,7 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 		r.SOUL = remote.SOUL
 	}
 	if r.Bot == "" {
-		bot, err := s.hub.CreateBot(ctx, r.Name, r.SOUL)
+		bot, err := s.hub.CreateBot(ctx, r.Name, r.SOUL, r.WorkspaceKind)
 		if err != nil {
 			return err
 		}
@@ -248,4 +248,21 @@ func (s *service) End(ctx context.Context, id string) error {
 		return err
 	}
 	return s.unlink(ctx, r)
+}
+
+func (s *service) Leave(ctx context.Context, organization string) error {
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, r := range all {
+		if r.Organization != organization || r.State == StateEnded {
+			continue
+		}
+		if err := s.unlink(ctx, r); err != nil {
+			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("end the registered bot %q", r.Name)))
+		}
+	}
+	return failed
 }

@@ -3,7 +3,13 @@ import {
   Bot,
   FolderGit2,
   Handshake,
+  FileText,
   House,
+  Inbox,
+  LayoutDashboard,
+  LayoutGrid,
+  MessagesSquare,
+  Package,
   Server,
   ScrollText,
   Settings,
@@ -57,6 +63,12 @@ export const NEW_ITEM = "new";
 export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
   { segment: "", label: "nav.home", icon: House },
   {
+    segment: "overview",
+    label: "nav.overview",
+    icon: LayoutDashboard,
+    reads: ["iam:org.read"],
+  },
+  {
     segment: "projects",
     label: "nav.projects",
     icon: FolderGit2,
@@ -81,9 +93,54 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
   },
   {
     segment: "people",
+    label: "nav.people",
+    icon: UserRound,
+    reads: ["iam:org.member-list"],
+    items: {},
+  },
+  {
+    segment: "members",
     label: "nav.members",
     icon: UserRound,
     reads: ["iam:org.member-list"],
+  },
+  {
+    // The bots the organization asked members to create (ADR-0257).
+    segment: "requests",
+    label: "nav.requests",
+    icon: Inbox,
+    reads: ["iam:bot.request"],
+  },
+  {
+    // What the organization's members and bots say to each other (ADR-0274).
+    segment: "chat",
+    label: "nav.chat",
+    icon: MessagesSquare,
+    reads: ["iam:chat.read"],
+    items: {},
+  },
+  {
+    // The organization's tree of drawers and pages (ADR-0287, ADR-0288).
+    segment: "cowork",
+    label: "nav.cowork",
+    icon: LayoutGrid,
+    reads: ["iam:document.read"],
+    items: {},
+  },
+  {
+    // What the organization's members and bots write together (ADR-0277).
+    segment: "documents",
+    label: "nav.documents",
+    icon: FileText,
+    reads: ["iam:document.read"],
+    items: {},
+  },
+  {
+    // The products an organization makes and sells (ADR-0266).
+    segment: "products",
+    label: "nav.products",
+    icon: Package,
+    reads: ["iam:product.read"],
     items: {},
   },
   {
@@ -171,6 +228,7 @@ export type ConsoleLocation =
   | { kind: "invitation" }
   | { kind: "device" }
   | { kind: "sessions" }
+  | { kind: "store"; page: "browse" | "product" | "orders" | "order" }
   | { kind: "unknown" };
 
 /** What the page calls the CLI sign-in page. */
@@ -191,7 +249,10 @@ export function orgHref(org: string, segment: string): string {
  */
 export function parseConsolePath(pathname: string): ConsoleLocation {
   const segments = pathname.split("/").filter(Boolean);
-  if (segments[0] !== "console" || segments.length > 6) {
+  if (segments[0] === "console" && segments[1] === "store") {
+    return storeLocation(segments.slice(2));
+  }
+  if (segments[0] !== "console" || segments.length > 7) {
     return { kind: "unknown" };
   }
   if (segments[1] === "invitations") return { kind: "invitation" };
@@ -208,6 +269,13 @@ export function parseConsolePath(pathname: string): ConsoleLocation {
   const segment = segments.length >= 4 ? segments[3] : "";
   const section = CONSOLE_SECTIONS.find((item) => item.segment === segment);
   if (!section) return { kind: "unknown" };
+  if (segments.length === 7) {
+    // A product's order, which the maker reads below the product.
+    if (segment !== "products" || segments[5] !== "orders") {
+      return { kind: "unknown" };
+    }
+    return { kind: "org", org: segments[2], section, item: segments[4] };
+  }
   if (segments.length === 6) {
     if (section.items?.children) {
       return {
@@ -235,6 +303,21 @@ export function parseConsolePath(pathname: string): ConsoleLocation {
     return { kind: "org", org: segments[2], section, item: segments[4] };
   }
   return { kind: "org", org: segments[2], section };
+}
+
+/** The Store's pages below `/console/store` (ADR-0272). */
+function storeLocation(rest: string[]): ConsoleLocation {
+  if (rest.length === 0) return { kind: "store", page: "browse" };
+  if (rest.length === 2 && rest[0] === "products") {
+    return { kind: "store", page: "product" };
+  }
+  if (rest.length === 1 && rest[0] === "orders") {
+    return { kind: "store", page: "orders" };
+  }
+  if (rest.length === 2 && rest[0] === "orders") {
+    return { kind: "store", page: "order" };
+  }
+  return { kind: "unknown" };
 }
 
 /**

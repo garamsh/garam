@@ -22,6 +22,7 @@ import {
   type Core,
   Fault,
   ListingState,
+  MemoryState,
   StartOutcome,
 } from "./place";
 import { stubAccount } from "./stubAccount";
@@ -31,6 +32,8 @@ import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
 import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
+import { stubCowork } from "./stubCowork";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 import { PROGRESS_MS } from "./useConnection";
 
 afterEach(() => {
@@ -77,6 +80,8 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   ...stubHub,
   ...stubWorkspace,
   ...stubOrganization,
+  ...stubCowork,
+  ...stubRegisteredBots,
   ...stubCluster,
   listBots: async () => ({
     state: ListingState.ListingRead,
@@ -114,6 +119,9 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
+  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  memory: async () => ({ state: MemoryState.MemoryRead, lines: [], files: [] }),
+  forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
   openLink: () => {},
   orgs: async () => ORGS,
   defaultName: async () => "sauce-desktop",

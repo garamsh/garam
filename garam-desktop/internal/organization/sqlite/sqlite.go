@@ -51,7 +51,7 @@ func (r *Repository) Join(ctx context.Context, o organization.Record) error {
 // List implements organization.Repository.
 func (r *Repository) List(ctx context.Context) (all []organization.Record, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT o.id, o.name, o.joined_at, COALESCE(o.representative, ''), b.bot "+
+		"SELECT o.id, o.name, o.joined_at, b.bot "+
 			"FROM organizations o LEFT JOIN organization_bots b ON b.organization = o.id "+
 			"ORDER BY o.seq, b.bot")
 	if err != nil {
@@ -62,7 +62,7 @@ func (r *Repository) List(ctx context.Context) (all []organization.Record, err e
 		var o organization.Record
 		var joined int64
 		var bot sql.NullString
-		if err := rows.Scan(&o.ID, &o.Name, &joined, &o.Representative, &bot); err != nil {
+		if err := rows.Scan(&o.ID, &o.Name, &joined, &bot); err != nil {
 			return nil, errorx.Wrap(err, "list the organizations")
 		}
 		if n := len(all); n == 0 || all[n-1].ID != o.ID {
@@ -75,13 +75,6 @@ func (r *Repository) List(ctx context.Context) (all []organization.Record, err e
 		}
 	}
 	return all, rows.Err()
-}
-
-// SetRepresentative implements organization.Repository.
-func (r *Repository) SetRepresentative(ctx context.Context, id, bot string) error {
-	result, err := r.db.ExecContext(ctx,
-		"UPDATE organizations SET representative = NULLIF(?, '') WHERE id = ?", bot, id)
-	return changed(result, err, "set the representative bot")
 }
 
 // EndRegistered implements organization.Repository.

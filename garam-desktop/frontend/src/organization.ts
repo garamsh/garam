@@ -1,5 +1,6 @@
 import { OrganizationService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { administrationCore } from "./administration";
+import { shopCore } from "./shop";
 import type * as organization from "../bindings/github.com/garamsh/garam/garam-desktop/internal/organization";
 
 // The types of what the organizations take and answer are generated
@@ -15,6 +16,7 @@ export type Member = organization.Member;
 // joined.
 export const organizationCore = {
   ...administrationCore,
+  ...shopCore,
   organizations: async () => await OrganizationService.Overview(),
   joinOrganization: async (id: string) => await OrganizationService.Join(id),
   // An empty id is this PC only.
@@ -29,14 +31,6 @@ export const organizationCore = {
   leaveMembership: async (id: string) => {
     await OrganizationService.LeaveMembership(id);
   },
-  // An empty bot returns to the default representative.
-  setRepresentative: async (id: string, bot: string) =>
-    await OrganizationService.SetRepresentative(id, bot),
-  // Ends the bot's registration; the bot and its memory stay.
-  endRegistration: async (id: string, bot: string) =>
-    await OrganizationService.EndRegistration(id, bot),
-  setRegistered: async (id: string, bots: string[]) =>
-    await OrganizationService.SetRegistered(id, bots),
   // The signed-in account's role there; empty while the organization
   // does not list it.
   organizationRole: async (id: string) => await OrganizationService.Role(id),

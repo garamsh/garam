@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Groups } from "./Groups";
-import { Kind } from "./hub";
 import { LanguageProvider } from "./i18n";
 import { JoinOrg } from "./JoinOrg";
 import { Membership } from "./Membership";
@@ -88,24 +87,13 @@ test("Groups and leads is in Korean", () => {
 test("This PC here is in Korean, with the leaving question", async () => {
   korean(
     <OrgHere
-      core={
-        {
-          participants: async () => [
-            { id: "b1", name: "Bot", kind: Kind.KindBot },
-          ],
-        } as never
-      }
-      org={
-        { id: "o", name: "Acme", representative: "b1", registered: [] } as never
-      }
-      owner="Sam"
+      core={{} as never}
+      org={{ id: "o", name: "Acme", registered: [] } as never}
       changed={vi.fn()}
     />,
   );
 
   expect(screen.getByRole("heading", { name: "이 PC" })).toBeTruthy();
-  expect(await screen.findByText("대표 봇")).toBeTruthy();
-  expect(screen.getByText("조직에 등록한 봇")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Acme 나가기" }));
   expect(await screen.findByText("Acme에서 나가시겠습니까?")).toBeTruthy();
 });

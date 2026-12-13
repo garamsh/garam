@@ -20,6 +20,7 @@ import { Secrets } from "./Secrets";
 import { loginPlaceOf, placeOf } from "./secretPlace";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubWorkspace, WorkspaceKind } from "./workspaceKind";
 
 afterEach(cleanup);
@@ -70,6 +71,7 @@ test("lists each secret's sites and bots, and which use is not protected", async
         ...stubHub,
         ...stubWorkspace,
         ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         secrets: async () => [STRIPE],
       }}
@@ -161,6 +163,7 @@ test.each([
         ...stubHub,
         ...stubWorkspace,
         ...stubOrganization,
+        ...stubRegisteredBots,
         addSecret: async () => ({ state, detail: "it said no" }),
       }}
     />,
@@ -179,6 +182,7 @@ test("says why the core refused a secret", async () => {
         ...stubHub,
         ...stubWorkspace,
         ...stubOrganization,
+        ...stubRegisteredBots,
         addSecret: async () => {
           throw new Error("a site is a host name");
         },
@@ -266,6 +270,7 @@ test("keeps a secret the locked keyring did not remove", async () => {
         ...stubHub,
         ...stubWorkspace,
         ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => [STRIPE],
         removeSecret: async () => ({
           state: SecretState.SecretKeyringLocked,

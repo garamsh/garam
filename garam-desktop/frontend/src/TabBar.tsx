@@ -27,6 +27,11 @@ export interface Tab {
 export const SHOWN_TAB = "shown-tab";
 export const SCREEN = "screen";
 
+// The keys that open and close a tab.
+export const NEW_TAB = "Ctrl+T";
+export const CLOSE_TAB = "Ctrl+W";
+export const COMMANDS = "Ctrl+K";
+
 // The strip above the screen: the screens open, the current one
 // joined to the screen below, and a way to open another.
 export function TabBar({
@@ -35,6 +40,8 @@ export function TabBar({
   close,
   more,
   open,
+  newOpen,
+  setNewOpen,
 }: {
   tabs: Tab[];
   select: (key: string) => void;
@@ -42,6 +49,10 @@ export function TabBar({
   // The screens that can still be opened.
   more: { key: string; label: string }[];
   open: (key: string) => void;
+  // Whether the menu of the screens to open is shown, which Ctrl+T
+  // also opens.
+  newOpen: boolean;
+  setNewOpen: (open: boolean) => void;
 }) {
   const t = useT();
   const list = useRef<HTMLDivElement>(null);
@@ -125,9 +136,10 @@ export function TabBar({
         ))}
       </div>
       {more.length > 0 && (
-        <DropdownMenu>
+        <DropdownMenu open={newOpen} onOpenChange={setNewOpen}>
           <DropdownMenuTrigger
             aria-label={t("shell.newTab")}
+            title={`${t("shell.newTab")} (${NEW_TAB})`}
             className="mb-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
           >
             <PlusIcon aria-hidden className="size-4" />

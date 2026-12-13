@@ -24,9 +24,6 @@ import * as permission$0 from "../permission/models.js";
 import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as product$0 from "../product/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as secret$0 from "../secret/models.js";
 
 /**
@@ -209,6 +206,14 @@ export enum ConnectorState {
 };
 
 /**
+ * CoworkFile is a file node with its file.
+ */
+export interface CoworkFile {
+    "node": document$0.Node;
+    "data": string | null;
+}
+
+/**
  * DaemonAdmit is the answer of an admit.
  */
 export interface DaemonAdmit {
@@ -361,22 +366,6 @@ export enum IsolationState {
      */
     IsolationUnknown = "unknown",
 };
-
-/**
- * ItemDetail is an item with its moves, the first first.
- */
-export interface ItemDetail {
-    "id": string;
-    "product": string;
-    "process": string;
-    "parent": string;
-    "title": string;
-    "content": string;
-    "state": product$0.State;
-    "subItems": string[] | null;
-    "changedAt": string;
-    "moves": product$0.Move[] | null;
-}
 
 /**
  * Listing is the place's Bots, or why there is no list of them.
@@ -638,11 +627,18 @@ export interface MixedOrganizations {
 export interface Offer {
     "name": string;
     "soul": string;
+
+    /**
+     * WorkspaceKind is where the registered bot works, which the person
+     * chooses among the kinds this PC can run. Empty follows the PC's
+     * default.
+     */
+    "workspaceKind": string;
 }
 
 /**
- * OrganizationDecisions is what the organizations a bot is shown to
- * decide of what it does on this PC, over the PC's own rules (bot ADR
+ * OrganizationDecisions is what the organization a bot is registered with
+ * decides of what it does on this PC, over the PC's own rules (bot ADR
  * 0080).
  */
 export interface OrganizationDecisions {
@@ -695,32 +691,6 @@ export interface Placed {
      * NotHosted names what stayed on this PC, from place.NotHosted*.
      */
     "notHosted": string[] | null;
-}
-
-/**
- * ProductDetail is a product with its processes, in the order they
- * were added.
- */
-export interface ProductDetail {
-    "id": string;
-    "name": string;
-    "manager": string;
-
-    /**
-     * Organization is the joined organization's identifier, as
-     * organization.Joined names it. A product kept before products had
-     * one and not yet adopted has none and is shown to nobody.
-     */
-    "organization": string;
-    "promotion": product$0.Promotion;
-
-    /**
-     * Published says whether the Store shows the product to those who
-     * order. Only a product with a promotion and a process is
-     * published.
-     */
-    "published": boolean;
-    "processes": product$0.Process[] | null;
 }
 
 /**

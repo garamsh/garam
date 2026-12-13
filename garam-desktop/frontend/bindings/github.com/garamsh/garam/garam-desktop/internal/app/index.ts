@@ -5,52 +5,62 @@ import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
+import * as BotRequestService from "./botrequestservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
+import * as CoworkRoomService from "./coworkroomservice.js";
+import * as CoworkService from "./coworkservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
 import * as LoginService from "./loginservice.js";
+import * as MakerService from "./makerservice.js";
+import * as MaterialService from "./materialservice.js";
 import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
 import * as MvmdService from "./mvmdservice.js";
+import * as OrgCoworkService from "./orgcoworkservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
-import * as ProductService from "./productservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
 import * as RegistrationService from "./registrationservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
-import * as StoreService from "./storeservice.js";
+import * as ShopService from "./shopservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
     AccountService,
     AdministrationService,
     AutomationService,
     BotPermissionService,
+    BotRequestService,
     BotStatusService,
     ClusterService,
     ConnectorService,
+    CoworkRoomService,
+    CoworkService,
     DaemonService,
     DocumentService,
     EngineAccountService,
     EngineService,
     LoginService,
+    MakerService,
+    MaterialService,
     MemoryService,
     MessageService,
     MvmdService,
+    OrgCoworkService,
     OrganizationService,
     ParticipantService,
     PlaceService,
-    ProductService,
     RegisteredBotService,
     RegistrationService,
     SecretService,
     SettingsService,
-    StoreService,
+    ShopService,
     UpdateService
 };
 
@@ -73,13 +83,13 @@ export type {
     BotIsolation,
     BotPermissions,
     ConnectorAnswer,
+    CoworkFile,
     DaemonAdmit,
     DaemonDeveloperMode,
     DaemonStart,
     DaemonStatus,
     DeleteAnswer,
     FolderList,
-    ItemDetail,
     Listing,
     LoginAnswer,
     MemoryLine,
@@ -90,7 +100,6 @@ export type {
     OrganizationDecisions,
     OrgsAnswer,
     Placed,
-    ProductDetail,
     SecretAnswer,
     Sender,
     StopAnswer,

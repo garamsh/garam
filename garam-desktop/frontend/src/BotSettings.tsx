@@ -1,0 +1,146 @@
+import { Button } from "@garam/design/ui/button";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import { Automations } from "./Automations";
+import { BotCluster } from "./BotCluster";
+import { BotConnectors } from "./BotConnectors";
+import { BotInstructions } from "./BotInstructions";
+import { BotIsolationStatus } from "./BotIsolationStatus";
+import { BotLookSetting } from "./BotLookSetting";
+import { BotMemory } from "./BotMemory";
+import { BotPermissions } from "./BotPermissions";
+import { ClaudeLogin } from "./ClaudeLogin";
+import { EngineSetting } from "./EngineSetting";
+import { useT } from "./i18n";
+import { ModelSetting } from "./ModelSetting";
+import type { Bot, Core } from "./place";
+import { waitsForModel } from "./state";
+import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
+
+// A bot's settings, one line each that unfolds: its instructions,
+// memory, model, workspace, connectors and who may reach it, and
+// restarting or deleting it.
+export function BotSettings({
+  core,
+  bot,
+  now,
+  changed,
+  restart,
+  remove,
+}: {
+  core: Core;
+  bot: Bot;
+  now: number;
+  // The Bot was changed: the list is read again.
+  changed: () => void;
+  restart: () => void;
+  remove: () => void;
+}) {
+  const t = useT();
+  const { name } = bot;
+  return (
+    <div className="flex flex-col">
+      {/* Kept mounted once opened, so an edit not yet saved survives. */}
+      <Section title={t("instructions.title")} keep>
+        <BotLookSetting core={core} id={name} saved={changed} />
+        <BotInstructions core={core} bot={bot} changed={changed} />
+      </Section>
+      <Section title={t("settings.memory")}>
+        <BotMemory core={core} bot={name} />
+      </Section>
+      <Section title={t("settings.model")}>
+        {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
+        <EngineSetting
+          key={name}
+          core={core}
+          bot={bot}
+          now={now}
+          changed={changed}
+        />
+        <ModelSetting
+          key={name}
+          core={core}
+          bot={bot}
+          now={now}
+          changed={changed}
+        />
+      </Section>
+      <Section title={t("settings.workspace")}>
+        <WorkspaceKindSetting
+          key={`kind-${name}`}
+          core={core}
+          bot={bot}
+          now={now}
+          changed={changed}
+        />
+        <BotIsolationStatus key={`isolation-${name}`} core={core} bot={name} />
+        <BotCluster core={core} bot={name} />
+      </Section>
+      <Section title={t("settings.connectors")}>
+        <BotConnectors core={core} bot={name} />
+        <Automations core={core} bot={name} />
+      </Section>
+      <Section title={t("settings.access")}>
+        <BotPermissions core={core} bot={bot} changed={changed} />
+      </Section>
+      <Section title={t("settings.stop")}>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={restart}>
+            {t("settings.restart")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={remove}>
+            {t("settings.delete")}
+          </Button>
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  keep,
+  children,
+}: {
+  title: string;
+  // Stays mounted, hidden, once it has been opened.
+  keep?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  return (
+    <section className="border-b">
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+            setOpened(true);
+          }}
+          className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold hover:bg-muted/50"
+        >
+          {title}
+          {open ? (
+            <ChevronDownIcon
+              aria-hidden
+              className="size-4 text-muted-foreground"
+            />
+          ) : (
+            <ChevronRightIcon
+              aria-hidden
+              className="size-4 text-muted-foreground"
+            />
+          )}
+        </button>
+      </h3>
+      {(open || (keep && opened)) && (
+        <div hidden={!open} className="flex flex-col gap-3 px-4 pb-4">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}

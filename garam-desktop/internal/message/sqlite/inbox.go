@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -68,6 +67,25 @@ func (r *Repository) Inbox(ctx context.Context, recipient string) (all []message
 	return all, rows.Err()
 }
 
+// Exchanged implements message.Repository.
+func (r *Repository) Exchanged(ctx context.Context, participant string) (all []message.Mail, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+", CASE WHEN m.recipient = ? THEN m.read ELSE 1 END "+
+		"FROM messages m WHERE m.kind = 'mail' AND m.state = 'sent' AND (m.recipient = ? OR m.sender = ?) "+
+		"ORDER BY m.seq", participant, participant, participant)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the mail exchanged")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var mail message.Mail
+		if err := scan(rows, &mail.Message, &mail.Read); err != nil {
+			return nil, errorx.Wrap(err, "read the mail exchanged")
+		}
+		all = append(all, mail)
+	}
+	return all, rows.Err()
+}
+
 // Unread implements message.Repository.
 func (r *Repository) Unread(ctx context.Context, recipient string) (int, error) {
 	return r.count(ctx, "SELECT COUNT(*) FROM messages "+
@@ -122,22 +140,6 @@ func (r *Repository) Release(ctx context.Context, id, bot string) (bool, error) 
 // Refuse implements message.Repository.
 func (r *Repository) Refuse(ctx context.Context, id string) (bool, error) {
 	return r.changed(ctx, "UPDATE messages SET state = 'refused' WHERE id = ? AND state = 'held'", id)
-}
-
-// RefuseHandOffs implements message.Repository.
-func (r *Repository) RefuseHandOffs(ctx context.Context, items []string) error {
-	if len(items) == 0 {
-		return nil
-	}
-	about := make([]any, 0, len(items))
-	for _, item := range items {
-		about = append(about, item)
-	}
-	if _, err := r.db.ExecContext(ctx, "UPDATE messages SET state = 'refused' WHERE state = 'held' AND item IN (?"+
-		strings.Repeat(", ?", len(items)-1)+")", about...); err != nil {
-		return errorx.Wrap(err, "refuse the held hand-offs")
-	}
-	return nil
 }
 
 // Running implements message.Repository.

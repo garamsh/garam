@@ -11,12 +11,6 @@ import * as permission$0 from "../permission/models.js";
  */
 export interface Conversation {
     "with": string;
-
-    /**
-     * Thread is the thread of the chat; a bot's chats with the owner are
-     * one conversation for each thread.
-     */
-    "thread"?: string;
     "last": Message;
 }
 
@@ -45,18 +39,6 @@ export interface Entry {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
-
-    /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
-
-    /**
-     * Thread is the conversation of the owner and a bot the chat is in:
-     * DefaultThread or the identifier of one of the bot's topic threads.
-     */
-    "thread"?: string;
 
     /**
      * Files lists what the message carries: name, type and size of each
@@ -200,18 +182,6 @@ export interface Mail {
     "state": State;
 
     /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
-
-    /**
-     * Thread is the conversation of the owner and a bot the chat is in:
-     * DefaultThread or the identifier of one of the bot's topic threads.
-     */
-    "thread"?: string;
-
-    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -245,18 +215,6 @@ export interface Message {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
-
-    /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
-
-    /**
-     * Thread is the conversation of the owner and a bot the chat is in:
-     * DefaultThread or the identifier of one of the bot's topic threads.
-     */
-    "thread"?: string;
 
     /**
      * Files lists what the message carries: name, type and size of each
@@ -341,30 +299,6 @@ export enum TaskState {
     TaskDone = "done",
     TaskFailed = "failed",
 };
-
-/**
- * Thread is one conversation of the owner with a bot: its default one,
- * or a topic of its own. A thread keeps its own messages and, in the
- * bot's hand-off, its own context; SOUL and memory are the bot's.
- */
-export interface Thread {
-    /**
-     * ID is DefaultThread for a bot's default conversation.
-     */
-    "id": string;
-    "bot": string;
-
-    /**
-     * Title is empty for the default thread.
-     */
-    "title": string;
-    "createdAt": string;
-
-    /**
-     * Closed is true for a topic thread that takes no new message.
-     */
-    "closed": boolean;
-}
 
 /**
  * Upload is a file attached to a message being sent.

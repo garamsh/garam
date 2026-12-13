@@ -49,23 +49,12 @@ const (
 )
 
 // About is the context of an action. Its zero value is an action that
-// answers no message, hands on no item and starts a wake chain.
+// answers no message and starts a wake chain.
 type About struct {
 	// RepliedTo is the message answered.
 	RepliedTo string
-	// HandOff is the item handed on.
-	HandOff HandOff
 	// Chain is the wake chain a chat or a wake is in.
 	Chain Chain
-}
-
-// HandOff is an item going from one process to the next. Either owner
-// may be a group.
-type HandOff struct {
-	// Owner owns the process the item leaves.
-	Owner string
-	// NextOwner owns the process it goes to.
-	NextOwner string
 }
 
 // Chain is a wake chain as it stands before the action.

@@ -339,6 +339,12 @@ type Editor struct {
 	Since       time.Time `json:"since"`
 }
 
+// Editing is a document being edited now and who edits it.
+type Editing struct {
+	Document string   `json:"document"`
+	Editors  []Editor `json:"editors"`
+}
+
 // EditingWindow is how long a change through the hub shows its writer
 // as editing the document.
 const EditingWindow = time.Minute

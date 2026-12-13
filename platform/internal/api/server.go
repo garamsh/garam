@@ -13,6 +13,8 @@ import (
 	"github.com/garamsh/garam/platform/internal/authn"
 	"github.com/garamsh/garam/platform/internal/bot"
 	"github.com/garamsh/garam/platform/internal/botrequest"
+	"github.com/garamsh/garam/platform/internal/chat"
+	"github.com/garamsh/garam/platform/internal/document"
 	"github.com/garamsh/garam/platform/internal/identity"
 	"github.com/garamsh/garam/platform/internal/message"
 	"github.com/garamsh/garam/platform/internal/operator"
@@ -20,6 +22,8 @@ import (
 	"github.com/garamsh/garam/platform/internal/policydecision"
 	"github.com/garamsh/garam/platform/internal/policyfeed"
 	"github.com/garamsh/garam/platform/internal/policyrelay"
+	"github.com/garamsh/garam/platform/internal/presence"
+	"github.com/garamsh/garam/platform/internal/product"
 	"github.com/garamsh/garam/platform/internal/registration"
 	"github.com/garamsh/garam/platform/internal/user"
 	"github.com/garamsh/garam/platform/internal/watch"
@@ -61,6 +65,12 @@ type Server struct {
 	usagePolicy   bot.UsagePolicy
 	registrations registration.Store
 	botRequests   botrequest.Store
+	products      product.Store
+	chats         chat.Store
+	presences     presence.Store
+	documents     document.Store
+	cowork        document.NodeStore
+	market        product.Market
 	cfg           Config
 	// keysPerOperator and keysPerProcess bound the keys this process
 	// issues (ADR-0102).

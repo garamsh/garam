@@ -167,4 +167,9 @@ export enum Target {
      */
     TargetMailbox = "mailbox",
     TargetChat = "chat",
+
+    /**
+     * TargetDocument is a document the bot made.
+     */
+    TargetDocument = "document",
 };

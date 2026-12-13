@@ -21,31 +21,19 @@ type Repository interface {
 	Received(ctx context.Context, recipient, id string) (sender string, replied bool, err error)
 	// Conversation answers what the two chatted, the results of the
 	// tasks it gave among it, in order, each message with its Files.
-	// It is that of the thread.
-	Conversation(ctx context.Context, a, b, thread string) ([]Entry, error)
+	Conversation(ctx context.Context, a, b string) ([]Entry, error)
 	// AddToolUse keeps a bot's call of a tool.
 	AddToolUse(ctx context.Context, u ToolUse) error
-	// Events answers the tool uses of the tasks the two chatted in the
-	// thread, and the answers other bots sent into those tasks' wake
+	// Events answers the tool uses of the tasks the two chatted, and the answers other bots sent into those tasks' wake
 	// chains, in order.
-	Events(ctx context.Context, a, b, thread string) ([]Event, error)
-	// Conversations answers every chat participant takes part in, a
-	// thread of its own each, the latest first.
+	Events(ctx context.Context, a, b string) ([]Event, error)
+	// Conversations answers every chat participant takes part in, the latest first.
 	Conversations(ctx context.Context, participant string) ([]Conversation, error)
-	// AddThread keeps the topic thread t.
-	AddThread(ctx context.Context, t Thread) error
-	// Thread answers the topic thread id, or ErrThread.
-	Thread(ctx context.Context, id string) (Thread, error)
-	// Threads answers bot's topic threads, closed ones included, oldest
-	// first.
-	Threads(ctx context.Context, bot string) ([]Thread, error)
-	// RenameThread retitles the topic thread id, or answers ErrThread.
-	RenameThread(ctx context.Context, id, title string) error
-	// CloseThread closes the topic thread id, or answers ErrThread. A
-	// closed thread stays closed.
-	CloseThread(ctx context.Context, id string) error
 	// Inbox answers the mail recipient received, in order.
 	Inbox(ctx context.Context, recipient string) ([]Mail, error)
+	// Exchanged answers the mail participant sent or received, in
+	// order. What it sent reads as read: only its recipient marks one.
+	Exchanged(ctx context.Context, participant string) ([]Mail, error)
 	// Unread counts the mail recipient has not read.
 	Unread(ctx context.Context, recipient string) (int, error)
 	// Read marks the mail id read. It reports false for none of
@@ -59,8 +47,6 @@ type Repository interface {
 	// Refuse refuses the held message id. It reports false for one that
 	// is not held.
 	Refuse(ctx context.Context, id string) (bool, error)
-	// RefuseHandOffs refuses every held message about one of items.
-	RefuseHandOffs(ctx context.Context, items []string) error
 	// Running answers bot's task in hand: the given one, or else the
 	// oldest pending one, which a tool call can come from before it is
 	// recorded as given. It reports false for a bot with none.
@@ -83,6 +69,8 @@ type Repository interface {
 	// Heads answers each bot's one task that has not ended: the given
 	// one, or else the oldest pending one.
 	Heads(ctx context.Context) ([]Task, error)
+	// Waiting answers the bot's tasks that wait in the hub, oldest first.
+	Waiting(ctx context.Context, bot string) ([]Task, error)
 	// Given records that the daemon holds the task id.
 	Given(ctx context.Context, id string) error
 	// Started keeps that the bot's worker began the task id at at, and

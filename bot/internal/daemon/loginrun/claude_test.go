@@ -71,7 +71,7 @@ func TestClaude_ASignInThatExitsWithAnErrorFailsAndACancelEndsTheRun(t *testing.
 	run, err := NewClaude(ClaudeConfig{Program: program}).SignInFolder(context.Background(), t.TempDir())
 	require.NoError(t, err)
 	_, err = run.(daemon.LoginDeviceSignIn).Wait(func() {})
-	assert.EqualError(t, err, "Claude Code's sign-in did not complete")
+	assert.EqualError(t, err, "the sign-in of Claude Code did not complete")
 
 	program, _, _ = standInClaude(t)
 	run, err = NewClaude(ClaudeConfig{Program: program}).SignInFolder(context.Background(), t.TempDir())
@@ -85,7 +85,7 @@ func TestClaude_ARunThatPrintsNoAddressOrIsNeverFinishedEnds(t *testing.T) {
 	silent := filepath.Join(t.TempDir(), "claude")
 	require.NoError(t, os.WriteFile(silent, []byte("#!/bin/sh\nsleep 30\n"), 0o755))
 	_, err := NewClaude(ClaudeConfig{Program: silent, ShowWithin: 200 * time.Millisecond}).SignInFolder(context.Background(), t.TempDir())
-	assert.EqualError(t, err, "Claude Code's sign-in showed no address in time")
+	assert.EqualError(t, err, "the sign-in of Claude Code showed no address in time")
 
 	program, _, _ := standInClaude(t)
 	run, err := NewClaude(ClaudeConfig{Program: program, AuthoriseWithin: 100 * time.Millisecond}).SignInFolder(context.Background(), t.TempDir())
@@ -104,7 +104,7 @@ func TestClaude_ACleanExitWithNoSignInIsNotASignIn(t *testing.T) {
 	run, err := NewClaude(ClaudeConfig{Program: program}).SignInFolder(context.Background(), t.TempDir())
 	require.NoError(t, err)
 	_, err = run.(daemon.LoginDeviceSignIn).Wait(func() {})
-	assert.EqualError(t, err, "Claude Code reports no sign-in in the account's folder")
+	assert.EqualError(t, err, "no sign-in in the account's folder is reported by Claude Code")
 }
 
 func TestClaude_EndingARunEndsWhatItStarted(t *testing.T) {

@@ -6,6 +6,7 @@ import {
   EngineService,
   EngineAccountService,
   LoginService,
+  MemoryService,
   ParticipantService,
   PlaceService,
   RegisteredBotService,
@@ -16,7 +17,9 @@ import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
 import { clusterCore } from "./cluster";
+import { coworkCore } from "./cowork";
 import { organizationCore } from "./organization";
+import { registeredBotCore } from "./registeredBots";
 import { workspaceCore } from "./workspaceKind";
 
 // The types of what the place takes and answers are generated from the
@@ -28,6 +31,7 @@ export {
   ListingState,
   AccountsState,
   LoginState,
+  MemoryState,
   StartOutcome,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export {
@@ -39,6 +43,7 @@ export type Bot = place.Bot;
 export type Listing = app.Listing;
 export type DaemonStatus = app.DaemonStatus;
 export type DaemonStart = app.DaemonStart;
+export type MemoryView = app.MemoryView;
 export type DaemonAdmit = app.DaemonAdmit;
 export type DaemonDeveloperMode = app.DaemonDeveloperMode;
 export type StopAnswer = app.StopAnswer;
@@ -108,6 +113,8 @@ export const core = {
   ...accountCore,
   ...hubCore,
   ...organizationCore,
+  ...coworkCore,
+  ...registeredBotCore,
   ...clusterCore,
   ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),
@@ -182,6 +189,18 @@ export const core = {
   restart: async (name: string) => {
     await PlaceService.Restart(name);
   },
+  // Deletes the Bot once its task in hand has ended; start undoes it
+  // until then.
+  deleteBot: async (name: string) => await PlaceService.DeleteAfterTask(name),
+  // The memory index of the Bot: one line for each memory.
+  memory: async (name: string) => await MemoryService.Memory(name),
+  // Drops one line of the memory, where it still holds what was read.
+  forgetMemory: async (
+    name: string,
+    file: string,
+    number: number,
+    was: string,
+  ) => await MemoryService.ForgetMemoryLine(name, file, number, was),
   // Whether a change of the Bot waits for its current task.
   changePending: async (name: string) => await PlaceService.ChangePending(name),
   // Drops the change that waits; the task goes on and the bot stays as

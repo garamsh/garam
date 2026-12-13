@@ -23,7 +23,7 @@ export function Transcript({
 }) {
   const t = useT();
   return (
-    <ol aria-label={t("transcript.title")} className="flex flex-col gap-3">
+    <ol aria-label={t("transcript.title")} className="flex flex-col gap-5">
       {entries.map((entry) => {
         const theirs = entry.sender === left;
         const isMarked = entry.id === marked;
@@ -38,10 +38,25 @@ export function Transcript({
               {t("transcript.said", { name: names(entry.sender) })}
             </span>
             <div
-              className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm ${theirs ? "border bg-card" : "bg-muted"} ${isMarked ? "ring-2 ring-ring" : ""}`}
+              className={`text-[15px] leading-relaxed ${theirs ? "w-full" : "max-w-[80%] rounded-2xl bg-muted px-4 py-3"} ${isMarked ? "ring-2 ring-ring" : ""}`}
             >
               <Markdown text={entry.body} />
             </div>
+            {entry.files && entry.files.length > 0 && (
+              <ul
+                aria-label={t("transcript.files")}
+                className="flex flex-wrap gap-1.5"
+              >
+                {entry.files.map((file, index) => (
+                  <li
+                    key={`${file.name}/${index}`}
+                    className="max-w-48 truncate rounded-md bg-muted px-2 py-0.5 text-xs"
+                  >
+                    {file.name}
+                  </li>
+                ))}
+              </ul>
+            )}
             {entry.task === "failed" && (
               <span className="text-xs text-danger">
                 {t("transcript.failed", { name: names(entry.recipient) })}

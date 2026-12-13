@@ -24,7 +24,7 @@ func TestRepository_KeepsFilesWithTheMessageAndReadsThemBack(t *testing.T) {
 
 	m := message.Message{
 		ID: "m1", Kind: message.KindChat, Sender: "owner", Recipient: "mira", Body: "look",
-		SentAt: time.UnixMilli(1000), State: message.StateSent, Thread: message.DefaultThread,
+		SentAt: time.UnixMilli(1000), State: message.StateSent,
 		Uploads: []message.Upload{
 			{Name: "a.bin", Type: "application/x", Data: []byte{0, 1, 2}},
 			{Name: "b.txt", Type: "text/plain", Data: []byte("hi")},
@@ -40,7 +40,7 @@ func TestRepository_KeepsFilesWithTheMessageAndReadsThemBack(t *testing.T) {
 	_, err = repo.File(ctx, "nobody", 0)
 	assert.ErrorIs(t, err, message.ErrNoFile)
 
-	chat, err := repo.Conversation(ctx, "owner", "mira", message.DefaultThread)
+	chat, err := repo.Conversation(ctx, "owner", "mira")
 	require.NoError(t, err)
 	require.Len(t, chat, 1)
 	assert.Equal(t, []message.FileInfo{

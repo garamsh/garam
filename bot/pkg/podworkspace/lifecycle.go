@@ -29,14 +29,14 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if err := spec.Check(); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
-	if len(spec.GatewayHosts) > 0 {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts: the Pod provider has no egress gateway (GATE-1)", v1alpha1.ErrUnsupported)
-	}
 	if len(spec.SecretBindings) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: secret bindings: the Pod provider has no egress gateway (GATE-2)", v1alpha1.ErrUnsupported)
 	}
 	if len(spec.SocketDirs) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: socket directories: a Pod runs on a node, not on the caller's host", v1alpha1.ErrUnsupported)
+	}
+	if len(spec.GatewayHosts) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the Pod provider does not forward them", v1alpha1.ErrUnsupported)
 	}
 	if err := checkLabels(spec); err != nil {
 		return v1alpha1.Workspace{}, false, err

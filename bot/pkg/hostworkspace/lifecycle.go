@@ -55,14 +55,14 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if err := spec.CheckHost(); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
-	if len(spec.GatewayHosts) > 0 {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts: the host sandbox has no egress gateway (GATE-1)", v1alpha1.ErrUnsupported)
-	}
 	if len(spec.SecretBindings) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: secret bindings: the host sandbox has no egress gateway (GATE-2)", v1alpha1.ErrUnsupported)
 	}
 	if spec.FromSnapshot != "" {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: the host sandbox takes no snapshot", v1alpha1.ErrUnsupported)
+	}
+	if len(spec.GatewayHosts) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the host sandbox does not forward them", v1alpha1.ErrUnsupported)
 	}
 	if p.cfg.Unsandboxed && len(spec.Egress) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: developer mode enforces no egress rule", v1alpha1.ErrUnsupported)

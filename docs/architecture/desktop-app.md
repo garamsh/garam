@@ -124,7 +124,11 @@ the organization's server), the nodes pinned on this PC, the tree with
 a row's `+` and `⋯` shown on hover, focus or selection, a new node at
 its end, and the bots' memory and the trash at the bottom. The screen
 opens on the top drawer, the person's schedule and to-dos above what
-it holds; a drawer shows as cards, a table, a board or a calendar, the
+it holds (every schedule and to-do of the personal space, and in an
+organization the ones they attend, are assigned or answer for,
+[ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)); a schedule's or a to-do's screen changes
+its time, attendees and room, or its assignee, status and due day,
+and shows a bot's runs; a drawer shows as cards, a table, a board or a calendar, the
 `+` asks for a type with the drawer's default first, and an empty
 drawer offers its first item. A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
@@ -746,6 +750,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+  — a schedule's and a to-do's fixed fields, a bot's runs on its
+  to-do, and the homes' 내 일정 · 내 할 일 read as the person's own
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views

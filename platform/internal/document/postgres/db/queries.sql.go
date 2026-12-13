@@ -202,7 +202,7 @@ func (q *Queries) GetDocument(ctx context.Context, arg GetDocumentParams) (GetDo
 }
 
 const getNode = `-- name: GetNode :one
-SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, n.body, n.properties, n.drawer, n.trashed_from,
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, n.body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
        n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
        coalesce(f.media_type, '')::text AS media_type, coalesce(octet_length(f.data), 0)::integer AS file_bytes
 FROM cowork_nodes n LEFT JOIN cowork_files f ON f.node_id = n.id
@@ -224,6 +224,8 @@ type GetNodeRow struct {
 	Body        string
 	Properties  []byte
 	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
 	TrashedFrom pgtype.Text
 	AuthorGrn   string
 	EditorGrn   string
@@ -248,6 +250,8 @@ func (q *Queries) GetNode(ctx context.Context, arg GetNodeParams) (GetNodeRow, e
 		&i.Body,
 		&i.Properties,
 		&i.Drawer,
+		&i.Schedule,
+		&i.Todo,
 		&i.TrashedFrom,
 		&i.AuthorGrn,
 		&i.EditorGrn,
@@ -284,7 +288,7 @@ func (q *Queries) GetNodeFile(ctx context.Context, arg GetNodeFileParams) (GetNo
 }
 
 const getNodeVersion = `-- name: GetNodeVersion :one
-SELECT v.version, v.kind, v.path, v.body, v.properties, v.drawer, v.editor_grn, v.at
+SELECT v.version, v.kind, v.path, v.body, v.properties, v.drawer, v.schedule, v.todo, v.editor_grn, v.at
 FROM cowork_node_versions v JOIN cowork_nodes n ON n.id = v.node_id
 WHERE n.org_grn = $1 AND v.node_id = $2 AND v.version = $3
 `
@@ -302,6 +306,8 @@ type GetNodeVersionRow struct {
 	Body       string
 	Properties []byte
 	Drawer     []byte
+	Schedule   []byte
+	Todo       []byte
 	EditorGrn  string
 	At         pgtype.Timestamptz
 }
@@ -316,6 +322,8 @@ func (q *Queries) GetNodeVersion(ctx context.Context, arg GetNodeVersionParams) 
 		&i.Body,
 		&i.Properties,
 		&i.Drawer,
+		&i.Schedule,
+		&i.Todo,
 		&i.EditorGrn,
 		&i.At,
 	)
@@ -386,8 +394,9 @@ func (q *Queries) InsertFolder(ctx context.Context, arg InsertFolderParams) (Ins
 }
 
 const insertNode = `-- name: InsertNode :one
-INSERT INTO cowork_nodes (org_grn, path, parent, name, type, body, properties, drawer, author_grn, editor_grn, size)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, 0)
+INSERT INTO cowork_nodes (org_grn, path, parent, name, type, body, properties, drawer, schedule, todo, author_grn, editor_grn, size)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        $11, $11, 0)
 RETURNING id, created_at, changed_at
 `
 
@@ -400,6 +409,8 @@ type InsertNodeParams struct {
 	Body       string
 	Properties []byte
 	Drawer     []byte
+	Schedule   []byte
+	Todo       []byte
 	AuthorGrn  string
 }
 
@@ -419,6 +430,8 @@ func (q *Queries) InsertNode(ctx context.Context, arg InsertNodeParams) (InsertN
 		arg.Body,
 		arg.Properties,
 		arg.Drawer,
+		arg.Schedule,
+		arg.Todo,
 		arg.AuthorGrn,
 	)
 	var i InsertNodeRow
@@ -427,9 +440,10 @@ func (q *Queries) InsertNode(ctx context.Context, arg InsertNodeParams) (InsertN
 }
 
 const insertNodeVersion = `-- name: InsertNodeVersion :exec
-INSERT INTO cowork_node_versions (node_id, version, kind, path, body, properties, drawer, editor_grn, size)
-SELECT n.id, n.version, $1, n.path, n.body, n.properties, n.drawer, $2,
+INSERT INTO cowork_node_versions (node_id, version, kind, path, body, properties, drawer, schedule, todo, editor_grn, size)
+SELECT n.id, n.version, $1, n.path, n.body, n.properties, n.drawer, n.schedule, n.todo, $2,
        octet_length(n.body) + octet_length(n.properties::text) + coalesce(octet_length(n.drawer::text), 0)
+       + coalesce(octet_length(n.schedule::text), 0) + coalesce(octet_length(n.todo::text), 0)
 FROM cowork_nodes n WHERE n.id = $3
 `
 
@@ -581,8 +595,188 @@ func (q *Queries) ListFolders(ctx context.Context, orgGrn string) ([]ListFolders
 	return items, nil
 }
 
+const listMySchedule = `-- name: ListMySchedule :many
+
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
+       n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
+       ''::text AS media_type, 0::integer AS file_bytes
+FROM cowork_nodes n
+WHERE n.org_grn = $1 AND n.type = 'schedule'
+  AND NOT starts_with(n.path, '.trash/') AND NOT starts_with(n.path, '.memory/')
+  AND (n.schedule -> 'attendees' @> jsonb_build_array($2::text)
+       OR (n.author_grn = $2::text AND n.schedule -> 'attendees' = '[]'::jsonb))
+  AND coalesce(n.schedule ->> 'end', n.schedule ->> 'start')::timestamptz >= $3::timestamptz
+ORDER BY (n.schedule ->> 'start')::timestamptz, n.id
+LIMIT $4
+`
+
+type ListMyScheduleParams struct {
+	OrgGrn string
+	Me     string
+	Now    pgtype.Timestamptz
+	Max    int32
+}
+
+type ListMyScheduleRow struct {
+	ID          pgtype.UUID
+	Path        string
+	Parent      string
+	Name        string
+	Type        string
+	Reserved    pgtype.Text
+	Body        string
+	Properties  []byte
+	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
+	TrashedFrom pgtype.Text
+	AuthorGrn   string
+	EditorGrn   string
+	Version     int32
+	Size        int64
+	CreatedAt   pgtype.Timestamptz
+	ChangedAt   pgtype.Timestamptz
+	MediaType   string
+	FileBytes   int32
+}
+
+// My schedule and my to-dos (ADR-0294): the caller's own of the whole
+// space, outside the trash and the bots' memory.
+// The schedules me attends, or made naming no attendee, that are not
+// over by now, the earliest first.
+func (q *Queries) ListMySchedule(ctx context.Context, arg ListMyScheduleParams) ([]ListMyScheduleRow, error) {
+	rows, err := q.db.Query(ctx, listMySchedule,
+		arg.OrgGrn,
+		arg.Me,
+		arg.Now,
+		arg.Max,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMyScheduleRow
+	for rows.Next() {
+		var i ListMyScheduleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.Parent,
+			&i.Name,
+			&i.Type,
+			&i.Reserved,
+			&i.Body,
+			&i.Properties,
+			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
+			&i.TrashedFrom,
+			&i.AuthorGrn,
+			&i.EditorGrn,
+			&i.Version,
+			&i.Size,
+			&i.CreatedAt,
+			&i.ChangedAt,
+			&i.MediaType,
+			&i.FileBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMyTodos = `-- name: ListMyTodos :many
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
+       n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
+       ''::text AS media_type, 0::integer AS file_bytes
+FROM cowork_nodes n
+WHERE n.org_grn = $1 AND n.type = 'todo'
+  AND NOT starts_with(n.path, '.trash/') AND NOT starts_with(n.path, '.memory/')
+  AND n.todo ->> 'status' <> 'done'
+  AND (n.todo ->> 'assignee' = $2::text OR n.todo ->> 'accountable' = $2::text)
+ORDER BY n.todo ->> 'due' NULLS LAST, n.changed_at DESC, n.id
+LIMIT $3
+`
+
+type ListMyTodosParams struct {
+	OrgGrn string
+	Me     string
+	Max    int32
+}
+
+type ListMyTodosRow struct {
+	ID          pgtype.UUID
+	Path        string
+	Parent      string
+	Name        string
+	Type        string
+	Reserved    pgtype.Text
+	Body        string
+	Properties  []byte
+	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
+	TrashedFrom pgtype.Text
+	AuthorGrn   string
+	EditorGrn   string
+	Version     int32
+	Size        int64
+	CreatedAt   pgtype.Timestamptz
+	ChangedAt   pgtype.Timestamptz
+	MediaType   string
+	FileBytes   int32
+}
+
+// The to-dos not done that are assigned to me or that me answers for,
+// the earliest due first and the undated last.
+func (q *Queries) ListMyTodos(ctx context.Context, arg ListMyTodosParams) ([]ListMyTodosRow, error) {
+	rows, err := q.db.Query(ctx, listMyTodos, arg.OrgGrn, arg.Me, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMyTodosRow
+	for rows.Next() {
+		var i ListMyTodosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.Parent,
+			&i.Name,
+			&i.Type,
+			&i.Reserved,
+			&i.Body,
+			&i.Properties,
+			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
+			&i.TrashedFrom,
+			&i.AuthorGrn,
+			&i.EditorGrn,
+			&i.Version,
+			&i.Size,
+			&i.CreatedAt,
+			&i.ChangedAt,
+			&i.MediaType,
+			&i.FileBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNodeChildren = `-- name: ListNodeChildren :many
-SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.trashed_from,
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
        n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
        coalesce(f.media_type, '')::text AS media_type, coalesce(octet_length(f.data), 0)::integer AS file_bytes
 FROM cowork_nodes n LEFT JOIN cowork_files f ON f.node_id = n.id
@@ -608,6 +802,8 @@ type ListNodeChildrenRow struct {
 	Body        string
 	Properties  []byte
 	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
 	TrashedFrom pgtype.Text
 	AuthorGrn   string
 	EditorGrn   string
@@ -643,6 +839,8 @@ func (q *Queries) ListNodeChildren(ctx context.Context, arg ListNodeChildrenPara
 			&i.Body,
 			&i.Properties,
 			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
 			&i.TrashedFrom,
 			&i.AuthorGrn,
 			&i.EditorGrn,
@@ -664,7 +862,7 @@ func (q *Queries) ListNodeChildren(ctx context.Context, arg ListNodeChildrenPara
 }
 
 const listNodePins = `-- name: ListNodePins :many
-SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.trashed_from,
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
        n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
        coalesce(f.media_type, '')::text AS media_type, coalesce(octet_length(f.data), 0)::integer AS file_bytes
 FROM cowork_pins p JOIN cowork_nodes n ON n.id = p.node_id LEFT JOIN cowork_files f ON f.node_id = n.id
@@ -682,6 +880,8 @@ type ListNodePinsRow struct {
 	Body        string
 	Properties  []byte
 	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
 	TrashedFrom pgtype.Text
 	AuthorGrn   string
 	EditorGrn   string
@@ -712,6 +912,8 @@ func (q *Queries) ListNodePins(ctx context.Context, orgGrn string) ([]ListNodePi
 			&i.Body,
 			&i.Properties,
 			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
 			&i.TrashedFrom,
 			&i.AuthorGrn,
 			&i.EditorGrn,
@@ -733,7 +935,7 @@ func (q *Queries) ListNodePins(ctx context.Context, orgGrn string) ([]ListNodePi
 }
 
 const listNodeTree = `-- name: ListNodeTree :many
-SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.trashed_from,
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
        n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
        coalesce(f.media_type, '')::text AS media_type, coalesce(octet_length(f.data), 0)::integer AS file_bytes
 FROM cowork_nodes n LEFT JOIN cowork_files f ON f.node_id = n.id
@@ -757,6 +959,8 @@ type ListNodeTreeRow struct {
 	Body        string
 	Properties  []byte
 	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
 	TrashedFrom pgtype.Text
 	AuthorGrn   string
 	EditorGrn   string
@@ -787,6 +991,8 @@ func (q *Queries) ListNodeTree(ctx context.Context, arg ListNodeTreeParams) ([]L
 			&i.Body,
 			&i.Properties,
 			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
 			&i.TrashedFrom,
 			&i.AuthorGrn,
 			&i.EditorGrn,
@@ -808,7 +1014,7 @@ func (q *Queries) ListNodeTree(ctx context.Context, arg ListNodeTreeParams) ([]L
 }
 
 const listNodeVersions = `-- name: ListNodeVersions :many
-SELECT v.version, v.kind, v.path, ''::text AS body, v.properties, v.drawer, v.editor_grn, v.at
+SELECT v.version, v.kind, v.path, ''::text AS body, v.properties, v.drawer, v.schedule, v.todo, v.editor_grn, v.at
 FROM cowork_node_versions v JOIN cowork_nodes n ON n.id = v.node_id
 WHERE n.org_grn = $1 AND v.node_id = $2
 ORDER BY v.version DESC
@@ -826,6 +1032,8 @@ type ListNodeVersionsRow struct {
 	Body       string
 	Properties []byte
 	Drawer     []byte
+	Schedule   []byte
+	Todo       []byte
 	EditorGrn  string
 	At         pgtype.Timestamptz
 }
@@ -846,6 +1054,8 @@ func (q *Queries) ListNodeVersions(ctx context.Context, arg ListNodeVersionsPara
 			&i.Body,
 			&i.Properties,
 			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
 			&i.EditorGrn,
 			&i.At,
 		); err != nil {
@@ -905,7 +1115,7 @@ func (q *Queries) LockDocument(ctx context.Context, arg LockDocumentParams) (Loc
 }
 
 const lockNode = `-- name: LockNode :one
-SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, n.body, n.properties, n.drawer, n.trashed_from,
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, n.body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
        n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
        coalesce((SELECT f.media_type FROM cowork_files f WHERE f.node_id = n.id), '')::text AS media_type,
        coalesce((SELECT octet_length(f.data) FROM cowork_files f WHERE f.node_id = n.id), 0)::integer AS file_bytes
@@ -929,6 +1139,8 @@ type LockNodeRow struct {
 	Body        string
 	Properties  []byte
 	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
 	TrashedFrom pgtype.Text
 	AuthorGrn   string
 	EditorGrn   string
@@ -953,6 +1165,8 @@ func (q *Queries) LockNode(ctx context.Context, arg LockNodeParams) (LockNodeRow
 		&i.Body,
 		&i.Properties,
 		&i.Drawer,
+		&i.Schedule,
+		&i.Todo,
 		&i.TrashedFrom,
 		&i.AuthorGrn,
 		&i.EditorGrn,
@@ -1138,6 +1352,7 @@ func (q *Queries) PutNodeFile(ctx context.Context, arg PutNodeFileParams) error 
 const refreshNodeSize = `-- name: RefreshNodeSize :one
 UPDATE cowork_nodes
 SET size = octet_length(body) + octet_length(properties::text) + coalesce(octet_length(drawer::text), 0)
+         + coalesce(octet_length(schedule::text), 0) + coalesce(octet_length(todo::text), 0)
          + coalesce((SELECT octet_length(f.data) FROM cowork_files f WHERE f.node_id = cowork_nodes.id), 0)
 WHERE id = $1
 RETURNING size
@@ -1152,7 +1367,7 @@ func (q *Queries) RefreshNodeSize(ctx context.Context, id pgtype.UUID) (int64, e
 }
 
 const searchNodes = `-- name: SearchNodes :many
-SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.trashed_from,
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
        n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
        coalesce(f.media_type, '')::text AS media_type, coalesce(octet_length(f.data), 0)::integer AS file_bytes
 FROM cowork_nodes n LEFT JOIN cowork_files f ON f.node_id = n.id
@@ -1182,6 +1397,8 @@ type SearchNodesRow struct {
 	Body        string
 	Properties  []byte
 	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
 	TrashedFrom pgtype.Text
 	AuthorGrn   string
 	EditorGrn   string
@@ -1220,6 +1437,8 @@ func (q *Queries) SearchNodes(ctx context.Context, arg SearchNodesParams) ([]Sea
 			&i.Body,
 			&i.Properties,
 			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
 			&i.TrashedFrom,
 			&i.AuthorGrn,
 			&i.EditorGrn,
@@ -1324,9 +1543,9 @@ func (q *Queries) UpdateDocument(ctx context.Context, arg UpdateDocumentParams) 
 
 const updateNode = `-- name: UpdateNode :one
 UPDATE cowork_nodes
-SET body = $1, properties = $2, drawer = $3, editor_grn = $4, version = $5,
-    changed_at = now()
-WHERE org_grn = $6 AND id = $7
+SET body = $1, properties = $2, drawer = $3, schedule = $4,
+    todo = $5, editor_grn = $6, version = $7, changed_at = now()
+WHERE org_grn = $8 AND id = $9
 RETURNING changed_at
 `
 
@@ -1334,6 +1553,8 @@ type UpdateNodeParams struct {
 	Body       string
 	Properties []byte
 	Drawer     []byte
+	Schedule   []byte
+	Todo       []byte
 	EditorGrn  string
 	Version    int32
 	OrgGrn     string
@@ -1345,6 +1566,8 @@ func (q *Queries) UpdateNode(ctx context.Context, arg UpdateNodeParams) (pgtype.
 		arg.Body,
 		arg.Properties,
 		arg.Drawer,
+		arg.Schedule,
+		arg.Todo,
 		arg.EditorGrn,
 		arg.Version,
 		arg.OrgGrn,

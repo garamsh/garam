@@ -552,7 +552,7 @@ func TestAccess_EveryOpenOfAnotherBotIsWrittenAndTheOrganizationReadsThoseOfItsB
 	t.Run("the owner opening a personal bot's inbox writes that bot's record and tells no organization", func(t *testing.T) {
 		before := len(org.traced)
 		_, err := app.NewAccessedMessageService(s.hub.Messages, app.Opens{Access: s.hub.Access, Participants: s.hub.Participants}).
-			Inbox(ctx, helper.ID)
+			Exchanged(ctx, helper.ID)
 		require.NoError(t, err)
 		record, err := s.hub.Access.Record(ctx, helper.ID)
 		require.NoError(t, err)

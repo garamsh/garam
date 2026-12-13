@@ -113,6 +113,8 @@ type head struct {
 	At          *time.Time          `json:"at,omitempty"`
 	Properties  document.Properties `json:"properties"`
 	Drawer      *document.Drawer    `json:"drawer,omitempty"`
+	Schedule    *document.Schedule  `json:"schedule,omitempty"`
+	Todo        *document.Todo      `json:"todo,omitempty"`
 	TrashedFrom *string             `json:"trashedFrom,omitempty"`
 	File        *document.FileInfo  `json:"file,omitempty"`
 }
@@ -210,8 +212,8 @@ func (s *Store) read(p string) (document.Node, error) {
 	parent, name := split(p)
 	n := document.Node{
 		ID: h.ID, Path: p, Parent: parent, Name: name, Type: h.Type, Reserved: document.ReservedPaths[p], Body: body,
-		Properties: h.Properties, Drawer: h.Drawer, TrashedFrom: h.TrashedFrom, File: h.File,
-		Author: h.Author, Editor: h.Editor, Version: h.Version,
+		Properties: h.Properties, Drawer: h.Drawer, Schedule: h.Schedule, Todo: h.Todo, TrashedFrom: h.TrashedFrom,
+		File: h.File, Author: h.Author, Editor: h.Editor, Version: h.Version,
 	}
 	if n.Properties == nil {
 		n.Properties = document.Properties{}
@@ -231,7 +233,8 @@ func (s *Store) write(n document.Node) error {
 	created, changed := n.CreatedAt, n.ChangedAt
 	data, err := encode(head{
 		ID: n.ID, Type: n.Type, Author: n.Author, Editor: n.Editor, Version: n.Version, Created: &created,
-		Changed: &changed, Properties: n.Properties, Drawer: n.Drawer, TrashedFrom: n.TrashedFrom, File: n.File,
+		Changed: &changed, Properties: n.Properties, Drawer: n.Drawer, Schedule: n.Schedule, Todo: n.Todo,
+		TrashedFrom: n.TrashedFrom, File: n.File,
 	}, n.Body)
 	if err != nil {
 		return err
@@ -249,7 +252,7 @@ func (s *Store) keepVersion(n document.Node, kind string) error {
 	p, at := n.Path, n.ChangedAt
 	data, err := encode(head{
 		ID: n.ID, Type: n.Type, Editor: n.Editor, Version: n.Version, Kind: kind, Path: &p, At: &at,
-		Properties: n.Properties, Drawer: n.Drawer,
+		Properties: n.Properties, Drawer: n.Drawer, Schedule: n.Schedule, Todo: n.Todo,
 	}, n.Body)
 	if err != nil {
 		return err

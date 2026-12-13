@@ -2316,3 +2316,9 @@ ADRs:
   drawer's default first, and a drawer shown as cards, a table, a board
   or a calendar; pins are kept on the PC; extends 0261 and 0290;
   accepted (#2883)
+- [0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+  — a schedule (start, end, attendees, room) and a to-do (assignee, a
+  person accountable, status, due day) are nodes with fixed fields; the
+  bot assigned a to-do records its runs on it; each Cowork home lists
+  the person's own schedule and to-dos, and the views read the fixed
+  fields first; extends 0287 and 0290, amends 0291; accepted (#2886)

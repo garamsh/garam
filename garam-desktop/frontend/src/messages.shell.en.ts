@@ -173,6 +173,16 @@ export const shellEn = {
     "A drawer cannot move into itself or into what it holds.",
   "error.cowork.field":
     "A drawer has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+  "error.cowork.schedule":
+    "A schedule has a start, an end not before it and at most {max} attendees, each once.",
+  "error.cowork.room":
+    "A schedule's room is a chat room of this Cowork, outside the trash.",
+  "error.cowork.todo":
+    "A to-do is planned, doing, waiting or done, is due on a day, and is assigned to someone of this space.",
+  "error.cowork.accountable": "A person answers for a to-do, never a bot.",
+  "error.cowork.not_assignee":
+    "Only the bot a to-do is assigned to records a run on it.",
+  "error.cowork.run": "A run is done or failed, with a short note.",
   "error.cowork.view": "Choose a table, board, calendar or list.",
   "error.cowork.property":
     "A value belongs to one of the drawer's fields and holds what that field takes.",

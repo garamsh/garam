@@ -19,6 +19,9 @@ type OrgCowork interface {
 	TrashOrgCoworkNode(ctx context.Context, org, id string) (document.Node, error)
 	RestoreOrgCoworkNode(ctx context.Context, org, id string) (document.Node, error)
 	PurgeOrgCoworkNode(ctx context.Context, org, id string) error
+	OrgCoworkMySchedule(ctx context.Context, org string) ([]document.Node, error)
+	OrgCoworkMyTodos(ctx context.Context, org string) ([]document.Node, error)
+	OrgCoworkPeople(ctx context.Context, org string) ([]document.Person, error)
 }
 
 var _ OrgCowork = (*account.Client)(nil)
@@ -78,4 +81,25 @@ func (s *OrgCoworkService) Restore(ctx context.Context, org, id string) (documen
 // Purge deletes for good a node in the trash.
 func (s *OrgCoworkService) Purge(ctx context.Context, org, id string) error {
 	return s.cowork.PurgeOrgCoworkNode(ctx, org, id)
+}
+
+// MySchedule answers the schedules of the whole organization's Cowork
+// the person attends that are not over yet, the earliest first
+// (ADR-0294).
+func (s *OrgCoworkService) MySchedule(ctx context.Context, org string) ([]document.Node, error) {
+	return s.cowork.OrgCoworkMySchedule(ctx, org)
+}
+
+// MyTodos answers the to-dos of the whole organization's Cowork the
+// person is assigned or accountable for that are not done, the nearest
+// due first.
+func (s *OrgCoworkService) MyTodos(ctx context.Context, org string) ([]document.Node, error) {
+	return s.cowork.OrgCoworkMyTodos(ctx, org)
+}
+
+// People answers who a schedule's attendees and a to-do's assignee are
+// picked from: the organization's members, then its active registered
+// bots.
+func (s *OrgCoworkService) People(ctx context.Context, org string) ([]document.Person, error) {
+	return s.cowork.OrgCoworkPeople(ctx, org)
 }

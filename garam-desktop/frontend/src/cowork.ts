@@ -1,8 +1,10 @@
 import {
   CoworkService,
   OrgCoworkService,
+  ParticipantService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
 // The types of what the Cowork takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -10,6 +12,8 @@ import type * as document from "../bindings/github.com/garamsh/garam/garam-deskt
 export {
   FieldKind,
   NodeType,
+  RunOutcome,
+  TodoStatus,
   View as DrawerView,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 export type CoworkNode = document.Node;
@@ -18,6 +22,9 @@ export type NodeChange = document.NodeChange;
 export type NodeMove = document.NodeMove;
 export type Drawer = document.Drawer;
 export type Field = document.Field;
+export type Schedule = document.Schedule;
+export type Todo = document.Todo;
+export type Person = document.Person;
 
 // The paths of the two drawers garam keeps in every Cowork.
 export const TRASH = ".trash";
@@ -39,6 +46,14 @@ export interface CoworkSpace {
   trash: (id: string) => Promise<CoworkNode>;
   restore: (id: string) => Promise<CoworkNode>;
   purge: (id: string) => Promise<void>;
+  // The person's schedules from the whole space that are not over, the
+  // earliest first, and their to-dos that are not done, the nearest due
+  // first (ADR-0294).
+  mySchedule: () => Promise<CoworkNode[]>;
+  myTodos: () => Promise<CoworkNode[]>;
+  // Who attends a schedule and is assigned a to-do: the space's people,
+  // then its bots.
+  people: () => Promise<Person[]>;
   // The nodes pinned on top of the tree, the first pinned first.
   pins: () => Promise<string[]>;
   pin: (id: string) => Promise<void>;
@@ -65,6 +80,16 @@ const personal: CoworkSpace = {
   trash: async (id) => await CoworkService.TrashCoworkNode(id),
   restore: async (id) => await CoworkService.RestoreCoworkNode(id),
   purge: async (id) => await CoworkService.PurgeCoworkNode(id),
+  mySchedule: async () => (await CoworkService.CoworkMySchedule()) ?? [],
+  myTodos: async () => (await CoworkService.CoworkMyTodos()) ?? [],
+  // On this PC the owner is the one person, and every bot is theirs.
+  people: async () =>
+    ((await ParticipantService.Participants()) ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      bot: p.kind !== Kind.KindPerson,
+      you: p.kind === Kind.KindPerson,
+    })),
   ...pinsOf(""),
 };
 
@@ -80,6 +105,9 @@ const organization = (org: string): CoworkSpace => ({
   trash: async (id) => await OrgCoworkService.Trash(org, id),
   restore: async (id) => await OrgCoworkService.Restore(org, id),
   purge: async (id) => await OrgCoworkService.Purge(org, id),
+  mySchedule: async () => (await OrgCoworkService.MySchedule(org)) ?? [],
+  myTodos: async () => (await OrgCoworkService.MyTodos(org)) ?? [],
+  people: async () => (await OrgCoworkService.People(org)) ?? [],
   ...pinsOf(org),
 });
 

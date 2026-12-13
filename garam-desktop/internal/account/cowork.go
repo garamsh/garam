@@ -216,3 +216,77 @@ func (c *Client) PurgeOrgCoworkNode(ctx context.Context, org, id string) error {
 	}
 	return nil
 }
+
+// coworkNodes reads a list of nodes the platform answered with, or why
+// it did not.
+func coworkNodes(resp *http.Response, body []byte, list *platformsdk.CoworkNodeList) ([]document.Node, error) {
+	if list == nil {
+		return nil, refusal(resp, body)
+	}
+	out := make([]document.Node, 0, len(list.Nodes))
+	for _, n := range list.Nodes {
+		node, err := coworkNode(n)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, node)
+	}
+	return out, nil
+}
+
+// OrgCoworkMySchedule reads the schedules of the organization's Cowork
+// the signed-in person attends that are not over yet (ADR-0294).
+func (c *Client) OrgCoworkMySchedule(ctx context.Context, org string) ([]document.Node, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListMyCoworkScheduleWithResponse(ctx, org)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list my schedule", errorx.KindUnavailable)
+	}
+	return coworkNodes(resp.HTTPResponse, resp.Body, resp.JSON200)
+}
+
+// OrgCoworkMyTodos reads the to-dos of the organization's Cowork the
+// signed-in person is assigned or accountable for that are not done.
+func (c *Client) OrgCoworkMyTodos(ctx context.Context, org string) ([]document.Node, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListMyCoworkTodosWithResponse(ctx, org)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list my to-dos", errorx.KindUnavailable)
+	}
+	return coworkNodes(resp.HTTPResponse, resp.Body, resp.JSON200)
+}
+
+// OrgCoworkPeople reads who a schedule's attendees and a to-do's
+// assignee are picked from: the organization's members, the signed-in
+// person marked, then its active registered bots.
+func (c *Client) OrgCoworkPeople(ctx context.Context, org string) ([]document.Person, error) {
+	members, err := c.Members(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListRegisteredBotsWithResponse(ctx, org)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the organization's bots", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	out := make([]document.Person, 0, len(members)+len(resp.JSON200.Bots))
+	for _, m := range members {
+		out = append(out, document.Person{ID: m.ID, Name: m.Name, You: m.You})
+	}
+	for _, b := range resp.JSON200.Bots {
+		out = append(out, document.Person{ID: b.Grn, Name: b.Name, Bot: true})
+	}
+	return out, nil
+}

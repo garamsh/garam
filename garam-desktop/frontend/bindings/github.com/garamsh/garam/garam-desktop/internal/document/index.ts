@@ -8,7 +8,9 @@ export {
     Level,
     NodeType,
     Reserved,
+    RunOutcome,
     State,
+    TodoStatus,
     View
 } from "./models.js";
 
@@ -33,12 +35,16 @@ export type {
     NodeDraft,
     NodeMove,
     NodeVersion,
+    Person,
     Properties,
     Range,
     Rule,
+    Schedule,
     Session,
     Suggestion,
     SuggestionSet,
     Summary,
+    Todo,
+    TodoRun,
     Version
 } from "./models.js";

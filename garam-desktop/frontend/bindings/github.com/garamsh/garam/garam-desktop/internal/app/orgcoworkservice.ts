@@ -45,10 +45,37 @@ export function Move(org: string, id: string, move: document$0.NodeMove): $Cance
 }
 
 /**
+ * MySchedule answers the schedules of the whole organization's Cowork
+ * the person attends that are not over yet, the earliest first
+ * (ADR-0294).
+ */
+export function MySchedule(org: string): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(855451011, org);
+}
+
+/**
+ * MyTodos answers the to-dos of the whole organization's Cowork the
+ * person is assigned or accountable for that are not done, the nearest
+ * due first.
+ */
+export function MyTodos(org: string): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(2791163295, org);
+}
+
+/**
  * Node answers a node with its body.
  */
 export function Node(org: string, id: string): $CancellablePromise<document$0.Node> {
     return $Call.ByID(1239092672, org, id);
+}
+
+/**
+ * People answers who a schedule's attendees and a to-do's assignee are
+ * picked from: the organization's members, then its active registered
+ * bots.
+ */
+export function People(org: string): $CancellablePromise<document$0.Person[] | null> {
+    return $Call.ByID(474220455, org);
 }
 
 /**

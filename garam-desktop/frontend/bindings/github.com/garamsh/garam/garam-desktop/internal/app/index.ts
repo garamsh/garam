@@ -9,6 +9,7 @@ import * as BotRequestService from "./botrequestservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
+import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
@@ -38,6 +39,7 @@ export {
     BotStatusService,
     ClusterService,
     ConnectorService,
+    CoworkRoomService,
     CoworkService,
     DaemonService,
     DocumentService,

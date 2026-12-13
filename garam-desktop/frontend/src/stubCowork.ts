@@ -3,10 +3,13 @@ import {
   type CoworkNode,
   type CoworkSpace,
   DrawerView,
+  type Meeting,
   NodeType,
   type Person,
   parentOf,
   TodoStatus,
+  type RoomMember,
+  type RoomMessage,
   TRASH,
 } from "./cowork";
 
@@ -63,7 +66,37 @@ export function fakeCowork(
   nodes: CoworkNode[],
   storage: CoworkSpace["storage"] = "pc",
   pinned: string[] = [],
-): CoworkSpace & { nodes: CoworkNode[]; pinned: string[] } {
+  // Who may join a room; the first is who the page writes as.
+  people: RoomMember[] = [{ id: "owner", name: "Sauce", bot: false }],
+): CoworkSpace & {
+  nodes: CoworkNode[];
+  pinned: string[];
+  rooms: Map<
+    string,
+    { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
+  >;
+} {
+  const roomOf = (id: string) => {
+    let r = space.rooms.get(id);
+    if (!r) {
+      r = { members: [], messages: [], meetings: [] };
+      space.rooms.set(id, r);
+    }
+    return r;
+  };
+  const named = (id: string) =>
+    people.find((p) => p.id === id) ?? { id, name: "", bot: false };
+  const view = (id: string) => {
+    const r = roomOf(id);
+    const meetings = [...r.meetings].reverse();
+    return {
+      members: r.members.map(named),
+      live: meetings.find((m) => !m.endedAt),
+      meetings,
+      joinable: people,
+    };
+  };
+  const me = people[0].id;
   const live = () =>
     space.nodes.filter(
       (n) => !n.path.startsWith(".trash") && !n.path.startsWith(".memory"),
@@ -85,6 +118,10 @@ export function fakeCowork(
           (a.todo?.due || "9999").localeCompare(b.todo?.due || "9999"),
         ),
     people: async () => coworkPeople,
+    rooms: new Map<
+      string,
+      { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
+    >(),
     tree: async () =>
       space.nodes.filter(
         (n) => !n.path.startsWith(".trash") && !n.path.startsWith(".memory"),
@@ -170,6 +207,89 @@ export function fakeCowork(
     },
     unpin: async (id: string) => {
       space.pinned = space.pinned.filter((one) => one !== id);
+    },
+    room: async (id: string) => view(id),
+    setRoomMembers: async (id: string, members: string[]) => {
+      roomOf(id).members = [...members];
+      return view(id);
+    },
+    roomMessages: async (id: string) => ({
+      messages: [...roomOf(id).messages],
+    }),
+    postRoomMessage: async (id: string, body: string) => {
+      const r = roomOf(id);
+      if (!r.members.includes(me)) r.members.push(me);
+      const m = {
+        id: `m-${r.messages.length + 1}`,
+        sender: me,
+        body,
+        sentAt: "2026-12-15T10:06:00Z",
+      };
+      r.messages.push(m);
+      return m;
+    },
+    startMeeting: async (
+      id: string,
+      draft: Parameters<CoworkSpace["startMeeting"]>[1],
+    ) => {
+      const room = await space.node(id);
+      const page = await space.create({
+        parent: draft.parent ?? room.parent,
+        name: draft.name,
+        type: NodeType.NodePage,
+        body: draft.body ?? null,
+        properties: {},
+        drawer: null,
+        schedule: null,
+        todo: null,
+      });
+      page.body = draft.body ?? "";
+      const m: Meeting = {
+        id: `meeting-${page.id}`,
+        room: id,
+        page: page.id,
+        pagePath: page.path,
+        name: page.name,
+        noteTaker: draft.noteTaker,
+        startedBy: me,
+        startedAt: "2026-12-15T10:00:00Z",
+      };
+      roomOf(id).meetings.push(m);
+      return m;
+    },
+    endMeeting: async (room: string, meeting: string) => {
+      const m = roomOf(room).meetings.find((one) => one.id === meeting);
+      if (!m) throw new Error("There is no such meeting in this room.");
+      m.endedAt = "2026-12-15T10:30:00Z";
+      return m;
+    },
+    addActionItem: async (
+      room: string,
+      meeting: string,
+      item: Parameters<CoworkSpace["addActionItem"]>[2],
+    ) => {
+      const m = roomOf(room).meetings.find((one) => one.id === meeting);
+      if (!m) throw new Error("There is no such meeting in this room.");
+      const page = await space.node(m.page);
+      const todo = await space.create({
+        parent: item.parent ?? page.parent,
+        name: item.name,
+        type: NodeType.NodeTodo,
+        body: null,
+        properties: {},
+        drawer: null,
+        schedule: null,
+        todo: null,
+      });
+      await space.change(page.id, {
+        body: `${page.body}- [ ] [[${todo.path}]]\n`,
+        version: page.version,
+        properties: null,
+        drawer: null,
+        schedule: null,
+        todo: null,
+      });
+      return todo;
     },
   };
   return space;

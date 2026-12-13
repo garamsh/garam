@@ -1890,6 +1890,122 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getCoworkRoom", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/room",
+		Words: []string{"cowork", "nodes", "room"}, Verb: "get", Short: "Who is in a chat room and its meetings. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"live.id", "live.room", "live.page", "live.pagePath", "live.name", "live.noteTaker", "live.startedBy", "live.startedAt", "live.endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkRoomRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "setCoworkRoomMembers", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/room/members",
+		Words: []string{"cowork", "nodes", "room", "members"}, Verb: "set", Short: "Set who is in a chat room. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "members", In: "body", Kind: "strings", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"live.id", "live.room", "live.page", "live.pagePath", "live.name", "live.noteTaker", "live.startedBy", "live.startedAt", "live.endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetCoworkRoomMembersRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listCoworkRoomMessages", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/room/messages",
+		Words: []string{"cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the later page; the latest page where absent."},
+		},
+		Columns: []string{"id", "sender", "body", "sentAt"},
+		Rows:    "messages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkRoomMessagesRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "postCoworkRoomMessage", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/messages",
+		Words: []string{"cowork", "nodes", "room", "messages"}, Verb: "post", Short: "Say something in a chat room. Requires `iam:chat.post`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "sender", "body", "sentAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPostCoworkRoomMessageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "startCoworkMeeting", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/meetings",
+		Words: []string{"cowork", "nodes", "room", "meetings"}, Verb: "start", Short: "Start a meeting in a chat room. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "The meeting page's name."},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The drawer the meeting page goes in, the room's own where absent."},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: "The notes it starts with, the drawer's template where absent."},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
+			{Name: "noteTaker", In: "body", Kind: "string", Required: false, Help: "A member or bot of the organization asked to take the notes."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "room", "page", "pagePath", "name", "noteTaker", "startedBy", "startedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStartCoworkMeetingRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "endCoworkMeeting", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end",
+		Words: []string{"cowork", "nodes", "room", "meetings"}, Verb: "end", Short: "End a meeting of a chat room. Requires `iam:document.write`.",
+		Args: []string{"node", "meeting"}, FromOrg: true,
+		Columns: []string{"id", "room", "page", "pagePath", "name", "noteTaker", "startedBy", "startedAt", "endedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewEndCoworkMeetingRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "addCoworkMeetingTodo", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos",
+		Words: []string{"cowork", "nodes", "room", "meetings", "todos"}, Verb: "add", Short: "Add an action item of a meeting. Requires `iam:document.write`.",
+		Args: []string{"node", "meeting"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "The to-do's name."},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The drawer the to-do goes in, the meeting page's own where absent."},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAddCoworkMeetingTodoRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "listBotCoworkRoomMessages", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
+		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room the registered bot is in. Presents the bot's credential.",
+		Args: []string{"bot", "node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the later page; the latest page where absent."},
+		},
+		Columns: []string{"id", "sender", "body", "sentAt"},
+		Rows:    "messages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotCoworkRoomMessagesRequest(server, path[0], path[1], path[2], nil)
+		},
+	},
+	{
+		ID: "postBotCoworkRoomMessage", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
+		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "post", Short: "Say something in a chat room as the registered bot. Presents the bot's credential.",
+		Args: []string{"bot", "node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "sender", "body", "sentAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPostBotCoworkRoomMessageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
 		ID: "listMyCoworkSchedule", Method: "GET", Path: "/orgs/{org}/cowork/my-schedule",
 		Words: []string{"cowork", "my-schedule"}, Verb: "list", Short: "The caller's schedules of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,

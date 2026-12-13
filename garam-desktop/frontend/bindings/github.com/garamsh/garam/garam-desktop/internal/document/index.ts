@@ -15,6 +15,7 @@ export {
 } from "./models.js";
 
 export type {
+    ActionItem,
     Copy,
     CopyView,
     Document,
@@ -27,6 +28,8 @@ export type {
     Folder,
     Hunk,
     Image,
+    Meeting,
+    MeetingDraft,
     NewCopy,
     NewFolder,
     NewSuggestion,
@@ -38,6 +41,10 @@ export type {
     Person,
     Properties,
     Range,
+    Room,
+    RoomMember,
+    RoomMessage,
+    RoomMessagePage,
     Rule,
     Schedule,
     Session,

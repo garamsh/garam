@@ -3,7 +3,7 @@ import {
   ArchiveIcon,
   CalendarIcon,
   PlusIcon,
-  SquareCheckIcon,
+  SquareCheckBigIcon,
 } from "lucide-react";
 
 import {
@@ -285,7 +285,7 @@ function AgendaCards({
       )}
       {card(
         agenda.todos,
-        SquareCheckIcon,
+        SquareCheckBigIcon,
         "cowork.myTodos",
         "cowork.noTodos",
         (n) => due(n.todo?.due),

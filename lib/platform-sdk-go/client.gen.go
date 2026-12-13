@@ -2729,6 +2729,20 @@ type Conversation struct {
 	With string `json:"with"`
 }
 
+// CoworkActionItem defines model for CoworkActionItem.
+type CoworkActionItem struct {
+	Body *string `json:"body,omitempty"`
+
+	// Name The to-do's name.
+	Name string `json:"name"`
+
+	// Parent The drawer the to-do goes in, the meeting page's own where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+}
+
 // CoworkDrawer What a drawer says of its children.
 type CoworkDrawer struct {
 	DefaultType *CoworkNodeType `json:"defaultType,omitempty"`
@@ -2755,6 +2769,46 @@ type CoworkFieldKind string
 type CoworkFile struct {
 	Bytes     int    `json:"bytes"`
 	MediaType string `json:"mediaType"`
+}
+
+// CoworkMeeting defines model for CoworkMeeting.
+type CoworkMeeting struct {
+	// EndedAt Absent while the meeting is on.
+	EndedAt *time.Time `json:"endedAt,omitempty"`
+	Id      string     `json:"id"`
+
+	// Name The meeting page's name.
+	Name string `json:"name"`
+
+	// NoteTaker Who was asked to take the notes, absent for none.
+	NoteTaker *string `json:"noteTaker,omitempty"`
+
+	// Page The meeting page's node, whose body is the notes.
+	Page     string `json:"page"`
+	PagePath string `json:"pagePath"`
+
+	// Room The chat room's node.
+	Room      string    `json:"room"`
+	StartedAt time.Time `json:"startedAt"`
+	StartedBy string    `json:"startedBy"`
+}
+
+// CoworkMeetingDraft defines model for CoworkMeetingDraft.
+type CoworkMeetingDraft struct {
+	// Body The notes it starts with, the drawer's template where absent.
+	Body *string `json:"body,omitempty"`
+
+	// Name The meeting page's name.
+	Name string `json:"name"`
+
+	// NoteTaker A member or bot of the organization asked to take the notes.
+	NoteTaker *string `json:"noteTaker,omitempty"`
+
+	// Parent The drawer the meeting page goes in, the room's own where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
 }
 
 // CoworkNode defines model for CoworkNode.
@@ -2901,6 +2955,54 @@ type CoworkNodeVersionList struct {
 
 // CoworkProperties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
 type CoworkProperties map[string]any
+
+// CoworkRoom defines model for CoworkRoom.
+type CoworkRoom struct {
+	// Joinable The members and active bots of the organization, who may be added.
+	Joinable []CoworkRoomMember `json:"joinable"`
+	Live     *CoworkMeeting     `json:"live,omitempty"`
+
+	// Meetings The latest 20, the one on now first.
+	Meetings []CoworkMeeting    `json:"meetings"`
+	Members  []CoworkRoomMember `json:"members"`
+}
+
+// CoworkRoomMember defines model for CoworkRoomMember.
+type CoworkRoomMember struct {
+	Bot bool `json:"bot"`
+
+	// Id The member's or the bot's GRN.
+	Id string `json:"id"`
+
+	// Name Their nickname or the bot's name, empty where neither is kept.
+	Name string `json:"name"`
+}
+
+// CoworkRoomMembers defines model for CoworkRoomMembers.
+type CoworkRoomMembers struct {
+	Members []string `json:"members"`
+}
+
+// CoworkRoomMessage defines model for CoworkRoomMessage.
+type CoworkRoomMessage struct {
+	Body   string    `json:"body"`
+	Id     string    `json:"id"`
+	Sender string    `json:"sender"`
+	SentAt time.Time `json:"sentAt"`
+}
+
+// CoworkRoomMessageDraft defines model for CoworkRoomMessageDraft.
+type CoworkRoomMessageDraft struct {
+	Body string `json:"body"`
+}
+
+// CoworkRoomMessageList defines model for CoworkRoomMessageList.
+type CoworkRoomMessageList struct {
+	Messages []CoworkRoomMessage `json:"messages"`
+
+	// Next The `before` of the page of older messages, absent on the first.
+	Next *string `json:"next,omitempty"`
+}
 
 // CoworkRunOutcome defines model for CoworkRunOutcome.
 type CoworkRunOutcome string
@@ -4948,8 +5050,14 @@ type ChatWith = string
 // ContractVersion defines model for contractVersion.
 type ContractVersion = string
 
+// CoworkMeetingID defines model for coworkMeeting.
+type CoworkMeetingID = string
+
 // CoworkNodeID defines model for coworkNode.
 type CoworkNodeID = string
+
+// CoworkRoomBefore defines model for coworkRoomBefore.
+type CoworkRoomBefore = string
 
 // DeclarationID defines model for declaration.
 type DeclarationID = string
@@ -5139,6 +5247,12 @@ type ListCoworkNodesParams struct {
 	After *string `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListCoworkRoomMessagesParams defines parameters for ListCoworkRoomMessages.
+type ListCoworkRoomMessagesParams struct {
+	// Before The `next` of the later page; the latest page where absent.
+	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // SearchCoworkParams defines parameters for SearchCowork.
 type SearchCoworkParams struct {
 	Q string `form:"q" json:"q"`
@@ -5293,6 +5407,12 @@ type ReadBotChatParams struct {
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
 
+// ListBotCoworkRoomMessagesParams defines parameters for ListBotCoworkRoomMessages.
+type ListBotCoworkRoomMessagesParams struct {
+	// Before The `next` of the later page; the latest page where absent.
+	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // SearchOrgParams defines parameters for SearchOrg.
 type SearchOrgParams struct {
 	// Q What to find, 1 to 100 characters once trimmed.
@@ -5432,6 +5552,18 @@ type ChangeCoworkNodeJSONRequestBody = CoworkNodeChange
 // MoveCoworkNodeJSONRequestBody defines body for MoveCoworkNode for application/json ContentType.
 type MoveCoworkNodeJSONRequestBody = CoworkNodeMove
 
+// StartCoworkMeetingJSONRequestBody defines body for StartCoworkMeeting for application/json ContentType.
+type StartCoworkMeetingJSONRequestBody = CoworkMeetingDraft
+
+// AddCoworkMeetingTodoJSONRequestBody defines body for AddCoworkMeetingTodo for application/json ContentType.
+type AddCoworkMeetingTodoJSONRequestBody = CoworkActionItem
+
+// SetCoworkRoomMembersJSONRequestBody defines body for SetCoworkRoomMembers for application/json ContentType.
+type SetCoworkRoomMembersJSONRequestBody = CoworkRoomMembers
+
+// PostCoworkRoomMessageJSONRequestBody defines body for PostCoworkRoomMessage for application/json ContentType.
+type PostCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
+
 // CreateDocumentFolderJSONRequestBody defines body for CreateDocumentFolder for application/json ContentType.
 type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
 
@@ -5569,6 +5701,9 @@ type ApproveBotRegistrationJSONRequestBody = BotApproval
 
 // PostBotChatMessageJSONRequestBody defines body for PostBotChatMessage for application/json ContentType.
 type PostBotChatMessageJSONRequestBody = ChatDraft
+
+// PostBotCoworkRoomMessageJSONRequestBody defines body for PostBotCoworkRoomMessage for application/json ContentType.
+type PostBotCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
 
 // RecordCoworkTodoRunJSONRequestBody defines body for RecordCoworkTodoRun for application/json ContentType.
 type RecordCoworkTodoRunJSONRequestBody = CoworkTodoRunReport
@@ -6746,6 +6881,99 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
 	RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkRoom Who is in a chat room and its meetings. Requires `iam:document.read`.
+	//
+	// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+	GetCoworkRoom(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartCoworkMeetingWithBody Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeetingWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartCoworkMeeting Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndCoworkMeeting End a meeting of a chat room. Requires `iam:document.write`.
+	//
+	// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+	EndCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddCoworkMeetingTodoWithBody Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodoWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddCoworkMeetingTodo Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodo(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkRoomMembersWithBody Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembersWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkRoomMembers Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembers(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkRoomMessages Read a chat room. Requires `iam:document.read`.
+	//
+	// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+	ListCoworkRoomMessages(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostCoworkRoomMessageWithBody Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessageWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostCoworkRoomMessage Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessage(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
 	//
@@ -8095,6 +8323,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 	ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
+	//
+	// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+	ListBotCoworkRoomMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
@@ -10829,6 +11082,209 @@ func (c *Client) PurgeCoworkNode(ctx context.Context, org Org, coworkNodeID Cowo
 // Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
 func (c *Client) RestoreCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRestoreCoworkNodeRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkRoom Who is in a chat room and its meetings. Requires `iam:document.read`.
+//
+// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+func (c *Client) GetCoworkRoom(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkRoomRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartCoworkMeetingWithBody Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *Client) StartCoworkMeetingWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkMeetingRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartCoworkMeeting Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *Client) StartCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartCoworkMeetingRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndCoworkMeeting End a meeting of a chat room. Requires `iam:document.write`.
+//
+// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+func (c *Client) EndCoworkMeeting(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndCoworkMeetingRequest(c.Server, org, coworkNodeID, coworkMeetingID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddCoworkMeetingTodoWithBody Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *Client) AddCoworkMeetingTodoWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddCoworkMeetingTodoRequestWithBody(c.Server, org, coworkNodeID, coworkMeetingID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddCoworkMeetingTodo Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *Client) AddCoworkMeetingTodo(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddCoworkMeetingTodoRequest(c.Server, org, coworkNodeID, coworkMeetingID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkRoomMembersWithBody Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *Client) SetCoworkRoomMembersWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkRoomMembersRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkRoomMembers Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *Client) SetCoworkRoomMembers(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkRoomMembersRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkRoomMessages Read a chat room. Requires `iam:document.read`.
+//
+// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+func (c *Client) ListCoworkRoomMessages(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkRoomMessagesRequest(c.Server, org, coworkNodeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostCoworkRoomMessageWithBody Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *Client) PostCoworkRoomMessageWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostCoworkRoomMessageRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostCoworkRoomMessage Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *Client) PostCoworkRoomMessage(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostCoworkRoomMessageRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13838,6 +14294,61 @@ func (c *Client) PostBotChatMessage(ctx context.Context, org Org, registeredBotS
 // Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 func (c *Client) ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadBotChatRequest(c.Server, org, registeredBotSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
+//
+// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+func (c *Client) ListBotCoworkRoomMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotCoworkRoomMessagesRequest(c.Server, org, registeredBotSlug, coworkNodeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBotCoworkRoomMessageWithBody Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *Client) PostBotCoworkRoomMessageWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBotCoworkRoomMessageRequestWithBody(c.Server, org, registeredBotSlug, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *Client) PostBotCoworkRoomMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBotCoworkRoomMessageRequest(c.Server, org, registeredBotSlug, coworkNodeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -19052,6 +19563,386 @@ func NewRestoreCoworkNodeRequest(server string, org Org, coworkNodeID CoworkNode
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetCoworkRoomRequest constructs an http.Request for the GetCoworkRoom method
+func NewGetCoworkRoomRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartCoworkMeetingRequest calls the generic StartCoworkMeeting builder with application/json body
+func NewStartCoworkMeetingRequest(server string, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartCoworkMeetingRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewStartCoworkMeetingRequestWithBody constructs an http.Request for the StartCoworkMeeting method, with any body, and a specified content type
+func NewStartCoworkMeetingRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/meetings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEndCoworkMeetingRequest constructs an http.Request for the EndCoworkMeeting method
+func NewEndCoworkMeetingRequest(server string, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "meeting", coworkMeetingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/meetings/" + pathParam2 + "/end"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddCoworkMeetingTodoRequest calls the generic AddCoworkMeetingTodo builder with application/json body
+func NewAddCoworkMeetingTodoRequest(server string, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddCoworkMeetingTodoRequestWithBody(server, org, coworkNodeID, coworkMeetingID, "application/json", bodyReader)
+}
+
+// NewAddCoworkMeetingTodoRequestWithBody constructs an http.Request for the AddCoworkMeetingTodo method, with any body, and a specified content type
+func NewAddCoworkMeetingTodoRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "meeting", coworkMeetingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/meetings/" + pathParam2 + "/todos"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetCoworkRoomMembersRequest calls the generic SetCoworkRoomMembers builder with application/json body
+func NewSetCoworkRoomMembersRequest(server string, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetCoworkRoomMembersRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewSetCoworkRoomMembersRequestWithBody constructs an http.Request for the SetCoworkRoomMembers method, with any body, and a specified content type
+func NewSetCoworkRoomMembersRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/members"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkRoomMessagesRequest constructs an http.Request for the ListCoworkRoomMessages method
+func NewListCoworkRoomMessagesRequest(server string, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostCoworkRoomMessageRequest calls the generic PostCoworkRoomMessage builder with application/json body
+func NewPostCoworkRoomMessageRequest(server string, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostCoworkRoomMessageRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewPostCoworkRoomMessageRequestWithBody constructs an http.Request for the PostCoworkRoomMessage method, with any body, and a specified content type
+func NewPostCoworkRoomMessageRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -25067,6 +25958,142 @@ func NewReadBotChatRequest(server string, org Org, registeredBotSlug RegisteredB
 	return req, nil
 }
 
+// NewListBotCoworkRoomMessagesRequest constructs an http.Request for the ListBotCoworkRoomMessages method
+func NewListBotCoworkRoomMessagesRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/nodes/" + pathParam2 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostBotCoworkRoomMessageRequest calls the generic PostBotCoworkRoomMessage builder with application/json body
+func NewPostBotCoworkRoomMessageRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostBotCoworkRoomMessageRequestWithBody(server, org, registeredBotSlug, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewPostBotCoworkRoomMessageRequestWithBody constructs an http.Request for the PostBotCoworkRoomMessage method, with any body, and a specified content type
+func NewPostBotCoworkRoomMessageRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/nodes/" + pathParam2 + "/room/messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRecordCoworkTodoRunRequest calls the generic RecordCoworkTodoRun builder with application/json body
 func NewRecordCoworkTodoRunRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27720,6 +28747,105 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/restore (the `RestoreCoworkNode` operationId).
 	RestoreCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*RestoreCoworkNodeResponse, error)
 
+	// GetCoworkRoomWithResponse Who is in a chat room and its meetings. Requires `iam:document.read`.
+	//
+	// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+	GetCoworkRoomWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkRoomResponse, error)
+
+	// StartCoworkMeetingWithBodyWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error)
+
+	// StartCoworkMeetingWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+	StartCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error)
+
+	// EndCoworkMeetingWithResponse End a meeting of a chat room. Requires `iam:document.write`.
+	//
+	// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+	EndCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*EndCoworkMeetingResponse, error)
+
+	// AddCoworkMeetingTodoWithBodyWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodoWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error)
+
+	// AddCoworkMeetingTodoWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+	//
+	// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+	AddCoworkMeetingTodoWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error)
+
+	// SetCoworkRoomMembersWithBodyWithResponse Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembersWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error)
+
+	// SetCoworkRoomMembersWithResponse Set who is in a chat room. Requires `iam:document.write`.
+	//
+	// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+	SetCoworkRoomMembersWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error)
+
+	// ListCoworkRoomMessagesWithResponse Read a chat room. Requires `iam:document.read`.
+	//
+	// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+	ListCoworkRoomMessagesWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListCoworkRoomMessagesResponse, error)
+
+	// PostCoworkRoomMessageWithBodyWithResponse Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error)
+
+	// PostCoworkRoomMessageWithResponse Say something in a chat room. Requires `iam:chat.post`.
+	//
+	// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+	PostCoworkRoomMessageWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error)
+
 	// ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
 	//
 	// Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
@@ -29214,6 +30340,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
 	ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error)
+
+	// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
+	//
+	// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+	ListBotCoworkRoomMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkRoomMessagesResponse, error)
+
+	// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error)
+
+	// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+	//
+	// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+	PostBotCoworkRoomMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error)
 
 	// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
@@ -36179,6 +37332,580 @@ func (r RestoreCoworkNodeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RestoreCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkRoomResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoom
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON200() *CoworkRoom {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCoworkRoomResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkRoomResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkRoomResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkRoomResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkRoomResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartCoworkMeetingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkMeeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON201() *CoworkMeeting {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r StartCoworkMeetingResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StartCoworkMeetingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartCoworkMeetingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartCoworkMeetingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartCoworkMeetingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndCoworkMeetingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkMeeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON200() *CoworkMeeting {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EndCoworkMeetingResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EndCoworkMeetingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndCoworkMeetingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndCoworkMeetingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndCoworkMeetingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddCoworkMeetingTodoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON201() *CoworkNode {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddCoworkMeetingTodoResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddCoworkMeetingTodoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddCoworkMeetingTodoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddCoworkMeetingTodoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddCoworkMeetingTodoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetCoworkRoomMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoom
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON200() *CoworkRoom {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetCoworkRoomMembersResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetCoworkRoomMembersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetCoworkRoomMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetCoworkRoomMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetCoworkRoomMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkRoomMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoomMessageList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON200() *CoworkRoomMessageList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkRoomMessagesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkRoomMessagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkRoomMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkRoomMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkRoomMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostCoworkRoomMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkRoomMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON201() *CoworkRoomMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostCoworkRoomMessageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PostCoworkRoomMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostCoworkRoomMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostCoworkRoomMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostCoworkRoomMessageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -44885,6 +46612,158 @@ func (r ReadBotChatResponse) ContentType() string {
 	return ""
 }
 
+type ListBotCoworkRoomMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkRoomMessageList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON200() *CoworkRoomMessageList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotCoworkRoomMessagesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotCoworkRoomMessagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotCoworkRoomMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotCoworkRoomMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotCoworkRoomMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostBotCoworkRoomMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CoworkRoomMessage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON201() *CoworkRoomMessage {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PostBotCoworkRoomMessageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PostBotCoworkRoomMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostBotCoworkRoomMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostBotCoworkRoomMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostBotCoworkRoomMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RecordCoworkTodoRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -48898,6 +50777,171 @@ func (c *ClientWithResponses) RestoreCoworkNodeWithResponse(ctx context.Context,
 	return ParseRestoreCoworkNodeResponse(rsp)
 }
 
+// GetCoworkRoomWithResponse Who is in a chat room and its meetings. Requires `iam:document.read`.
+//
+// The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room (the `GetCoworkRoom` operationId).
+func (c *ClientWithResponses) GetCoworkRoomWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkRoomResponse, error) {
+	rsp, err := c.GetCoworkRoom(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkRoomResponse(rsp)
+}
+
+// StartCoworkMeetingWithBodyWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *ClientWithResponses) StartCoworkMeetingWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error) {
+	rsp, err := c.StartCoworkMeetingWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkMeetingResponse(rsp)
+}
+
+// StartCoworkMeetingWithResponse Start a meeting in a chat room. Requires `iam:document.write`.
+//
+// Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings (the `StartCoworkMeeting` operationId).
+func (c *ClientWithResponses) StartCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body StartCoworkMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkMeetingResponse, error) {
+	rsp, err := c.StartCoworkMeeting(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartCoworkMeetingResponse(rsp)
+}
+
+// EndCoworkMeetingWithResponse End a meeting of a chat room. Requires `iam:document.write`.
+//
+// Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end (the `EndCoworkMeeting` operationId).
+func (c *ClientWithResponses) EndCoworkMeetingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, reqEditors ...RequestEditorFn) (*EndCoworkMeetingResponse, error) {
+	rsp, err := c.EndCoworkMeeting(ctx, org, coworkNodeID, coworkMeetingID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndCoworkMeetingResponse(rsp)
+}
+
+// AddCoworkMeetingTodoWithBodyWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *ClientWithResponses) AddCoworkMeetingTodoWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error) {
+	rsp, err := c.AddCoworkMeetingTodoWithBody(ctx, org, coworkNodeID, coworkMeetingID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddCoworkMeetingTodoResponse(rsp)
+}
+
+// AddCoworkMeetingTodoWithResponse Add an action item of a meeting. Requires `iam:document.write`.
+//
+// Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos (the `AddCoworkMeetingTodo` operationId).
+func (c *ClientWithResponses) AddCoworkMeetingTodoWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID, body AddCoworkMeetingTodoJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkMeetingTodoResponse, error) {
+	rsp, err := c.AddCoworkMeetingTodo(ctx, org, coworkNodeID, coworkMeetingID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddCoworkMeetingTodoResponse(rsp)
+}
+
+// SetCoworkRoomMembersWithBodyWithResponse Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *ClientWithResponses) SetCoworkRoomMembersWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error) {
+	rsp, err := c.SetCoworkRoomMembersWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkRoomMembersResponse(rsp)
+}
+
+// SetCoworkRoomMembersWithResponse Set who is in a chat room. Requires `iam:document.write`.
+//
+// Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/cowork/nodes/{node}/room/members (the `SetCoworkRoomMembers` operationId).
+func (c *ClientWithResponses) SetCoworkRoomMembersWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkRoomMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkRoomMembersResponse, error) {
+	rsp, err := c.SetCoworkRoomMembers(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkRoomMembersResponse(rsp)
+}
+
+// ListCoworkRoomMessagesWithResponse Read a chat room. Requires `iam:document.read`.
+//
+// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
+func (c *ClientWithResponses) ListCoworkRoomMessagesWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListCoworkRoomMessagesResponse, error) {
+	rsp, err := c.ListCoworkRoomMessages(ctx, org, coworkNodeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkRoomMessagesResponse(rsp)
+}
+
+// PostCoworkRoomMessageWithBodyWithResponse Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostCoworkRoomMessageWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostCoworkRoomMessageResponse(rsp)
+}
+
+// PostCoworkRoomMessageWithResponse Say something in a chat room. Requires `iam:chat.post`.
+//
+// Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/room/messages (the `PostCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostCoworkRoomMessageWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PostCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostCoworkRoomMessage(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostCoworkRoomMessageResponse(rsp)
+}
+
 // ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
 //
 // Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
@@ -51387,6 +53431,51 @@ func (c *ClientWithResponses) ReadBotChatWithResponse(ctx context.Context, org O
 		return nil, err
 	}
 	return ParseReadBotChatResponse(rsp)
+}
+
+// ListBotCoworkRoomMessagesWithResponse Read a chat room the registered bot is in. Presents the bot's credential.
+//
+// The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `ListBotCoworkRoomMessages` operationId).
+func (c *ClientWithResponses) ListBotCoworkRoomMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params *ListBotCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*ListBotCoworkRoomMessagesResponse, error) {
+	rsp, err := c.ListBotCoworkRoomMessages(ctx, org, registeredBotSlug, coworkNodeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotCoworkRoomMessagesResponse(rsp)
+}
+
+// PostBotCoworkRoomMessageWithBodyWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostBotCoworkRoomMessageWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostBotCoworkRoomMessageWithBody(ctx, org, registeredBotSlug, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBotCoworkRoomMessageResponse(rsp)
+}
+
+// PostBotCoworkRoomMessageWithResponse Say something in a chat room as the registered bot. Presents the bot's credential.
+//
+// The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
+func (c *ClientWithResponses) PostBotCoworkRoomMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error) {
+	rsp, err := c.PostBotCoworkRoomMessage(ctx, org, registeredBotSlug, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBotCoworkRoomMessageResponse(rsp)
 }
 
 // RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
@@ -57211,6 +59300,475 @@ func ParseRestoreCoworkNodeResponse(rsp *http.Response) (*RestoreCoworkNodeRespo
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkRoomResponse parses an HTTP response from a GetCoworkRoomWithResponse call
+func ParseGetCoworkRoomResponse(rsp *http.Response) (*GetCoworkRoomResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkRoomResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoom
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartCoworkMeetingResponse parses an HTTP response from a StartCoworkMeetingWithResponse call
+func ParseStartCoworkMeetingResponse(rsp *http.Response) (*StartCoworkMeetingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartCoworkMeetingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkMeeting
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndCoworkMeetingResponse parses an HTTP response from a EndCoworkMeetingWithResponse call
+func ParseEndCoworkMeetingResponse(rsp *http.Response) (*EndCoworkMeetingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndCoworkMeetingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkMeeting
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddCoworkMeetingTodoResponse parses an HTTP response from a AddCoworkMeetingTodoWithResponse call
+func ParseAddCoworkMeetingTodoResponse(rsp *http.Response) (*AddCoworkMeetingTodoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddCoworkMeetingTodoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetCoworkRoomMembersResponse parses an HTTP response from a SetCoworkRoomMembersWithResponse call
+func ParseSetCoworkRoomMembersResponse(rsp *http.Response) (*SetCoworkRoomMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetCoworkRoomMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoom
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkRoomMessagesResponse parses an HTTP response from a ListCoworkRoomMessagesWithResponse call
+func ParseListCoworkRoomMessagesResponse(rsp *http.Response) (*ListCoworkRoomMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkRoomMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoomMessageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostCoworkRoomMessageResponse parses an HTTP response from a PostCoworkRoomMessageWithResponse call
+func ParsePostCoworkRoomMessageResponse(rsp *http.Response) (*PostCoworkRoomMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostCoworkRoomMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkRoomMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -64324,6 +66882,128 @@ func ParseReadBotChatResponse(rsp *http.Response) (*ReadBotChatResponse, error) 
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotCoworkRoomMessagesResponse parses an HTTP response from a ListBotCoworkRoomMessagesWithResponse call
+func ParseListBotCoworkRoomMessagesResponse(rsp *http.Response) (*ListBotCoworkRoomMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotCoworkRoomMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkRoomMessageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostBotCoworkRoomMessageResponse parses an HTTP response from a PostBotCoworkRoomMessageWithResponse call
+func ParsePostBotCoworkRoomMessageResponse(rsp *http.Response) (*PostBotCoworkRoomMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostBotCoworkRoomMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CoworkRoomMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

@@ -16,6 +16,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as document$0 from "../document/models.js";
 
 /**
+ * AddActionItem makes a to-do of a meeting.
+ */
+export function AddActionItem(org: string, room: string, meeting: string, item: document$0.ActionItem): $CancellablePromise<document$0.Node> {
+    return $Call.ByID(3451736454, org, room, meeting, item);
+}
+
+/**
  * Change changes a node.
  */
 export function Change(org: string, id: string, change: document$0.NodeChange): $CancellablePromise<document$0.Node> {
@@ -35,6 +42,13 @@ export function Children(org: string, parent: string): $CancellablePromise<docum
  */
 export function Create(org: string, draft: document$0.NodeDraft): $CancellablePromise<document$0.Node> {
     return $Call.ByID(2879583984, org, draft);
+}
+
+/**
+ * EndMeeting ends a meeting of a room.
+ */
+export function EndMeeting(org: string, room: string, meeting: string): $CancellablePromise<document$0.Meeting> {
+    return $Call.ByID(3326357334, org, room, meeting);
 }
 
 /**
@@ -79,6 +93,13 @@ export function People(org: string): $CancellablePromise<document$0.Person[] | n
 }
 
 /**
+ * PostRoomMessage says body in a room as the person.
+ */
+export function PostRoomMessage(org: string, id: string, body: string): $CancellablePromise<document$0.RoomMessage> {
+    return $Call.ByID(542965380, org, id, body);
+}
+
+/**
  * Purge deletes for good a node in the trash.
  */
 export function Purge(org: string, id: string): $CancellablePromise<void> {
@@ -90,6 +111,34 @@ export function Purge(org: string, id: string): $CancellablePromise<void> {
  */
 export function Restore(org: string, id: string): $CancellablePromise<document$0.Node> {
     return $Call.ByID(2183810990, org, id);
+}
+
+/**
+ * Room answers who is in a room of the organization and its meetings.
+ */
+export function Room(org: string, id: string): $CancellablePromise<document$0.Room> {
+    return $Call.ByID(1089023999, org, id);
+}
+
+/**
+ * RoomMessages answers a page of a room.
+ */
+export function RoomMessages(org: string, id: string, before: string): $CancellablePromise<document$0.RoomMessagePage> {
+    return $Call.ByID(3982003799, org, id, before);
+}
+
+/**
+ * SetRoomMembers makes members who is in a room.
+ */
+export function SetRoomMembers(org: string, id: string, members: string[] | null): $CancellablePromise<document$0.Room> {
+    return $Call.ByID(2840911858, org, id, members);
+}
+
+/**
+ * StartMeeting starts a meeting in a room.
+ */
+export function StartMeeting(org: string, id: string, draft: document$0.MeetingDraft): $CancellablePromise<document$0.Meeting> {
+    return $Call.ByID(3006846329, org, id, draft);
 }
 
 /**

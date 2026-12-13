@@ -198,6 +198,17 @@ export const shellEn = {
   "error.cowork.not_file": "Only a file item keeps a file.",
   "error.cowork.file_size": "A file is at most {mib} MiB.",
   "error.cowork.no_file": "This file item has no file yet.",
+  "error.cowork.not_room": "Only a chat room holds talk and meetings.",
+  "error.cowork.room_message": "A message says something, in at most 32 KiB.",
+  "error.cowork.room_member":
+    "Only the people and bots of this space join its rooms.",
+  "error.cowork.room_members": "A room holds at most {max} people and bots.",
+  "error.cowork.not_in_room": "That bot is not in this room.",
+  "error.cowork.room_cursor": "The room's messages moved on. Read them again.",
+  "error.cowork.meeting_live":
+    "A meeting is already on in this room. End it before you start another.",
+  "error.cowork.meeting_ended": "This meeting has already ended.",
+  "error.cowork.unknown_meeting": "There is no such meeting in this room.",
   "error.document.author":
     "Only a participant of this PC can write a document. Sign in as one, then try again.",
   "error.document.unknown": "There is no such document.",

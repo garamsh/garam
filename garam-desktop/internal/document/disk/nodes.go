@@ -63,6 +63,11 @@ func (s *Store) Node(_ context.Context, id string) (document.Node, error) {
 func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraft) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.create(author, d)
+}
+
+// create makes a node; the caller holds the store.
+func (s *Store) create(author string, d document.NodeDraft) (document.Node, error) {
 	parent, err := document.CleanPath(d.Parent)
 	if err != nil {
 		return document.Node{}, err
@@ -116,6 +121,11 @@ func (s *Store) ChangeNode(_ context.Context, editor, id string, c document.Node
 	if err != nil {
 		return document.Node{}, err
 	}
+	return s.change(editor, cur, c)
+}
+
+// change changes cur; the caller holds the store.
+func (s *Store) change(editor string, cur document.Node, c document.NodeChange) (document.Node, error) {
 	if err := writable(cur); err != nil {
 		return document.Node{}, err
 	}

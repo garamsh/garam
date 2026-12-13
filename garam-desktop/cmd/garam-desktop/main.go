@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -21,6 +22,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
@@ -45,7 +47,7 @@ func main() {
 	}
 	local := place.New(nil)
 	var wails *application.App
-	db, hub, err := openHub(context.Background(), local, signedIn, notices{
+	db, hub, cowork, err := openHub(context.Background(), local, signedIn, notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
 				wails.Event.Emit(app.NoticeEvent, n)
@@ -103,6 +105,9 @@ func main() {
 			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
+			application.NewService(app.NewCoworkService(cowork, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			})),
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewBotRequestService(signedIn)),
@@ -149,23 +154,24 @@ type notices struct {
 }
 
 // openHub opens the hub's database and wires the hub over it, with the
-// operating system's user as the owner.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, error) {
+// operating system's user as the owner, and opens the personal Cowork
+// kept beside it.
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, *disk.Store, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	current, err := user.Current()
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	maxAge, err := app.DecisionMaxAgeFromEnvironment(os.Getenv)
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	db, err := store.Open(ctx, path)
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
@@ -174,7 +180,11 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Isolation: app.IsolationOf(local), Egress: local,
 	})
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
-	return db, hub, nil
+	cowork, err := disk.Open(disk.Root(path), time.Now)
+	if err != nil {
+		return nil, app.Hub{}, nil, errors.Join(err, db.Close())
+	}
+	return db, hub, cowork, nil
 }

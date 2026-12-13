@@ -290,3 +290,132 @@ func (s *DocumentService) DocumentCopy(ctx context.Context, id string) (document
 func (s *DocumentService) DecideDocumentCopy(ctx context.Context, id string, apply bool) (document.Copy, error) {
 	return s.documents.DecideCopy(ctx, participant.OwnerID, id, apply)
 }
+
+// CoworkChanged names a node of the personal Cowork that was made,
+// changed, moved, trashed, restored or deleted, as CoworkNamed.
+const CoworkChanged = "cowork-changed"
+
+// CoworkNamed is a CoworkChanged event.
+type CoworkNamed struct {
+	Node string `json:"node"`
+}
+
+// CoworkFile is a file node with its file.
+type CoworkFile struct {
+	Node document.Node `json:"node"`
+	Data []byte        `json:"data"`
+}
+
+// CoworkStore is the personal Cowork kept on this PC (ADR-0290).
+type CoworkStore interface {
+	document.NodeStore
+	// Location is the folder it is kept in.
+	Location() string
+}
+
+// CoworkService is the personal space's Cowork as the owner reads and
+// writes it on this PC: what the page writes is the owner's.
+type CoworkService struct {
+	nodes CoworkStore
+	emit  func(event string, data any)
+}
+
+// NewCoworkService returns the service over the personal Cowork, which
+// sends the page each change it makes through emit.
+func NewCoworkService(nodes CoworkStore, emit func(event string, data any)) *CoworkService {
+	return &CoworkService{nodes: nodes, emit: emit}
+}
+
+// changed sends the page that the node id changed, where err is nil.
+func (s *CoworkService) changed(id string, err error) {
+	if err == nil {
+		s.emit(CoworkChanged, CoworkNamed{Node: id})
+	}
+}
+
+// CoworkLocation is the folder on this PC the personal Cowork is kept
+// in.
+func (s *CoworkService) CoworkLocation() string { return s.nodes.Location() }
+
+// CoworkChildren answers the nodes in the drawer at parent, empty for the
+// top, by name and without their bodies.
+func (s *CoworkService) CoworkChildren(ctx context.Context, parent string) ([]document.Node, error) {
+	return s.nodes.Children(ctx, parent)
+}
+
+// CoworkNode answers a node with its body.
+func (s *CoworkService) CoworkNode(ctx context.Context, id string) (document.Node, error) {
+	return s.nodes.Node(ctx, id)
+}
+
+// CreateCoworkNode makes a node the owner wrote.
+func (s *CoworkService) CreateCoworkNode(ctx context.Context, draft document.NodeDraft) (document.Node, error) {
+	n, err := s.nodes.CreateNode(ctx, participant.OwnerID, draft)
+	s.changed(n.ID, err)
+	return n, err
+}
+
+// ChangeCoworkNode changes a node as the owner.
+func (s *CoworkService) ChangeCoworkNode(ctx context.Context, id string, change document.NodeChange) (document.Node, error) {
+	n, err := s.nodes.ChangeNode(ctx, participant.OwnerID, id, change)
+	s.changed(id, err)
+	return n, err
+}
+
+// MoveCoworkNode moves or renames a node as the owner.
+func (s *CoworkService) MoveCoworkNode(ctx context.Context, id string, move document.NodeMove) (document.Node, error) {
+	n, err := s.nodes.MoveNode(ctx, participant.OwnerID, id, move)
+	s.changed(id, err)
+	return n, err
+}
+
+// TrashCoworkNode moves a node and what it holds to the trash.
+func (s *CoworkService) TrashCoworkNode(ctx context.Context, id string) (document.Node, error) {
+	n, err := s.nodes.TrashNode(ctx, participant.OwnerID, id)
+	s.changed(id, err)
+	return n, err
+}
+
+// RestoreCoworkNode moves a node in the trash back to where it was.
+func (s *CoworkService) RestoreCoworkNode(ctx context.Context, id string) (document.Node, error) {
+	n, err := s.nodes.RestoreNode(ctx, participant.OwnerID, id)
+	s.changed(id, err)
+	return n, err
+}
+
+// PurgeCoworkNode deletes for good a node in the trash.
+func (s *CoworkService) PurgeCoworkNode(ctx context.Context, id string) error {
+	err := s.nodes.PurgeNode(ctx, id)
+	s.changed(id, err)
+	return err
+}
+
+// CoworkVersions answers a node's versions, the first first, without
+// their bodies.
+func (s *CoworkService) CoworkVersions(ctx context.Context, id string) ([]document.NodeVersion, error) {
+	return s.nodes.Versions(ctx, id)
+}
+
+// CoworkVersion answers one version of a node.
+func (s *CoworkService) CoworkVersion(ctx context.Context, id string, version int) (document.NodeVersion, error) {
+	return s.nodes.Version(ctx, id, version)
+}
+
+// SearchCowork answers the nodes under the path under, empty for the whole
+// Cowork, whose name or body holds query, the latest change first.
+func (s *CoworkService) SearchCowork(ctx context.Context, under, query string) ([]document.Node, error) {
+	return s.nodes.Search(ctx, under, query)
+}
+
+// PutCoworkFile keeps the file of a file node, as the owner.
+func (s *CoworkService) PutCoworkFile(ctx context.Context, id string, data []byte) (document.Node, error) {
+	n, err := s.nodes.PutFile(ctx, participant.OwnerID, id, data)
+	s.changed(id, err)
+	return n, err
+}
+
+// CoworkFileOf answers a file node with its file.
+func (s *CoworkService) CoworkFileOf(ctx context.Context, id string) (CoworkFile, error) {
+	n, data, err := s.nodes.File(ctx, id)
+	return CoworkFile{Node: n, Data: data}, err
+}

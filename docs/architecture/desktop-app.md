@@ -587,6 +587,19 @@ in the person's data directory and its connectors' tokens in the
 keyring, and calls the connectors' servers itself.
 [desktop-hub.md](./desktop-hub.md) describes it.
 
+- A personal space's Cowork is on this PC alone, in
+  `$XDG_DATA_HOME/garam/desktop/cowork/` (`~/.local/share` where that
+  is unset or relative), beside `hub.db`, the folder 0700 and its
+  files 0600. The node at path `a/b` is the file `a/b.md`, its
+  properties and its ID, type, author, editor, version and times on
+  top between `---` lines as `key: value` with a JSON value, its body
+  below; a drawer's children are in the folder `a/b` and a file node's
+  file is the file `a/b`. The trash and the bots' memory are `.trash`
+  and `.memory`, and each version of a node is a file under
+  `.history/<node id>/`. The person's bots on this PC read the tree
+  there as it stands, and the app offers no other place to keep it
+  ([ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)).
+
 ## The releases it requires
 
 - Interface 12 `v1alpha1`, at a `SpecRelease` of 0.1 or later within
@@ -723,6 +736,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
+  — a personal space's Cowork kept on this PC as markdown node files
+  in the organization's node format
 - [ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster through the
   `/me` route and says what a cluster cannot host

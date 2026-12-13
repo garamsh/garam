@@ -267,8 +267,9 @@ fn action_of(request: &RequestEnv) -> String {
 /// With no link, the tier allows a bot's or an installation's sending
 /// (ADR-0024), an installation's hosting of bots on itself (ADR-0246),
 /// a hosted operator's ten delegable operations (ADR-0146), a
-/// supervisor's activation (ADR-0164) and a bot's tool call, site reach
-/// and secret use on itself (ADR-0248), and nothing else, so every
+/// supervisor's activation (ADR-0164), a bot's tool call, site reach
+/// and secret use on itself (ADR-0248) and a bot's reading and working
+/// of its organization's products (ADR-0275), and nothing else, so every
 /// other grant is a link someone can read.
 #[tokio::test]
 #[ignore = "needs cvc5: make -C policy suites"]
@@ -286,10 +287,15 @@ async fn the_tier_alone_allows_only_the_grants_its_adrs_name() {
     .iter()
     .map(|wire| cedar_action(wire))
     .collect();
+    let product_actions: Vec<String> = ["iam:product.read", "iam:product.work"]
+        .iter()
+        .map(|wire| cedar_action(wire))
+        .collect();
     let mut sending = 0;
     let mut supervised = 0;
     let mut on_its_pc = 0;
     let mut hosting = 0;
+    let mut products = 0;
     let mut delegated = Vec::new();
     let mut proved = 0;
     for request in every_request(schema.schema()) {
@@ -331,6 +337,13 @@ async fn the_tier_alone_allows_only_the_grants_its_adrs_name() {
                 && request.resource().to_string() == "Iam::Bot";
             assert_eq!(!denied, allowed, "the tier on {request:?}");
             on_its_pc += usize::from(allowed);
+        } else if product_actions.contains(&action_of(&request)) {
+            // A bot on its organization, the one pair `bot-product-work`
+            // permits; tenant isolation holds the organization boundary.
+            let allowed = request.principal().to_string() == "Iam::Bot"
+                && request.resource().to_string() == "Iam::Org";
+            assert_eq!(!denied, allowed, "the tier on {request:?}");
+            products += usize::from(allowed);
         } else if operator && delegable.contains(&action_of(&request)) {
             assert!(!denied, "the tier stopped allowing {request:?}");
             delegated.push(action_of(&request));
@@ -343,6 +356,7 @@ async fn the_tier_alone_allows_only_the_grants_its_adrs_name() {
     assert_eq!(supervised, 1);
     assert_eq!(on_its_pc, 3);
     assert_eq!(hosting, 1);
+    assert_eq!(products, 2);
     delegated.sort();
     delegated.dedup();
     let mut expected = delegable.clone();

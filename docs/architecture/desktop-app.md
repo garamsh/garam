@@ -62,10 +62,16 @@ The rail holds the garam mark; a badge for the person's own space (You)
 and one for each organization, the one shown marked; a + that offers
 joining or creating an organization; the Store, only with an organization
 joined; and, at the bottom, the gear for Settings and the account menu.
-A space has a menu the column shows: You has Chat, Cowork, Documents,
-Bots and Inbox; an organization has Chat, Cowork, Documents, Products,
-Bots and People,
-for every member, and an owner or admin also sees Admin, last. People
+A space has a menu the column shows
+([ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)):
+You has Chat, Inbox, Cowork and Bots; an organization has Cowork,
+Products, Bots and People for every member, and an owner or admin also
+sees Admin, apart at the bottom (`menuOf` in `shellMenu.ts`). The rail
+opens You on Chat and an organization on Cowork. Documents is no menu:
+a row at the foot of Cowork's column opens it until #2890 moves its
+documents into Cowork; an organization's Chat, the bots the person runs
+that it registered, is opened from the dock. Every icon is Lucide's, as
+mockup 14's icon board names it (ADR-0292 decision 5). People
 lists who is in the organization with the person's own membership, and
 Admin holds the members' management. What is hidden from a member is a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
@@ -751,6 +757,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
+  — the space menus, Documents opened from Cowork's column, and the one
+  Lucide icon set
 - [ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
   — a chat room of people and bots, its meetings' notes in a page and
   their action items as to-dos

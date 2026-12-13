@@ -34,6 +34,9 @@ type Platform interface {
 	Take(ctx context.Context, org, slug, token, mail string) error
 	// Reply answers the mail.
 	Reply(ctx context.Context, org, slug, token, mail, body string) error
+	// Present tells the organization that the bot is here, as status,
+	// online or away, with the bot's own credential.
+	Present(ctx context.Context, org, slug, token, status string) error
 	// Access tells the organization of an open of the bot.
 	Access(ctx context.Context, org, slug, token string, e botaccess.Entry) error
 }

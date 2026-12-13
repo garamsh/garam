@@ -111,7 +111,7 @@ test("says which PC-wide limit overrides an allow", async () => {
     await screen.findByText(/bots can’t reach each other on this PC/),
   ).toBeTruthy();
   expect(
-    screen.getByText(/7 mails an hour, wake chains 2 deep, 3 wakes/),
+    screen.getByText(/7 messages an hour, wake chains 2 deep, 3 wakes/),
   ).toBeTruthy();
 });
 

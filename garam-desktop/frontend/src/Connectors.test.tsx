@@ -26,6 +26,7 @@ import {
 import { Inbox } from "./Inbox";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -59,6 +60,7 @@ const hubWith = (kept: Connector[], over: Partial<ConnectorsCore> = {}) => {
   const core: ConnectorsCore = {
     ...stubHub,
     ...stubOrganization,
+    ...stubRegisteredBots,
     openLink: () => {},
     copy: async () => {},
     participants: async () => [
@@ -289,12 +291,13 @@ test("says a removal the keyring stopped in words the owner acts on", async () =
 test("a grant in the inbox names the connector and shows on the connectors screen", async () => {
   const { core } = hubWith([files]);
   render(<Inbox core={core} />);
-  const request = await screen.findByRole("article", {
-    name: "Grant request from Bo",
-  });
-  await waitFor(() =>
-    expect(request.textContent).toContain("Bo asks to use the connector Files"),
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: /Bo asks to use the connector Files/,
+    }),
   );
+  const request = screen.getByRole("region", { name: "Opened" });
   const grant = within(request).getByRole<HTMLButtonElement>("button", {
     name: "Grant",
   });

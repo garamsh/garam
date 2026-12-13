@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -21,6 +22,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
@@ -45,7 +47,7 @@ func main() {
 	}
 	local := place.New(nil)
 	var wails *application.App
-	db, hub, err := openHub(context.Background(), local, signedIn, notices{
+	db, hub, cowork, err := openHub(context.Background(), local, signedIn, notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
 				wails.Event.Emit(app.NoticeEvent, n)
@@ -63,12 +65,13 @@ func main() {
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), titles: app.ItemTitles(hub.Products), speech: speech, open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
+	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -79,7 +82,8 @@ func main() {
 		MarshalError: app.MarshalError,
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local)),
-			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Orders, hub.Material)),
+			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			application.NewService(app.NewMaterialService(hub.Material)),
 			application.NewService(app.NewLoginService(local)),
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
@@ -88,7 +92,7 @@ func main() {
 			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
-			application.NewService(app.NewAccessedMessageService(hub.Messages, app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }})),
+			application.NewService(app.NewAccessedMessageService(hub.Messages, opens)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
@@ -98,15 +102,22 @@ func main() {
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
-			application.NewService(app.NewDocumentService(hub.Documents, func(event string, data any) {
+			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
+			application.NewService(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
-			application.NewService(app.NewProductService(hub.Products, hub.Orders)),
-			application.NewService(app.NewStoreService(hub.Orders, hub.Organizations)),
-			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants))),
-			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions)),
+			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			})),
+			application.NewService(app.NewOrgCoworkService(signedIn)),
+			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
+			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
+			application.NewService(app.NewBotRequestService(signedIn)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
-			application.NewService(&resume{products: hub.Products}),
+			application.NewService(app.NewShopService(signedIn)),
+			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),
@@ -147,23 +158,24 @@ type notices struct {
 }
 
 // openHub opens the hub's database and wires the hub over it, with the
-// operating system's user as the owner.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, error) {
+// operating system's user as the owner, and opens the personal Cowork
+// kept beside it.
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, *disk.Store, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	current, err := user.Current()
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	maxAge, err := app.DecisionMaxAgeFromEnvironment(os.Getenv)
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	db, err := store.Open(ctx, path)
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
@@ -172,7 +184,11 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Isolation: app.IsolationOf(local), Egress: local,
 	})
 	if err != nil {
-		return nil, app.Hub{}, err
+		return nil, app.Hub{}, nil, err
 	}
-	return db, hub, nil
+	cowork, err := disk.Open(disk.Root(path), time.Now)
+	if err != nil {
+		return nil, app.Hub{}, nil, errors.Join(err, db.Close())
+	}
+	return db, hub, cowork, nil
 }

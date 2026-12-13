@@ -222,6 +222,24 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, token, mail, body 
 	return nil
 }
 
+// Present implements registeredbot.Platform.
+func (p RegisteredBots) Present(ctx context.Context, org, slug, token, status string) error {
+	api, err := p.bot(token)
+	if err != nil {
+		return err
+	}
+	resp, err := api.ReportRegisteredBotPresenceWithResponse(ctx, org, slug, platformsdk.BotPresenceReport{
+		Status: platformsdk.PresenceStatus(status),
+	})
+	if err != nil {
+		return errorx.Wrap(err, "tell the organization the bot is here", errorx.KindUnavailable)
+	}
+	if resp.HTTPResponse.StatusCode/100 != 2 {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // Access implements registeredbot.Platform.
 func (p RegisteredBots) Access(ctx context.Context, org, slug, token string, e botaccess.Entry) error {
 	api, err := p.bot(token)

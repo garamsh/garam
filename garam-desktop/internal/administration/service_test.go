@@ -12,6 +12,7 @@ import (
 )
 
 type account struct {
+	oversight
 	signedIn bool
 	policies []administration.Policy
 	clusters []administration.Cluster

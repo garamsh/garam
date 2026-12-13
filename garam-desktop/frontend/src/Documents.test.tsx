@@ -20,6 +20,7 @@ import {
 } from "./hub";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
+import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -57,6 +58,7 @@ const hubOf = (
 ): HubCore => ({
   ...stubHub,
   ...stubOrganization,
+  ...stubRegisteredBots,
   participants: async () => [
     who("owner", Kind.KindPerson, "Sam"),
     who("ada", Kind.KindBot, "Ada"),
@@ -85,6 +87,14 @@ const hubOf = (
   ...over,
 });
 
+// Opens the document's ⋯ menu and picks one of its items.
+async function pick(name: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "More" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
 test("lists the documents in a tree, a folder's inside it, and says nothing of the format", async () => {
   render(
     <Documents
@@ -108,12 +118,13 @@ test("lists the documents in a tree, a folder's inside it, and says nothing of t
   const rows = within(tree)
     .getAllByRole("button")
     .map((row) => row.textContent);
-  expect(rows).toEqual(["All documents", "Specs", "Notes", "Plan"]);
+  // A folder says who it is shared with, a document nothing but its name.
+  expect(rows).toEqual(["SpecsOnly you", "Notes", "Plan"]);
   expect(tree.textContent).not.toMatch(/Markdown|Text|HTML|\.md|\.txt/);
 
-  fireEvent.click(within(tree).getByRole("button", { name: "Specs" }));
+  fireEvent.click(within(tree).getByRole("button", { name: /^Specs/ }));
   expect(within(tree).queryByRole("button", { name: "Notes" })).toBeNull();
-  fireEvent.click(within(tree).getByRole("button", { name: "Specs" }));
+  fireEvent.click(within(tree).getByRole("button", { name: /^Specs/ }));
   await within(tree).findByRole("button", { name: "Notes" });
 });
 
@@ -193,10 +204,11 @@ test("the owner writes a new document in the folder that is open", async () => {
     ...summary({ id: "d9", title: "Brief", author: "owner" }),
     content: "",
   }));
-  render(<Documents core={hubOf([], { createDocument })} />);
+  const core = hubOf([], { createDocument });
+  const view = render(<Documents core={core} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Specs" }));
-  fireEvent.click(screen.getByRole("button", { name: "New document" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Specs/ }));
+  view.rerender(<Documents core={core} ask={{ what: "document" }} />);
   const save = screen.getByRole("button", { name: "Save" });
   expect((save as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("Title"), {
@@ -238,7 +250,7 @@ test("the owner changes a document's details and moves it, and reads why a chang
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Details" }));
+  await pick("Details");
   const title = await screen.findByLabelText("Title");
   expect((title as HTMLInputElement).value).toBe("Plan");
   fireEvent.change(title, { target: { value: "Plan v2" } });
@@ -251,7 +263,7 @@ test("the owner changes a document's details and moves it, and reads why a chang
     "Couldn’t save the document: a document needs a title",
   );
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await screen.findByRole("button", { name: "Details" });
+  await screen.findByRole("button", { name: "More" });
   expect(changeDocument).toHaveBeenLastCalledWith("d1", {
     title: "Plan v2",
     description: "What we do next",
@@ -272,13 +284,13 @@ test("the owner removes a document after saying so", async () => {
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+  await pick("Remove");
   const ask = await screen.findByRole("alertdialog");
   expect(removeDocument).not.toHaveBeenCalled();
   fireEvent.click(within(ask).getByRole("button", { name: "Remove" }));
 
   await waitFor(() => expect(removeDocument).toHaveBeenCalledWith("d1"));
-  await screen.findByRole("heading", { name: "All documents" });
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 
 declare global {
@@ -286,3 +298,22 @@ declare global {
     ran?: boolean;
   }
 }
+
+test("searches every document by title and says when none matches", async () => {
+  render(
+    <Documents
+      core={hubOf([
+        { ...summary({}), content: "" },
+        { ...summary({ id: "d2", title: "Notes" }), content: "" },
+      ])}
+    />,
+  );
+  const search = await screen.findByLabelText("Search all documents");
+
+  fireEvent.change(search, { target: { value: "pla" } });
+  expect(screen.queryByRole("button", { name: "Notes" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Plan" })).toBeDefined();
+
+  fireEvent.change(search, { target: { value: "zzz" } });
+  expect(screen.getByText("No document matches")).toBeDefined();
+});

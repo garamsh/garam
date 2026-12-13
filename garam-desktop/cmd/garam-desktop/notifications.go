@@ -57,7 +57,6 @@ type botNotifications struct {
 	organizations organization.Service
 	// usageTold keeps which stops were told of.
 	usageTold app.UsageTold
-	titles    app.Titles
 	// speech picks the language a notification is worded in.
 	speech *app.Speech
 	// open raises the window and emits event with data.
@@ -105,7 +104,7 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 	go app.NewUsageNotifier(b.organizations, b.usageTold, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
-	go app.NewReplyNotifier(b.messages, b.titles, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
+	go app.NewReplyNotifier(b.messages, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
 	return nil

@@ -151,7 +151,9 @@ test("shows the access in a few words and who is editing, people and bots alike"
 
   await screen.findByText("Access: Suggest only");
   const editing = await screen.findByLabelText("Editing now");
-  expect(editing.textContent).toBe("Editing: Ada, Bo");
+  expect((await screen.findByRole("status")).textContent).toContain(
+    "Ada, Bo editing now.",
+  );
   expect(editing.querySelectorAll('[data-slot="bot-avatar"]')).toHaveLength(2);
 });
 
@@ -745,7 +747,7 @@ test("sets what each participant may do in a folder, and takes a rule away", asy
     />,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Specs" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Specs/ }));
   const ada = await screen.findByLabelText("Access of Ada");
   expect((ada as HTMLSelectElement).value).toBe("");
   expect(
@@ -782,29 +784,26 @@ test("makes a folder inside the one that is open", async () => {
     createdAt: "2026-12-12T10:00:00Z",
     rules: [],
   }));
-  render(
-    <Documents
-      core={hubOf({
-        createDocumentFolder,
-        documentFolders: async () => ({
-          folders: [
-            {
-              id: "f1",
-              name: "Specs",
-              parent: "",
-              creator: "owner",
-              createdAt: "2026-12-11T10:00:00Z",
-              rules: [],
-            },
-          ],
-          top: [],
-        }),
-      })}
-    />,
-  );
+  const core = hubOf({
+    createDocumentFolder,
+    documentFolders: async () => ({
+      folders: [
+        {
+          id: "f1",
+          name: "Specs",
+          parent: "",
+          creator: "owner",
+          createdAt: "2026-12-11T10:00:00Z",
+          rules: [],
+        },
+      ],
+      top: [],
+    }),
+  });
+  const view = render(<Documents core={core} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Specs" }));
-  fireEvent.click(screen.getByRole("button", { name: "New folder" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Specs/ }));
+  view.rerender(<Documents core={core} ask={{ what: "folder" }} />);
   fireEvent.change(screen.getByLabelText("Folder name"), {
     target: { value: "Drafts" },
   });

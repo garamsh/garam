@@ -1992,7 +1992,7 @@ ADRs:
   thread of the owner's chat with its own messages, hand-off and task
   input, while SOUL and memory stay the bot's; the owner opens, lists,
   retitles and closes topics and a bot's `send_chat` names the one it
-  answers; accepted, built (#2487)
+  answers; superseded by 0265 (#2487)
 - [0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)
   — a product belongs to the organization current when it was made and
   never moves, is listed only for the current organization (none for
@@ -2203,3 +2203,127 @@ ADRs:
   document a bot handles in `bot_material`, so the mixed-organization
   notice counts them beside delivered orders; amends 0253; accepted
   (#2786)
+- [0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
+  — the You space's Chat is one chat for each bot or person with files
+  on a message, Inbox is a column of mailboxes and filters with what
+  needs the owner, Documents is a searched tree, their lists in the column; Ctrl+T,
+  Ctrl+W and Ctrl+K; amends 0261; accepted (#2806, #2821)
+- [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
+  — a bot has one chat, and its screen shows the chat beside its work
+  and settings; topic conversations are removed and migration 0039 folds
+  them into the one chat; supersedes 0230; accepted, built (#2807)
+- [0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)
+  — an organization keeps products with processes, items that move
+  along them and a promotion; `iam:product.read`, `.work` and `.manage`
+  decide who reads, works and manages; the console shows them under
+  Products; accepted (#2818)
+- [0267](./adr/0267-the-store-lists-published-products-and-an-order-is-an-item-on-the-makers-board-placed-for-a-person-an-organization-or-a-bot.md)
+  — the Store lists every published product to any signed-in person; an
+  order is an item at the product's first process placed for a person,
+  an organization (`iam:product.order`) or a bot, delivered with the
+  item's content, reopened by an ask for changes, with a conversation;
+  accepted (#2819, #2818)
+- [0268](./adr/0268-the-desktop-shows-an-organization-only-a-registered-bot-and-retires-the-owners-own-bot-path.md)
+  — the desktop shows an organization a registered bot and no other:
+  `SetRepresentative` and `SetRegistered` are retired, the stored
+  choice cleared; amends 0225 and 0249; accepted (#2799)
+- [0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)
+  — an organization's Bots are its registered bots on this PC with the
+  waiting offers, invitations and requests to create a bot; People is
+  who is in it; Admin holds an overview, members, groups, bots and
+  settings; Settings keeps the person's and this PC's; amends 0261 and
+  0241; accepted (#2808, #2798, #2794)
+- [0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
+  — an organization's space has a chat with its registered bots and a
+  table of the documents they made; the lists show the organization of a
+  mail or document, the scope of a folder and who is editing; an open of a registered bot's
+  document is traced and leaving an organization ends its registrations;
+  amends 0264; accepted (#2808, #2831, #2481)
+- [0271](./adr/0271-admin-holds-an-overview-members-bots-and-requests-and-people-is-a-directory-of-the-organizations-people-and-bots.md)
+  — Admin lists Overview, Members, Bots and Requests, each a section of
+  its own, and People is a directory of the organization's people and
+  bots; Overview shows only what the API answers; amends 0260; accepted
+  (#2809)
+- [0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
+  — the Store is an icon on both rails opening a shop window, a product,
+  an order and my orders; the desktop's organization Products screen is
+  the maker's side on the platform API; accepted (#2810)
+- [0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)
+  — the desktop's Admin gains Requests, Access log and the invitations to
+  the organization, read and decided through `AdministrationService`
+  with the organization's own refusal standing, and an active
+  registration's Bots detail embeds the registered bot's screen; amends
+  0269; accepted (#2838, #2842)
+- [0274](./adr/0274-an-organization-has-a-chat-between-its-members-and-bots-that-the-console-shows-first-in-its-menu.md)
+  — an organization has a chat between its members and bots, kept per
+  organization and read with `iam:chat.read`; a direct message is seen
+  by its two participants alone; the console lists Chat first in the
+  menu; amends 0260; accepted (#2816)
+- [0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
+  — an order carries attached documents and result files kept behind
+  `product.Market`, a product a kind and a duration, a product's page its
+  chain and the maker's counts, and an order whose turn it waits for;
+  the desktop's hub-backed product and order services and screens are
+  removed and a notified item opens the organization's Products;
+  accepted (#2836, #2843, #2844)
+- [0276](./adr/0276-a-registered-bot-chats-through-its-own-credential-and-the-console-shows-the-chats-in-a-dock-and-in-its-list-column.md)
+  — a registered bot reads and answers an organization's chat with its
+  own credential, through the same four operations a member has; the
+  console shows the chats in a dock and in its list column; completes
+  0274; amends 0260; accepted (#2846, #2847)
+- [0277](./adr/0277-an-organization-keeps-documents-in-folders-that-members-edit-together-and-the-console-lists-them-second-in-its-menu.md)
+  — an organization keeps documents in folders that its members edit
+  together, merged over the version each change was written on, with a
+  canvas format the desktop opens; read with `iam:document.read`; the
+  console lists Documents second in the menu; amends 0260; accepted
+  (#2817)
+- [0278](./adr/0278-an-organization-shows-whether-its-members-and-bots-are-online-and-what-each-was-given-to-do.md)
+  — an organization shows whether its members and bots are online and
+  what each was given to do, kept per organization and read with
+  `iam:presence.read` and `iam:work.read`; amends 0271; accepted (#2820)
+- [0279](./adr/0279-a-registered-bot-reports-its-own-presence-with-its-credential-and-its-page-shows-its-dot-and-what-it-was-given.md)
+  — a registered bot reports its own presence with its credential and
+  its page shows its dot and what it was given; an agent is shown no
+  dot; completes 0278; accepted (#2853)
+- [0280](./adr/0280-an-agent-reports-its-own-presence-under-its-execution-fence-and-a-member-sets-their-notifications-from-the-web.md)
+  — an agent reports its own presence under its execution fence and
+  People shows its dot, and a member sets their notifications, email
+  included, from the web gear; completes 0279; accepted (#2860, #2823)
+- [0287](./adr/0287-an-organization-keeps-its-cowork-as-a-tree-of-typed-nodes-in-drawers-with-a-trash-a-memory-and-a-history.md)
+  — an organization keeps its Cowork as a tree of typed nodes in
+  drawers three deep, each drawer a schema for what it holds, with a
+  trash, the bots' memory, a version per change, scoped search and a
+  size limit; extends 0277; accepted (#2881)
+- [0288](./adr/0288-an-organization-pins-cowork-nodes-reads-its-whole-tree-at-once-and-the-web-console-draws-its-cowork.md)
+  — an organization pins Cowork nodes, reads its whole tree at once, and
+  the web console draws its Cowork as mockup 14 does: the tree, pins,
+  trash and memory in the list column, the root drawer as home;
+  extends 0287; accepted (#2884)
+- [0289](./adr/0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)
+  — the desktop's Inbox holds messages, a thread for each counterpart,
+  and notifications that point to where something happened, what needs
+  the owner on top; Chat lists only the bots the owner runs and sends
+  chat alone; the screens never say "mail"; amends 0264; accepted
+  (#2880)
+- [0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
+  — a personal space keeps its Cowork on this PC as markdown node
+  files with properties on top, in the organization's node format whose
+  rules the desktop copies, with a history, a trash and the bots'
+  memory; counterpart of 0287; accepted (#2882)
+- [0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
+  — the desktop Cowork is a node tree in the column with pins on top
+  and the bots' memory and the trash below, a type picker with the
+  drawer's default first, and a drawer shown as cards, a table, a board
+  or a calendar; pins are kept on the PC; extends 0261 and 0290;
+  accepted (#2883)
+- [0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
+  — a space's menu is Chat, Inbox, Cowork and Bots for the person and
+  Cowork, Products, Bots and People for an organization, Admin apart;
+  Documents opens from Cowork's column and an organization's Chat from
+  the dock until #2890 and #2885; every icon from one Lucide set; amends
+  0260, 0261, 0270, 0274 and 0277; accepted (#2879)
+- [0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
+  — a Cowork chat room holds a space's people and bots, kept by the
+  node store apart from Chat and the Inbox; a meeting started in it is a
+  page whose body is the notes, a bot may take them, and an action item
+  is a to-do linked from them; extends 0287 and 0290; accepted (#2885)

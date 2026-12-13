@@ -23,9 +23,9 @@ func (r *Repository) AddToolUse(ctx context.Context, u message.ToolUse) (err err
 			err = errors.Join(err, tx.Rollback())
 		}
 	}()
-	// The scope is the bot the task was sent to and its thread; a task
-	// that is not a message here is in the bot's default thread.
-	scope := `COALESCE((SELECT m.recipient || char(0) || m.thread FROM messages m WHERE m.id = ?3), ?2 || char(0))`
+	// The scope is the bot the task was sent to; a task that is not a
+	// message here is the bot's own.
+	scope := `COALESCE((SELECT m.recipient || char(0) FROM messages m WHERE m.id = ?3), ?2 || char(0))`
 	if _, err = tx.ExecContext(ctx,
 		"INSERT INTO tool_uses (id, bot, task, tool, scope, used_at) VALUES (?1, ?2, ?3, ?4, "+scope+", ?5)",
 		u.ID, u.Bot, u.Task, u.Tool, u.At.UnixMilli()); err != nil {
@@ -47,20 +47,20 @@ func (r *Repository) AddToolUse(ctx context.Context, u message.ToolUse) (err err
 const eventsQuery = "SELECT kind, id, sender, task, tool, body, at FROM (" +
 	"SELECT 'toolUse' AS kind, u.id AS id, u.bot AS sender, u.task AS task, u.tool AS tool, '' AS body, " +
 	"u.used_at AS at, u.seq AS seq FROM tool_uses u JOIN messages m ON m.id = u.task " +
-	"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) AND m.thread = ?3 " +
+	"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) " +
 	"UNION ALL " +
 	"SELECT 'workerStart', t.message, t.bot, t.message, '', '', t.started_at, 0 FROM tasks t JOIN messages m ON m.id = t.message " +
-	"WHERE t.started_at IS NOT NULL AND ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) AND m.thread = ?3 " +
+	"WHERE t.started_at IS NOT NULL AND ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) " +
 	"UNION ALL " +
 	"SELECT 'answer', x.id, x.sender, m.id, '', x.body, x.sent_at, x.seq FROM messages x " +
 	"JOIN messages m ON m.id = x.chain " +
-	"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) AND m.thread = ?3 " +
+	"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) " +
 	"AND x.kind = 'chat' AND x.state = 'sent' AND x.sender NOT IN (?1, ?2) AND x.recipient IN (?1, ?2)" +
-	") ORDER BY at DESC, kind, seq DESC LIMIT ?4"
+	") ORDER BY at DESC, kind, seq DESC LIMIT ?3"
 
 // Events implements message.Repository.
-func (r *Repository) Events(ctx context.Context, a, b, thread string) (all []message.Event, err error) {
-	rows, err := r.db.QueryContext(ctx, eventsQuery, a, b, thread, message.MaxEvents)
+func (r *Repository) Events(ctx context.Context, a, b string) (all []message.Event, err error) {
+	rows, err := r.db.QueryContext(ctx, eventsQuery, a, b, message.MaxEvents)
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the events")
 	}

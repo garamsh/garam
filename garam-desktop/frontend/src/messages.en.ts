@@ -1,9 +1,12 @@
+import { coworkEn } from "./messages.cowork.en";
 import { docsEn } from "./messages.docs.en";
 import { inboxEn } from "./messages.inbox.en";
 import { settingsEn } from "./messages.settings.en";
 import { botsEn } from "./messages.bots.en";
 import { chatEn } from "./messages.chat.en";
+import { orgEn } from "./messages.org.en";
 import { shellEn } from "./messages.shell.en";
+import { storeEn } from "./messages.store.en";
 
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.
@@ -27,6 +30,12 @@ export const en = {
   "shell.tabs": "Open screens",
   "shell.closeTab": "Close {name}",
   "shell.newTab": "New tab",
+  "commands.title": "Commands",
+  "commands.find": "Find a command",
+  "commands.none": "No command found",
+  "commands.closeTab": "Close tab",
+  "commands.list": "List the commands",
+  "commands.open": "Open {name}",
 
   "dock.chats": "Chats",
   "dock.back": "Back to chats",
@@ -96,8 +105,6 @@ export const en = {
     "Sign in on this PC with “{command}”, then give the daemon that login with “garam-bot engine-login import {engine}”. Every bot on this engine uses it.",
   "settings.notifications": "Notifications",
   "settings.look": "Look and language",
-  "settings.here": "This PC here",
-  "settings.membership": "Your membership",
   "settings.join": "Join / Create",
   "settings.groups": "Groups and leads",
   "settings.permissions": "Permissions",
@@ -112,8 +119,6 @@ export const en = {
   "settings.me": "Me",
   "settings.thisPc": "This PC",
   "settings.organization": "Organization",
-  "settings.organizationNamed": "Organization · {name}",
-  "settings.roleFailed": "Couldn’t read your role, so this is the member view.",
 
   "look.theme": "Theme",
   "look.system": "System",
@@ -247,10 +252,6 @@ export const en = {
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.title": "This PC here",
-  "here.noBot": "No bot on this PC yet.",
-  "here.mainBot": "Main bot",
-  "here.shown": "Bots registered with the organization",
-  "here.ownedBy": "Owner: {owner}",
   "here.leaveOrg": "Leave {name}",
   "here.leaveAsk": "Leave {name}?",
   "here.leaveStays": "This PC’s bots and documents stay.",
@@ -328,8 +329,11 @@ export const en = {
   ...chatEn,
   ...botsEn,
   ...docsEn,
+  ...storeEn,
   ...inboxEn,
   ...shellEn,
+  ...orgEn,
+  ...coworkEn,
 } as const;
 
 // A word of the app.

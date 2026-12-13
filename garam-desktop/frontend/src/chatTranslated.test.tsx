@@ -6,7 +6,7 @@ import { LanguageProvider } from "./i18n";
 import { PauseDialog } from "./PauseDialog";
 import { RestartDialog } from "./RestartDialog";
 import { Transcript } from "./Transcript";
-import { Waiting } from "./Waiting";
+import { GrantAsk } from "./GrantAsk";
 
 afterEach(() => {
   cleanup();
@@ -32,18 +32,21 @@ const bot = {
 test("the chat list is in Korean", () => {
   korean(
     <ChatList
-      bots={[{ id: "b", name: "Ada" } as never]}
-      topics={new Map()}
+      chats={[{ id: "b", name: "Ada" } as never]}
+      everyone={[]}
+      last={new Map()}
       working={new Set(["b"])}
       where={new Map()}
+      finding={true}
+      query=""
+      setQuery={vi.fn()}
       choose={vi.fn()}
-      create={vi.fn()}
     />,
   );
 
   expect(screen.getByRole("navigation", { name: "채팅 목록" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "새로 만들기" })).toBeTruthy();
   expect(screen.getByRole("img", { name: "작업 중" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "봇 찾기" })).toBeTruthy();
 });
 
 test("the pause and restart dialogs are in Korean", () => {
@@ -87,23 +90,18 @@ test("a transcript's failure is in Korean", () => {
   ).toBeTruthy();
 });
 
-test("what waits for the owner is in Korean", async () => {
+test("a request for a grant is in Korean", () => {
   korean(
-    <Waiting
-      core={
-        {
-          grantRequests: async () => [
-            { id: "r", principal: "b", action: "tool.call", resource: "c" },
-          ],
-          connectors: async () => [{ id: "c", name: "Mail" }],
-        } as never
-      }
-      names={() => "Ada"}
+    <GrantAsk
+      core={{} as never}
+      request={{ id: "r", principal: "b", action: "tool.call" } as never}
+      title="Ada이(가) Mail 커넥터의 사용을 요청합니다"
+      done={vi.fn()}
     />,
   );
-  expect(await screen.findByText("확인을 기다리는 항목")).toBeTruthy();
   expect(
     screen.getByText("Ada이(가) Mail 커넥터의 사용을 요청합니다"),
   ).toBeTruthy();
   expect(screen.getByRole("button", { name: "허용" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "거부" })).toBeTruthy();
 });

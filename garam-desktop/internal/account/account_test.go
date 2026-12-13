@@ -36,7 +36,9 @@ type fake struct {
 	status  string
 	changed chan struct{}
 	queries []string
-	refuse  int
+	// extra answers the paths a test of its own sets up; it reports whether it did.
+	extra  func(w http.ResponseWriter, r *http.Request, path string) bool
+	refuse int
 	// nickname is what the person is called once renamed.
 	nickname string
 	// notifications is what the person chose, nil while they chose
@@ -63,13 +65,6 @@ type fake struct {
 	// status for a method ("GET", "POST", "PUT", "DELETE"), by method.
 	refusePersonal map[string]int
 }
-
-// epoch is the one time the fake answers with and the tests expect, in
-// UTC so the comparison holds on any host: decoding an RFC 3339 time
-// gives back Local only where Local's offset matches it, and time.UTC
-// for a Z, so time.Unix(0, 0), which is Local, equals what comes back
-// only on a host whose zone is not UTC.
-var epoch = time.Unix(0, 0).UTC()
 
 func newFake() *fake {
 	return &fake{
@@ -122,6 +117,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(refuse)
 		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "message": "refused " + strconv.Itoa(refuse)})
+		return
+	}
+	if f.extra != nil && f.extra(w, r, path) {
 		return
 	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
@@ -178,7 +176,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		out := []map[string]any{}
 		for i := off; i < len(f.orgs) && i < off+lim; i++ {
-			out = append(out, map[string]any{"grn": grn.Org(f.orgs[i]).String(), "name": f.orgs[i], "createdAt": epoch})
+			out = append(out, map[string]any{"grn": grn.Org(f.orgs[i]).String(), "name": f.orgs[i], "createdAt": time.Unix(0, 0)})
 		}
 		send(w, out)
 	case len(parts) == 4 && parts[2] == "members" && r.Method != http.MethodGet:
@@ -190,7 +188,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		send(w, map[string]any{"userGrn": parts[3], "role": "member", "since": epoch})
+		send(w, map[string]any{"userGrn": parts[3], "role": "member", "since": time.Unix(0, 0)})
 	case len(parts) == 3 && parts[2] == "leave":
 		f.mu.Lock()
 		f.changes = append(f.changes, r.Method+" "+path)
@@ -203,14 +201,14 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
 	case len(parts) == 3 && parts[2] == "members":
-		members := []map[string]any{{"userGrn": "grn:user:u-9", "role": "owner", "since": epoch}}
+		members := []map[string]any{{"userGrn": "grn:user:u-9", "role": "owner", "since": time.Unix(0, 0)}}
 		if !f.unlisted {
-			members = append(members, map[string]any{"userGrn": "grn:user:u-1", "role": "admin", "since": epoch})
+			members = append(members, map[string]any{"userGrn": "grn:user:u-1", "role": "admin", "since": time.Unix(0, 0)})
 		}
 		send(w, members)
 	case len(parts) == 3 && parts[2] == "bot-usage":
 		send(w, map[string]any{"period": "2026-12-01", "hours": 85, "limit": 100, "state": "warning",
-			"notices": []map[string]any{{"kind": "warning", "at": epoch}}})
+			"notices": []map[string]any{{"kind": "warning", "at": time.Unix(0, 0).UTC()}}})
 	case len(parts) == 3 && parts[2] == "iam-policies":
 		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3}})
 	case len(parts) == 3 && parts[2] == "permission-checks" && r.Method == http.MethodPost:
@@ -235,12 +233,12 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for i := off; i < len(f.agents) && i < off+100; i++ {
 			out = append(out, map[string]any{"grn": grn.New(parts[1], "bot", f.agents[i]).String(), "name": "bot " + f.agents[i],
 				"orgGrn": grn.Org(parts[1]).String(), "provisioningState": "ready", "runtimeState": "connected",
-				"provisioningSince": epoch, "runtimeSince": epoch, "createdAt": epoch, "updatedAt": epoch})
+				"provisioningSince": time.Unix(0, 0), "runtimeSince": time.Unix(0, 0), "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)})
 		}
 		send(w, out)
 	case len(parts) == 3 && parts[2] == "operators":
 		send(w, []map[string]any{{"grn": grn.New(parts[1], "operator", "k1").String(), "name": "k1", "description": "main cluster",
-			"orgGrn": grn.Org(parts[1]).String(), "registeredBy": "grn:user:u-1", "createdAt": epoch,
+			"orgGrn": grn.Org(parts[1]).String(), "registeredBy": "grn:user:u-1", "createdAt": time.Unix(0, 0),
 			"controlEndpoint": "https://k1.example"}})
 	case len(parts) == 3 && parts[2] == "installations":
 		out := []map[string]any{}
@@ -284,7 +282,7 @@ func (f *fake) personal(w http.ResponseWriter, r *http.Request, rest []string) {
 	}
 	one := func(id string, _ int) map[string]any {
 		return map[string]any{"id": id, "instance": "grn:user-u1/iam/instance/i", "generation": f.generation[id],
-			"object": f.placed[id], "createdAt": epoch, "updatedAt": epoch}
+			"object": f.placed[id], "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)}
 	}
 	if f.placed == nil {
 		f.placed = map[string]json.RawMessage{}
@@ -343,7 +341,7 @@ func (f *fake) availability(w http.ResponseWriter, r *http.Request) {
 }
 
 func declaration(id, kind, namespace, name string) map[string]any {
-	return map[string]any{"id": id, "instance": "p", "generation": 1, "createdAt": epoch, "updatedAt": epoch,
+	return map[string]any{"id": id, "instance": "p", "generation": 1, "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0),
 		"object": map[string]any{"apiVersion": "bot.garam.sh/v1alpha1", "kind": kind,
 			"metadata": map[string]string{"namespace": namespace, "name": name}}}
 }
@@ -435,9 +433,12 @@ func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
 	got, err := c.Members(t.Context(), "acme")
 
 	require.NoError(t, err)
+	for i := range got {
+		got[i].Since = got[i].Since.UTC() // Parse answers Local where the offset matches, UTC elsewhere
+	}
 	assert.Equal(t, []account.Member{
-		{ID: "grn:user:u-9", Role: "owner", Since: epoch},
-		{ID: "grn:user:u-1", Role: "admin", Since: epoch, You: true},
+		{ID: "grn:user:u-9", Role: "owner", Since: time.Unix(0, 0).UTC()},
+		{ID: "grn:user:u-1", Role: "admin", Since: time.Unix(0, 0).UTC(), You: true},
 	}, got)
 }
 
@@ -491,7 +492,7 @@ func TestBotUsage_IsTheMonthsHoursAgainstTheLimit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, account.BotUsage{
 		Period: "2026-12-01", Hours: 85, Limit: 100, State: "warning",
-		Notices: []account.Notice{{Kind: "warning", At: epoch}},
+		Notices: []account.Notice{{Kind: "warning", At: time.Unix(0, 0).UTC()}},
 	}, got)
 }
 
@@ -841,7 +842,8 @@ func TestAgents_WalkEveryPage(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, got, 101)
-	assert.Equal(t, account.Agent{ID: "a1000", Name: "bot a1000", Provisioning: "ready", Runtime: "connected", Since: epoch}, got[0])
+	got[0].Since = got[0].Since.UTC() // Parse answers Local where the offset matches, UTC elsewhere
+	assert.Equal(t, account.Agent{ID: "a1000", Name: "bot a1000", Provisioning: "ready", Runtime: "connected", Since: time.Unix(0, 0).UTC()}, got[0])
 }
 
 func TestOperators_AreTheClustersWithWhetherTheyAreControlled(t *testing.T) {

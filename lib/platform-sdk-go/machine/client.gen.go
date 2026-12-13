@@ -94,6 +94,27 @@ func (e AgentEnrollmentBindingPlacement) Valid() bool {
 	}
 }
 
+// Defines values for AgentPresenceReportStatus.
+const (
+	Away    AgentPresenceReportStatus = "away"
+	Offline AgentPresenceReportStatus = "offline"
+	Online  AgentPresenceReportStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the AgentPresenceReportStatus enum.
+func (e AgentPresenceReportStatus) Valid() bool {
+	switch e {
+	case Away:
+		return true
+	case Offline:
+		return true
+	case Online:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotAvailabilityStatus.
 const (
 	BotAvailabilityStatusFalse   BotAvailabilityStatus = "False"
@@ -639,6 +660,16 @@ type AgentEnrollmentReplacement struct {
 	ExpectedAssignee string `json:"expectedAssignee"`
 	ExpectedEpoch    string `json:"expectedEpoch"`
 }
+
+// AgentPresenceReport One agent's account of whether it is here, at the epoch its assignment is on.
+type AgentPresenceReport struct {
+	// Epoch The epoch the reporter believes the assignment is on, as in `RuntimeStateReport`.
+	Epoch  int                       `json:"epoch"`
+	Status AgentPresenceReportStatus `json:"status"`
+}
+
+// AgentPresenceReportStatus defines model for AgentPresenceReport.Status.
+type AgentPresenceReportStatus string
 
 // AgentToken defines model for AgentToken.
 type AgentToken struct {
@@ -1440,6 +1471,9 @@ type RecoverAgentCredentialJSONRequestBody = CredentialRecoveryRequest
 // IntrospectAgentExecutionJSONRequestBody defines body for IntrospectAgentExecution for application/json ContentType.
 type IntrospectAgentExecutionJSONRequestBody = ExecutionIntrospectionRequest
 
+// ReportAgentPresenceJSONRequestBody defines body for ReportAgentPresence for application/json ContentType.
+type ReportAgentPresenceJSONRequestBody = AgentPresenceReport
+
 // ReportProvisioningStateJSONRequestBody defines body for ReportProvisioningState for application/json ContentType.
 type ReportProvisioningStateJSONRequestBody = ProvisioningStateReport
 
@@ -1752,6 +1786,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /agents/{agent}/execution/introspection (the `IntrospectAgentExecution` operationId).
 	IntrospectAgentExecution(ctx context.Context, agentGrn AgentGrn, params *IntrospectAgentExecutionParams, body IntrospectAgentExecutionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportAgentPresenceWithBody Report whether an agent is online, away or offline.
+	//
+	// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+	ReportAgentPresenceWithBody(ctx context.Context, agentGrn AgentGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportAgentPresence Report whether an agent is online, away or offline.
+	//
+	// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+	ReportAgentPresence(ctx context.Context, agentGrn AgentGrn, body ReportAgentPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportProvisioningStateWithBody Report what the operator sees of an agent's pod.
 	//
@@ -2475,6 +2529,46 @@ func (c *Client) IntrospectAgentExecutionWithBody(ctx context.Context, agentGrn 
 // Corresponds with POST /agents/{agent}/execution/introspection (the `IntrospectAgentExecution` operationId).
 func (c *Client) IntrospectAgentExecution(ctx context.Context, agentGrn AgentGrn, params *IntrospectAgentExecutionParams, body IntrospectAgentExecutionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewIntrospectAgentExecutionRequest(c.Server, agentGrn, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportAgentPresenceWithBody Report whether an agent is online, away or offline.
+//
+// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+func (c *Client) ReportAgentPresenceWithBody(ctx context.Context, agentGrn AgentGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportAgentPresenceRequestWithBody(c.Server, agentGrn, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportAgentPresence Report whether an agent is online, away or offline.
+//
+// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+func (c *Client) ReportAgentPresence(ctx context.Context, agentGrn AgentGrn, body ReportAgentPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportAgentPresenceRequest(c.Server, agentGrn, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3695,6 +3789,53 @@ func NewIntrospectAgentExecutionRequestWithBody(server string, agentGrn AgentGrn
 		req.Header.Set("Garam-Contract-Version", headerParam0)
 
 	}
+
+	return req, nil
+}
+
+// NewReportAgentPresenceRequest calls the generic ReportAgentPresence builder with application/json body
+func NewReportAgentPresenceRequest(server string, agentGrn AgentGrn, body ReportAgentPresenceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportAgentPresenceRequestWithBody(server, agentGrn, "application/json", bodyReader)
+}
+
+// NewReportAgentPresenceRequestWithBody constructs an http.Request for the ReportAgentPresence method, with any body, and a specified content type
+func NewReportAgentPresenceRequestWithBody(server string, agentGrn AgentGrn, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent", agentGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agents/" + pathParam0 + "/presence"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -4979,6 +5120,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /agents/{agent}/execution/introspection (the `IntrospectAgentExecution` operationId).
 	IntrospectAgentExecutionWithResponse(ctx context.Context, agentGrn AgentGrn, params *IntrospectAgentExecutionParams, body IntrospectAgentExecutionJSONRequestBody, reqEditors ...RequestEditorFn) (*IntrospectAgentExecutionResponse, error)
+
+	// ReportAgentPresenceWithBodyWithResponse Report whether an agent is online, away or offline.
+	//
+	// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+	ReportAgentPresenceWithBodyWithResponse(ctx context.Context, agentGrn AgentGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportAgentPresenceResponse, error)
+
+	// ReportAgentPresenceWithResponse Report whether an agent is online, away or offline.
+	//
+	// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+	ReportAgentPresenceWithResponse(ctx context.Context, agentGrn AgentGrn, body ReportAgentPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportAgentPresenceResponse, error)
 
 	// ReportProvisioningStateWithBodyWithResponse Report what the operator sees of an agent's pod.
 	//
@@ -6464,6 +6625,75 @@ func (r IntrospectAgentExecutionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r IntrospectAgentExecutionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportAgentPresenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReportAgentPresenceResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReportAgentPresenceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReportAgentPresenceResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReportAgentPresenceResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ReportAgentPresenceResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportAgentPresenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportAgentPresenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportAgentPresenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportAgentPresenceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8574,6 +8804,38 @@ func (c *ClientWithResponses) IntrospectAgentExecutionWithResponse(ctx context.C
 	return ParseIntrospectAgentExecutionResponse(rsp)
 }
 
+// ReportAgentPresenceWithBodyWithResponse Report whether an agent is online, away or offline.
+//
+// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+func (c *ClientWithResponses) ReportAgentPresenceWithBodyWithResponse(ctx context.Context, agentGrn AgentGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportAgentPresenceResponse, error) {
+	rsp, err := c.ReportAgentPresenceWithBody(ctx, agentGrn, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportAgentPresenceResponse(rsp)
+}
+
+// ReportAgentPresenceWithResponse Report whether an agent is online, away or offline.
+//
+// The agent's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and an agent that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The caller reports for the agent it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and an agent token outside the agent's lineage, epoch or dates 409.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agents/{agent}/presence (the `ReportAgentPresence` operationId).
+func (c *ClientWithResponses) ReportAgentPresenceWithResponse(ctx context.Context, agentGrn AgentGrn, body ReportAgentPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportAgentPresenceResponse, error) {
+	rsp, err := c.ReportAgentPresence(ctx, agentGrn, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportAgentPresenceResponse(rsp)
+}
+
 // ReportProvisioningStateWithBodyWithResponse Report what the operator sees of an agent's pod.
 //
 // What the calling operator says about the agent it provisioned outside garam (ADR-0012). garam learns this from the operator and from nowhere else: it dials no cluster and reads no pod, so an agent nobody reports on stays at `pending` and cannot be told from one that never started.
@@ -10280,6 +10542,63 @@ func ParseIntrospectAgentExecutionResponse(rsp *http.Response) (*IntrospectAgent
 			headers.GaramContractVersion = &value
 		}
 		response.Headers422 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReportAgentPresenceResponse parses an HTTP response from a ReportAgentPresenceWithResponse call
+func ParseReportAgentPresenceResponse(rsp *http.Response) (*ReportAgentPresenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportAgentPresenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	}
 
 	return response, nil

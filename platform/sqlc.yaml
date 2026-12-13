@@ -83,6 +83,15 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: migrations
+    queries: internal/product/postgres/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/product/postgres/db
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: migrations
     queries: internal/message/postgres/queries.sql
     gen:
       go:
@@ -133,5 +142,32 @@ sql:
       go:
         package: db
         out: internal/dpop/postgres/db
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: migrations
+    queries: internal/chat/postgres/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/chat/postgres/db
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: migrations
+    queries: internal/presence/postgres/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/presence/postgres/db
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: migrations
+    queries: internal/document/postgres/queries.sql
+    gen:
+      go:
+        package: db
+        out: internal/document/postgres/db
         sql_package: pgx/v5
         omit_unused_structs: true

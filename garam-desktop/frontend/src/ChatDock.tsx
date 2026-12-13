@@ -1,15 +1,15 @@
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import {
+  BotMessageSquareIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
-  MessageCircleIcon,
   Maximize2Icon,
   SendIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { DEFAULT_THREAD, type HubCore, type Participant } from "./hub";
+import type { HubCore, Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -74,7 +74,7 @@ export function ChatDock({
         onClick={() => setOpen(true)}
         className="fixed right-4 bottom-4 z-20 flex h-12 items-center gap-2.5 rounded-full border bg-popover px-4 text-sm font-semibold text-popover-foreground shadow-lg hover:bg-muted"
       >
-        <MessageCircleIcon aria-hidden className="size-4" />
+        <BotMessageSquareIcon aria-hidden className="size-4" />
         {t("dock.chats")}
       </button>
     );
@@ -175,10 +175,7 @@ function Room({
   bot: Participant;
 }) {
   const t = useT();
-  const read = useCallback(
-    () => core.conversation(bot.id, DEFAULT_THREAD),
-    [core, bot.id],
-  );
+  const read = useCallback(() => core.conversation(bot.id), [core, bot.id]);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -192,7 +189,7 @@ function Room({
     if (sending || !draft.trim()) return;
     setSending(true);
     setSendFailure(undefined);
-    core.send(bot.id, draft, DEFAULT_THREAD).then(
+    core.send(bot.id, draft).then(
       () => {
         // What was typed meanwhile stays.
         setDraft((now) => (now === draft ? "" : now));

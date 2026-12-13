@@ -36,10 +36,24 @@ type Service interface {
 	// End ends the registration id with the organization and unlinks
 	// its bot, which stays on this PC as it is with its memory.
 	End(ctx context.Context, id string) error
+	// Leave ends, on this PC alone, every registration with the
+	// organization this PC left, through the same unlink as an end the
+	// organization made (ADR-0251): the bot has no standing at once, its
+	// tag and credential go, and the owner is told. The organization is
+	// not asked, for this PC has left it. A registration already ended
+	// stays so.
+	Leave(ctx context.Context, organization string) error
 	// Deliver is the carrier: the organization's mail to each active
 	// registered bot's inbox, and the bot's replies back, with the bot's
 	// own credential. A registration that fails does not stop the others.
 	Deliver(ctx context.Context) error
+	// Present is the heartbeat: it says to each organization that each
+	// active registered bot is online while this PC runs it, with the
+	// bot's own credential, so the organization's People shows the bot's
+	// dot (ADR-0279). Nothing says offline when the PC closes: a report
+	// holds 90 seconds and ages out. A registration that fails does not
+	// stop the others.
+	Present(ctx context.Context) error
 	// Standing answers the organization bot is registered with and the
 	// state of that registration, and whether the bot is one at all. An
 	// ended registration is a standing: its bot is none of the owner's
@@ -49,6 +63,12 @@ type Service interface {
 	// has one. An organization's rules bind a bot only through it (bot
 	// ADR 0082).
 	Active(ctx context.Context, bot string) (Registration, bool, error)
+	// Acting answers the organization an active registered bot acts in
+	// and the credential it presents there, which the platform checks
+	// the bot's own permissions against (ADR-0275). A bot with no
+	// active registration is ErrNotRegistered, one whose credential
+	// this PC does not hold ErrNoCredential.
+	Acting(ctx context.Context, bot string) (Acting, error)
 	// Trace tells the organization of e, with the bot's credential.
 	botaccess.Tracer
 }
@@ -100,6 +120,24 @@ func (s *service) Active(ctx context.Context, bot string) (Registration, bool, e
 		return Registration{}, false, err
 	}
 	return r, true, nil
+}
+
+func (s *service) Acting(ctx context.Context, bot string) (Acting, error) {
+	r, ok, err := s.Active(ctx, bot)
+	if err != nil {
+		return Acting{}, err
+	}
+	if !ok {
+		return Acting{}, ErrNotRegistered
+	}
+	if !r.Credentialed {
+		return Acting{}, ErrNoCredential
+	}
+	token, err := s.credentials.Get(ctx, r.ID)
+	if err != nil {
+		return Acting{}, err
+	}
+	return Acting{Organization: r.Organization, Slug: r.Slug, Token: token}, nil
 }
 
 // kept makes the registration of remote, which this PC keeps under

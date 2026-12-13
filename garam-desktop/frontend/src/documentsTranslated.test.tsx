@@ -34,24 +34,25 @@ const names = (id: string) => id;
 test("the documents screen is in Korean", async () => {
   korean(<Documents core={core} />);
 
-  expect(await screen.findByRole("heading", { name: "문서" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "새 문서" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "새 폴더" })).toBeTruthy();
+  expect(
+    await screen.findByRole("searchbox", { name: "모든 문서 검색" }),
+  ).toBeTruthy();
   expect(screen.getByRole("navigation", { name: "문서" })).toBeTruthy();
 });
 
-test("the document tree names its root in Korean", () => {
+test("the document tree says in Korean that nothing matches", () => {
   korean(
     <DocumentTree
       folders={[]}
       documents={[]}
       closed={new Set()}
+      query="x"
       select={vi.fn()}
       toggle={vi.fn()}
     />,
   );
 
-  expect(screen.getByRole("button", { name: "모든 문서" })).toBeTruthy();
+  expect(screen.getByText("맞는 문서가 없습니다")).toBeTruthy();
 });
 
 test("a folder's page is in Korean", () => {

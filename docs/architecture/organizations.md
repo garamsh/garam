@@ -73,7 +73,8 @@ registered bot, and the owner cannot read its mailbox from garam.sh:
 the bot reads, takes and answers its mail with a credential of its own
 that the owner collects after acceptance, a later collection rotating it and being written to the trace
 (`issueRegisteredBotCredential`, `listRegisteredBotMail`,
-`takeRegisteredBotMail`, `replyRegisteredBotMail`), which every session
+`takeRegisteredBotMail`, `replyRegisteredBotMail`, and the bot's chat
+under §Chat), which every session
 is refused on and which ends with the registration and with its
 registrant
 ([ADR-0255](./adr/0255-a-registered-bot-reads-and-answers-its-mail-with-a-credential-of-its-own-and-the-organization-reads-who-opened-it.md)).
@@ -203,3 +204,179 @@ projects are addressed under their organization's HTTP paths, and their
 GRNs carry the owning org in the organization segment, so a group or
 project role is scoped to that resource alone ([authz.md](./authz.md)
 §Role-derived statements).
+
+## Products
+
+An organization keeps the products it makes in `platform/internal/product`
+([ADR-0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)),
+with the words the desktop uses for its own: a product has a manager,
+processes (each with an owner and the processes that may follow it), items
+that are open, waiting or done, and a promotion the Store shows.
+
+- A product is published only with a promotion and at least one process.
+- A cover is a PNG, JPEG, WebP or GIF of at most 512 KiB, kept as bytes and
+  served from its own path; SVG is refused.
+- A product has a kind (`code`, `docs`, `design`, `ops` or `other`) and a
+  duration in hours (0 for none stated), both part of its promotion
+  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)).
+- `iam:product.read` and `iam:product.work` go to every member and
+  `iam:product.manage` to owners and administrators; no machine identity
+  holds one. An item is worked by its process's owner (or a member of the
+  group that owns it) and the product's manager; an administrator holding
+  `iam:product.manage` may act for either.
+- `platform/api/openapi.yaml` (tag `product`) is authoritative for the
+  routes, and `platform/migrations/000114_org_products.up.sql` for the
+  tables.
+
+### Chat
+
+Members and bots of an organization talk in its chat
+([ADR-0274](./adr/0274-an-organization-has-a-chat-between-its-members-and-bots-that-the-console-shows-first-in-its-menu.md)).
+
+- A message goes to a participant (a member, an agent or an active
+  registered bot of the organization) or to one of its groups, and is
+  kept with the organization. A recipient of another organization and one
+  that does not exist are refused alike.
+- A direct message is read by its two participants alone, administrators
+  included; a group's message by the group's members.
+- `iam:chat.read` reads and `iam:chat.post` writes; owners,
+  administrators and members hold both.
+- A conversation with someone who has since left stays readable to the
+  other, and is closed to writing.
+- Unread is a per-reader mark that only moves forward and stops at the
+  last message the reader was shown; a group's unread starts when the
+  member joined it. Both lists are read in pages by a cursor.
+- A registered bot reads and answers the chat with its own credential
+  ([ADR-0276](./adr/0276-a-registered-bot-chats-through-its-own-credential-and-the-console-shows-the-chats-in-a-dock-and-in-its-list-column.md)):
+  `listBotChats`, `listBotChatMessages`, `postBotChatMessage` and
+  `readBotChat` under `/orgs/{org}/registered-bots/{bot}/chat`, the same
+  handlers over who is acting. The credential names the bot, so it is
+  the sender; no session opens these routes, and no `iam:chat.*` action
+  is asked of a bot. Ending the registration revokes the credential and
+  closes the chat.
+
+### Documents
+
+An organization keeps documents in folders that its members edit
+together ([ADR-0277](./adr/0277-an-organization-keeps-documents-in-folders-that-members-edit-together-and-the-console-lists-them-second-in-its-menu.md)).
+
+- A document has a format (`md`, `html`, `txt` or `canvas`), content up
+  to 128 KiB, an access for the organization's members (`edit` or
+  `view`) and a version; every version's content is kept.
+- A change names the version it was written over and is merged into the
+  latest with the desktop's rebase; where the same place changed it is
+  refused as a conflict, and a change that alters nothing is refused.
+- A canvas is accepted only if the desktop's `garam-canvas 1` parser
+  reads it.
+- `iam:document.read` and `iam:document.write` are held by owners,
+  administrators and members, `iam:document.manage` by owners and
+  administrators. A `view` document is changed by its author and by those
+  who manage; sharing is theirs too.
+- A document under another organization's path does not exist, and a
+  non-member is refused before anything is read. Lists carry no content
+  and are read in pages by a cursor.
+- A member files every document they made in a folder, or at the top,
+  with `iam:document.write`; it moves no one else's and writes no
+  version.
+
+### Cowork
+
+An organization keeps its Cowork as a tree of typed nodes in drawers
+([ADR-0287](./adr/0287-an-organization-keeps-its-cowork-as-a-tree-of-typed-nodes-in-drawers-with-a-trash-a-memory-and-a-history.md)),
+beside its documents until #2890.
+
+- A node is a `drawer`, `page`, `chat_room`, `schedule`, `todo`, `file`
+  or `canvas` at a path unique in the organization; a rename is a move.
+- Only a drawer holds nodes, three deep. A drawer names its nodes'
+  fields, default type, template and view, and a node's properties are
+  refused unless its drawer's fields take them.
+- `.trash` and `.memory` are reserved. Deleting moves into the trash;
+  restoring returns to the drawer left, or the top. Deleting for good is
+  the author's or theirs with `iam:document.manage`. Members do not reach
+  the memory.
+- Every change is a version, merged over the version it was written on.
+- Search matches names and bodies under a path, leaving out the trash
+  unless the path is in it.
+- A file node keeps one file of up to 8 MiB, and the Cowork holds at most
+  1 GiB per organization.
+- Members with `iam:document.write` pin up to 20 nodes for the whole
+  organization; a pin is no version, and a reserved node or one in the
+  trash is not pinned
+  ([ADR-0288](./adr/0288-an-organization-pins-cowork-nodes-reads-its-whole-tree-at-once-and-the-web-console-draws-its-cowork.md)).
+- The tree is one read of up to 2000 nodes without bodies, the trash and
+  the memory drawers included and what they hold left out; the web
+  console draws it, with the pins, in the list column of its Cowork
+  entry, and opens on the root drawer.
+- A chat room holds up to 50 members and active registered bots, who
+  talk in it in messages of up to 32 KiB; posting joins the room, and a
+  bot reads and posts with its own credential only in a room it is in.
+  A meeting started in a room is a page in the room's drawer whose body
+  is the notes, one on at a time, with who takes the notes; an action
+  item is a to-do linked from them
+  ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+
+### Presence and work
+
+Members and bots show whether they are online and what each was given
+to do ([ADR-0278](./adr/0278-an-organization-shows-whether-its-members-and-bots-are-online-and-what-each-was-given-to-do.md)).
+
+- A participant (a member, an agent or an active registered bot) reports
+  `online`, `away` or `offline`; a report holds 90 seconds, then the
+  participant is offline. A member reports for themselves and for the
+  active registered bots they own, and for no one else. An active
+  registered bot also reports itself with its own credential
+  ([ADR-0279](./adr/0279-a-registered-bot-reports-its-own-presence-with-its-credential-and-its-page-shows-its-dot-and-what-it-was-given.md)),
+  which the desktop does every 30 seconds while it runs the bot. An
+  agent reports itself on the machine listener under its execution
+  fence ([ADR-0280](./adr/0280-an-agent-reports-its-own-presence-under-its-execution-fence-and-a-member-sets-their-notifications-from-the-web.md)),
+  and is shown its dot as a person is.
+- Every member reads the organization's presence and the work items of
+  any of its participants; nothing of another organization is listed,
+  and a participant who left is not.
+- A work item has an assignee, a title, an optional place, a state
+  (`working`, `waiting`, `done`) and who gave it. Any member gives work
+  to a participant; the assignee, the giver and a bot's owner move it.
+- `iam:presence.read`, `iam:presence.report`, `iam:work.read`,
+  `iam:work.give` and `iam:work.update` decide; owners, administrators
+  and members hold all five.
+
+### The Store and orders
+
+A published product is listed to every signed-in person in the Store, and
+an order against it is an item at its first process plus a record
+([ADR-0267](./adr/0267-the-store-lists-published-products-and-an-order-is-an-item-on-the-makers-board-placed-for-a-person-an-organization-or-a-bot.md)).
+
+- An order is placed for the person, for an organization they belong to
+  and hold `iam:product.order` in (owners and administrators), or for an
+  active registered bot they own; there is no payment, and the maker
+  organization is the one whose plan counts it.
+- Finishing the item delivers the order with the item's content; asking
+  for changes reopens both; an open order is withdrawn, a delivered one is
+  not.
+- The orderer reads the orders they placed, with steps and the
+  conversation; the maker's organization reads the orders of its products
+  with `iam:product.read` and writes with `iam:product.work`.
+- An order outlives the product it was placed against.
+- An order carries documents its orderer attached and files its maker
+  handed over, kept as bytes in the platform's database behind
+  `product.Market` and read only as downloads: at most 8 MiB a file, 10
+  attached and 20 handed over an order, a name without a path
+  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). `turn` says whose move an open order waits for: the
+  orderer's when the maker spoke last, the maker's otherwise, and none
+  once it is delivered or withdrawn. A file over 8 MiB is refused with a
+  413 and one of a type the platform does not take with a 415; the
+  waiting files of a person are counted under a lock, so two uploads at
+  once cannot pass the cap.
+- A registered bot works products and orders as itself, with the bearer
+  of its own credential: a system policy permits it `iam:product.read`
+  and `iam:product.work` and not `iam:product.manage`, an organization
+  narrows that with a forbid, a bot places an order for itself and reads
+  only its own, and the platform mails a process's owners when an item
+  reaches it ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)).
+- A read of one published product answers its chain of processes and the
+  maker's counts of published products, members and active registered
+  bots; the listing answers neither, and filters by `kind`.
+- `platform/api/openapi.yaml` (tag `product`) is authoritative for the
+  routes under `/store` and `/orgs/{org}/product-orders`, and
+  `platform/migrations/000115_store_orders.up.sql` and
+  `000120_store_files.up.sql` for the tables.

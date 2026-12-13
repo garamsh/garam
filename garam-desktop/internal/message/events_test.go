@@ -13,9 +13,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
-func (h *hub) events(t *testing.T, bot, thread string) []message.Event {
+func (h *hub) events(t *testing.T, bot string) []message.Event {
 	t.Helper()
-	all, err := h.Events(t.Context(), participant.OwnerID, bot, thread)
+	all, err := h.Events(t.Context(), participant.OwnerID, bot)
 	require.NoError(t, err)
 	return all
 }
@@ -27,7 +27,7 @@ func TestEvents_ShowToolUsesOfTheTasksOfTheConversation(t *testing.T) {
 	require.NoError(t, h.RecordToolUse(t.Context(), "mira", start.ID, "send_chat"))
 	require.NoError(t, h.RecordToolUse(t.Context(), "mira", start.ID, "read_mail"))
 
-	got := h.events(t, "mira", "")
+	got := h.events(t, "mira")
 
 	require.Len(t, got, 2)
 	assert.Equal(t, message.EventToolUse, got[0].Kind)
@@ -35,8 +35,7 @@ func TestEvents_ShowToolUsesOfTheTasksOfTheConversation(t *testing.T) {
 	assert.Equal(t, start.ID, got[0].Task)
 	assert.Equal(t, "send_chat", got[0].Tool)
 	assert.Equal(t, "read_mail", got[1].Tool)
-	assert.Empty(t, h.events(t, "noor", ""), "another bot's conversation has none of them")
-	assert.Empty(t, h.events(t, "mira", "other"), "another thread has none of them")
+	assert.Empty(t, h.events(t, "noor"), "another bot's conversation has none of them")
 }
 
 func TestEvents_ShowAnotherBotsAnswerIntoTheChain(t *testing.T) {
@@ -52,7 +51,7 @@ func TestEvents_ShowAnotherBotsAnswerIntoTheChain(t *testing.T) {
 	require.NoError(t, err)
 
 	var got []message.Event
-	for _, e := range h.events(t, "mira", "") {
+	for _, e := range h.events(t, "mira") {
 		if e.Kind == message.EventAnswer {
 			got = append(got, e)
 		}
@@ -75,12 +74,12 @@ func TestRecordToolUse_KeepsTheNewestOfAConversation(t *testing.T) {
 		require.NoError(t, h.RecordToolUse(t.Context(), "mira", start.ID, fmt.Sprintf("tool_%03d", i)))
 	}
 
-	got := h.events(t, "mira", "")
+	got := h.events(t, "mira")
 
 	require.Len(t, got, message.MaxToolUses)
 	assert.Equal(t, "tool_005", got[0].Tool, "the oldest five were dropped")
 	assert.Equal(t, fmt.Sprintf("tool_%03d", message.MaxToolUses+4), got[len(got)-1].Tool)
-	assert.Len(t, h.events(t, "noor", ""), 1, "another conversation keeps its own")
+	assert.Len(t, h.events(t, "noor"), 1, "another conversation keeps its own")
 }
 
 func TestEvents_AnswerTheNewestOnly(t *testing.T) {
@@ -98,7 +97,7 @@ func TestEvents_AnswerTheNewestOnly(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	got := h.events(t, "mira", "")
+	got := h.events(t, "mira")
 
 	require.Len(t, got, message.MaxEvents)
 	assert.Equal(t, "answer 003", got[0].Body)
@@ -109,14 +108,14 @@ func TestEvents_ShowTheWorkerStartingTheTask(t *testing.T) {
 	h := team(t)
 	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	assert.Empty(t, h.events(t, "mira", ""), "a task nobody has taken up has no start")
+	assert.Empty(t, h.events(t, "mira"), "a task nobody has taken up has no start")
 
 	h.deliver(t)
-	assert.Empty(t, h.events(t, "mira", ""), "a task the daemon holds waiting has not started")
+	assert.Empty(t, h.events(t, "mira"), "a task the daemon holds waiting has not started")
 
 	require.NoError(t, h.api.StartMessageTask("mira", "start", start.ID))
 	h.deliver(t)
-	got := h.events(t, "mira", "")
+	got := h.events(t, "mira")
 
 	require.Len(t, got, 1)
 	assert.Equal(t, message.EventWorkerStart, got[0].Kind)
@@ -124,9 +123,8 @@ func TestEvents_ShowTheWorkerStartingTheTask(t *testing.T) {
 	assert.Equal(t, start.ID, got[0].Task)
 	assert.False(t, got[0].At.IsZero())
 	h.deliver(t)
-	assert.Equal(t, got, h.events(t, "mira", ""), "a later read keeps the first start")
-	assert.Empty(t, h.events(t, "mira", "other"), "another thread has none of them")
-	assert.Empty(t, h.events(t, "noor", ""), "another bot's conversation has none of them")
+	assert.Equal(t, got, h.events(t, "mira"), "a later read keeps the first start")
+	assert.Empty(t, h.events(t, "noor"), "another bot's conversation has none of them")
 }
 
 func TestEvents_ShowTheStartOfATaskTheDaemonAlreadyHeldWhenItBegins(t *testing.T) {
@@ -137,12 +135,12 @@ func TestEvents_ShowTheStartOfATaskTheDaemonAlreadyHeldWhenItBegins(t *testing.T
 
 	h.deliver(t)
 	h.deliver(t)
-	assert.Empty(t, h.events(t, "mira", ""), "a task held and not begun has no start")
+	assert.Empty(t, h.events(t, "mira"), "a task held and not begun has no start")
 
 	require.NoError(t, h.api.StartMessageTask("mira", "start", task.ID))
 	h.deliver(t)
 
-	got := h.events(t, "mira", "")
+	got := h.events(t, "mira")
 	require.Len(t, got, 1)
 	assert.Equal(t, task.ID, got[0].Task)
 }
@@ -157,7 +155,7 @@ func TestEvents_ShowTheStartOfATaskThatBeganAndEndedBetweenTwoReads(t *testing.T
 
 	h.deliver(t)
 
-	got := h.events(t, "mira", "")
+	got := h.events(t, "mira")
 	require.Len(t, got, 1, "the start of a task already ended")
 	assert.Equal(t, message.EventWorkerStart, got[0].Kind)
 }
@@ -182,10 +180,32 @@ func TestEvents_AnswerTheNewestWhenThereAreMoreThanTheCap(t *testing.T) {
 		last = next
 	}
 
-	got := h.events(t, "mira", "")
+	got := h.events(t, "mira")
 
 	require.Len(t, got, message.MaxEvents)
 	assert.Equal(t, message.EventToolUse, got[0].Kind, "the oldest events are the ones dropped")
 	assert.Equal(t, message.EventWorkerStart, got[len(got)-1].Kind)
 	assert.Equal(t, last.ID, got[len(got)-1].Task, "the newest start is kept")
+}
+
+func TestWaiting_ListsTheTasksThatWaitForTheBotOldestFirst(t *testing.T) {
+	h := team(t)
+	first, err := h.ask(t, "mira", "first")
+	require.NoError(t, err)
+	second, err := h.ask(t, "mira", "second")
+	require.NoError(t, err)
+	_, err = h.ask(t, "noor", "elsewhere")
+	require.NoError(t, err)
+
+	waiting, err := h.Waiting(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Len(t, waiting, 2)
+	assert.Equal(t, []string{first.ID, second.ID}, []string{waiting[0].ID, waiting[1].ID})
+
+	h.deliver(t)
+	waiting, err = h.Waiting(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Len(t, waiting, 1, "the one the bot took up no longer waits")
+	assert.Equal(t, second.ID, waiting[0].ID)
+	assert.Equal(t, message.TaskPending, waiting[0].Task)
 }

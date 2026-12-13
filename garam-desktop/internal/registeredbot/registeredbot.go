@@ -31,6 +31,9 @@ type Offer struct {
 	SOUL string `json:"soul"`
 	// Isolation is isolated or on_this_pc, as the PC's workspace reads.
 	Isolation string `json:"isolation"`
+	// WorkspaceKind is the kind of workspace the owner chose for the bot
+	// a registration makes. Empty follows the PC's default.
+	WorkspaceKind string `json:"workspaceKind"`
 }
 
 // Registration is one of this PC's registered bots.
@@ -54,6 +57,9 @@ type Registration struct {
 	// Isolation is the isolation the organization was last told, isolated
 	// or on_this_pc, empty before it was told.
 	Isolation string `json:"isolation"`
+	// WorkspaceKind is the kind of workspace the owner chose for the bot,
+	// empty where it follows the PC's default.
+	WorkspaceKind string `json:"workspaceKind"`
 	// Removed says the bot was deleted from this PC after the
 	// registration ended.
 	Removed bool `json:"removed"`
@@ -93,6 +99,19 @@ var (
 	// ErrSOUL is an offer with no SOUL or no name.
 	ErrSOUL = errorx.NewWithCode(errorx.KindInvalidArgument, "registeredbot.soul", "offer a name and a SOUL", nil)
 )
+
+// Acting is what an active registered bot presents to the platform: the
+// organization it acts in and its own credential.
+type Acting struct {
+	Organization string
+	Slug         string
+	Token        string
+}
+
+// ErrNotRegistered is a bot with no active registration, which has no
+// organization to act in.
+var ErrNotRegistered = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.not_registered",
+	"that bot is not registered with an organization", nil)
 
 // ErrNoCredential is a registered bot whose credential this PC does not
 // hold: it was never collected, or the keyring lost it.

@@ -154,3 +154,42 @@ export {
   requestBotCreation,
   withdrawBotCreationRequest,
 } from "./api/bot-request-writes";
+export { markChatRead, postChatMessage } from "./api/chat-writes";
+export {
+  changeWorkItem,
+  giveWork,
+  reportPresence,
+} from "./api/presence-writes";
+export {
+  changeDocument,
+  createDocument,
+  createDocumentFolder,
+  moveOwnDocuments,
+  shareDocument,
+} from "./api/document-writes";
+export {
+  changeCoworkBody,
+  createCoworkNode,
+  pinCoworkNode,
+  purgeCoworkNode,
+  renameCoworkNode,
+  restoreCoworkNode,
+  trashCoworkNode,
+  unpinCoworkNode,
+} from "./api/cowork-writes";
+export {
+  addProductItem,
+  addProductProcess,
+  createProduct,
+  moveProductItem,
+  promoteProduct,
+  publishProduct,
+  removeOrderResult,
+  sayToOrderer,
+} from "./api/product-writes";
+export {
+  askChanges,
+  placeOrder,
+  sayInOrder,
+  withdrawOrder,
+} from "./api/store-writes";

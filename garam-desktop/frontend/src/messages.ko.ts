@@ -1,10 +1,13 @@
 import { botsKo } from "./messages.bots.ko";
 import { chatKo } from "./messages.chat.ko";
+import { coworkKo } from "./messages.cowork.ko";
 import { docsKo } from "./messages.docs.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./messages.inbox.ko";
 import { settingsKo } from "./messages.settings.ko";
+import { orgKo } from "./messages.org.ko";
 import { shellKo } from "./messages.shell.ko";
+import { storeKo } from "./messages.store.ko";
 
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.
@@ -28,6 +31,12 @@ export const ko: Record<Word, string> = {
   "shell.tabs": "열린 화면",
   "shell.closeTab": "{name} 닫기",
   "shell.newTab": "새 탭",
+  "commands.title": "명령",
+  "commands.find": "명령 찾기",
+  "commands.none": "찾는 명령이 없어요",
+  "commands.closeTab": "탭 닫기",
+  "commands.list": "명령 목록 보기",
+  "commands.open": "{name} 열기",
 
   "dock.chats": "채팅",
   "dock.back": "채팅 목록으로",
@@ -96,8 +105,6 @@ export const ko: Record<Word, string> = {
     "이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”로 데몬에 그 로그인을 넘기세요. 이 엔진을 쓰는 모든 봇이 같은 로그인을 사용합니다.",
   "settings.notifications": "알림",
   "settings.look": "화면과 언어",
-  "settings.here": "이 PC의 조직 설정",
-  "settings.membership": "내 멤버십",
   "settings.join": "참여 / 만들기",
   "settings.groups": "그룹과 리드",
   "settings.permissions": "권한",
@@ -112,8 +119,6 @@ export const ko: Record<Word, string> = {
   "settings.me": "나",
   "settings.thisPc": "이 PC",
   "settings.organization": "조직",
-  "settings.organizationNamed": "조직 · {name}",
-  "settings.roleFailed": "역할을 읽지 못해 멤버 화면으로 보여 드립니다.",
 
   "look.theme": "테마",
   "look.system": "시스템",
@@ -244,10 +249,6 @@ export const ko: Record<Word, string> = {
   "profile.renameFailed": "이름을 변경하지 못했습니다: {reason}",
 
   "here.title": "이 PC",
-  "here.noBot": "이 PC에 아직 봇이 없습니다.",
-  "here.mainBot": "대표 봇",
-  "here.shown": "조직에 등록한 봇",
-  "here.ownedBy": "소유자: {owner}",
   "here.leaveOrg": "{name} 나가기",
   "here.leaveAsk": "{name}에서 나가시겠습니까?",
   "here.leaveStays": "이 PC의 봇과 문서는 그대로 남습니다.",
@@ -326,6 +327,9 @@ export const ko: Record<Word, string> = {
   ...chatKo,
   ...botsKo,
   ...docsKo,
+  ...storeKo,
   ...inboxKo,
   ...shellKo,
+  ...orgKo,
+  ...coworkKo,
 };

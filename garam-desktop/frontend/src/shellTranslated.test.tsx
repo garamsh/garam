@@ -207,21 +207,16 @@ test("the conversation's header and composer are in Korean", () => {
     <Conversation
       core={stubHub}
       other={{ id: "ada", name: "Ada", kind: Kind.KindBot } as Participant}
-      rename={async () => {}}
-      close={async () => {}}
       working={false}
       draft=""
       setDraft={() => {}}
-      settings={() => {}}
-      mail={() => {}}
-      bots={() => {}}
+      doing={() => {}}
+      sent={() => {}}
     />,
   );
   screen.getByText("대기 중");
-  screen.getByRole("button", { name: "봇 설정" });
-  screen.getByRole("button", { name: "더 보기" });
+  screen.getByRole("button", { name: "하는 일" });
   screen.getByRole("button", { name: "별표" });
-  screen.getByRole("group", { name: "보내는 방식" });
   screen.getByRole("textbox", { name: "Ada에게 메시지" });
   screen.getByRole("button", { name: "보내기" });
 });

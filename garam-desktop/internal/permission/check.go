@@ -123,10 +123,9 @@ func (s *service) send(
 	if !settings.BotToBot && from.Kind == participant.KindBot && to.Kind == participant.KindBot {
 		return AnswerDeny, nil
 	}
-	// 5, 6 and 7
+	// 5 and 7; the hand-off rule, 6, retired with the hub's products (ADR-0275)
 	for _, rule := range []func() (bool, error){
 		func() (bool, error) { return s.replies(ctx, from.ID, to.ID, about.RepliedTo) },
-		func() (bool, error) { return s.handsOn(ctx, from.ID, to.ID, about.HandOff) },
 		func() (bool, error) { return s.inGroup(ctx, from.ID, to.ID) },
 	} {
 		allowed, err := rule()
@@ -169,21 +168,6 @@ func (s *service) replies(ctx context.Context, from, to, message string) (bool, 
 		return false, fmt.Errorf("read the message %q: %w", message, err)
 	}
 	return sender == to && !replied, nil
-}
-
-func (s *service) handsOn(ctx context.Context, from, to string, handOff HandOff) (bool, error) {
-	if handOff.Owner == "" || handOff.NextOwner == "" {
-		return false, nil
-	}
-	owner, err := s.participants.Resolve(ctx, handOff.Owner)
-	if err != nil {
-		return false, fmt.Errorf("check the owner %q: %w", handOff.Owner, err)
-	}
-	next, err := s.participants.Resolve(ctx, handOff.NextOwner)
-	if err != nil {
-		return false, fmt.Errorf("check the owner %q: %w", handOff.NextOwner, err)
-	}
-	return owner.ID == from && next.ID == to, nil
 }
 
 func (s *service) inGroup(ctx context.Context, from, to string) (bool, error) {

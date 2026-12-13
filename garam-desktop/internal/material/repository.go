@@ -10,4 +10,7 @@ type Repository interface {
 	// Organizations answers the organizations of what bot handled,
 	// sorted, each once.
 	Organizations(ctx context.Context, bot string) ([]string, error)
+	// Tagged answers the organization of each item of kind that any bot
+	// handled, ordered by item and organization, each pair once.
+	Tagged(ctx context.Context, kind Kind) ([]Tag, error)
 }

@@ -3,24 +3,21 @@ import {
   BotPermissionService,
   ConnectorService,
   DocumentService,
+  MaterialService,
   MessageService,
   ParticipantService,
-  ProductService,
   SecretService,
   SettingsService,
-  StoreService,
   UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type * as material from "../bindings/github.com/garamsh/garam/garam-desktop/internal/material";
 import type * as message from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import type * as order from "../bindings/github.com/garamsh/garam/garam-desktop/internal/order";
 import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as permission from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
-import type * as product from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
 import type * as secret from "../bindings/github.com/garamsh/garam/garam-desktop/internal/secret";
-import { State as ItemState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
 
 // The types of what the hub takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -55,10 +52,6 @@ export type Upload = message.Upload;
 // One message as the hub keeps it.
 export type Sent = message.Message;
 export type Conversation = message.Conversation;
-// One conversation of a bot with the owner: its default one, whose id
-// is DEFAULT_THREAD, or a topic.
-export type Thread = message.Thread;
-export const DEFAULT_THREAD = "default";
 export type Mail = message.Mail;
 // What a bot asks the owner to grant it.
 export type GrantRequest = message.Request;
@@ -77,6 +70,11 @@ export type FolderRules = Awaited<
   ReturnType<typeof DocumentService.DocumentFolders>
 >;
 export type DocumentEditor = document.Editor;
+// A document being edited now and its editors.
+export type DocumentEditing = document.Editing;
+// The organization one mail or document belongs to, as the bots that
+// handled it recorded it.
+export type OrganizationTag = material.Tag;
 export type DocumentVersion = document.Version;
 export type Suggestion = document.Suggestion;
 export type NewSuggestion = document.NewSuggestion;
@@ -97,20 +95,6 @@ export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
-export { ItemState };
-export { Woken } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/product";
-export type Order = order.Order;
-export type OrderDraft = order.Draft;
-export { State as OrderState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/order";
-export type Product = product.Product;
-export type ProductDraft = product.ProductDraft;
-export type Promotion = product.Promotion;
-export type Process = product.Process;
-export type ProcessDraft = product.ProcessDraft;
-export type Item = product.Item;
-export type ItemDraft = product.ItemDraft;
-export type Move = product.Move;
-export type ItemFilter = product.Filter;
 
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
@@ -127,56 +111,27 @@ export const hubCore = {
   setLook: async (bot: string, look: string) => {
     await ParticipantService.SetLook(bot, look);
   },
-  conversation: async (bot: string, thread?: string) =>
-    (thread && thread !== DEFAULT_THREAD
-      ? await MessageService.ConversationIn(bot, thread)
-      : await MessageService.Conversation(bot)) ?? [],
+  conversation: async (bot: string) =>
+    (await MessageService.Conversation(bot)) ?? [],
   // What happened in the conversation besides messages: the tools the bot
   // used and the answers other bots sent it, in order.
-  conversationEvents: async (bot: string, thread?: string) =>
-    (await MessageService.ConversationEvents(
-      bot,
-      thread && thread !== DEFAULT_THREAD ? thread : "",
-    )) ?? [],
-  // The bot's open conversations, the default one first.
-  threads: async (bot: string) => (await MessageService.Threads(bot)) ?? [],
-  createThread: async (bot: string, title: string) =>
-    await MessageService.CreateThread(bot, title),
-  renameThread: async (thread: string, title: string) => {
-    await MessageService.RenameThread(thread, title);
-  },
-  // A closed topic takes no message and is no longer listed.
-  closeThread: async (thread: string) => {
-    await MessageService.CloseThread(thread);
-  },
+  conversationEvents: async (bot: string) =>
+    (await MessageService.ConversationEvents(bot)) ?? [],
   // The chat between two participants, which the owner only reads.
   conversationBetween: async (a: string, b: string) =>
     (await MessageService.ConversationBetween(a, b)) ?? [],
+  // The messages whose tasks wait in the hub for the bot, oldest first.
+  waiting: async (bot: string) => (await MessageService.Waiting(bot)) ?? [],
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
-  send: async (bot: string, body: string, thread?: string) => {
-    if (thread && thread !== DEFAULT_THREAD) {
-      await MessageService.SendMessageIn(bot, thread, body);
-    } else {
-      await MessageService.SendMessage(bot, body);
-    }
+  send: async (bot: string, body: string) => {
+    await MessageService.SendMessage(bot, body);
   },
-  // Sends the chat with files attached, in the default conversation or a
-  // topic's; the core keeps each file's bytes and lists its name, type and
-  // size on the entry.
-  sendWithFiles: async (
-    bot: string,
-    body: string,
-    files: Upload[],
-    thread?: string,
-  ) => {
-    await MessageService.SendMessageWithFiles(
-      bot,
-      thread || DEFAULT_THREAD,
-      body,
-      files,
-    );
+  // Sends the chat with files attached; the core keeps each file's bytes
+  // and lists its name, type and size on the entry.
+  sendWithFiles: async (bot: string, body: string, files: Upload[]) => {
+    await MessageService.SendMessageWithFiles(bot, body, files);
   },
   // The file at index of a message, in the order it was attached.
   messageFile: async (message: string, index: number) =>
@@ -185,9 +140,11 @@ export const hubCore = {
   sendMail: async (recipient: string, body: string, repliedTo: string) => {
     await MessageService.SendMail(recipient, body, repliedTo);
   },
-  // The participant's mail, oldest first.
-  inbox: async (participant: string) =>
-    (await MessageService.Inbox(participant)) ?? [],
+  // The mail the participant sent or received, oldest first: its
+  // threads with each participant on the other end. What it sent reads
+  // as read.
+  exchanged: async (participant: string) =>
+    (await MessageService.Exchanged(participant)) ?? [],
   // Marks one of the owner's mails read.
   markRead: async (mail: string) => {
     await MessageService.MarkRead(mail);
@@ -287,6 +244,16 @@ export const hubCore = {
   // Who has the document open or changed it a moment ago.
   documentEditors: async (id: string) =>
     (await DocumentService.DocumentEditors(id)) ?? [],
+  // Every document being edited now with its editors, in one read.
+  documentsEditing: async () =>
+    (await DocumentService.DocumentsEditing()) ?? [],
+  // The organization of each document a bot handled: a document no bot
+  // handled has none.
+  documentOrganizations: async () =>
+    (await MaterialService.DocumentOrganizations()) ?? [],
+  // The organization of each mail a bot handled.
+  mailOrganizations: async () =>
+    (await MaterialService.MailOrganizations()) ?? [],
   // Every version, the latest first.
   documentHistory: async (id: string) =>
     (await DocumentService.DocumentHistory(id)) ?? [],
@@ -346,61 +313,6 @@ export const hubCore = {
   groups: async () => (await ParticipantService.Groups()) ?? [],
   createGroup: async (group: NewGroup) =>
     await ParticipantService.CreateGroup(group),
-  products: async () => (await ProductService.Products()) ?? [],
-  // A product with its processes, in the order they were added.
-  product: async (id: string) => {
-    const { processes, ...product } = await ProductService.Product(id);
-    return { product, processes: processes ?? [] };
-  },
-  createProduct: async (draft: ProductDraft) =>
-    await ProductService.CreateProduct(draft),
-  changeProduct: async (id: string, draft: ProductDraft) =>
-    await ProductService.ChangeProduct(id, draft),
-  // What the Store shows of a product, and whether it shows it.
-  setPromotion: async (id: string, promotion: Promotion) =>
-    await ProductService.SetPromotion(id, promotion),
-  publish: async (id: string) => await ProductService.Publish(id),
-  unpublish: async (id: string) => await ProductService.Unpublish(id),
-  // The orders the current organization's products received, one order
-  // with its steps and result, and an order the owner places.
-  orders: async () => (await StoreService.Orders()) ?? [],
-  order: async (id: string) => await StoreService.Order(id),
-  placeOrder: async (product: string, draft: OrderDraft) =>
-    await StoreService.PlaceOrder(product, draft),
-  // Removes the product with its processes and items.
-  removeProduct: async (id: string) => {
-    await ProductService.RemoveProduct(id);
-  },
-  addProcess: async (product: string, draft: ProcessDraft) =>
-    await ProductService.AddProcess(product, draft),
-  changeProcess: async (id: string, draft: ProcessDraft) =>
-    await ProductService.ChangeProcess(id, draft),
-  removeProcess: async (id: string) => {
-    await ProductService.RemoveProcess(id);
-  },
-  // The items the filter's non-empty fields match; owner matches a
-  // group's lead too.
-  items: async (filter: Partial<ItemFilter>) =>
-    (await ProductService.Items({
-      product: "",
-      process: "",
-      owner: "",
-      state: ItemState.$zero,
-      ...filter,
-    })) ?? [],
-  // An item with its moves, the first first.
-  item: async (id: string) => {
-    const { moves, ...item } = await ProductService.Item(id);
-    return { item, moves: moves ?? [] };
-  },
-  createItem: async (draft: ItemDraft) =>
-    await ProductService.CreateItem(draft),
-  changeItem: async (id: string, draft: ItemDraft) =>
-    await ProductService.ChangeItem(id, draft),
-  // Hands the item to one next process, or to several as sub-items.
-  handOn: async (item: string, next: string[]) =>
-    await ProductService.HandOn(item, next),
-  finishItem: async (id: string) => await ProductService.FinishItem(id),
   // Asks garam.sh whether a release newer than this app exists.
   checkUpdate: async () => await UpdateService.CheckUpdate(),
 };

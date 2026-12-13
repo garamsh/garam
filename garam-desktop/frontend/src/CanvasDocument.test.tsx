@@ -202,9 +202,11 @@ test("the owner makes a canvas with a first page", async () => {
     ...doc(draft.content),
     id: "c9",
   }));
-  render(<Documents core={hubOf(doc(canvas()), { createDocument })} />);
+  const core = hubOf(doc(canvas()), { createDocument });
+  const view = render(<Documents core={core} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "New document" }));
+  await screen.findByRole("button", { name: "Logo" });
+  view.rerender(<Documents core={core} ask={{ what: "document" }} />);
   fireEvent.change(screen.getByLabelText("Title"), {
     target: { value: "Logo" },
   });

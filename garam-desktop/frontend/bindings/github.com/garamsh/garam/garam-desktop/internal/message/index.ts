@@ -17,6 +17,5 @@ export type {
     Mail,
     Message,
     Request,
-    Thread,
     Upload
 } from "./models.js";

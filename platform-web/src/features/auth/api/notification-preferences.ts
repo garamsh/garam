@@ -18,6 +18,9 @@ export type NotificationKind = keyof Notifications;
 
 const KINDS = ["chats", "handOffs", "faults", "email"] as const;
 
+/** The kinds a member turns on or off, as opposed to where mail goes. */
+export type NotificationChoice = Exclude<NotificationKind, "address">;
+
 const PreferencesParser = parserFor<components["schemas"]["Preferences"]>()(
   z.object({
     notifications: z.object({
@@ -25,6 +28,7 @@ const PreferencesParser = parserFor<components["schemas"]["Preferences"]>()(
       handOffs: z.boolean(),
       faults: z.boolean(),
       email: z.boolean(),
+      address: z.string(),
     }),
     language: z.enum(["system", "en", "ko"]),
   }),
@@ -65,7 +69,7 @@ export async function readNotifications(): Promise<NotificationsState> {
  * what was asked.
  */
 export async function setNotification(
-  kind: NotificationKind,
+  kind: NotificationChoice,
   on: boolean,
 ): Promise<NotificationsState> {
   if (!KINDS.includes(kind) || typeof on !== "boolean") {
@@ -77,6 +81,28 @@ export async function setNotification(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         notifications: { [kind]: on },
+      } satisfies components["schemas"]["PreferencesPatch"]),
+    }),
+  );
+}
+
+/**
+ * Sets where mail goes, or clears it with an empty address. The
+ * platform refuses what is not one bare address, and clearing the
+ * address of one who has email on; the answer says which it kept.
+ */
+export async function setNotificationAddress(
+  address: string,
+): Promise<NotificationsState> {
+  if (typeof address !== "string" || address.length > 254) {
+    return { status: "unavailable" };
+  }
+  return settle(
+    garamFetchAuthenticated("/me/preferences", PreferencesParser, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        notifications: { address },
       } satisfies components["schemas"]["PreferencesPatch"]),
     }),
   );

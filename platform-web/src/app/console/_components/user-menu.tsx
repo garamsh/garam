@@ -27,9 +27,11 @@ import {
   logOut,
   readNotifications,
   setNotification,
-  type NotificationKind,
+  setNotificationAddress,
+  type NotificationChoice,
   type NotificationsState,
 } from "@/features/auth/actions";
+import { Input } from "@garam/design/ui/input";
 import { useTheme } from "@/hooks/use-theme";
 import { LOCALES, isLocale } from "@/lib/locale";
 import { useLocale, useTranslator } from "@/lib/messages/locale-context";
@@ -48,7 +50,8 @@ const NOTIFICATIONS = [
   { kind: "chats", label: "shell.notifications.chats" },
   { kind: "handOffs", label: "shell.notifications.handOffs" },
   { kind: "faults", label: "shell.notifications.faults" },
-] as const satisfies readonly { kind: NotificationKind; label: string }[];
+  { kind: "email", label: "shell.notifications.email" },
+] as const satisfies readonly { kind: NotificationChoice; label: string }[];
 
 /**
  * The member's notification choices, read from the platform each
@@ -59,21 +62,39 @@ function NotificationChoices() {
   const t = useTranslator();
   const [state, setState] = useState<NotificationsState | null>(null);
   const [failed, setFailed] = useState(false);
+  const [address, setAddress] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
     void readNotifications().then((read) => {
-      if (current) setState(read);
+      if (!current) return;
+      setState(read);
+      if (read.status === "ok") setAddress(read.notifications.address);
     });
     return () => {
       current = false;
     };
   }, []);
 
-  const choose = (kind: NotificationKind, on: boolean) => {
+  const choose = (kind: NotificationChoice, on: boolean) => {
     void setNotification(kind, on).then((saved) => {
       setFailed(saved.status !== "ok");
       if (saved.status === "ok") setState(saved);
+    });
+  };
+
+  // The address is written when the member leaves the field or presses
+  // Enter, and only if it changed; what the platform answers is shown,
+  // so a refused address does not look kept.
+  const saveAddress = (value: string) => {
+    if (state?.status !== "ok" || value.trim() === state.notifications.address)
+      return;
+    void setNotificationAddress(value.trim()).then((saved) => {
+      setFailed(saved.status !== "ok");
+      if (saved.status === "ok") {
+        setState(saved);
+        setAddress(saved.notifications.address);
+      }
     });
   };
 
@@ -91,12 +112,35 @@ function NotificationChoices() {
           <DropdownMenuCheckboxItem
             key={kind}
             checked={state.notifications[kind]}
+            disabled={kind === "email" && state.notifications.address === ""}
             onSelect={(event) => event.preventDefault()}
             onCheckedChange={(on) => choose(kind, on)}
           >
             {t(label)}
           </DropdownMenuCheckboxItem>
         ))
+      )}
+      {state?.status === "ok" && (
+        <div className="px-2 py-1.5">
+          <Input
+            type="email"
+            aria-label={t("shell.notifications.address")}
+            placeholder={t("shell.notifications.address")}
+            maxLength={254}
+            value={address ?? ""}
+            onChange={(event) => setAddress(event.target.value)}
+            onBlur={(event) => saveAddress(event.target.value)}
+            onKeyDown={(event) => {
+              // The menu would take letters for a search and Enter for a
+              // choice.
+              event.stopPropagation();
+              if (event.key === "Enter") saveAddress(event.currentTarget.value);
+            }}
+          />
+          <p className="mt-1.5 max-w-56 text-xs text-muted-foreground">
+            {t("shell.notifications.mailed")}
+          </p>
+        </div>
       )}
       {failed && (
         <p role="alert" className="px-2 py-1.5 text-sm text-destructive">

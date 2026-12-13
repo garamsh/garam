@@ -32,3 +32,17 @@ func TestParseNickname_TrimsAndBounds(t *testing.T) {
 		assert.True(t, errorx.IsKind(err, errorx.KindInvalidArgument), name)
 	}
 }
+
+func TestParseAddress_AcceptsOneBareAddressAndNothingElse(t *testing.T) {
+	got, err := user.ParseAddress("  ada@example.com ")
+	require.NoError(t, err)
+	assert.Equal(t, "ada@example.com", got)
+	cleared, err := user.ParseAddress(" ")
+	require.NoError(t, err)
+	assert.Empty(t, cleared)
+
+	for _, bad := range []string{"ada", "Ada <ada@example.com>", "a@example.com, b@example.com", "a@example.com\r\nBcc: v@example.com", "a@" + strings.Repeat("b", 260) + ".com"} {
+		_, err := user.ParseAddress(bad)
+		assert.ErrorIs(t, err, user.ErrAddress, bad)
+	}
+}

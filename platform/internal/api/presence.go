@@ -6,6 +6,7 @@ import (
 
 	"github.com/garamsh/garam/lib/errorx"
 	apigen "github.com/garamsh/garam/platform/api"
+	"github.com/garamsh/garam/platform/internal/notify"
 	"github.com/garamsh/garam/platform/internal/org"
 	"github.com/garamsh/garam/platform/internal/presence"
 	"github.com/garamsh/garam/platform/internal/registration"
@@ -212,6 +213,9 @@ func (s *Server) GiveWork(w http.ResponseWriter, r *http.Request, orgSlug apigen
 	if err != nil {
 		writeError(w, err)
 		return
+	}
+	if body.Assignee != c.user.GRN.String() {
+		s.notifyMember(body.Assignee, notify.HandOff, c.org.Identifier, "An item was handed to you in "+c.org.Identifier+": "+title)
 	}
 	writeJSON(w, http.StatusCreated, workItemToAPI(item))
 }

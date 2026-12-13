@@ -3390,10 +3390,13 @@ type MyInstallationCreation struct {
 
 // Notifications Which desktop notifications are raised.
 type Notifications struct {
+	// Address Where that mail goes: one bare address, empty for none.
+	Address string `json:"address"`
+
 	// Chats A bot writes to the person or replies.
 	Chats bool `json:"chats"`
 
-	// Email The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280).
+	// Email The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280). It needs an address, and mail goes only when the platform is configured to send it (ADR-0286).
 	Email bool `json:"email"`
 
 	// Faults A bot stops responding or fails to start.
@@ -3405,10 +3408,12 @@ type Notifications struct {
 
 // NotificationsPatch defines model for NotificationsPatch.
 type NotificationsPatch struct {
-	Chats    *bool `json:"chats,omitempty"`
-	Email    *bool `json:"email,omitempty"`
-	Faults   *bool `json:"faults,omitempty"`
-	HandOffs *bool `json:"handOffs,omitempty"`
+	// Address One bare address; empty clears it.
+	Address  *string `json:"address,omitempty"`
+	Chats    *bool   `json:"chats,omitempty"`
+	Email    *bool   `json:"email,omitempty"`
+	Faults   *bool   `json:"faults,omitempty"`
+	HandOffs *bool   `json:"handOffs,omitempty"`
 }
 
 // OAuthError RFC 6749's error response, with RFC 8628's codes (ADR-0120).

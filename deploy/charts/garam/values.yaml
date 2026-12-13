@@ -97,6 +97,19 @@ botUsage:
   defaultHours: 100
   warnPercent: 80
 
+# The SMTP server the mail members asked for goes through (ADR-0286).
+# Empty addr sends none. The password is read from a file in the Secret
+# named; nothing here is a particular provider's.
+smtp:
+  addr: ""
+  from: ""
+  # starttls, tls or none.
+  tls: starttls
+  username: ""
+  passwordSecret:
+    name: ""
+    key: ""
+
 api:
   # Two, spread over Nodes behind a PodDisruptionBudget (ADR-0178). A
   # deployment with one schedulable Node sets one; zero is refused.

@@ -164,6 +164,14 @@ func TestUserStore_PreferencesDefaultAndFollowTheUser(t *testing.T) {
 	chosen.Notifications.Email = true
 	assert.Equal(t, chosen, updated.Preferences, "email is kept with the kinds already chosen, and was off before")
 
+	address := "ada@example.com"
+	updated, err = s.Update(ctx, g, user.Patch{Preferences: &user.PreferencesPatch{
+		Notifications: &user.NotificationsPatch{Address: &address},
+	}})
+	require.NoError(t, err)
+	chosen.Notifications.Address = address
+	assert.Equal(t, chosen, updated.Preferences, "the address is kept with the kinds and email already chosen")
+
 	language := "ko"
 	updated, err = s.Update(ctx, g, user.Patch{Preferences: &user.PreferencesPatch{Language: &language}})
 	require.NoError(t, err)

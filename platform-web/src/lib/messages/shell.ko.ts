@@ -18,6 +18,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.notifications.chats": "채팅",
   "shell.notifications.handOffs": "넘겨받은 일",
   "shell.notifications.faults": "봇 문제",
+  "shell.notifications.email": "이메일로도 받기",
+  "shell.notifications.address": "이메일 주소",
+  "shell.notifications.mailed":
+    "메일에는 봇이 글을 썼다거나 항목이 넘어왔다는 사실만 담기고, 그 내용은 담기지 않습니다.",
   "shell.notifications.unavailable": "알림 설정을 읽을 수 없습니다.",
   "shell.notifications.saveFailed": "변경 사항이 저장되지 않았습니다.",
   "shell.sessions": "세션",

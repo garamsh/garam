@@ -67,6 +67,7 @@ type Server struct {
 	botRequests   botrequest.Store
 	products      product.Store
 	chats         chat.Store
+	notifier      Notifier
 	presences     presence.Store
 	documents     document.Store
 	market        product.Market

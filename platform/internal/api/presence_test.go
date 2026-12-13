@@ -14,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/lib/grn"
 	apigen "github.com/garamsh/garam/platform/api"
+	"github.com/garamsh/garam/platform/internal/notify"
 	"github.com/garamsh/garam/platform/internal/org"
 	"github.com/garamsh/garam/platform/internal/policydecision"
 	"github.com/garamsh/garam/platform/internal/presence"
@@ -417,4 +418,24 @@ func TestPresence_ARegisteredBotsCredentialReportsForNoOtherBotOrOrganization(t 
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, name)
 	}
 	assert.NotContains(t, f.statuses(t, f.admin, f.path("/presence")), bot.Grn)
+}
+
+// TestWork_AnItemHandedToAnotherMemberNotifiesThemAndOneKeptByTheGiverDoesNot
+// holds ADR-0286: a hand-off to a member other than the giver is handed
+// to the notifier; one to a bot, or to oneself, is not.
+func TestWork_AnItemHandedToAnotherMemberNotifiesThemAndNoOneElse(t *testing.T) {
+	f := newPresenceFixture(t)
+	notices := &recordedNotices{}
+	f.server.WithNotifier(notices)
+	member := userGRNOf("member-sub").String()
+
+	require.Equal(t, http.StatusCreated, f.do(t, "POST", f.path("/work-items"), `{"assignee":"`+member+`","title":"Review the notes"}`, f.admin).Code)
+	require.Len(t, notices.events, 1)
+	assert.Equal(t, member, notices.events[0].To.String())
+	assert.Equal(t, notify.HandOff, notices.events[0].Kind)
+	assert.Contains(t, notices.events[0].Line, "Review the notes")
+
+	require.Equal(t, http.StatusCreated, f.do(t, "POST", f.path("/work-items"), `{"assignee":"`+f.bot+`","title":"For the bot"}`, f.admin).Code)
+	require.Equal(t, http.StatusCreated, f.do(t, "POST", f.path("/work-items"), `{"assignee":"`+member+`","title":"For me"}`, f.member).Code)
+	assert.Len(t, notices.events, 1, "a bot is not mailed, and no one is mailed of what they gave themselves")
 }

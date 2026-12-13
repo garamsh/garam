@@ -14,6 +14,7 @@ import (
 	"github.com/garamsh/garam/lib/grn"
 	apigen "github.com/garamsh/garam/platform/api"
 	"github.com/garamsh/garam/platform/internal/chat"
+	"github.com/garamsh/garam/platform/internal/notify"
 	"github.com/garamsh/garam/platform/internal/org"
 	"github.com/garamsh/garam/platform/internal/policydecision"
 )
@@ -659,4 +660,32 @@ func TestChat_ARegistrationNotYetAcceptedHasNoChat(t *testing.T) {
 	f.say(t, f.member, bot.Grn, "hello")
 	assert.Equal(t, http.StatusCreated,
 		f.bearerDo(t, "POST", f.botPath(bot, "/chat/messages"), `{"to":"`+member+`","body":"hi"}`, token).Code)
+}
+
+type recordedNotices struct{ events []notify.Event }
+
+func (r *recordedNotices) Notify(e notify.Event) { r.events = append(r.events, e) }
+
+// TestChat_ABotWritingToAMemberNotifiesThemAndNothingElseDoes holds
+// ADR-0286: the bot's message to a member is handed to the notifier,
+// without its text; a member's message, a message to a bot and one to a
+// group are not.
+func TestChat_ABotWritingToAMemberNotifiesThemAndNothingElseDoes(t *testing.T) {
+	f := newChatFixture(t)
+	notices := &recordedNotices{}
+	f.server.WithNotifier(notices)
+	bot, token := f.chatBot(t)
+	member, admin := userGRNOf("member-sub").String(), userGRNOf("admin-sub").String()
+
+	require.Equal(t, http.StatusCreated, f.bearerDo(t, "POST", f.botPath(bot, "/chat/messages"), `{"to":"`+member+`","body":"the secret text"}`, token).Code)
+	require.Len(t, notices.events, 1)
+	got := notices.events[0]
+	assert.Equal(t, member, got.To.String())
+	assert.Equal(t, notify.Chat, got.Kind)
+	assert.NotContains(t, got.Line, "secret", "what a message says is not mailed")
+
+	f.say(t, f.member, admin, "from a member")
+	f.say(t, f.member, bot.Grn, "to a bot")
+	f.say(t, f.admin, f.group, "to a group")
+	assert.Len(t, notices.events, 1, "only a bot's message to a member")
 }

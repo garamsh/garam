@@ -7,8 +7,35 @@ import (
 	"github.com/garamsh/garam/lib/grn"
 	apigen "github.com/garamsh/garam/platform/api"
 	"github.com/garamsh/garam/platform/internal/chat"
+	"github.com/garamsh/garam/platform/internal/notify"
 	"github.com/garamsh/garam/platform/internal/org"
+	"github.com/garamsh/garam/platform/internal/user"
 )
+
+// Notifier holds what notifies a member to mail it (ADR-0286).
+type Notifier interface {
+	Notify(e notify.Event)
+}
+
+// WithNotifier gives the server what mails a member the events they
+// asked to be mailed.
+func (s *Server) WithNotifier(n Notifier) *Server {
+	s.notifier = n
+	return s
+}
+
+// notifyMember hands an event to the notifier when the one it is for is
+// a member of garam, which a bot or a group is not.
+func (s *Server) notifyMember(to string, kind notify.Kind, org, line string) {
+	if s.notifier == nil {
+		return
+	}
+	g, err := grn.Parse(to)
+	if err != nil || g.ServiceType != user.ServiceType {
+		return
+	}
+	s.notifier.Notify(notify.Event{To: g, Kind: kind, Org: org, Line: line})
+}
 
 // WithChat gives the server the store of the organizations' chats
 // (ADR-0274). A server without it answers those routes unavailable.
@@ -220,7 +247,7 @@ func (s *Server) PostChatMessage(w http.ResponseWriter, r *http.Request, orgSlug
 		writeError(w, err)
 		return
 	}
-	s.postChatMessage(w, r, who)
+	s.postChatMessage(w, r, who, false)
 }
 
 // PostBotChatMessage says something as the bot that presents its
@@ -231,10 +258,12 @@ func (s *Server) PostBotChatMessage(w http.ResponseWriter, r *http.Request, orgS
 		writeError(w, err)
 		return
 	}
-	s.postChatMessage(w, r, who)
+	s.postChatMessage(w, r, who, true)
 }
 
-func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request, who chatSelf) {
+// postChatMessage keeps a message. A bot's, to a member, also notifies
+// the member (ADR-0286): a member writing to a member does not.
+func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request, who chatSelf, fromBot bool) {
 	var body apigen.ChatDraft
 	if err := decodeJSON(r, &body); err != nil {
 		writeError(w, err)
@@ -258,6 +287,9 @@ func (s *Server) postChatMessage(w http.ResponseWriter, r *http.Request, who cha
 	if err != nil {
 		writeError(w, err)
 		return
+	}
+	if fromBot && !isGroup {
+		s.notifyMember(body.To, notify.Chat, who.org.Identifier, "A bot wrote to you in "+who.org.Identifier+".")
 	}
 	writeJSON(w, http.StatusCreated, chatMessageToAPI(m))
 }

@@ -3611,8 +3611,10 @@ export interface components {
             handOffs: boolean;
             /** @description A bot stops responding or fails to start. */
             faults: boolean;
-            /** @description The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280). */
+            /** @description The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280). It needs an address, and mail goes only when the platform is configured to send it (ADR-0286). */
             email: boolean;
+            /** @description Where that mail goes: one bare address, empty for none. */
+            address: string;
         };
         PreferencesPatch: {
             notifications?: components["schemas"]["NotificationsPatch"];
@@ -3623,6 +3625,8 @@ export interface components {
             handOffs?: boolean;
             faults?: boolean;
             email?: boolean;
+            /** @description One bare address; empty clears it. */
+            address?: string;
         };
         Registry: {
             services: components["schemas"]["RegistryService"][];

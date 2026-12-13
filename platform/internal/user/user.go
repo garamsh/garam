@@ -9,6 +9,7 @@
 package user
 
 import (
+	"net/mail"
 	"slices"
 	"strings"
 	"time"
@@ -79,6 +80,38 @@ type Notifications struct {
 	// off for a person who chose nothing: garam writes to an address
 	// only on the person's say-so (ADR-0280).
 	Email bool `json:"email"`
+	// Address is where that mail goes: one bare address the person
+	// gave, empty for none (ADR-0286).
+	Address string `json:"address"`
+}
+
+// ErrEmailNeedsAddress is what turning email on without an address, or
+// clearing the address of one who has it on, answers.
+var ErrEmailNeedsAddress = errorx.New(errorx.KindInvalidArgument, "email needs an address to send to")
+
+// MaxAddress is the longest an address may be (RFC 5321).
+const MaxAddress = 254
+
+// ErrAddress is what ParseAddress answers for a value that is not one
+// bare address.
+var ErrAddress = errorx.New(errorx.KindInvalidArgument, "the email address is one address, such as ada@example.com")
+
+// ParseAddress reads the address a person gave: one bare address, or
+// empty to clear it. A display name, a list or a header-breaking
+// character is refused, since the address is written into a mail.
+func ParseAddress(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", nil
+	}
+	if len(s) > MaxAddress {
+		return "", ErrAddress
+	}
+	parsed, err := mail.ParseAddress(s)
+	if err != nil || parsed.Address != s || parsed.Name != "" {
+		return "", ErrAddress
+	}
+	return s, nil
 }
 
 // DefaultPreferences are the preferences of a person who chose nothing:
@@ -127,6 +160,8 @@ type NotificationsPatch struct {
 	HandOffs *bool `json:"handOffs,omitempty"`
 	Faults   *bool `json:"faults,omitempty"`
 	Email    *bool `json:"email,omitempty"`
+	// Address is a value ParseAddress has accepted.
+	Address *string `json:"address,omitempty"`
 }
 
 // Apply is p over base: what a store holds once it has applied p.
@@ -143,6 +178,9 @@ func (p PreferencesPatch) Apply(base Preferences) Preferences {
 		}
 		if n.Email != nil {
 			base.Notifications.Email = *n.Email
+		}
+		if n.Address != nil {
+			base.Notifications.Address = *n.Address
 		}
 	}
 	if p.Language != nil {

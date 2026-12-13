@@ -8,6 +8,8 @@ export { revokeSession, type RevokeSessionState } from "./api/revoke-session";
 export {
   readNotifications,
   setNotification,
+  setNotificationAddress,
+  type NotificationChoice,
   type NotificationKind,
   type Notifications,
   type NotificationsState,

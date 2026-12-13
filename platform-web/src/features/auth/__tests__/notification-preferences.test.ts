@@ -9,7 +9,13 @@ import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/setup";
 
 const held = {
-  notifications: { chats: true, handOffs: true, faults: true, email: false },
+  notifications: {
+    chats: true,
+    handOffs: true,
+    faults: true,
+    email: false,
+    address: "",
+  },
   language: "system",
 };
 

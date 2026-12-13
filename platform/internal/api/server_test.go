@@ -1057,9 +1057,9 @@ func TestMyPreferences_MailNothingUntilThePersonTurnsEmailOn(t *testing.T) {
 	rec := f.do(t, "GET", "/me/preferences", "", ada)
 	assert.False(t, decodeBody[apigen.Preferences](t, rec).Notifications.Email, "off for a person who chose nothing")
 
-	rec = f.do(t, "PATCH", "/me/preferences", `{"notifications":{"email":true}}`, ada)
+	rec = f.do(t, "PATCH", "/me/preferences", `{"notifications":{"email":true,"address":"ada@example.com"}}`, ada)
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Equal(t, apigen.Notifications{Chats: true, HandOffs: true, Faults: true, Email: true},
+	assert.Equal(t, apigen.Notifications{Chats: true, HandOffs: true, Faults: true, Email: true, Address: "ada@example.com"},
 		decodeBody[apigen.Preferences](t, rec).Notifications, "the choice leaves the other kinds on")
 
 	rec = f.do(t, "PATCH", "/me/preferences", `{"notifications":{"chats":false}}`, ada)
@@ -1068,6 +1068,38 @@ func TestMyPreferences_MailNothingUntilThePersonTurnsEmailOn(t *testing.T) {
 	assert.False(t, decodeBody[apigen.Preferences](t, rec).Notifications.Email, "another person's is untouched")
 	rec = f.do(t, "PATCH", "/me/preferences", `{"notifications":{"email":"yes"}}`, ada)
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestMyPreferences_EmailNeedsAnAddressTheMemberGaveAndOnlyOneAddress(t *testing.T) {
+	f := newFixture(t)
+	ada := f.sessionCookieFor(t, "ada", "Ada")
+
+	assert.Equal(t, http.StatusBadRequest,
+		f.do(t, "PATCH", "/me/preferences", `{"notifications":{"email":true}}`, ada).Code, "email with nowhere to go")
+
+	rec := f.do(t, "PATCH", "/me/preferences", `{"notifications":{"email":true,"address":" ada@example.com "}}`, ada)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	got := decodeBody[apigen.Preferences](t, rec).Notifications
+	assert.True(t, got.Email)
+	assert.Equal(t, "ada@example.com", got.Address, "kept trimmed")
+
+	for name, body := range map[string]string{
+		"a display name":            `{"notifications":{"address":"Ada <ada@example.com>"}}`,
+		"two addresses":             `{"notifications":{"address":"a@example.com, b@example.com"}}`,
+		"a header break":            `{"notifications":{"address":"a@example.com\r\nBcc: v@example.com"}}`,
+		"no domain":                 `{"notifications":{"address":"ada"}}`,
+		"clearing it with email on": `{"notifications":{"address":""}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, http.StatusBadRequest, f.do(t, "PATCH", "/me/preferences", body, ada).Code)
+		})
+	}
+	rec = f.do(t, "GET", "/me/preferences", "", ada)
+	assert.Equal(t, "ada@example.com", decodeBody[apigen.Preferences](t, rec).Notifications.Address, "a refused change kept what was there")
+
+	rec = f.do(t, "PATCH", "/me/preferences", `{"notifications":{"email":false,"address":""}}`, ada)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Empty(t, decodeBody[apigen.Preferences](t, rec).Notifications.Address)
 }
 
 func TestUpdateMyPreferences_RefusesWhatIsNotABoolean(t *testing.T) {

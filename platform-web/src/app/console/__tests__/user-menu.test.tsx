@@ -22,7 +22,13 @@ vi.mock("@/features/auth/actions", () => ({
 
 const ALL_ON = {
   status: "ok",
-  notifications: { chats: true, handOffs: true, faults: true, email: false },
+  notifications: {
+    chats: true,
+    handOffs: true,
+    faults: true,
+    email: false,
+    address: "",
+  },
 } as const;
 
 const chosen = vi.hoisted(() => vi.fn());

@@ -375,7 +375,7 @@ func (s *Server) UpdateMe(w http.ResponseWriter, r *http.Request) {
 func preferencesOf(p user.Preferences) apigen.Preferences {
 	return apigen.Preferences{
 		Notifications: apigen.Notifications{
-			Chats: p.Notifications.Chats, HandOffs: p.Notifications.HandOffs, Faults: p.Notifications.Faults, Email: p.Notifications.Email,
+			Chats: p.Notifications.Chats, HandOffs: p.Notifications.HandOffs, Faults: p.Notifications.Faults, Email: p.Notifications.Email, Address: p.Notifications.Address,
 		},
 		Language: apigen.Language(p.Language),
 	}
@@ -408,6 +408,14 @@ func (s *Server) UpdateMyPreferences(w http.ResponseWriter, r *http.Request) {
 	patch := user.PreferencesPatch{}
 	if n := body.Notifications; n != nil {
 		patch.Notifications = &user.NotificationsPatch{Chats: n.Chats, HandOffs: n.HandOffs, Faults: n.Faults, Email: n.Email}
+		if n.Address != nil {
+			address, err := user.ParseAddress(*n.Address)
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			patch.Notifications.Address = &address
+		}
 	}
 	if body.Language != nil {
 		language, err := user.ParseLanguage(string(*body.Language))
@@ -416,6 +424,10 @@ func (s *Server) UpdateMyPreferences(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		patch.Language = &language
+	}
+	if after := patch.Apply(u.Preferences).Notifications; after.Email && after.Address == "" {
+		writeError(w, user.ErrEmailNeedsAddress)
+		return
 	}
 	updated, err := s.users.Update(r.Context(), u.GRN, user.Patch{Preferences: &patch})
 	if err != nil {

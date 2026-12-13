@@ -150,8 +150,13 @@ func serveAPI(cmd *cobra.Command) error {
 	go botpg.ListenAvailability(ctx, bots, availabilityWakes, func(err error, in time.Duration) {
 		obs.logger.Warn("availability listener reconnecting", slog.String("error", err.Error()), slog.Duration("in", in))
 	})
+	users := userpg.New(pool)
+	mailer, err := notifier(users, obs.logger)
+	if err != nil {
+		return err
+	}
 	srv := api.NewServer(
-		userpg.New(pool),
+		users,
 		orgpg.New(pool),
 		agentpg.New(pool),
 		operatorpg.New(pool),
@@ -185,6 +190,11 @@ func serveAPI(cmd *cobra.Command) error {
 		WithPresence(presencepg.New(pool)).
 		WithDocuments(documentpg.New(pool)).
 		WithMarket(productpg.New(pool))
+
+	if mailer != nil {
+		srv.WithNotifier(mailer)
+		go mailer.Run(ctx)
+	}
 
 	gate, stopDelivery, err := startPolicyDelivery(ctx, pool, obs.logger, obs.registry)
 	if err != nil {

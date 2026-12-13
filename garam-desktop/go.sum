@@ -28,8 +28,10 @@ github.com/ebitengine/purego v0.11.1 h1:2zpWRSQNVKN4eKsKO9eM1ILDgWfYMY9GwqRmK6Xe
 github.com/ebitengine/purego v0.11.1/go.mod h1:DCHPP08djqhNSoTfImcnHYQRZmd0qhakvrozqaEYhGQ=
 github.com/fxamacker/cbor/v2 v2.9.1 h1:2rWm8B193Ll4VdjsJY28jxs70IdDsHRWgQYAI80+rMQ=
 github.com/fxamacker/cbor/v2 v2.9.1/go.mod h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ=
-github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261212112156-11342c2d6d5e h1:LIzk7L0OqbCRiADMvtkVf+xFtZyul2fsL6NXNN7GlXs=
-github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261212112156-11342c2d6d5e/go.mod h1:d3jEI9mbQAuYUWmQKd5a68FEHB05wio5NfB3ZbGbZXk=
+github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261213170536-c54c54c77ab4 h1:i86Qu6OxnS8IxxNnHHlEHEYKAulcWmLMqQ8OywAQIZE=
+github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261213170536-c54c54c77ab4/go.mod h1:UTx+HrCiROk48KAuAC5W2vZCT+cvIHS/4lQvfUsoAfU=
+github.com/garamsh/mvmd/lib/sealed v0.0.0-20261213170126-8c1716a62481 h1:LKipAJlNGIouG+EvR67Pn5hEpl9oLOJ2gWryK1ESU98=
+github.com/garamsh/mvmd/lib/sealed v0.0.0-20261213170126-8c1716a62481/go.mod h1:sPdn0WjTm3C69OjVyLIwL3IUMRlczt1sawu5+Opz3pY=
 github.com/go-jose/go-jose/v4 v4.1.9 h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW4gY=
 github.com/go-jose/go-jose/v4 v4.1.9/go.mod h1:x4oUasVrzR7071A4TnHLGSPpNOm2a21K9Kf04k1rs08=
 github.com/go-logr/logr v1.4.4 h1:tG4xh9yMsRCAiodLVTxyrkzSZ9+o0L1Kg/+cPVcbP/8=

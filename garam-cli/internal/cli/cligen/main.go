@@ -488,13 +488,17 @@ package cli
 import (
 	"io"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 
 	sdk %q
 )
 
-var _ = uuid.Parse
+var (
+	_ = uuid.Parse
+	_ = strconv.Atoi
+)
 
 // %s are the operations of
 // %s the CLI derives a command for.
@@ -564,6 +568,9 @@ func requestFor(c command) string {
 			v := fmt.Sprintf("path[%d]", i)
 			if p.Format == "uuid" {
 				conv = append(conv, fmt.Sprintf("p%d, err := uuid.Parse(%s)\n\t\t\tif err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}", i, v))
+				v = fmt.Sprintf("p%d", i)
+			} else if p.Kind == "integer" {
+				conv = append(conv, fmt.Sprintf("p%d, err := strconv.Atoi(%s)\n\t\t\tif err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}", i, v))
 				v = fmt.Sprintf("p%d", i)
 			}
 			args = append(args, v)

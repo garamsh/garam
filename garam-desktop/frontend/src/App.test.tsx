@@ -533,7 +533,7 @@ test("does not go back to the Store when an organization is chosen again", async
 
   expect(
     within(screen.getByRole("list", { name: "Acme menu" }))
-      .getByRole("button", { name: "Chat" })
+      .getByRole("button", { name: "Cowork" })
       .getAttribute("aria-current"),
   ).toBe("page");
   expect(

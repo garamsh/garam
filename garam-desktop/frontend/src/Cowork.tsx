@@ -10,6 +10,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 import { RenameDialog, TypePicker, typeWord } from "./CoworkPicker";
+import { CoworkRoom } from "./CoworkRoom";
 import { CoworkTree, type Place, TYPE_ICONS, placeOf } from "./CoworkTree";
 import { DrawerScreen } from "./CoworkViews";
 import {
@@ -40,6 +41,7 @@ export function Cowork({
   space,
   title,
   subtitle,
+  documents,
 }: {
   core: CoworkCore;
   // The organization's id, empty for the person's own space.
@@ -47,6 +49,8 @@ export function Cowork({
   // The space's name.
   title: string;
   subtitle?: string;
+  // Opens the Documents screen from the column's foot.
+  documents?: () => void;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
@@ -148,6 +152,11 @@ export function Cowork({
     );
 
   const drawerNode = place.at === "drawer" ? byPath.get(place.path) : undefined;
+  // A chat room fills the screen: its talk and its meeting's notes.
+  const roomNode =
+    place.at === "node"
+      ? nodes.find((n) => n.id === place.id && n.type === NodeType.NodeChatRoom)
+      : undefined;
   const addInto = adding === undefined ? undefined : byPath.get(adding);
   return (
     <>
@@ -167,68 +176,93 @@ export function Cowork({
           unpin={(n) => void write(cowork.unpin(n.id)).catch(() => undefined)}
           rename={setRenaming}
           remove={(n) => void remove(n)}
+          documents={documents}
         />
       </InColumn>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <Breadcrumb title={title} place={place} nodes={nodes} select={select} />
-        <div className="flex flex-col gap-4 px-9 py-8">
-          {(tree.failure ?? pins.failure) && (
-            <p role="alert" className="text-xs text-danger">
-              {t("cowork.readFailed", {
-                reason: tree.failure ?? pins.failure ?? "",
-              })}
-            </p>
-          )}
-          {failure && (
-            <p role="alert" className="text-xs text-danger">
-              {failure}
-            </p>
-          )}
-          {place.at === "trash" ? (
-            <Trash key={written} cowork={cowork} write={write} />
-          ) : place.at === "memory" ? (
-            <Memory key={written} cowork={cowork} select={select} />
-          ) : place.at === "node" ? (
-            <NodeScreen
-              key={`${place.id}-${written}`}
-              cowork={cowork}
-              id={place.id}
-            />
-          ) : (
-            tree.data && (
-              <DrawerScreen
-                title={drawerNode?.name ?? title}
-                subtitle={subtitle}
-                path={place.path}
-                drawer={drawerNode?.drawer}
-                nodes={nodes}
-                children={nodes.filter((n) => n.parent === place.path)}
-                view={
-                  drawerNode
-                    ? drawerNode.drawer?.view || DrawerView.ViewList
-                    : topView
-                }
-                choose={(view) => {
-                  if (!drawerNode?.drawer) {
-                    setTopView(view);
-                    return;
-                  }
-                  void write(
-                    cowork.change(drawerNode.id, {
-                      body: null,
-                      version: drawerNode.version,
-                      properties: null,
-                      drawer: { ...drawerNode.drawer, view },
-                    }),
-                  ).catch(() => undefined);
-                }}
-                open={(n) => select(placeOf(n))}
-                add={() => setAdding(place.path)}
-              />
-            )
-          )}
+      {roomNode ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Breadcrumb
+            title={title}
+            place={place}
+            nodes={nodes}
+            select={select}
+          />
+          <CoworkRoom
+            key={roomNode.id}
+            cowork={cowork}
+            room={roomNode}
+            nodes={nodes}
+            open={(n) => select(placeOf(n))}
+            changed={tree.refresh}
+          />
         </div>
-      </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Breadcrumb
+            title={title}
+            place={place}
+            nodes={nodes}
+            select={select}
+          />
+          <div className="flex flex-col gap-4 px-9 py-8">
+            {(tree.failure ?? pins.failure) && (
+              <p role="alert" className="text-xs text-danger">
+                {t("cowork.readFailed", {
+                  reason: tree.failure ?? pins.failure ?? "",
+                })}
+              </p>
+            )}
+            {failure && (
+              <p role="alert" className="text-xs text-danger">
+                {failure}
+              </p>
+            )}
+            {place.at === "trash" ? (
+              <Trash key={written} cowork={cowork} write={write} />
+            ) : place.at === "memory" ? (
+              <Memory key={written} cowork={cowork} select={select} />
+            ) : place.at === "node" ? (
+              <NodeScreen
+                key={`${place.id}-${written}`}
+                cowork={cowork}
+                id={place.id}
+              />
+            ) : (
+              tree.data && (
+                <DrawerScreen
+                  title={drawerNode?.name ?? title}
+                  subtitle={subtitle}
+                  path={place.path}
+                  drawer={drawerNode?.drawer}
+                  nodes={nodes}
+                  children={nodes.filter((n) => n.parent === place.path)}
+                  view={
+                    drawerNode
+                      ? drawerNode.drawer?.view || DrawerView.ViewList
+                      : topView
+                  }
+                  choose={(view) => {
+                    if (!drawerNode?.drawer) {
+                      setTopView(view);
+                      return;
+                    }
+                    void write(
+                      cowork.change(drawerNode.id, {
+                        body: null,
+                        version: drawerNode.version,
+                        properties: null,
+                        drawer: { ...drawerNode.drawer, view },
+                      }),
+                    ).catch(() => undefined);
+                  }}
+                  open={(n) => select(placeOf(n))}
+                  add={() => setAdding(place.path)}
+                />
+              )
+            )}
+          </div>
+        </div>
+      )}
       {adding !== undefined && (
         <TypePicker
           into={addInto?.name ?? title}

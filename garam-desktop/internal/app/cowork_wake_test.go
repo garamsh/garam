@@ -53,8 +53,8 @@ func TestCoworkService_AnOwnersWriteWakesTheBotsItNewlyNames(t *testing.T) {
 	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
 	require.NoError(t, err)
 	sent := &chats{}
-	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {}).
-		WakingBots(sent, mira{})
+	s := app.WakingBots(app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {}),
+		sent, mira{})
 
 	n, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Name: "Plan", Body: ptr("for [@Mira](person:mira)")})
 	require.NoError(t, err)

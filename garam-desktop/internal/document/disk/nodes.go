@@ -67,7 +67,8 @@ func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraf
 	return s.create(author, d, "")
 }
 
-// create makes a node, in the bots' memory only in the drawer reach.
+// create makes a node, in the bots' memory only in the drawer reach;
+// the caller holds the store.
 func (s *Store) create(author string, d document.NodeDraft, reach string) (document.Node, error) {
 	parent, err := document.CleanPath(d.Parent)
 	if err != nil {
@@ -124,6 +125,12 @@ func (s *Store) change(editor, id string, c document.NodeChange, reach string) (
 	if err != nil {
 		return document.Node{}, err
 	}
+	return s.changeNode(editor, cur, c, reach)
+}
+
+// changeNode changes cur, in the bots' memory only in the drawer reach;
+// the caller holds the store.
+func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChange, reach string) (document.Node, error) {
 	if err := writable(cur, reach); err != nil {
 		return document.Node{}, err
 	}

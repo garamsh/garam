@@ -297,60 +297,68 @@ func (s *Store) create(ctx context.Context, org grn.GRN, author string, d docume
 				return err
 			}
 		}
-		parent, err := document.CleanPath(d.Parent)
-		if err != nil {
-			return err
-		}
-		if document.InTrash(parent) {
-			return document.ErrReserved
-		}
-		in, err := drawerAt(ctx, q, org, parent, reach)
-		if err != nil {
-			return err
-		}
-		d, err := d.Prepare(in)
-		if err != nil {
-			return err
-		}
-		p := document.Join(parent, d.Name)
-		if d.Type == document.NodeDrawer {
-			if err := document.CheckDrawerDepth(p, 0); err != nil {
-				return err
-			}
-		}
-		props, err := encode(d.Properties)
-		if err != nil {
-			return err
-		}
-		dr, err := encodeDrawer(d.Drawer)
-		if err != nil {
-			return err
-		}
-		if err := fits(ctx, q, org, int64(2*(len(*d.Body)+len(props)+len(dr)))); err != nil {
-			return err
-		}
-		row, err := q.InsertNode(ctx, db.InsertNodeParams{
-			OrgGrn: org.String(), Path: p, Parent: parent, Name: d.Name, Type: string(d.Type), Body: *d.Body,
-			Properties: props, Drawer: dr, AuthorGrn: author,
-		})
-		if err != nil {
-			return pgxerr.Classify(err, "create node", nil, document.ErrTaken)
-		}
-		size, err := refreshSize(ctx, q, row.ID)
-		if err != nil {
-			return err
-		}
-		if err := version(ctx, q, row.ID, "create", author); err != nil {
-			return err
-		}
-		made = document.Node{
-			ID: uuidString(row.ID), Path: p, Parent: parent, Name: d.Name, Type: d.Type, Body: *d.Body,
-			Properties: d.Properties, Drawer: d.Drawer, Author: author, Editor: author, Version: 1, Size: size,
-			CreatedAt: row.CreatedAt.Time, ChangedAt: row.ChangedAt.Time,
-		}
-		return planWakes(ctx, q, made)
+		var err error
+		made, err = create(ctx, q, org, author, d, reach)
+		return err
 	})
 	return made, err
+}
+
+// create makes a node in the transaction of q, in the bots' memory
+// only in the drawer reach.
+func create(ctx context.Context, q *db.Queries, org grn.GRN, author string, d document.NodeDraft, reach string) (document.Node, error) {
+	parent, err := document.CleanPath(d.Parent)
+	if err != nil {
+		return document.Node{}, err
+	}
+	if document.InTrash(parent) {
+		return document.Node{}, document.ErrReserved
+	}
+	in, err := drawerAt(ctx, q, org, parent, reach)
+	if err != nil {
+		return document.Node{}, err
+	}
+	d, err = d.Prepare(in)
+	if err != nil {
+		return document.Node{}, err
+	}
+	p := document.Join(parent, d.Name)
+	if d.Type == document.NodeDrawer {
+		if err := document.CheckDrawerDepth(p, 0); err != nil {
+			return document.Node{}, err
+		}
+	}
+	props, err := encode(d.Properties)
+	if err != nil {
+		return document.Node{}, err
+	}
+	dr, err := encodeDrawer(d.Drawer)
+	if err != nil {
+		return document.Node{}, err
+	}
+	if err := fits(ctx, q, org, int64(2*(len(*d.Body)+len(props)+len(dr)))); err != nil {
+		return document.Node{}, err
+	}
+	row, err := q.InsertNode(ctx, db.InsertNodeParams{
+		OrgGrn: org.String(), Path: p, Parent: parent, Name: d.Name, Type: string(d.Type), Body: *d.Body,
+		Properties: props, Drawer: dr, AuthorGrn: author,
+	})
+	if err != nil {
+		return document.Node{}, pgxerr.Classify(err, "create node", nil, document.ErrTaken)
+	}
+	size, err := refreshSize(ctx, q, row.ID)
+	if err != nil {
+		return document.Node{}, err
+	}
+	if err := version(ctx, q, row.ID, "create", author); err != nil {
+		return document.Node{}, err
+	}
+	made := document.Node{
+		ID: uuidString(row.ID), Path: p, Parent: parent, Name: d.Name, Type: d.Type, Body: *d.Body,
+		Properties: d.Properties, Drawer: d.Drawer, Author: author, Editor: author, Version: 1, Size: size,
+		CreatedAt: row.CreatedAt.Time, ChangedAt: row.ChangedAt.Time,
+	}
+	return made, planWakes(ctx, q, made)
 }
 
 // ChangeNode implements document.NodeStore. The node's row is locked
@@ -371,57 +379,65 @@ func (s *Store) change(ctx context.Context, org grn.GRN, editor, id string, c do
 		if err != nil {
 			return err
 		}
-		if cur.Reserved != "" || document.InTrash(cur.Path) || cur.Path == reach {
-			return document.ErrReserved
-		}
-		in, err := drawerAt(ctx, q, org, cur.Parent, reach)
-		if err != nil {
-			return err
-		}
-		pid, _ := nodeID(cur.ID)
-		old := func(v int) (string, error) {
-			body, err := q.NodeVersionBody(ctx, db.NodeVersionBodyParams{NodeID: pid, Version: int32(v)})
-			return body, pgxerr.Classify(err, "read the version", document.ErrVersion, nil)
-		}
-		if next, err = document.ApplyNode(cur, in, editor, c, old); err != nil {
-			return err
-		}
-		props, err := encode(next.Properties)
-		if err != nil {
-			return err
-		}
-		dr, err := encodeDrawer(next.Drawer)
-		if err != nil {
-			return err
-		}
-		// The node's row takes its new size and a version of that size
-		// is kept beside it.
-		size := int64(len(next.Body) + len(props) + len(dr))
-		if err := fits(ctx, q, org, 2*size-cur.Size); err != nil {
-			return err
-		}
-		at, err := q.UpdateNode(ctx, db.UpdateNodeParams{
-			OrgGrn: org.String(), ID: pid, Body: next.Body, Properties: props, Drawer: dr, EditorGrn: editor,
-			Version: int32(next.Version),
-		})
-		if err != nil {
-			return pgxerr.Classify(err, "change node", document.ErrUnknownNode, nil)
-		}
-		next.ChangedAt = at.Time
-		if next.Size, err = refreshSize(ctx, q, pid); err != nil {
-			return err
-		}
-		if err := version(ctx, q, pid, "edit", editor); err != nil {
-			return err
-		}
-		if c.Drawer != nil && next.Type == document.NodeDrawer {
-			if err := refit(ctx, q, org, next.Path, next.Drawer); err != nil {
-				return err
-			}
-		}
-		return planWakes(ctx, q, next)
+		next, err = change(ctx, q, org, editor, cur, c, reach)
+		return err
 	})
 	return next, err
+}
+
+// change changes cur, which q's transaction holds locked, where the
+// drawer reach is all it reaches; reach itself is not changed.
+func change(ctx context.Context, q *db.Queries, org grn.GRN, editor string, cur document.Node, c document.NodeChange, reach string) (document.Node, error) {
+	if cur.Reserved != "" || document.InTrash(cur.Path) || cur.Path == reach {
+		return document.Node{}, document.ErrReserved
+	}
+	in, err := drawerAt(ctx, q, org, cur.Parent, reach)
+	if err != nil {
+		return document.Node{}, err
+	}
+	pid, _ := nodeID(cur.ID)
+	old := func(v int) (string, error) {
+		body, err := q.NodeVersionBody(ctx, db.NodeVersionBodyParams{NodeID: pid, Version: int32(v)})
+		return body, pgxerr.Classify(err, "read the version", document.ErrVersion, nil)
+	}
+	next, err := document.ApplyNode(cur, in, editor, c, old)
+	if err != nil {
+		return document.Node{}, err
+	}
+	props, err := encode(next.Properties)
+	if err != nil {
+		return document.Node{}, err
+	}
+	dr, err := encodeDrawer(next.Drawer)
+	if err != nil {
+		return document.Node{}, err
+	}
+	// The node's row takes its new size and a version of that size is
+	// kept beside it.
+	size := int64(len(next.Body) + len(props) + len(dr))
+	if err := fits(ctx, q, org, 2*size-cur.Size); err != nil {
+		return document.Node{}, err
+	}
+	at, err := q.UpdateNode(ctx, db.UpdateNodeParams{
+		OrgGrn: org.String(), ID: pid, Body: next.Body, Properties: props, Drawer: dr, EditorGrn: editor,
+		Version: int32(next.Version),
+	})
+	if err != nil {
+		return document.Node{}, pgxerr.Classify(err, "change node", document.ErrUnknownNode, nil)
+	}
+	next.ChangedAt = at.Time
+	if next.Size, err = refreshSize(ctx, q, pid); err != nil {
+		return document.Node{}, err
+	}
+	if err := version(ctx, q, pid, "edit", editor); err != nil {
+		return document.Node{}, err
+	}
+	if c.Drawer != nil && next.Type == document.NodeDrawer {
+		if err := refit(ctx, q, org, next.Path, next.Drawer); err != nil {
+			return document.Node{}, err
+		}
+	}
+	return next, planWakes(ctx, q, next)
 }
 
 // planWakes keeps the wakes a meeting owes at its start, replacing what

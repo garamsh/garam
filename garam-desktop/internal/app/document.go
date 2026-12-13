@@ -342,8 +342,9 @@ func NewCoworkService(nodes CoworkStore, pins CoworkPins, emit func(event string
 }
 
 // WakingBots has s wake, by a chat from the owner, each bot of this PC
-// that a node the owner writes newly mentions or names (ADR-0295).
-func (s *CoworkService) WakingBots(chats bottool.Chatter, participants bottool.Participants) *CoworkService {
+// that a node the owner writes newly mentions or names (ADR-0295). It is
+// a function, not a method, so the page is not bound to it.
+func WakingBots(s *CoworkService, chats bottool.Chatter, participants bottool.Participants) *CoworkService {
 	s.chats, s.participants = chats, participants
 	return s
 }

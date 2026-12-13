@@ -19,6 +19,7 @@ type OrgCowork interface {
 	TrashOrgCoworkNode(ctx context.Context, org, id string) (document.Node, error)
 	RestoreOrgCoworkNode(ctx context.Context, org, id string) (document.Node, error)
 	PurgeOrgCoworkNode(ctx context.Context, org, id string) error
+	OrgCoworkRooms
 }
 
 var _ OrgCowork = (*account.Client)(nil)

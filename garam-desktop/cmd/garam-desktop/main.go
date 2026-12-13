@@ -105,9 +105,12 @@ func main() {
 			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
-			application.NewService(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
+			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
-			}).WakingBots(hub.Messages, hub.Participants)),
+			}), hub.Messages, hub.Participants)),
+			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			})),
 			application.NewService(app.NewOrgCoworkService(signedIn)),
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),

@@ -3162,6 +3162,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/cowork/nodes/{node}/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is in a chat room and its meetings. Requires `iam:document.read`.
+         * @description The people and bots in a chat room, the meeting on in it now, its 20 latest meetings, and the members and active bots of the organization who may be added (ADR-0293). A node that is no chat room is refused.
+         */
+        get: operations["getCoworkRoom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/room/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set who is in a chat room. Requires `iam:document.write`.
+         * @description Makes the listed members and active registered bots of the organization the room's, at most 50; anyone else is refused, and so is a room in the trash (ADR-0293).
+         */
+        put: operations["setCoworkRoomMembers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/room/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a chat room. Requires `iam:document.read`.
+         * @description A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+         */
+        get: operations["listCoworkRoomMessages"];
+        put?: never;
+        /**
+         * Say something in a chat room. Requires `iam:chat.post`.
+         * @description Keeps the message with the room, the caller as its sender, and adds the caller to the room where they are not in it. A room in the trash is refused, and what is said counts against the Cowork's limit (ADR-0293).
+         */
+        post: operations["postCoworkRoomMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/room/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a meeting in a chat room. Requires `iam:document.write`.
+         * @description Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+         */
+        post: operations["startCoworkMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a meeting of a chat room. Requires `iam:document.write`.
+         * @description Ends the meeting on in the room; its page stays where it is. One that has ended is refused (ADR-0293).
+         */
+        post: operations["endCoworkMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an action item of a meeting. Requires `iam:document.write`.
+         * @description Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+         */
+        post: operations["addCoworkMeetingTodo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a chat room the registered bot is in. Presents the bot's credential.
+         * @description The same answer `listCoworkRoomMessages` gives a member, for a room the bot was added to; any other room answers as one that does not exist (ADR-0293).
+         */
+        get: operations["listBotCoworkRoomMessages"];
+        put?: never;
+        /**
+         * Say something in a chat room as the registered bot. Presents the bot's credential.
+         * @description The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
+         */
+        post: operations["postBotCoworkRoomMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/presence": {
         parameters: {
             query?: never;
@@ -5696,6 +5844,78 @@ export interface components {
             /** @description The name it takes there, its own where absent. */
             name?: string;
         };
+        CoworkRoomMember: {
+            /** @description The member's or the bot's GRN. */
+            id: string;
+            /** @description Their nickname or the bot's name, empty where neither is kept. */
+            name: string;
+            bot: boolean;
+        };
+        CoworkMeeting: {
+            id: string;
+            /** @description The chat room's node. */
+            room: string;
+            /** @description The meeting page's node, whose body is the notes. */
+            page: string;
+            pagePath: string;
+            /** @description The meeting page's name. */
+            name: string;
+            /** @description Who was asked to take the notes, absent for none. */
+            noteTaker?: string;
+            startedBy: string;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent while the meeting is on.
+             */
+            endedAt?: string;
+        };
+        CoworkRoom: {
+            members: components["schemas"]["CoworkRoomMember"][];
+            live?: components["schemas"]["CoworkMeeting"];
+            /** @description The latest 20, the one on now first. */
+            meetings: components["schemas"]["CoworkMeeting"][];
+            /** @description The members and active bots of the organization, who may be added. */
+            joinable: components["schemas"]["CoworkRoomMember"][];
+        };
+        CoworkRoomMembers: {
+            members: string[];
+        };
+        CoworkRoomMessage: {
+            id: string;
+            sender: string;
+            body: string;
+            /** Format: date-time */
+            sentAt: string;
+        };
+        CoworkRoomMessageList: {
+            messages: components["schemas"]["CoworkRoomMessage"][];
+            /** @description The `before` of the page of older messages, absent on the first. */
+            next?: string;
+        };
+        CoworkRoomMessageDraft: {
+            body: string;
+        };
+        CoworkMeetingDraft: {
+            /** @description The meeting page's name. */
+            name: string;
+            /** @description The drawer the meeting page goes in, the room's own where absent. */
+            parent?: string;
+            /** @description The notes it starts with, the drawer's template where absent. */
+            body?: string;
+            properties?: components["schemas"]["CoworkProperties"];
+            /** @description A member or bot of the organization asked to take the notes. */
+            noteTaker?: string;
+        };
+        CoworkActionItem: {
+            /** @description The to-do's name. */
+            name: string;
+            /** @description The drawer the to-do goes in, the meeting page's own where absent. */
+            parent?: string;
+            body?: string;
+            properties?: components["schemas"]["CoworkProperties"];
+        };
         CoworkNodeVersion: {
             version: number;
             /** @enum {string} */
@@ -5950,6 +6170,10 @@ export interface components {
         document: string;
         /** @description A Cowork node's identifier. */
         coworkNode: string;
+        /** @description A chat room meeting's identifier. */
+        coworkMeeting: string;
+        /** @description The `next` of the later page; the latest page where absent. */
+        coworkRoomBefore: string;
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -12488,6 +12712,316 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The room. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRoom"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCoworkRoomMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkRoomMembers"];
+            };
+        };
+        responses: {
+            /** @description The room. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRoom"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkRoomMessages: {
+        parameters: {
+            query?: {
+                /** @description The `next` of the later page; the latest page where absent. */
+                before?: components["parameters"]["coworkRoomBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRoomMessageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    postCoworkRoomMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkRoomMessageDraft"];
+            };
+        };
+        responses: {
+            /** @description The message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRoomMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startCoworkMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkMeetingDraft"];
+            };
+        };
+        responses: {
+            /** @description The meeting. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkMeeting"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    endCoworkMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+                /** @description A chat room meeting's identifier. */
+                meeting: components["parameters"]["coworkMeeting"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkMeeting"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addCoworkMeetingTodo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+                /** @description A chat room meeting's identifier. */
+                meeting: components["parameters"]["coworkMeeting"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkActionItem"];
+            };
+        };
+        responses: {
+            /** @description The to-do. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotCoworkRoomMessages: {
+        parameters: {
+            query?: {
+                /** @description The `next` of the later page; the latest page where absent. */
+                before?: components["parameters"]["coworkRoomBefore"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRoomMessageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    postBotCoworkRoomMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkRoomMessageDraft"];
+            };
+        };
+        responses: {
+            /** @description The message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRoomMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

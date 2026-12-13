@@ -6,8 +6,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/mvmd/lib/machineapi"
-
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
 )
@@ -23,8 +21,7 @@ func TestConformance_Machineapifake(t *testing.T) {
 	cfg := f.config(&memoryStore{}, nil)
 	cfg.BoundedRead = true // machineapifake holds no link, so the place's statement holds on it
 	p := run(t, cfg)
-	_, _, err := f.server.Client(callerName).PutSecret(t.Context(), "conformance",
-		machineapi.SecretRequest{Value: "conformance value", Hosts: []string{"example.test"}})
+	err := f.putSecret(t, "conformance", "conformance value", "example.test")
 	require.NoError(t, err)
 	conformance.Run(t, conformance.Subject{
 		Provider:  p,

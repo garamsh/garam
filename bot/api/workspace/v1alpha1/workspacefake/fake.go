@@ -36,7 +36,7 @@ type workspace struct {
 	phase v1alpha1.Phase
 	// reason is why its place stopped it, set by StopByPlace and cleared by a Start.
 	reason string
-	files map[string][]byte
+	files  map[string][]byte
 }
 
 type snapshot struct {

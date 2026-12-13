@@ -3887,7 +3887,7 @@ export interface paths {
         put?: never;
         /**
          * Order a published product. Requires a signed-in person.
-         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
          */
         post: operations["placeOrder"];
         delete?: never;
@@ -4089,6 +4089,30 @@ export interface paths {
          * @description An attached document is the orderer's record and is not removed.
          */
         delete: operations["removeOrderResult"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+         * @description The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+         */
+        get: operations["getProductLimits"];
+        /**
+         * Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+         * @description Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+         */
+        put: operations["setProductLimits"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6580,6 +6604,22 @@ export interface components {
             placedAt: string;
             /** Format: date-time */
             deliveredAt?: string;
+        };
+        ProductLimits: {
+            /** @description The most orders the products receive in the period; absent when the organization set none. */
+            ordersPerMonth?: number;
+            /** @description The most orders one person places against the products in 24 hours; absent when the organization set none. */
+            ordersPerPersonPerDay?: number;
+            /** @description The orders the products received in the period. */
+            received: number;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        ProductLimitsInput: {
+            ordersPerMonth?: number;
+            ordersPerPersonPerDay?: number;
         };
         OrderList: {
             orders: components["schemas"]["Order"][];
@@ -14640,6 +14680,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -14969,6 +15010,65 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getProductLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits and the month's usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductLimits"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setProductLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductLimitsInput"];
+            };
+        };
+        responses: {
+            /** @description The limits as set, with the month's usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductLimits"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

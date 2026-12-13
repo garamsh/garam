@@ -40,6 +40,7 @@ export function Cowork({
   space,
   title,
   subtitle,
+  documents,
 }: {
   core: CoworkCore;
   // The organization's id, empty for the person's own space.
@@ -47,6 +48,8 @@ export function Cowork({
   // The space's name.
   title: string;
   subtitle?: string;
+  // Opens the Documents screen from the column's foot.
+  documents?: () => void;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
@@ -167,6 +170,7 @@ export function Cowork({
           unpin={(n) => void write(cowork.unpin(n.id)).catch(() => undefined)}
           rename={setRenaming}
           remove={(n) => void remove(n)}
+          documents={documents}
         />
       </InColumn>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">

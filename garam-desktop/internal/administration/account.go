@@ -39,8 +39,10 @@ type Oversight interface {
 	ApproveBot(ctx context.Context, org, slug string, soulVersion int) (Registration, error)
 	// EndRegistration ends the registration or declines the offer.
 	EndRegistration(ctx context.Context, org, slug string) error
-	// BotAccess answers who opened the registered bot, newest first.
-	BotAccess(ctx context.Context, org, slug string) ([]BotAccess, error)
+	// BotAccess answers who opened any of org's registered bots, newest
+	// first, at most limit, each with its bot's name: one call whatever
+	// the number of registrations.
+	BotAccess(ctx context.Context, org string, limit int) ([]BotAccess, error)
 	// Audit answers one page of audit records; token is the previous
 	// page's Next, empty for the first.
 	Audit(ctx context.Context, org, token string) (AuditPage, error)

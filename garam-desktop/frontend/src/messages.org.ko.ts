@@ -116,8 +116,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "requests.name": "봇 이름",
   "requests.askSoul": "시작할 지침",
   "access.desc": "컴퓨터 주인이 그 위에서 실행되는 봇을 연 모든 기록입니다.",
-  "access.unread":
-    "{bot}의 기록을 읽지 못해 열람 내역이 빠져 있습니다: {reason}",
   "access.none": "봇을 연 사람이 없습니다.",
   "access.line": "{actor}이(가) {bot}의 {target}을(를) 열었습니다",
   "access.actor.owner": "주인",

@@ -152,7 +152,8 @@ active registration holds the bot's own screen below the registration
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,
-the access log and the organization's settings
+the access log, read from the platform in one call for every registered
+bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
 ([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups

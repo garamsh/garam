@@ -19,8 +19,7 @@ import (
 type oversight struct {
 	requests      []administration.BotRequest
 	registrations []administration.Registration
-	access        map[string][]administration.BotAccess
-	accessFailure map[string]error
+	access        []administration.BotAccess
 	invitations   []administration.Invitation
 	page          administration.AuditPage
 	failure       error
@@ -64,11 +63,9 @@ func (o *oversight) EndRegistration(_ context.Context, _, slug string) error {
 	return o.failure
 }
 
-func (o *oversight) BotAccess(_ context.Context, _, slug string) ([]administration.BotAccess, error) {
-	if err := o.accessFailure[slug]; err != nil {
-		return nil, err
-	}
-	return o.access[slug], o.failure
+func (o *oversight) BotAccess(_ context.Context, _ string, limit int) ([]administration.BotAccess, error) {
+	o.calls = append(o.calls, "access "+strconv.Itoa(limit))
+	return o.access, o.failure
 }
 
 func (o *oversight) Audit(_ context.Context, _, token string) (administration.AuditPage, error) {
@@ -130,61 +127,33 @@ func TestOversight_ListsAreNewestFirst(t *testing.T) {
 	assert.Equal(t, "new", invitations[0].ID)
 }
 
-func TestBotAccess_MergesTheLogOfEveryRegistrationThatWasActive(t *testing.T) {
+// TestBotAccess_ReadsAnOrganizationWithManyRegistrationsInOneCall holds
+// #2850: the log of every registered bot is one platform call, whatever
+// the number of registrations, and no registration is read for it.
+func TestBotAccess_ReadsAnOrganizationWithManyRegistrationsInOneCall(t *testing.T) {
 	a := &account{signedIn: true}
-	a.registrations = []administration.Registration{
-		{Slug: "painter", Name: "Painter", State: "active"},
-		{Slug: "scribe", Name: "Scribe", State: "ended"},
-		{Slug: "offer", Name: "Offer", State: "requested"},
+	for i := 0; i < 40; i++ {
+		a.registrations = append(a.registrations, administration.Registration{Slug: "bot-" + strconv.Itoa(i), State: "active"})
 	}
-	a.access = map[string][]administration.BotAccess{
-		"painter": {{ID: "1", Bot: "painter", OpenedAt: at(5)}},
-		"scribe":  {{ID: "2", Bot: "scribe", OpenedAt: at(8)}},
-		"offer":   {{ID: "3", Bot: "offer", OpenedAt: at(9)}},
+	a.access = []administration.BotAccess{
+		{ID: "2", Bot: "scribe", BotName: "Scribe", OpenedAt: at(8)},
+		{ID: "1", Bot: "painter", BotName: "Painter", OpenedAt: at(5)},
 	}
 
 	got, err := administration.NewService(a).BotAccess(t.Context(), "acme")
 
 	require.NoError(t, err)
-	require.Len(t, got.Entries, 2, "an offer nobody accepted has no log to read")
-	assert.Equal(t, "Scribe", got.Entries[0].BotName)
-	assert.Equal(t, "Painter", got.Entries[1].BotName)
-	assert.Empty(t, got.Unread)
+	assert.Equal(t, a.access, got.Entries, "what the organization answered, in its order")
+	assert.Equal(t, []string{"access " + strconv.Itoa(administration.AccessLimit)}, a.calls,
+		"one read, asking for the limit, and no registration read")
 }
 
-func TestBotAccess_NamesTheRegistrationWhoseLogWasNotAnswered(t *testing.T) {
-	a := &account{signedIn: true}
-	a.registrations = []administration.Registration{
-		{Slug: "painter", Name: "Painter", State: "active"},
-		{Slug: "scribe", Name: "Scribe", State: "ended"},
-	}
-	a.access = map[string][]administration.BotAccess{
-		"painter": {{ID: "1", Bot: "painter", OpenedAt: at(5)}},
-	}
-	a.accessFailure = map[string]error{"scribe": errors.New("gone")}
-
-	got, err := administration.NewService(a).BotAccess(t.Context(), "acme")
+func TestBotAccess_AnOrganizationWithNoOpeningsAnswersAnEmptyList(t *testing.T) {
+	got, err := administration.NewService(&account{signedIn: true}).BotAccess(t.Context(), "acme")
 
 	require.NoError(t, err)
-	require.Len(t, got.Entries, 1, "the rest of the log stands")
-	assert.Equal(t, "Painter", got.Entries[0].BotName)
-	assert.Equal(t, []administration.UnreadBot{{Bot: "scribe", BotName: "Scribe", Reason: "gone"}}, got.Unread)
-}
-
-func TestBotAccess_IsCutAtTheLimit(t *testing.T) {
-	a := &account{signedIn: true}
-	a.registrations = []administration.Registration{{Slug: "painter", State: "active"}}
-	entries := make([]administration.BotAccess, 0, administration.AccessLimit+5)
-	for i := 0; i < administration.AccessLimit+5; i++ {
-		entries = append(entries, administration.BotAccess{OpenedAt: at(0).Add(time.Duration(i) * time.Second)})
-	}
-	a.access = map[string][]administration.BotAccess{"painter": entries}
-
-	got, err := administration.NewService(a).BotAccess(t.Context(), "acme")
-
-	require.NoError(t, err)
-	assert.Len(t, got.Entries, administration.AccessLimit)
-	assert.True(t, got.Entries[0].OpenedAt.After(got.Entries[len(got.Entries)-1].OpenedAt))
+	assert.NotNil(t, got.Entries)
+	assert.Empty(t, got.Entries)
 }
 
 func TestOversight_AnswersTheOrganizationsRefusalAndNoPartialList(t *testing.T) {

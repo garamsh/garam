@@ -116,8 +116,6 @@ export const orgEn = {
   "requests.name": "Bot name",
   "requests.askSoul": "Instructions it starts from",
   "access.desc": "Every time a computer’s owner opens a bot running on it.",
-  "access.unread":
-    "{bot}’s log could not be read, so its openings are missing: {reason}",
   "access.none": "Nobody opened a bot.",
   "access.line": "{actor} opened {bot}’s {target}",
   "access.actor.owner": "The owner",

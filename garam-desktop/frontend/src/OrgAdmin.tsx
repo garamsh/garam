@@ -8,7 +8,7 @@ import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { Members } from "./Members";
 import type { Word } from "./messages.en";
-import { AccessUnread, accessLine, OrgAccess } from "./OrgAccess";
+import { accessLine, OrgAccess } from "./OrgAccess";
 import type { AccessRead } from "./OrgAccess";
 import { OrgHere } from "./OrgHere";
 import { OrgInvitations } from "./OrgInvitations";
@@ -259,7 +259,6 @@ function Overview({
         <h2 className="text-xs font-semibold text-muted-foreground">
           {t("admin.recent")}
         </h2>
-        <AccessUnread log={opened.data} />
         {opened.data && !opened.data.entries.length && (
           <p className="text-sm text-muted-foreground">
             {t("admin.nothingRecent")}

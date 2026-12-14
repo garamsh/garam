@@ -3,7 +3,6 @@ package administration
 import (
 	"context"
 	"sort"
-	"sync"
 )
 
 // Service is what an administrator reads of an organization. Every
@@ -169,60 +168,21 @@ func (s *service) EndRegistration(ctx context.Context, id, slug string) error {
 	return s.account.EndRegistration(ctx, id, slug)
 }
 
-// accessReads bounds how many registrations' logs are read at once.
-const accessReads = 4
-
-// BotAccess reads the log of each registration that was ever active
-// and merges them: a registration an administrator never accepted has
-// no log to read. The platform answers one registration at a time, so
-// the reads run side by side, a few at once. A registration whose log
-// is not answered is named in Unread and the rest stands; the list of
-// registrations itself is the organization's to refuse, and its
-// refusal stands whole.
+// BotAccess reads the access log of every registered bot of the
+// organization in one call, whatever the number of registrations; the
+// organization's server checks it and its refusal stands whole.
 func (s *service) BotAccess(ctx context.Context, id string) (AccessLog, error) {
 	if !s.account.SignedIn(ctx) {
 		return AccessLog{}, ErrSignedOut
 	}
-	registrations, err := s.account.Registrations(ctx, id)
+	entries, err := s.account.BotAccess(ctx, id, AccessLimit)
 	if err != nil {
 		return AccessLog{}, err
 	}
-	var read []Registration
-	for _, r := range registrations {
-		if r.State == "active" || r.State == "ended" {
-			read = append(read, r)
-		}
+	if entries == nil {
+		entries = []BotAccess{}
 	}
-	entries := make([][]BotAccess, len(read))
-	failures := make([]error, len(read))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, accessReads)
-	for i, r := range read {
-		wg.Add(1)
-		slots <- struct{}{}
-		go func() {
-			defer wg.Done()
-			defer func() { <-slots }()
-			entries[i], failures[i] = s.account.BotAccess(ctx, id, r.Slug)
-		}()
-	}
-	wg.Wait()
-	log := AccessLog{Entries: []BotAccess{}, Unread: []UnreadBot{}}
-	for i, r := range read {
-		if failures[i] != nil {
-			log.Unread = append(log.Unread, UnreadBot{Bot: r.Slug, BotName: r.Name, Reason: failures[i].Error()})
-			continue
-		}
-		for _, e := range entries[i] {
-			e.BotName = r.Name
-			log.Entries = append(log.Entries, e)
-		}
-	}
-	sort.SliceStable(log.Entries, func(i, j int) bool { return log.Entries[i].OpenedAt.After(log.Entries[j].OpenedAt) })
-	if len(log.Entries) > AccessLimit {
-		log.Entries = log.Entries[:AccessLimit]
-	}
-	return log, nil
+	return AccessLog{Entries: entries}, nil
 }
 
 func (s *service) Audit(ctx context.Context, id, token string) (AuditPage, error) {

@@ -73,3 +73,30 @@ func TestCheckTask_TASK1(t *testing.T) {
 		assert.Error(t, v1alpha1.CheckTask(bad.id, bad.task), label)
 	}
 }
+
+func TestCheckItem_ITEM1(t *testing.T) {
+	for label, ok := range map[string]struct {
+		id   string
+		item v1alpha1.Item
+	}{
+		"running":          {"i-1", v1alpha1.Item{Summary: "Subagent Explore"}},
+		"ended with steps": {"i-1", v1alpha1.Item{Summary: "Subagent Explore", Outcome: "done", Steps: slices.Repeat([]string{"Grep"}, v1alpha1.MaxItemSteps)}},
+	} {
+		assert.NoError(t, v1alpha1.CheckItem("t-1", ok.id, ok.item), label)
+	}
+	for label, bad := range map[string]struct {
+		id   string
+		item v1alpha1.Item
+	}{
+		"an identifier that is no DNS label": {"I_1", v1alpha1.Item{Summary: "Subagent"}},
+		"no summary":                         {"i-1", v1alpha1.Item{}},
+		"a summary of two lines":             {"i-1", v1alpha1.Item{Summary: "one\ntwo"}},
+		"an outcome not in its form":         {"i-1", v1alpha1.Item{Summary: "Subagent", Outcome: "Done well"}},
+		"51 steps":                           {"i-1", v1alpha1.Item{Summary: "Subagent", Steps: slices.Repeat([]string{"Grep"}, v1alpha1.MaxItemSteps+1)}},
+		"an empty step":                      {"i-1", v1alpha1.Item{Summary: "Subagent", Steps: []string{""}}},
+		"a step over 128 characters":         {"i-1", v1alpha1.Item{Summary: "Subagent", Steps: []string{strings.Repeat("s", v1alpha1.MaxStep+1)}}},
+	} {
+		assert.Error(t, v1alpha1.CheckItem("t-1", bad.id, bad.item), label)
+	}
+	assert.Error(t, v1alpha1.CheckItem("T_1", "i-1", v1alpha1.Item{Summary: "Subagent"}), "a task that is no DNS label")
+}

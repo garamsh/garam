@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -189,8 +190,10 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 	}, true
 }
 
-// activityOf is a copy of a Bot's activity, with an outcome it does not
-// know read as unknown (VER-5) and no finished task as an empty list.
+// activityOf is a copy of a Bot's activity, with an outcome or an item's
+// state it does not know read as unknown (VER-5), and no finished task as
+// an empty list. No item, as a daemon before release 0.19.0 answers, is
+// none (ACT-9).
 func activityOf(a *v1alpha1.Activity) v1alpha1.Activity {
 	activity := v1alpha1.Activity{Finished: []v1alpha1.FinishedTask{}}
 	if a == nil {
@@ -198,14 +201,27 @@ func activityOf(a *v1alpha1.Activity) v1alpha1.Activity {
 	}
 	activity.Current = a.Current
 	for _, task := range a.Finished {
-		switch task.Outcome {
-		case v1alpha1.OutcomeDone, v1alpha1.OutcomeFailed, v1alpha1.OutcomeCancelled:
-		default:
-			task.Outcome = unknown
-		}
+		task.Outcome = outcomeOf(task.Outcome)
 		activity.Finished = append(activity.Finished, task)
 	}
+	for _, item := range a.Items {
+		if item.State != v1alpha1.ItemRunning {
+			item.State = outcomeOf(item.State)
+		}
+		item.Steps = slices.Clone(item.Steps)
+		activity.Items = append(activity.Items, item)
+	}
 	return activity
+}
+
+// outcomeOf is outcome where the daemon's release names it, and unknown
+// otherwise (ACT-4, VER-5).
+func outcomeOf(outcome string) string {
+	switch outcome {
+	case v1alpha1.OutcomeDone, v1alpha1.OutcomeFailed, v1alpha1.OutcomeCancelled:
+		return outcome
+	}
+	return unknown
 }
 
 // Bots reads the place's Bots once, after discovery.

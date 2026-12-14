@@ -126,6 +126,8 @@ func NewHostingHandler(opts HostingOptions) (http.Handler, error) {
 	mux.HandleFunc("GET "+hosting.AssignmentPath, s.authenticated(s.assignment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.AvailabilitySuffix, s.authenticated(s.report))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}", s.authenticated(s.task))
+	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}"+hosting.ItemsSegment+"{item}",
+		s.authenticated(s.item))
 	mux.HandleFunc("GET "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.EnvironmentSuffix,
 		s.authenticated(s.environment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.FilesSuffix,
@@ -268,6 +270,16 @@ func (s *hostingServer) task(w http.ResponseWriter, r *http.Request, session Hos
 		return
 	}
 	taken(w, session.Place.ReportTask(session.Instance, name, id, body))
+}
+
+// item takes one report of an item of a Bot's task (ITEM-1).
+func (s *hostingServer) item(w http.ResponseWriter, r *http.Request, session HostingSession) {
+	name, task, id := r.PathValue("name"), r.PathValue("task"), r.PathValue("item")
+	var body hosting.Item
+	if !assignedBody(w, r, session, name, maxTaskBytes, &body, func() error { return hosting.CheckItem(task, id, body) }) {
+		return
+	}
+	taken(w, session.Place.ReportItem(session.Instance, name, task, id, body))
 }
 
 // environment answers the variables the place holds for one message of an assigned Bot, {} where it

@@ -96,7 +96,7 @@ func main() {
 			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
-			application.NewService(app.NewAccessedMessageService(hub.Messages, opens)),
+			application.NewService(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),

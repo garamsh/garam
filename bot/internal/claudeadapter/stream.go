@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
+	"unicode"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
@@ -20,6 +21,9 @@ type streamLine struct {
 		// Content is an array of blocks, or a string for a user line that replays a prompt.
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	// ParentToolUseID is the ID of the subagent call whose run made the line, empty for a line of
+	// the harness's own (interface 2's SUB-1).
+	ParentToolUseID string `json:"parent_tool_use_id"`
 }
 
 type block struct {
@@ -59,6 +63,7 @@ func readStream(r io.Reader, emit func(v1alpha1.Event)) outcome {
 		case "assistant", "user":
 			for _, b := range blocks(line.Message.Content) {
 				if e, ok := b.event(line.Type); ok {
+					e.Parent = line.ParentToolUseID
 					emit(e)
 				}
 			}
@@ -87,14 +92,43 @@ func (b block) event(line string) (v1alpha1.Event, bool) {
 		return v1alpha1.Event{Type: v1alpha1.EventMessage, Text: b.Text}, true
 	case line == "assistant" && b.Type == "tool_use":
 		server, name := splitTool(b.Name)
+		call := &v1alpha1.ToolCall{ID: b.ID, Tool: server, Name: name, Input: b.Input}
+		if server == "" && subagentTools[name] {
+			call.Agent = subagentOf(b.Input)
+		}
 
-		return v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: b.ID, Tool: server, Name: name, Input: b.Input}}, true
+		return v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: call}, true
 	case line == "user" && b.Type == "tool_result":
 		return v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: b.ToolUseID, IsError: b.IsError}}, true
 	}
 
 	return v1alpha1.Event{}, false
 }
+
+// subagentTools are the harness's own tools that start a subagent: Task, which later releases of
+// Claude Code name Agent.
+var subagentTools = map[string]bool{"Task": true, "Agent": true}
+
+// defaultSubagent is the kind Claude Code runs where a call names none.
+const defaultSubagent = "general-purpose"
+
+// subagentOf is the name of the subagent a call starts: its subagent_type, or the default where it
+// names none. The call's prompt and description are not read (SUB-1).
+func subagentOf(input json.RawMessage) string {
+	var args struct {
+		Type string `json:"subagent_type"`
+	}
+	_ = json.Unmarshal(input, &args)
+	name := strings.TrimSpace(args.Type)
+	if name == "" || len(name) > maxSubagentName || strings.ContainsFunc(name, unicode.IsControl) {
+		return defaultSubagent
+	}
+
+	return name
+}
+
+// maxSubagentName bounds the subagent's name the adapter passes on.
+const maxSubagentName = 64
 
 // splitTool reads the name Claude Code gives a tool: an MCP tool is mcp__<server>__<tool>, and
 // the server is empty for a tool of the harness's own, such as Bash.

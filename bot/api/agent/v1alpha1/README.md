@@ -71,6 +71,7 @@ The first two implementations the suite runs against are `agentfake` and the cla
 - **EVT-1.** A session's events are numbered from 1 without a gap, in the order they happened. A read answers the events after `after`, 0 when absent, oldest first, with `next`, the number to read after next. When none is there, the adapter MUST hold the read up to `wait` seconds, 0 to `MaxWait` (50) and 50 when absent, and answer as soon as one is added. A `wait` outside that range is 400 `invalid`. The events live as long as the session.
 - **EVT-2.** Every task the adapter took MUST end with exactly one `taskDone` event, its last, whose outcome is `completed`, `failed` or `stopped`, with a reason for the last two.
 - **MEM-1.** The adapter MUST report the harness's answers as `message` events and its tool calls and their results as `toolCall` and `toolResult` events, each naming its task. The bot's process keeps the bot's memory from them.
+- **SUB-1.** Since 0.10.0. Where the harness runs a subagent of its own, a worker it hands part of the task to, the adapter MUST say so: the `toolCall` that starts the subagent carries `call.agent`, the subagent's name as the harness names its kind (claude-code's `subagent_type`, `general-purpose` where the call names none), never its prompt; every event the subagent's own run makes carries `parent`, the `id` of that call; and the call's `toolResult` ends the subagent, failed where `isError`. An event of the harness's own carries no `parent`, and a harness that reports no subagent, as an ACP agent does not, has its adapter set neither member. The bot's process lists the subagent as one of the task's items (interface 9's ITEM-1) and keeps a subagent's `message` events out of the task's answer (garam-bot ADR 0088).
 
 ## Model and tools
 
@@ -156,6 +157,7 @@ A bot whose code must hold a value its owner gave it, such as an API key its own
   - **Release 0.7.0** adds a tool's `socket`, an optional member of a request, in place of its `url` (TOOL-3).
   - **Release 0.8.0** adds a task's `environment`, an optional member of a request (ENV-1, ENV-2, garam-bot ADR 0066), and its `model` (WMODEL-1, ADR 0071).
   - **Release 0.9.0** adds the session's `home`, an optional member (HOME-1 to HOME-3, ADR 0059).
+  - **Release 0.10.0** adds an event's `parent` and a tool call's `agent`, members of an answer (SUB-1, ADR 0088). A caller of an earlier release ignores both (WIRE-1), and reads a subagent's events as the harness's own, as it did.
 - **A new version is required** to remove or rename anything, make a member required, tighten a rule of `check.go`, or change what an operation means, its idempotency or the state it leaves after a failure. A new version is served at a new path, beside the earlier one while callers move.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, which `info` answers, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST skip an event type it does not know, and read a session state it does not know as `unknown`. This is what makes adding either a compatible release.

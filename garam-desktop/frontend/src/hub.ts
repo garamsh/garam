@@ -10,6 +10,7 @@ import {
   SettingsService,
   UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as account from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
@@ -72,6 +73,9 @@ export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
 export type ModelUsage = secret.ModelUsage;
 export type SecretUse = secret.Use;
+// A bot an organization placed on a cluster that the person may chat
+// with, and where it runs (ADR-0303). Its grn is what a chat names.
+export type ChatBot = account.ChatBot;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
 
@@ -102,9 +106,14 @@ export const hubCore = {
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
+  // bot is a bot of this PC, or the grn of a bot placed on a cluster of
+  // an organization, which the platform keeps the chat with.
   send: async (bot: string, body: string) => {
     await MessageService.SendMessage(bot, body);
   },
+  // The bots org placed on its clusters that the person may chat with,
+  // each with where it runs. This PC's bots are participants instead.
+  chatBots: async (org: string) => (await MessageService.ChatBots(org)) ?? [],
   // Sends the chat with files attached; the core keeps each file's bytes
   // and lists its name, type and size on the entry.
   sendWithFiles: async (bot: string, body: string, files: Upload[]) => {

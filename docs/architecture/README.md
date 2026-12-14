@@ -2026,6 +2026,10 @@ ADRs:
   one-minute lifetime, and uses a key that puts under `garam/` and
   cannot list or delete; supersedes 0231 decision 2 in part; accepted,
   built (#2554)
+- [0305](./adr/0305-the-release-storage-s3-endpoint-bucket-and-public-address-are-repository-variables-and-the-workflow-writes-none.md)
+  — the release storage's endpoint, bucket and public address are the
+  repository variables `RELEASES_ENDPOINT`, `RELEASES_BUCKET` and
+  `RELEASES_PUBLIC`, and `release.yml` writes none; accepted, built
 - [0232](./adr/0232-images-and-charts-are-published-to-the-oci-registry-the-deployment-configures-and-no-address-or-cloud-account-is-written-in-the-repository.md)
   — images and charts are published to the OCI registry the variable
   `OCI_REGISTRY` and the secrets `OCI_REGISTRY_USERNAME` and
@@ -2218,7 +2222,8 @@ ADRs:
 - [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot has one chat, and its screen shows the chat beside its work
   and settings; topic conversations are removed and migration 0039 folds
-  them into the one chat; supersedes 0230; accepted, built (#2807)
+  them into the one chat; supersedes 0230; amended by 0302; accepted,
+  built (#2807)
 - [0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)
   — an organization keeps products with processes, items that move
   along them and a promotion; `iam:product.read`, `.work` and `.manage`
@@ -2385,6 +2390,19 @@ ADRs:
   Documents screens, routes, words and the operations only they called
   go; the bots' document tools stay; amends 0228, 0270, 0277 and 0292;
   accepted (#2890)
+- [0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)
+  — `iam:bot.chat`, held by every role and decided on the bot, is
+  chatting with a bot an organization placed on a cluster; such a bot is
+  a participant of the organization's chat, `listChatBots` lists the
+  ones the caller may chat with and where each runs, and a post to one
+  asks the action; the desktop lists them through `MessageService` and
+  chats with one by its GRN; extends 0274 and 0289; accepted (#2534)
+- [0302](./adr/0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md)
+  — a bot's Work tab lists the items of its workers and subagents as the
+  daemon reports them (interface 12 release 0.19.0, garam-bot ADR 0088):
+  running ones in In progress beside the task, unfolding the tools each
+  called, ended ones in Done with the finished tasks; amends 0265;
+  accepted (#2832)
 - [0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)
   — the hub reads `machine.llm-usage` and `machine.llm-limit` from the
   Machine API's event log as the caller it is, sums each binding's

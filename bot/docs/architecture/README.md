@@ -129,6 +129,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0087` — The reserved environment names cover every loader, interpreter and tool hook and may grow as a fix, and a grant kept under one is refused and shown
 - `0088` — A Bot's host reports the workers and subagents its task's harness runs as items of the task, and the daemon keeps them as the Bot's activity
 - `0089` — An administrator gives the packaged daemon the owner's Codex or opencode login through a polkit action that takes the login on standard input
+- `0090` — A workspace its place stopped on its own stays stopped, and its caller learns why from the reason it already reads
 
 ### Modules
 

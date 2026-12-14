@@ -397,7 +397,8 @@ func TestCreate_BindsOnlyASecretTheCallerHolds(t *testing.T) {
 	_, _, err = p.Create(t.Context(), "bound", spec)
 	require.ErrorIs(t, err, v1alpha1.ErrInvalid, "the caller holds no secret s-github")
 
-	f.putSecret("s-github", "the value", "api.github.com")
+	err = f.putSecret(t, "s-github", "the value", "api.github.com")
+	require.NoError(t, err)
 	_, created, err := p.Create(t.Context(), "bound", spec)
 	require.NoError(t, err)
 	assert.True(t, created)

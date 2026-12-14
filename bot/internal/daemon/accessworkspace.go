@@ -178,10 +178,13 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if egressRemade {
 		c.place.SetEgressRemade(c.name)
 	}
-	switch ws.Status.Phase {
-	case workspace.PhaseStopped:
+	switch {
+	case ws.Status.StoppedByPlace():
+		// Its place stopped it on its own: answered stopped with the place's reason, never started
+		// again here, which would undo the stop (interface 3 LIFE-6, WS-1).
+	case ws.Status.Phase == workspace.PhaseStopped:
 		ws, err = provider.Start(ctx, t.name)
-	case workspace.PhaseFailed:
+	case ws.Status.Phase == workspace.PhaseFailed:
 		// Its workload is made again and its data volume kept, as a stop and a start do.
 		if _, err = provider.Stop(ctx, t.name, 0); err == nil {
 			ws, err = provider.Start(ctx, t.name)

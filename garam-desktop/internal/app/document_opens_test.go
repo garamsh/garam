@@ -49,8 +49,6 @@ type authored struct {
 	authors map[string]string
 }
 
-func (authored) Watch(func(document.Event)) func() { return func() {} }
-
 func (a authored) Get(_ context.Context, id string) (document.Document, error) {
 	author, ok := a.authors[id]
 	if !ok {
@@ -66,27 +64,22 @@ func opensOf(access *opened) DocumentOpens {
 	}
 }
 
-func TestDocumentService_TheOwnersOpenOfADocumentABotMadeIsWrittenToThatBotsRecord(t *testing.T) {
+func TestDocumentOpens_AnOpenOfADocumentABotMadeIsWrittenToThatBotsRecord(t *testing.T) {
 	access := &opened{}
 	opens := opensOf(access)
-	service := NewAccessedDocumentService(opens.Documents, func(string, any) {}, opens)
 
-	_, err := service.Document(t.Context(), "d-reg")
-	require.NoError(t, err)
-	_, err = service.Document(t.Context(), "d-own")
-	require.NoError(t, err)
+	require.NoError(t, opens.Open(t.Context(), participant.OwnerID, "d-reg"))
+	require.NoError(t, opens.Open(t.Context(), participant.OwnerID, "d-own"))
 
 	assert.Equal(t, []botaccess.Request{
 		{Actor: participant.OwnerID, Bot: "reg", Target: botaccess.TargetDocument},
 	}, access.requests, "a document the owner made is no bot's")
 }
 
-func TestDocumentService_ARefusedOpenReadsNothing(t *testing.T) {
+func TestDocumentOpens_ARefusedOpenIsRefused(t *testing.T) {
 	access := &opened{denies: true}
-	opens := opensOf(access)
-	service := NewAccessedDocumentService(opens.Documents, func(string, any) {}, opens)
 
-	_, err := service.Document(t.Context(), "d-reg")
+	err := opensOf(access).Open(t.Context(), participant.OwnerID, "d-reg")
 
 	assert.ErrorIs(t, err, botaccess.ErrDenied)
 }

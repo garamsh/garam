@@ -3,7 +3,6 @@ import {
   BotIcon,
   BotMessageSquareIcon,
   ChevronRightIcon,
-  FilesIcon,
   InboxIcon,
   LayoutGridIcon,
   PackageIcon,
@@ -19,7 +18,6 @@ import { MENU_WORDS, type MenuKey } from "./shellMenu";
 export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
   chat: BotMessageSquareIcon,
   cowork: LayoutGridIcon,
-  documents: FilesIcon,
   products: PackageIcon,
   bots: BotIcon,
   people: UsersIcon,

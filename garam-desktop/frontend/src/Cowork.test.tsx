@@ -278,6 +278,18 @@ test("a page shows its body", async () => {
   expect(screen.getByText("There.")).toBeTruthy();
 });
 
+test("a canvas, as a document drawn on this PC became, is drawn and not shown as text", async () => {
+  show(
+    fakeCowork([
+      coworkNode("Sketch", NodeType.NodeCanvas, { body: "not a canvas" }),
+    ]),
+  );
+
+  fireEvent.click(await tree().findByRole("button", { name: "Sketch" }));
+  expect(await screen.findByText("This canvas can’t be read.")).toBeTruthy();
+  expect(screen.getByText("not a canvas").tagName).toBe("PRE");
+});
+
 test("a page's body links a page with # and mentions with @, and the page linked lists it", async () => {
   const space = sample();
   show(space);

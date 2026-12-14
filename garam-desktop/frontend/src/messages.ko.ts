@@ -1,7 +1,7 @@
 import { botsKo } from "./messages.bots.ko";
 import { chatKo } from "./messages.chat.ko";
+import { canvasKo } from "./messages.canvas.ko";
 import { coworkKo } from "./messages.cowork.ko";
-import { docsKo } from "./messages.docs.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./messages.inbox.ko";
 import { settingsKo } from "./messages.settings.ko";
@@ -13,7 +13,6 @@ import { storeKo } from "./messages.store.ko";
 // the type checks.
 export const ko: Record<Word, string> = {
   "menu.chat": "채팅",
-  "menu.documents": "문서",
   "menu.products": "제품",
   "menu.bots": "봇",
   "menu.people": "사람",
@@ -326,7 +325,7 @@ export const ko: Record<Word, string> = {
     "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...chatKo,
   ...botsKo,
-  ...docsKo,
+  ...canvasKo,
   ...storeKo,
   ...inboxKo,
   ...shellKo,

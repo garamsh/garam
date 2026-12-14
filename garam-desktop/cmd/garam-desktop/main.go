@@ -108,9 +108,7 @@ func main() {
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
-			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
-				wails.Event.Emit(event, data)
-			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
+			application.NewService(app.NewDocumentService(hub.Documents)),
 			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
 				if event == app.CoworkChanged {
@@ -201,6 +199,12 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, err
+	}
+	// The hub's documents move into the personal Cowork once (ADR-0300);
+	// a move cut short is taken up at the next start, and the app opens
+	// meanwhile.
+	if err := app.MoveDocuments(ctx, hub.Documents, cowork); err != nil {
+		slog.ErrorContext(ctx, "the documents were not all moved into Cowork", "error", err)
 	}
 	return db, hub, cowork, nil
 }

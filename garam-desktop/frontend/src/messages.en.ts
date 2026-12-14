@@ -1,5 +1,5 @@
+import { canvasEn } from "./messages.canvas.en";
 import { coworkEn } from "./messages.cowork.en";
-import { docsEn } from "./messages.docs.en";
 import { inboxEn } from "./messages.inbox.en";
 import { settingsEn } from "./messages.settings.en";
 import { botsEn } from "./messages.bots.en";
@@ -12,7 +12,6 @@ import { storeEn } from "./messages.store.en";
 // A key is where the word is used; {name} is filled in by the caller.
 export const en = {
   "menu.chat": "Chat",
-  "menu.documents": "Documents",
   "menu.products": "Products",
   "menu.bots": "Bots",
   "menu.people": "People",
@@ -328,7 +327,7 @@ export const en = {
   ...settingsEn,
   ...chatEn,
   ...botsEn,
-  ...docsEn,
+  ...canvasEn,
   ...storeEn,
   ...inboxEn,
   ...shellEn,

@@ -299,22 +299,25 @@ func describeEnd(process naruworkspace.Process) string {
 
 // Sweep deletes the Machine of each Bot that no longer exists: live holds the UID of every Bot the
 // cluster knows, in any namespace, so one whose namespace is not claimed keeps its Machine and its disk.
-func (h *Host) Sweep(ctx context.Context, live map[types.UID]bool) error {
+// It answers whether it deleted any, which frees a place a queued Bot may take.
+func (h *Host) Sweep(ctx context.Context, live map[types.UID]bool) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	machines, err := h.provider.List(ctx)
 	if err != nil {
-		return fmt.Errorf("list the Machines: %w", err)
+		return false, fmt.Errorf("list the Machines: %w", err)
 	}
+	freed := false
 	for name := range heldBy(machines) {
 		if live[types.UID(strings.TrimPrefix(string(name), namePrefix))] {
 			continue
 		}
 		if err := h.provider.Delete(ctx, name); err != nil {
-			return fmt.Errorf("delete the Machine %s: %w", name, err)
+			return freed, fmt.Errorf("delete the Machine %s: %w", name, err)
 		}
 		delete(h.next, name)
+		freed = true
 	}
 
-	return nil
+	return freed, nil
 }

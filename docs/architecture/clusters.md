@@ -203,8 +203,11 @@ instance, first met here.
   ([ADR-0283](./adr/0283-the-default-cluster-manager-hosts-each-bot-in-one-mvmd-machine-of-its-own-under-a-cap-of-six-with-a-queue-and-a-refusal-that-creates-nothing.md),
   #2759): the connector stamps the plan's size on the Bot as the annotations
   `bot.garam.sh/machine-cpu`, `-memory` and `-disk`, the manager admits a Bot
-  under its cap (6) and memory and queues the rest in creation order, the
-  queue position or Waiting reason is the Bot's `Available` message, and a Bot
+  under its cap (6) and memory and queues the rest in creation order, a
+  queued Bot reports interface 1's `Available` reason `Queued` with its
+  position in the message, which the desktop and the console word
+  (release 0.12.0, [ADR-0310](./adr/0310-a-default-cluster-bot-that-waits-for-a-machine-is-past-its-plans-cap-or-fills-its-disk-says-so-with-a-reason-of-its-own-that-the-platform-keeps-and-the-pages-word.md),
+  #2743), a freed machine wakes the queue at once, and a Bot
   the machine cannot host is `Refused` with its reason and no machine; the
   egress rules are #2714's. A bot, its engine and its tools run in one mvmd machine, and a
   machine's egress reaches the internet and garam alone.
@@ -242,8 +245,9 @@ instance, first met here.
     owners and administrators and words it on the usage and bot pages in
     English and Korean (#2902). A start on an administrator's word is
     #2936. The cluster cap's
-    queue is built (ADR-0283). The stops for concurrent bots and disk have
-    no producer yet and are #2743, #2744 and #2747.
+    queue is built (ADR-0283) and reported as `Queued` (ADR-0310). The
+    stops for concurrent bots and disk have no producer yet and are
+    #2744 and #2747.
   - The mvmd hosts are Proxmox VMs that run none of our services.
   - An organization's secrets are sealed by garam with the cluster
     gateway's public key (HPKE, from the gateway-keys route of the

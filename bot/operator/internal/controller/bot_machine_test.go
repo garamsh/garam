@@ -18,6 +18,8 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/machinehost"
@@ -88,6 +90,7 @@ func newMachineCluster(t *testing.T, capacity int, egress bool) *machineCluster 
 	require.NoError(t, err)
 	return &machineCluster{t: t, client: kube, provider: provider, r: &BotReconciler{
 		Client: kube, Scheme: scheme, Release: "garam-system/garam", Machines: host, MachineCap: capacity,
+		machineWake: make(chan event.GenericEvent, 1),
 	}}
 }
 
@@ -162,7 +165,7 @@ func TestReconcileMachine_QueuesTheBotPastTheClusterCapAndSaysWhereItWaits(t *te
 	assert.Contains(t, running.Message, "position 1 of 2")
 	assert.Contains(t, condition(got4, botv1.ConditionRunning).Message, "position 2 of 2")
 	available := condition(got3, botv1.ConditionAvailable)
-	assert.Equal(t, reasonWaitingForWorkspace, available.Reason, "a reason STA-2 names, so the platform reads it")
+	assert.Equal(t, reasonQueued, available.Reason, "STA-2's Queued (release 0.12.0), so the platform reads it")
 	assert.Equal(t, running.Message, available.Message)
 }
 
@@ -217,4 +220,25 @@ func TestReconcileMachine_DeletesTheMachineOfABotThatIsGone(t *testing.T) {
 
 	assert.Contains(t, c.provider.machines, machinehost.NameOf(kept.UID))
 	assert.NotContains(t, c.provider.machines, machinehost.NameOf(gone.UID))
+}
+
+func TestReconcileMachine_WakesTheQueuedBotsWhenAMachineIsFreed(t *testing.T) {
+	c := newMachineCluster(t, 2, true)
+	c.claim("org-a", "garam-system/garam")
+	kept, running, queued := c.bot("org-a", "kept", nil), c.bot("org-a", "running", nil), c.bot("org-a", "queued", nil)
+	c.reconcile(kept)
+	c.reconcile(running)
+	got, _ := c.reconcile(queued)
+	require.Equal(t, reasonQueued, condition(got, botv1.ConditionRunning).Reason)
+	require.Empty(t, c.r.machineWake, "nothing was freed yet")
+
+	require.NoError(t, c.client.Delete(t.Context(), running))
+	_, err := c.r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(running)})
+	require.NoError(t, err)
+
+	require.Len(t, c.r.machineWake, 1, "the sweep that freed the Machine wakes the queue")
+	assert.Equal(t, []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(queued)}},
+		c.r.queuedBots(t.Context(), (<-c.r.machineWake).Object), "a wake reaches the queued Bots alone")
+	got, _ = c.reconcile(queued)
+	assert.Equal(t, reasonBotRunning, condition(got, botv1.ConditionRunning).Reason, "it takes the freed place")
 }

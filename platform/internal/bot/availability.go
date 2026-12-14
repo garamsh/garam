@@ -62,8 +62,14 @@ var reportedReasons = []string{
 	"Available", "Starting", "WaitingForWorkspace", "WaitingForGateway",
 	"HarnessMismatch", "AdapterUnavailable", "MessageSourceUnavailable",
 	"NoWorkspace", "NoMessageSource", "Stopped", "BotInvalid", "Failed",
-	"Unresponsive", "NotReady", ReasonEgressLimit,
+	"Unresponsive", "NotReady", ReasonEgressLimit, ReasonQueued,
 }
+
+// ReasonQueued is the reason STA-2 names, from interface 1's release
+// 0.12.0, for a bot its place holds in a queue until its cluster has
+// room for its workspace; the condition's message carries its place
+// as "position N of M" (garam#2743).
+const ReasonQueued = "Queued"
 
 // ReasonEgressLimit is the reason STA-2 names, from interface 1's
 // release 0.11.0, for a bot whose workspace its place stopped for its

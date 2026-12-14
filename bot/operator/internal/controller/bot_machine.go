@@ -13,7 +13,11 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+	"sigs.k8s.io/controller-runtime/pkg/source"
 
 	"github.com/garamsh/garam/bot/operator/internal/machinehost"
 )
@@ -28,18 +32,16 @@ const (
 
 // Reasons of a Bot's conditions where its Machine, and not a Pod, runs it.
 const (
-	// reasonQueued is a Bot that waits for the cluster's cap of Machines or its memory: the Running
-	// condition's reason, and the Available condition says WaitingForWorkspace (STA-2).
+	// reasonQueued is a Bot that waits for the cluster's cap of Machines or its memory: the reason of
+	// its Running condition, and of its Available condition, STA-2's Queued from interface 1's release
+	// 0.12.0, whose message carries its place as "position N of M".
 	reasonQueued = "Queued"
 	// reasonRefused is a Bot the workspace provider cannot host, whose Available condition is Failed.
 	reasonRefused = "Refused"
-	// reasonWaitingForWorkspace is the STA-2 reason of the Available condition of a queued Bot; its
-	// refused Bot's is reasonFailed.
-	reasonWaitingForWorkspace = "WaitingForWorkspace"
 )
 
-// machinePoll is how soon a Bot hosted in a Machine is looked at again: a Machine that frees a place
-// wakes no Bot of the queue, and a process that ended wakes none either.
+// machinePoll is how soon a Bot hosted in a Machine is looked at again, for a process that ended. A
+// Machine that frees a place wakes the queued Bots at once (wakeQueue).
 const machinePoll = 15 * time.Second
 
 // +kubebuilder:rbac:groups=bot.garam.sh,resources=bots,verbs=get;list;watch
@@ -65,8 +67,12 @@ func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) 
 			self = bot
 		}
 	}
-	if err := r.Machines.Sweep(ctx, live); err != nil {
+	freed, err := r.Machines.Sweep(ctx, live)
+	if err != nil {
 		return ctrl.Result{}, err
+	}
+	if freed {
+		r.wakeQueue()
 	}
 	if self == nil {
 		return ctrl.Result{}, nil
@@ -182,7 +188,7 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 		message := fmt.Sprintf("Waiting for a machine: position %d of %d in the queue. The cluster runs at most %d machines at once.",
 			placement.Position, placement.Waiting, capacity)
 		setBotCondition(bot, metav1.ConditionFalse, reasonQueued, message)
-		setAvailable(bot, reasonWaitingForWorkspace, message)
+		setAvailable(bot, reasonQueued, message)
 	case machinehost.Refused:
 		setBotCondition(bot, metav1.ConditionFalse, reasonRefused, placement.Reason)
 		setAvailable(bot, reasonFailed, "Refused: "+placement.Reason)
@@ -205,4 +211,40 @@ func setAvailable(bot *botv1.Bot, reason, message string) {
 		Type: botv1.ConditionAvailable, Status: metav1.ConditionFalse, Reason: reason, Message: message,
 		ObservedGeneration: bot.Generation,
 	})
+}
+
+// machineQueueSource is the source of the wakes of the queued Bots, which wakeQueue sends.
+func (r *BotReconciler) machineQueueSource() source.Source {
+	r.machineWake = make(chan event.GenericEvent, 1)
+	return source.Channel(r.machineWake, handler.EnqueueRequestsFromMapFunc(r.queuedBots))
+}
+
+// wakeQueue asks for every queued Bot to be reconciled now, after a Machine freed a place, so the
+// first Bot of the queue takes it without waiting for its next poll. A wake already pending covers
+// this one: queuedBots lists the queue when it is taken.
+func (r *BotReconciler) wakeQueue() {
+	if r.machineWake == nil {
+		return
+	}
+	select {
+	case r.machineWake <- event.GenericEvent{Object: &botv1.Bot{}}:
+	default:
+	}
+}
+
+// queuedBots maps a wake to every Bot whose Running condition says it waits in the queue.
+func (r *BotReconciler) queuedBots(ctx context.Context, _ client.Object) []reconcile.Request {
+	bots := &botv1.BotList{}
+	if err := r.List(ctx, bots); err != nil {
+		logf.FromContext(ctx).Error(err, "Listing the Bots to wake the queue")
+		return nil
+	}
+	var out []reconcile.Request
+	for i := range bots.Items {
+		running := meta.FindStatusCondition(bots.Items[i].Status.Conditions, botv1.ConditionRunning)
+		if running != nil && running.Reason == reasonQueued {
+			out = append(out, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&bots.Items[i])})
+		}
+	}
+	return out
 }

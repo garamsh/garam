@@ -188,8 +188,14 @@ func TestPlace_AdmitsTheNextBotWhenAMachineIsFreed(t *testing.T) {
 	require.Equal(t, machinehost.Queued, queued.State)
 	require.Equal(t, 1, queued.Position)
 
-	require.NoError(t, h.Sweep(t.Context(), map[types.UID]bool{"uid-01": true, "uid-02": true, "uid-03": true,
-		"uid-04": true, "uid-05": true, "uid-06": true}))
+	freed, err := h.Sweep(t.Context(), map[types.UID]bool{"uid-01": true, "uid-02": true, "uid-03": true,
+		"uid-04": true, "uid-05": true, "uid-06": true})
+	require.NoError(t, err)
+	assert.True(t, freed, "the sweep says it freed a place, so the queue is woken")
+	again, err := h.Sweep(t.Context(), map[types.UID]bool{"uid-01": true, "uid-02": true, "uid-03": true,
+		"uid-04": true, "uid-05": true, "uid-06": true})
+	require.NoError(t, err)
+	assert.False(t, again, "a sweep that deletes nothing frees nothing")
 	placement, err := h.Place(t.Context(), all[6], all[1:])
 
 	require.NoError(t, err)

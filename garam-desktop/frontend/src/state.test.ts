@@ -62,3 +62,19 @@ test("a time after noon reads on 24 hours in Korean", () => {
   const evening = new Date(2030, 0, 1, 15, 4).toISOString();
   expect(at(evening)).toBe("15:04");
 });
+
+test("a queued Bot says where it waits in its cluster's queue", () => {
+  const queued = available(
+    "Queued",
+    "Waiting for a machine: position 2 of 3 in the queue. The cluster runs at most 6 machines at once.",
+  );
+  expect(stateOf(queued, english, inEnglish).sentence).toBe(
+    "Waiting in its cluster's queue for a machine: number 2 of 3",
+  );
+  expect(stateOf(queued, korean, at).sentence).toBe(
+    "클러스터의 대기열에서 머신을 기다립니다: 3개 중 2번째",
+  );
+  expect(stateOf(available("Queued"), english, inEnglish).sentence).toBe(
+    "Waiting in its cluster's queue for a machine",
+  );
+});

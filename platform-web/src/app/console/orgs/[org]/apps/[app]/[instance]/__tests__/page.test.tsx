@@ -264,6 +264,12 @@ describe("instance page, declared bots", () => {
 
   it.each([
     ["False", "Starting", "Starting", "Field bot is starting it."],
+    [
+      "False",
+      "Queued",
+      "Starting",
+      "Waiting in Field bot's queue for a machine.",
+    ],
     ["False", "Stopped", "Stopped", "Stopped on Field bot."],
     ["False", "Failed", "Not responding", "It cannot take a message."],
     [

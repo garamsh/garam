@@ -2447,3 +2447,7 @@ ADRs:
   the platform merges; no images are added on the web, and the fonts
   are served by the console itself; supersedes point 5 of 0300 and
   completes 0277; accepted (#2855)
+- [0310](./adr/0310-a-default-cluster-bot-that-waits-for-a-machine-is-past-its-plans-cap-or-fills-its-disk-says-so-with-a-reason-of-its-own-that-the-platform-keeps-and-the-pages-word.md)
+  — a default-cluster bot that waits for a machine reports STA-2's
+  `Queued` with its position, and a freed place wakes the queue;
+  supersedes 0283 decision 7; accepted (#2743)

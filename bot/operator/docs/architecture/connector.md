@@ -156,8 +156,8 @@ These follow garam ADR-0283. It is the default cluster's mode; without `--machin
   - The caller Secret `garam-manager-mvmd-caller` is the manager's alone; its Role gets and updates that Secret by name.
 - **The size is the Bot's annotations**, `bot.garam.sh/machine-cpu`, `-memory` and `-disk`, which the connector stamps from the plan; the flags are the size of a Bot without them.
 - **Admission is a cap and a memory total.** A Bot without a Machine is admitted where the Machines count is below `--machines-cap` and the sizes sum within `--machines-memory-bytes`. The rest wait in creation order across organizations; admission stops at the first that does not fit.
-- **Status.** A queued Bot is `Available=False`, reason `WaitingForWorkspace`, message "Waiting for a machine: position N of M in the queue" and the cluster's cap, and `Running` reason `Queued` with the same message. A Bot the provider cannot host has `Running` reason `Refused` with its cause and `Available` reason `Failed` with "Refused: " and the cause, and no Machine is made.
-- **A Machine whose Bot is gone is deleted** on the next pass.
+- **Status.** A queued Bot is `Available=False`, reason `Queued` (interface 1 STA-2, release 0.12.0), message "Waiting for a machine: position N of M in the queue" and the cluster's cap, and `Running` reason `Queued` with the same message. A Bot the provider cannot host has `Running` reason `Refused` with its cause and `Available` reason `Failed` with "Refused: " and the cause, and no Machine is made.
+- **A Machine whose Bot is gone is deleted** on the next pass, and a pass that deletes one wakes every queued Bot at once (garam ADR-0310), so the first of the queue takes the place without waiting for its 15-second poll.
 
 ### Bots' workspaces
 

@@ -617,13 +617,13 @@ function SecretCard({
             ) : (
               <li key={use.bot} className="flex flex-col gap-1 text-sm">
                 <div className="flex items-center gap-2">
-                {names(use.bot)}
-                <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
-                {!use.protected && (
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {use.env}
-                  </span>
-                )}
+                  {names(use.bot)}
+                  <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
+                  {!use.protected && (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {use.env}
+                    </span>
+                  )}
                 </div>
                 {model && (
                   <UsageList bot={names(use.bot)} usage={use.usage ?? []} />
@@ -757,6 +757,8 @@ function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
         </li>
       ))}
     </ul>
+  );
+}
 
 // A bot given the secret under a variable its harness reserves, kept
 // from before the name was reserved: the core gives the bot no message

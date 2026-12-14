@@ -40,7 +40,13 @@ const STRIPE: Secret = {
   sites: ["api.stripe.com", "*.stripe.com"],
   uses: [
     { bot: "ada", env: "", protected: true, refused: false, usage: null },
-    { bot: "bo", env: "STRIPE_KEY", protected: false, refused: false, usage: null },
+    {
+      bot: "bo",
+      env: "STRIPE_KEY",
+      protected: false,
+      refused: false,
+      usage: null,
+    },
   ],
 };
 
@@ -590,7 +596,13 @@ test("shows each bot's model usage of a model key as information, and nothing wh
                   },
                 ],
               },
-              { bot: "bo", env: "", protected: true, refused: false, usage: [] },
+              {
+                bot: "bo",
+                env: "",
+                protected: true,
+                refused: false,
+                usage: [],
+              },
             ],
           },
         ],
@@ -641,7 +653,13 @@ const BASE_URL: Secret = {
   id: "base",
   name: "Base URL",
   uses: [
-    { bot: "bo", env: "LD_AUDIT", protected: false, refused: true, usage: null },
+    {
+      bot: "bo",
+      env: "LD_AUDIT",
+      protected: false,
+      refused: true,
+      usage: null,
+    },
     KEPT_USE,
   ],
 };

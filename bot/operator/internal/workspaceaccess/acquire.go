@@ -44,7 +44,8 @@ func (s *service) targetOf(ctx context.Context, c caller) (target, error) {
 	}, nil
 }
 
-// acquire creates, starts or recovers the workspace, and answers its state (WS-1).
+// acquire creates, starts or recovers the workspace, and answers its state (WS-1). A workspace its place
+// stopped on its own stays stopped.
 func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err := noBody(r); err != nil {
 		return err
@@ -74,10 +75,13 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return conflictError(ctx, t, spec, providerError(err))
 	}
-	switch ws.Status.Phase {
-	case workspace.PhaseStopped:
+	switch {
+	case ws.Status.StoppedByPlace():
+		// Its place stopped it, as a Machine over its egress tries is: it is answered stopped with the
+		// place's reason, and not started again, which would undo the stop (interface 3 LIFE-6, WS-1).
+	case ws.Status.Phase == workspace.PhaseStopped:
 		ws, err = t.place.Provider.Start(ctx, t.name)
-	case workspace.PhaseFailed:
+	case ws.Status.Phase == workspace.PhaseFailed:
 		// Its workload is made again and its data volume kept, as a stop and a start do.
 		if _, err = t.place.Provider.Stop(ctx, t.name, 0); err == nil {
 			ws, err = t.place.Provider.Start(ctx, t.name)

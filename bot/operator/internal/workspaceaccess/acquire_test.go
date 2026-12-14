@@ -83,6 +83,43 @@ func TestWorkspace_AnswersTheModelsTrustItsPlaceGivesWhereCheckTrustTakesIt(t *t
 	assert.NotContains(t, refused.raw, "not a root")
 }
 
+func TestAcquire_StartsAStoppedWorkspaceButNotOneItsPlaceStopped(t *testing.T) {
+	h := newHarness(t, options{})
+	p := h.instance(h.bot())
+	require.Equal(t, http.StatusOK, p.acquire().status)
+	all, err := h.provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	name := all[0].Name
+
+	// Control: a workspace its caller stopped is started again by the next acquire.
+	_, err = h.provider.Stop(t.Context(), name, 0)
+	require.NoError(t, err)
+	assert.Equal(t, workspace.PhaseRunning, acquiredPhase(t, p.acquire()))
+
+	// One its place stopped for its egress stays stopped, and the answer says why (LIFE-6, WS-1).
+	_, err = h.provider.StopByPlace(name, workspace.StopEgressLimit)
+	require.NoError(t, err)
+	a := p.acquire()
+	require.Equal(t, http.StatusOK, a.status, a.raw)
+	var answered access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &answered))
+	assert.Equal(t, workspace.PhaseStopped, answered.Phase)
+	assert.Equal(t, workspace.StopEgressLimit, answered.Reason)
+	ws, err := h.provider.Get(t.Context(), name)
+	require.NoError(t, err)
+	assert.True(t, ws.Status.StoppedByPlace(), "the provider was not asked to start it")
+}
+
+// acquiredPhase is the phase an acquire's answer gives.
+func acquiredPhase(t *testing.T, a answered) workspace.Phase {
+	t.Helper()
+	require.Equal(t, http.StatusOK, a.status, a.raw)
+	var answered access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &answered))
+	return answered.Phase
+}
+
 // heldBefore remakes the workspace p's first acquire made under the spec change makes of it, as a
 // release of the connector before an upgrade made it, with a file on its data volume.
 func heldBefore(t *testing.T, h *harness, p *process, change func(*workspace.Spec)) (workspace.Workspace, []byte) {

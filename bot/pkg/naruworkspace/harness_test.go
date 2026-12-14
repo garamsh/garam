@@ -2,6 +2,7 @@ package naruworkspace_test
 
 import (
 	"context"
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -48,9 +49,12 @@ type fleet struct {
 
 func newFleet(t *testing.T) *fleet {
 	t.Helper()
+	gateway, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
 	server := machineapifake.Start(t, machineapifake.Options{
 		Zone: zone, Latency: 50 * time.Millisecond, Exec: conformanceImage,
 		AliasDomains: map[string][]string{callerName: {"alias.test"}},
+		GatewayKeys:  []machineapi.GatewayKey{machineapi.NewGatewayKey(gateway.PublicKey().Bytes())},
 	})
 	u, err := url.Parse(server.URL)
 	require.NoError(t, err)
@@ -93,6 +97,20 @@ func (f *fleet) config(store naruworkspace.CredentialStore, warn func(string)) n
 }
 
 // run establishes a provider of cfg and runs it until the test ends.
+// putSecret puts the caller's secret name, its value sealed to the fleet's gateway key, as the
+// Machine API takes a secret's value alone (mvmd ADR 0104).
+func (f *fleet) putSecret(t *testing.T, name, value string, hosts ...string) error {
+	t.Helper()
+	caller := f.server.Client(callerName)
+	keys, err := caller.GatewayKeys(t.Context())
+	require.NoError(t, err)
+	require.NotEmpty(t, keys)
+	request, err := machineapi.SealSecret(keys[0], callerName, name, machineapi.SecretRequest{Hosts: hosts}, []byte(value), nil)
+	require.NoError(t, err)
+	_, _, err = caller.PutSecret(t.Context(), name, request)
+	return err
+}
+
 func run(t *testing.T, cfg naruworkspace.Config) *naruworkspace.Provider {
 	t.Helper()
 	p, err := naruworkspace.New(cfg)

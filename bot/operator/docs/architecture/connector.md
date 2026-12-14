@@ -147,6 +147,18 @@ These follow garam-bot's ADR 0034 and mvmd ADR 0116. The provider is garam-bot's
 - **A refused renewal is a Warning Event on the connector's Deployment**, reason `MvmdCallerCertificate`, and an error line in the log. The certificate then renews no more, and the operator places a new registration token before it expires. Interface 4's report carries no such warning yet (garam-bot#1248).
 - **Its egress** is the ranges and ports `connector.mvmd.egress` names, for orch and mvm-proxy.
 
+### The manager's machine-hosting mode
+
+These follow garam ADR-0283. It is the default cluster's mode; without `--machines-url` the Bot controller makes Pods as before.
+
+- **With `--machines-url` set the Bot controller makes no Pod.** It makes one mvmd Machine `bot-<uid>` for each Bot of a claimed namespace, writes the Bot's file into it, and runs `/garam-bot run` in a streamed exec session `run-N`, restarted when it ends.
+  - The options are `--machines-root-file`, `--machines-registration-token-file`, `--machines-caller-secret`, `--machines-proxy-address`, `--machines-root-disk-bytes`, `--machines-cap`, `--machines-memory-bytes`, `--machine-cpu`, `--machine-memory-bytes`, `--machine-disk-bytes` and `--machines-egress`. The chart sets them under `manager.machines`, off by default, and refuses a render without them.
+  - The caller Secret `garam-manager-mvmd-caller` is the manager's alone; its Role gets and updates that Secret by name.
+- **The size is the Bot's annotations**, `bot.garam.sh/machine-cpu`, `-memory` and `-disk`, which the connector stamps from the plan; the flags are the size of a Bot without them.
+- **Admission is a cap and a memory total.** A Bot without a Machine is admitted where the Machines count is below `--machines-cap` and the sizes sum within `--machines-memory-bytes`. The rest wait in creation order across organizations; admission stops at the first that does not fit.
+- **Status.** A queued Bot is `Available=False`, reason `WaitingForWorkspace`, message "Waiting for a machine: position N of M in the queue" and the cluster's cap, and `Running` reason `Queued` with the same message. A Bot the provider cannot host has `Running` reason `Refused` with its cause and `Available` reason `Failed` with "Refused: " and the cause, and no Machine is made.
+- **A Machine whose Bot is gone is deleted** on the next pass.
+
 ### Bots' workspaces
 
 These follow [ADR 0099](adr/0099-serve-every-bots-process-its-workspace-from-the-connector-in-one-dedicated-workspace-namespace-also-with-garam-off.md) and garam-bot's ADR 0043. The protocol is garam-bot's interface 7, `api/workspace-access/v1alpha1/`. Built in `internal/workspaceaccess` and `cmd/connector`, and off until `--workspace-namespace` is given, which the chart renders from `workspaces.namespace`. The manager gives every Bot its credential and trust (§The chart and its two programs).

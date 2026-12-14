@@ -34,7 +34,9 @@ type Provider struct {
 type workspace struct {
 	spec  v1alpha1.Spec
 	phase v1alpha1.Phase
-	files map[string][]byte
+	// reason is why its place stopped it, set by StopByPlace and cleared by a Start.
+	reason string
+	files  map[string][]byte
 }
 
 type snapshot struct {
@@ -114,8 +116,14 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if w, ok := p.workspaces[name]; ok {
+		if difference := v1alpha1.DataDifference(w.spec, spec); difference != "" {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
+		}
 		if !v1alpha1.SameSpec(w.spec, spec) {
-			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
+			// The workload is replaced and the data volume kept (LIFE-7): what was outside it goes, as
+			// on a stop, and a running workspace runs again.
+			maps.DeleteFunc(w.files, func(file string, _ []byte) bool { return !inData(file) })
+			w.spec = clone(spec)
 		}
 
 		return w.answer(name), false, nil
@@ -172,6 +180,27 @@ func (p *Provider) Stop(_ context.Context, name v1alpha1.Name, _ time.Duration) 
 	return p.setPhase(name, v1alpha1.PhaseStopped)
 }
 
+// StopByPlace stops the workspace as its place would on its own, for reason, as a Machine its host
+// stops for its egress is (LIFE-6). A Start clears the reason.
+func (p *Provider) StopByPlace(name v1alpha1.Name, reason string) (v1alpha1.Workspace, error) {
+	if reason == "" {
+		return v1alpha1.Workspace{}, fmt.Errorf("%w: a stop by the place names its reason", v1alpha1.ErrInvalid)
+	}
+	ws, err := p.setPhase(name, v1alpha1.PhaseStopped)
+	if err != nil {
+		return ws, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	w, err := p.workspace(name)
+	if err != nil {
+		return v1alpha1.Workspace{}, err
+	}
+	w.reason = reason
+
+	return w.answer(name), nil
+}
+
 func (p *Provider) setPhase(name v1alpha1.Name, phase v1alpha1.Phase) (v1alpha1.Workspace, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -182,7 +211,7 @@ func (p *Provider) setPhase(name v1alpha1.Name, phase v1alpha1.Phase) (v1alpha1.
 	if phase == v1alpha1.PhaseStopped {
 		maps.DeleteFunc(w.files, func(file string, _ []byte) bool { return !inData(file) })
 	}
-	w.phase = phase
+	w.phase, w.reason = phase, ""
 
 	return w.answer(name), nil
 }
@@ -409,7 +438,7 @@ func (w *workspace) answer(name v1alpha1.Name) v1alpha1.Workspace {
 		spec.Env[k] = v1alpha1.Redacted
 	}
 
-	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: w.phase}}
+	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: w.phase, Reason: w.reason}}
 }
 
 func (s *snapshot) answer(name v1alpha1.Name) v1alpha1.Snapshot {

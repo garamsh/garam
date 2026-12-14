@@ -44,7 +44,8 @@ func (s *service) targetOf(ctx context.Context, c caller) (target, error) {
 	}, nil
 }
 
-// acquire creates, starts or recovers the workspace, and answers its state (WS-1).
+// acquire creates, starts or recovers the workspace, and answers its state (WS-1). A workspace its place
+// stopped on its own stays stopped.
 func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err := noBody(r); err != nil {
 		return err
@@ -72,12 +73,15 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	}
 	ws, _, err := t.place.Provider.Create(ctx, t.name, spec)
 	if err != nil {
-		return providerError(err)
+		return conflictError(ctx, t, spec, providerError(err))
 	}
-	switch ws.Status.Phase {
-	case workspace.PhaseStopped:
+	switch {
+	case ws.Status.StoppedByPlace():
+		// Its place stopped it, as a Machine over its egress tries is: it is answered stopped with the
+		// place's reason, and not started again, which would undo the stop (interface 3 LIFE-6, WS-1).
+	case ws.Status.Phase == workspace.PhaseStopped:
 		ws, err = t.place.Provider.Start(ctx, t.name)
-	case workspace.PhaseFailed:
+	case ws.Status.Phase == workspace.PhaseFailed:
 		// Its workload is made again and its data volume kept, as a stop and a start do.
 		if _, err = t.place.Provider.Stop(ctx, t.name, 0); err == nil {
 			ws, err = t.place.Provider.Start(ctx, t.name)
@@ -161,6 +165,25 @@ func knownPhase(phase workspace.Phase) workspace.Phase {
 	default:
 		return workspace.PhaseUnknown
 	}
+}
+
+// conflictError answers a Create the provider refused with ErrConflict because the workspace holds
+// another data volume than the class now asks, as unsupported, naming the difference: the provider
+// replaces any other difference keeping the data (interface 3 LIFE-7), and keeping the data is not
+// the connector's to give up, so the Bot shows why until its class asks the volume again or the
+// workspace is deleted. err is any other error, answered as it is.
+func conflictError(ctx context.Context, t target, spec workspace.Spec, err error) error {
+	if !errors.Is(err, workspace.ErrConflict) {
+		return err
+	}
+	held, getErr := t.place.Provider.Get(ctx, t.name)
+	if getErr != nil {
+		return err
+	}
+	if difference := workspace.DataDifference(held.Spec, spec); difference != "" {
+		return fmt.Errorf("%w: the workspace keeps its data, and %s", errUnsupported, difference)
+	}
+	return err
 }
 
 // providerError is interface 3's error as interface 7 answers it (README §Answers and refusals).

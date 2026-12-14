@@ -82,7 +82,9 @@ test("the account's language is what the words are in", async () => {
 
   expect(await screen.findByRole("button", { name: "로그인" })).toBeDefined();
   expect(localStorage.getItem("garam-desktop:language")).toBe("ko");
-  expect(document.documentElement.lang).toBe("ko");
+  // The provider sets `lang` in a passive effect, flushed after the
+  // commit `findByRole` observes; wait on what is asserted.
+  await waitFor(() => expect(document.documentElement.lang).toBe("ko"));
 });
 
 test("a language this PC kept is the words until the account answers, and stays when it cannot", async () => {

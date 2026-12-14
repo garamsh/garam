@@ -51,6 +51,20 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.created = string(body)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(node("n", "Plans/Kickoff", "Plans", "Kickoff", "page"))
+	case path == "/orgs/acme/cowork/my-schedule":
+		_ = json.NewEncoder(w).Encode(map[string]any{"nodes": []any{node("s", "Plans/Sync", "Plans", "Sync", "schedule")}})
+	case path == "/me":
+		_ = json.NewEncoder(w).Encode(map[string]any{"grn": "grn:user:u-1", "nickname": "sam"})
+	case path == "/orgs/acme/members":
+		_ = json.NewEncoder(w).Encode([]any{
+			map[string]any{"userGrn": "grn:user:u-1", "role": "owner", "since": placedAt, "nickname": "sam"},
+			map[string]any{"userGrn": "grn:user:u-9", "role": "member", "since": placedAt},
+		})
+	case path == "/orgs/acme/registered-bots":
+		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []any{map[string]any{
+			"grn": "grn:acme:bot:loa", "name": "Loa", "createdAt": placedAt, "state": "active", "startedBy": "owner",
+			"owner": map[string]any{"grn": "grn:user:u-1", "name": "sam"},
+		}}})
 	case path == "/orgs/acme/cowork/nodes/n/purge":
 		w.WriteHeader(http.StatusNoContent)
 	default:
@@ -104,4 +118,31 @@ func TestPurgeOrgCoworkNode_ReadsARefusal(t *testing.T) {
 
 	require.NoError(t, c.PurgeOrgCoworkNode(t.Context(), "acme", "n"))
 	assert.Error(t, c.PurgeOrgCoworkNode(t.Context(), "acme", "m"))
+}
+
+func TestOrgCoworkMySchedule_ReadsTheNodes(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	mine, err := c.OrgCoworkMySchedule(t.Context(), "acme")
+
+	require.NoError(t, err)
+	require.Len(t, mine, 1)
+	assert.Equal(t, document.NodeSchedule, mine[0].Type)
+	_, err = c.OrgCoworkMyTodos(t.Context(), "acme")
+	assert.Error(t, err, "a refusal is the error")
+}
+
+func TestOrgCoworkPeople_ListsTheMembersThenTheBots(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	people, err := c.OrgCoworkPeople(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []document.Person{
+		{ID: "grn:user:u-1", Name: "sam", You: true},
+		{ID: "grn:user:u-9"},
+		{ID: "grn:acme:bot:loa", Name: "Loa", Bot: true},
+	}, people)
 }

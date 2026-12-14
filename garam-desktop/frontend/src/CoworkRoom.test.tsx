@@ -1,3 +1,4 @@
+import { linkTo, mentionOf } from "@garam/design/lib/references";
 import {
   cleanup,
   fireEvent,
@@ -50,12 +51,13 @@ const openRoom = async () => {
 test("people and bots talk in one room, with page links and mentions drawn as chips", async () => {
   const space = sample();
   const room = space.nodes.find((n) => n.name === "Launch room");
-  if (!room) throw new Error("no room");
+  const plan = space.nodes.find((n) => n.name === "Launch plan");
+  if (!room || !plan) throw new Error("no room");
   await space.setRoomMembers(room.id, [people[1].id, people[2].id]);
   space.rooms.get(room.id)?.messages.push({
     id: "m-0",
     sender: people[2].id,
-    body: "Drafted [[Team/Launch plan]] for @MinaPark",
+    body: `Drafted ${linkTo(plan.name, plan.id)} for ${mentionOf("Mina Park", people[1].id)}`,
     sentAt: "2026-12-15T10:01:00Z",
   });
   show(space);
@@ -65,21 +67,22 @@ test("people and bots talk in one room, with page links and mentions drawn as ch
   expect(region.getByRole("button", { name: "# Launch plan" })).toBeTruthy();
   expect(region.getByText("@Mina Park")).toBeTruthy();
 
-  const box = region.getByRole("textbox", { name: "Message #Launch room" });
+  const box = region.getByRole("combobox", { name: "Message #Launch room" });
   fireEvent.change(box, { target: { value: "See #Lau" } });
-  const pages = within(region.getByRole("listbox", { name: "Link a page" }));
-  fireEvent.click(pages.getByRole("option", { name: /Launch plan/ }));
-  expect((box as HTMLTextAreaElement).value).toBe("See [[Team/Launch plan]] ");
-  fireEvent.change(box, { target: { value: "See [[Team/Launch plan]] @Scr" } });
-  const named = within(
-    region.getByRole("listbox", { name: "Mention someone" }),
+  const pages = within(
+    region.getByRole("listbox", { name: "Link a page · #" }),
   );
+  fireEvent.click(pages.getByRole("option", { name: /Launch plan/ }));
+  const link = `See ${linkTo(plan.name, plan.id)} `;
+  expect((box as HTMLTextAreaElement).value).toBe(link);
+  fireEvent.change(box, { target: { value: `${link}@Scr` } });
+  const named = within(region.getByRole("listbox", { name: "Mention · @" }));
   fireEvent.click(named.getByRole("option", { name: /Scribe/ }));
   fireEvent.keyDown(box, { key: "Enter" });
 
   await waitFor(() =>
     expect(space.rooms.get(room.id)?.messages.at(-1)?.body).toBe(
-      "See [[Team/Launch plan]] @Scribe ",
+      `${link}${mentionOf("Scribe", people[2].id)} `,
     ),
   );
   // Whoever posts joins the room.
@@ -119,11 +122,16 @@ test("a meeting started in the room keeps its notes in its page, and its action 
       space.nodes.find((n) => n.name === "Write the release note")?.type,
     ).toBe(NodeType.NodeTodo),
   );
+  const todo = space.nodes.find((n) => n.name === "Write the release note");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.name === "Launch sync")?.body).toContain(
-      "- [ ] [[Team/Write the release note]]",
+      `- [ ] ${linkTo("Write the release note", todo?.id ?? "")}`,
     ),
   );
+  // The notes draw the link as a chip, and the to-do lists the page.
+  expect(
+    await panel().findByRole("button", { name: "# Write the release note" }),
+  ).toBeTruthy();
 
   fireEvent.click(panel().getByRole("button", { name: "End meeting" }));
   expect(

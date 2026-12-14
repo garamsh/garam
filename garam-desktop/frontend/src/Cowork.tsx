@@ -5,12 +5,20 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
+import { ReferenceTextarea } from "@garam/design/components/reference-textarea";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
+import { CanvasEditor } from "./CanvasEditor";
+import { CanvasRead } from "./CanvasUnreadable";
+import { canvasOf, emptyCanvas, encodeCanvas } from "./canvasDocument";
+import type { CanvasImages } from "./canvasImages";
+import { ItemFields } from "./CoworkItem";
 import { RenameDialog, TypePicker, typeWord } from "./CoworkPicker";
+import { Backlinks, pagesOf, useReferences } from "./CoworkReferences";
 import { CoworkRoom } from "./CoworkRoom";
+import { PageActions, PageComments, shareable } from "./CoworkShare";
 import { CoworkTree, type Place, TYPE_ICONS, placeOf } from "./CoworkTree";
 import { DrawerScreen } from "./CoworkViews";
 import {
@@ -20,6 +28,8 @@ import {
   DrawerView,
   MEMORY,
   NodeType,
+  type PageSharing,
+  type Person,
   TRASH,
   depthOf,
   parentOf,
@@ -41,7 +51,7 @@ export function Cowork({
   space,
   title,
   subtitle,
-  documents,
+  canvasImages,
 }: {
   core: CoworkCore;
   // The organization's id, empty for the person's own space.
@@ -49,13 +59,17 @@ export function Cowork({
   // The space's name.
   title: string;
   subtitle?: string;
-  // Opens the Documents screen from the column's foot.
-  documents?: () => void;
+  // The images of a canvas node, which the hub keeps for a canvas that
+  // was a document of this PC (ADR-0300); absent where none is kept.
+  canvasImages?: (id: string) => CanvasImages;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
   const tree = useRead(cowork.tree);
   const pins = useRead(cowork.pins);
+  const people = useRead(cowork.people);
+  const mySchedule = useRead(cowork.mySchedule);
+  const myTodos = useRead(cowork.myTodos);
   const [place, setPlace] = useState<Place>(TOP);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // The drawer a new node is asked for in.
@@ -78,6 +92,8 @@ export function Cowork({
     setFailure(undefined);
     tree.refresh();
     pins.refresh();
+    mySchedule.refresh();
+    myTodos.refresh();
     setWritten((n) => n + 1);
   };
   const write = <T,>(work: Promise<T>) =>
@@ -122,6 +138,8 @@ export function Cowork({
         body: null,
         properties: {},
         drawer: null,
+        schedule: null,
+        todo: null,
       }),
     ).catch(() => undefined);
     if (!made) return;
@@ -176,7 +194,6 @@ export function Cowork({
           unpin={(n) => void write(cowork.unpin(n.id)).catch(() => undefined)}
           rename={setRenaming}
           remove={(n) => void remove(n)}
-          documents={documents}
         />
       </InColumn>
       {roomNode ? (
@@ -192,6 +209,7 @@ export function Cowork({
             cowork={cowork}
             room={roomNode}
             nodes={nodes}
+            everyone={people.data ?? []}
             open={(n) => select(placeOf(n))}
             changed={tree.refresh}
           />
@@ -205,10 +223,18 @@ export function Cowork({
             select={select}
           />
           <div className="flex flex-col gap-4 px-9 py-8">
-            {(tree.failure ?? pins.failure) && (
+            {(tree.failure ??
+              pins.failure ??
+              mySchedule.failure ??
+              myTodos.failure) && (
               <p role="alert" className="text-xs text-danger">
                 {t("cowork.readFailed", {
-                  reason: tree.failure ?? pins.failure ?? "",
+                  reason:
+                    tree.failure ??
+                    pins.failure ??
+                    mySchedule.failure ??
+                    myTodos.failure ??
+                    "",
                 })}
               </p>
             )}
@@ -226,6 +252,12 @@ export function Cowork({
                 key={`${place.id}-${written}`}
                 cowork={cowork}
                 id={place.id}
+                people={people.data ?? []}
+                rooms={nodes.filter((n) => n.type === NodeType.NodeChatRoom)}
+                nodes={nodes}
+                open={(n) => select(placeOf(n))}
+                write={write}
+                canvasImages={canvasImages}
               />
             ) : (
               tree.data && (
@@ -234,6 +266,12 @@ export function Cowork({
                   subtitle={subtitle}
                   path={place.path}
                   drawer={drawerNode?.drawer}
+                  agenda={
+                    mySchedule.data && myTodos.data
+                      ? { schedule: mySchedule.data, todos: myTodos.data }
+                      : undefined
+                  }
+                  people={people.data ?? []}
                   nodes={nodes}
                   children={nodes.filter((n) => n.parent === place.path)}
                   view={
@@ -252,6 +290,8 @@ export function Cowork({
                         version: drawerNode.version,
                         properties: null,
                         drawer: { ...drawerNode.drawer, view },
+                        schedule: null,
+                        todo: null,
                       }),
                     ).catch(() => undefined);
                   }}
@@ -524,12 +564,44 @@ function Memory({
   );
 }
 
-// A node that is not a drawer: its properties and its body.
-function NodeScreen({ cowork, id }: { cowork: CoworkSpace; id: string }) {
+// A node that is not a drawer: its properties, a schedule's or a
+// to-do's own fields, what links it, and its body, which the person
+// edits with `#` and `@` references (ADR-0298). A canvas is drawn page
+// by page, and drawn on where it is edited.
+function NodeScreen({
+  cowork,
+  id,
+  people,
+  rooms,
+  nodes,
+  open,
+  write,
+  canvasImages,
+}: {
+  cowork: CoworkSpace;
+  id: string;
+  people: Person[];
+  rooms: CoworkNode[];
+  nodes: CoworkNode[];
+  open: (n: CoworkNode) => void;
+  write: <T>(work: Promise<T>) => Promise<T>;
+  canvasImages?: (id: string) => CanvasImages;
+}) {
   const t = useT();
   const format = useFormat();
+  const images = useMemo(() => canvasImages?.(id), [canvasImages, id]);
   const read = useCallback(() => cowork.node(id), [cowork, id]);
   const node = useRead(read);
+  // Who the node is shared with and what is said about it (ADR-0299);
+  // where it cannot be read, as when the person is signed out, the
+  // node still shows and exports.
+  const readSharing = useCallback(() => cowork.sharing(id), [cowork, id]);
+  const sharing = useRead(readSharing);
+  const [shared, setShared] = useState<PageSharing>();
+  const pageSharing = shared ?? sharing.data;
+  const refs = useReferences(people, nodes, open);
+  const [editing, setEditing] = useState<string>();
+  const [saving, setSaving] = useState(false);
   if (node.failure)
     return (
       <p role="alert" className="text-xs text-danger">
@@ -542,22 +614,57 @@ function NodeScreen({ cowork, id }: { cowork: CoworkSpace; id: string }) {
   const properties = Object.entries(n.properties ?? {}).filter(
     ([, v]) => v !== undefined && v !== null && v !== "",
   );
+  const writable =
+    n.type !== NodeType.NodeFile &&
+    n.path !== MEMORY &&
+    !n.path.startsWith(`${MEMORY}/`) &&
+    !n.path.startsWith(`${TRASH}/`);
   return (
     <article className="flex max-w-3xl flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Icon aria-hidden className="size-4" />
-          {t(typeWord(n.type))}
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
-        <p className="text-xs text-muted-foreground">
-          {t("cowork.column.changed")}{" "}
-          {format.dateTime(n.changedAt, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-        </p>
+      <div className="flex items-start gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Icon aria-hidden className="size-4" />
+            {t(typeWord(n.type))}
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
+          <p className="text-xs text-muted-foreground">
+            {t("cowork.column.changed")}{" "}
+            {format.dateTime(n.changedAt, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </p>
+        </div>
+        {writable && editing === undefined && (
+          <Button variant="outline" onClick={() => setEditing(n.body ?? "")}>
+            {t("cowork.edit")}
+          </Button>
+        )}
+        <PageActions
+          cowork={cowork}
+          node={n}
+          sharing={shareable(n) ? pageSharing : undefined}
+          changed={setShared}
+        />
       </div>
+      <ItemFields
+        node={n}
+        people={people}
+        rooms={rooms}
+        change={(item) =>
+          write(
+            cowork.change(n.id, {
+              body: null,
+              version: n.version,
+              properties: null,
+              drawer: null,
+              schedule: item.schedule ?? null,
+              todo: item.todo ?? null,
+            }),
+          )
+        }
+      />
       {properties.length > 0 && (
         <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-1 text-sm">
           {properties.map(([name, value]) => (
@@ -574,6 +681,7 @@ function NodeScreen({ cowork, id }: { cowork: CoworkSpace; id: string }) {
           ))}
         </dl>
       )}
+      <Backlinks cowork={cowork} id={n.id} open={open} />
       {n.type === NodeType.NodeFile && (
         <p className="text-sm text-muted-foreground">
           {n.file
@@ -584,7 +692,99 @@ function NodeScreen({ cowork, id }: { cowork: CoworkSpace; id: string }) {
             : t("cowork.noFile")}
         </p>
       )}
-      {n.body && <Markdown text={n.body} />}
+      {editing === undefined ? (
+        n.body &&
+        (n.type === NodeType.NodeCanvas ? (
+          <CanvasRead content={n.body} images={images} />
+        ) : (
+          <Markdown text={n.body} chip={refs.chip} />
+        ))
+      ) : (
+        <form
+          className="flex flex-col gap-2 border-t pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSaving(true);
+            write(
+              cowork.change(n.id, {
+                body: editing,
+                version: n.version,
+                properties: null,
+                drawer: null,
+                schedule: null,
+                todo: null,
+              }),
+            )
+              .then(
+                () => setEditing(undefined),
+                () => undefined,
+              )
+              .finally(() => setSaving(false));
+          }}
+        >
+          {n.type === NodeType.NodeCanvas ? (
+            <CanvasEdit content={editing} change={setEditing} images={images} />
+          ) : (
+            <>
+              <ReferenceTextarea
+                aria-label={t("cowork.body")}
+                value={editing}
+                onChange={setEditing}
+                pages={pagesOf(nodes, n.id)}
+                people={refs.people}
+                labels={refs.labels}
+                rows={16}
+                className="w-full rounded-lg border bg-transparent p-3 font-mono text-sm"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("cowork.ref.hint")}
+              </p>
+            </>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={saving}
+              onClick={() => setEditing(undefined)}
+            >
+              {t("cowork.cancel")}
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {t("cowork.save")}
+            </Button>
+          </div>
+        </form>
+      )}
+      {shareable(n) && pageSharing && (
+        <PageComments
+          cowork={cowork}
+          node={n}
+          sharing={pageSharing}
+          changed={setShared}
+        />
+      )}
     </article>
+  );
+}
+
+// A canvas being edited: its pages drawn on, kept as the body they
+// encode. A body that does not read as a canvas starts a new one.
+function CanvasEdit({
+  content,
+  change,
+  images,
+}: {
+  content: string;
+  change: (content: string) => void;
+  images?: CanvasImages;
+}) {
+  const pages = useMemo(() => canvasOf(content) ?? emptyCanvas(), [content]);
+  return (
+    <CanvasEditor
+      pages={pages}
+      change={(next) => change(encodeCanvas(next))}
+      images={images}
+    />
   );
 }

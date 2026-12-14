@@ -67,9 +67,10 @@ A space has a menu the column shows
 You has Chat, Inbox, Cowork and Bots; an organization has Cowork,
 Products, Bots and People for every member, and an owner or admin also
 sees Admin, apart at the bottom (`menuOf` in `shellMenu.ts`). The rail
-opens You on Chat and an organization on Cowork. Documents is no menu:
-a row at the foot of Cowork's column opens it until #2890 moves its
-documents into Cowork; an organization's Chat, the bots the person runs
+opens You on Chat and an organization on Cowork. Documents is no menu
+and no screen: the hub's documents moved into the personal Cowork
+([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md));
+an organization's Chat, the bots the person runs
 that it registered, is opened from the dock. Every icon is Lucide's, as
 mockup 14's icon board names it (ADR-0292 decision 5). People
 lists who is in the organization with the person's own membership, and
@@ -84,7 +85,7 @@ answers such a refusal as `permission denied`, not as a role,
 A menu picked drills down: the column shows that
 screen's list under a top row, as tall as the tab bar, with a back
 arrow to the menu. The screens whose list lives in the column (Chat,
-Cowork, Bots, Documents and Inbox, ADR-0264 amending ADR-0261) place it there
+Cowork, Bots and Inbox, ADR-0264 amending ADR-0261) place it there
 through a slot of the shell; the others keep their list in the screen. Each screen opened keeps a tab in the tab bar, named
 by its space and menu, and closing the one shown opens its neighbour.
 The dock, at the bottom right, starts collapsed, lists the bots the Chat
@@ -103,8 +104,7 @@ the current organization of the core, so choosing a space chooses it.
 
 The You space's screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
-fill the content column to its edges. In an organization's space Chat lists its registered bots alone and
-Documents is a table of the documents they made
+fill the content column to its edges. In an organization's space Chat lists its registered bots alone
 ([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, in the column, those
 the owner has a conversation with, as a row of the name, when the last
 message went and what it said, with a green dot on a bot at work; the +
@@ -116,21 +116,22 @@ is doing, and a menu to its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
 choice. Inbox is a column of a mailbox choice (the owner's own, or one
 bot's, read only: opening it marks nothing read and offers no reply),
-the filters All, Needs you and Mail, and the rows of the grant requests,
+the filters All, Needs you and Mail, and the rows of the choices a bot
+asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
 held mails and mails; the screen shows the one opened. A held mail is
 allowed once, allowed for good between its two, denied, or left.
-Documents puts a search and the tree of folders and documents in the
-column; the + of its header makes a document or a folder in the folder
-selected, and the screen shows a document with its folder, its editors,
-its Share button (the folder's access pane) and a menu of its details
-and removal. Cowork, in every space
+Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md), #2883),
 puts in the column the label of where the space keeps it (this PC, or
 the organization's server), the nodes pinned on this PC, the tree with
 a row's `+` and `⋯` shown on hover, focus or selection, a new node at
 its end, and the bots' memory and the trash at the bottom. The screen
 opens on the top drawer, the person's schedule and to-dos above what
-it holds; a drawer shows as cards, a table, a board or a calendar, the
+it holds (every schedule and to-do of the personal space, and in an
+organization the ones they attend, are assigned or answer for,
+[ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)); a schedule's or a to-do's screen changes
+its time, attendees and room, or its assignee, status and due day,
+and shows a bot's runs; a drawer shows as cards, a table, a board or a calendar, the
 `+` asks for a type with the drawer's default first, and an empty
 drawer offers its first item. A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
@@ -151,12 +152,15 @@ active registration holds the bot's own screen below the registration
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,
-the access log and the organization's settings
+the access log, read from the platform in one call for every registered
+bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
 ([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
 on this PC, under no organization, and every organization chosen shows the
-same ones. Admin's members lists the organization's people with their roles
+same ones. The Inbox's Notifications hold the mail an administrator sent to every
+member, read through `OrgMailService`, as notices that only inform, with no reply
+and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
 calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
@@ -183,8 +187,11 @@ it is not listed.
 A bot of this PC has one screen
 ([ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md),
 #2807): its one chat in the centre, and at the right, always open, a
-Work tab (the task in hand with its steps, the automations that run
-next, the tasks done, each quotable into the chat) and a Settings tab
+Work tab (the task in hand with its steps and, beside it, the items
+its workers and subagents work on, each unfolding the tools it called
+([ADR-0302](./adr/0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md),
+#2832); the automations that run next; the tasks and items done; each
+quotable into the chat) and a Settings tab
 (instructions, memory, model, workspace, connectors, who may reach it,
 restart and delete). Pause or Resume is in the header.
 
@@ -199,8 +206,7 @@ read from the platform. The shop window filters by kind and says how long a
 product takes, a product shows its chain and the maker's counts, an order
 form attaches documents, and an order says whose turn it is and offers its
 files to save; the maker side states a product's kind and duration and
-hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). A clicked notification of an item
-opens the organization's Products, and the count beside Store is the open
+hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The count beside Store is the open
 items on its products' boards, read from the platform; the hub's own
 product and order screens are gone.
 
@@ -289,7 +295,7 @@ service, over D-Bus on Linux; where that service does not start, the
 app runs without notifications and logs why. A notification server
 without actions can report a dismissal as a click.
 
-Which kinds are raised (chats, hand-offs, bot faults) is the person's
+Which kinds are raised (chats, bot faults) is the person's
 setting, kept with the account (`preferences` of the user,
 [users.md](./users.md)) so it follows them to any computer. The core
 reads it before it tells anything, again every minute so a change made
@@ -478,9 +484,18 @@ On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
 replacing it. For an engine the owner signs in to with its own command
 (codex, opencode), the card says the command and the
-`garam-bot engine-login import` that hands the daemon that login: the
-import writes the daemon's own folder, so the app does not run it until
-a polkit action allows it (#2702).
+`garam-bot engine-login import` that hands the daemon that login, and
+beside it a button that runs the import. The core reads the login as the
+person, Codex's `auth.json` in `$CODEX_HOME` (`~/.codex` by default) or
+what `opencode auth export` prints, and hands it on standard input to
+`pkexec garam-bot engine-login import <engine>` under the package's
+polkit action `sh.garam.bot.engine-login`, which asks for an
+administrator's password once and writes the daemon's own folder as its
+account (garam-bot ADR 0089). The card says what that came to as the
+admit does: done, refused, no pkexec, failed with what garam-bot said,
+and, where the person has not signed in with the engine's command yet,
+that command. The login is passed through and never logged, shown or
+kept (ADR-0306, #2702).
 
 A bot made where the PC's default workspace is a container or a mvmd
 machine works inside that workspace, so its Claude Code signs in there
@@ -620,6 +635,21 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+- A page's body, a room's composer and a meeting's notes are edited in
+  one textarea where `#` links a node and `@` mentions the person or a
+  bot, written as `[name](node:<id>)` and `[@name](person:<id>)` and
+  drawn as chips; each node's screen lists the nodes whose body links
+  it ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
+- A page, a schedule or a to-do has Share and, in an organization,
+  Publish in its header, and Export (Markdown, PDF, HTML) in its `⋯`;
+  a PDF is the HTML export printed. Sharing a personal page puts a
+  copy on the platform, and while the app runs it keeps each copy in
+  step every 30 seconds and after a Cowork change: a recipient's edit
+  is merged line by line into the page, theirs taking the lines both
+  changed, and the page goes up. What the two last agreed on is kept in
+  `cowork-shares.json` beside the Cowork; the last share stopped
+  deletes the copy
+  ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
 
 ## The releases it requires
 
@@ -627,7 +657,8 @@ keyring, and calls the connectors' servers itself.
   major 0. Stopping a Bot after its current task requires 0.2 or
   later: an earlier daemon ignores the mode and stops at once, so the
   app reports it as unsupported and sends no stop. A 0.1 daemon is read
-  as holding no activity. Signing the bots in to Claude requires 0.4
+  as holding no activity, and a daemon before 0.19 as holding no item
+  of a worker or subagent. Signing the bots in to Claude requires 0.4
   or later: an earlier daemon serves no login, and the app asks it
   nothing. Admitting the person needs the daemon's
   `garam-bot admit` command; a daemon without it answers the command
@@ -744,11 +775,12 @@ account's places and bots are is the platform's.
   needs decide which releases the `.deb`, the `.rpm` and the Arch
   package can name.
 - **That a notification appears on a desktop and its click opens what
-  it tells of:** the Bot, the chat at its message or the item. The
+  it tells of:** the Bot, or the chat at its message. The
   tests stop at the core's sender and at the event the page takes.
-- **That `pkexec` starts the unit or admits the account from the app on
-  an installed PC.** The tests put a fake in the command runner's
-  place.
+- **That `pkexec` starts the unit, admits the account or imports an
+  engine login from the app on an installed PC.** The tests put a fake
+  in the command runner's place; the package's install test runs the
+  import's polkit action with `pkexec` itself.
 - **That the window opens and the page reaches the core.** No test
   starts the web view; the Bot list is tested at the core's method and
   at the page's component, and the call between them is a generated
@@ -760,9 +792,22 @@ account's places and bots are is the platform's.
 - [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
   — the space menus, Documents opened from Cowork's column, and the one
   Lucide icon set
+- [ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
+  — the hub's documents move into the personal Cowork at the app's
+  start, once; the Documents screens go; a canvas node is drawn and
+  edited in Cowork, its images read from the hub
 - [ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
   — a chat room of people and bots, its meetings' notes in a page and
   their action items as to-dos
+- [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+  — a schedule's and a to-do's fixed fields, a bot's runs on its
+  to-do, and the homes' 내 일정 · 내 할 일 read as the person's own
+- [ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
+  — `#` links and `@` mentions as markdown links to an ID, drawn as
+  chips, and every node's list of what links it
+- [ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)
+  — a page's Share, Publish and Export, and the copy of a shared
+  personal page the app keeps in step
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views

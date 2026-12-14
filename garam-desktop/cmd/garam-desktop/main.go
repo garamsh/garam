@@ -71,6 +71,10 @@ func main() {
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
+	shares := app.NewCoworkShareService(cowork, signedIn, disk.OpenShares(disk.SharesPath(cowork.Location())), func(event string, data any) {
+		wails.Event.Emit(event, data)
+	})
+	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	wails = application.New(application.Options{
 		Name: "garam",
@@ -92,24 +96,27 @@ func main() {
 			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
-			application.NewService(app.NewAccessedMessageService(hub.Messages, opens)),
+			application.NewService(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn)),
 			application.NewService(app.NewSettingsService(hub.Permissions)),
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
 			application.NewService(app.NewMvmdService(hub.Mvmd, hub.Secrets)),
-			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets}),
+			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, link: hub.MvmdLink, usage: hub.LLMUsage}),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
-			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
+			application.NewService(app.NewDocumentService(hub.Documents)),
+			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
-			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
-			application.NewService(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
-				wails.Event.Emit(event, data)
-			})),
+				if event == app.CoworkChanged {
+					shareSync.Touch()
+				}
+			}), hub.Messages, hub.Participants)),
+			application.NewService(shares),
+			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
@@ -117,11 +124,13 @@ func main() {
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewBotRequestService(signedIn)),
+			application.NewService(app.NewOrgMailService(signedIn)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(app.NewShopService(signedIn)),
 			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
-			application.NewService(app.NewDaemonService(app.ExecRunner{})),
+			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
+			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.HomeEngineLogins{})),
 			application.NewService(botNotes),
 		},
 		Assets: application.AssetOptions{
@@ -179,18 +188,24 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err != nil {
 		return nil, app.Hub{}, nil, err
 	}
+	cowork, err := disk.Open(disk.Root(path), time.Now)
+	if err != nil {
+		return nil, app.Hub{}, nil, errors.Join(err, db.Close())
+	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge, Login: current.Username,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local,
+		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, err
 	}
-	cowork, err := disk.Open(disk.Root(path), time.Now)
-	if err != nil {
-		return nil, app.Hub{}, nil, errors.Join(err, db.Close())
+	// The hub's documents move into the personal Cowork once (ADR-0300);
+	// a move cut short is taken up at the next start, and the app opens
+	// meanwhile.
+	if err := app.MoveDocuments(ctx, hub.Documents, cowork); err != nil {
+		slog.ErrorContext(ctx, "the documents were not all moved into Cowork", "error", err)
 	}
 	return db, hub, cowork, nil
 }

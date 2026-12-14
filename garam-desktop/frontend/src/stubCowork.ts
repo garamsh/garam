@@ -1,11 +1,18 @@
+import { linkTo } from "@garam/design/lib/references";
+
 import {
   type CoworkCore,
   type CoworkNode,
   type CoworkSpace,
   DrawerView,
+  ExportFormat,
   type Meeting,
   NodeType,
+  type PageSharing,
+  type Person,
   parentOf,
+  ShareRole,
+  TodoStatus,
   type RoomMember,
   type RoomMessage,
   TRASH,
@@ -19,7 +26,8 @@ export const coworkNode = (
   type: NodeType = NodeType.NodePage,
   over: Partial<CoworkNode> = {},
 ): CoworkNode => ({
-  id: `n-${path}`,
+  // An id holds no space, as a node's never does.
+  id: `n-${path.replace(/\s/g, "_")}`,
   path,
   parent: parentOf(path),
   name: path.slice(path.lastIndexOf("/") + 1),
@@ -35,6 +43,14 @@ export const coworkNode = (
           view: DrawerView.ViewList,
         }
       : undefined,
+  schedule:
+    type === NodeType.NodeSchedule
+      ? { start: "2026-12-15T09:00:00Z", attendees: ["owner"] }
+      : undefined,
+  todo:
+    type === NodeType.NodeTodo
+      ? { accountable: "owner", status: TodoStatus.TodoPlanned, runs: [] }
+      : undefined,
   author: "owner",
   editor: "owner",
   version: 1,
@@ -43,8 +59,15 @@ export const coworkNode = (
   ...over,
 });
 
+// Who a test's space has: the owner, who is reading, and a bot.
+export const coworkPeople: Person[] = [
+  { id: "owner", name: "Ada", bot: false, you: true },
+  { id: "loa", name: "Loa", bot: true, you: false },
+];
+
 // A Cowork kept in memory, as a test's core answers it: what the page
-// writes changes what it reads next.
+// writes changes what it reads next. Every schedule and to-do is the
+// person's, as on this PC.
 export function fakeCowork(
   nodes: CoworkNode[],
   storage: CoworkSpace["storage"] = "pc",
@@ -58,6 +81,7 @@ export function fakeCowork(
     string,
     { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
   >;
+  sharings: Map<string, PageSharing>;
 } {
   const roomOf = (id: string) => {
     let r = space.rooms.get(id);
@@ -80,14 +104,111 @@ export function fakeCowork(
     };
   };
   const me = people[0].id;
+  const sharingOf = (id: string) => {
+    let s = space.sharings.get(id);
+    if (!s) {
+      s = {
+        shares: [],
+        recipients: [
+          { id: "grn:acme/iam/user/bob", name: "Bob", bot: false, org: "acme" },
+        ],
+        comments: [],
+        shared: false,
+        bytes: 0,
+        limit: 100 << 20,
+      };
+      space.sharings.set(id, s);
+    }
+    return s;
+  };
+  const live = () =>
+    space.nodes.filter(
+      (n) => !n.path.startsWith(".trash") && !n.path.startsWith(".memory"),
+    );
   const space = {
     storage,
     nodes: [...nodes],
     pinned: [...pinned],
+    mySchedule: async () =>
+      live()
+        .filter((n) => n.schedule)
+        .sort((a, b) =>
+          (a.schedule?.start ?? "").localeCompare(b.schedule?.start ?? ""),
+        ),
+    myTodos: async () =>
+      live()
+        .filter((n) => n.todo && n.todo.status !== TodoStatus.TodoDone)
+        .sort((a, b) =>
+          (a.todo?.due || "9999").localeCompare(b.todo?.due || "9999"),
+        ),
+    people: async () => coworkPeople,
     rooms: new Map<
       string,
       { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
     >(),
+    sharings: new Map<string, PageSharing>(),
+    sharing: async (id: string) => ({ ...sharingOf(id) }),
+    setShares: async (
+      id: string,
+      shares: Parameters<CoworkSpace["setShares"]>[1],
+    ) => {
+      const s = sharingOf(id);
+      s.shares = shares.map((d, i) => ({
+        id: `share-${i + 1}`,
+        recipient: d.recipient,
+        name:
+          s.recipients?.find((r) => r.id === d.recipient)?.name ?? d.recipient,
+        bot: false,
+        role: d.role || ShareRole.RoleComment,
+        by: me,
+        at: "2026-12-14T09:00:00Z",
+      }));
+      s.shared = storage === "pc" && shares.length > 0;
+      return { ...s };
+    },
+    comment: async (id: string, body: string) => {
+      const s = sharingOf(id);
+      s.comments = [
+        ...(s.comments ?? []),
+        {
+          id: `c-${(s.comments ?? []).length + 1}`,
+          author: me,
+          name: named(me).name,
+          bot: false,
+          body,
+          at: "2026-12-14T09:05:00Z",
+        },
+      ];
+      return { ...s };
+    },
+    ...(storage === "server"
+      ? {
+          publish: async (id: string) => {
+            const s = sharingOf(id);
+            s.publicLink = `https://garam.example/p/token-${id}`;
+            return { ...s };
+          },
+          unpublish: async (id: string) => {
+            const s = sharingOf(id);
+            s.publicLink = undefined;
+            return { ...s };
+          },
+        }
+      : {}),
+    exportPage: async (id: string, format: ExportFormat) => {
+      const n = await space.node(id);
+      return format === ExportFormat.ExportHTML
+        ? {
+            name: `${n.name}.html`,
+            mediaType: "text/html; charset=utf-8",
+            content: `<!doctype html><title>${n.name}</title><h1>${n.name}</h1>`,
+          }
+        : {
+            name: `${n.name}.md`,
+            mediaType: "text/markdown; charset=utf-8",
+            content: `# ${n.name}\n\n${n.body}`,
+          };
+    },
     tree: async () =>
       space.nodes.filter(
         (n) => !n.path.startsWith(".trash") && !n.path.startsWith(".memory"),
@@ -122,6 +243,10 @@ export function fakeCowork(
         ...n,
         ...(change.drawer ? { drawer: change.drawer } : {}),
         ...(change.body !== null ? { body: change.body } : {}),
+        ...(change.schedule ? { schedule: change.schedule } : {}),
+        ...(change.todo
+          ? { todo: { ...change.todo, runs: n.todo?.runs ?? [] } }
+          : {}),
         version: n.version + 1,
       };
       space.nodes = space.nodes.map((one) => (one.id === id ? next : one));
@@ -163,6 +288,16 @@ export function fakeCowork(
     purge: async (id: string) => {
       space.nodes = space.nodes.filter((one) => one.id !== id);
     },
+    backlinks: async (id: string) =>
+      space.nodes
+        .filter(
+          (n) =>
+            n.id !== id &&
+            !n.path.startsWith(".trash") &&
+            n.body?.includes(`(node:${id})`),
+        )
+        .map((n) => ({ ...n, body: "" }))
+        .sort((a, b) => a.path.localeCompare(b.path)),
     pins: async () => [...space.pinned],
     pin: async (id: string) => {
       if (!space.pinned.includes(id)) space.pinned.push(id);
@@ -202,6 +337,8 @@ export function fakeCowork(
         body: draft.body ?? null,
         properties: {},
         drawer: null,
+        schedule: null,
+        todo: null,
       });
       page.body = draft.body ?? "";
       const m: Meeting = {
@@ -238,12 +375,16 @@ export function fakeCowork(
         body: null,
         properties: {},
         drawer: null,
+        schedule: null,
+        todo: null,
       });
       await space.change(page.id, {
-        body: `${page.body}- [ ] [[${todo.path}]]\n`,
+        body: `${page.body}- [ ] ${linkTo(todo.name, todo.id)}\n`,
         version: page.version,
         properties: null,
         drawer: null,
+        schedule: null,
+        todo: null,
       });
       return todo;
     },

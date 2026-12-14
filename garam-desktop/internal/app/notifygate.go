@@ -40,7 +40,7 @@ func NewNotifyGate(
 
 // raiseAll is what a person who has not been heard from wants: every
 // kind.
-var raiseAll = account.Notifications{Chats: true, HandOffs: true, Faults: true}
+var raiseAll = account.Notifications{Chats: true, Faults: true}
 
 // Reset forgets the person's settings, as when they sign out, so the
 // next person on this computer does not get them.
@@ -50,15 +50,12 @@ func (g *NotifyGate) Reset() {
 	g.mu.Unlock()
 }
 
-// Allows reports whether n is one the person wants raised: a hand-off
-// when it carries an item, a chat when it carries a chat, else a fault.
+// Allows reports whether n is one the person wants raised: a chat when
+// it carries a chat, else a fault.
 func (g *NotifyGate) Allows(n Notification) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	switch {
-	case n.Item != "":
-		return g.current.HandOffs
-	case n.Chat != "":
+	if n.Chat != "" {
 		return g.current.Chats
 	}
 	return g.current.Faults

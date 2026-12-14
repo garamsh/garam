@@ -6,8 +6,12 @@ import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/local-time";
 import {
   getOrg,
+  lookupCoworkBacklinks,
   lookupCoworkChildren,
+  lookupCoworkComments,
   lookupCoworkNode,
+  lookupCoworkSharing,
+  lookupCoworkPeople,
   lookupCoworkTree,
   type CoworkNode,
 } from "@/features/orgs";
@@ -17,18 +21,28 @@ import { translator, type Translate } from "@/lib/messages";
 import { checkPermissions } from "@/lib/permission-check";
 
 import { ApiUnreachable } from "../../../../_components/api-unreachable";
+import { CanvasView } from "../../../../_components/cowork/canvas-view";
 import {
   MAX_DEPTH,
   TYPE_ICON,
   coworkHref,
   depthOf,
 } from "../../../../_components/cowork/types";
+import {
+  Comments,
+  ExportMenu,
+  PublishDialog,
+  ShareDialog,
+} from "../../../../_components/cowork/share";
 import { EmptyState } from "../../../../_components/empty-state";
 import { PageHeader } from "../../../../_components/page-header";
 import { RefusedRead } from "../../../../_components/refused-read";
 import { Children, Pages, ViewToggle, viewOf } from "../_components/children";
 import { EditBody } from "../_components/edit-body";
+import { CompleteTodo, EditSchedule, EditTodo } from "../_components/edit-item";
+import { ItemSummary } from "../_components/items";
 import { NewNode } from "../_components/new-node";
+import { Backlinks, BodyText } from "../_components/references";
 import { TrashList } from "../_components/trash-list";
 
 /** Head metadata for the Cowork route, in the request's language. */
@@ -50,21 +64,32 @@ function nameOf(node: Pick<CoworkNode, "name" | "reserved">, t: Translate) {
 
 /**
  * One node of the organization's Cowork (mockup 14 screens 05 and 08):
- * a drawer with what it holds as cards or a table, the trash with what
+ * a drawer with what it holds in the view chosen, the trash with what
  * can be restored, a file to download, or any other node's body with
- * where to change it. The path above it leads back up the tree.
+ * where to change it, a schedule's and a to-do's own fields above it
+ * (ADR-0294), and what links it (ADR-0298). A page, a schedule and a
+ * to-do are shared, published and exported from its header, and say
+ * what is said about them below (screen 09, ADR-0299). A canvas, as a
+ * document drawn on the desktop became (ADR-0300), is drawn page by
+ * page and changed on the desktop. The path above it leads back up the
+ * tree.
  */
 export default async function CoworkNodePage({ params, searchParams }: Params) {
   const [{ org, node: id }, query] = await Promise.all([params, searchParams]);
   const locale = await readLocale();
   const t = translator(locale);
 
-  const [found, organization, tree, permissions] = await Promise.all([
-    lookupCoworkNode(org, id),
-    getOrg(org),
-    lookupCoworkTree(org),
-    checkPermissions(org, { write: { action: "iam:document.write" } }),
-  ]);
+  const [found, organization, tree, permissions, people, links] =
+    await Promise.all([
+      lookupCoworkNode(org, id),
+      getOrg(org),
+      lookupCoworkTree(org),
+      checkPermissions(org, { write: { action: "iam:document.write" } }),
+      lookupCoworkPeople(org),
+      lookupCoworkBacklinks(org, id),
+    ]);
+  const backlinks = links.status === "ok" ? links.data.nodes : undefined;
+  const everything = tree.status === "ok" ? tree.data.nodes : [];
   const said = (body: React.ReactNode) => (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("cowork.title")} />
@@ -213,6 +238,8 @@ export default async function CoworkNodePage({ params, searchParams }: Params) {
             nodes={nodes}
             drawer={node.drawer}
             view={view}
+            people={people}
+            rooms={everything}
             t={t}
             locale={locale}
           />
@@ -242,6 +269,7 @@ export default async function CoworkNodePage({ params, searchParams }: Params) {
         {breadcrumb}
         <PageHeader title={name} />
         {changed}
+        <Backlinks org={org} nodes={backlinks} t={t} />
         <section
           aria-label={t("cowork.file")}
           className="flex flex-col gap-3 text-sm"
@@ -270,30 +298,99 @@ export default async function CoworkNodePage({ params, searchParams }: Params) {
     );
   }
 
+  // A page, a schedule or a to-do outside the trash is shared,
+  // published and exported (mockup 14 screen 09, ADR-0299).
+  const shareable =
+    (node.type === "page" ||
+      node.type === "schedule" ||
+      node.type === "todo") &&
+    !node.path.startsWith(".trash/") &&
+    !node.path.startsWith(".memory/");
+  const [sharing, comments] = shareable
+    ? await Promise.all([
+        lookupCoworkSharing(org, node.id),
+        lookupCoworkComments(org, node.id),
+      ])
+    : [null, null];
+
   return (
     <div className="flex flex-col gap-6">
       {breadcrumb}
       <PageHeader title={name}>
-        {mayWrite && (
+        {mayWrite && sharing?.status === "ok" && (
+          <ShareDialog
+            org={org}
+            id={node.id}
+            name={node.name}
+            sharing={sharing.data}
+          />
+        )}
+        {mayWrite && sharing?.status === "ok" && (
+          <PublishDialog
+            org={org}
+            id={node.id}
+            name={node.name}
+            token={sharing.data.publication?.token}
+          />
+        )}
+        {shareable && <ExportMenu href={`${href}/export`} />}
+        {mayWrite && node.schedule && (
+          <EditSchedule
+            org={org}
+            node={node}
+            schedule={node.schedule}
+            people={people}
+            rooms={everything.filter((room) => room.type === "chat_room")}
+          />
+        )}
+        {mayWrite && node.todo && (
+          <EditTodo org={org} node={node} todo={node.todo} people={people} />
+        )}
+        {mayWrite && node.todo && node.todo.status !== "done" && (
+          <CompleteTodo org={org} node={node} todo={node.todo} />
+        )}
+        {mayWrite && node.type !== "canvas" && (
           <EditBody
             org={org}
             id={node.id}
             name={node.name}
             version={node.version}
             body={node.body ?? ""}
+            nodes={everything}
+            people={people}
           />
         )}
       </PageHeader>
       {changed}
+      <ItemSummary
+        node={node}
+        people={people}
+        rooms={everything}
+        t={t}
+        locale={locale}
+      />
+      <Backlinks org={org} nodes={backlinks} t={t} />
       <section aria-label={t("cowork.body")} className="flex flex-col gap-3">
-        {node.body ? (
-          <pre className="overflow-x-auto rounded-lg border p-4 text-sm whitespace-pre-wrap">
-            {node.body}
-          </pre>
+        {node.type === "canvas" && node.body ? (
+          <CanvasView content={node.body} t={t} />
+        ) : node.body ? (
+          <BodyText
+            org={org}
+            body={node.body}
+            nodes={everything}
+            people={people}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">{t("cowork.noBody")}</p>
         )}
       </section>
+      {comments?.status === "ok" && (
+        <Comments
+          comments={comments.data.comments}
+          target={{ org, id: node.id }}
+          mayComment={mayWrite}
+        />
+      )}
     </div>
   );
 }

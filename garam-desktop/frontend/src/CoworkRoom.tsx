@@ -1,3 +1,8 @@
+import {
+  ReferenceChip,
+  ReferenceText,
+} from "@garam/design/components/reference-text";
+import { ReferenceTextarea } from "@garam/design/components/reference-textarea";
 import { Button } from "@garam/design/ui/button";
 import {
   Dialog,
@@ -14,12 +19,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 
-import { TYPE_ICONS } from "./CoworkTree";
+import { pagesOf, useReferences } from "./CoworkReferences";
 import {
   type CoworkNode,
   type CoworkSpace,
   type Meeting,
-  NodeType,
+  type Person,
   type Room,
   type RoomMember,
   type RoomMessage,
@@ -33,18 +38,10 @@ import { useRead } from "./useRead";
 
 // A chat room of a space's Cowork (mockup 14, screen 07): its people and
 // bots talk on the left, and the meeting on now, if any, opens its page
-// on the right, whose body is the notes. `#` in the composer links a
-// page and `@` names someone in the room.
+// on the right, whose body is the notes. `#` in the composer and the
+// notes links a page and `@` mentions someone (ADR-0298).
 
-// What links a page from a message or the notes, and what names
-// someone: a link is the page's path in double brackets.
-const TOKENS = /\[\[([^\]\n]+)\]\]|@([^\s@#[\]]+)/g;
-
-// The trigger the composer's text ends with: # or @ and what follows.
-const TRIGGER = /(^|\s)([#@])([^\s#@]*)$/;
-
-// A mention is a name without its spaces.
-const handle = (name: string) => name.replace(/\s+/g, "");
+type References = ReturnType<typeof useReferences>;
 
 const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
@@ -66,87 +63,18 @@ function Avatar({ member, small }: { member: RoomMember; small?: boolean }) {
   );
 }
 
-function Chip({
-  children,
-  onClick,
-  tone,
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  tone: "page" | "person";
-}) {
-  const look =
-    tone === "page"
-      ? "bg-primary/10 text-primary"
-      : "bg-violet-500/10 text-violet-700 dark:text-violet-300";
-  return onClick ? (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`mx-0.5 rounded px-1.5 py-0.5 font-medium hover:underline ${look}`}
-    >
-      {children}
-    </button>
-  ) : (
-    <span className={`mx-0.5 rounded px-1.5 py-0.5 font-medium ${look}`}>
-      {children}
-    </span>
-  );
-}
-
-// A message's text with its page links and mentions drawn as chips.
-function RichText({
-  text,
-  nodes,
-  people,
-  open,
-}: {
-  text: string;
-  nodes: CoworkNode[];
-  people: RoomMember[];
-  open: (n: CoworkNode) => void;
-}) {
-  const parts: ReactNode[] = [];
-  let at = 0;
-  for (const m of text.matchAll(TOKENS)) {
-    const start = m.index ?? 0;
-    if (start > at) parts.push(text.slice(at, start));
-    if (m[1] !== undefined) {
-      const path = m[1];
-      const n = nodes.find((one) => one.path === path);
-      const name = path.slice(path.lastIndexOf("/") + 1);
-      parts.push(
-        <Chip key={start} tone="page" onClick={n ? () => open(n) : undefined}>
-          # {name}
-        </Chip>,
-      );
-    } else {
-      const who = people.find((p) => handle(p.name) === m[2]);
-      parts.push(
-        who ? (
-          <Chip key={start} tone="person">
-            @{who.name}
-          </Chip>
-        ) : (
-          m[0]
-        ),
-      );
-    }
-    at = start + m[0].length;
-  }
-  if (at < text.length) parts.push(text.slice(at));
-  return <span className="whitespace-pre-wrap break-words">{parts}</span>;
-}
-
 export function CoworkRoom({
   cowork,
   room,
   nodes,
+  everyone,
   open,
   changed,
 }: {
   cowork: CoworkSpace;
   room: CoworkNode;
+  // The space's people and bots, whom @ mentions.
+  everyone: Person[];
   // The space's tree, which # links pages of.
   nodes: CoworkNode[];
   open: (n: CoworkNode) => void;
@@ -184,6 +112,18 @@ export function CoworkRoom({
     ],
     [r],
   );
+  // Whom @ mentions: the space's people and bots, and anyone the room
+  // holds besides.
+  const mentionable = useMemo(
+    () => [
+      ...everyone,
+      ...people
+        .filter((p) => !everyone.some((e) => e.id === p.id))
+        .map((p) => ({ ...p, you: false })),
+    ],
+    [everyone, people],
+  );
+  const refs = useReferences(mentionable, nodes, open);
   const shown = [...earlier, ...(latest.data?.messages ?? [])];
   const cursor = before ?? latest.data?.next;
 
@@ -323,12 +263,7 @@ export function CoworkRoom({
                         {format.dateTime(m.sentAt, { timeStyle: "short" })}
                       </span>
                     </p>
-                    <RichText
-                      text={m.body}
-                      nodes={nodes}
-                      people={people}
-                      open={open}
-                    />
+                    <ReferenceText text={m.body} chip={refs.chip} />
                   </div>
                 </li>
               );
@@ -343,7 +278,7 @@ export function CoworkRoom({
           <Composer
             room={room}
             nodes={nodes}
-            people={people}
+            refs={refs}
             send={(body) => write(cowork.postRoomMessage(room.id, body))}
           />
         )}
@@ -361,6 +296,7 @@ export function CoworkRoom({
             people={people}
             members={members}
             nodes={nodes}
+            refs={refs}
             open={open}
             write={write}
           />
@@ -439,45 +375,21 @@ export function CoworkRoom({
 }
 
 // What one types into the room: Enter sends it, Shift+Enter breaks the
-// line, and a # or @ at the end offers pages or people to put there.
+// line, and a # or @ offers pages or people to put there.
 function Composer({
   room,
   nodes,
-  people,
+  refs,
   send,
 }: {
   room: CoworkNode;
   nodes: CoworkNode[];
-  people: RoomMember[];
+  refs: References;
   send: (body: string) => Promise<unknown>;
 }) {
   const t = useT();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const trigger = TRIGGER.exec(text);
-  const query = (trigger?.[3] ?? "").toLowerCase();
-  const pages =
-    trigger?.[2] === "#"
-      ? nodes
-          .filter(
-            (n) =>
-              n.type !== NodeType.NodeDrawer &&
-              n.id !== room.id &&
-              n.name.toLowerCase().includes(query),
-          )
-          .slice(0, 6)
-      : [];
-  const named =
-    trigger?.[2] === "@"
-      ? people
-          .filter((p) => p.name && p.name.toLowerCase().includes(query))
-          .slice(0, 6)
-      : [];
-  const put = (word: string) =>
-    trigger &&
-    setText(
-      `${text.slice(0, text.length - trigger[0].length)}${trigger[1]}${word} `,
-    );
   const submit = () => {
     if (!text.trim() || sending) return;
     setSending(true);
@@ -489,65 +401,7 @@ function Composer({
       .finally(() => setSending(false));
   };
   return (
-    <div className="relative border-t px-6 py-3">
-      {(pages.length > 0 || named.length > 0) && (
-        <div
-          role="listbox"
-          aria-label={
-            pages.length > 0
-              ? t("cowork.room.linkPage")
-              : t("cowork.room.mention")
-          }
-          className="absolute bottom-full left-6 mb-2 w-80 rounded-xl border bg-popover p-2 shadow-lg"
-        >
-          <p className="px-2 pb-1 text-xs font-semibold text-muted-foreground uppercase">
-            {pages.length > 0
-              ? t("cowork.room.linkPage")
-              : t("cowork.room.mention")}
-          </p>
-          {pages.map((n) => {
-            const Icon = TYPE_ICONS[n.type];
-            return (
-              <button
-                key={n.id}
-                type="button"
-                role="option"
-                aria-selected={false}
-                onClick={() => put(`[[${n.path}]]`)}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
-              >
-                <Icon aria-hidden className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {n.name}
-                </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {n.parent}
-                </span>
-              </button>
-            );
-          })}
-          {named.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="option"
-              aria-selected={false}
-              onClick={() => put(`@${handle(p.name)}`)}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
-            >
-              <Avatar member={p} small />
-              <span className="min-w-0 flex-1 truncate font-semibold">
-                {p.name}
-              </span>
-              {p.bot && (
-                <span className="text-xs text-muted-foreground">
-                  {t("cowork.room.bot")}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="border-t px-6 py-3">
       <form
         className="flex items-end gap-2 rounded-2xl border px-3 py-2"
         onSubmit={(e) => {
@@ -555,11 +409,16 @@ function Composer({
           submit();
         }}
       >
-        <textarea
+        <ReferenceTextarea
           aria-label={t("cowork.room.message", { name: room.name })}
           value={text}
+          onChange={setText}
+          pages={pagesOf(nodes, room.id)}
+          people={refs.people}
+          labels={refs.labels}
+          placement="above"
           rows={1}
-          onChange={(e) => setText(e.target.value)}
+          containerClassName="min-w-0 flex-1"
           onKeyDown={(e) => {
             if (
               e.key === "Enter" &&
@@ -570,7 +429,7 @@ function Composer({
               submit();
             }
           }}
-          className="max-h-40 min-h-6 flex-1 resize-none bg-transparent text-sm outline-none"
+          className="max-h-40 min-h-6 w-full resize-none bg-transparent text-sm outline-none"
         />
         <Button
           type="submit"
@@ -594,6 +453,7 @@ function MeetingPanel({
   people,
   members,
   nodes,
+  refs,
   open,
   write,
 }: {
@@ -603,6 +463,7 @@ function MeetingPanel({
   people: RoomMember[];
   members: RoomMember[];
   nodes: CoworkNode[];
+  refs: References;
   open: (n: CoworkNode) => void;
   write: <T>(work: Promise<T>) => Promise<T>;
 }) {
@@ -631,10 +492,13 @@ function MeetingPanel({
       t("cowork.room.attendees"),
       members.map((m) => m.name || m.id).join(" · "),
     ],
-    [t("cowork.room.room"), <Chip tone="page">{`# ${room.name}`}</Chip>],
+    [t("cowork.room.room"), <ReferenceChip kind="node" name={room.name} />],
     ...(taker
       ? ([
-          [t("cowork.room.takesNotes"), <Chip tone="person">@{taker}</Chip>],
+          [
+            t("cowork.room.takesNotes"),
+            <ReferenceChip kind="person" name={taker} />,
+          ],
         ] as [string, ReactNode][])
       : []),
   ];
@@ -679,7 +543,7 @@ function MeetingPanel({
         (editing === undefined ? (
           <div className="flex flex-col gap-2">
             {n.body ? (
-              <Markdown text={n.body} />
+              <Markdown text={n.body} chip={refs.chip} />
             ) : (
               <p className="text-sm text-muted-foreground">
                 {t("cowork.room.noNotes")}
@@ -705,6 +569,8 @@ function MeetingPanel({
                   version: n.version,
                   properties: null,
                   drawer: null,
+                  schedule: null,
+                  todo: null,
                 }),
               ).then(
                 () => setEditing(undefined),
@@ -712,13 +578,19 @@ function MeetingPanel({
               );
             }}
           >
-            <textarea
+            <ReferenceTextarea
               aria-label={t("cowork.room.notes")}
               value={editing}
-              onChange={(e) => setEditing(e.target.value)}
+              onChange={setEditing}
+              pages={pagesOf(nodes, n.id)}
+              people={refs.people}
+              labels={refs.labels}
               rows={12}
-              className="rounded-lg border bg-transparent p-2 font-mono text-sm"
+              className="w-full rounded-lg border bg-transparent p-2 font-mono text-sm"
             />
+            <p className="text-xs text-muted-foreground">
+              {t("cowork.ref.hint")}
+            </p>
             <div className="flex justify-end gap-2">
               <Button
                 type="button"

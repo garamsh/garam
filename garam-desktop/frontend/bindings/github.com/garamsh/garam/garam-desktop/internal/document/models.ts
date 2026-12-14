@@ -13,121 +13,15 @@ export interface ActionItem {
 }
 
 /**
- * Copy is a draft copy: a rewrite of a document from one of its
- * versions, shown as its difference from the latest and applied whole.
+ * Comment is one thing said about a shared page.
  */
-export interface Copy {
+export interface Comment {
     "id": string;
-    "document": string;
     "author": string;
-
-    /**
-     * Version is the version it was copied from.
-     */
-    "version": number;
-    "note": string;
-    "state": State;
-
-    /**
-     * Content is the copy's text. A list leaves it out.
-     */
-    "content"?: string;
-    "createdAt": string;
-    "changedAt": string;
-    "decidedBy"?: string;
-    "decidedAt"?: string;
-}
-
-/**
- * CopyView is a draft copy with its difference from the latest content.
- */
-export interface CopyView {
-    "id": string;
-    "document": string;
-    "author": string;
-
-    /**
-     * Version is the version it was copied from.
-     */
-    "version": number;
-    "note": string;
-    "state": State;
-
-    /**
-     * Content is the copy's text. A list leaves it out.
-     */
-    "content"?: string;
-    "createdAt": string;
-    "changedAt": string;
-    "decidedBy"?: string;
-    "decidedAt"?: string;
-
-    /**
-     * Merges says whether the copy merges into the latest content; Diff
-     * is then the latest content against what applying it would leave.
-     * A copy that does not merge is shown against the version it was
-     * copied from.
-     */
-    "merges": boolean;
-    "diff": Hunk[] | null;
-}
-
-/**
- * Document is a document with its content.
- */
-export interface Document {
-    "id": string;
-    "title": string;
-    "description": string;
-    "format": Format;
-
-    /**
-     * Folder is the folder the document is in, empty at the top.
-     */
-    "folder": string;
-
-    /**
-     * Author is the participant that created the document.
-     */
-    "author": string;
-
-    /**
-     * Editor is the participant that last changed it, its author until
-     * another does.
-     */
-    "editor": string;
-
-    /**
-     * Version is the number of its latest version, 1 when created.
-     */
-    "version": number;
-    "createdAt": string;
-    "changedAt": string;
-    "content": string;
-}
-
-/**
- * Draft is what a participant writes of a document. Who wrote it is the
- * caller's identity, never the draft's.
- */
-export interface Draft {
-    "title": string;
-    "description": string;
-    "content": string;
-    "format": Format;
-
-    /**
-     * Folder is where a new document goes, empty for the top. A change
-     * leaves a document where it is.
-     */
-    "folder": string;
-
-    /**
-     * Version is the version a change was written over: what it does
-     * to that version's content is merged into what others wrote since.
-     * Zero writes the content over the latest version as it is.
-     */
-    "version": number;
+    "name": string;
+    "bot": boolean;
+    "body": string;
+    "at": string;
 }
 
 /**
@@ -143,21 +37,30 @@ export interface Drawer {
 }
 
 /**
- * Editing is a document being edited now and who edits it.
+ * ExportFile is a page as a file the person saves.
  */
-export interface Editing {
-    "document": string;
-    "editors": Editor[] | null;
+export interface ExportFile {
+    "name": string;
+    "mediaType": string;
+    "content": string;
 }
 
 /**
- * Editor is a participant editing a document now: one with it open, or
- * one that changed it through the hub within EditingWindow.
+ * ExportFormat is a file a page is exported to; a PDF is the HTML the
+ * page prints.
  */
-export interface Editor {
-    "participant": string;
-    "since": string;
-}
+export enum ExportFormat {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The formats a page is exported to.
+     */
+    ExportMarkdown = "markdown",
+    ExportHTML = "html",
+};
 
 /**
  * Field is one column of a drawer's children.
@@ -197,60 +100,6 @@ export interface FileInfo {
 }
 
 /**
- * Folder holds documents and folders. The rules on a folder hold for
- * what is in it, down to the next folder with a rule for the same
- * participant.
- */
-export interface Folder {
-    "id": string;
-    "name": string;
-
-    /**
-     * Parent is the folder it is in, empty at the top.
-     */
-    "parent": string;
-
-    /**
-     * Creator is the participant that made it, who edits in it unless a
-     * rule says otherwise.
-     */
-    "creator": string;
-    "createdAt": string;
-    "rules": Rule[] | null;
-}
-
-/**
- * Format is how a document's content is written.
- */
-export enum Format {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The formats a document's content is in.
-     */
-    FormatMarkdown = "md",
-    FormatHTML = "html",
-    FormatText = "txt",
-
-    /**
-     * FormatCanvas is pages of drawn elements (ADR-0229).
-     */
-    FormatCanvas = "canvas",
-};
-
-/**
- * Hunk is one run of a difference: text both sides keep, or text the
- * copy removes or inserts.
- */
-export interface Hunk {
-    "op": string;
-    "text": string;
-}
-
-/**
  * Image is the bytes of one image of a canvas, named by the fileId of the
  * elements that show it.
  */
@@ -261,68 +110,6 @@ export interface Image {
     "data": string | null;
     "createdAt": string;
 }
-
-/**
- * Kind says what made a version.
- */
-export enum Kind {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The kinds of a Version.
-     *
-     * KindCreate is the document as it was created.
-     */
-    KindCreate = "create",
-
-    /**
-     * KindEdit is a direct change: a change through the hub, or the
-     * edits a participant made live until the hub recorded them.
-     */
-    KindEdit = "edit",
-
-    /**
-     * KindSuggestion is a suggestion accepted.
-     */
-    KindSuggestion = "suggestion",
-
-    /**
-     * KindCopy is a draft copy applied.
-     */
-    KindCopy = "copy",
-
-    /**
-     * KindUndo is an earlier version undone.
-     */
-    KindUndo = "undo",
-};
-
-/**
- * Level is how a participant changes the documents in a folder. Every
- * participant reads every document.
- */
-export enum Level {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The levels of access.
-     *
-     * LevelEdit changes a document directly.
-     */
-    LevelEdit = "edit",
-
-    /**
-     * LevelSuggest only suggests changes and writes draft copies, which
-     * one who edits accepts or applies.
-     */
-    LevelSuggest = "suggest",
-};
 
 /**
  * Meeting is a meeting held in a room. Page is the meeting page whose
@@ -351,45 +138,6 @@ export interface MeetingDraft {
     "body"?: string | null;
     "properties"?: Properties;
     "noteTaker"?: string;
-}
-
-/**
- * NewCopy writes a draft copy. With no ID it makes one from Version,
- * zero for the latest, holding Content, or that version's content where
- * Content is empty. With an ID it replaces the author's copy's content
- * and, where Version is given, moves the copy onto that version.
- */
-export interface NewCopy {
-    "id": string;
-    "document": string;
-    "version": number;
-    "content": string;
-    "note": string;
-}
-
-/**
- * NewFolder is what a participant gives to make a folder.
- */
-export interface NewFolder {
-    "name": string;
-    "parent": string;
-}
-
-/**
- * NewSuggestion is a suggested change to Version's content: Old, which
- * stands there once, replaced by New, or the span At replaced by New.
- */
-export interface NewSuggestion {
-    "document": string;
-    "version": number;
-    "old": string;
-    "new": string;
-
-    /**
-     * At names the span instead of Old, as the page's editor selects it.
-     */
-    "at": Range | null;
-    "note": string;
 }
 
 /**
@@ -429,6 +177,13 @@ export interface Node {
      * File is set on a file node that holds a file.
      */
     "file"?: FileInfo | null;
+
+    /**
+     * Schedule is set on a schedule and Todo on a to-do, and neither on
+     * anything else (ADR-0294).
+     */
+    "schedule"?: Schedule | null;
+    "todo"?: Todo | null;
     "author": string;
     "editor": string;
     "version": number;
@@ -446,6 +201,13 @@ export interface NodeChange {
     "version": number;
     "properties": Properties;
     "drawer": Drawer | null;
+
+    /**
+     * Schedule and Todo replace a schedule's or a to-do's own fields
+     * whole; a to-do's runs are kept.
+     */
+    "schedule": Schedule | null;
+    "todo": Todo | null;
 }
 
 /**
@@ -471,6 +233,13 @@ export interface NodeDraft {
      * drawer where nil.
      */
     "drawer": Drawer | null;
+
+    /**
+     * Schedule is a new schedule's, from the next whole hour where nil;
+     * Todo a new to-do's, planned and the owner's where nil.
+     */
+    "schedule": Schedule | null;
+    "todo": Todo | null;
 }
 
 /**
@@ -513,8 +282,49 @@ export interface NodeVersion {
     "body": string;
     "properties": Properties;
     "drawer"?: Drawer | null;
+    "schedule"?: Schedule | null;
+    "todo"?: Todo | null;
     "editor": string;
     "at": string;
+}
+
+/**
+ * PageSharing is who a page is shared with, who it may be shared with
+ * and what is said about it. PublicLink is where an organization's
+ * published page is read, empty where it is not published. Shared says
+ * a personal page keeps a copy on the platform, SyncedAt when this PC
+ * last brought it in step, and Bytes of Limit what the person's copies
+ * hold.
+ */
+export interface PageSharing {
+    "shares": Share[] | null;
+    "recipients": Recipient[] | null;
+    "comments": Comment[] | null;
+    "publicLink"?: string;
+    "shared": boolean;
+    "syncedAt"?: string | null;
+    "bytes": number;
+    "limit": number;
+}
+
+/**
+ * Person is one who can attend a schedule or be assigned a to-do: a
+ * person or a bot of the space, by the ID its nodes name them by.
+ */
+export interface Person {
+    "id": string;
+    "name": string;
+
+    /**
+     * Bot says the one is a bot, which a to-do keeps a person
+     * accountable for.
+     */
+    "bot": boolean;
+
+    /**
+     * You says the one is the person reading.
+     */
+    "you": boolean;
 }
 
 /**
@@ -523,12 +333,14 @@ export interface NodeVersion {
 export type Properties = { [_ in string]?: any } | null;
 
 /**
- * Range is a span of a document's content, counted in UTF-16 code
- * units, as the page's editor and Yjs count.
+ * Recipient is a person or bot a page may be shared with; Org is the
+ * slug of the organization through which they are reached.
  */
-export interface Range {
-    "start": number;
-    "end": number;
+export interface Recipient {
+    "id": string;
+    "name": string;
+    "bot": boolean;
+    "org": string;
 }
 
 /**
@@ -597,189 +409,132 @@ export interface RoomMessagePage {
 }
 
 /**
- * Rule sets a participant's level in a folder, and at the top where
- * its folder is empty.
+ * RunOutcome is how a bot's run on a to-do ended.
  */
-export interface Rule {
-    "folder": string;
-    "participant": string;
-    "level": Level;
-}
-
-/**
- * Session is a participant's editor joined to a document's live
- * editing: the Yjs state to start from, the level it edits at, and the
- * session's identifier, which its pushes and the updates it is sent
- * name.
- */
-export interface Session {
-    "id": string;
-    "document": string;
-
-    /**
-     * State is the document's Yjs state as one update.
-     */
-    "state": string | null;
-    "version": number;
-    "level": Level;
-}
-
-/**
- * State is where a suggestion or a draft copy stands.
- */
-export enum State {
+export enum RunOutcome {
     /**
      * The Go zero value for the underlying type of the enum.
      */
     $zero = "",
 
     /**
-     * The states of a suggestion or a draft copy.
+     * The outcomes of a run.
      */
-    StateOpen = "open",
-    StateAccepted = "accepted",
-    StateRefused = "refused",
-    StateWithdrawn = "withdrawn",
+    RunDone = "done",
+    RunFailed = "failed",
 };
 
 /**
- * Suggestion is a small change suggested inside a document, accepted or
- * refused on its own.
+ * Schedule is what a schedule node says of itself.
  */
-export interface Suggestion {
+export interface Schedule {
+    "start": string;
+    "end"?: string | null;
+
+    /**
+     * Attendees are the participants it is for, by ID.
+     */
+    "attendees": string[] | null;
+
+    /**
+     * Room is the ID of the chat room node it is held in, if any.
+     */
+    "room"?: string;
+}
+
+/**
+ * Share is a page shared with one person or bot.
+ */
+export interface Share {
     "id": string;
-    "document": string;
-    "author": string;
-
-    /**
-     * Version is the version it was written over.
-     */
-    "version": number;
-
-    /**
-     * Old is what it replaces in that version, and New what it puts in
-     * its place.
-     */
-    "old": string;
-    "new": string;
-
-    /**
-     * At is the span Old takes in that version.
-     */
-    "at": Range;
-    "note": string;
-    "state": State;
-
-    /**
-     * Place is where Old now stands in the latest content. Nil is a
-     * suggestion that no longer merges: its place changed since.
-     */
-    "place": Range | null;
-    "createdAt": string;
-
-    /**
-     * DecidedBy is who accepted, refused or withdrew it.
-     */
-    "decidedBy"?: string;
-    "decidedAt"?: string;
-}
-
-/**
- * SuggestionSet is the open suggestions on a document with the
- * checkpoint their places refer to: Version is the version of the live
- * text at that checkpoint and StateVector its Yjs state vector, so a
- * page maps each place through the updates it holds beyond them.
- */
-export interface SuggestionSet {
-    "version": number;
-    "stateVector": string | null;
-
-    /**
-     * Snapshot is the encoded Yjs snapshot of the same text: the state
-     * vector with the delete set, so a page knows the units a deletion
-     * since removed were held at the checkpoint.
-     */
-    "snapshot": string | null;
-    "suggestions": Suggestion[] | null;
-}
-
-/**
- * Summary is a document without its content, as a list shows it.
- */
-export interface Summary {
-    "id": string;
-    "title": string;
-    "description": string;
-    "format": Format;
-
-    /**
-     * Folder is the folder the document is in, empty at the top.
-     */
-    "folder": string;
-
-    /**
-     * Author is the participant that created the document.
-     */
-    "author": string;
-
-    /**
-     * Editor is the participant that last changed it, its author until
-     * another does.
-     */
-    "editor": string;
-
-    /**
-     * Version is the number of its latest version, 1 when created.
-     */
-    "version": number;
-    "createdAt": string;
-    "changedAt": string;
-}
-
-/**
- * Version is one step of a document's history. Every change to it is
- * one, and each but the first can be undone by a later one.
- */
-export interface Version {
-    "number": number;
-    "kind": Kind;
-
-    /**
-     * Author is the participant that made the change: who edited,
-     * accepted a suggestion, applied a copy or undid.
-     */
-    "author": string;
-
-    /**
-     * AuthorKind tells a person from a bot, as the history shows them.
-     */
-    "authorKind": string;
-
-    /**
-     * From is who suggested or wrote the copy, for those kinds.
-     */
-    "from"?: string;
-
-    /**
-     * Source is the suggestion or copy applied, for those kinds.
-     */
-    "source"?: string;
-
-    /**
-     * Undoes is the version an undo undid.
-     */
-    "undoes"?: number;
+    "recipient": string;
+    "name": string;
+    "bot": boolean;
+    "role": ShareRole;
+    "by": string;
     "at": string;
+}
+
+/**
+ * ShareDraft is one person or bot a page is to be shared with.
+ */
+export interface ShareDraft {
+    "recipient": string;
+    "role": ShareRole;
+}
+
+/**
+ * ShareRole is what a recipient may do with a shared page: comment
+ * reads and comments, edit also changes the body.
+ */
+export enum ShareRole {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
 
     /**
-     * Title, Description, Format and Content are the document as the
-     * version left it. A history leaves Content out.
+     * The roles of a recipient.
      */
-    "title": string;
-    "description": string;
-    "format": Format;
-    "content"?: string;
+    RoleComment = "comment",
+    RoleEdit = "edit",
+};
+
+/**
+ * Todo is what a to-do node says of itself.
+ */
+export interface Todo {
+    /**
+     * Assignee is the participant doing it, by ID, if anyone.
+     */
+    "assignee"?: string;
+
+    /**
+     * Accountable is the person who answers for it, which a bot never
+     * is: the owner.
+     */
+    "accountable": string;
+    "status": TodoStatus;
+
+    /**
+     * Due is a YYYY-MM-DD date, if it has one.
+     */
+    "due"?: string;
+
+    /**
+     * Runs are the assignee bots' runs, the oldest first. A person's
+     * write keeps them as they are.
+     */
+    "runs": TodoRun[] | null;
 }
+
+/**
+ * TodoRun is one run of a bot on the to-do assigned to it.
+ */
+export interface TodoRun {
+    "bot": string;
+    "at": string;
+    "outcome": RunOutcome;
+    "note"?: string;
+}
+
+/**
+ * TodoStatus is where a to-do stands.
+ */
+export enum TodoStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The statuses of a to-do.
+     */
+    TodoPlanned = "planned",
+    TodoDoing = "doing",
+    TodoWaiting = "waiting",
+    TodoDone = "done",
+};
 
 /**
  * View is how a drawer shows its children.

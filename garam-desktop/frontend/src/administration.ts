@@ -13,9 +13,8 @@ export type Bot = administration.Bot;
 export type AskedBot = administration.BotRequest;
 export type OfferedBot = administration.Registration;
 export type BotAccess = administration.BotAccess;
-export type UnreadBot = administration.UnreadBot;
-// The merged access log; the lists are never null.
-export type AccessLog = { entries: BotAccess[]; unread: UnreadBot[] };
+// The organization's access log, read in one call; the list is never null.
+export type AccessLog = { entries: BotAccess[] };
 export type AuditRecord = administration.AuditRecord;
 export type AuditPage = administration.AuditPage;
 export type Invitation = administration.Invitation;
@@ -60,7 +59,7 @@ export const administrationCore = {
   // page of its audit records (token empty for the first).
   botAccess: async (org: string): Promise<AccessLog> => {
     const log = await AdministrationService.BotAccess(org);
-    return { entries: log.entries ?? [], unread: log.unread ?? [] };
+    return { entries: log.entries ?? [] };
   },
   auditRecords: async (org: string, token = "") =>
     await AdministrationService.Audit(org, token),

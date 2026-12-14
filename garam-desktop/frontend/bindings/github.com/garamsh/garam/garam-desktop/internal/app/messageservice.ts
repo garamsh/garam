@@ -3,7 +3,8 @@
 
 /**
  * MessageService is the owner's chat, mail, inbox and the sends and
- * tool calls waiting for the owner.
+ * tool calls waiting for the owner, and the owner's chat with the bots
+ * their organizations placed on a cluster.
  * @module
  */
 
@@ -13,7 +14,18 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as account$0 from "../account/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as message$0 from "../message/models.js";
+
+/**
+ * AnswerOwnerAsk answers the ask with one of its choices. Retry gives
+ * the bot its task again; reply is the page's to open the chat for.
+ */
+export function AnswerOwnerAsk(id: string, choice: message$0.Choice): $CancellablePromise<message$0.Ask> {
+    return $Call.ByID(2253251836, id, choice);
+}
 
 /**
  * ApproveGrantRequest grants what the request asks for.
@@ -30,7 +42,17 @@ export function ApproveMessage(id: string, forGood: boolean): $CancellablePromis
 }
 
 /**
- * Conversation answers the chat between the owner and the bot.
+ * ChatBots lists the bots org placed on its clusters that the signed-in
+ * person may chat with, each with where it runs (ADR-0303). A chat to
+ * one is SendMessage with its GRN.
+ */
+export function ChatBots(org: string): $CancellablePromise<account$0.ChatBot[] | null> {
+    return $Call.ByID(30231926, org);
+}
+
+/**
+ * Conversation answers the chat between the owner and the bot, the
+ * latest page of it, oldest first, for a bot placed on a cluster.
  */
 export function Conversation(bot: string): $CancellablePromise<message$0.Entry[] | null> {
     return $Call.ByID(55028465, bot);
@@ -100,6 +122,14 @@ export function MessageFile(id: string, index: number): $CancellablePromise<mess
 }
 
 /**
+ * OwnerAsks answers the choices bots asked the owner that wait for an
+ * answer, the oldest first.
+ */
+export function OwnerAsks(): $CancellablePromise<message$0.Ask[] | null> {
+    return $Call.ByID(1160675259);
+}
+
+/**
  * RefuseGrantRequest closes the request without a grant.
  */
 export function RefuseGrantRequest(id: string): $CancellablePromise<void> {
@@ -123,7 +153,9 @@ export function SendMail(recipient: string, body: string, repliedTo: string): $C
 
 /**
  * SendMessage keeps the owner's chat to the bot, which the courier
- * gives it as a task.
+ * gives it as a task. A bot placed on a cluster of an organization,
+ * named by its GRN, is chatted with on the platform, where the
+ * organization decides whether the owner may (ADR-0303).
  */
 export function SendMessage(bot: string, body: string): $CancellablePromise<message$0.Message> {
     return $Call.ByID(910731495, bot, body);

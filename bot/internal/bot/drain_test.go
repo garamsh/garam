@@ -81,6 +81,10 @@ func (r *taskReports) TaskEnded(outcome bot.TaskOutcome, _ []bot.TaskLink) {
 	r.add("ended " + string(outcome))
 }
 
+func (r *taskReports) Item(_, summary string, outcome bot.TaskOutcome, steps []string) {
+	r.add(strings.TrimSpace("item " + summary + " " + string(outcome) + " " + strings.Join(steps, ",")))
+}
+
 func (r *taskReports) add(told string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -139,6 +143,23 @@ func TestDriver_ReportsEachMessageAsATaskSummarisedBySenderAndNeverByBody(t *tes
 		"started Message from " + strings.Repeat("é", 187), "ended done",
 		"started Message", "ended done",
 		"started Message", "ended failed",
+	}, told.all())
+}
+
+func TestDriver_ReportsASubagentAsAnItemOfItsTaskNamedByItsKindWithTheToolsItCalled(t *testing.T) {
+	p := startAdapter(t)
+	mailbox, told := newFakeMailbox(), &taskReports{}
+	startReporting(t, p, mailbox, told, nil)
+
+	mailbox.post("1", "Ada", agentfake.SubagentText)
+
+	require.Eventually(t, func() bool { return len(told.all()) == 5 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, []string{
+		"started Message from Ada",
+		"item Subagent Explore",
+		"item Subagent Explore  Grep",
+		"item Subagent Explore done Grep",
+		"ended done",
 	}, told.all())
 }
 

@@ -46,6 +46,15 @@ export const settingsEn = {
   "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
   "secrets.limitsNote":
     "These limits are your own, for your own bot, and no part of a plan. The LLM gateway applies them to a bot on mvmd; in normal mode they are not applied.",
+  "secrets.usage": "{bot}’s model usage",
+  "secrets.usageLine":
+    "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",
+  "secrets.limitReached": "reached a limit at {at}",
+  "secrets.limitReachedNamed": "reached its {limit} limit at {at}",
+  "secrets.limitName.requests": "requests per minute",
+  "secrets.limitName.tokens": "tokens per day",
+  "secrets.usageNote":
+    "Model usage is as mvmd’s LLM gateway reports it, for your information. It never counts toward a plan.",
   "secrets.place": "Where it lives",
   "place.outside": "Kept outside the bot",
   "place.inside": "Inside the isolated bot",
@@ -67,6 +76,15 @@ export const settingsEn = {
   "secrets.removeNamed": "Remove {name}",
   "secrets.editSites": "Edit sites",
   "secrets.remove": "Remove",
+  "secrets.useRefused":
+    "Refused: {env} is a name the bot’s harness keeps for itself, so no message reaches the bot until you rename it or take the secret back.",
+  "secrets.rename": "Rename",
+  "secrets.renameNamed": "Rename {env} for {bot}",
+  "secrets.newEnv": "New variable name",
+  "secrets.renameFailed": "Couldn’t rename the variable: {reason}",
+  "secrets.takeBack": "Take back",
+  "secrets.takeBackNamed": "Take {name} back from {bot}",
+  "secrets.takeBackFailed": "Couldn’t take the secret back: {reason}",
   "connectors.title": "Connectors",
   "connectors.about":
     "A connector lets the bots you give it use a service’s tools. The app calls the service itself, so its token never reaches a bot.",

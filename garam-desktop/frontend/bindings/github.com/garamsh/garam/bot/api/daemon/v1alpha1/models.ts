@@ -31,6 +31,12 @@ export interface Account {
 export interface Activity {
     "current"?: CurrentTask | null;
     "finished": FinishedTask[] | null;
+
+    /**
+     * Items are what the Bot's workers and subagents work on, newest first (ACT-9). Absent where the
+     * Bot has none. Since 0.19.0.
+     */
+    "items"?: WorkItem[] | null;
 }
 
 /**
@@ -136,4 +142,31 @@ export interface Provider {
     "name": string;
     "ready": boolean;
     "message"?: string;
+}
+
+/**
+ * WorkItem is one item a worker or subagent of a Bot's task works on (ACT-9). Since 0.19.0.
+ */
+export interface WorkItem {
+    /**
+     * ID is the item's identifier, the host's, unique among the Bot's items.
+     */
+    "id": string;
+
+    /**
+     * Summary is one line that names the item, of ACT-3's form.
+     */
+    "summary": string;
+
+    /**
+     * State is ItemRunning, or the item's outcome once it ended: done, failed or cancelled. Open.
+     */
+    "state": string;
+    "startedAt": string;
+    "endedAt"?: string | null;
+
+    /**
+     * Steps are the item's steps so far, oldest first, the newest MaxItemSteps alone (ACT-10).
+     */
+    "steps"?: string[] | null;
 }

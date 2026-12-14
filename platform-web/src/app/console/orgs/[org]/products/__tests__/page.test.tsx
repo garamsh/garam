@@ -120,6 +120,101 @@ describe("products section", () => {
     expect(screen.getByRole("button", { name: "New product" })).toBeVisible();
   });
 
+  it.each([
+    [12, 100, "12 of 100 orders received this month", false],
+    [100, 100, "100 of 100 orders received this month", true],
+    [12, undefined, "12 orders received this month", false],
+  ])(
+    "says the orders received against the limit the organization set, and when they are all taken (%d of %s)",
+    async (received, limit, text, full) => {
+      server.use(
+        http.get(`${API_URL}/orgs/acme/products`, () =>
+          HttpResponse.json({ products: [product] }),
+        ),
+        http.get(`${API_URL}/orgs/acme/product-limits`, () =>
+          HttpResponse.json({
+            ...(limit === undefined ? {} : { ordersPerMonth: limit }),
+            received,
+            botMinutes: 0,
+            since: "2026-12-01T00:00:00Z",
+            until: "2027-01-01T00:00:00Z",
+          }),
+        ),
+        answerPermissionChecks(() => "allow"),
+      );
+      await renderServerComponent(
+        ProductsPage({ params: Promise.resolve({ org: "acme" }) }),
+      );
+
+      expect(screen.getByText(new RegExp(text))).toBeVisible();
+      expect(screen.queryByText(/no new order is accepted/) !== null).toBe(
+        full,
+      );
+      expect(
+        screen.getByRole("button", { name: "Order limits" }),
+      ).toBeVisible();
+    },
+  );
+
+  it.each([
+    [130, 3, /2 h 10 min of 3 h on orders/, false],
+    [180, 3, /3 h 0 min of 3 h on orders/, true],
+    [75, undefined, /1 h 15 min on orders/, false],
+  ])(
+    "says the time the bots spent on orders against the hours the organization set (%d min of %s h)",
+    async (botMinutes, hours, text, full) => {
+      server.use(
+        http.get(`${API_URL}/orgs/acme/products`, () =>
+          HttpResponse.json({ products: [product] }),
+        ),
+        http.get(`${API_URL}/orgs/acme/product-limits`, () =>
+          HttpResponse.json({
+            ...(hours === undefined ? {} : { botHoursPerMonth: hours }),
+            received: 1,
+            botMinutes,
+            since: "2026-12-01T00:00:00Z",
+            until: "2027-01-01T00:00:00Z",
+          }),
+        ),
+        answerPermissionChecks(() => "allow"),
+      );
+      await renderServerComponent(
+        ProductsPage({ params: Promise.resolve({ org: "acme" }) }),
+      );
+
+      expect(screen.getByText(text)).toBeVisible();
+      expect(
+        screen.queryByText(/hours set for this month are spent/) !== null,
+      ).toBe(full);
+    },
+  );
+
+  it("says the person's daily limit and offers no edit to one who may not manage", async () => {
+    server.use(
+      http.get(`${API_URL}/orgs/acme/products`, () =>
+        HttpResponse.json({ products: [product] }),
+      ),
+      http.get(`${API_URL}/orgs/acme/product-limits`, () =>
+        HttpResponse.json({
+          ordersPerPersonPerDay: 3,
+          received: 1,
+          botMinutes: 0,
+          since: "2026-12-01T00:00:00Z",
+          until: "2027-01-01T00:00:00Z",
+        }),
+      ),
+      answerPermissionChecks(() => "deny"),
+    );
+    await renderServerComponent(
+      ProductsPage({ params: Promise.resolve({ org: "acme" }) }),
+    );
+
+    expect(
+      screen.getByText(/One person may place 3 orders a day/),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Order limits" })).toBeNull();
+  });
+
   it("says a refused read rather than an empty list", async () => {
     server.use(
       http.get(`${API_URL}/orgs/acme/products`, () =>

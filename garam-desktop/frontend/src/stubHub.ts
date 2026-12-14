@@ -1,9 +1,4 @@
-import {
-  ConnectorState,
-  DocumentLevel,
-  type HubCore,
-  SignInState,
-} from "./hub";
+import { ConnectorState, type HubCore, SignInState } from "./hub";
 
 // A hub that holds nobody, for the tests of what is no chat.
 export const stubHub: HubCore = {
@@ -13,6 +8,7 @@ export const stubHub: HubCore = {
   },
   setLook: async () => {},
   conversation: async () => [],
+  chatBots: async () => [],
   conversationEvents: async () => [],
   conversations: async () => [],
   waiting: async () => [],
@@ -29,6 +25,8 @@ export const stubHub: HubCore = {
   grantRequests: async () => [],
   approveGrantRequest: async () => {},
   refuseGrantRequest: async () => {},
+  ownerAsks: async () => [],
+  answerOwnerAsk: async () => {},
   botPermissions: async () => ({
     senders: [],
     others: [],
@@ -52,62 +50,9 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   removeAutomation: async () => {},
-  documents: async () => [],
-  document: async () => {
-    throw new Error("no hub");
-  },
-  documentHtml: async () => "",
   canvasImages: async () => [],
   putCanvasImage: async () => {},
-  createDocument: async () => {
-    throw new Error("no hub");
-  },
-  changeDocument: async () => {
-    throw new Error("no hub");
-  },
-  removeDocument: async () => {},
-  documentFolders: async () => ({ folders: [], top: [] }),
-  createDocumentFolder: async () => {
-    throw new Error("no hub");
-  },
-  changeDocumentFolder: async () => {
-    throw new Error("no hub");
-  },
-  removeDocumentFolder: async () => {},
-  moveDocument: async () => {
-    throw new Error("no hub");
-  },
-  setDocumentRule: async () => {},
-  documentAccess: async () => DocumentLevel.LevelEdit,
-  documentEditors: async () => [],
-  documentsEditing: async () => [],
-  documentOrganizations: async () => [],
   mailOrganizations: async () => [],
-  documentHistory: async () => [],
-  undoDocumentVersion: async () => {
-    throw new Error("no hub");
-  },
-  documentSuggestions: async () => [],
-  documentSuggestionSet: async () => ({
-    snapshot: undefined,
-    suggestions: [],
-  }),
-  suggestDocumentChange: async () => {
-    throw new Error("no hub");
-  },
-  decideDocumentSuggestion: async () => {
-    throw new Error("no hub");
-  },
-  documentCopies: async () => [],
-  documentCopy: async () => {
-    throw new Error("no hub");
-  },
-  writeDocumentCopy: async () => {
-    throw new Error("no hub");
-  },
-  decideDocumentCopy: async () => {
-    throw new Error("no hub");
-  },
   connectors: async () => [],
   addConnector: async () => {
     throw new Error("no hub");
@@ -145,6 +90,12 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   removeSecret: async () => {
+    throw new Error("no hub");
+  },
+  giveSecret: async () => {
+    throw new Error("no hub");
+  },
+  takeBackSecret: async () => {
     throw new Error("no hub");
   },
   groups: async () => [],

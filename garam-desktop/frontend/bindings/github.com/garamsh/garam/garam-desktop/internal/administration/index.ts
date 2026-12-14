@@ -15,6 +15,5 @@ export type {
     Invitation,
     Invited,
     Policy,
-    Registration,
-    UnreadBot
+    Registration
 } from "./models.js";

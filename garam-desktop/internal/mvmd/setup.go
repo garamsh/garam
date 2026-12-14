@@ -63,6 +63,9 @@ type setupAnswer struct {
 	Certificate string    `json:"certificate"`
 	Key         string    `json:"key"`
 	CA          string    `json:"ca"`
+	Proxy       string    `json:"proxy"`
+	ProxyCA     string    `json:"proxyCa"`
+	GatewayKey  string    `json:"gatewayKey"`
 	NotAfter    time.Time `json:"notAfter"`
 	Missing     []Missing `json:"missing"`
 	Error       string    `json:"error"`
@@ -96,6 +99,8 @@ func setup(ctx context.Context, runner Runner, mvmctl, login string, now time.Ti
 			return failed(host, "mvmctl setup single-host answered ready without the Machine API's URL and garam's caller files")
 		}
 		host.MachineAPI, host.Certificate, host.Key, host.CA = answer.MachineAPI, answer.Certificate, answer.Key, answer.CA
+		host.Proxy, host.ProxyCA = answer.Proxy, answer.ProxyCA
+		host.GatewayKey = answer.GatewayKey
 		host.NotAfter = answer.NotAfter
 	case StateNoKVM, StateHostUnfit:
 		host.Missing = answer.Missing

@@ -18,6 +18,10 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.outside": "이 PC 밖",
   "inbox.checksLater": "나중에 확인",
   "inbox.talkInChat": "채팅으로 대화",
+  "ask.title": "{name}이(가) 묻습니다",
+  "ask.retry": "다시 시도",
+  "ask.reply": "채팅으로 답하기",
+  "ask.failed": "물음에 답하지 못했습니다: {reason}",
   "inbox.replyTo": "{name}에게 답장",
   "inbox.messageTo": "{name}에게 메시지",
   "inbox.pickSomeone": "받는 사람을 고르세요",
@@ -36,6 +40,11 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.to": "받는 사람",
   "inbox.noOneTo": "이 PC에 아직 봇이 없습니다.",
   "inbox.answered": "{name}이(가) 채팅에서 답했습니다",
+  "inbox.orgMail": "조직 메일",
+  "inbox.orgMailOlder": "이전 메일 보기",
+  "inbox.orgMailFrom": "{organization}의 {sender}",
+  "inbox.orgMailNoReply":
+    "조직의 메일은 모든 구성원에게 전달되며 답장할 수 없습니다.",
   "inbox.openChat": "채팅 열기",
   "inbox.pointsThere":
     "알림은 일이 일어난 곳을 가리킵니다. 답은 그곳에서 하세요.",

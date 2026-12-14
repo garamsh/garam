@@ -1,9 +1,6 @@
 package bot
 
 import (
-	"strings"
-	"unicode"
-
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
@@ -18,6 +15,10 @@ type TaskReporter interface {
 	// TaskEnded is told how the task in hand ended, and the links the Bot's adapter reported for it,
 	// which interface 2 has no event for yet.
 	TaskEnded(outcome TaskOutcome, links []TaskLink)
+	// Item is told of an item of the task in hand, a worker or subagent its harness runs (interface 9's
+	// ITEM-2): its identifier, a DNS label; its summary, which names the subagent and never its
+	// prompt; its outcome, empty while it runs; and the tools it called so far, oldest first.
+	Item(id, summary string, outcome TaskOutcome, steps []string)
 }
 
 // TaskOutcome is how a task ended, as interface 12's ACT-4 names it.
@@ -41,8 +42,9 @@ type TaskLink struct {
 // noReports is the reporter of a bot given none.
 type noReports struct{}
 
-func (noReports) TaskStarted(string, string)        {}
-func (noReports) TaskEnded(TaskOutcome, []TaskLink) {}
+func (noReports) TaskStarted(string, string)                 {}
+func (noReports) TaskEnded(TaskOutcome, []TaskLink)          {}
+func (noReports) Item(string, string, TaskOutcome, []string) {}
 
 func taskOutcome(outcome agent.Outcome) TaskOutcome {
 	switch outcome {
@@ -63,18 +65,9 @@ const maxSummary = 200
 func summaryOf(m Message) string {
 	summary := "Message"
 	if len(m.Input) > 0 {
-		sender := strings.TrimSpace(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
-				return ' '
-			}
-			return r
-		}, m.Input[0].From))
-		if sender != "" {
+		if sender := oneLine(m.Input[0].From, maxSummary); sender != "" {
 			summary += " from " + sender
 		}
 	}
-	if runes := []rune(summary); len(runes) > maxSummary {
-		summary = string(runes[:maxSummary])
-	}
-	return summary
+	return oneLine(summary, maxSummary)
 }

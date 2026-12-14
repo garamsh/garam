@@ -39,8 +39,14 @@ const STRIPE: Secret = {
   limits: { requestsPerMinute: 0, tokensPerDay: 0 },
   sites: ["api.stripe.com", "*.stripe.com"],
   uses: [
-    { bot: "ada", env: "", protected: true },
-    { bot: "bo", env: "STRIPE_KEY", protected: false },
+    { bot: "ada", env: "", protected: true, refused: false, usage: null },
+    {
+      bot: "bo",
+      env: "STRIPE_KEY",
+      protected: false,
+      refused: false,
+      usage: null,
+    },
   ],
 };
 
@@ -299,7 +305,7 @@ const CLAUDE_KEY: Secret = {
   allowedModels: ["claude-sonnet-5-5"],
   limits: { requestsPerMinute: 30, tokensPerDay: 0 },
   sites: ["api.anthropic.com"],
-  uses: [{ bot: "ada", env: "", protected: true }],
+  uses: [{ bot: "ada", env: "", protected: true, refused: false, usage: [] }],
 };
 
 test("chooses where a secret lives from its kind and whether the bot is on mvmd", () => {
@@ -559,4 +565,172 @@ test("shows no label where the PC's default cannot be read", async () => {
   const card = await screen.findByRole("article", { name: "Claude key" });
   await within(card).findByText("Ada");
   expect(within(card).queryByRole("button", { name: LABELS })).toBeNull();
+});
+
+test("shows each bot's model usage of a model key as information, and nothing where none arrived", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => PEOPLE,
+        secrets: async () => [
+          {
+            ...CLAUDE_KEY,
+            uses: [
+              {
+                bot: "ada",
+                env: "",
+                protected: true,
+                refused: false,
+                usage: [
+                  {
+                    model: "claude-sonnet-5-5",
+                    requests: 1200,
+                    inputTokens: 34000,
+                    outputTokens: 5600,
+                    refused: 2,
+                    since: "2026-12-01T09:00:00Z",
+                    limit: "tokensPerDay",
+                    limitAt: "2026-12-14T10:00:00Z",
+                  },
+                ],
+              },
+              {
+                bot: "bo",
+                env: "",
+                protected: true,
+                refused: false,
+                usage: [],
+              },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  const ada = await within(card).findByRole("list", {
+    name: "Ada’s model usage",
+  });
+  expect(ada.textContent).toMatch(
+    /claude-sonnet-5-5 1,200 requests, 34,000 tokens in, 5,600 tokens out, 2 refused, since .*reached its tokens per day limit at/,
+  );
+  expect(
+    within(card).queryByRole("list", { name: "Bo’s model usage" }),
+  ).toBeNull();
+  expect(within(card).getByText(/never counts toward a plan/)).toBeTruthy();
+});
+
+test("shows no usage note where no bot's usage arrived", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => PEOPLE,
+        secrets: async () => [CLAUDE_KEY],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  await within(card).findByText("Ada");
+  expect(within(card).queryByText(/never counts toward a plan/)).toBeNull();
+});
+
+const KEPT_USE = {
+  bot: "ada",
+  env: "BASE_KEY",
+  protected: false,
+  refused: false,
+  usage: null,
+};
+
+const BASE_URL: Secret = {
+  ...STRIPE,
+  id: "base",
+  name: "Base URL",
+  uses: [
+    {
+      bot: "bo",
+      env: "LD_AUDIT",
+      protected: false,
+      refused: true,
+      usage: null,
+    },
+    KEPT_USE,
+  ],
+};
+
+test("shows a use under a reserved name as refused, and renames it", async () => {
+  let kept = [BASE_URL];
+  const giveSecret = vi.fn(async () => {
+    kept = [{ ...BASE_URL, uses: [KEPT_USE] }];
+  });
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => PEOPLE,
+        secrets: async () => kept,
+        giveSecret,
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Base URL" });
+  const refusal = await within(card).findByRole("status");
+  expect(refusal.textContent).toContain("LD_AUDIT");
+  expect(refusal.textContent).toContain("Refused");
+  expect(within(card).getAllByRole("status")).toHaveLength(1);
+
+  await within(card).findByRole("button", { name: "Rename LD_AUDIT for Bo" });
+  press(card, "Rename LD_AUDIT for Bo");
+  const form = within(card).getByRole("form", {
+    name: "Rename LD_AUDIT for Bo",
+  });
+  expect(within(form).getByRole("button", { name: "Save" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  type(form, "New variable name", " AUDIT_URL ");
+  press(form, "Save");
+
+  await vi.waitFor(() => expect(within(card).queryByRole("status")).toBeNull());
+  expect(giveSecret).toHaveBeenCalledWith("base", "bo", "AUDIT_URL");
+});
+
+test("takes back a refused use, and says why where the core would not", async () => {
+  const takeBackSecret = vi
+    .fn<(id: string, bot: string) => Promise<void>>()
+    .mockRejectedValueOnce(new Error("the keyring is locked"))
+    .mockResolvedValueOnce(undefined);
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => PEOPLE,
+        secrets: async () => [BASE_URL],
+        takeBackSecret,
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Base URL" });
+  await within(card).findByRole("button", {
+    name: "Take Base URL back from Bo",
+  });
+  press(card, "Take Base URL back from Bo");
+  expect((await within(card).findByRole("alert")).textContent).toContain(
+    "the keyring is locked",
+  );
+
+  press(card, "Take Base URL back from Bo");
+  await vi.waitFor(() => expect(takeBackSecret).toHaveBeenCalledTimes(2));
+  expect(takeBackSecret).toHaveBeenCalledWith("base", "bo");
+  await vi.waitFor(() => expect(within(card).queryByRole("alert")).toBeNull());
 });

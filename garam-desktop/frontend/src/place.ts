@@ -28,6 +28,7 @@ import { workspaceCore } from "./workspaceKind";
 export {
   AdmitOutcome,
   DeveloperOutcome,
+  EngineLoginOutcome,
   ListingState,
   AccountsState,
   LoginState,
@@ -39,6 +40,9 @@ export {
   StopMode,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 export type FinishedTask = daemon.FinishedTask;
+// An item a worker or subagent of a bot's task works on (interface 12's
+// ACT-9, release 0.19.0).
+export type WorkItem = daemon.WorkItem;
 export type Bot = place.Bot;
 export type Listing = app.Listing;
 export type DaemonStatus = app.DaemonStatus;
@@ -46,6 +50,7 @@ export type DaemonStart = app.DaemonStart;
 export type MemoryView = app.MemoryView;
 export type DaemonAdmit = app.DaemonAdmit;
 export type DaemonDeveloperMode = app.DaemonDeveloperMode;
+export type DaemonEngineLogin = app.DaemonEngineLogin;
 export type StopAnswer = app.StopAnswer;
 // A Bot of the place read whole, which a change is written from.
 export type BotSettings = place.Described;
@@ -80,9 +85,6 @@ const REGISTRATION_ENDED = "registeredbot:ended";
 // The event the core sends when a chat's notification is clicked, with
 // an OpenedChat.
 const OPEN_CHAT = "open-chat";
-// The event the core sends when a hand-off's notification is clicked,
-// with the item's id.
-const OPEN_ITEM = "open-item";
 
 // The chat a clicked notification names: the participant whose chat
 // with the owner it is, and the message in it told of.
@@ -126,6 +128,11 @@ export const core = {
   // mode or no longer, and restarts it.
   setDeveloperMode: async (on: boolean) =>
     await DaemonService.SetDeveloperMode(on),
+  // Asks, with the person's password, for the daemon to take this
+  // account's own login of the engine, codex or opencode, which the
+  // core reads and the page never sees.
+  importEngineLogin: async (harness: string) =>
+    await DaemonService.ImportEngineLogin(harness),
   // Calls open with the Bot a clicked notification names, and answers
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>
@@ -176,10 +183,6 @@ export const core = {
       const chat = openedChat(event.data);
       if (chat) open(chat);
     }),
-  // Calls open with the item a clicked notification names, and answers
-  // what ends that.
-  onOpenItem: (open: (item: string) => void) =>
-    Events.On(OPEN_ITEM, (event) => open(event.data as string)),
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>
     await PlaceService.Stop(name, mode),

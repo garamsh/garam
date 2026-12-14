@@ -12,7 +12,6 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   FileTextIcon,
-  FilesIcon,
   GlobeIcon,
   MessagesSquareIcon,
   MonitorIcon,
@@ -66,7 +65,7 @@ const byName = (a: CoworkNode, b: CoworkNode) => a.name.localeCompare(b.name);
 
 // The column of a space's Cowork: where it is stored, the pinned nodes,
 // the tree, a new node at the top, and the bots' memory and the trash
-// at the bottom, above them the documents not yet moved into Cowork.
+// at the bottom.
 // Hovering or focusing a row shows its + (on a drawer)
 // and its ⋯; the selected row always shows them.
 export function CoworkTree({
@@ -84,7 +83,6 @@ export function CoworkTree({
   unpin,
   rename,
   remove,
-  documents,
 }: {
   // The space's name, which heads its tree.
   title: string;
@@ -104,9 +102,6 @@ export function CoworkTree({
   unpin: (n: CoworkNode) => void;
   rename: (n: CoworkNode) => void;
   remove: (n: CoworkNode) => void;
-  // Opens the Documents screen, which the space's menu no longer lists,
-  // until its documents move into Cowork (#2890).
-  documents?: () => void;
 }) {
   const t = useT();
   const pinnedIds = new Set(pinned.map((n) => n.id));
@@ -201,16 +196,6 @@ export function CoworkTree({
         </button>
       </nav>
       <div className="mt-auto flex flex-col gap-0.5 border-t border-sidebar-border pt-2">
-        {documents && (
-          <button
-            type="button"
-            onClick={documents}
-            className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-sidebar-accent"
-          >
-            <FilesIcon aria-hidden className="size-4" />
-            {t("menu.documents")}
-          </button>
-        )}
         {(
           [
             ["memory", BrainIcon, t("cowork.memory")],

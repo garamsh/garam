@@ -49,6 +49,8 @@ func (c *roomAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"messages": []any{
 			map[string]any{"id": "1", "sender": "grn:acme/iam/bot/rev", "body": "on it", "sentAt": placedAt},
 		}, "next": "7"})
+	case r.Method == http.MethodGet && path == "/orgs/acme/cowork/nodes/p/backlinks":
+		_ = json.NewEncoder(w).Encode(map[string]any{"nodes": []any{node("n", "Ops/Room", "Ops", "Room", "chat_room")}})
 	case r.Method == http.MethodPost && path == "/orgs/acme/cowork/nodes/r/room/meetings":
 		body, _ := io.ReadAll(r.Body)
 		c.started = string(body)
@@ -111,4 +113,15 @@ func TestStartOrgCoworkMeeting_SendsTheDraftAndRefusalsComeBack(t *testing.T) {
 	assert.JSONEq(t, `{"name":"Sync","body":"## Notes\n","noteTaker":"grn:acme/iam/bot/rev"}`, api.started)
 	_, err = c.EndOrgCoworkMeeting(t.Context(), "acme", "r", "m")
 	assert.Error(t, err)
+}
+
+func TestOrgCoworkBacklinks_ReadWhatLinksANode(t *testing.T) {
+	c := (&roomAPI{}).client(t)
+
+	back, err := c.OrgCoworkBacklinks(t.Context(), "acme", "p")
+	require.NoError(t, err)
+	require.Len(t, back, 1)
+	assert.Equal(t, "Ops/Room", back[0].Path)
+	_, err = c.OrgCoworkBacklinks(t.Context(), "acme", "elsewhere")
+	assert.Error(t, err, "a refusal comes back")
 }

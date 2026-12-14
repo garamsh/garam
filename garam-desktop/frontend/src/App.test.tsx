@@ -21,7 +21,6 @@ import { Kind, TaskState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { toMenu } from "./shellTesting";
-import { organizationsOf } from "./stubOrganization";
 import { stubCowork } from "./stubCowork";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
@@ -32,6 +31,7 @@ import { stubWorkspace } from "./workspaceKind";
 import {
   AdmitOutcome,
   DeveloperOutcome,
+  EngineLoginOutcome,
   type Bot,
   type Core,
   Fault,
@@ -111,6 +111,10 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+  importEngineLogin: async () => ({
+    outcome: EngineLoginOutcome.EngineLoginImported,
+    detail: "",
+  }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",
@@ -120,7 +124,6 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
   onOpenChat: () => () => {},
-  onOpenItem: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
@@ -402,143 +405,6 @@ test("carries no bot's failure to the next bot opened", async () => {
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("second");
   expect(screen.queryByRole("alert")).toBeNull();
-});
-
-// A core whose organization has a product with one open item, whose
-// notification click is open(item).
-function coreWithAHandOff() {
-  const product = {
-    id: "p1",
-    org: "acme",
-    name: "Website",
-    manager: "grn:root/iam/user/sam",
-    promotion: {
-      title: "",
-      summary: "",
-      introduction: "",
-      hasImage: false,
-      kind: "other",
-      durationHours: 0,
-    },
-    published: false,
-    processes: 1,
-    openItems: 1,
-    createdAt: "2026-12-11T10:00:00Z",
-  };
-  const clicked = { open: (_: string) => {} };
-  const core = {
-    ...coreOf(async () => []),
-    ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
-    onOpenItem: (open: (item: string) => void) => {
-      clicked.open = open;
-      return () => {};
-    },
-    orgProducts: async () => [product],
-    productBoard: async () => ({ product, processes: [], items: [] }),
-    receivedOrders: async () => [],
-  };
-  return { core, clicked };
-}
-
-const mainNav = () => screen.getByRole("navigation", { name: "Main" });
-
-// Chooses a space on the rail; This PC only is the person's own.
-async function chooseSpace(to: string) {
-  const name = to === "This PC only" ? "You" : to;
-  fireEvent.click(within(mainNav()).getByRole("button", { name }));
-  await vi.waitFor(() =>
-    expect(
-      within(mainNav())
-        .getByRole("button", { name })
-        .getAttribute("aria-current"),
-    ).toBe("true"),
-  );
-}
-
-// Waits for what waits in the Store to show beside Products in the
-// column's menu, which the column goes back to.
-const waitingInMenu = () =>
-  vi.waitFor(() => {
-    const back = screen.queryByRole("button", {
-      name: /^Back to the .* menu$/,
-    });
-    if (back) fireEvent.click(back);
-    expect(screen.getByLabelText("1 waiting for you")).toBeDefined();
-  });
-
-const productsShown = () =>
-  screen.findByRole("heading", { level: 1, name: "Products" });
-
-test.each([
-  ["with the organization chosen", false],
-  ["from This PC only", true],
-])(
-  "opens the organization's Products when a clicked hand-off names an item, %s",
-  async (_, thisPcOnly) => {
-    const { core, clicked } = coreWithAHandOff();
-    render(<App core={core} />);
-    await waitingInMenu();
-    if (thisPcOnly) {
-      await chooseSpace("This PC only");
-    }
-
-    act(() => clicked.open("i1"));
-
-    expect(await productsShown()).toBeDefined();
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "Website" }),
-    ).toBeDefined();
-    // The products are the organization's, so its space is shown.
-    await vi.waitFor(() =>
-      expect(
-        within(mainNav())
-          .getByRole("button", { name: "Acme" })
-          .getAttribute("aria-current"),
-      ).toBe("true"),
-    );
-  },
-);
-
-test("opens a hand-off clicked before the core says which organization it works in", async () => {
-  const { core, clicked } = coreWithAHandOff();
-  const joined = organizationsOf([{ id: "o1", name: "Acme" }], "");
-  let answer: () => void = () => {};
-  const read = new Promise<void>((resolve) => (answer = resolve));
-  render(
-    <App
-      core={{
-        ...core,
-        ...joined,
-        organizations: () => read.then(joined.organizations),
-      }}
-    />,
-  );
-  await within(mainNav()).findByRole("button", { name: "Settings" });
-
-  act(() => clicked.open("i1"));
-  await act(async () => answer());
-
-  expect(await productsShown()).toBeDefined();
-});
-
-test("does not go back to the Store when an organization is chosen again", async () => {
-  const { core, clicked } = coreWithAHandOff();
-  render(<App core={core} />);
-  await waitingInMenu();
-  act(() => clicked.open("i1"));
-  await productsShown();
-
-  await chooseSpace("This PC only");
-  await chooseSpace("Acme");
-
-  expect(
-    within(screen.getByRole("list", { name: "Acme menu" }))
-      .getByRole("button", { name: "Cowork" })
-      .getAttribute("aria-current"),
-  ).toBe("page");
-  expect(
-    screen.queryByRole("heading", { level: 1, name: "Products" }),
-  ).toBeNull();
 });
 
 test("opens the chat a clicked chat names at its message, from any screen", async () => {

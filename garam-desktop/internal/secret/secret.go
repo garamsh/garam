@@ -109,6 +109,15 @@ type Use struct {
 	// Protected is a use in which the bot never sees the value: one
 	// with no Env.
 	Protected bool `json:"protected"`
+	// Refused is a use whose Env the bot's harness reserves, kept from
+	// before the name was reserved: no message reaches the bot until
+	// the owner gives it another name or takes the secret back.
+	Refused bool `json:"refused"`
+	// Usage is, for a model key, what the bot used of each model through
+	// it as mvmd's LLM gateway reported it, none where no report came,
+	// and nil for a secret of another kind. It is information only and
+	// never counted in a plan limit.
+	Usage []ModelUsage `json:"usage"`
 }
 
 // NewSecret is what the owner gives to add a secret. Value goes only to
@@ -191,6 +200,15 @@ var (
 	// harness reserves (ENV-1 of interface 2).
 	ErrEnv = errorx.New(errorx.KindInvalidArgument,
 		"an environment variable is named by a letter or _, then letters, digits or _, at most 128, and is not one the harness reserves")
+	// ErrEnvRefused is a bot given a secret under a variable its
+	// harness reserves, kept from before the name was reserved, which
+	// is given no message until the owner renames the variable or takes
+	// the secret back. What wraps it names the variable, never a value.
+	ErrEnvRefused = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.env_refused",
+		"the bot is given a secret under a variable its harness reserves; rename the variable or take the secret back", nil)
+	// ErrNoReserved is a Service built without the harness's reserved
+	// names, which it cannot hold a variable to.
+	ErrNoReserved = errorx.New(errorx.KindInternal, "the secrets are built without the harness's reserved variable names")
 	// ErrKind is a kind that is none of the three, or a model key whose
 	// provider is neither Anthropic nor OpenAI.
 	ErrKind = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.kind",

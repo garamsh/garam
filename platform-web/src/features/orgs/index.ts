@@ -159,6 +159,17 @@ export {
   type BotCreationRequest,
 } from "./api/bot-requests";
 export {
+  lookupMyOrgMail,
+  OrgMailLimit,
+  type OrgMail,
+  type OrgMailCursor,
+} from "./api/org-mail";
+export {
+  lookupOrgEvents,
+  type OrgEvent,
+  type OrgEventKind,
+} from "./api/org-events";
+export {
   lookupChatMessages,
   lookupChats,
   type ChatList,
@@ -174,30 +185,47 @@ export {
   type WorkState,
 } from "./api/presence";
 export {
-  lookupDocument,
-  lookupDocumentFolders,
-  lookupDocuments,
-  type DocumentFolder,
-  type DocumentFolderList,
-  type DocumentList,
-  type DocumentSummary,
-  type OrgDocument,
-} from "./api/documents";
-export {
   COWORK_TYPES,
+  COWORK_STATUSES,
+  lookupCoworkBacklinks,
   lookupCoworkChildren,
   lookupCoworkNode,
+  lookupCoworkPeople,
   lookupCoworkPins,
   lookupCoworkTree,
+  lookupMyCoworkSchedule,
+  lookupMyCoworkTodos,
   type CoworkDrawer,
   type CoworkNode,
   type CoworkNodeList,
   type CoworkNodeType,
+  type CoworkPerson,
+  type CoworkSchedule,
+  type CoworkTodo,
+  type CoworkTodoStatus,
 } from "./api/cowork";
+export {
+  getPublishedPage,
+  lookupCoworkComments,
+  lookupCoworkSharing,
+  lookupSharedPage,
+  lookupSharedWithMe,
+  type CoworkComment,
+  type CoworkCommentList,
+  type CoworkPublishedPage,
+  type CoworkRecipient,
+  type CoworkShare,
+  type CoworkShareRole,
+  type CoworkSharedPage,
+  type CoworkSharedPageList,
+  type CoworkSharing,
+  type PublishedRead,
+} from "./api/cowork-sharing";
 export {
   lookupProductBoard,
   lookupProductOrder,
   lookupProductOrders,
+  lookupProductLimits,
   lookupProducts,
   type Product,
   type ProductBoard,

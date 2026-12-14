@@ -5,8 +5,9 @@
 // rights once; a PC whose owner refuses, or that has no KVM, runs
 // without mvmd as before. A PC set up keeps the caller certificate the
 // setup issued, renews it in its last 30 days, and puts each HTTP
-// secret, with its sites, in the caller's secrets of mvmd's Machine API
-// (mvmd ADR 0081, 0083 and 0089).
+// secret, with its sites, in the caller's secrets of mvmd's Machine API,
+// sealed to the gateway key the setup gave garam where the Machine API
+// takes sealed values only (mvmd ADR 0081, 0083, 0089, 0104 and 0113).
 package mvmd
 
 import (
@@ -66,6 +67,15 @@ type Host struct {
 	Certificate string `json:"certificate"`
 	Key         string `json:"key"`
 	CA          string `json:"ca"`
+	// Proxy is mvm-proxy's host:port on the PC's loopback, and ProxyCA
+	// the file of the one authority its certificate chains to (mvmd ADR
+	// 0108). Both are empty for a PC set up before setup answered them.
+	Proxy   string `json:"proxy"`
+	ProxyCA string `json:"proxyCa"`
+	// GatewayKey is the file of the public half of the gateway key the
+	// setup made, which the hub seals each HTTP secret to (mvmd ADR
+	// 0113); empty where the setup gave none.
+	GatewayKey string `json:"gatewayKey"`
 	// NotAfter is when the caller certificate ends.
 	NotAfter time.Time `json:"notAfter"`
 	// Missing are the conditions a PC of StateNoKVM or StateHostUnfit
@@ -98,6 +108,11 @@ var (
 	// ErrUnreachable is a Machine API that did not answer, or whose
 	// answer could not be read.
 	ErrUnreachable = errorx.NewWithCode(errorx.KindUnavailable, "mvmd.unreachable", "mvmd's Machine API did not answer", nil)
+	// ErrGatewayKey is a Machine API of the release that takes sealed
+	// values only, where the hub has no gateway key to seal to that the
+	// Machine API lists as the setup gave it.
+	ErrGatewayKey = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.gateway_key",
+		"this PC's mvmd lists no gateway key garam's setup gave it to seal secrets to; turn mvmd on again", nil)
 	// ErrCredential is a caller certificate, key or authority file that
 	// could not be read or does not parse.
 	ErrCredential = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.credential",

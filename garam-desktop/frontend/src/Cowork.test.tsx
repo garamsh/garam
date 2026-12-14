@@ -9,7 +9,14 @@ import {
 import { afterEach, expect, test } from "vitest";
 
 import { Cowork } from "./Cowork";
-import { type CoworkSpace, DrawerView, FieldKind, NodeType } from "./cowork";
+import {
+  type CoworkSpace,
+  DrawerView,
+  FieldKind,
+  NodeType,
+  RunOutcome,
+  TodoStatus,
+} from "./cowork";
 import { LanguageProvider } from "./i18n";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
@@ -271,6 +278,50 @@ test("a page shows its body", async () => {
   expect(screen.getByText("There.")).toBeTruthy();
 });
 
+test("a canvas, as a document drawn on this PC became, is drawn and not shown as text", async () => {
+  show(
+    fakeCowork([
+      coworkNode("Sketch", NodeType.NodeCanvas, { body: "not a canvas" }),
+    ]),
+  );
+
+  fireEvent.click(await tree().findByRole("button", { name: "Sketch" }));
+  expect(await screen.findByText("This canvas can’t be read.")).toBeTruthy();
+  expect(screen.getByText("not a canvas").tagName).toBe("PRE");
+});
+
+test("a page's body links a page with # and mentions with @, and the page linked lists it", async () => {
+  const space = sample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const box = await screen.findByRole("combobox", { name: "Body" });
+  fireEvent.change(box, { target: { value: "# Hi\nSee #Sta" } });
+  const pages = within(
+    screen.getByRole("listbox", { name: "Link a page · #" }),
+  );
+  fireEvent.click(pages.getByRole("option", { name: /Standup/ }));
+  const linked = (box as HTMLTextAreaElement).value;
+  expect(linked).toMatch(/^# Hi\nSee \[Standup\]\(node:[^)]+\) $/);
+  fireEvent.change(box, { target: { value: `${linked}@Lo` } });
+  const named = within(screen.getByRole("listbox", { name: "Mention · @" }));
+  fireEvent.click(named.getByRole("option", { name: /Loa/ }));
+  button("Save");
+
+  expect(await screen.findByRole("button", { name: "# Standup" })).toBeTruthy();
+  expect(screen.getByText("@Loa")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Hi" })).toBeTruthy();
+
+  button("# Standup");
+  const referenced = await screen.findByRole("region", {
+    name: "Referenced in",
+  });
+  expect(
+    await within(referenced).findByRole("button", { name: "# Readme" }),
+  ).toBeTruthy();
+});
+
 test("the Cowork is in Korean", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   render(
@@ -287,4 +338,240 @@ test("the Cowork is in Korean", async () => {
   expect(screen.getByRole("button", { name: "새로 만들기" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "카드" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "휴지통" })).toBeTruthy();
+});
+
+const agendaSample = () =>
+  fakeCowork([
+    coworkNode("Work", NodeType.NodeDrawer, {
+      drawer: {
+        fields: [],
+        defaultType: NodeType.NodeTodo,
+        template: "",
+        view: DrawerView.ViewTable,
+      },
+    }),
+    coworkNode("Work/Weekly sync", NodeType.NodeSchedule, {
+      schedule: {
+        start: "2026-12-14T10:00:00Z",
+        attendees: ["owner", "loa"],
+      },
+    }),
+    coworkNode("Work/Ship", NodeType.NodeTodo, {
+      todo: {
+        accountable: "owner",
+        assignee: "owner",
+        status: TodoStatus.TodoPlanned,
+        due: "2026-12-17",
+        runs: [],
+      },
+    }),
+    coworkNode("Work/Review", NodeType.NodeTodo, {
+      todo: {
+        accountable: "owner",
+        assignee: "loa",
+        status: TodoStatus.TodoWaiting,
+        due: "2026-12-15",
+        runs: [
+          {
+            bot: "loa",
+            at: "2026-12-13T09:00:00Z",
+            outcome: RunOutcome.RunFailed,
+            note: "The build broke",
+          },
+        ],
+      },
+    }),
+  ]);
+
+test("the home lists the person's schedules and to-dos with their fields", async () => {
+  show(agendaSample());
+
+  const todos = within(
+    (await screen.findByRole("heading", { name: "My to-dos" })).closest(
+      "section",
+    )!,
+  );
+  const rows = todos.getAllByRole("button");
+  expect(rows[0].textContent).toContain("Review");
+  expect(rows[0].textContent).toContain("Waiting");
+  expect(rows[1].textContent).toContain("Ship");
+  expect(rows[1].textContent).toContain("You");
+  const schedule = within(
+    screen.getByRole("heading", { name: "My schedule" }).closest("section")!,
+  );
+  expect(schedule.getByText("Weekly sync")).toBeTruthy();
+  expect(schedule.getByText("Work")).toBeTruthy();
+});
+
+test("a drawer's table, board and calendar show the fixed fields", async () => {
+  show(agendaSample());
+
+  fireEvent.click(await tree().findByRole("button", { name: "Work" }));
+  for (const column of ["Time", "Attendees", "Assignee", "Status", "Due"])
+    expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "You, Loa" })).toBeTruthy();
+
+  button("Board");
+  const waiting = within(
+    await screen.findByRole("region", { name: "Waiting" }),
+  );
+  expect(waiting.getByText("Review")).toBeTruthy();
+  expect(
+    within(screen.getByRole("region", { name: "Planned" })).getByText("Ship"),
+  ).toBeTruthy();
+
+  button("Calendar");
+  const calendar = within(
+    await screen.findByRole("list", { name: "Calendar" }),
+  );
+  expect(calendar.getAllByRole("heading")).toHaveLength(3);
+});
+
+test("a to-do given to a bot keeps the person accountable, shows its runs and is marked done", async () => {
+  const space = agendaSample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Open Work" }));
+  fireEvent.click(tree().getByRole("button", { name: "Ship" }));
+  expect(await screen.findByText("No bot has run it yet")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Assignee"), {
+    target: { value: "loa" },
+  });
+  expect(screen.getByText("Accountable").nextSibling?.textContent).toBe("You");
+  button("Save");
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.assignee).toBe(
+      "loa",
+    ),
+  );
+  expect(space.nodes.find((n) => n.name === "Ship")?.todo?.accountable).toBe(
+    "owner",
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.status).toBe(
+      TodoStatus.TodoDone,
+    ),
+  );
+
+  fireEvent.click(tree().getByRole("button", { name: "Review" }));
+  const runs = within(await screen.findByRole("list", { name: "Bot runs" }));
+  expect(runs.getByText("The build broke")).toBeTruthy();
+  expect(runs.getByText("Failed")).toBeTruthy();
+});
+
+test("a schedule's attendees and room are changed on its screen", async () => {
+  const space = fakeCowork([
+    coworkNode("Lobby", NodeType.NodeChatRoom),
+    coworkNode("Sync", NodeType.NodeSchedule),
+  ]);
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Sync" }));
+  fireEvent.change(await screen.findByLabelText("Add an attendee"), {
+    target: { value: "loa" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Remove You" }));
+  fireEvent.change(screen.getByLabelText("Room"), {
+    target: { value: "n-Lobby" },
+  });
+  button("Save");
+
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Sync")?.schedule).toMatchObject({
+      attendees: ["loa"],
+      room: "n-Lobby",
+    }),
+  );
+});
+
+test("a personal page is shared, commented on and exported (screen 09)", async () => {
+  const space = sample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  await screen.findByRole("heading", { level: 1, name: "Readme" });
+  expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Comments" })).toBeNull();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(
+    dialog.getByText(/copy of this page is kept on garam.sh/),
+  ).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Share with…"), {
+    target: { value: "grn:acme/iam/user/bob" },
+  });
+  fireEvent.change(dialog.getByLabelText("What Bob may do"), {
+    target: { value: "edit" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(space.sharings.get("n-Readme")?.shares).toMatchObject([
+    { recipient: "grn:acme/iam/user/bob", role: "edit" },
+  ]);
+
+  const comments = within(
+    await screen.findByRole("region", { name: "Comments" }),
+  );
+  fireEvent.change(comments.getByLabelText("Comment on Readme"), {
+    target: { value: "Looks good" },
+  });
+  fireEvent.click(comments.getByRole("button", { name: "Comment" }));
+  expect(await comments.findByText("Looks good")).toBeTruthy();
+
+  let saved = "";
+  const was = URL.createObjectURL;
+  URL.createObjectURL = (blob: Blob) => {
+    void blob.text().then((text) => {
+      saved = text;
+    });
+    return "blob:readme";
+  };
+  URL.revokeObjectURL = () => undefined;
+  try {
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Export Readme" }),
+      { button: 0, ctrlKey: false },
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Markdown (.md)" }),
+    );
+    await waitFor(() => expect(saved).toBe("# Readme\n\n# Hello\n\nThere."));
+  } finally {
+    URL.createObjectURL = was;
+  }
+});
+
+test("an organization's page is published at a public link and unpublished", async () => {
+  const space = fakeCowork(
+    [coworkNode("Plan", NodeType.NodePage, { body: "Ship it." })],
+    "server",
+  );
+  show(space, "Acme", "acme");
+
+  fireEvent.click(
+    await within(
+      await screen.findByRole("navigation", { name: "Acme" }),
+    ).findByRole("button", { name: "Plan" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+  let dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
+  expect(
+    ((await dialog.findByLabelText("Public link")) as HTMLInputElement).value,
+  ).toBe("https://garam.example/p/token-n-Plan");
+  fireEvent.click(dialog.getByRole("button", { name: "Done" }));
+  expect(await screen.findByRole("button", { name: "Published" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Published" }));
+  dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Unpublish" }));
+  await waitFor(() =>
+    expect(space.sharings.get("n-Plan")?.publicLink).toBeUndefined(),
+  );
+  fireEvent.click(dialog.getByRole("button", { name: "Done" }));
+  // An organization's page is commented on whoever it is shared with.
+  expect(await screen.findByRole("region", { name: "Comments" })).toBeTruthy();
 });

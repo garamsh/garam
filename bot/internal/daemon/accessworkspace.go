@@ -147,6 +147,9 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	// A claude-code bot signs in to Claude Code inside its Machine, which reaches Anthropic through the
 	// provider's egress gateway with no secret of the daemon's bound to these hosts (bot ADR 0077).
 	spec.GatewayHosts = gatewayHostsOf(c.bot, caps)
+	if binder, ok := provider.(secretBinder); ok {
+		spec.GatewayHosts, spec.SecretBindings = binder.BindingsOf(c.name, spec.GatewayHosts)
+	}
 	if caps.Egress && c.bot.Egress {
 		// The Bot's declared hosts are resolved to the prefixes the place's rule allows and written
 		// as the workspace's egress (NET-1). A host that does not resolve waits: the daemon retries
@@ -223,6 +226,11 @@ func (s *accessServer) remakeHeld(ctx context.Context, c caller, t target, spec 
 	sockets := len(spec.SocketDirs) > 0 && !slices.Equal(held.Spec.SocketDirs, spec.SocketDirs)
 	if !egress && !sockets {
 		spec.SocketDirs = held.Spec.SocketDirs
+		// A Machine's bindings are fixed when it is made (garamsh/mvmd#884): one made before a grant
+		// changed keeps them, and the change reaches the Bot when its workspace is next made (LINK-4).
+		if !slices.Equal(held.Spec.SecretBindings, spec.SecretBindings) {
+			spec.GatewayHosts, spec.SecretBindings = held.Spec.GatewayHosts, held.Spec.SecretBindings
+		}
 		return false, nil
 	}
 	if err := provider.Delete(ctx, t.name); err != nil {
@@ -329,6 +337,10 @@ func providerError(err error) error {
 		return refuse(http.StatusConflict, access.CodeNotRunning, "the workspace does not run")
 	case errors.Is(err, workspace.ErrInvalid), errors.Is(err, workspace.ErrUnsupported):
 		return unsupported(err.Error())
+	case errors.Is(err, ErrNotLinked):
+		r := refuse(http.StatusServiceUnavailable, access.CodeTemporarilyUnavailable, err.Error())
+		r.retry = 10 * time.Second
+		return r
 	}
 	// ErrConflict among them: the server's names are its own, so a conflict is the server's to cure.
 	return err

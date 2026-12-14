@@ -1856,6 +1856,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/registered-bot-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+         * @description The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+         */
+        get: operations["listOrgRegisteredBotAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what happened in an organization beyond its audit records. Requires the `admin` role.
+         * @description A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+         */
+        get: operations["listOrgEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one mail to every member of an organization. Requires the `admin` role.
+         * @description Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+         */
+        post: operations["sendOrgMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/org-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the mail organizations sent to every member that reached the caller.
+         * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+         */
+        get: operations["listMyOrgMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
@@ -2689,7 +2769,7 @@ export interface paths {
         put?: never;
         /**
          * Say something to a member, a bot or a group. Requires `iam:chat.post`.
-         * @description `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+         * @description `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
          */
         post: operations["postChatMessage"];
         delete?: never;
@@ -2718,7 +2798,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/document-folders": {
+    "/orgs/{org}/chat/bots": {
         parameters: {
             query?: never;
             header?: never;
@@ -2726,88 +2806,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the organization's document folders. Requires `iam:document.read`.
-         * @description Every folder of the organization by name, with how many documents each holds, and how many documents are at the top, in no folder (ADR-0277).
+         * List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
+         * @description Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name. A bot placed on a person's own cluster is that person's and is not listed.
          */
-        get: operations["listDocumentFolders"];
-        put?: never;
-        /**
-         * Make a document folder. Requires `iam:document.write`.
-         * @description A folder's name is 1 to 200 characters and no other folder of the organization has it (ADR-0277).
-         */
-        post: operations["createDocumentFolder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orgs/{org}/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the organization's documents. Requires `iam:document.read`.
-         * @description The documents of the organization without their content, the latest change first, 50 to a page. `folder` is a folder's identifier, or `top` for the documents in no folder; without it every document is listed. `next` of a page is the `before` of the one after it, and is absent on the last. A member reads every document of the organization and no one reads another organization's (ADR-0277).
-         */
-        get: operations["listDocuments"];
-        put?: never;
-        /**
-         * Write a new document. Requires `iam:document.write`.
-         * @description The caller is its author. Content is up to 128 KiB of text without control characters but tab and line break; a canvas is the line `garam-canvas 1` and its pages, one JSON element a line, and is refused with the line that is wrong. `access` says what the other members may do and is `edit` where absent (ADR-0277).
-         */
-        post: operations["createDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orgs/{org}/documents/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move the documents the caller made into a folder. Requires `iam:document.write`.
-         * @description Every document of the organization the caller made, wherever it is filed, goes into the folder, or to the top where none is named. It answers how many were elsewhere. Filing is not a change to the content, so no version is written (ADR-0277).
-         */
-        post: operations["moveOwnDocuments"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orgs/{org}/documents/{document}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read a document. Requires `iam:document.read`.
-         * @description The document with its content and what the caller may do to it. A document of another organization is answered as one that does not exist (ADR-0277).
-         */
-        get: operations["getDocument"];
+        get: operations["listChatBots"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Change a document. Requires `iam:document.write`.
-         * @description Each field that is present is changed. Content written over `version` is merged into what others wrote since: where they changed the same place the answer is 409 and the caller reads the latest and writes again over it; without `version` it is written over the latest as it is. A member changes a document whose access is `edit`; its author and the holders of `iam:document.manage` change any, and alone change its `access`. A change that changes nothing is 400 (ADR-0277).
-         */
-        patch: operations["changeDocument"];
+        patch?: never;
         trace?: never;
     };
     "/orgs/{org}/cowork/nodes": {
@@ -3026,6 +3034,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/cowork/nodes/{node}/backlinks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+         * @description The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
+         */
+        get: operations["listCoworkBacklinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/memory/{bot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+         * @description The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+         */
+        get: operations["listCoworkMemory"];
+        put?: never;
+        /**
+         * Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+         * @description The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+         */
+        post: operations["rememberCowork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/memory/{bot}/{node}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+         * @description The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+         */
+        get: operations["getCoworkMemory"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
+         * @description The node and what it holds are deleted with their versions; the memory has no trash, which members read. The bot's drawer itself is not deleted (ADR-0295).
+         */
+        delete: operations["forgetCoworkMemory"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+         * @description As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+         */
+        patch: operations["changeCoworkMemory"];
+        trace?: never;
+    };
     "/orgs/{org}/cowork/tree": {
         parameters: {
             query?: never;
@@ -3232,6 +3312,419 @@ export interface paths {
          * @description The same as `postCoworkRoomMessage` with the bot as the sender, in a room the bot was added to (ADR-0293).
          */
         post: operations["postBotCoworkRoomMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/my-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+         * @description The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+         */
+        get: operations["listMyCoworkSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/my-todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+         * @description The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+         */
+        get: operations["listMyCoworkTodos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+         * @description Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+         */
+        post: operations["recordCoworkTodoRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a page is shared with and whether it is published. Requires `iam:document.read`.
+         * @description A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
+         */
+        get: operations["getCoworkSharing"];
+        /**
+         * Set who a page is shared with. Requires `iam:document.write`.
+         * @description The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient comments by default; `edit` also changes the page's body (ADR-0299).
+         */
+        put: operations["setCoworkShares"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Publish a page at a public link. Requires `iam:document.write`.
+         * @description Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
+         */
+        put: operations["publishCoworkNode"];
+        post?: never;
+        /**
+         * Take a page off its public link. Requires `iam:document.write`.
+         * @description The link stops answering; publishing again draws a new one (ADR-0299).
+         */
+        delete: operations["unpublishCoworkNode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comments on a page. Requires `iam:document.read`.
+         * @description Its latest 200 comments, the oldest first (ADR-0299).
+         */
+        get: operations["listCoworkComments"];
+        put?: never;
+        /**
+         * Comment on a page. Requires `iam:document.write`.
+         * @description The comment counts against the organization's Cowork limit (ADR-0299).
+         */
+        post: operations["commentCoworkNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a page as a file. Requires `iam:document.read`.
+         * @description Markdown is the page's name as a heading over its body; HTML is a whole document of its rendered body, with no script, readable on screen and on paper, which the app prints when a PDF is asked for (ADR-0299). The file is sent as an attachment.
+         */
+        get: operations["exportCoworkNode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/published/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a published page.
+         * @description It needs no session: holding the link's token is the whole claim. The page answers its name, its organization's name and its body rendered as HTML with no script, style, frame or form. A page unpublished, trashed or gone answers 404 `cowork.unpublished` (ADR-0299).
+         */
+        get: operations["getPublishedCoworkPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's shared personal pages.
+         * @description A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
+         */
+        get: operations["listCoworkCopies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One shared personal page, with who it is shared with and its comments. */
+        get: operations["getCoworkCopy"];
+        /**
+         * Keep or bring in step the copy of a shared personal page.
+         * @description The owner's PC sends the page's name and markdown body over the copy's version it last read, 0 to make the copy. A write over any other version answers 409 `cowork.copy_version`: the PC reads the copy, merges what a recipient wrote into its page and writes again. The copies hold at most the personal limit (ADR-0299).
+         */
+        put: operations["putCoworkCopy"];
+        post?: never;
+        /**
+         * Stop sharing a personal page, deleting its copy.
+         * @description The copy, who it was shared with and its comments are deleted (ADR-0299).
+         */
+        delete: operations["deleteCoworkCopy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies/{source}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set who a shared personal page is shared with.
+         * @description The list replaces who the copy is shared with: each recipient a member or an active registered bot of an organization the caller is in, at most 50 (ADR-0299).
+         */
+        put: operations["setCoworkCopyShares"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies/{source}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on a shared personal page as its owner. */
+        post: operations["commentCoworkCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who the caller may share a personal page with.
+         * @description The other members and the active registered bots of the organizations the caller is in, each once, people before bots, at most 500 (ADR-0299).
+         */
+        get: operations["listCoworkRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages shared with the caller.
+         * @description Organizations' pages shared with the caller while it is a member and the page is outside the trash, and personal pages' copies, the latest shared first, at most 500, without bodies or comments (ADR-0299).
+         */
+        get: operations["listCoworkSharedWithMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/shared/{share}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page shared with the caller.
+         * @description A personal page's copy answers the content its owner's PC last sent, whether the PC is on or not (ADR-0299).
+         */
+        get: operations["getCoworkSharedPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the body of a page shared with the caller to edit.
+         * @description Only a recipient allowed to edit writes (403 `cowork.read_only`). An organization's page merges the write over the version read as any node does; a personal page's copy takes a write over its latest version alone (409 `cowork.copy_version`), and its owner's PC takes it in when it is on (ADR-0299).
+         */
+        patch: operations["changeCoworkSharedPage"];
+        trace?: never;
+    };
+    "/me/cowork/shared/{share}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on a page shared with the caller. */
+        post: operations["commentCoworkSharedPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/shared/{share}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a page shared with the caller as a file.
+         * @description The same files as `exportCoworkNode` (ADR-0299).
+         */
+        get: operations["exportCoworkSharedPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages shared with the registered bot. Presents the bot's credential.
+         * @description The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
+         */
+        get: operations["listBotCoworkShared"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a page shared with the registered bot. Presents the bot's credential. */
+        get: operations["getBotCoworkSharedPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a page shared with the registered bot to edit. Presents the bot's credential.
+         * @description The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
+         */
+        patch: operations["changeBotCoworkSharedPage"];
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on a page shared with the registered bot. Presents the bot's credential. */
+        post: operations["commentBotCoworkSharedPage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3474,7 +3967,7 @@ export interface paths {
         put?: never;
         /**
          * Order a published product. Requires a signed-in person.
-         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
          */
         post: operations["placeOrder"];
         delete?: never;
@@ -3676,6 +4169,30 @@ export interface paths {
          * @description An attached document is the orderer's record and is not removed.
          */
         delete: operations["removeOrderResult"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/product-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+         * @description The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+         */
+        get: operations["getProductLimits"];
+        /**
+         * Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+         * @description Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+         */
+        put: operations["setProductLimits"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5259,6 +5776,64 @@ export interface components {
         BotAccessList: {
             entries: components["schemas"]["BotAccess"][];
         };
+        OrgBotAccess: {
+            id: string;
+            bot: string;
+            /** @description The registered bot's name. */
+            botName: string;
+            /** @enum {string} */
+            actor: "owner" | "personal_bot";
+            /** @enum {string} */
+            target: "mailbox" | "chat" | "credential";
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        OrgBotAccessList: {
+            entries: components["schemas"]["OrgBotAccess"][];
+        };
+        OrgEvent: {
+            id: string;
+            /** @enum {string} */
+            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent";
+            /** @description The GRN of the principal it concerns. */
+            who: string;
+            whoName: string;
+            /** @description The role a member came in with, the bot's name, or the mail's subject. */
+            detail: string;
+            /** Format: date-time */
+            at: string;
+        };
+        OrgEventList: {
+            events: components["schemas"]["OrgEvent"][];
+        };
+        OrgMailBody: {
+            subject: string;
+            body: string;
+        };
+        OrgMailSent: {
+            id: string;
+            subject: string;
+            /** Format: date-time */
+            sentAt: string;
+            /** @description How many members it reached. */
+            recipients: number;
+        };
+        OrgMail: {
+            id: string;
+            org: string;
+            orgName: string;
+            sender: string;
+            senderName: string;
+            subject: string;
+            body: string;
+            /** Format: date-time */
+            sentAt: string;
+        };
+        OrgMailList: {
+            mail: components["schemas"]["OrgMail"][];
+        };
         BotMailList: {
             mail: components["schemas"]["BotMail"][];
         };
@@ -5605,82 +6180,25 @@ export interface components {
             /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
         };
-        /**
-         * @description What the organization's members may do to a document beyond reading it.
-         * @enum {string}
-         */
-        DocumentAccess: "edit" | "view";
-        /** @enum {string} */
-        DocumentFormat: "md" | "html" | "txt" | "canvas";
-        DocumentFolder: {
-            id: string;
+        ChatBot: {
+            /**
+             * @description The bot's GRN, `grn:<org>/iam/bot/<declaration id>`, which a chat names as `to` or `with`.
+             * @example grn:acme/iam/bot/decl-0123456789abcdef
+             */
+            grn: string;
+            /** @description The name its declaration gives it. */
             name: string;
-            documents: number;
+            /** @description The namespace its declaration places it in. */
+            namespace: string;
+            /** @description The GRN of the instance it runs on. */
+            instance: string;
+            /** @description What the organization calls the instance. */
+            instanceName: string;
+            /** @description True where the instance is the organization's default cluster, which garam runs. */
+            defaultCluster: boolean;
         };
-        DocumentFolderList: {
-            folders: components["schemas"]["DocumentFolder"][];
-            /** @description How many documents are in no folder. */
-            top: number;
-        };
-        DocumentFolderDraft: {
-            name: string;
-        };
-        DocumentMove: {
-            /** @description The folder to move into; none is the top. */
-            folder?: string;
-        };
-        DocumentMoved: {
-            moved: number;
-        };
-        DocumentSummary: {
-            id: string;
-            title: string;
-            description: string;
-            format: components["schemas"]["DocumentFormat"];
-            /** @description The identifier of the folder it is in, absent at the top. */
-            folder?: string;
-            access: components["schemas"]["DocumentAccess"];
-            /** @description The GRN of the member who wrote it. */
-            author: string;
-            /** @description The GRN of the member who last changed it, its author until another does. */
-            editor: string;
-            /** @description The number of its latest version of content, 1 when written. */
-            version: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            changedAt: string;
-        };
-        DocumentList: {
-            documents: components["schemas"]["DocumentSummary"][];
-            /** @description The `before` of the next page, absent on the last. */
-            next?: string;
-        };
-        Document: components["schemas"]["DocumentSummary"] & {
-            content: string;
-            /** @description Whether the caller may change the content, the title, the description and the folder: its access is `edit`, or the caller is its author or holds `iam:document.manage`. The caller's `iam:document.write` is separate. */
-            canEdit: boolean;
-            /** @description Whether the caller may change its access, being its author or a holder of `iam:document.manage`. */
-            canShare: boolean;
-        };
-        DocumentDraft: {
-            title: string;
-            description?: string;
-            format: components["schemas"]["DocumentFormat"];
-            content: string;
-            /** @description The identifier of a folder of the organization, absent for the top. */
-            folder?: string;
-            access?: components["schemas"]["DocumentAccess"];
-        };
-        DocumentChange: {
-            title?: string;
-            description?: string;
-            content?: string;
-            /** @description The version the content was written over. */
-            version?: number;
-            /** @description The identifier of the folder to move it to, empty for the top. */
-            folder?: string;
-            access?: components["schemas"]["DocumentAccess"];
+        ChatBotList: {
+            bots: components["schemas"]["ChatBot"][];
         };
         /** @enum {string} */
         CoworkNodeType: "drawer" | "page" | "chat_room" | "schedule" | "todo" | "file" | "canvas";
@@ -5710,6 +6228,58 @@ export interface components {
             mediaType: string;
             bytes: number;
         };
+        /** @description What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour. */
+        CoworkSchedule: {
+            /** Format: date-time */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Not before `start`.
+             */
+            end?: string;
+            /** @description The members and bots it is for, each by GRN and once. */
+            attendees: string[];
+            /** @description The ID of the chat room node of the same Cowork it is held in. */
+            room?: string;
+        };
+        /** @enum {string} */
+        CoworkTodoStatus: "planned" | "doing" | "waiting" | "done";
+        /** @enum {string} */
+        CoworkRunOutcome: "done" | "failed";
+        CoworkTodoRun: {
+            /** @description The GRN of the bot that ran. */
+            bot: string;
+            /** Format: date-time */
+            at: string;
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
+        /** @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294). */
+        CoworkTodoDraft: {
+            /** @description The GRN of the member or bot doing it. */
+            assignee?: string;
+            /** @description The GRN of the member who answers for it, never a bot. */
+            accountable?: string;
+            status?: components["schemas"]["CoworkTodoStatus"];
+            /** @description The day it is due, `YYYY-MM-DD`. */
+            due?: string;
+        };
+        /** @description What a to-do node says of itself, beside its drawer's properties (ADR-0294). */
+        CoworkTodo: {
+            /** @description The GRN of the member or bot doing it. */
+            assignee?: string;
+            /** @description The GRN of the member who answers for it, never a bot. */
+            accountable: string;
+            status: components["schemas"]["CoworkTodoStatus"];
+            /** @description The day it is due, `YYYY-MM-DD`. */
+            due?: string;
+            /** @description The assignee bots' runs, the oldest first. */
+            runs: components["schemas"]["CoworkTodoRun"][];
+        };
+        CoworkTodoRunReport: {
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
         CoworkNode: {
             id: string;
             /** @description The node's names from the top joined by `/`, its key in the space. */
@@ -5730,6 +6300,8 @@ export interface components {
             /** @description Set on a node moved to the trash, the path of the drawer it was in, empty for the top. */
             trashedFrom?: string;
             file?: components["schemas"]["CoworkFile"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodo"];
             /** @description The GRN of whoever made it. */
             author: string;
             /** @description The GRN of whoever last changed it. */
@@ -5758,6 +6330,8 @@ export interface components {
             body?: string;
             properties?: components["schemas"]["CoworkProperties"];
             drawer?: components["schemas"]["CoworkDrawer"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodoDraft"];
         };
         CoworkNodeChange: {
             body?: string;
@@ -5765,6 +6339,8 @@ export interface components {
             version?: number;
             properties?: components["schemas"]["CoworkProperties"];
             drawer?: components["schemas"]["CoworkDrawer"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodoDraft"];
         };
         CoworkNodeMove: {
             /** @description The path of the drawer it goes to, the top where absent. */
@@ -5847,12 +6423,14 @@ export interface components {
         CoworkNodeVersion: {
             version: number;
             /** @enum {string} */
-            kind: "create" | "edit" | "move" | "trash" | "restore" | "file";
+            kind: "create" | "edit" | "move" | "trash" | "restore" | "file" | "run";
             path: string;
             /** @description Absent in a list. */
             body?: string;
             properties: components["schemas"]["CoworkProperties"];
             drawer?: components["schemas"]["CoworkDrawer"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodo"];
             editor: string;
             /** Format: date-time */
             at: string;
@@ -5865,6 +6443,150 @@ export interface components {
             bytes: number;
             /** Format: int64 */
             limit: number;
+        };
+        /** @enum {string} */
+        CoworkExportFormat: "markdown" | "html";
+        /**
+         * @description What a recipient may do with a shared page; comment reads and comments.
+         * @enum {string}
+         */
+        CoworkShareRole: "comment" | "edit";
+        CoworkShareDraft: {
+            /** @description The person's or the registered bot's GRN. */
+            recipient: string;
+            role?: components["schemas"]["CoworkShareRole"];
+        };
+        CoworkShareList: {
+            shares: components["schemas"]["CoworkShareDraft"][];
+        };
+        CoworkShare: {
+            id: string;
+            /** @description The person's or the registered bot's GRN. */
+            recipient: string;
+            /** @description Their nickname or the bot's name, empty where neither is kept. */
+            name: string;
+            bot: boolean;
+            role: components["schemas"]["CoworkShareRole"];
+            /** @description Who shared it. */
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkRecipient: {
+            /** @description The person's or the registered bot's GRN. */
+            id: string;
+            name: string;
+            bot: boolean;
+            /** @description The slug of the organization through which they are reached. */
+            org: string;
+        };
+        CoworkRecipientList: {
+            recipients: components["schemas"]["CoworkRecipient"][];
+        };
+        CoworkPublication: {
+            /** @description The public link's token, read with `getPublishedCoworkPage`. */
+            token: string;
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkSharing: {
+            shares: components["schemas"]["CoworkShare"][];
+            publication?: components["schemas"]["CoworkPublication"];
+            /** @description Who it may be shared with. */
+            recipients: components["schemas"]["CoworkRecipient"][];
+        };
+        CoworkComment: {
+            id: string;
+            author: string;
+            /** @description The author's nickname or the bot's name, empty where neither is kept. */
+            name: string;
+            bot: boolean;
+            body: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkCommentList: {
+            comments: components["schemas"]["CoworkComment"][];
+        };
+        CoworkCommentDraft: {
+            body: string;
+        };
+        CoworkCopy: {
+            id: string;
+            /** @description The page's node ID on its owner's PC. */
+            source: string;
+            name: string;
+            /** @description Absent in a list. */
+            body?: string;
+            /** @description Counts the copy's changes, the owner's and its recipients' alike. */
+            version: number;
+            /** @description Who wrote its latest version, the owner or a recipient. */
+            editor: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            changedAt: string;
+            /**
+             * Format: date-time
+             * @description When the owner's PC last sent it.
+             */
+            syncedAt: string;
+            shares: components["schemas"]["CoworkShare"][];
+            comments: components["schemas"]["CoworkComment"][];
+        };
+        CoworkCopyList: {
+            copies: components["schemas"]["CoworkCopy"][];
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            limit: number;
+        };
+        CoworkCopyWrite: {
+            name: string;
+            body: string;
+            /** @description The copy's version the PC last read, 0 to make it. */
+            version: number;
+        };
+        CoworkSharedPage: {
+            share: string;
+            /**
+             * @description An organization's page, or a personal page's copy.
+             * @enum {string}
+             */
+            kind: "node" | "copy";
+            /** @description The organization's slug, for a node. */
+            org?: string;
+            orgName?: string;
+            /** @description The copy's owner, or who shared the node. */
+            owner: string;
+            ownerName: string;
+            name: string;
+            /** @description Absent in a list. */
+            body?: string;
+            version: number;
+            role: components["schemas"]["CoworkShareRole"];
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: date-time */
+            sharedAt: string;
+            comments: components["schemas"]["CoworkComment"][];
+        };
+        CoworkSharedPageList: {
+            pages: components["schemas"]["CoworkSharedPage"][];
+        };
+        CoworkSharedChange: {
+            body: string;
+            /** @description The page's version the write is over. */
+            version: number;
+        };
+        CoworkPublishedPage: {
+            name: string;
+            orgName: string;
+            /** @description The body rendered, with no script, style, frame or form. */
+            html: string;
+            /** Format: date-time */
+            changedAt: string;
         };
         ProductDraft: {
             name: string;
@@ -6021,6 +6743,27 @@ export interface components {
             /** Format: date-time */
             deliveredAt?: string;
         };
+        ProductLimits: {
+            /** @description The most orders the products receive in the period; absent when the organization set none. */
+            ordersPerMonth?: number;
+            /** @description The most orders one person places against the products in 24 hours; absent when the organization set none. */
+            ordersPerPersonPerDay?: number;
+            /** @description The most hours the organization's bots spend on orders in the period; absent when the organization set none. */
+            botHoursPerMonth?: number;
+            /** @description The orders the products received in the period. */
+            received: number;
+            /** @description The whole minutes the organization's bots spent on orders in the period */
+            botMinutes: number;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        ProductLimitsInput: {
+            ordersPerMonth?: number;
+            ordersPerPersonPerDay?: number;
+            botHoursPerMonth?: number;
+        };
         OrderList: {
             orders: components["schemas"]["Order"][];
         };
@@ -6094,14 +6837,18 @@ export interface components {
         chatBefore: string;
         /** @description The identifier of the last message of the conversation the caller was shown. */
         chatUpTo: string;
-        /** @description A document's identifier. */
-        document: string;
         /** @description A Cowork node's identifier. */
         coworkNode: string;
         /** @description A chat room meeting's identifier. */
         coworkMeeting: string;
         /** @description The `next` of the later page; the latest page where absent. */
         coworkRoomBefore: string;
+        /** @description The node ID on the owner's PC of a shared personal page. */
+        coworkCopySource: string;
+        /** @description A share's identifier. */
+        coworkShare: string;
+        /** @description The file the page is exported to. */
+        coworkExportFormat: components["schemas"]["CoworkExportFormat"];
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -6156,6 +6903,12 @@ export interface components {
         permissionResourceType: components["schemas"]["PermissionResourceType"];
         /** @description The last segment of the resource's identifier, given with `resourceType`. */
         permissionResourceId: string;
+        /** @description Only what happened before this time. */
+        pageBefore: string;
+        /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+        pageBeforeId: string;
+        /** @description At most this many, 1 to 100. */
+        pageLimit: number;
         /** @description Maximum entries to return; 0 means no limit. */
         limit: number;
         /** @description Maximum records to return; 0 and anything above the policy service's bound mean the bound. */
@@ -9723,6 +10476,138 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listOrgRegisteredBotAccess: {
+        parameters: {
+            query?: {
+                /** @description Only what happened before this time. */
+                before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
+                /** @description At most this many, 1 to 100. */
+                limit?: components["parameters"]["pageLimit"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgBotAccessList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOrgEvents: {
+        parameters: {
+            query?: {
+                /** @description Only what happened before this time. */
+                before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
+                /** @description At most this many, 1 to 100. */
+                limit?: components["parameters"]["pageLimit"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgEventList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sendOrgMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgMailBody"];
+            };
+        };
+        responses: {
+            /** @description The mail, kept, and how many members it reached. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMailSent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyOrgMail: {
+        parameters: {
+            query?: {
+                /** @description Only what happened before this time. */
+                before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
+                /** @description At most this many, 1 to 100. */
+                limit?: components["parameters"]["pageLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMailList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getBotUsage: {
         parameters: {
             query?: never;
@@ -11680,7 +12565,7 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    listDocumentFolders: {
+    listChatBots: {
         parameters: {
             query?: never;
             header?: never;
@@ -11692,212 +12577,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The folders. */
+            /** @description The bots. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentFolderList"];
+                    "application/json": components["schemas"]["ChatBotList"];
                 };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    createDocumentFolder: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DocumentFolderDraft"];
-            };
-        };
-        responses: {
-            /** @description The folder. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentFolder"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    listDocuments: {
-        parameters: {
-            query?: {
-                /** @description A folder's identifier, or `top`. */
-                folder?: string;
-                /** @description The `next` of the page before, to read the page after it. Opaque. */
-                before?: components["parameters"]["chatBefore"];
-            };
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The documents. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentList"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    createDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DocumentDraft"];
-            };
-        };
-        responses: {
-            /** @description The document. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Document"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    moveOwnDocuments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DocumentMove"];
-            };
-        };
-        responses: {
-            /** @description How many documents moved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentMoved"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A document's identifier. */
-                document: components["parameters"]["document"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Document"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    changeDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A document's identifier. */
-                document: components["parameters"]["document"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DocumentChange"];
-            };
-        };
-        responses: {
-            /** @description The document as it stands. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Document"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -12338,6 +13029,203 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listCoworkBacklinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes that link it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkMemory: {
+        parameters: {
+            query?: {
+                /** @description The path of a drawer in the bot's memory, names joined by `/`. */
+                parent?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rememberCowork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNodeDraft"];
+            };
+        };
+        responses: {
+            /** @description The node. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The node. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    forgetCoworkMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNodeChange"];
+            };
+        };
+        responses: {
+            /** @description The node as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getCoworkTree: {
         parameters: {
             query?: never;
@@ -12751,6 +13639,808 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkTodos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The to-dos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recordCoworkTodoRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTodoRunReport"];
+            };
+        };
+        responses: {
+            /** @description The to-do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its sharing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharing"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCoworkShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkShareList"];
+            };
+        };
+        responses: {
+            /** @description Its sharing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharing"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    publishCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its public link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPublication"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    unpublishCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unpublished, or it was not published. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCommentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exportCoworkNode: {
+        parameters: {
+            query: {
+                /** @description The file the page is exported to. */
+                format: components["parameters"]["coworkExportFormat"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                    "text/html": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPublishedCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPublishedPage"];
+                };
+            };
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkCopies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopyList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopy"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCopyWrite"];
+            };
+        };
+        responses: {
+            /** @description The copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopy"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCoworkCopyShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkShareList"];
+            };
+        };
+        responses: {
+            /** @description The copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopy"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipients. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRecipientList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkSharedWithMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkSharedChange"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exportCoworkSharedPage: {
+        parameters: {
+            query: {
+                /** @description The file the page is exported to. */
+                format: components["parameters"]["coworkExportFormat"];
+            };
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                    "text/html": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotCoworkShared: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeBotCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkSharedChange"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentBotCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -13271,6 +14961,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -13600,6 +15291,65 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getProductLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits and the month's usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductLimits"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setProductLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductLimitsInput"];
+            };
+        };
+        responses: {
+            /** @description The limits as set, with the month's usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductLimits"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

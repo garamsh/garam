@@ -34,6 +34,13 @@ const HoldText = "conformance: hold"
 // tool of the harness's own, as a toolCall and a toolResult event, before it ends.
 const BuiltinToolText = "conformance: use a built-in tool"
 
+// SubagentText is the input of a task that runs one subagent, Explore, which calls one tool and says
+// a word of its own before it ends, as SUB-1's events, before the task ends.
+const SubagentText = "conformance: run a subagent"
+
+// SubagentSaid is what the subagent of SubagentText says, which is no part of the task's answer.
+const SubagentSaid = "the subagent's own words"
+
 // Harness is the name Info answers.
 const Harness = "agentfake"
 
@@ -312,6 +319,9 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
+	if text == SubagentText {
+		a.subagent(s, task.ID)
+	}
 	a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventMessage, Text: text})
 	if text == HoldText {
 		s.running = task.ID
@@ -343,12 +353,24 @@ func (a *Adapter) work(s *session, task, text string) {
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "call-1", Name: "Bash"}})
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-1"}})
 	}
+	if text == SubagentText {
+		a.subagent(s, task)
+	}
 	if err != nil {
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed})
 		return
 	}
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: text})
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeCompleted})
+}
+
+// subagent adds the events of SubagentText's subagent to task (SUB-1). a.mu is held.
+func (a *Adapter) subagent(s *session, task string) {
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "call-sub", Name: "Task", Agent: "Explore"}})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "call-grep", Name: "Grep"}, Parent: "call-sub"})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-grep"}, Parent: "call-sub"})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: SubagentSaid, Parent: "call-sub"})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-sub"}})
 }
 
 func (a *Adapter) stopTask(w http.ResponseWriter, id, task string) {

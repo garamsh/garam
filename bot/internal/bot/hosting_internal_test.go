@@ -256,6 +256,36 @@ func TestReports_SendsABotsTasksInOrderRepeatingOnlyWhatTask3Repeats(t *testing.
 	}
 }
 
+func TestReports_SendsAnItemOfTheTaskInHandAndNoMoreItemsAfterA404(t *testing.T) {
+	s := startStandIn(t)
+	s.answer = func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, hosting.ItemsSegment) && len(s.requests()) > 2 {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+	member := newTestReports(t, s.client(t, &fakeClock{at: time.Now()})).member("mira")
+	member.Item("i-early", "Subagent Explore", "", nil)
+	member.TaskStarted("from Ada", "")
+	member.Item("i-1", "Subagent Explore", "", nil)
+	require.Eventually(t, func() bool { return len(s.requests()) == 2 }, 5*time.Second, time.Millisecond)
+	task, item := s.requests()[0], s.requests()[1]
+	assert.Equal(t, task.path+hosting.ItemsSegment+"i-1", item.path, "ITEM-1: an item of the task in hand; none before it")
+	assert.JSONEq(t, `{"summary":"Subagent Explore"}`, item.body)
+
+	member.Item("i-1", "Subagent Explore", TaskDone, []string{"Grep"})
+	require.Eventually(t, func() bool { return len(s.requests()) == 3 }, 5*time.Second, time.Millisecond)
+	member.Item("i-2", "Subagent Explore", "", nil)
+	member.TaskEnded(TaskDone, nil)
+
+	require.Eventually(t, func() bool { return len(s.requests()) == 4 }, 5*time.Second, time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	got := s.requests()
+	require.Len(t, got, 4, "ITEM-3: no item is sent after a 404")
+	assert.Equal(t, task.path, got[3].path, "the task's end is still sent")
+}
+
 func TestReports_SendsABotsAvailabilityOnEachChangeAndAgainWithin30Seconds(t *testing.T) {
 	s := startStandIn(t)
 	waits, tick := make(chan time.Duration, 16), make(chan struct{})

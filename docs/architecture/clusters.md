@@ -229,7 +229,7 @@ instance, first met here.
     naru Machine provider reports a Machine its host stopped as a
     workspace `stopped` with reason `egress-limit`, warns the cluster's
     operator once, and interface 7's acquire no longer starts it again
-    (garam-bot ADR 0086, #2742); its notice to the organization's
+    (garam-bot ADR 0090, #2742); its notice to the organization's
     administrators and a start on their word are #2902. The cluster cap's
     queue and the stops for concurrent bots and disk have no producer yet
     and are #2743, #2744 and #2747.
@@ -248,7 +248,10 @@ instance, first met here.
     a secret that is not HTTP inside the bot, shown as not protected,
     whose way to the machine is an interface mvmd has not specified.
     Model use is only shown to the organization and is never counted
-    in plan limits. Built by #2715.
+    in plan limits. Built by #2715. On a PC, the desktop reads the two
+    events from the Machine API's event log and shows each bot's usage
+    of a model key on the Secrets screen
+    ([ADR-0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)).
 - **garam's host connector holds a record of the same kind for a PC or
   mvmd-host place**, built in part
   ([ADR-0210](./adr/0210-the-host-connector-starts-the-module-connector-before-the-import-on-garam-bots-cluster-connection-release.md)).

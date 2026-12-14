@@ -190,7 +190,11 @@ type Node struct {
 	// under it.
 	TrashedFrom *string `json:"trashedFrom,omitempty"`
 	// File is set on a file node that holds a file.
-	File      *FileInfo `json:"file,omitempty"`
+	File *FileInfo `json:"file,omitempty"`
+	// Schedule is set on a schedule and Todo on a to-do, and neither on
+	// anything else (ADR-0294).
+	Schedule  *Schedule `json:"schedule,omitempty"`
+	Todo      *Todo     `json:"todo,omitempty"`
 	Author    string    `json:"author"`
 	Editor    string    `json:"editor"`
 	Version   int       `json:"version"`
@@ -212,6 +216,8 @@ type NodeVersion struct {
 	Body       string     `json:"body"`
 	Properties Properties `json:"properties"`
 	Drawer     *Drawer    `json:"drawer,omitempty"`
+	Schedule   *Schedule  `json:"schedule,omitempty"`
+	Todo       *Todo      `json:"todo,omitempty"`
 	Editor     string     `json:"editor"`
 	At         time.Time  `json:"at"`
 }
@@ -224,6 +230,8 @@ const (
 	VersionTrash   = "trash"
 	VersionRestore = "restore"
 	VersionFile    = "file"
+	// VersionRun is a bot's run recorded on a to-do (ADR-0294).
+	VersionRun = "run"
 )
 
 // NodeDraft is a node to be made in the drawer at Parent.
@@ -238,6 +246,10 @@ type NodeDraft struct {
 	// Drawer is what a new drawer says of its children, the default
 	// drawer where nil.
 	Drawer *Drawer `json:"drawer"`
+	// Schedule is a new schedule's, from the next whole hour where nil;
+	// Todo a new to-do's, planned and the owner's where nil.
+	Schedule *Schedule `json:"schedule"`
+	Todo     *Todo     `json:"todo"`
 }
 
 // NodeChange is a change to a node: each field that is set is changed.
@@ -248,6 +260,10 @@ type NodeChange struct {
 	Version    int        `json:"version"`
 	Properties Properties `json:"properties"`
 	Drawer     *Drawer    `json:"drawer"`
+	// Schedule and Todo replace a schedule's or a to-do's own fields
+	// whole; a to-do's runs are kept.
+	Schedule *Schedule `json:"schedule"`
+	Todo     *Todo     `json:"todo"`
 }
 
 // NodeMove names where a node goes: a drawer and the name it takes
@@ -285,6 +301,39 @@ type NodeStore interface {
 	Search(ctx context.Context, under, query string) ([]Node, error)
 	PutFile(ctx context.Context, editor, id string, data []byte) (Node, error)
 	File(ctx context.Context, id string) (Node, []byte, error)
+	// MySchedule answers the schedules outside the trash and the bots'
+	// memory that are not over yet, the earliest first: every one of a
+	// personal space is its owner's (ADR-0294).
+	MySchedule(ctx context.Context) ([]Node, error)
+	// MyTodos answers the to-dos outside the trash and the bots' memory
+	// that are not done, the earliest due first and the undated last.
+	MyTodos(ctx context.Context) ([]Node, error)
+	// RecordRun records a run of bot on the to-do id assigned to it.
+	RecordRun(ctx context.Context, bot, id string, r TodoRun) (Node, error)
+	// Backlinks answers the nodes outside the trash and the bots' memory
+	// whose body links the node id, by path, without their bodies
+	// (ADR-0295).
+	Backlinks(ctx context.Context, id string) ([]Node, error)
+	MemoryStore
+}
+
+// MemoryStore keeps each bot's own drawer in the bots' memory, at
+// MemoryOf its participant identifier, made the first time it is
+// reached. A path it is given is in that drawer, empty for the drawer
+// itself, and a node outside it answers as unknown (ADR-0295).
+type MemoryStore interface {
+	// Memory answers the nodes in the drawer at parent of the bot's
+	// memory, by name and without their bodies, or those under it whose
+	// name or body holds query where query is not empty.
+	Memory(ctx context.Context, bot, parent, query string) ([]Node, error)
+	MemoryNode(ctx context.Context, bot, id string) (Node, error)
+	// Remember makes a node in the bot's memory, of which the bot is the
+	// author.
+	Remember(ctx context.Context, bot string, d NodeDraft) (Node, error)
+	ChangeMemory(ctx context.Context, bot, id string, c NodeChange) (Node, error)
+	// Forget deletes a node of the bot's memory and what it holds for
+	// good: the memory has no trash.
+	Forget(ctx context.Context, bot, id string) error
 }
 
 // NodeName checks a name the person gives a node.
@@ -344,6 +393,16 @@ func InTrash(p string) bool { return Within(p, TrashPath) }
 
 // InMemory says whether a path is the bots' memory or under it.
 func InMemory(p string) bool { return Within(p, MemoryPath) }
+
+// MemoryOf is the path of a bot's own drawer in the bots' memory.
+func MemoryOf(bot string) string { return Join(MemoryPath, bot) }
+
+// Reaches says whether a call that reaches the memory drawer reach,
+// empty for none, reaches the path p: anything outside the bots'
+// memory, and in it reach and what reach holds.
+func Reaches(p, reach string) bool {
+	return !InMemory(p) || reach != "" && Within(p, reach)
+}
 
 // CheckDrawerDepth refuses a drawer at path p whose own drawers reach
 // height more below it (0 for a drawer holding none). The trash counts
@@ -523,10 +582,11 @@ func BodyOf(t NodeType, body string) error {
 	return validContent(body)
 }
 
-// Prepare checks a draft against the drawer it goes into, whose drawer
-// is in, and answers it with the drawer's defaults filled: the type,
-// the template as body, and a new drawer's own default drawer.
-func (d NodeDraft) Prepare(in *Drawer) (NodeDraft, error) {
+// Prepare checks a draft author wrote at now against the drawer it goes
+// into, whose drawer is in, and answers it with the defaults filled: the
+// drawer's type and its template as body, a new drawer's own default
+// drawer, and a new schedule's or to-do's own fields.
+func (d NodeDraft) Prepare(in *Drawer, author string, now time.Time) (NodeDraft, error) {
 	name, err := NodeName(d.Name)
 	if err != nil {
 		return NodeDraft{}, err
@@ -569,6 +629,9 @@ func (d NodeDraft) Prepare(in *Drawer) (NodeDraft, error) {
 		d.Drawer = &dr
 	case d.Drawer != nil:
 		return NodeDraft{}, ErrNotDrawer
+	}
+	if err := d.prepareItem(author, now); err != nil {
+		return NodeDraft{}, err
 	}
 	return d, nil
 }
@@ -624,7 +687,11 @@ func ApplyNode(cur Node, in *Drawer, editor string, c NodeChange, old func(versi
 			next.Drawer, changed = &dr, true
 		}
 	}
-	if !changed {
+	itemChanged, err := applyItem(&next, editor, c)
+	if err != nil {
+		return Node{}, err
+	}
+	if !changed && !itemChanged {
 		return Node{}, ErrNoChange
 	}
 	next.Editor = editor

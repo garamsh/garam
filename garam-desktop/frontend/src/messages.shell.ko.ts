@@ -124,6 +124,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.message.daemon_unreachable":
     "지금은 이 PC의 데몬에 물어볼 수 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
   "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",
+  "error.message.ask_task_gone":
+    "그 작업은 더 이상 진행 중이 아니어서 다시 시도할 수 없습니다. 물음은 그대로 남습니다.",
   "error.message.refused": "데몬이 메시지를 거부했습니다.",
   "error.workspace.kind_unknown": "작업 공간의 종류가 아닙니다.",
   "error.workspace.kind_not_ready":
@@ -172,6 +174,15 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "서랍은 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
   "error.cowork.field":
     "서랍의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
+  "error.cowork.schedule":
+    "일정에는 시작, 그보다 이르지 않은 끝, 많아야 {max}명의 참석자가 한 번씩 있어야 합니다.",
+  "error.cowork.room":
+    "일정의 회의실은 휴지통 밖에 있는 이 Cowork의 채팅방이어야 합니다.",
+  "error.cowork.todo":
+    "할 일은 예정, 진행 중, 대기, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
+  "error.cowork.accountable": "할 일의 책임은 봇이 아닌 사람이 집니다.",
+  "error.cowork.not_assignee": "할 일을 맡은 봇만 그 실행 기록을 남깁니다.",
+  "error.cowork.run": "실행은 마침이나 실패이고, 짧은 메모를 남길 수 있습니다.",
   "error.cowork.view": "표, 보드, 캘린더, 목록 중에서 고르세요.",
   "error.cowork.property":
     "값은 서랍의 필드 하나에 속하고 그 필드가 받는 값이어야 합니다.",
@@ -184,6 +195,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 서랍에 같은 이름의 항목이 이미 있습니다. 다른 이름을 고르세요.",
   "error.cowork.not_trashed":
     "휴지통에 있는 항목만 복원하거나 영구히 지웁니다.",
+  "error.cowork.export_format": "페이지는 Markdown, PDF, HTML로 내보냅니다.",
+  "error.cowork.not_shareable":
+    "휴지통과 봇 메모리 밖의 페이지, 일정, 할 일만 공유합니다.",
+  "error.cowork.copy_version":
+    "그사이 누군가 이 페이지의 공유 사본을 바꿨습니다. 곧 다시 맞춥니다.",
   "error.cowork.not_file": "파일 항목만 파일을 둡니다.",
   "error.cowork.file_size": "파일은 {mib} MiB까지입니다.",
   "error.cowork.no_file": "이 파일 항목에는 아직 파일이 없습니다.",

@@ -4,10 +4,10 @@ import { consoleKo } from "./console.ko";
 import { controlKo } from "./control.ko";
 import type { MessageKey } from "./en";
 import { navigationKo } from "./navigation.ko";
+import { orgMailKo } from "./org-mail.ko";
 import { peopleKo } from "./people.ko";
 import { chatKo } from "./chat.ko";
 import { coworkKo } from "./cowork.ko";
-import { documentsKo } from "./documents.ko";
 import { productsKo } from "./products.ko";
 import { storeKo } from "./store.ko";
 import { registeredBotsKo } from "./registered-bots.ko";
@@ -25,9 +25,9 @@ export const ko: Record<MessageKey, string> = {
   ...botRequestsKo,
   ...chatKo,
   ...coworkKo,
-  ...documentsKo,
   ...productsKo,
   ...storeKo,
   ...shellKo,
   ...navigationKo,
+  ...orgMailKo,
 };

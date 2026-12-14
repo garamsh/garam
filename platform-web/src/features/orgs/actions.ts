@@ -155,20 +155,16 @@ export {
   withdrawBotCreationRequest,
 } from "./api/bot-request-writes";
 export { markChatRead, postChatMessage } from "./api/chat-writes";
+export { sendOrgMail, type OrgMailState } from "./api/org-mail-writes";
 export {
   changeWorkItem,
   giveWork,
   reportPresence,
 } from "./api/presence-writes";
 export {
-  changeDocument,
-  createDocument,
-  createDocumentFolder,
-  moveOwnDocuments,
-  shareDocument,
-} from "./api/document-writes";
-export {
   changeCoworkBody,
+  changeCoworkSchedule,
+  changeCoworkTodo,
   createCoworkNode,
   pinCoworkNode,
   purgeCoworkNode,
@@ -178,6 +174,14 @@ export {
   unpinCoworkNode,
 } from "./api/cowork-writes";
 export {
+  changeSharedPage,
+  commentCoworkNode,
+  commentSharedPage,
+  publishCoworkNode,
+  setCoworkShares,
+  unpublishCoworkNode,
+} from "./api/cowork-sharing-writes";
+export {
   addProductItem,
   addProductProcess,
   createProduct,
@@ -186,6 +190,7 @@ export {
   publishProduct,
   removeOrderResult,
   sayToOrderer,
+  setProductLimits,
 } from "./api/product-writes";
 export {
   askChanges,

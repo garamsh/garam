@@ -4,17 +4,98 @@ import (
 	"context"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 // MessageService is the owner's chat, mail, inbox and the sends and
-// tool calls waiting for the owner.
+// tool calls waiting for the owner, and the owner's chat with the bots
+// their organizations placed on a cluster.
 type MessageService struct {
 	messages message.Service
 	opens    Opens
+	cluster  ClusterChat
+}
+
+// ClusterChat is the signed-in person's chat with the bots their
+// organizations placed on a cluster, kept by the platform (ADR-0303).
+// *account.Client is one.
+type ClusterChat interface {
+	// ChatBots lists the bots org placed on its clusters that the
+	// person may chat with.
+	ChatBots(ctx context.Context, org string) ([]account.ChatBot, error)
+	// PostChat says body to the bot to in org's chat.
+	PostChat(ctx context.Context, org, to, body string) (account.ChatMessage, error)
+	// ChatMessages answers the latest page of the person's chat with
+	// the bot with in org, oldest first.
+	ChatMessages(ctx context.Context, org, with string) ([]account.ChatMessage, error)
+}
+
+var _ ClusterChat = (*account.Client)(nil)
+
+// ErrClusterBotFiles refuses files in a chat to a bot placed on a
+// cluster: the platform's chat carries text alone.
+var ErrClusterBotFiles = errorx.New(errorx.KindInvalidArgument, "a chat to a bot on a cluster carries no files")
+
+// WithClusterChat has s chat with the bots placed on the clusters of
+// the person's organizations through chat. It is a function rather than
+// a method so the page's bindings do not carry it.
+func WithClusterChat(s *MessageService, chat ClusterChat) *MessageService {
+	s.cluster = chat
+	return s
+}
+
+// clusterBot answers the organization of bot where bot is the GRN of a
+// bot placed on one of its clusters, `grn:<org>/iam/bot/<id>`, which no
+// participant of the hub is named by.
+func clusterBot(bot string) (string, bool) {
+	g, err := grn.Parse(bot)
+	if err != nil || g.Service != "iam" || g.ServiceType != "bot" || g.Organization == "" {
+		return "", false
+	}
+	return g.Organization, true
+}
+
+// ChatBots lists the bots org placed on its clusters that the signed-in
+// person may chat with, each with where it runs (ADR-0303). A chat to
+// one is SendMessage with its GRN.
+func (s *MessageService) ChatBots(ctx context.Context, org string) ([]account.ChatBot, error) {
+	if s.cluster == nil {
+		return nil, organization.ErrSignedOut
+	}
+	return s.cluster.ChatBots(ctx, org)
+}
+
+// sendCluster says body to the bot placed on a cluster of org, as the
+// owner, and answers it as the hub answers a chat it sent.
+func (s *MessageService) sendCluster(ctx context.Context, org, bot, body string) (message.Message, error) {
+	if s.cluster == nil {
+		return message.Message{}, organization.ErrSignedOut
+	}
+	sent, err := s.cluster.PostChat(ctx, org, bot, body)
+	if err != nil {
+		return message.Message{}, err
+	}
+	return clusterMessage(sent, bot), nil
+}
+
+// clusterMessage is m of the owner's chat with bot as the hub words a
+// chat: the owner is whichever side is not the bot.
+func clusterMessage(m account.ChatMessage, bot string) message.Message {
+	sender, recipient := participant.OwnerID, bot
+	if m.Sender == bot {
+		sender, recipient = bot, participant.OwnerID
+	}
+	return message.Message{
+		ID: m.ID, Kind: message.KindChat, Sender: sender, Recipient: recipient, Body: m.Body,
+		RepliedTo: m.RepliedTo, SentAt: m.SentAt, State: message.StateSent,
+	}
 }
 
 // NewMessageService returns the service over messages.
@@ -41,8 +122,13 @@ func (s *MessageService) opened(ctx context.Context, bot string, target botacces
 }
 
 // SendMessage keeps the owner's chat to the bot, which the courier
-// gives it as a task.
+// gives it as a task. A bot placed on a cluster of an organization,
+// named by its GRN, is chatted with on the platform, where the
+// organization decides whether the owner may (ADR-0303).
 func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (message.Message, error) {
+	if org, ok := clusterBot(bot); ok {
+		return s.sendCluster(ctx, org, bot, body)
+	}
 	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
 }
 
@@ -51,6 +137,12 @@ func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (mes
 func (s *MessageService) SendMessageWithFiles(
 	ctx context.Context, bot, body string, files []message.Upload,
 ) (message.Message, error) {
+	if org, ok := clusterBot(bot); ok {
+		if len(files) > 0 {
+			return message.Message{}, ErrClusterBotFiles
+		}
+		return s.sendCluster(ctx, org, bot, body)
+	}
 	return s.send(ctx, message.Draft{
 		Kind: message.KindChat, Recipient: bot, Body: body, Files: files,
 	})
@@ -81,6 +173,10 @@ func (s *MessageService) send(ctx context.Context, draft message.Draft) (message
 // with the bot besides messages: the tools the bot used and the
 // answers other bots sent it, in order.
 func (s *MessageService) ConversationEvents(ctx context.Context, bot string) ([]message.Event, error) {
+	if _, ok := clusterBot(bot); ok {
+		// The platform keeps none of a cluster bot's tools or workers.
+		return nil, nil
+	}
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return nil, err
 	}
@@ -90,18 +186,41 @@ func (s *MessageService) ConversationEvents(ctx context.Context, bot string) ([]
 // Waiting answers the messages whose tasks wait in the hub for the bot,
 // oldest first.
 func (s *MessageService) Waiting(ctx context.Context, bot string) ([]message.Entry, error) {
+	if _, ok := clusterBot(bot); ok {
+		// No task of the hub's waits for a bot on a cluster.
+		return nil, nil
+	}
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return nil, err
 	}
 	return s.messages.Waiting(ctx, bot)
 }
 
-// Conversation answers the chat between the owner and the bot.
+// Conversation answers the chat between the owner and the bot, the
+// latest page of it, oldest first, for a bot placed on a cluster.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
+	if org, ok := clusterBot(bot); ok {
+		return s.clusterConversation(ctx, org, bot)
+	}
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return nil, err
 	}
 	return s.messages.Conversation(ctx, participant.OwnerID, bot)
+}
+
+func (s *MessageService) clusterConversation(ctx context.Context, org, bot string) ([]message.Entry, error) {
+	if s.cluster == nil {
+		return nil, organization.ErrSignedOut
+	}
+	said, err := s.cluster.ChatMessages(ctx, org, bot)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]message.Entry, 0, len(said))
+	for _, m := range said {
+		entries = append(entries, message.Entry{Message: clusterMessage(m, bot)})
+	}
+	return entries, nil
 }
 
 // ConversationBetween answers the chat between two participants, which
@@ -167,6 +286,18 @@ func (s *MessageService) ApproveGrantRequest(ctx context.Context, id string) err
 // RefuseGrantRequest closes the request without a grant.
 func (s *MessageService) RefuseGrantRequest(ctx context.Context, id string) error {
 	return s.messages.Decline(ctx, id)
+}
+
+// OwnerAsks answers the choices bots asked the owner that wait for an
+// answer, the oldest first.
+func (s *MessageService) OwnerAsks(ctx context.Context) ([]message.Ask, error) {
+	return s.messages.Asks(ctx)
+}
+
+// AnswerOwnerAsk answers the ask with one of its choices. Retry gives
+// the bot its task again; reply is the page's to open the chat for.
+func (s *MessageService) AnswerOwnerAsk(ctx context.Context, id string, choice message.Choice) (message.Ask, error) {
+	return s.messages.AnswerAsk(ctx, id, choice)
 }
 
 // deliverEvery is how often the tasks are moved on, and deliverWait how

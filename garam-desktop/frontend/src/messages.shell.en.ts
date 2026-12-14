@@ -124,6 +124,8 @@ export const shellEn = {
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
   "error.message.gone": "The daemon has no such bot or message.",
+  "error.message.ask_task_gone":
+    "The task is no longer the one in hand, so it can’t be tried again. The ask stays open.",
   "error.message.refused": "The daemon refuses the message.",
   "error.workspace.kind_unknown": "That is not a kind of workspace.",
   "error.workspace.kind_not_ready": "This PC can’t run that kind of workspace.",
@@ -173,6 +175,16 @@ export const shellEn = {
     "A drawer cannot move into itself or into what it holds.",
   "error.cowork.field":
     "A drawer has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+  "error.cowork.schedule":
+    "A schedule has a start, an end not before it and at most {max} attendees, each once.",
+  "error.cowork.room":
+    "A schedule's room is a chat room of this Cowork, outside the trash.",
+  "error.cowork.todo":
+    "A to-do is planned, doing, waiting or done, is due on a day, and is assigned to someone of this space.",
+  "error.cowork.accountable": "A person answers for a to-do, never a bot.",
+  "error.cowork.not_assignee":
+    "Only the bot a to-do is assigned to records a run on it.",
+  "error.cowork.run": "A run is done or failed, with a short note.",
   "error.cowork.view": "Choose a table, board, calendar or list.",
   "error.cowork.property":
     "A value belongs to one of the drawer's fields and holds what that field takes.",
@@ -185,6 +197,11 @@ export const shellEn = {
     "This drawer already holds an item with that name. Choose another name.",
   "error.cowork.not_trashed":
     "Only an item in the trash is restored or deleted for good.",
+  "error.cowork.export_format": "A page is exported to Markdown, PDF or HTML.",
+  "error.cowork.not_shareable":
+    "Only a page, a schedule or a to-do outside the trash and the bots' memory is shared.",
+  "error.cowork.copy_version":
+    "Someone changed the shared copy of this page meanwhile. It is brought in step again shortly.",
   "error.cowork.not_file": "Only a file item keeps a file.",
   "error.cowork.file_size": "A file is at most {mib} MiB.",
   "error.cowork.no_file": "This file item has no file yet.",

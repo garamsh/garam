@@ -238,6 +238,19 @@ export interface DaemonDeveloperMode {
 }
 
 /**
+ * DaemonEngineLogin is the answer of an engine login's import.
+ */
+export interface DaemonEngineLogin {
+    "outcome": EngineLoginOutcome;
+
+    /**
+     * Detail is what the programs said, where Outcome is failed. It
+     * holds no login: garam-bot prints none.
+     */
+    "detail": string;
+}
+
+/**
  * DaemonStart is the answer of a start.
  */
 export interface DaemonStart {
@@ -329,12 +342,42 @@ export enum DeveloperOutcome {
 };
 
 /**
- * FolderList is the folders with their rules, and the rules at the top.
+ * EngineLoginOutcome says what asking for the daemon to take this
+ * account's login of an engine came to.
  */
-export interface FolderList {
-    "folders": document$0.Folder[] | null;
-    "top": document$0.Rule[] | null;
-}
+export enum EngineLoginOutcome {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The outcomes of an engine login's import.
+     */
+    EngineLoginImported = "imported",
+
+    /**
+     * EngineLoginNone is an account that holds no login of the engine,
+     * so nothing was asked.
+     */
+    EngineLoginNone = "noLogin",
+
+    /**
+     * EngineLoginNoPkexec is a PC without pkexec, so nothing was asked.
+     */
+    EngineLoginNoPkexec = "noPkexec",
+
+    /**
+     * EngineLoginRefused is a password not given or not accepted.
+     */
+    EngineLoginRefused = "refused",
+
+    /**
+     * EngineLoginFailed is an import that was allowed and did not work,
+     * or a login that could not be read.
+     */
+    EngineLoginFailed = "failed",
+};
 
 /**
  * IsolationState is how a bot's isolation reads on its status. It is

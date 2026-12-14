@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.5.0"
+const SpecRelease = "0.6.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -41,6 +41,8 @@ const (
 	EnvironmentSuffix = "/environment"
 	// FilesSuffix names a message's files in place of EnvironmentSuffix (FILES-1). Since 0.5.0.
 	FilesSuffix = "/files"
+	// ItemsSegment follows a task's path and is followed by an item's identifier (ITEM-1). Since 0.6.0.
+	ItemsSegment = "/items/"
 )
 
 // AttachmentsDir is the directory of the Bot's workspace a message's files are put in, a directory of
@@ -86,6 +88,10 @@ const (
 	// MaxLinks is the most links a task holds, and MaxLinkURL the most bytes of a link's URL (TASK-1).
 	MaxLinks   = daemon.MaxLinks
 	MaxLinkURL = daemon.MaxLinkURL
+	// MaxItemSteps is the most steps an item holds, and MaxStep the most characters of one (ITEM-1).
+	// Since 0.6.0.
+	MaxItemSteps = daemon.MaxItemSteps
+	MaxStep      = daemon.MaxStep
 )
 
 // Code names a refusal (T-3).
@@ -201,6 +207,17 @@ type Task struct {
 	Message string `json:"message,omitempty"`
 }
 
+// Item is one item of a bot's task as its part reports it (ITEM-1): a worker or subagent the task's
+// harness runs, running where Outcome is empty, and otherwise ended. Since 0.6.0.
+type Item struct {
+	// Summary is one line of at most MaxSummary characters that names the item (ITEM-2).
+	Summary string `json:"summary"`
+	// Outcome is how the item ended: done, failed or cancelled, an open enumeration.
+	Outcome string `json:"outcome,omitempty"`
+	// Steps name the tools the item called so far, oldest first, the newest MaxItemSteps alone.
+	Steps []string `json:"steps,omitempty"`
+}
+
 var (
 	// taskIDForm is a DNS label.
 	taskIDForm  = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
@@ -235,6 +252,33 @@ type MessageFile struct {
 
 // FilePath is where the place puts the file name of the message message in the workspace (FILES-2).
 func FilePath(message, name string) string { return AttachmentsDir + message + "/" + name }
+
+// CheckItem refuses an item, under its task's identifier and its own, that ITEM-1 does not take.
+func CheckItem(task, id string, it Item) error {
+	switch {
+	case !taskIDForm.MatchString(task):
+		return fmt.Errorf("the task's identifier %q is not a DNS label", task)
+	case !taskIDForm.MatchString(id):
+		return fmt.Errorf("the item's identifier %q is not a DNS label", id)
+	case !oneLine(it.Summary, MaxSummary):
+		return fmt.Errorf("a summary is one line of 1 to %d characters", MaxSummary)
+	case it.Outcome != "" && !outcomeForm.MatchString(it.Outcome):
+		return fmt.Errorf("outcome %q is not an outcome", it.Outcome)
+	case len(it.Steps) > MaxItemSteps:
+		return fmt.Errorf("an item holds at most %d steps", MaxItemSteps)
+	}
+	for _, step := range it.Steps {
+		if !oneLine(step, MaxStep) {
+			return fmt.Errorf("a step is one line of 1 to %d characters", MaxStep)
+		}
+	}
+	return nil
+}
+
+// oneLine says whether s is one line of 1 to most characters.
+func oneLine(s string, most int) bool {
+	return s != "" && !strings.ContainsAny(s, "\r\n") && utf8.RuneCountInString(s) <= most
+}
 
 // ValidMessageID says whether id is interface 12's MSG-1 form of a message's identifier (ENV-1).
 func ValidMessageID(id string) bool { return messageForm.MatchString(id) }

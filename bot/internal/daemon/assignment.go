@@ -145,6 +145,21 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 	return nil
 }
 
+// ReportItem takes the host instance's report of an item of one Bot's task (ACT-9, ITEM-4).
+func (s *service) ReportItem(instance, name, task, id string, body hosting.Item) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.hostedLocked(instance, name); err != nil {
+		return err
+	}
+	// A Bot with no activity has no task in hand, which an item is of.
+	if a := s.activity[name]; a != nil && a.takeItem(task, id, body, s.clock()) {
+		// A change of activity leaves the revision as it was (ACT-7, ACT-12).
+		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
+	}
+	return nil
+}
+
 // hostedLocked refuses a report of another instance than the running host child, or of a Bot it is
 // not assigned. s.mu is held.
 func (s *service) hostedLocked(instance, name string) error {

@@ -127,11 +127,9 @@ func openWith(
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
 	permissions := permission.NewService(permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now, options...)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
-	return hub{
-		secrets:  secret.NewService(sqlite.New(db), k, permissions, messages, transport, reservedName),
-		messages: messages,
-		keyring:  k,
-	}
+	secrets, err := secret.NewService(sqlite.New(db), k, permissions, messages, transport, reservedName)
+	require.NoError(t, err)
+	return hub{secrets: secrets, messages: messages, keyring: k}
 }
 
 // seeded is a hub holding the bots ann and bob, and path its database.
@@ -658,6 +656,53 @@ func TestEnvironment_FollowsAGrantTheOwnerRevokes(t *testing.T) {
 	env, err := h.secrets.Environment(t.Context(), "bob")
 	require.NoError(t, err)
 	assert.Empty(t, env, "the variable goes with the grant, however it is revoked")
+}
+
+func TestNewService_RefusesToBuildWithoutTheReservedNames(t *testing.T) {
+	secrets, err := secret.NewService(nil, nil, nil, nil, nil, nil)
+
+	require.ErrorIs(t, err, secret.ErrNoReserved)
+	assert.Nil(t, secrets)
+}
+
+// A grant kept under a name reserved since it was made is listed
+// refused, refuses the bot's environment naming the variable and no
+// value, and is mended by a new name or by taking the secret back.
+func TestEnvironment_RefusesAVariableReservedSinceItsGrant(t *testing.T) {
+	h, path := seeded(t, nil)
+	key, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
+	require.NoError(t, err)
+	other, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "other", Value: "other-value"})
+	require.NoError(t, err)
+	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", "OTHER_KEY"))
+	db, err := store.Open(t.Context(), path)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+	// Kept as a hub before the name was reserved kept it.
+	require.NoError(t, sqlite.New(db).SetVariable(t.Context(), key.ID, "bob", "ANTHROPIC_BASE_URL"))
+	require.NoError(t, permissionsqlite.New(db).AddGrant(t.Context(),
+		permission.Grant{Principal: "bob", Action: permission.ActionSecretUse, Resource: key.ID}))
+
+	listed, err := h.secrets.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []secret.Use{{Bot: "bob", Env: "ANTHROPIC_BASE_URL", Refused: true}}, listed[0].Uses)
+	assert.Equal(t, []secret.Use{{Bot: "bob", Env: "OTHER_KEY"}}, listed[1].Uses)
+	_, err = h.secrets.Environment(t.Context(), "bob")
+	require.ErrorIs(t, err, secret.ErrEnvRefused)
+	assert.Contains(t, err.Error(), "ANTHROPIC_BASE_URL", "the refusal names the variable")
+	assert.NotContains(t, err.Error(), value)
+	assert.NotContains(t, err.Error(), "other-value")
+
+	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "BASE_URL"), "the owner renames it")
+	env, err := h.secrets.Environment(t.Context(), "bob")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]secret.Value{"BASE_URL": value, "OTHER_KEY": "other-value"}, env)
+
+	require.NoError(t, sqlite.New(db).SetVariable(t.Context(), key.ID, "bob", "ANTHROPIC_BASE_URL"))
+	require.NoError(t, h.secrets.TakeBack(t.Context(), key.ID, "bob"), "or takes it back")
+	env, err = h.secrets.Environment(t.Context(), "bob")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]secret.Value{"OTHER_KEY": "other-value"}, env)
 }
 
 // reservedName stands for the harness's own list, which the app wiring gives.

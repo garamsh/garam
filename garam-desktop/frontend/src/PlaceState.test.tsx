@@ -22,6 +22,7 @@ import { stubRegisteredBots } from "./stubRegisteredBots";
 import {
   AdmitOutcome,
   DeveloperOutcome,
+  EngineLoginOutcome,
   type Core,
   type DaemonStart,
   Fault,
@@ -77,6 +78,10 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     }),
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+    importEngineLogin: async () => ({
+      outcome: EngineLoginOutcome.EngineLoginImported,
+      detail: "",
+    }),
     setDeveloperMode: async () => ({
       outcome: DeveloperOutcome.DeveloperChanged,
       detail: "",
@@ -86,7 +91,6 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     onRegistrationEnded: () => () => {},
     accessTrouble: async () => [],
     onOpenChat: () => () => {},
-    onOpenItem: () => () => {},
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),
     start: async () => {},

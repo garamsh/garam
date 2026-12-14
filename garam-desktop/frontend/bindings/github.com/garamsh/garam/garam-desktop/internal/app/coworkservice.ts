@@ -28,6 +28,14 @@ export function ChangeCoworkNode(id: string, change: document$0.NodeChange): $Ca
 }
 
 /**
+ * CoworkBacklinks answers the nodes whose body links the node id, by
+ * path (ADR-0298).
+ */
+export function CoworkBacklinks(id: string): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(3573260215, id);
+}
+
+/**
  * CoworkChildren answers the nodes in the drawer at parent, empty for the
  * top, by name and without their bodies.
  */
@@ -48,6 +56,23 @@ export function CoworkFileOf(id: string): $CancellablePromise<$models.CoworkFile
  */
 export function CoworkLocation(): $CancellablePromise<string> {
     return $Call.ByID(1356871186);
+}
+
+/**
+ * CoworkMySchedule answers the owner's schedules from the whole
+ * personal Cowork that are not over yet, the earliest first: every
+ * schedule there is the owner's (ADR-0294).
+ */
+export function CoworkMySchedule(): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(939616206);
+}
+
+/**
+ * CoworkMyTodos answers the owner's to-dos from the whole personal
+ * Cowork that are not done, the nearest due first.
+ */
+export function CoworkMyTodos(): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(4216706052);
 }
 
 /**

@@ -362,3 +362,44 @@ func TestReconcileMachine_SaysABotRunsInItsEarlierSizeWhileTheNewOneWaitsForMemo
 	assert.Contains(t, running.Message, "earlier size")
 	assert.Equal(t, uint64(4*machineGiB), c.provider.machines[machinehost.NameOf(bot.UID)].Resources.MemoryBytes)
 }
+
+func TestReconcileMachine_BindsTheMachineOfABotWithAModelKeyToItsSecret(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.claim("org-a", "garam-system/garam")
+	bot := c.bot("org-a", "triage", map[string]string{
+		annotationLLMBinding: "mk-0123",
+		annotationLLMHost:    "api.anthropic.com:443",
+		annotationLLMEnv:     `{"ANTHROPIC_BASE_URL":"http://$(MACHINE_GATEWAY):8090/llm/mk-0123/","ANTHROPIC_API_KEY":"$(MACHINE_LLM_TOKEN)"}`,
+	})
+
+	got, _ := c.reconcile(bot)
+
+	assert.Equal(t, reasonBotRunning, condition(got, botv1.ConditionRunning).Reason)
+	spec := c.provider.machines[machinehost.NameOf(bot.UID)]
+	require.Len(t, spec.SecretBindings, 1)
+	assert.Equal(t, "mk-0123", spec.SecretBindings[0].Secret)
+	assert.Equal(t, []string{"api.anthropic.com:443"}, spec.GatewayHosts)
+	assert.Equal(t, spec.SecretBindings[0].Placeholder, spec.Env["ANTHROPIC_API_KEY"], "the engine's key is the Machine's token")
+	assert.Equal(t, "http://$(MACHINE_GATEWAY):8090/llm/mk-0123/", spec.Env["ANTHROPIC_BASE_URL"])
+}
+
+func TestReconcileMachine_RefusesABotWithPartOfTheModelKeyAnnotations(t *testing.T) {
+	for name, annotations := range map[string]map[string]string{
+		"no host": {annotationLLMBinding: "mk-0123", annotationLLMEnv: `{"ANTHROPIC_API_KEY":"$(MACHINE_LLM_TOKEN)"}`},
+		"an env that is no object": {
+			annotationLLMBinding: "mk-0123", annotationLLMHost: "api.anthropic.com:443", annotationLLMEnv: `["x"]`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newMachineCluster(t, 6, true)
+			c.claim("org-a", "garam-system/garam")
+			bot := c.bot("org-a", "triage", annotations)
+
+			got, _ := c.reconcile(bot)
+
+			assert.Equal(t, reasonRefused, condition(got, botv1.ConditionRunning).Reason)
+			assert.Contains(t, condition(got, botv1.ConditionRunning).Message, "llm.garam.sh/")
+			assert.Empty(t, c.provider.machines)
+		})
+	}
+}

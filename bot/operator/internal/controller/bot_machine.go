@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -29,6 +30,16 @@ const (
 	annotationMachineCPU    = "bot.garam.sh/machine-cpu"
 	annotationMachineMemory = "bot.garam.sh/machine-memory"
 	annotationMachineDisk   = "bot.garam.sh/machine-disk"
+)
+
+// The annotations the default cluster's connector sets on a Bot that reaches its model by its
+// organization's model key (garam ADR-0307 decision 5, ADR-0312): the llm secret its Machine binds, the
+// model API's host:port, and the engine's variables as a JSON object. A Bot carrying none reaches no
+// model through the Machine's gateway.
+const (
+	annotationLLMBinding = "llm.garam.sh/binding"
+	annotationLLMHost    = "llm.garam.sh/host"
+	annotationLLMEnv     = "llm.garam.sh/env"
 )
 
 // Reasons of a Bot's conditions where its Machine, and not a Pod, runs it.
@@ -134,7 +145,32 @@ func (r *BotReconciler) machineRequest(bot *botv1.Bot) (machinehost.Request, err
 	if err != nil {
 		return machinehost.Request{}, fmt.Errorf("render the Bot file: %w", err)
 	}
-	return machinehost.Request{UID: bot.UID, Created: bot.CreationTimestamp.Time, Size: size, BotFile: file}, nil
+	model, err := machineModel(bot)
+	if err != nil {
+		return machinehost.Request{}, err
+	}
+	return machinehost.Request{UID: bot.UID, Created: bot.CreationTimestamp.Time, Size: size, BotFile: file, Model: model}, nil
+}
+
+// machineModel is the model key binding the Bot's annotations give, nil where it carries none. A Bot
+// that carries one of the three annotations without the others, or an env that is not a JSON object of
+// strings, is refused: its engine would have no key or no gateway to reach.
+func machineModel(bot *botv1.Bot) (*machinehost.Model, error) {
+	binding, hasBinding := bot.Annotations[annotationLLMBinding]
+	host, hasHost := bot.Annotations[annotationLLMHost]
+	encoded, hasEnv := bot.Annotations[annotationLLMEnv]
+	if !hasBinding && !hasHost && !hasEnv {
+		return nil, nil
+	}
+	if binding == "" || host == "" || encoded == "" {
+		return nil, fmt.Errorf("the annotations %s, %s and %s are given together, each not empty",
+			annotationLLMBinding, annotationLLMHost, annotationLLMEnv)
+	}
+	var env map[string]string
+	if err := json.Unmarshal([]byte(encoded), &env); err != nil || len(env) == 0 {
+		return nil, fmt.Errorf("the annotation %s is not a JSON object of the engine's variables", annotationLLMEnv)
+	}
+	return &machinehost.Model{Binding: binding, Host: host, Env: env}, nil
 }
 
 // machineQueue is every Bot of a claimed namespace that is to be hosted, as the host orders them.

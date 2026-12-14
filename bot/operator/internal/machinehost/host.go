@@ -2,8 +2,11 @@ package machinehost
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -92,6 +95,30 @@ type Request struct {
 	Size    Size
 	// BotFile is the Bot in interface 1's file form, which the runtime in the Machine reads.
 	BotFile []byte
+	// Model is the organization's model key the Bot reaches its model by, nil for a Bot that reaches
+	// none through the gateway (garam ADR-0307, ADR-0312).
+	Model *Model
+}
+
+// TokenVariable is what the variables of a Model's Env name the Machine's placeholder token by: the
+// host puts the token in for it. The Machine's gateway address, which only the Machine knows, is put
+// in by the runtime inside it (garam ADR-0312).
+const TokenVariable = "$(MACHINE_LLM_TOKEN)"
+
+// placeholderPrefix starts every placeholder token the host draws, so a reader of a request names it.
+const placeholderPrefix = "garam-llm-"
+
+// Model is the binding of a Bot's Machine to its organization's sealed model key at the Machine's
+// gateway (mvmd ADR 0111).
+type Model struct {
+	// Binding is the caller's llm secret the Machine binds, and the gateway's path /llm/<binding>/.
+	Binding string
+	// Host is the model API's host:port, which the Machine's gateway hosts must hold for the gateway to
+	// put the key in.
+	Host string
+	// Env is the engine's variables, given to the Machine's environment with the placeholder token put
+	// in for TokenVariable.
+	Env map[string]string
 }
 
 // State is where a Bot is in being hosted.
@@ -189,19 +216,43 @@ func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Place
 		return Placement{State: Stopped, StopReason: stopReasonOf(machine)}, nil
 	}
 	held := heldBy(machines)
+	spec, err := h.specOf(req, machines)
+	if err != nil {
+		return Placement{}, err
+	}
 	size, has := held[name]
 	switch {
 	case has && size != req.Size:
-		return h.resize(ctx, name, req, held)
+		return h.resize(ctx, name, req, spec, held)
 	case !has:
 		position, queue, admitted := h.admission(req, waiting, held, stoppedIn(machines))
 		if !admitted {
 			return Placement{State: Queued, Position: position, Waiting: queue}, nil
 		}
 	}
-	workspace, _, err := h.provider.Create(ctx, name, h.specOf(req.Size))
+	// A Machine bound to another model key than the Bot now names is made again bound to the Bot's.
+	machine, _ := machineOf(machines, name)
+	rebound := has && !slices.Equal(machine.Spec.SecretBindings, spec.SecretBindings)
+	workspace, err := h.create(ctx, name, spec, rebound)
 
 	return h.made(ctx, name, req, workspace, err)
+}
+
+// create asks for the Machine name of spec. With remake, for a Machine of another size or bound to
+// another model key than spec, its workload is replaced where the provider can (interface 3 LIFE-7),
+// and otherwise the Machine is deleted with its data volume and made again.
+func (h *Host) create(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, remake bool,
+) (v1alpha1.Workspace, error) {
+	workspace, _, err := h.provider.Create(ctx, name, spec)
+	if remake && errors.Is(err, v1alpha1.ErrConflict) {
+		if err := h.provider.Delete(ctx, name); err != nil {
+			return v1alpha1.Workspace{}, fmt.Errorf("delete the Machine %s to make it again: %w", name, err)
+		}
+		delete(h.next, name)
+		workspace, _, err = h.provider.Create(ctx, name, spec)
+	}
+
+	return workspace, err
 }
 
 // made answers where the Bot of req is once its Machine was asked for: refused where the provider
@@ -230,7 +281,8 @@ func (h *Host) made(ctx context.Context, name v1alpha1.Name, req Request, worksp
 // runs on in the Machine it has. The provider is asked first to replace the Machine's workload under the
 // new size, which keeps its data volume (interface 3 LIFE-7); where it cannot, as a naru Machine cannot,
 // or where the disk is what changed, the Machine is deleted with its data volume and made again.
-func (h *Host) resize(ctx context.Context, name v1alpha1.Name, req Request, held map[v1alpha1.Name]Size,
+func (h *Host) resize(
+	ctx context.Context, name v1alpha1.Name, req Request, spec v1alpha1.Spec, held map[v1alpha1.Name]Size,
 ) (Placement, error) {
 	var others uint64
 	for other, size := range held {
@@ -246,14 +298,7 @@ func (h *Host) resize(ctx context.Context, name v1alpha1.Name, req Request, held
 		}
 		return placement, err
 	}
-	workspace, _, err := h.provider.Create(ctx, name, h.specOf(req.Size))
-	if errors.Is(err, v1alpha1.ErrConflict) {
-		if err := h.provider.Delete(ctx, name); err != nil {
-			return Placement{}, fmt.Errorf("delete the Machine %s of the earlier size: %w", name, err)
-		}
-		delete(h.next, name)
-		workspace, _, err = h.provider.Create(ctx, name, h.specOf(req.Size))
-	}
+	workspace, err := h.create(ctx, name, spec, true)
 
 	return h.made(ctx, name, req, workspace, err)
 }
@@ -376,13 +421,51 @@ func (h *Host) admission(
 	return len(pending) + 1, len(pending) + 1 - admitted, false
 }
 
-// specOf is the Machine a Bot of size gets.
-func (h *Host) specOf(size Size) v1alpha1.Spec {
-	return v1alpha1.Spec{
+// specOf is the Machine the Bot of req gets, machines being every Machine the provider holds. A Bot
+// that reaches its model by its organization's key has its Machine bind the key's llm secret under a
+// placeholder token of the Machine's own, its gateway hosts hold the model API's host, and its
+// environment the engine's variables with the token put in (garam ADR-0312). The token is drawn at
+// random once for a Machine, and read back from the Machine's binding of the same secret after that,
+// so the spec of a Machine stays the one it was made with.
+func (h *Host) specOf(req Request, machines []v1alpha1.Workspace) (v1alpha1.Spec, error) {
+	spec := v1alpha1.Spec{
 		Image:     h.cfg.Image,
-		Resources: v1alpha1.Resources{CPU: size.CPU, MemoryBytes: size.MemoryBytes, DiskBytes: size.DiskBytes},
+		Resources: v1alpha1.Resources{CPU: req.Size.CPU, MemoryBytes: req.Size.MemoryBytes, DiskBytes: req.Size.DiskBytes},
 		Egress:    slices.Clone(h.cfg.Egress),
 	}
+	if req.Model == nil {
+		return spec, nil
+	}
+	token, err := placeholderOf(machines, NameOf(req.UID), req.Model.Binding)
+	if err != nil {
+		return v1alpha1.Spec{}, err
+	}
+	spec.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: token, Secret: req.Model.Binding}}
+	spec.GatewayHosts = []string{req.Model.Host}
+	spec.Env = maps.Clone(req.Model.Env)
+	for variable, value := range spec.Env {
+		spec.Env[variable] = strings.ReplaceAll(value, TokenVariable, token)
+	}
+
+	return spec, nil
+}
+
+// placeholderOf is the placeholder token the Machine name binds secret under: the one its spec holds,
+// and a new one drawn at random where it binds none.
+func placeholderOf(machines []v1alpha1.Workspace, name v1alpha1.Name, secret string) (string, error) {
+	if machine, has := machineOf(machines, name); has {
+		for _, binding := range machine.Spec.SecretBindings {
+			if binding.Secret == secret {
+				return binding.Placeholder, nil
+			}
+		}
+	}
+	random := make([]byte, 32)
+	if _, err := rand.Read(random); err != nil {
+		return "", fmt.Errorf("draw the Machine %s's model token: %w", name, err)
+	}
+
+	return placeholderPrefix + hex.EncodeToString(random), nil
 }
 
 // supervise measures the running Machine's data volume and stops the Machine where it is full, and

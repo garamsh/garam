@@ -67,6 +67,15 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.removeNamed": "{name} 삭제",
   "secrets.editSites": "사이트 편집",
   "secrets.remove": "삭제",
+  "secrets.useRefused":
+    "거부됨: {env}은(는) 봇의 하네스가 직접 쓰는 이름이라, 이름을 바꾸거나 비밀 값을 회수하기 전까지 이 봇에게 메시지가 전달되지 않습니다.",
+  "secrets.rename": "이름 바꾸기",
+  "secrets.renameNamed": "{bot}의 {env} 이름 바꾸기",
+  "secrets.newEnv": "새 변수 이름",
+  "secrets.renameFailed": "변수 이름을 바꾸지 못했습니다: {reason}",
+  "secrets.takeBack": "회수",
+  "secrets.takeBackNamed": "{bot}에게서 {name} 회수",
+  "secrets.takeBackFailed": "비밀 값을 회수하지 못했습니다: {reason}",
   "connectors.title": "커넥터",
   "connectors.about":
     "커넥터를 받은 봇은 서비스의 도구를 사용할 수 있습니다. 앱이 서비스를 직접 호출하므로 토큰은 봇에게 전달되지 않습니다.",

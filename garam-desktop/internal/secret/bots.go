@@ -3,7 +3,9 @@ package secret
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
@@ -43,7 +45,11 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 // the keyring now, so a secret taken back, or removed, is in no answer
 // after. A secret whose value the keyring no longer holds is left out,
 // and where two secrets name one variable the first in identifier
-// order is given it. A bot whose requests go through the gateway is
+// order is given it. A variable the harness reserves, kept from before
+// it was reserved, refuses the whole answer with ErrEnvRefused naming
+// each such variable: the bot's code counts on the variable, so the
+// message is not given without it, and the adapter would refuse it
+// with it. A bot whose requests go through the gateway is
 // given an HTTP secret's stand-in in place of its value, which the
 // gateway puts in (ADR-0296).
 func (s *service) Environment(ctx context.Context, bot string) (map[string]Value, error) {
@@ -64,6 +70,7 @@ func (s *service) Environment(ctx context.Context, bot string) (map[string]Value
 		return nil, err
 	}
 	env := map[string]Value{}
+	var refused []string
 	for _, k := range kept {
 		variables, err := s.repository.Variables(ctx, k.ID)
 		if err != nil {
@@ -80,6 +87,10 @@ func (s *service) Environment(ctx context.Context, bot string) (map[string]Value
 		if !slices.Contains(bots, bot) {
 			continue
 		}
+		if s.reserved(name) {
+			refused = append(refused, name)
+			continue
+		}
 		value, err := s.keyring.Get(ctx, ref(k.ID))
 		if errors.Is(err, ErrValueGone) {
 			continue
@@ -91,6 +102,10 @@ func (s *service) Environment(ctx context.Context, bot string) (map[string]Value
 			value = Value(StandIn(k.ID, bot))
 		}
 		env[name] = value
+	}
+	if len(refused) > 0 {
+		slices.Sort(refused)
+		return nil, fmt.Errorf("%w: %s", ErrEnvRefused, strings.Join(slices.Compact(refused), ", "))
 	}
 	return env, nil
 }

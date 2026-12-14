@@ -79,7 +79,9 @@ func withGateway(t *testing.T, g *gateway, opts ...secret.Option) (secret.Servic
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	k := &keyring{values: map[string]string{}}
 	opts = append([]secret.Option{secret.WithGateway(g)}, opts...)
-	return secret.NewService(sqlite.New(db), k, permissions, messages, nil, reservedName, opts...), k
+	secrets, err := secret.NewService(sqlite.New(db), k, permissions, messages, nil, reservedName, opts...)
+	require.NoError(t, err)
+	return secrets, k
 }
 
 // github adds an HTTP secret for api.github.com and gives it to bots.

@@ -84,7 +84,13 @@ over the registration model of
    people directory, a team's and a project's members, and a
    registered bot's own page name the owner; the screens that only an
    administrator reaches say which entries are bots. A bot is
-   registered with an organization, never published to it.
+   registered with an organization, never published to it. The People
+   directory's split of people from bots
+   ([ADR-0278](./0278-an-organization-shows-whether-its-members-and-bots-are-online-and-what-each-was-given-to-do.md))
+   and the type column of a team's and a project's members already tell
+   a bot from a person on screens a member reads; they stay as they are
+   until #2930 decides them, and a registered bot appears in them as an
+   organization's bot does.
 
 ## Consequences
 

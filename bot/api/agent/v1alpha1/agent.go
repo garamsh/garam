@@ -3,7 +3,7 @@ package v1alpha1
 import "encoding/json"
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.9.0"
+const SpecRelease = "0.10.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -227,6 +227,9 @@ type Event struct {
 	// Outcome and Reason are an EventTaskDone's.
 	Outcome Outcome `json:"outcome,omitempty"`
 	Reason  string  `json:"reason,omitempty"`
+	// Parent is the ID of the call that started the subagent whose event this is, empty for an event
+	// of the harness's own (SUB-1). Since 0.10.0.
+	Parent string `json:"parent,omitempty"`
 }
 
 // ToolCall is a call to a tool, as the harness made it.
@@ -235,6 +238,9 @@ type ToolCall struct {
 	Tool  string          `json:"tool"`
 	Name  string          `json:"name"`
 	Input json.RawMessage `json:"input,omitempty"`
+	// Agent is set on a call that starts one of the harness's subagents: the subagent's name, as the
+	// harness names its kind, never its prompt. The call's result ends it (SUB-1). Since 0.10.0.
+	Agent string `json:"agent,omitempty"`
 }
 
 // ToolResult is the result of the call ID.

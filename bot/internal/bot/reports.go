@@ -2,6 +2,9 @@ package bot
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -50,14 +53,37 @@ type member struct {
 	// task, summary and message are the task in hand.
 	task, summary, message string
 	closing                bool
+	// noItems is set once the place answered an item 404, as a server of an earlier release does, so
+	// no more item reports are sent (interface 9's ITEM-3).
+	noItems bool
 
 	availability chan struct{}
 	queued       chan struct{}
 }
 
+// taskReport is one report of a task, or, where item is set, of an item of it.
 type taskReport struct {
 	id   string
 	task hosting.Task
+	// itemID and item are an item's report of the task id (ITEM-1).
+	itemID string
+	item   *hosting.Item
+}
+
+// path is where the report is put.
+func (t taskReport) path(bot string) string {
+	if t.item != nil {
+		return taskPath(bot, t.id) + hosting.ItemsSegment + t.itemID
+	}
+	return taskPath(bot, t.id)
+}
+
+// body is what the report puts.
+func (t taskReport) body() any {
+	if t.item != nil {
+		return t.item
+	}
+	return t.task
 }
 
 // member answers the bot name's, starting its senders the first time.
@@ -153,6 +179,24 @@ func (m *member) TaskEnded(outcome TaskOutcome, from []TaskLink) {
 	signal(m.queued)
 }
 
+// Item queues the report of an item of the task in hand (ITEM-2). A report of a running item still
+// queued behind the one being sent is replaced by the newer one (ITEM-3).
+func (m *member) Item(id, summary string, outcome TaskOutcome, steps []string) {
+	m.mu.Lock()
+	if m.noItems || m.task == "" {
+		m.mu.Unlock()
+		return
+	}
+	next := taskReport{id: m.task, itemID: id, item: &hosting.Item{Summary: summary, Outcome: string(outcome), Steps: steps}}
+	if last := len(m.tasks) - 1; last >= 1 && m.tasks[last].item != nil && m.tasks[last].itemID == id && m.tasks[last].item.Outcome == "" {
+		m.tasks[last] = next
+	} else {
+		m.tasks = append(m.tasks, next)
+	}
+	m.mu.Unlock()
+	signal(m.queued)
+}
+
 // sendAvailability sends the bot's availability on each change and again every reportAgain while it
 // is assigned (REP-2). A failed attempt is made again after a back-off.
 func (r *reports) sendAvailability(m *member) {
@@ -236,7 +280,7 @@ func (r *reports) sendTasks(m *member) {
 		}
 		next := m.tasks[0]
 		m.mu.Unlock()
-		err := r.client.put(r.ctx, taskPath(m.name, next.id), next.task)
+		err := r.client.put(r.ctx, next.path(m.name), next.body())
 		if r.ctx.Err() != nil {
 			return
 		}
@@ -245,12 +289,19 @@ func (r *reports) sendTasks(m *member) {
 			r.sleep(retry.next(err), nil)
 			continue
 		}
-		if err != nil {
+		var refused *hostingRefusal
+		unknown := next.item != nil && errors.As(err, &refused) && refused.status == http.StatusNotFound
+		if err != nil && !unknown {
 			r.options.Logger.Warn("task report refused; dropped", "bot", m.name, "task", next.id, "error", err)
 		}
 		retry.reset()
 		m.mu.Lock()
 		m.tasks = m.tasks[1:]
+		if unknown {
+			// A place of an earlier release takes no item: the rest queued are dropped too (ITEM-3).
+			m.noItems = true
+			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.item != nil })
+		}
 		m.mu.Unlock()
 	}
 }

@@ -10,6 +10,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 - Assignment
 - Reports
 - Tasks
+- Items
 - A message's environment
 - Drain
 - Limits
@@ -143,6 +144,24 @@ A task is one message a Bot's part handles, from taking it to being done with it
 
 A place that keeps no activity takes the reports and answers 204.
 
+## Items
+
+Since 0.6.0. An item is a worker or subagent the harness of a Bot's task in hand runs, which the Bot's agent adapter names (interface 2's SUB-1), so the place lists what the task's helpers work on beside the task (garam-bot ADR 0088).
+
+- **ITEM-1.** `PUT .../bots/{name}/tasks/{task}/items/{item}` takes an `Item` for a Bot assigned to the instance, and answers 204.
+  - **`{task}`** is the task the item is of, as TASK-1 names it, and **`{item}`** the host's identifier of the item, a DNS label, new for each item.
+  - **The members.** `summary`, one line of 1 to 200 characters; `outcome`, absent while the item runs and otherwise `done`, `failed` or `cancelled`, an open enumeration of TASK-1's form; `steps`, at most 50, each one line of 1 to 128 characters.
+  - **What is refused.** What `CheckItem` refuses is answered 400 `invalid`, and nothing of it is taken. A name the place did not assign to the instance is answered 403 `unknown_bot`.
+- **ITEM-2.** The client MUST report an item when the adapter reports its start, again when it takes a step, and with its `outcome` when the adapter reports its end: `done`, or `failed` where the call's result is an error. An item still running when its task ends is reported `cancelled` before the task's end. `summary` names the item by the subagent's name and never by its prompt: it MUST NOT hold any part of the message's body, nor a secret value. `steps` names the tools the item called, oldest first, the newest 50 alone, and never their arguments.
+- **ITEM-3.** The client MUST send a bot's item reports in the one order of its task reports, one at a time, as TASK-3 says, and MAY send only the latest of the reports of one item still queued. A client answered 404 for an item, as a server of an earlier release answers, MAY send no more item reports for the instance's life.
+- **ITEM-4.** A place that keeps a Bot's activity, as the daemon does (interface 12's ACT-9 to ACT-12), MUST keep its items from these reports, timed by its own clock:
+  - an item of the task in hand with no `outcome` starts running, and a later such report replaces its `steps`;
+  - an item with an `outcome` is recorded as ended with that outcome and that report's `steps`;
+  - a report of an item of a task that is not in hand, or of an item already ended, changes nothing;
+  - an item still running when its task ends, or as TASK-5 ends the task in hand, is recorded as `cancelled`.
+
+A place that keeps no activity takes the reports and answers 204.
+
 ## A message's environment
 
 The Bot's owner may give a Bot a value its own code reads, such as an API key, as an environment variable of its harness; the owner sees that use as not protected (garam-bot ADR 0066). The owner's client gives the variables with the message, over interface 12 (MSG-9), and the host takes them for that message's task alone.
@@ -203,6 +222,8 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
   - **A client of 0.3.0 at a server of 0.2.0** is answered 400 for a task that carries `message`, and does not repeat it (TASK-3): the task is missing from the Bot's activity. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.5.0** adds a message's files (FILES-1 to FILES-4), a call, and the code `no_home` (ADR 0075).
   - **A client of 0.5.0 at a server of 0.4.0** is answered 404 for the call and gives each task no file, which is what that server holds: a message of interface 12's 0.12.0 reaches a daemon that serves 0.5.0 of this interface, since the daemon serves both in one binary.
+- **Release 0.6.0** adds a task's items (ITEM-1 to ITEM-4), a call (garam-bot ADR 0088).
+  - **A client of 0.6.0 at a server of 0.5.0** is answered 404 for an item and does not repeat it (ITEM-3): the Bot's activity holds no items, which is what that server keeps. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

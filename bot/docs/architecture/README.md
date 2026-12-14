@@ -126,6 +126,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0084` — A registered bot's chat, mail and wake stay on its organization's channel, and the PC asks no organization for them
 - `0085` — A workspace binds stand-ins to the caller's secrets that its egress gateway puts in, and no value enters it
 - `0086` — A PC's daemon runs its mvmd provider as the caller certificate the desktop hub hands it in memory, and binds each Bot's secrets from the same link
+- `0088` — A Bot's host reports the workers and subagents its task's harness runs as items of the task, and the daemon keeps them as the Bot's activity
 
 ### Modules
 

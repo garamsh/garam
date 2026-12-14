@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.18.0"
+const SpecRelease = "0.19.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -148,6 +148,18 @@ const (
 	MaxFinished  = 200
 	FinishedKept = 24 * time.Hour
 )
+
+// The bounds of a Bot's items (ACT-9 to ACT-11): the items held for each Bot, the steps held for each
+// item, and the characters of a step. An ended item is kept for FinishedKept. Since 0.19.0.
+const (
+	MaxItems     = 200
+	MaxItemSteps = 50
+	MaxStep      = 128
+)
+
+// ItemRunning is the state of an item that has not ended (ACT-9); an ended item's state is its
+// outcome. The enumeration is open (VER-5). Since 0.19.0.
+const ItemRunning = "running"
 
 // The registration states (REG-1). The enumeration is open (VER-5).
 const (

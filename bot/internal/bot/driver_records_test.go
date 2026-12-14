@@ -53,6 +53,32 @@ func TestDriver_KeepsEachRecordedTasksResultAndRunsNoEndedOneAgain(t *testing.T)
 	assert.Contains(t, ran.Result, "write the release notes", "the fake adapter's message events echo the input")
 }
 
+func TestDriver_KeepsASubagentsWordsOutOfItsTasksResult(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	records := bot.NewMessageRecords(t.TempDir())
+	writeFile(t, filepath.Join(inbox, "001-sub"), agentfake.SubagentText)
+	require.NoError(t, records.Create("001-sub", time.Now()))
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+		Records: records, Sleep: waits.sleep, Logger: logger,
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+
+	require.Eventually(t, func() bool {
+		r, err := records.Get("001-sub")
+		return err == nil && r.Outcome != ""
+	}, 5*time.Second, time.Millisecond)
+	ran, err := records.Get("001-sub")
+	require.NoError(t, err)
+	assert.NotContains(t, ran.Result, agentfake.SubagentSaid)
+	// Control: the harness's own words are the result.
+	assert.Contains(t, ran.Result, agentfake.SubagentText)
+}
+
 // answerer plays the daemon: once the record of id asks, it answers retry.
 func answerer(t *testing.T, records *bot.MessageRecords, id, retry string) {
 	t.Helper()
@@ -136,6 +162,7 @@ func (l *taskLog) TaskStarted(string, string) { l.note("started") }
 func (l *taskLog) TaskEnded(o bot.TaskOutcome, _ []bot.TaskLink) {
 	l.note(string(o))
 }
+func (l *taskLog) Item(string, string, bot.TaskOutcome, []string) {}
 func (l *taskLog) note(s string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -21,6 +21,15 @@ type activity struct {
 	finished []v1alpha1.FinishedTask
 	// ended holds when each task ended, by its identifier, so its later reports change nothing.
 	ended map[string]time.Time
+	// items are the items of the Bot's tasks, newest started first (ACT-9), each with the task it is
+	// of.
+	items []item
+}
+
+// item is one item of a task, as its host reports it (interface 9's ITEM-4).
+type item struct {
+	task string
+	v1alpha1.WorkItem
 }
 
 // view is the activity as the local API answers it (ACT-2). A nil activity holds nothing.
@@ -33,10 +42,17 @@ func (a *activity) view(oldest time.Time) v1alpha1.Activity {
 		current := a.current
 		view.Current = &current
 	}
-	// A read may come before the next tick drops what is past its time (ACT-5).
+	// A read may come before the next tick drops what is past its time (ACT-5, ACT-12).
 	for _, task := range a.finished {
 		if !task.FinishedAt.Before(oldest) {
 			view.Finished = append(view.Finished, task)
+		}
+	}
+	for _, it := range a.items {
+		if it.EndedAt == nil || !it.EndedAt.Before(oldest) {
+			copied := it.WorkItem
+			copied.Steps = slices.Clone(it.Steps)
+			view.Items = append(view.Items, copied)
 		}
 	}
 	return view
@@ -62,8 +78,59 @@ func (a *activity) finish(id, summary, outcome string, links []v1alpha1.Link, at
 	// A report may name a time before one already recorded.
 	slices.SortStableFunc(a.finished, func(x, y v1alpha1.FinishedTask) int { return y.FinishedAt.Compare(x.FinishedAt) })
 	a.finished = a.finished[:min(len(a.finished), v1alpha1.MaxFinished)]
+	a.endItems(id, at)
 	if id == a.currentID {
 		a.currentID, a.current, a.currentMessage = "", v1alpha1.CurrentTask{}, ""
+	}
+}
+
+// endItems records every item of the task id still running as cancelled (ACT-11).
+func (a *activity) endItems(id string, at time.Time) {
+	for i := range a.items {
+		if a.items[i].task == id && a.items[i].EndedAt == nil {
+			a.items[i].State, a.items[i].EndedAt = v1alpha1.OutcomeCancelled, &at
+		}
+	}
+}
+
+// takeItem records one report of an item of the task task, and reports whether it changed anything
+// (ITEM-4).
+func (a *activity) takeItem(task, id string, it hosting.Item, at time.Time) bool {
+	i := slices.IndexFunc(a.items, func(held item) bool { return held.ID == id })
+	switch {
+	case !a.busy() || a.currentID != task:
+		return false
+	case i >= 0 && a.items[i].EndedAt != nil:
+		return false
+	case i < 0 && it.Outcome != "":
+		// An item whose start was not taken ends at once.
+		a.addItem(item{task: task, WorkItem: v1alpha1.WorkItem{ID: id, StartedAt: at}})
+		i = 0
+	case i < 0:
+		a.addItem(item{task: task, WorkItem: v1alpha1.WorkItem{ID: id, State: v1alpha1.ItemRunning, StartedAt: at}})
+		i = 0
+	}
+	held := &a.items[i]
+	held.Summary, held.Steps = it.Summary, slices.Clone(it.Steps)
+	if it.Outcome != "" {
+		held.State, held.EndedAt = it.Outcome, &at
+	}
+	return true
+}
+
+// addItem puts a new item first, and keeps the newest v1alpha1.MaxItems, dropping the oldest ended
+// item first (ACT-12).
+func (a *activity) addItem(it item) {
+	a.items = slices.Insert(a.items, 0, it)
+	for len(a.items) > v1alpha1.MaxItems {
+		last := len(a.items) - 1
+		for i := last; i >= 0; i-- {
+			if a.items[i].EndedAt != nil {
+				last = i
+				break
+			}
+		}
+		a.items = slices.Delete(a.items, last, last+1)
 	}
 }
 
@@ -101,7 +168,8 @@ func (a *activity) age(oldest time.Time) bool {
 			delete(a.ended, id)
 		}
 	}
-	held := len(a.finished)
+	held, items := len(a.finished), len(a.items)
 	a.finished = slices.DeleteFunc(a.finished, func(t v1alpha1.FinishedTask) bool { return t.FinishedAt.Before(oldest) })
-	return len(a.finished) != held
+	a.items = slices.DeleteFunc(a.items, func(it item) bool { return it.EndedAt != nil && it.EndedAt.Before(oldest) })
+	return len(a.finished) != held || len(a.items) != items
 }

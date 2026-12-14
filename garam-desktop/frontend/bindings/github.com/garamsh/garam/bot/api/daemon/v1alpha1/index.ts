@@ -13,5 +13,6 @@ export type {
     Link,
     Login,
     LoginSession,
-    Provider
+    Provider,
+    WorkItem
 } from "./models.js";

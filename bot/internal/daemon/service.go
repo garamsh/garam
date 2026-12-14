@@ -96,6 +96,8 @@ type Service interface {
 	ReportAvailability(instance, bot string, report hosting.Report) error
 	// ReportTask takes the host instance's report of one Bot's task (interface 9's TASK-1).
 	ReportTask(instance, bot, id string, task hosting.Task) error
+	// ReportItem takes the host instance's report of an item of one Bot's task (interface 9's ITEM-1).
+	ReportItem(instance, bot, task, id string, item hosting.Item) error
 
 	// Workspaces lists the place's workspaces (WS-1).
 	Workspaces() []v1alpha1.Workspace

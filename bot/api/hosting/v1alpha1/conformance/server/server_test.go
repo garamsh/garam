@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +63,7 @@ func TestServer(t *testing.T) {
 		{"TASK-1/a task of a bot not assigned to the instance is unknown_bot", taskUnassigned},
 		{"TASK-4/a repeated report changes nothing, and a new task cancels the one in hand", taskRepeated},
 		{"TASK-5/a task its host's end cut short is cancelled", taskCutShort},
+		{"ITEM-1/an item is taken, a body that is not an item is refused, and another host's bot is unknown_bot", itemTaken},
 		{"ENV-1/a message's environment is answered to its bot alone, and {} for one the place holds none for", environmentAnswered},
 		{"ENV-1/an environment of a bot not assigned to the instance is unknown_bot, and a bad identifier invalid", environmentRefused},
 		{"ENV-2/a refusal and a report carry no value of an environment", environmentNotInRefusal},
@@ -525,6 +527,33 @@ func taskRefused(t *testing.T) {
 	// Control: a summary of 200 characters under a DNS label is taken.
 	body := v1alpha1.Task{Summary: strings.Repeat("s", v1alpha1.MaxSummary)}
 	assert.Equal(t, http.StatusNoContent, h.task(t, "mira", "t-1", body).status)
+}
+
+func itemTaken(t *testing.T) {
+	h, other := newHost(t), newHost(t)
+	h.assign(t, "mira")
+	other.assign(t, "zora")
+	require.Equal(t, http.StatusNoContent, h.task(t, "mira", "t-1", v1alpha1.Task{Summary: "review"}).status)
+	for label, body := range map[string]any{
+		"not JSON":               []byte("item"),
+		"no summary":             map[string]any{"steps": []string{"Grep"}},
+		"a summary of two lines": map[string]any{"summary": "one\ntwo"},
+		"an empty step":          map[string]any{"summary": "Subagent", "steps": []string{""}},
+		"51 steps":               map[string]any{"summary": "Subagent", "steps": slices.Repeat([]string{"Grep"}, v1alpha1.MaxItemSteps+1)},
+		"an unknown member":      map[string]any{"summary": "Subagent", "prompt": "the body"},
+	} {
+		refused := h.item(t, "mira", "t-1", "i-1", body)
+		assert.Equal(t, http.StatusBadRequest, refused.status, "%s: %s", label, refused.raw)
+		assert.Equal(t, v1alpha1.CodeInvalid, refused.code, label)
+	}
+	refused := h.item(t, "mira", "t-1", "I_1", v1alpha1.Item{Summary: "Subagent"})
+	assert.Equal(t, v1alpha1.CodeInvalid, refused.code, "an identifier that is no DNS label: %s", refused.raw)
+	refused = h.item(t, "zora", "t-1", "i-1", v1alpha1.Item{Summary: "Subagent"})
+	assert.Equal(t, http.StatusForbidden, refused.status, "another host's bot: %s", refused.raw)
+	assert.Equal(t, v1alpha1.CodeUnknownBot, refused.code)
+	// Control: the host's own bot's item is taken, running and ended.
+	assert.Equal(t, http.StatusNoContent, h.item(t, "mira", "t-1", "i-1", v1alpha1.Item{Summary: "Subagent", Steps: []string{"Grep"}}).status)
+	assert.Equal(t, http.StatusNoContent, h.item(t, "mira", "t-1", "i-1", v1alpha1.Item{Summary: "Subagent", Outcome: "done"}).status)
 }
 
 func taskUnassigned(t *testing.T) {

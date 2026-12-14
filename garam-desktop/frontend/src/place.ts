@@ -39,6 +39,9 @@ export {
   StopMode,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 export type FinishedTask = daemon.FinishedTask;
+// An item a worker or subagent of a bot's task works on (interface 12's
+// ACT-9, release 0.19.0).
+export type WorkItem = daemon.WorkItem;
 export type Bot = place.Bot;
 export type Listing = app.Listing;
 export type DaemonStatus = app.DaemonStatus;

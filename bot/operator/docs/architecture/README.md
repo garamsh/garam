@@ -158,6 +158,22 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0108-take-a-clusters-record-grn-of-any-iam-type-garams-being-iam-instance.md` | A cluster's record GRN is of any iam type, garam's being iam/instance | accepted; supersedes in part ADR-0088 decision 1 |
 | `adr/0109-accept-a-dev-release-tag-on-a-commit-dev-holds-until-the-first-release.md` | Accept a `-dev.N` release tag on a commit `dev` holds, until the first release | accepted; supersedes in part ADR-0051's place of a release tag, for `-dev.N` |
 
+### A note on ADR-0083
+
+ADR-0083's Consequences state that the pull role
+`github-actions-garam-agent-operator-pull`, its `promotion-e2e`
+environment and the `ecr-pull` policy on `garam/test` "already exist
+and are unchanged". That claim no longer holds, and the ADR body
+stays as it was written. The role was already undeclared in
+`garamsh/aurora` when the owner ended the test image's pulls (garam
+discussions#6, comment 19857166; its last image pull was 2026-11-13).
+On 2026-12-09 aurora commit
+`5fe18a2418dece5d672746a60efac29d3103444e` deleted the ECR
+repositories `garam-dev/garam-test` and `garam/test` together with
+the successor pull role `github-actions-garam-bot-pull`. No registry
+holds the test image since then, and publishing it again takes a new
+decision (garam's ADR-0093 §Errata).
+
 ### Templates
 
 A file in `adr/` that records no decision is a template, and is listed here rather than in the table above.

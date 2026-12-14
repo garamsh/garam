@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -510,4 +511,31 @@ func TestAccessServer_TakesTheWorkspaceFromTheProviderTheClassNames(t *testing.T
 	made, err := sandbox.List(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, made[0].Spec.Image, "the host sandbox runs the host's own tools, with no image")
+}
+
+// A class whose disk changed is refused as unsupported, naming the data volume, and the workspace and
+// its data are kept; an image changed with it is the provider's to replace (garamsh/garam#2267).
+func TestAccessServer_RefusesAnotherDataVolumeAndKeepsTheWorkspace(t *testing.T) {
+	var log bytes.Buffer
+	s, place, provider := newTestAccess(t, &log)
+	key := newKey(t)
+	status, _ := acquire(t, s, place, key)
+	require.Equal(t, http.StatusOK, status)
+	all, err := provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	held := all[0]
+	require.NoError(t, provider.Delete(t.Context(), held.Name))
+	before := held.Spec
+	before.Image = "registry.example/claude-code@sha256:" + strings.Repeat("1", 64)
+	before.Resources.DiskBytes++
+	_, _, err = provider.Create(t.Context(), held.Name, before)
+	require.NoError(t, err)
+
+	response := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+
+	assert.Equal(t, http.StatusUnprocessableEntity, response.Code, response.Body.String())
+	assert.Contains(t, response.Body.String(), "data volume")
+	_, err = provider.Get(t.Context(), held.Name)
+	assert.NoError(t, err, "the workspace is not deleted")
 }

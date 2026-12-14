@@ -562,14 +562,17 @@ func (e BotRunsOn) Valid() bool {
 
 // Defines values for BotUsageNoticesKind.
 const (
-	BotUsageNoticesKindLimit   BotUsageNoticesKind = "limit"
-	BotUsageNoticesKindStopped BotUsageNoticesKind = "stopped"
-	BotUsageNoticesKindWarning BotUsageNoticesKind = "warning"
+	BotUsageNoticesKindEgressLimit BotUsageNoticesKind = "egress-limit"
+	BotUsageNoticesKindLimit       BotUsageNoticesKind = "limit"
+	BotUsageNoticesKindStopped     BotUsageNoticesKind = "stopped"
+	BotUsageNoticesKindWarning     BotUsageNoticesKind = "warning"
 )
 
 // Valid indicates whether the value is a known member of the BotUsageNoticesKind enum.
 func (e BotUsageNoticesKind) Valid() bool {
 	switch e {
+	case BotUsageNoticesKindEgressLimit:
+		return true
 	case BotUsageNoticesKindLimit:
 		return true
 	case BotUsageNoticesKindStopped:
@@ -1646,6 +1649,72 @@ func (e OrderMessageSide) Valid() bool {
 	}
 }
 
+// Defines values for OrgBotAccessActor.
+const (
+	OrgBotAccessActorOwner       OrgBotAccessActor = "owner"
+	OrgBotAccessActorPersonalBot OrgBotAccessActor = "personal_bot"
+)
+
+// Valid indicates whether the value is a known member of the OrgBotAccessActor enum.
+func (e OrgBotAccessActor) Valid() bool {
+	switch e {
+	case OrgBotAccessActorOwner:
+		return true
+	case OrgBotAccessActorPersonalBot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgBotAccessTarget.
+const (
+	OrgBotAccessTargetChat       OrgBotAccessTarget = "chat"
+	OrgBotAccessTargetCredential OrgBotAccessTarget = "credential"
+	OrgBotAccessTargetMailbox    OrgBotAccessTarget = "mailbox"
+)
+
+// Valid indicates whether the value is a known member of the OrgBotAccessTarget enum.
+func (e OrgBotAccessTarget) Valid() bool {
+	switch e {
+	case OrgBotAccessTargetChat:
+		return true
+	case OrgBotAccessTargetCredential:
+		return true
+	case OrgBotAccessTargetMailbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgEventKind.
+const (
+	BotEnded           OrgEventKind = "bot_ended"
+	BotRegistered      OrgEventKind = "bot_registered"
+	InvitationAccepted OrgEventKind = "invitation_accepted"
+	MailSent           OrgEventKind = "mail_sent"
+	MemberJoined       OrgEventKind = "member_joined"
+)
+
+// Valid indicates whether the value is a known member of the OrgEventKind enum.
+func (e OrgEventKind) Valid() bool {
+	switch e {
+	case BotEnded:
+		return true
+	case BotRegistered:
+		return true
+	case InvitationAccepted:
+		return true
+	case MailSent:
+		return true
+	case MemberJoined:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionBasis.
 const (
 	BasisOperation       PermissionBasis = "operation"
@@ -2673,9 +2742,12 @@ type BotUsage struct {
 	// Limit The bot-hours the month allows: the organization's own limit, else the deployment's configured default.
 	Limit int `json:"limit"`
 
-	// Notices What the organization was told this month, once each.
+	// Notices What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902).
 	Notices []struct {
-		At   time.Time           `json:"at"`
+		At time.Time `json:"at"`
+
+		// Bot The GRN of the bot whose workspace was stopped, on an `egress-limit` notice alone.
+		Bot  *string             `json:"bot,omitempty"`
 		Kind BotUsageNoticesKind `json:"kind"`
 	} `json:"notices"`
 
@@ -4433,6 +4505,30 @@ type OrderStep struct {
 	Process string    `json:"process"`
 }
 
+// OrgBotAccess defines model for OrgBotAccess.
+type OrgBotAccess struct {
+	Actor OrgBotAccessActor `json:"actor"`
+	Bot   string            `json:"bot"`
+
+	// BotName The registered bot's name.
+	BotName    string             `json:"botName"`
+	Id         string             `json:"id"`
+	OpenedAt   time.Time          `json:"openedAt"`
+	RecordedAt time.Time          `json:"recordedAt"`
+	Target     OrgBotAccessTarget `json:"target"`
+}
+
+// OrgBotAccessActor defines model for OrgBotAccess.Actor.
+type OrgBotAccessActor string
+
+// OrgBotAccessTarget defines model for OrgBotAccess.Target.
+type OrgBotAccessTarget string
+
+// OrgBotAccessList defines model for OrgBotAccessList.
+type OrgBotAccessList struct {
+	Entries []OrgBotAccess `json:"entries"`
+}
+
 // OrgConsent One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses.
 type OrgConsent struct {
 	// GrantedHere The path organization's half stands.
@@ -4483,6 +4579,61 @@ type OrgDeletionPreview struct {
 	//
 	// A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 	Counts OrgDeletionCounts `json:"counts"`
+}
+
+// OrgEvent defines model for OrgEvent.
+type OrgEvent struct {
+	At time.Time `json:"at"`
+
+	// Detail The role a member came in with, the bot's name, or the mail's subject.
+	Detail string       `json:"detail"`
+	Id     string       `json:"id"`
+	Kind   OrgEventKind `json:"kind"`
+
+	// Who The GRN of the principal it concerns.
+	Who     string `json:"who"`
+	WhoName string `json:"whoName"`
+}
+
+// OrgEventKind defines model for OrgEvent.Kind.
+type OrgEventKind string
+
+// OrgEventList defines model for OrgEventList.
+type OrgEventList struct {
+	Events []OrgEvent `json:"events"`
+}
+
+// OrgMail defines model for OrgMail.
+type OrgMail struct {
+	Body       string    `json:"body"`
+	Id         string    `json:"id"`
+	Org        string    `json:"org"`
+	OrgName    string    `json:"orgName"`
+	Sender     string    `json:"sender"`
+	SenderName string    `json:"senderName"`
+	SentAt     time.Time `json:"sentAt"`
+	Subject    string    `json:"subject"`
+}
+
+// OrgMailBody defines model for OrgMailBody.
+type OrgMailBody struct {
+	Body    string `json:"body"`
+	Subject string `json:"subject"`
+}
+
+// OrgMailList defines model for OrgMailList.
+type OrgMailList struct {
+	Mail []OrgMail `json:"mail"`
+}
+
+// OrgMailSent defines model for OrgMailSent.
+type OrgMailSent struct {
+	Id string `json:"id"`
+
+	// Recipients How many members it reached.
+	Recipients int       `json:"recipients"`
+	SentAt     time.Time `json:"sentAt"`
+	Subject    string    `json:"subject"`
 }
 
 // OrgSearch defines model for OrgSearch.
@@ -4753,6 +4904,33 @@ type ProductItemText struct {
 
 // ProductKind What the Store files a product under.
 type ProductKind string
+
+// ProductLimits defines model for ProductLimits.
+type ProductLimits struct {
+	// BotHoursPerMonth The most hours the organization's bots spend on orders in the period; absent when the organization set none.
+	BotHoursPerMonth *int `json:"botHoursPerMonth,omitempty"`
+
+	// BotMinutes The whole minutes the organization's bots spent on orders in the period
+	BotMinutes int `json:"botMinutes"`
+
+	// OrdersPerMonth The most orders the products receive in the period; absent when the organization set none.
+	OrdersPerMonth *int `json:"ordersPerMonth,omitempty"`
+
+	// OrdersPerPersonPerDay The most orders one person places against the products in 24 hours; absent when the organization set none.
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+
+	// Received The orders the products received in the period.
+	Received int       `json:"received"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+}
+
+// ProductLimitsInput defines model for ProductLimitsInput.
+type ProductLimitsInput struct {
+	BotHoursPerMonth      *int `json:"botHoursPerMonth,omitempty"`
+	OrdersPerMonth        *int `json:"ordersPerMonth,omitempty"`
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+}
 
 // ProductList defines model for ProductList.
 type ProductList struct {
@@ -5305,6 +5483,15 @@ type Org = string
 // OtherSlug defines model for other.
 type OtherSlug = string
 
+// PageBefore defines model for pageBefore.
+type PageBefore = time.Time
+
+// PageBeforeId defines model for pageBeforeId.
+type PageBeforeId = string
+
+// PageLimit defines model for pageLimit.
+type PageLimit = int
+
 // PageSize defines model for pageSize.
 type PageSize = int32
 
@@ -5357,6 +5544,18 @@ type ListMyBotRepliesParams struct {
 type ExportCoworkSharedPageParams struct {
 	// Format The file the page is exported to.
 	Format CoworkExportFormat `form:"format" json:"format"`
+}
+
+// ListMyOrgMailParams defines parameters for ListMyOrgMail.
+type ListMyOrgMailParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListOrgsParams defines parameters for ListOrgs.
@@ -5488,6 +5687,18 @@ type ListCredentialEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListOrgEventsParams defines parameters for ListOrgEvents.
+type ListOrgEventsParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
@@ -5583,6 +5794,18 @@ type ListProjectsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListOrgRegisteredBotAccessParams defines parameters for ListOrgRegisteredBotAccess.
+type ListOrgRegisteredBotAccessParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRegisteredBotAccessParams defines parameters for ListRegisteredBotAccess.
@@ -5838,6 +6061,9 @@ type PutInstanceDeclarationJSONRequestBody = DeclarationWrite
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationCreate
 
+// SendOrgMailJSONRequestBody defines body for SendOrgMail for application/json ContentType.
+type SendOrgMailJSONRequestBody = OrgMailBody
+
 // UpdateOrgMemberJSONRequestBody defines body for UpdateOrgMember for application/json ContentType.
 type UpdateOrgMemberJSONRequestBody = MemberUpdate
 
@@ -5882,6 +6108,9 @@ type ChangeProductItemJSONRequestBody = ProductItemText
 
 // HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
 type HandOnProductItemJSONRequestBody = ProductHandOn
+
+// SetProductLimitsJSONRequestBody defines body for SetProductLimits for application/json ContentType.
+type SetProductLimitsJSONRequestBody = ProductLimitsInput
 
 // SayToOrdererJSONRequestBody defines body for SayToOrderer for application/json ContentType.
 type SayToOrdererJSONRequestBody = OrderMessageDraft
@@ -6642,6 +6871,13 @@ type ClientInterface interface {
 	// Corresponds with POST /me/installations/{installation}/instances/{instance}/registration-token (the `ReissueMyInstanceRegistrationToken` operationId).
 	ReissueMyInstanceRegistrationToken(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
+	//
+	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+	//
+	// Corresponds with GET /me/org-mail (the `ListMyOrgMail` operationId).
+	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
 	// The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -7010,7 +7246,7 @@ type ClientInterface interface {
 
 	// GetBotUsage Read the organization's use of the default bot cluster this month. Requires the `member` role.
 	//
-	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
 	//
 	// Corresponds with GET /orgs/{org}/bot-usage (the `GetBotUsage` operationId).
 	GetBotUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7542,6 +7778,13 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListOrgEvents Read what happened in an organization beyond its audit records. Requires the `admin` role.
+	//
+	// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+	//
+	// Corresponds with GET /orgs/{org}/events (the `ListOrgEvents` operationId).
+	ListOrgEvents(ctx context.Context, org Org, params *ListOrgEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListGroups List an organization's groups. Requires the `member` role.
 	//
 	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -7944,6 +8187,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/leave (the `LeaveOrg` operationId).
 	LeaveOrg(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendOrgMailWithBody Send one mail to every member of an organization. Requires the `admin` role.
+	//
+	// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+	SendOrgMailWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendOrgMail Send one mail to every member of an organization. Requires the `admin` role.
+	//
+	// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+	SendOrgMail(ctx context.Context, org Org, body SendOrgMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListOrgMembers List members of an organization. Requires the `member` role.
 	//
@@ -8369,6 +8630,31 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
 	HandOnProductItem(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+	//
+	// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+	//
+	// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+	GetProductLimits(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProductLimitsWithBody Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimitsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimits(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
 	//
 	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
@@ -8626,6 +8912,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /orgs/{org}/projects/{project}/members/{member} (the `RemoveProjectMember` operationId).
 	RemoveProjectMember(ctx context.Context, org Org, projectSlug ProjectSlug, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListOrgRegisteredBotAccess Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+	//
+	// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+	//
+	// Corresponds with GET /orgs/{org}/registered-bot-access (the `ListOrgRegisteredBotAccess` operationId).
+	ListOrgRegisteredBotAccess(ctx context.Context, org Org, params *ListOrgRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRegisteredBots List the personal bots registered with an organization. Requires the `member` role.
 	//
@@ -9174,7 +9467,7 @@ type ClientInterface interface {
 
 	// PlaceOrderWithBody Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9183,7 +9476,7 @@ type ClientInterface interface {
 
 	// PlaceOrder Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10523,6 +10816,23 @@ func (c *Client) ReissueMyInstanceRegistrationToken(ctx context.Context, install
 	return c.Client.Do(req)
 }
 
+// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
+//
+// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+//
+// Corresponds with GET /me/org-mail (the `ListMyOrgMail` operationId).
+func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyOrgMailRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetMyPreferences Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -11351,7 +11661,7 @@ func (c *Client) InviteBotRegistration(ctx context.Context, org Org, body Invite
 
 // GetBotUsage Read the organization's use of the default bot cluster this month. Requires the `member` role.
 //
-// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
 //
 // Corresponds with GET /orgs/{org}/bot-usage (the `GetBotUsage` operationId).
 func (c *Client) GetBotUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12553,6 +12863,23 @@ func (c *Client) GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors 
 	return c.Client.Do(req)
 }
 
+// ListOrgEvents Read what happened in an organization beyond its audit records. Requires the `admin` role.
+//
+// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+//
+// Corresponds with GET /orgs/{org}/events (the `ListOrgEvents` operationId).
+func (c *Client) ListOrgEvents(ctx context.Context, org Org, params *ListOrgEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrgEventsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListGroups List an organization's groups. Requires the `member` role.
 //
 // Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -13486,6 +13813,44 @@ func (c *Client) LeaveOrg(ctx context.Context, org Org, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
+// SendOrgMailWithBody Send one mail to every member of an organization. Requires the `admin` role.
+//
+// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+func (c *Client) SendOrgMailWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendOrgMailRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendOrgMail Send one mail to every member of an organization. Requires the `admin` role.
+//
+// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+func (c *Client) SendOrgMail(ctx context.Context, org Org, body SendOrgMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendOrgMailRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListOrgMembers List members of an organization. Requires the `member` role.
 //
 // Corresponds with GET /orgs/{org}/members (the `ListOrgMembers` operationId).
@@ -14360,6 +14725,61 @@ func (c *Client) HandOnProductItem(ctx context.Context, org Org, productItemID P
 	return c.Client.Do(req)
 }
 
+// GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+//
+// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+//
+// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+func (c *Client) GetProductLimits(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProductLimitsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProductLimitsWithBody Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *Client) SetProductLimitsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProductLimitsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *Client) SetProductLimits(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProductLimitsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
 //
 // Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
@@ -14968,6 +15388,23 @@ func (c *Client) AddProjectMember(ctx context.Context, org Org, projectSlug Proj
 // Corresponds with DELETE /orgs/{org}/projects/{project}/members/{member} (the `RemoveProjectMember` operationId).
 func (c *Client) RemoveProjectMember(ctx context.Context, org Org, projectSlug ProjectSlug, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveProjectMemberRequest(c.Server, org, projectSlug, memberGrn)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListOrgRegisteredBotAccess Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+//
+// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+//
+// Corresponds with GET /orgs/{org}/registered-bot-access (the `ListOrgRegisteredBotAccess` operationId).
+func (c *Client) ListOrgRegisteredBotAccess(ctx context.Context, org Org, params *ListOrgRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrgRegisteredBotAccessRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16195,7 +16632,7 @@ func (c *Client) GetStoreProductImage(ctx context.Context, productID ProductID, 
 
 // PlaceOrderWithBody Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16214,7 +16651,7 @@ func (c *Client) PlaceOrderWithBody(ctx context.Context, productID ProductID, co
 
 // PlaceOrder Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18310,6 +18747,84 @@ func NewReissueMyInstanceRegistrationTokenRequest(server string, installationSlu
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyOrgMailRequest constructs an http.Request for the ListMyOrgMail method
+func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/org-mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BeforeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -22603,6 +23118,91 @@ func NewGetOrgDeletionPreviewRequest(server string, org Org) (*http.Request, err
 	return req, nil
 }
 
+// NewListOrgEventsRequest constructs an http.Request for the ListOrgEvents method
+func NewListOrgEventsRequest(server string, org Org, params *ListOrgEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/events"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BeforeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListGroupsRequest constructs an http.Request for the ListGroups method
 func NewListGroupsRequest(server string, org Org, params *ListGroupsParams) (*http.Request, error) {
 	var err error
@@ -24558,6 +25158,53 @@ func NewLeaveOrgRequest(server string, org Org) (*http.Request, error) {
 	return req, nil
 }
 
+// NewSendOrgMailRequest calls the generic SendOrgMail builder with application/json body
+func NewSendOrgMailRequest(server string, org Org, body SendOrgMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendOrgMailRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewSendOrgMailRequestWithBody constructs an http.Request for the SendOrgMail method, with any body, and a specified content type
+func NewSendOrgMailRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListOrgMembersRequest constructs an http.Request for the ListOrgMembers method
 func NewListOrgMembersRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -26109,6 +26756,87 @@ func NewHandOnProductItemRequestWithBody(server string, org Org, productItemID P
 	return req, nil
 }
 
+// NewGetProductLimitsRequest constructs an http.Request for the GetProductLimits method
+func NewGetProductLimitsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-limits"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetProductLimitsRequest calls the generic SetProductLimits builder with application/json body
+func NewSetProductLimitsRequest(server string, org Org, body SetProductLimitsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetProductLimitsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewSetProductLimitsRequestWithBody constructs an http.Request for the SetProductLimits method, with any body, and a specified content type
+func NewSetProductLimitsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-limits"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetReceivedOrderRequest constructs an http.Request for the GetReceivedOrder method
 func NewGetReceivedOrderRequest(server string, org Org, orderID OrderID) (*http.Request, error) {
 	var err error
@@ -27355,6 +28083,91 @@ func NewRemoveProjectMemberRequest(server string, org Org, projectSlug ProjectSl
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListOrgRegisteredBotAccessRequest constructs an http.Request for the ListOrgRegisteredBotAccess method
+func NewListOrgRegisteredBotAccessRequest(server string, org Org, params *ListOrgRegisteredBotAccessParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bot-access"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BeforeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -30515,6 +31328,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /me/installations/{installation}/instances/{instance}/registration-token (the `ReissueMyInstanceRegistrationToken` operationId).
 	ReissueMyInstanceRegistrationTokenWithResponse(ctx context.Context, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*ReissueMyInstanceRegistrationTokenResponse, error)
 
+	// ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
+	//
+	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/org-mail (the `ListMyOrgMail` operationId).
+	ListMyOrgMailWithResponse(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*ListMyOrgMailResponse, error)
+
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
 	// The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -30931,7 +31753,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
 	//
-	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31543,6 +32365,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreviewWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetOrgDeletionPreviewResponse, error)
 
+	// ListOrgEventsWithResponse Read what happened in an organization beyond its audit records. Requires the `admin` role.
+	//
+	// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/events (the `ListOrgEvents` operationId).
+	ListOrgEventsWithResponse(ctx context.Context, org Org, params *ListOrgEventsParams, reqEditors ...RequestEditorFn) (*ListOrgEventsResponse, error)
+
 	// ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 	//
 	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -32000,6 +32831,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/leave (the `LeaveOrg` operationId).
 	LeaveOrgWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*LeaveOrgResponse, error)
 
+	// SendOrgMailWithBodyWithResponse Send one mail to every member of an organization. Requires the `admin` role.
+	//
+	// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+	SendOrgMailWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendOrgMailResponse, error)
+
+	// SendOrgMailWithResponse Send one mail to every member of an organization. Requires the `admin` role.
+	//
+	// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+	SendOrgMailWithResponse(ctx context.Context, org Org, body SendOrgMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendOrgMailResponse, error)
+
 	// ListOrgMembersWithResponse List members of an organization. Requires the `member` role.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -32454,6 +33303,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
 	HandOnProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*HandOnProductItemResponse, error)
 
+	// GetProductLimitsWithResponse Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+	//
+	// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+	GetProductLimitsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetProductLimitsResponse, error)
+
+	// SetProductLimitsWithBodyWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimitsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error)
+
+	// SetProductLimitsWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimitsWithResponse(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error)
+
 	// GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -32741,6 +33617,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /orgs/{org}/projects/{project}/members/{member} (the `RemoveProjectMember` operationId).
 	RemoveProjectMemberWithResponse(ctx context.Context, org Org, projectSlug ProjectSlug, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*RemoveProjectMemberResponse, error)
+
+	// ListOrgRegisteredBotAccessWithResponse Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+	//
+	// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/registered-bot-access (the `ListOrgRegisteredBotAccess` operationId).
+	ListOrgRegisteredBotAccessWithResponse(ctx context.Context, org Org, params *ListOrgRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*ListOrgRegisteredBotAccessResponse, error)
 
 	// ListRegisteredBotsWithResponse List the personal bots registered with an organization. Requires the `member` role.
 	//
@@ -33341,7 +34226,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33350,7 +34235,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -36680,6 +37565,68 @@ func (r ReissueMyInstanceRegistrationTokenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReissueMyInstanceRegistrationTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyOrgMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgMailList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyOrgMailResponse) GetJSON200() *OrgMailList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListMyOrgMailResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyOrgMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyOrgMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyOrgMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyOrgMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyOrgMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyOrgMailResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42904,6 +43851,82 @@ func (r GetOrgDeletionPreviewResponse) ContentType() string {
 	return ""
 }
 
+type ListOrgEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgEventList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListOrgEventsResponse) GetJSON200() *OrgEventList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListOrgEventsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListOrgEventsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListOrgEventsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListOrgEventsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListOrgEventsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOrgEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOrgEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOrgEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOrgEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListGroupsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -45720,6 +46743,82 @@ func (r LeaveOrgResponse) ContentType() string {
 	return ""
 }
 
+type SendOrgMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrgMailSent
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendOrgMailResponse) GetJSON201() *OrgMailSent {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SendOrgMailResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SendOrgMailResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SendOrgMailResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SendOrgMailResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SendOrgMailResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendOrgMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendOrgMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendOrgMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendOrgMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrgMembersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -48070,6 +49169,151 @@ func (r HandOnProductItemResponse) ContentType() string {
 	return ""
 }
 
+type GetProductLimitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductLimits
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProductLimitsResponse) GetJSON200() *ProductLimits {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProductLimitsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetProductLimitsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProductLimitsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetProductLimitsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProductLimitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProductLimitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProductLimitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProductLimitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetProductLimitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductLimits
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetProductLimitsResponse) GetJSON200() *ProductLimits {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetProductLimitsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetProductLimitsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetProductLimitsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetProductLimitsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetProductLimitsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetProductLimitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetProductLimitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetProductLimitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetProductLimitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetReceivedOrderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49886,6 +51130,82 @@ func (r RemoveProjectMemberResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RemoveProjectMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListOrgRegisteredBotAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgBotAccessList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListOrgRegisteredBotAccessResponse) GetJSON200() *OrgBotAccessList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListOrgRegisteredBotAccessResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListOrgRegisteredBotAccessResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListOrgRegisteredBotAccessResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListOrgRegisteredBotAccessResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListOrgRegisteredBotAccessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOrgRegisteredBotAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOrgRegisteredBotAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOrgRegisteredBotAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOrgRegisteredBotAccessResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53211,6 +54531,8 @@ type PlaceOrderResponse struct {
 	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
 }
@@ -53238,6 +54560,11 @@ func (r PlaceOrderResponse) GetJSON403() *Error {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r PlaceOrderResponse) GetJSON404() *Error {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PlaceOrderResponse) GetJSON429() *Error {
+	return r.JSON429
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -54374,6 +55701,21 @@ func (c *ClientWithResponses) ReissueMyInstanceRegistrationTokenWithResponse(ctx
 	return ParseReissueMyInstanceRegistrationTokenResponse(rsp)
 }
 
+// ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
+//
+// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/org-mail (the `ListMyOrgMail` operationId).
+func (c *ClientWithResponses) ListMyOrgMailWithResponse(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*ListMyOrgMailResponse, error) {
+	rsp, err := c.ListMyOrgMail(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyOrgMailResponse(rsp)
+}
+
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -55066,7 +56408,7 @@ func (c *ClientWithResponses) InviteBotRegistrationWithResponse(ctx context.Cont
 
 // GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
 //
-// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -56080,6 +57422,21 @@ func (c *ClientWithResponses) GetOrgDeletionPreviewWithResponse(ctx context.Cont
 	return ParseGetOrgDeletionPreviewResponse(rsp)
 }
 
+// ListOrgEventsWithResponse Read what happened in an organization beyond its audit records. Requires the `admin` role.
+//
+// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/events (the `ListOrgEvents` operationId).
+func (c *ClientWithResponses) ListOrgEventsWithResponse(ctx context.Context, org Org, params *ListOrgEventsParams, reqEditors ...RequestEditorFn) (*ListOrgEventsResponse, error) {
+	rsp, err := c.ListOrgEvents(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOrgEventsResponse(rsp)
+}
+
 // ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 //
 // Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
@@ -56855,6 +58212,36 @@ func (c *ClientWithResponses) LeaveOrgWithResponse(ctx context.Context, org Org,
 	return ParseLeaveOrgResponse(rsp)
 }
 
+// SendOrgMailWithBodyWithResponse Send one mail to every member of an organization. Requires the `admin` role.
+//
+// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+func (c *ClientWithResponses) SendOrgMailWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendOrgMailResponse, error) {
+	rsp, err := c.SendOrgMailWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendOrgMailResponse(rsp)
+}
+
+// SendOrgMailWithResponse Send one mail to every member of an organization. Requires the `admin` role.
+//
+// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/mail (the `SendOrgMail` operationId).
+func (c *ClientWithResponses) SendOrgMailWithResponse(ctx context.Context, org Org, body SendOrgMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendOrgMailResponse, error) {
+	rsp, err := c.SendOrgMail(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendOrgMailResponse(rsp)
+}
+
 // ListOrgMembersWithResponse List members of an organization. Requires the `member` role.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -57579,6 +58966,51 @@ func (c *ClientWithResponses) HandOnProductItemWithResponse(ctx context.Context,
 	return ParseHandOnProductItemResponse(rsp)
 }
 
+// GetProductLimitsWithResponse Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+//
+// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+func (c *ClientWithResponses) GetProductLimitsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetProductLimitsResponse, error) {
+	rsp, err := c.GetProductLimits(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProductLimitsResponse(rsp)
+}
+
+// SetProductLimitsWithBodyWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *ClientWithResponses) SetProductLimitsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error) {
+	rsp, err := c.SetProductLimitsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProductLimitsResponse(rsp)
+}
+
+// SetProductLimitsWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *ClientWithResponses) SetProductLimitsWithResponse(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error) {
+	rsp, err := c.SetProductLimits(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProductLimitsResponse(rsp)
+}
+
 // GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -58081,6 +59513,21 @@ func (c *ClientWithResponses) RemoveProjectMemberWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseRemoveProjectMemberResponse(rsp)
+}
+
+// ListOrgRegisteredBotAccessWithResponse Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+//
+// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/registered-bot-access (the `ListOrgRegisteredBotAccess` operationId).
+func (c *ClientWithResponses) ListOrgRegisteredBotAccessWithResponse(ctx context.Context, org Org, params *ListOrgRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*ListOrgRegisteredBotAccessResponse, error) {
+	rsp, err := c.ListOrgRegisteredBotAccess(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOrgRegisteredBotAccessResponse(rsp)
 }
 
 // ListRegisteredBotsWithResponse List the personal bots registered with an organization. Requires the `member` role.
@@ -59084,7 +60531,7 @@ func (c *ClientWithResponses) GetStoreProductImageWithResponse(ctx context.Conte
 
 // PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -59099,7 +60546,7 @@ func (c *ClientWithResponses) PlaceOrderWithBodyWithResponse(ctx context.Context
 
 // PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -61727,6 +63174,53 @@ func ParseReissueMyInstanceRegistrationTokenResponse(rsp *http.Response) (*Reiss
 			headers.CacheControl = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListMyOrgMailResponse parses an HTTP response from a ListMyOrgMailWithResponse call
+func ParseListMyOrgMailResponse(rsp *http.Response) (*ListMyOrgMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyOrgMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -66666,6 +68160,67 @@ func ParseGetOrgDeletionPreviewResponse(rsp *http.Response) (*GetOrgDeletionPrev
 	return response, nil
 }
 
+// ParseListOrgEventsResponse parses an HTTP response from a ListOrgEventsWithResponse call
+func ParseListOrgEventsResponse(rsp *http.Response) (*ListOrgEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOrgEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgEventList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListGroupsResponse parses an HTTP response from a ListGroupsWithResponse call
 func ParseListGroupsResponse(rsp *http.Response) (*ListGroupsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -68933,6 +70488,67 @@ func ParseLeaveOrgResponse(rsp *http.Response) (*LeaveOrgResponse, error) {
 	return response, nil
 }
 
+// ParseSendOrgMailResponse parses an HTTP response from a SendOrgMailWithResponse call
+func ParseSendOrgMailResponse(rsp *http.Response) (*SendOrgMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendOrgMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrgMailSent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListOrgMembersResponse parses an HTTP response from a ListOrgMembersWithResponse call
 func ParseListOrgMembersResponse(rsp *http.Response) (*ListOrgMembersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -70974,6 +72590,121 @@ func ParseHandOnProductItemResponse(rsp *http.Response) (*HandOnProductItemRespo
 	return response, nil
 }
 
+// ParseGetProductLimitsResponse parses an HTTP response from a GetProductLimitsWithResponse call
+func ParseGetProductLimitsResponse(rsp *http.Response) (*GetProductLimitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProductLimitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductLimits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetProductLimitsResponse parses an HTTP response from a SetProductLimitsWithResponse call
+func ParseSetProductLimitsResponse(rsp *http.Response) (*SetProductLimitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetProductLimitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductLimits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetReceivedOrderResponse parses an HTTP response from a GetReceivedOrderWithResponse call
 func ParseGetReceivedOrderResponse(rsp *http.Response) (*GetReceivedOrderResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -72418,6 +74149,67 @@ func ParseRemoveProjectMemberResponse(rsp *http.Response) (*RemoveProjectMemberR
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListOrgRegisteredBotAccessResponse parses an HTTP response from a ListOrgRegisteredBotAccessWithResponse call
+func ParseListOrgRegisteredBotAccessResponse(rsp *http.Response) (*ListOrgRegisteredBotAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOrgRegisteredBotAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgBotAccessList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -75088,6 +76880,13 @@ func ParsePlaceOrderResponse(rsp *http.Response) (*PlaceOrderResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

@@ -85,9 +85,6 @@ const REGISTRATION_ENDED = "registeredbot:ended";
 // The event the core sends when a chat's notification is clicked, with
 // an OpenedChat.
 const OPEN_CHAT = "open-chat";
-// The event the core sends when a hand-off's notification is clicked,
-// with the item's id.
-const OPEN_ITEM = "open-item";
 
 // The chat a clicked notification names: the participant whose chat
 // with the owner it is, and the message in it told of.
@@ -186,10 +183,6 @@ export const core = {
       const chat = openedChat(event.data);
       if (chat) open(chat);
     }),
-  // Calls open with the item a clicked notification names, and answers
-  // what ends that.
-  onOpenItem: (open: (item: string) => void) =>
-    Events.On(OPEN_ITEM, (event) => open(event.data as string)),
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>
     await PlaceService.Stop(name, mode),

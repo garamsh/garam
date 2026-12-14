@@ -227,3 +227,51 @@ func TestUsageNotifier_WordsAStopInKorean(t *testing.T) {
 	assert.Equal(t, "Acme 봇 중지됨", sent[0].Title)
 	assert.Contains(t, sent[0].Body, "운영자에게 요청하세요")
 }
+
+func TestUsageNotifier_TellsEachStopOfABotsWorkspaceForItsEgressOnce(t *testing.T) {
+	first := organization.UsageNotice{Kind: "egress-limit", At: stoppedAt, Bot: "rev"}
+	second := organization.UsageNotice{Kind: "egress-limit", At: stoppedAt.Add(time.Minute), Bot: "mira"}
+	orgs := &usageOrgs{
+		joined: []organization.Joined{{ID: "acme", Name: "Acme"}, {ID: "beta", Name: "Beta"}},
+		roles:  map[string]string{"acme": "owner", "beta": "member"},
+		reads: []map[string]usageRead{
+			{"acme": {notices: []organization.UsageNotice{first}}, "beta": {notices: []organization.UsageNotice{first}}},
+			{"acme": {notices: []organization.UsageNotice{first, second}}},
+			{"acme": {notices: []organization.UsageNotice{first, second}}},
+		},
+	}
+	told := toldStore{"acme": stoppedAt.Add(-time.Hour), "beta": stoppedAt.Add(-time.Hour)}
+
+	sent, failed := usageRun(t, orgs, told, nil)
+
+	assert.Empty(t, failed)
+	require.Len(t, sent, 2, "each stop once, the first one too though it came while the app was closed, and none to a member")
+	assert.Equal(t, "rev's workspace stopped in Acme", sent[0].Title)
+	assert.Contains(t, sent[0].Body, "network use")
+	assert.Equal(t, "mira's workspace stopped in Acme", sent[1].Title)
+	assert.NotEqual(t, sent[0].ID, sent[1].ID)
+	assert.Equal(t, second.At, told["acme"])
+}
+
+func TestUsageNotifier_WordsAStopForEgressInKorean(t *testing.T) {
+	orgs := &usageOrgs{
+		joined: []organization.Joined{{ID: "acme", Name: "Acme"}},
+		roles:  map[string]string{"acme": "admin"},
+		reads: []map[string]usageRead{{"acme": {notices: []organization.UsageNotice{
+			{Kind: "egress-limit", At: stoppedAt, Bot: "rev"},
+		}}}},
+	}
+	speech := app.NewSpeech(func(context.Context) (account.Language, error) { return "ko", nil }, "en_US.UTF-8")
+	var sent []app.Notification
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sleep := func(context.Context, time.Duration) error { cancel(); return ctx.Err() }
+	told := toldStore{"acme": stoppedAt.Add(-time.Hour)}
+
+	app.NewUsageNotifier(orgs, told, func(n app.Notification) error { sent = append(sent, n); return nil }, sleep, speech).
+		Run(ctx, func(err error) { t.Error(err) })
+
+	require.Len(t, sent, 1)
+	assert.Equal(t, "Acme의 rev 작업 공간 중지됨", sent[0].Title)
+	assert.Contains(t, sent[0].Body, "네트워크 사용량")
+}

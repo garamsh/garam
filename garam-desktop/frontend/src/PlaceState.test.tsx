@@ -91,7 +91,6 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     onRegistrationEnded: () => () => {},
     accessTrouble: async () => [],
     onOpenChat: () => () => {},
-    onOpenItem: () => () => {},
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),
     start: async () => {},

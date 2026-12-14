@@ -29,8 +29,81 @@ var (
 	ErrFileCount     = errorx.NewWithCode(errorx.KindInvalidArgument, "order.file_count", "an order carries at most 10 attached documents and 20 result files", nil)
 	ErrFileNotFound  = errorx.NewWithCode(errorx.KindNotFound, "order.file_not_found", "file not found", nil)
 	ErrFileKept      = errorx.NewWithCode(errorx.KindFailedPrecondition, "order.file_kept", "an attached document is the orderer's record and is not removed; a result file is", nil)
+	ErrReceiveLimit  = errorx.NewWithCode(errorx.KindResourceExhausted, "order.receive_limit", "the maker takes no more orders this month; try again next month or ask the maker", nil)
+	ErrPlaceLimit    = errorx.NewWithCode(errorx.KindResourceExhausted, "order.place_limit", "the maker takes no more orders from one person today; try again later", nil)
+	ErrBotTimeLimit  = errorx.NewWithCode(errorx.KindResourceExhausted, "order.bot_time_limit", "the maker's bots have spent the hours it allows on orders this month; try again next month or ask the maker", nil)
+	ErrLimitValue    = errorx.NewWithCode(errorx.KindInvalidArgument, "order.limit_value", "a limit is a whole number from 1 to 1000000, or none", nil)
 	ErrNoProcess     = errorx.NewWithCode(errorx.KindFailedPrecondition, "order.no_process", "the product has no process to take an order", nil)
 )
+
+// MaxLimit is the largest limit an organization sets; a limit above it
+// is none in all but name.
+const MaxLimit = 1000000
+
+// Limits are the limits an organization sets on the orders its products
+// receive. The platform sets none: a nil limit is no limit, and every
+// organization starts with both nil (ADR-0284).
+type Limits struct {
+	// PerMonth is how many orders its products receive in a calendar
+	// month (UTC), withdrawn ones included.
+	PerMonth *int
+	// PerPersonPerDay is how many orders one person places against its
+	// products in 24 hours.
+	PerPersonPerDay *int
+	// BotHoursPerMonth is how many hours its bots spend on the orders
+	// in a calendar month (UTC): the time an order's item spends at a
+	// process one of its bots owns.
+	BotHoursPerMonth *int
+}
+
+// Valid answers ErrLimitValue for a limit that is set and not from 1 to
+// MaxLimit.
+func (l Limits) Valid() error {
+	for _, v := range []*int{l.PerMonth, l.PerPersonPerDay, l.BotHoursPerMonth} {
+		if v != nil && (*v < 1 || *v > MaxLimit) {
+			return ErrLimitValue
+		}
+	}
+	return nil
+}
+
+// Usage is what an organization's products received in the current
+// period against the limits it set.
+type Usage struct {
+	Limits Limits
+	// Since and Until bound the period: the calendar month, UTC.
+	Since, Until time.Time
+	// BotMinutes is the time the maker's bots spent on orders in the
+	// period, in whole minutes.
+	BotMinutes int
+	// Received counts the orders placed in the period.
+	Received int
+}
+
+// Admit answers whether an order may be placed: nil, or the limit it is
+// refused at. placed is how many orders its orderer placed against the
+// maker in the last 24 hours and received how many the maker's products
+// received this month, and botMinutes how long its bots have spent on
+// orders this month. An unset limit refuses nothing.
+func Admit(l Limits, placed, received, botMinutes int) error {
+	if l.PerPersonPerDay != nil && placed >= *l.PerPersonPerDay {
+		return ErrPlaceLimit
+	}
+	if l.PerMonth != nil && received >= *l.PerMonth {
+		return ErrReceiveLimit
+	}
+	if l.BotHoursPerMonth != nil && botMinutes >= *l.BotHoursPerMonth*60 {
+		return ErrBotTimeLimit
+	}
+	return nil
+}
+
+// Period answers the calendar month of at, in UTC.
+func Period(at time.Time) (since, until time.Time) {
+	at = at.UTC()
+	since = time.Date(at.Year(), at.Month(), 1, 0, 0, 0, 0, time.UTC)
+	return since, since.AddDate(0, 1, 0)
+}
 
 // Limits of the files an order carries.
 const (
@@ -279,6 +352,11 @@ type Market interface {
 	// Place records the order and the item that carries it at the
 	// product's first process, in one step.
 	Place(ctx context.Context, product string, by string, d OrderDraft, forGRN string) (Order, error)
+	// Usage answers what the organization's products received this
+	// month against the limits it set.
+	Usage(ctx context.Context, org grn.GRN) (Usage, error)
+	// SetLimits replaces the organization's limits.
+	SetLimits(ctx context.Context, org grn.GRN, l Limits) error
 	// Placed lists the orders by placed by, newest first.
 	Placed(ctx context.Context, by string) ([]Order, error)
 	// Received lists the orders of the organization's products, of one

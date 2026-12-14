@@ -23,6 +23,14 @@ export function BotUsage({
 }) {
   const t = useT();
   const { date } = useFormat();
+  // An egress-limit notice names the bot whose workspace was stopped,
+  // one for each stop (garam#2902).
+  const noticeWords = (notice: NonNullable<Usage["notices"]>[number]) =>
+    notice.kind === "egress-limit"
+      ? t("usage.egressLimit", { bot: notice.bot ?? "" })
+      : NOTICES[notice.kind]
+        ? t(NOTICES[notice.kind])
+        : notice.kind;
   const read = useCallback(() => core.botUsage(org), [core, org]);
   const { data: usage, failure } = usePolled(read);
   if (failure)
@@ -76,8 +84,8 @@ export function BotUsage({
           className="text-xs text-muted-foreground"
         >
           {(usage.notices ?? []).map((notice) => (
-            <li key={`${notice.kind}-${notice.at}`}>
-              {NOTICES[notice.kind] ? t(NOTICES[notice.kind]) : notice.kind} ·{" "}
+            <li key={`${notice.kind}-${notice.bot ?? ""}-${notice.at}`}>
+              {noticeWords(notice)} ·{" "}
               {date(notice.at, { month: "short", day: "numeric" })}
             </li>
           ))}

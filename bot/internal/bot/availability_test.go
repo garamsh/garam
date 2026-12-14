@@ -1,6 +1,7 @@
 package bot_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
 	"github.com/garamsh/garam/bot/api/workspace-access/v1alpha1/reference"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 )
 
@@ -89,6 +91,21 @@ func TestAvailabilityOf_NamesEachReasonFromTheStateTheBotIsDrivenInto(t *testing
 			driver := runDriverOn(t, startAdapter(t), driverBot(agentfake.Harness), source, &sleeps{}, &logs{})
 			require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonSourceUnavailable }, wait, time.Millisecond)
 			return withSession(bot.WorkspaceStatus{}, driver.Status())
+		},
+	}, {
+		name: "a workspace its place stopped for its egress", reason: bot.AvailabilityEgressLimit, source: true,
+		status: func(t *testing.T) bot.Status {
+			place := startPlace(t)
+			uid, _, credential := place.bot()
+			w, _ := drive(t, place, credential, &sleeps{})
+			writtenAt(t, w)
+			place.fixture(nil, "workspace", uid, attachment, "--egress-limit")
+			_, err := w.Dial(context.Background())
+			require.Error(t, err)
+			require.Eventually(t, func() bool { return w.Status().Reason == workspace.StopEgressLimit }, 10*time.Second, 5*time.Millisecond)
+			driver := runDriver(t, notReady(), driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
+			require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonWaitingForWorkspace }, wait, time.Millisecond)
+			return withSession(w.Status(), driver.Status())
 		},
 	}, {
 		name: "a bot with no workspace", reason: bot.AvailabilityNoWorkspace, source: true,

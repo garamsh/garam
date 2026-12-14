@@ -8,7 +8,6 @@ import type { Core } from "./place";
 
 const CHOICES: [keyof Kinds, Word, Word][] = [
   ["chats", "notifications.chats", "notifications.chatsHint"],
-  ["handOffs", "notifications.handOffs", "notifications.handOffsHint"],
   ["faults", "notifications.faults", "notifications.faultsHint"],
 ];
 

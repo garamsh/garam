@@ -160,6 +160,17 @@ export {
   type BotCreationRequest,
 } from "./api/bot-requests";
 export {
+  lookupMyOrgMail,
+  OrgMailLimit,
+  type OrgMail,
+  type OrgMailCursor,
+} from "./api/org-mail";
+export {
+  lookupOrgEvents,
+  type OrgEvent,
+  type OrgEventKind,
+} from "./api/org-events";
+export {
   lookupChatMessages,
   lookupChats,
   type ChatList,
@@ -215,6 +226,7 @@ export {
   lookupProductBoard,
   lookupProductOrder,
   lookupProductOrders,
+  lookupProductLimits,
   lookupProducts,
   type Product,
   type ProductBoard,

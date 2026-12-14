@@ -54,9 +54,11 @@ const HeaderAuthenticate = "WWW-Authenticate"
 type Workspace struct {
 	Attachment string          `json:"attachment"`
 	Phase      workspace.Phase `json:"phase"`
-	Reason     string          `json:"reason,omitempty"`
-	Model      Model           `json:"model"`
-	Tools      []Tool          `json:"tools"`
+	// Reason says why a pending, failed or unknown workspace is so, and names the place's own stop of a
+	// stopped one, as interface 3's StopEgressLimit (WS-1, LIFE-6). Release 0.8.0.
+	Reason string `json:"reason,omitempty"`
+	Model  Model  `json:"model"`
+	Tools  []Tool `json:"tools"`
 }
 
 // Model is the model gateway the workspace reaches.

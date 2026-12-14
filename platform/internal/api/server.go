@@ -20,6 +20,7 @@ import (
 	"github.com/garamsh/garam/platform/internal/modelkey"
 	"github.com/garamsh/garam/platform/internal/operator"
 	"github.com/garamsh/garam/platform/internal/org"
+	"github.com/garamsh/garam/platform/internal/orgevent"
 	"github.com/garamsh/garam/platform/internal/policydecision"
 	"github.com/garamsh/garam/platform/internal/policyfeed"
 	"github.com/garamsh/garam/platform/internal/policyrelay"
@@ -69,6 +70,7 @@ type Server struct {
 	botRequests   botrequest.Store
 	products      product.Store
 	chats         chat.Store
+	orgEvents     orgevent.Store
 	presences     presence.Store
 	cowork        document.NodeStore
 	market        product.Market

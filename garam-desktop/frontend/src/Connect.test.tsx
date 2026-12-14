@@ -119,7 +119,6 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
   onOpenChat: () => () => {},
-  onOpenItem: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},

@@ -30,6 +30,7 @@ export type {
     OrderStep,
     OrderingName,
     Org,
+    OrgMail,
     Person,
     Place,
     Process,

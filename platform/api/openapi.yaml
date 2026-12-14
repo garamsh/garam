@@ -3919,6 +3919,142 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bot-access:
+    get:
+      operationId: listOrgRegisteredBotAccess
+      tags: [registration]
+      summary: Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+      description: >-
+        The entries of every registered bot of the organization, active
+        or ended, newest first, with the name of the bot each opened
+        (ADR-0282). It answers what `listRegisteredBotAccess` answers for
+        one bot, so an administrator reads the organization's record in
+        one call. At most `limit` entries, 100 at most and by default;
+        a caller reaches older ones by asking again with `before` set to
+        the oldest `openedAt` it holds. Authorized as `iam:bot.register`
+        on the organization, like the per-bot read: a member who is not
+        an administrator is refused with 403.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
+        - $ref: '#/components/parameters/pageLimit'
+      responses:
+        '200':
+          description: The entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgBotAccessList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/events:
+    get:
+      operationId: listOrgEvents
+      tags: [org]
+      summary: Read what happened in an organization beyond its audit records. Requires the `admin` role.
+      description: >-
+        A member who joined, an invitation accepted, a registered bot
+        registered or ended, and mail sent to every member, newest first
+        (ADR-0282). Each names who it concerns, what and when. It is read
+        off the records that hold the facts, and it holds no policy write
+        or denial: those are the audit records. At most `limit` events,
+        100 at most and by default; older ones are reached with `before`.
+        Authorized as `iam:event.read` on the organization, which
+        administrators hold: a member is refused with 403.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
+        - $ref: '#/components/parameters/pageLimit'
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgEventList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/mail:
+    post:
+      operationId: sendOrgMail
+      tags: [org]
+      summary: Send one mail to every member of an organization. Requires the `admin` role.
+      description: >-
+        Keeps one mail and one delivery for each member the organization
+        has at that moment, in one transaction (ADR-0282); a member who
+        joins later does not read it. Bots are not members and receive
+        none. A member reads what they were sent with `listMyOrgMail`.
+        Authorized as `iam:mail.send` on the organization, which
+        administrators hold: a member is refused with 403.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgMailBody'
+      responses:
+        '201':
+          description: The mail, kept, and how many members it reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgMailSent'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/org-mail:
+    get:
+      operationId: listMyOrgMail
+      tags: [org]
+      summary: Read the mail organizations sent to every member that reached the caller.
+      description: >-
+        Newest first, from every organization the caller was a member of
+        when it was sent, including one they have since left. At most
+        100; older ones are reached with `before`.
+      parameters:
+        - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
+        - $ref: '#/components/parameters/pageLimit'
+      responses:
+        '200':
+          description: The mail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgMailList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/model-keys:
     get:
       operationId: listModelKeys
@@ -4025,7 +4161,8 @@ paths:
         The bot-hours the organization's bots used on the default bot
         cluster this calendar month (UTC), the limit it has, where that
         stands (`ok`, `warning` or `limit`) and the notices it was told
-        (ADR-0237). A bot-hour is counted when a bot's token is
+        (ADR-0237), with each stop of a bot's workspace for its egress
+        (garam#2902). A bot-hour is counted when a bot's token is
         exchanged. Authorized as `iam:bot.read` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -8454,7 +8591,7 @@ paths:
         - registeredBotCredential: []
       summary: Order a published product. Requires a signed-in person.
       description: >-
-        The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+        The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
       parameters:
         - $ref: '#/components/parameters/product'
       requestBody:
@@ -8477,6 +8614,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -8782,6 +8921,64 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/product-limits:
+    get:
+      operationId: getProductLimits
+      tags: [product]
+      summary: Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+      description: >-
+        The limits the organization set, the orders its products received and the minutes its
+        bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set
+        is no limit: the platform sets none.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The limits and the month's usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductLimits'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: setProductLimits
+      tags: [product]
+      summary: Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+      description: >-
+        Replaces all the limits. A limit that is omitted is removed, and an
+        organization with none takes every order. A limit is a whole number from 1 to 1000000.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductLimitsInput'
+      responses:
+        '200':
+          description: The limits as set, with the month's usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductLimits'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -9440,6 +9637,35 @@ components:
         `resourceType`.
       schema:
         type: string
+    pageBefore:
+      name: before
+      in: query
+      required: false
+      description: Only what happened before this time.
+      schema:
+        type: string
+        format: date-time
+    pageBeforeId:
+      name: beforeId
+      in: query
+      required: false
+      description: >-
+        With `before`, the id of the oldest entry held: only what is older
+        than that entry, so entries of one instant are neither skipped nor
+        repeated between pages.
+      schema:
+        type: string
+        maxLength: 200
+    pageLimit:
+      name: limit
+      in: query
+      required: false
+      description: At most this many, 1 to 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 100
     limit:
       name: limit
       in: query
@@ -11998,6 +12224,122 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BotAccess'
+    OrgBotAccess:
+      type: object
+      required: [id, bot, botName, actor, target, openedAt, recordedAt]
+      properties:
+        id:
+          type: string
+        bot:
+          type: string
+        botName:
+          type: string
+          description: The registered bot's name.
+        actor:
+          type: string
+          enum: [owner, personal_bot]
+        target:
+          type: string
+          enum: [mailbox, chat, credential]
+        openedAt:
+          type: string
+          format: date-time
+        recordedAt:
+          type: string
+          format: date-time
+    OrgBotAccessList:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgBotAccess'
+    OrgEvent:
+      type: object
+      required: [id, kind, who, whoName, detail, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [member_joined, invitation_accepted, bot_registered, bot_ended, mail_sent]
+        who:
+          type: string
+          description: The GRN of the principal it concerns.
+        whoName:
+          type: string
+        detail:
+          type: string
+          description: >-
+            The role a member came in with, the bot's name, or the mail's
+            subject.
+        at:
+          type: string
+          format: date-time
+    OrgEventList:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgEvent'
+    OrgMailBody:
+      type: object
+      required: [subject, body]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 32768
+    OrgMailSent:
+      type: object
+      required: [id, subject, sentAt, recipients]
+      properties:
+        id:
+          type: string
+        subject:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        recipients:
+          type: integer
+          description: How many members it reached.
+    OrgMail:
+      type: object
+      required: [id, org, orgName, sender, senderName, subject, body, sentAt]
+      properties:
+        id:
+          type: string
+        org:
+          type: string
+        orgName:
+          type: string
+        sender:
+          type: string
+        senderName:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+    OrgMailList:
+      type: object
+      required: [mail]
+      properties:
+        mail:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgMail'
     BotMailList:
       type: object
       required: [mail]
@@ -12122,17 +12464,27 @@ components:
             refused.
         notices:
           type: array
-          description: What the organization was told this month, once each.
+          description: >-
+            What the organization was told this month, oldest first:
+            `warning`, `limit` and `stopped` once each, and
+            `egress-limit` once for each stop of a bot's workspace that
+            its place made for the workspace's egress, until an
+            administrator starts it again (garam#2902).
           items:
             type: object
             required: [kind, at]
             properties:
               kind:
                 type: string
-                enum: [warning, limit, stopped]
+                enum: [warning, limit, stopped, egress-limit]
               at:
                 type: string
                 format: date-time
+              bot:
+                type: string
+                description: >-
+                  The GRN of the bot whose workspace was stopped, on an
+                  `egress-limit` notice alone.
     BotAvailability:
       type: object
       description: >-
@@ -13824,6 +14176,23 @@ components:
         result: {type: string}
         placedAt: {type: string, format: date-time}
         deliveredAt: {type: string, format: date-time}
+    ProductLimits:
+      type: object
+      required: [received, botMinutes, since, until]
+      properties:
+        ordersPerMonth: {type: integer, description: The most orders the products receive in the period; absent when the organization set none.}
+        ordersPerPersonPerDay: {type: integer, description: The most orders one person places against the products in 24 hours; absent when the organization set none.}
+        botHoursPerMonth: {type: integer, description: The most hours the organization's bots spend on orders in the period; absent when the organization set none.}
+        received: {type: integer, description: The orders the products received in the period.}
+        botMinutes: {type: integer, description: The whole minutes the organization's bots spent on orders in the period, counted from an order's item reaching a process a bot owns to its leaving it.}
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+    ProductLimitsInput:
+      type: object
+      properties:
+        ordersPerMonth: {type: integer, minimum: 1, maximum: 1000000}
+        ordersPerPersonPerDay: {type: integer, minimum: 1, maximum: 1000000}
+        botHoursPerMonth: {type: integer, minimum: 1, maximum: 1000000}
     OrderList:
       type: object
       required: [orders]

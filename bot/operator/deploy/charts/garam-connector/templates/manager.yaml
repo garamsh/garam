@@ -1,5 +1,6 @@
 {{- $watched := include "garam-connector.watched" . | fromJsonArray -}}
 {{- $selector := dict "root" . "program" "manager" -}}
+{{- $m := .Values.manager.machines -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -7,6 +8,19 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
+{{- if $m.enabled }}
+---
+# The manager's mvmd caller key and certificate, which it writes and nothing else does. The chart creates
+# it empty and never writes its data, so an upgrade keeps the pair.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "garam-connector.managerMvmdCallerSecret" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+type: Opaque
+{{- end }}
 ---
 # The manager runs each Bot of a watched namespace claimed for this release (ADR 0090, ADR 0098). It
 # needs no garam connection: what it renders of garam's mailbox, a garam-owned Bot's Pod dials.
@@ -77,6 +91,22 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- if $m.enabled }}
+            # Each Bot runs as one Machine, made with the manager's own mvmd caller credential, and no Pod
+            # is built for it (garam ADR-0246 decision 4).
+            - --machines-url={{ required "manager.machines.url is required where manager.machines is enabled" $m.url }}
+            - --machines-root-file=/etc/garam-manager/mvmd-root/{{ $m.root.key }}
+            - --machines-registration-token-file=/etc/garam-manager/mvmd-registration/{{ $m.registrationToken.key }}
+            - --machines-caller-secret={{ include "garam-connector.managerMvmdCallerSecret" . }}
+            - --machines-proxy-address={{ required "manager.machines.proxyAddress is required where manager.machines is enabled" $m.proxyAddress }}
+            - --machines-root-disk-bytes={{ required "manager.machines.rootDiskBytes is required where manager.machines is enabled" $m.rootDiskBytes | int64 }}
+            - --machines-cap={{ required "manager.machines.cap is required where manager.machines is enabled" $m.cap | int }}
+            - --machines-memory-bytes={{ required "manager.machines.memoryBytes is required where manager.machines is enabled" $m.memoryBytes | int64 }}
+            - --machine-cpu={{ required "manager.machines.size.cpu is required where manager.machines is enabled" $m.size.cpu | int }}
+            - --machine-memory-bytes={{ required "manager.machines.size.memoryBytes is required where manager.machines is enabled" $m.size.memoryBytes | int64 }}
+            - --machine-disk-bytes={{ required "manager.machines.size.diskBytes is required where manager.machines is enabled" $m.size.diskBytes | int64 }}
+            - --machines-egress={{ join "," $m.egress }}
+            {{- end }}
           ports:
             - name: health
               containerPort: 8081
@@ -92,6 +122,24 @@ spec:
             {{- toYaml .Values.manager.resources | nindent 12 }}
           securityContext:
             {{- include "garam-connector.containerSecurity" . | nindent 12 }}
+          {{- if $m.enabled }}
+          volumeMounts:
+            - name: mvmd-root
+              mountPath: /etc/garam-manager/mvmd-root
+              readOnly: true
+            - name: mvmd-registration
+              mountPath: /etc/garam-manager/mvmd-registration
+              readOnly: true
+          {{- end }}
+      {{- if $m.enabled }}
+      volumes:
+        - name: mvmd-root
+          configMap:
+            name: {{ required "manager.machines.root.configMap is required where manager.machines is enabled" $m.root.configMap }}
+        - name: mvmd-registration
+          secret:
+            secretName: {{ $m.registrationToken.secret }}
+      {{- end }}
 ---
 # The manager admits no ingress but its metrics where they are on, and reaches the API server alone.
 apiVersion: networking.k8s.io/v1
@@ -114,3 +162,16 @@ spec:
   {{- end }}
   egress:
     {{- include "garam-connector.apiServerEgress" . | nindent 4 }}
+  {{- if $m.enabled }}
+  {{- if not $m.orchEgress }}
+  {{- fail "manager.machines.orchEgress is required where manager.machines is enabled" }}
+  {{- end }}
+  {{- range $m.orchEgress }}
+    - to:
+        - ipBlock:
+            cidr: {{ required "each manager.machines.orchEgress entry needs a cidr" .cidr }}
+      ports:
+        - protocol: TCP
+          port: {{ required "each manager.machines.orchEgress entry needs a port" .port }}
+  {{- end }}
+  {{- end }}

@@ -78,6 +78,24 @@ func (m *Memory) Count(name, kind string) int {
 	return count
 }
 
+// Annotations answers the annotations of the object the namespace holds as kind/objectName, nil
+// where there is none.
+func (m *Memory) Annotations(name, kind, objectName string) map[string]string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := m.namespaces[name]
+	if n == nil {
+		return nil
+	}
+	metadata, _ := n.objects[kind+"/"+objectName]["metadata"].(map[string]any)
+	annotations, _ := metadata["annotations"].(map[string]any)
+	out := map[string]string{}
+	for key, value := range annotations {
+		out[key], _ = value.(string)
+	}
+	return out
+}
+
 // Seed puts an object into the namespace as written by another owner,
 // past the quota's check.
 func (m *Memory) Seed(name, org, kind, objectName string) {

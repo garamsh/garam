@@ -2311,6 +2311,22 @@ ADRs:
   — an agent reports its own presence under its execution fence and
   People shows its dot, and a member sets their notifications, email
   included, from the web gear; completes 0279; accepted (#2860, #2823)
+- [0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)
+  — an organization's events beyond the audit are read off the records
+  that hold them, an administrator mails every member and reads every
+  registered bot's access log in one call, each with `iam:event.read`,
+  `iam:mail.send` or `iam:bot.register`; amends 0271 and 0273;
+  accepted (#2839, #2850)
+- [0283](./adr/0283-the-default-cluster-manager-hosts-each-bot-in-one-mvmd-machine-of-its-own-under-a-cap-of-six-with-a-queue-and-a-refusal-that-creates-nothing.md)
+  — the default cluster's manager hosts each Bot in one mvmd machine of
+  its own under a cap of six, with a queue shown on the Bot's status and
+  a refusal that creates nothing; builds 0246 decision 4 and 0247
+  decisions 1 and 3; accepted (#2759)
+- [0284](./adr/0284-an-organization-sets-the-limits-on-the-orders-its-products-receive-and-the-platform-sets-none.md)
+  — an organization sets the limits on the orders its products receive,
+  a month's, one person's day's and its bots' hours on them, refused
+  with 429, and the platform sets none; extends 0267; accepted (#2833,
+  #2873)
 - [0287](./adr/0287-an-organization-keeps-its-cowork-as-a-tree-of-typed-nodes-in-drawers-with-a-trash-a-memory-and-a-history.md)
   — an organization keeps its Cowork as a tree of typed nodes in
   drawers three deep, each drawer a schema for what it holds, with a
@@ -2427,3 +2443,17 @@ ADRs:
   under the package's action `sh.garam.bot.engine-login` (garam-bot ADR
   0089), answering done, no login, refused, no pkexec or failed, and
   never logging it; accepted (#2702)
+- [0281](./adr/0281-a-bot-asks-the-owner-a-choice-and-the-inbox-shows-it-with-the-answers-retry-leave-it-and-reply-in-chat.md)
+  — a bot asks the owner a choice (retry, leave it, reply in chat) that
+  the Inbox shows and the core answers; completes 0264; accepted (#2826)
+- [0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)
+  — a member reads the mail an administrator sent to every member in the
+  desktop Inbox, as a notification that only informs, and in a console
+  screen below People; completes 0282; accepted (#2926)
+- [0285](./adr/0285-the-console-edits-a-canvas-node-with-the-excalidraw-editor-the-desktop-uses-and-saves-it-over-the-version-it-opened.md)
+  — the console edits a canvas node with the Excalidraw editor the
+  desktop uses, opened in place by Edit canvas and loaded only then,
+  and Save writes the whole canvas over the version it opened, which
+  the platform merges; no images are added on the web, and the fonts
+  are served by the console itself; supersedes point 5 of 0300 and
+  completes 0277; accepted (#2855)

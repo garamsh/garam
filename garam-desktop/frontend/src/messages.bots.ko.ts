@@ -27,6 +27,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.warning": "경고",
   "usage.limit": "한도에 도달함",
   "usage.stopped": "봇 중지됨: 이번 달 실행 시간을 모두 사용함",
+  "usage.egressLimit": "{bot} 작업 공간 중지됨: 허용된 네트워크 사용량을 넘음",
   "usage.readFailed": "봇 사용량을 읽지 못했습니다: {reason}",
 
   "botConnectors.title": "커넥터",
@@ -170,6 +171,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "blocker.HarnessMismatch": "에이전트가 설정과 맞지 않습니다",
   "blocker.AdapterUnavailable": "에이전트를 사용할 수 없습니다",
   "blocker.AuthExhausted": "준비된 AI 계정이 없습니다",
+  "blocker.EgressLimit": "허용된 네트워크 사용량을 넘어 작업 공간이 중지되었습니다",
 
   "botScreen.dontPause": "일시 중지하지 않기",
   "botScreen.gone": "이 봇은 더 이상 이 PC에 없습니다.",

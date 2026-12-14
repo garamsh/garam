@@ -561,14 +561,17 @@ func (e BotRunsOn) Valid() bool {
 
 // Defines values for BotUsageNoticesKind.
 const (
-	BotUsageNoticesKindLimit   BotUsageNoticesKind = "limit"
-	BotUsageNoticesKindStopped BotUsageNoticesKind = "stopped"
-	BotUsageNoticesKindWarning BotUsageNoticesKind = "warning"
+	BotUsageNoticesKindEgressLimit BotUsageNoticesKind = "egress-limit"
+	BotUsageNoticesKindLimit       BotUsageNoticesKind = "limit"
+	BotUsageNoticesKindStopped     BotUsageNoticesKind = "stopped"
+	BotUsageNoticesKindWarning     BotUsageNoticesKind = "warning"
 )
 
 // Valid indicates whether the value is a known member of the BotUsageNoticesKind enum.
 func (e BotUsageNoticesKind) Valid() bool {
 	switch e {
+	case BotUsageNoticesKindEgressLimit:
+		return true
 	case BotUsageNoticesKindLimit:
 		return true
 	case BotUsageNoticesKindStopped:
@@ -1645,6 +1648,72 @@ func (e OrderMessageSide) Valid() bool {
 	}
 }
 
+// Defines values for OrgBotAccessActor.
+const (
+	OrgBotAccessActorOwner       OrgBotAccessActor = "owner"
+	OrgBotAccessActorPersonalBot OrgBotAccessActor = "personal_bot"
+)
+
+// Valid indicates whether the value is a known member of the OrgBotAccessActor enum.
+func (e OrgBotAccessActor) Valid() bool {
+	switch e {
+	case OrgBotAccessActorOwner:
+		return true
+	case OrgBotAccessActorPersonalBot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgBotAccessTarget.
+const (
+	OrgBotAccessTargetChat       OrgBotAccessTarget = "chat"
+	OrgBotAccessTargetCredential OrgBotAccessTarget = "credential"
+	OrgBotAccessTargetMailbox    OrgBotAccessTarget = "mailbox"
+)
+
+// Valid indicates whether the value is a known member of the OrgBotAccessTarget enum.
+func (e OrgBotAccessTarget) Valid() bool {
+	switch e {
+	case OrgBotAccessTargetChat:
+		return true
+	case OrgBotAccessTargetCredential:
+		return true
+	case OrgBotAccessTargetMailbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgEventKind.
+const (
+	BotEnded           OrgEventKind = "bot_ended"
+	BotRegistered      OrgEventKind = "bot_registered"
+	InvitationAccepted OrgEventKind = "invitation_accepted"
+	MailSent           OrgEventKind = "mail_sent"
+	MemberJoined       OrgEventKind = "member_joined"
+)
+
+// Valid indicates whether the value is a known member of the OrgEventKind enum.
+func (e OrgEventKind) Valid() bool {
+	switch e {
+	case BotEnded:
+		return true
+	case BotRegistered:
+		return true
+	case InvitationAccepted:
+		return true
+	case MailSent:
+		return true
+	case MemberJoined:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionBasis.
 const (
 	BasisOperation       PermissionBasis = "operation"
@@ -2672,9 +2741,12 @@ type BotUsage struct {
 	// Limit The bot-hours the month allows: the organization's own limit, else the deployment's configured default.
 	Limit int `json:"limit"`
 
-	// Notices What the organization was told this month, once each.
+	// Notices What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902).
 	Notices []struct {
-		At   time.Time           `json:"at"`
+		At time.Time `json:"at"`
+
+		// Bot The GRN of the bot whose workspace was stopped, on an `egress-limit` notice alone.
+		Bot  *string             `json:"bot,omitempty"`
 		Kind BotUsageNoticesKind `json:"kind"`
 	} `json:"notices"`
 
@@ -4432,6 +4504,30 @@ type OrderStep struct {
 	Process string    `json:"process"`
 }
 
+// OrgBotAccess defines model for OrgBotAccess.
+type OrgBotAccess struct {
+	Actor OrgBotAccessActor `json:"actor"`
+	Bot   string            `json:"bot"`
+
+	// BotName The registered bot's name.
+	BotName    string             `json:"botName"`
+	Id         string             `json:"id"`
+	OpenedAt   time.Time          `json:"openedAt"`
+	RecordedAt time.Time          `json:"recordedAt"`
+	Target     OrgBotAccessTarget `json:"target"`
+}
+
+// OrgBotAccessActor defines model for OrgBotAccess.Actor.
+type OrgBotAccessActor string
+
+// OrgBotAccessTarget defines model for OrgBotAccess.Target.
+type OrgBotAccessTarget string
+
+// OrgBotAccessList defines model for OrgBotAccessList.
+type OrgBotAccessList struct {
+	Entries []OrgBotAccess `json:"entries"`
+}
+
 // OrgConsent One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses.
 type OrgConsent struct {
 	// GrantedHere The path organization's half stands.
@@ -4482,6 +4578,61 @@ type OrgDeletionPreview struct {
 	//
 	// A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 	Counts OrgDeletionCounts `json:"counts"`
+}
+
+// OrgEvent defines model for OrgEvent.
+type OrgEvent struct {
+	At time.Time `json:"at"`
+
+	// Detail The role a member came in with, the bot's name, or the mail's subject.
+	Detail string       `json:"detail"`
+	Id     string       `json:"id"`
+	Kind   OrgEventKind `json:"kind"`
+
+	// Who The GRN of the principal it concerns.
+	Who     string `json:"who"`
+	WhoName string `json:"whoName"`
+}
+
+// OrgEventKind defines model for OrgEvent.Kind.
+type OrgEventKind string
+
+// OrgEventList defines model for OrgEventList.
+type OrgEventList struct {
+	Events []OrgEvent `json:"events"`
+}
+
+// OrgMail defines model for OrgMail.
+type OrgMail struct {
+	Body       string    `json:"body"`
+	Id         string    `json:"id"`
+	Org        string    `json:"org"`
+	OrgName    string    `json:"orgName"`
+	Sender     string    `json:"sender"`
+	SenderName string    `json:"senderName"`
+	SentAt     time.Time `json:"sentAt"`
+	Subject    string    `json:"subject"`
+}
+
+// OrgMailBody defines model for OrgMailBody.
+type OrgMailBody struct {
+	Body    string `json:"body"`
+	Subject string `json:"subject"`
+}
+
+// OrgMailList defines model for OrgMailList.
+type OrgMailList struct {
+	Mail []OrgMail `json:"mail"`
+}
+
+// OrgMailSent defines model for OrgMailSent.
+type OrgMailSent struct {
+	Id string `json:"id"`
+
+	// Recipients How many members it reached.
+	Recipients int       `json:"recipients"`
+	SentAt     time.Time `json:"sentAt"`
+	Subject    string    `json:"subject"`
 }
 
 // OrgSearch defines model for OrgSearch.
@@ -4752,6 +4903,33 @@ type ProductItemText struct {
 
 // ProductKind What the Store files a product under.
 type ProductKind string
+
+// ProductLimits defines model for ProductLimits.
+type ProductLimits struct {
+	// BotHoursPerMonth The most hours the organization's bots spend on orders in the period; absent when the organization set none.
+	BotHoursPerMonth *int `json:"botHoursPerMonth,omitempty"`
+
+	// BotMinutes The whole minutes the organization's bots spent on orders in the period
+	BotMinutes int `json:"botMinutes"`
+
+	// OrdersPerMonth The most orders the products receive in the period; absent when the organization set none.
+	OrdersPerMonth *int `json:"ordersPerMonth,omitempty"`
+
+	// OrdersPerPersonPerDay The most orders one person places against the products in 24 hours; absent when the organization set none.
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+
+	// Received The orders the products received in the period.
+	Received int       `json:"received"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+}
+
+// ProductLimitsInput defines model for ProductLimitsInput.
+type ProductLimitsInput struct {
+	BotHoursPerMonth      *int `json:"botHoursPerMonth,omitempty"`
+	OrdersPerMonth        *int `json:"ordersPerMonth,omitempty"`
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+}
 
 // ProductList defines model for ProductList.
 type ProductList struct {
@@ -5304,6 +5482,15 @@ type Org = string
 // OtherSlug defines model for other.
 type OtherSlug = string
 
+// PageBefore defines model for pageBefore.
+type PageBefore = time.Time
+
+// PageBeforeId defines model for pageBeforeId.
+type PageBeforeId = string
+
+// PageLimit defines model for pageLimit.
+type PageLimit = int
+
 // PageSize defines model for pageSize.
 type PageSize = int32
 
@@ -5356,6 +5543,18 @@ type ListMyBotRepliesParams struct {
 type ExportCoworkSharedPageParams struct {
 	// Format The file the page is exported to.
 	Format CoworkExportFormat `form:"format" json:"format"`
+}
+
+// ListMyOrgMailParams defines parameters for ListMyOrgMail.
+type ListMyOrgMailParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListOrgsParams defines parameters for ListOrgs.
@@ -5487,6 +5686,18 @@ type ListCredentialEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListOrgEventsParams defines parameters for ListOrgEvents.
+type ListOrgEventsParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
@@ -5582,6 +5793,18 @@ type ListProjectsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListOrgRegisteredBotAccessParams defines parameters for ListOrgRegisteredBotAccess.
+type ListOrgRegisteredBotAccessParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRegisteredBotAccessParams defines parameters for ListRegisteredBotAccess.
@@ -5837,6 +6060,9 @@ type PutInstanceDeclarationJSONRequestBody = DeclarationWrite
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationCreate
 
+// SendOrgMailJSONRequestBody defines body for SendOrgMail for application/json ContentType.
+type SendOrgMailJSONRequestBody = OrgMailBody
+
 // UpdateOrgMemberJSONRequestBody defines body for UpdateOrgMember for application/json ContentType.
 type UpdateOrgMemberJSONRequestBody = MemberUpdate
 
@@ -5881,6 +6107,9 @@ type ChangeProductItemJSONRequestBody = ProductItemText
 
 // HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
 type HandOnProductItemJSONRequestBody = ProductHandOn
+
+// SetProductLimitsJSONRequestBody defines body for SetProductLimits for application/json ContentType.
+type SetProductLimitsJSONRequestBody = ProductLimitsInput
 
 // SayToOrdererJSONRequestBody defines body for SayToOrderer for application/json ContentType.
 type SayToOrdererJSONRequestBody = OrderMessageDraft
@@ -6136,6 +6365,9 @@ type ServerInterface interface {
 	// ReissueMyInstanceRegistrationToken Answer a new registration token for one of the signed-in person's instances.
 	// (POST /me/installations/{installation}/instances/{instance}/registration-token)
 	ReissueMyInstanceRegistrationToken(w http.ResponseWriter, r *http.Request, installationSlug InstallationSlug, instanceSlug InstanceSlug)
+	// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
+	// (GET /me/org-mail)
+	ListMyOrgMail(w http.ResponseWriter, r *http.Request, params ListMyOrgMailParams)
 	// GetMyPreferences Read the signed-in user's preferences.
 	// (GET /me/preferences)
 	GetMyPreferences(w http.ResponseWriter, r *http.Request)
@@ -6403,6 +6635,9 @@ type ServerInterface interface {
 	// GetOrgDeletionPreview What deleting the organization would destroy. Requires the `owner` role.
 	// (GET /orgs/{org}/deletion-preview)
 	GetOrgDeletionPreview(w http.ResponseWriter, r *http.Request, org Org)
+	// ListOrgEvents Read what happened in an organization beyond its audit records. Requires the `admin` role.
+	// (GET /orgs/{org}/events)
+	ListOrgEvents(w http.ResponseWriter, r *http.Request, org Org, params ListOrgEventsParams)
 	// ListGroups List an organization's groups. Requires the `member` role.
 	// (GET /orgs/{org}/groups)
 	ListGroups(w http.ResponseWriter, r *http.Request, org Org, params ListGroupsParams)
@@ -6523,6 +6758,9 @@ type ServerInterface interface {
 	// LeaveOrg Leave the organization. Requires membership.
 	// (POST /orgs/{org}/leave)
 	LeaveOrg(w http.ResponseWriter, r *http.Request, org Org)
+	// SendOrgMail Send one mail to every member of an organization. Requires the `admin` role.
+	// (POST /orgs/{org}/mail)
+	SendOrgMail(w http.ResponseWriter, r *http.Request, org Org)
 	// ListOrgMembers List members of an organization. Requires the `member` role.
 	// (GET /orgs/{org}/members)
 	ListOrgMembers(w http.ResponseWriter, r *http.Request, org Org)
@@ -6613,6 +6851,12 @@ type ServerInterface interface {
 	// HandOnProductItem Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
 	// (POST /orgs/{org}/product-items/{item}/hand-on)
 	HandOnProductItem(w http.ResponseWriter, r *http.Request, org Org, productItemID ProductItemID)
+	// GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+	// (GET /orgs/{org}/product-limits)
+	GetProductLimits(w http.ResponseWriter, r *http.Request, org Org)
+	// SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	// (PUT /orgs/{org}/product-limits)
+	SetProductLimits(w http.ResponseWriter, r *http.Request, org Org)
 	// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
 	// (GET /orgs/{org}/product-orders/{order})
 	GetReceivedOrder(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID)
@@ -6691,6 +6935,9 @@ type ServerInterface interface {
 	// RemoveProjectMember Remove a member from a project. Requires the `admin` role.
 	// (DELETE /orgs/{org}/projects/{project}/members/{member})
 	RemoveProjectMember(w http.ResponseWriter, r *http.Request, org Org, projectSlug ProjectSlug, memberGrn MemberGrn)
+	// ListOrgRegisteredBotAccess Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+	// (GET /orgs/{org}/registered-bot-access)
+	ListOrgRegisteredBotAccess(w http.ResponseWriter, r *http.Request, org Org, params ListOrgRegisteredBotAccessParams)
 	// ListRegisteredBots List the personal bots registered with an organization. Requires the `member` role.
 	// (GET /orgs/{org}/registered-bots)
 	ListRegisteredBots(w http.ResponseWriter, r *http.Request, org Org)
@@ -8126,6 +8373,65 @@ func (siw *ServerInterfaceWrapper) ReissueMyInstanceRegistrationToken(w http.Res
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReissueMyInstanceRegistrationToken(w, r, installationSlug, instanceSlug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyOrgMail operation middleware
+func (siw *ServerInterfaceWrapper) ListMyOrgMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyOrgMailParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyOrgMail(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11326,6 +11632,74 @@ func (siw *ServerInterfaceWrapper) GetOrgDeletionPreview(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListOrgEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListOrgEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrgEventsParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrgEvents(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListGroups operation middleware
 func (siw *ServerInterfaceWrapper) ListGroups(w http.ResponseWriter, r *http.Request) {
 
@@ -12869,6 +13243,32 @@ func (siw *ServerInterfaceWrapper) LeaveOrg(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// SendOrgMail operation middleware
+func (siw *ServerInterfaceWrapper) SendOrgMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendOrgMail(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOrgMembers operation middleware
 func (siw *ServerInterfaceWrapper) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 
@@ -14107,6 +14507,58 @@ func (siw *ServerInterfaceWrapper) HandOnProductItem(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetProductLimits operation middleware
+func (siw *ServerInterfaceWrapper) GetProductLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductLimits(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProductLimits operation middleware
+func (siw *ServerInterfaceWrapper) SetProductLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProductLimits(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetReceivedOrder operation middleware
 func (siw *ServerInterfaceWrapper) GetReceivedOrder(w http.ResponseWriter, r *http.Request) {
 
@@ -15044,6 +15496,74 @@ func (siw *ServerInterfaceWrapper) RemoveProjectMember(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveProjectMember(w, r, org, projectSlug, memberGrn)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOrgRegisteredBotAccess operation middleware
+func (siw *ServerInterfaceWrapper) ListOrgRegisteredBotAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrgRegisteredBotAccessParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrgRegisteredBotAccess(w, r, org, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17056,6 +17576,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/presence", wrapper.ReportRegisteredBotPresence)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/access", wrapper.ListRegisteredBotAccess)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/access", wrapper.RecordRegisteredBotAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bot-access", wrapper.ListOrgRegisteredBotAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/events", wrapper.ListOrgEvents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/mail", wrapper.SendOrgMail)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/org-mail", wrapper.ListMyOrgMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/model-keys", wrapper.ListModelKeys)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/model-keys/{modelKey}", wrapper.DeleteModelKey)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/model-keys/{modelKey}", wrapper.PutModelKey)
@@ -17211,6 +17735,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/files", wrapper.AddOrderResult)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/files/{file}", wrapper.RemoveOrderResult)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/files/{file}", wrapper.GetReceivedOrderFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/product-limits", wrapper.GetProductLimits)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/product-limits", wrapper.SetProductLimits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}", wrapper.GetReceivedOrder)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/messages", wrapper.SayToOrderer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/board", wrapper.GetProductBoard)

@@ -138,7 +138,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if f.notifications == nil {
-			f.notifications = map[string]bool{"chats": true, "handOffs": true, "faults": true}
+			f.notifications = map[string]bool{"chats": true, "faults": true}
 		}
 		for kind, on := range body.Notifications {
 			f.notifications[kind] = on
@@ -208,7 +208,8 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(w, members)
 	case len(parts) == 3 && parts[2] == "bot-usage":
 		send(w, map[string]any{"period": "2026-12-01", "hours": 85, "limit": 100, "state": "warning",
-			"notices": []map[string]any{{"kind": "warning", "at": time.Unix(0, 0).UTC()}}})
+			"notices": []map[string]any{{"kind": "warning", "at": time.Unix(0, 0).UTC()},
+				{"kind": "egress-limit", "at": time.Unix(60, 0).UTC(), "bot": "grn:acme/iam/bot/rev"}}})
 	case len(parts) == 3 && parts[2] == "iam-policies":
 		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3}})
 	case len(parts) == 3 && parts[2] == "permission-checks" && r.Method == http.MethodPost:
@@ -351,7 +352,7 @@ func declaration(id, kind, namespace, name string) map[string]any {
 // preferences is the person's, with every notification on and the
 // system's language until they chose.
 func (f *fake) preferences() map[string]any {
-	on := map[string]bool{"chats": true, "handOffs": true, "faults": true}
+	on := map[string]bool{"chats": true, "faults": true}
 	if f.notifications != nil {
 		on = f.notifications
 	}
@@ -492,8 +493,9 @@ func TestBotUsage_IsTheMonthsHoursAgainstTheLimit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, account.BotUsage{
 		Period: "2026-12-01", Hours: 85, Limit: 100, State: "warning",
-		Notices: []account.Notice{{Kind: "warning", At: time.Unix(0, 0).UTC()}},
-	}, got)
+		Notices: []account.Notice{{Kind: "warning", At: time.Unix(0, 0).UTC()},
+			{Kind: "egress-limit", At: time.Unix(60, 0).UTC(), Bot: "rev"}},
+	}, got, "an egress-limit notice names its bot by the identifier its GRN carries")
 }
 
 func TestBotUsage_AnswersARefusalAndNeverNumbers(t *testing.T) {
@@ -731,8 +733,8 @@ func TestNotifications_AreKeptWithTheAccountAndReadBack(t *testing.T) {
 	after, err := c.Notifications(t.Context())
 	require.NoError(t, err)
 
-	assert.Equal(t, account.Notifications{Chats: true, HandOffs: true, Faults: true}, before, "every kind is on until chosen")
-	assert.Equal(t, account.Notifications{Chats: false, HandOffs: true, Faults: false}, kept, "the second change keeps the first")
+	assert.Equal(t, account.Notifications{Chats: true, Faults: true}, before, "every kind is on until chosen")
+	assert.Equal(t, account.Notifications{Chats: false, Faults: false}, kept, "the second change keeps the first")
 	assert.Equal(t, kept, after)
 }
 

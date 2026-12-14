@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,4 +81,98 @@ func TestWorkspace_AnswersTheModelsTrustItsPlaceGivesWhereCheckTrustTakesIt(t *t
 	assert.Equal(t, http.StatusServiceUnavailable, refused.status, "a trust TRUST-1 does not take")
 	assert.Equal(t, access.CodeTemporarilyUnavailable, refused.code)
 	assert.NotContains(t, refused.raw, "not a root")
+}
+
+func TestAcquire_StartsAStoppedWorkspaceButNotOneItsPlaceStopped(t *testing.T) {
+	h := newHarness(t, options{})
+	p := h.instance(h.bot())
+	require.Equal(t, http.StatusOK, p.acquire().status)
+	all, err := h.provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	name := all[0].Name
+
+	// Control: a workspace its caller stopped is started again by the next acquire.
+	_, err = h.provider.Stop(t.Context(), name, 0)
+	require.NoError(t, err)
+	assert.Equal(t, workspace.PhaseRunning, acquiredPhase(t, p.acquire()))
+
+	// One its place stopped for its egress stays stopped, and the answer says why (LIFE-6, WS-1).
+	_, err = h.provider.StopByPlace(name, workspace.StopEgressLimit)
+	require.NoError(t, err)
+	a := p.acquire()
+	require.Equal(t, http.StatusOK, a.status, a.raw)
+	var answered access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &answered))
+	assert.Equal(t, workspace.PhaseStopped, answered.Phase)
+	assert.Equal(t, workspace.StopEgressLimit, answered.Reason)
+	ws, err := h.provider.Get(t.Context(), name)
+	require.NoError(t, err)
+	assert.True(t, ws.Status.StoppedByPlace(), "the provider was not asked to start it")
+}
+
+// acquiredPhase is the phase an acquire's answer gives.
+func acquiredPhase(t *testing.T, a answered) workspace.Phase {
+	t.Helper()
+	require.Equal(t, http.StatusOK, a.status, a.raw)
+	var answered access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(a.raw), &answered))
+	return answered.Phase
+}
+
+// heldBefore remakes the workspace p's first acquire made under the spec change makes of it, as a
+// release of the connector before an upgrade made it, with a file on its data volume.
+func heldBefore(t *testing.T, h *harness, p *process, change func(*workspace.Spec)) (workspace.Workspace, []byte) {
+	t.Helper()
+	require.Equal(t, http.StatusOK, p.acquire().status)
+	all, err := h.provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	current := all[0]
+	require.NoError(t, h.provider.Delete(t.Context(), current.Name))
+	before := current.Spec
+	before.Env = nil
+	change(&before)
+	_, _, err = h.provider.Create(t.Context(), current.Name, before)
+	require.NoError(t, err)
+	data := []byte("the bot's home\n")
+	require.NoError(t, h.provider.WriteFile(t.Context(), current.Name, workspace.DataPath+"/home.md", data))
+	return current, data
+}
+
+// An upgrade of the connector to another harness image moves each workspace to it on the next acquire,
+// with its data kept (garamsh/garam#2267, interface 3 LIFE-7).
+func TestAcquire_MovesAWorkspaceOfAnEarlierImageToTheCurrentOneKeepingItsData(t *testing.T) {
+	h := newHarness(t, options{})
+	p := h.instance(h.bot())
+	current, data := heldBefore(t, h, p, func(s *workspace.Spec) {
+		s.Image = "registry.example/claude-code@sha256:" + strings.Repeat("0", 64)
+	})
+
+	assert.Equal(t, http.StatusOK, p.acquire().status, "the workspace is acquired, not refused as another spec")
+
+	ws, err := h.provider.Get(t.Context(), current.Name)
+	require.NoError(t, err)
+	assert.Equal(t, current.Spec.Image, ws.Spec.Image, "the workspace runs the connector's image")
+	assert.Equal(t, workspace.PhaseRunning, ws.Status.Phase)
+	got, err := h.provider.ReadFile(t.Context(), current.Name, workspace.DataPath+"/home.md")
+	require.NoError(t, err)
+	assert.Equal(t, data, got, "its data is kept")
+}
+
+// A class that asks another data volume than the workspace holds is refused, naming the difference, and
+// the data is not deleted to make it.
+func TestAcquire_RefusesAnotherDataVolumeAsUnsupportedNamingIt(t *testing.T) {
+	h := newHarness(t, options{})
+	p := h.instance(h.bot())
+	current, data := heldBefore(t, h, p, func(s *workspace.Spec) { s.Resources.DiskBytes *= 2 })
+
+	refused := p.acquire()
+
+	assert.Equal(t, http.StatusUnprocessableEntity, refused.status, refused.raw)
+	assert.Equal(t, access.CodeUnsupported, refused.code)
+	assert.Contains(t, refused.raw, "data volume", "the refusal says why")
+	got, err := h.provider.ReadFile(t.Context(), current.Name, workspace.DataPath+"/home.md")
+	require.NoError(t, err)
+	assert.Equal(t, data, got, "its data is kept")
 }

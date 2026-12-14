@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -33,6 +34,16 @@ type messages struct {
 	used [][3]string
 	// recordFails is what keeping a tool use answers.
 	recordFails error
+	// asked holds each ask kept, as bot, question and choices.
+	asked [][3]string
+}
+
+func (m *messages) AskOwner(_ context.Context, bot, question string, choices []message.Choice) (message.Ask, error) {
+	m.asked = append(m.asked, [3]string{bot, question, fmt.Sprint(choices)})
+	if m.refuse != nil {
+		return message.Ask{}, m.refuse
+	}
+	return message.Ask{ID: "a1", Bot: bot, Question: question, Choices: choices}, nil
 }
 
 func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) error {
@@ -134,7 +145,7 @@ func names(tools []bottool.Tool) []string {
 // hubTools is the names of the hub's own tools.
 var hubTools = append([]string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListParticipants,
-	bottool.ListConnectors, bottool.AskForConnector, bottool.ListSecrets, bottool.SendWithSecret,
+	bottool.ListConnectors, bottool.AskForConnector, bottool.AskOwner, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,
@@ -353,6 +364,21 @@ func TestAskForConnector_AsksTheOwnerForOneNotGiven(t *testing.T) {
 	assert.Contains(t, given.Text, "github__")
 	assert.True(t, unknown.Failed)
 	assert.Equal(t, [][2]string{{"mira", "linear"}, {"mira", "github"}}, checks.checked)
+}
+
+func TestAskOwner_KeepsTheQuestionAndTheChoicesOfTheCallingBot(t *testing.T) {
+	asks := &messages{}
+	s := bottool.NewService(asks, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, never)
+
+	answer := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"It failed.","choices":["retry","leave"]}`))
+	asks.refuse = message.ErrChoice
+	refused := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"Again?","choices":["retry"]}`))
+
+	require.False(t, answer.Failed, answer.Text)
+	assert.JSONEq(t, `{"id":"a1","choices":["retry","leave"],"note":"the owner has been asked"}`, string(answer.Structured))
+	assert.True(t, refused.Failed)
+	assert.Contains(t, refused.Text, "does not offer")
+	assert.Equal(t, [][3]string{{"mira", "It failed.", "[retry leave]"}, {"mira", "Again?", "[retry]"}}, asks.asked)
 }
 
 func TestCall_SendsAsTheCallFromItsTask(t *testing.T) {
@@ -576,6 +602,20 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 	}, coworkTools...), names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
 	assert.NotContains(t, names("noor"), bottool.ListProducts, "a bot with no registration has no board to reach")
+}
+
+func TestAskOwner_ARestrictedBotIsNeitherAdvertisedNorServedIt(t *testing.T) {
+	restricted := bottool.Restricted(func(context.Context, string) (bool, error) { return true, nil })
+	s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, restricted)
+
+	lists, err := s.Lists(t.Context())
+	require.NoError(t, err)
+	for _, tool := range lists.For("mira") {
+		assert.NotEqual(t, bottool.AskOwner, tool.Name, "a registered bot is served the messaging tools alone")
+	}
+	refused := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"Stuck."}`))
+	assert.True(t, refused.Failed)
+	assert.Contains(t, refused.Text, "does not serve")
 }
 
 // A registered bot's steps are what the Work tab of its screen shows:

@@ -173,15 +173,18 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	}
 	ws, _, err := provider.Create(ctx, t.name, spec)
 	if err != nil {
-		return providerError(err)
+		return dataConflict(ctx, provider, t.name, spec, err)
 	}
 	if egressRemade {
 		c.place.SetEgressRemade(c.name)
 	}
-	switch ws.Status.Phase {
-	case workspace.PhaseStopped:
+	switch {
+	case ws.Status.StoppedByPlace():
+		// Its place stopped it on its own: answered stopped with the place's reason, never started
+		// again here, which would undo the stop (interface 3 LIFE-6, WS-1).
+	case ws.Status.Phase == workspace.PhaseStopped:
 		ws, err = provider.Start(ctx, t.name)
-	case workspace.PhaseFailed:
+	case ws.Status.Phase == workspace.PhaseFailed:
 		// Its workload is made again and its data volume kept, as a stop and a start do.
 		if _, err = provider.Stop(ctx, t.name, 0); err == nil {
 			ws, err = provider.Start(ctx, t.name)
@@ -239,6 +242,21 @@ func (s *accessServer) remakeHeld(ctx context.Context, c caller, t target, spec 
 	}
 
 	return egress, nil
+}
+
+// dataConflict answers a Create the provider refused with ErrConflict because the workspace holds
+// another data volume than the class now asks, as unsupported, naming the difference: the provider
+// replaces any other difference keeping the data (interface 3 LIFE-7), and the daemon deletes no
+// Bot's data to resize it. Any other error is answered as providerError answers it.
+func dataConflict(ctx context.Context, provider workspace.Provider, name workspace.Name, spec workspace.Spec, err error) error {
+	if errors.Is(err, workspace.ErrConflict) {
+		if held, getErr := provider.Get(ctx, name); getErr == nil {
+			if difference := workspace.DataDifference(held.Spec, spec); difference != "" {
+				return unsupported("the workspace keeps its data, and " + difference)
+			}
+		}
+	}
+	return providerError(err)
 }
 
 // sameEgress reports whether two rule lists are the same, as SameSpec compares them.

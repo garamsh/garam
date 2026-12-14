@@ -243,11 +243,11 @@ func (a AccountAdministration) ApproveBot(ctx context.Context, org, slug string,
 }
 
 // BotAccess implements administration.Account.
-func (a AccountAdministration) BotAccess(ctx context.Context, org, slug string) ([]administration.BotAccess, error) {
+func (a AccountAdministration) BotAccess(ctx context.Context, org string, limit int) ([]administration.BotAccess, error) {
 	if a.Client == nil {
 		return nil, administration.ErrSignedOut
 	}
-	return a.Client.BotAccess(ctx, org, slug)
+	return a.Client.BotAccess(ctx, org, limit)
 }
 
 // Audit implements administration.Account.

@@ -366,6 +366,21 @@ to do ([ADR-0278](./adr/0278-an-organization-shows-whether-its-members-and-bots-
 - A work item has an assignee, a title, an optional place, a state
   (`working`, `waiting`, `done`) and who gave it. Any member gives work
   to a participant; the assignee, the giver and a bot's owner move it.
+- An organization lists what happened in it beyond the audit: a member
+  who joined, an invitation accepted, a registered bot registered or
+  ended, and mail sent, newest first, read off the tables that hold them
+  and not copied (`iam:event.read`). An administrator mails every member
+  the organization has at that moment (`iam:mail.send`): a subject of up
+  to 200 characters and a message of up to 32 KiB of text, kept in the
+  platform with one delivery for each member and no outbound email. A
+  member who joins later does not read it, one who leaves keeps what they
+  were sent, and a member reads their own mail from every organization
+  without a permission, in the desktop Inbox and in the console's Mail screen
+([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). The access log of every registered bot of the
+  organization is one read under `iam:bot.register`, newest first with a
+  limit of 100 at most
+  ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)). Owners and administrators hold the two actions; a member is
+  refused with 403.
 - `iam:presence.read`, `iam:presence.report`, `iam:work.read`,
   `iam:work.give` and `iam:work.update` decide; owners, administrators
   and members hold all five.
@@ -403,10 +418,22 @@ an order against it is an item at its first process plus a record
   narrows that with a forbid, a bot places an order for itself and reads
   only its own, and the platform mails a process's owners when an item
   reaches it ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)).
+- An organization sets the limits on the orders its products receive: how
+  many a calendar month in UTC, withdrawn orders included, how many one
+  person places against it in 24 hours, and how many hours its bots spend
+  on orders in a calendar month. A bot's time is the time an order's item
+  spends at a process a bot of the organization owns, read from the
+  item's moves. None is set at first and the platform sets none, so an
+  organization that sets none takes every order. Placing past a limit it
+  set is a 429 `resource_exhausted`, counted under locks so concurrent
+  placements cannot pass. `GET` and `PUT /orgs/{org}/product-limits` read
+  the usage with `iam:product.read` and replace the limits with
+  `iam:product.manage`
+  ([ADR-0284](./adr/0284-an-organization-sets-the-limits-on-the-orders-its-products-receive-and-the-platform-sets-none.md)).
 - A read of one published product answers its chain of processes and the
   maker's counts of published products, members and active registered
   bots; the listing answers neither, and filters by `kind`.
 - `platform/api/openapi.yaml` (tag `product`) is authoritative for the
   routes under `/store` and `/orgs/{org}/product-orders`, and
   `platform/migrations/000115_store_orders.up.sql` and
-  `000120_store_files.up.sql` for the tables.
+  `000120_store_files.up.sql` and `000132_org_order_limits.up.sql` and `000133_org_bot_hours.up.sql` for the tables.

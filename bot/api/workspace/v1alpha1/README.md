@@ -51,16 +51,22 @@ What this interface does not carry:
 
 ## Lifecycle
 
-- **LIFE-1.** `Create` is idempotent by name: a name that holds a spec `SameSpec` takes as equal answers that workspace with `created` false, and a name that holds another spec MUST be refused with `ErrConflict`. A spec is never changed in place: a resize is a delete and a create.
+- **LIFE-1.** `Create` is idempotent by name: a name that holds a spec `SameSpec` takes as equal answers that workspace with `created` false, and a name that holds a spec with another data volume MUST be refused with `ErrConflict`. A data volume is never changed in place: a resize of the disk is a delete and a create. Any other difference is LIFE-7's.
 - **LIFE-2.** A workspace `Create` made reaches `PhaseRunning` unless it fails, and `Get` and `List` answer it. `List` is ordered by name. A read answers the spec as created, except that it MUST answer each `Env` value as `Redacted`, `<set>`: no read returns a value a caller put in.
-- **LABEL-1.** An implementation that reports `Capabilities.Labels` keeps a spec's `Labels` and answers them, as written, in every read: `Get`, `List`, and the answer of `Create`. `SameSpec` compares them, so a `Create` of a name under other labels is `ErrConflict`. One that cannot keep them reports `Capabilities.Labels` false, and MUST refuse a spec carrying any label with `ErrUnsupported`, never run it and drop them.
+- **LABEL-1.** An implementation that reports `Capabilities.Labels` keeps a spec's `Labels` and answers them, as written, in every read: `Get`, `List`, and the answer of `Create`. `SameSpec` compares them, so a `Create` of a name under other labels replaces its workload (LIFE-7). One that cannot keep them reports `Capabilities.Labels` false, and MUST refuse a spec carrying any label with `ErrUnsupported`, never run it and drop them.
   - **The form.** A key is a Kubernetes label key: a name of at most 63 characters, `[A-Za-z0-9]` at both ends and `-`, `_` or `.` between, optionally behind a DNS subdomain prefix of at most 253 characters and a `/`. A value is such a name or empty. `Spec.Check` refuses any other with `ErrInvalid` (SPEC-1).
   - **What they are for.** A caller marks each workspace with who owns it, so that it can tell its own from another's without a record of its own. Labels hold no secret, and a read never redacts them.
 - **LIFE-3.** `Stop` and `Start` set the desired state and are idempotent, and the workspace reaches `PhaseStopped` and `PhaseRunning`. `Stop` gives the workspace `grace` to stop before it is ended.
 - **LIFE-4.** `Delete` is idempotent. It deletes the workspace and its data volume and keeps its snapshots. Once the backend has let go of the workspace, `Get` MUST answer `ErrNotFound` and the name MUST take a new `Create`. Until then a `Create` of the name MAY answer `ErrDeleting`.
 - **LIFE-5.** A call that names a workspace or a snapshot the caller does not have MUST answer `ErrNotFound`.
-- The phases are `pending` (recorded and not yet running: being placed, started, restored or moved), `running`, `stopping`, `stopped`, `failed` and `unknown`. `Status.Reason` says why a workspace is pending, failed or unknown.
+- The phases are `pending` (recorded and not yet running: being placed, started, restored or moved), `running`, `stopping`, `stopped`, `failed` and `unknown`. `Status.Reason` says why a workspace is pending, failed or unknown, and why its place stopped a stopped one (LIFE-6).
+- **LIFE-6.** A place may stop a workspace on its own, as a Machine's host stops it for its egress. Such a workspace is `stopped` with `Status.Reason` set to why, and a workspace its caller stopped is `stopped` with no reason. `StopEgressLimit`, `egress-limit`, is the reason this release names: more tries at a mail port, or more new connections, than the place allows in its window. A caller reads another reason as a stop of another kind. `Status.StoppedByPlace` reports such a workspace. A caller MUST NOT start it on its own, as on a later use, since that undoes the stop: it stays stopped until someone answerable for it starts it, and `Start` then clears the reason (release 0.13.0, ADR 0090).
 - **DATA-1.** What is written under `DataPath` MUST read back the same after a stop and a start.
+- **LIFE-7.** A `Create` of a name that holds a spec that differs from the one given only in what `SameData` does not compare, its image, resources but the disk, env, ports, egress, labels, socket directories, gateway hosts or secret bindings, replaces the workspace's workload with one of the given spec and keeps its data volume, as a stop and a start keep it (DATA-1), and answers the workspace with `created` false (release 0.14.0, bot ADR 0091).
+  - **What it is for.** Which image a workspace runs is its place's configuration (§Scope and implementations), so a place's upgrade changes the spec of every workspace it holds; refused, each would hold its old image until someone deleted it and its data.
+  - **What the workspace is after it.** A read answers the given spec. A running workspace runs the new workload, and reaches `running` again as a start does; a stopped one stays stopped, and its next `Start` runs the new workload. What it held outside `DataPath` is gone, as after a stop.
+  - **What stays refused.** A spec whose `SameData` differs, a disk of another size or another `FromSnapshot`, is `ErrConflict`, and the refusal says which. `DataDifference` names it.
+  - **An implementation whose backend cannot** replace a workload and keep its volume answers `ErrConflict` as LIFE-1 does. The naru Machine's does: naru's Machine API compares what it was given and changes no Machine. Its caller learns no capability for it: a caller that gets `ErrConflict` either way deletes the workspace only where losing its data is decided.
 
 ## Guest access
 
@@ -98,7 +104,7 @@ What this interface does not carry:
   - MUST show the directory as it stands, not as it stood at `Create`: a socket the caller makes in it, or makes again after its own restart, is reached at its path in the workspace without a new `Create`;
   - MUST show it read-only: nothing in the workspace writes, removes or renames anything in it, nor binds a socket there;
   - MUST show nothing of the host above it, and keeps it across a stop and a start;
-  - answers it in every read, as written, and `SameSpec` compares it, so a `Create` of a name under other directories is `ErrConflict`.
+  - answers it in every read, as written, and `SameSpec` compares it, so a `Create` of a name under other directories replaces its workload (LIFE-7).
 
   One that does not report it MUST refuse a spec carrying any with `ErrUnsupported`, never run it without them.
   - **The form.** `Host` is absolute, clean and not `/`. `Path` is a path `CheckPath` takes, neither `DataPath`, under it nor above it, and neither another directory's path, under it nor above it. `Spec.Check` refuses any other with `ErrInvalid` (SPEC-1).
@@ -203,7 +209,7 @@ The naru Machine provider is a client of `machines/v1alpha1` (`garamsh/naru` `li
 | `pending`, `starting`, `moving` | `pending` |
 | `running` | `running` |
 | `stopping`, `deleting` | `stopping` |
-| `stopped` | `stopped` |
+| `stopped` | `stopped`, with `status.stopReason` as `Status.Reason` where the host stopped it on its own (mvmd MA-64, LIFE-6). The host's words for the stop go to `Config.Warn`, once a stop |
 | `failed` | `failed` |
 | `lost`: its host was abandoned, and it does not come back by itself | `failed`, with naru's reason. The caller deletes it |
 | `unknown`, and any phase the client reads as `unknown` | `unknown` |
@@ -250,6 +256,8 @@ Each mapping is its implementation issue's to build, and this section is what th
 - **A bounded read** is READ-1's release 0.10.0: an optional interface the caller asserts for, a capability, a sentinel, and a field of the wire's `ReadFile` whose absence is FILE-1's read. Each leaves every implementation that passed the suite before passing it.
 - **Gateway hosts** are GATE-1's release 0.11.0: a spec field, a capability and a wire field (`gateway_hosts`, number 9 in `Spec` and in `CapabilitiesResponse`) whose absence is a spec with none. A provider that reports no `GatewayHosts` (every provider but the naru Machine) refuses a spec that has any with `ErrUnsupported` and serves every other spec as before, so each implementation that passed the suite before passes it.
 - **Secret bindings** are GATE-2's release 0.12.0: a spec field, a capability and a wire field (`secret_bindings`, number 10 in `Spec`, a repeated `SecretBinding`, and in `CapabilitiesResponse`) whose absence is a spec with none. A provider that reports no `SecretBindings` (every provider but the naru Machine) refuses a spec that has any with `ErrUnsupported` and serves every other spec as before, so each implementation that passed the suite before passes it. The same release has the Pod, container, host sandbox and mvmd runtime providers refuse a spec with `GatewayHosts` as GATE-1 says, which they had taken and ignored.
+- **A stop by the place** is LIFE-6's release 0.13.0: a reason on a `stopped` workspace and a rule for its caller, over the wire's existing `reason`, so no field is added. An implementation that never stops a workspace on its own answers a stopped one with no reason, as before, and passes the suite as before.
+- **A workload replaced** is LIFE-7's release 0.14.0: a `Create` that LIFE-1 refused with `ErrConflict` now replaces the workload where only the workload differs, so no field is added. An implementation that cannot answers `ErrConflict` as before.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST read a phase it does not know as `unknown`, and a snapshot phase it does not know as `SnapshotUnknown`. This is what makes adding a phase a compatible release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.

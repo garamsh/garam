@@ -53,7 +53,7 @@ export const stubAdministration: Pick<
   inviteBot: async (_org, _user, name) => registration(name, "invited"),
   approveBot: async (_org, slug) => registration(slug, "active"),
   endOrgRegistration: async () => {},
-  botAccess: async () => ({ entries: [], unread: [] }),
+  botAccess: async () => ({ entries: [] }),
   auditRecords: async () => ({ records: [], next: "" }),
   orgInvitations: async () => [],
   invite: async (_org, role) => ({

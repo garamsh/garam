@@ -1009,6 +1009,65 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listOrgRegisteredBotAccess", Method: "GET", Path: "/orgs/{org}/registered-bot-access",
+		Words: []string{"registered-bot-access"}, Verb: "list", Short: "Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
+			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
+			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
+		},
+		Columns: []string{"id", "bot", "botName", "actor", "target", "openedAt", "recordedAt"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListOrgRegisteredBotAccessRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listOrgEvents", Method: "GET", Path: "/orgs/{org}/events",
+		Words: []string{"events"}, Verb: "list", Short: "Read what happened in an organization beyond its audit records. Requires the `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
+			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
+			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
+		},
+		Columns: []string{"id", "kind", "who", "whoName", "detail", "at"},
+		Rows:    "events",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListOrgEventsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "sendOrgMail", Method: "POST", Path: "/orgs/{org}/mail",
+		Words: []string{"mail"}, Verb: "send", Short: "Send one mail to every member of an organization. Requires the `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "subject", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "subject", "sentAt", "recipients"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSendOrgMailRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listMyOrgMail", Method: "GET", Path: "/me/org-mail",
+		Words: []string{"me", "org-mail"}, Verb: "list", Short: "Read the mail organizations sent to every member that reached the caller.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
+			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
+			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
+		},
+		Columns: []string{"id", "org", "orgName", "sender", "senderName", "subject", "body", "sentAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyOrgMailRequest(server, nil)
+		},
+	},
+	{
 		ID: "listModelKeys", Method: "GET", Path: "/orgs/{org}/model-keys",
 		Words: []string{"model-keys"}, Verb: "list", Short: "List the organization's model keys. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
@@ -1047,7 +1106,7 @@ var apiOperations = []apiOperation{
 		ID: "getBotUsage", Method: "GET", Path: "/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"kind", "at"},
+		Columns: []string{"kind", "at", "bot"},
 		Rows:    "notices",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotUsageRequest(server, path[0])
@@ -2658,6 +2717,30 @@ var apiOperations = []apiOperation{
 		Args: []string{"order", "file"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRemoveOrderResultRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "getProductLimits", Method: "GET", Path: "/orgs/{org}/product-limits",
+		Words: []string{"product-limits"}, Verb: "get", Short: "Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"ordersPerMonth", "ordersPerPersonPerDay", "botHoursPerMonth", "received", "botMinutes", "since", "until"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetProductLimitsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "setProductLimits", Method: "PUT", Path: "/orgs/{org}/product-limits",
+		Words: []string{"product-limits"}, Verb: "set", Short: "Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "ordersPerMonth", In: "body", Kind: "integer", Required: false, Help: ""},
+			{Name: "ordersPerPersonPerDay", In: "body", Kind: "integer", Required: false, Help: ""},
+			{Name: "botHoursPerMonth", In: "body", Kind: "integer", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"ordersPerMonth", "ordersPerPersonPerDay", "botHoursPerMonth", "received", "botMinutes", "since", "until"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetProductLimitsRequestWithBody(server, path[0], contentType, body)
 		},
 	},
 	{

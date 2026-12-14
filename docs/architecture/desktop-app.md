@@ -116,7 +116,8 @@ is doing, and a menu to its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
 choice. Inbox is a column of a mailbox choice (the owner's own, or one
 bot's, read only: opening it marks nothing read and offers no reply),
-the filters All, Needs you and Mail, and the rows of the grant requests,
+the filters All, Needs you and Mail, and the rows of the choices a bot
+asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
 held mails and mails; the screen shows the one opened. A held mail is
 allowed once, allowed for good between its two, denied, or left.
 Cowork, in every space
@@ -151,12 +152,15 @@ active registration holds the bot's own screen below the registration
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,
-the access log and the organization's settings
+the access log, read from the platform in one call for every registered
+bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
 ([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
 on this PC, under no organization, and every organization chosen shows the
-same ones. Admin's members lists the organization's people with their roles
+same ones. The Inbox's Notifications hold the mail an administrator sent to every
+member, read through `OrgMailService`, as notices that only inform, with no reply
+and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
 calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
@@ -202,8 +206,7 @@ read from the platform. The shop window filters by kind and says how long a
 product takes, a product shows its chain and the maker's counts, an order
 form attaches documents, and an order says whose turn it is and offers its
 files to save; the maker side states a product's kind and duration and
-hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). A clicked notification of an item
-opens the organization's Products, and the count beside Store is the open
+hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The count beside Store is the open
 items on its products' boards, read from the platform; the hub's own
 product and order screens are gone.
 
@@ -292,7 +295,7 @@ service, over D-Bus on Linux; where that service does not start, the
 app runs without notifications and logs why. A notification server
 without actions can report a dismissal as a click.
 
-Which kinds are raised (chats, hand-offs, bot faults) is the person's
+Which kinds are raised (chats, bot faults) is the person's
 setting, kept with the account (`preferences` of the user,
 [users.md](./users.md)) so it follows them to any computer. The core
 reads it before it tells anything, again every minute so a change made
@@ -772,7 +775,7 @@ account's places and bots are is the platform's.
   needs decide which releases the `.deb`, the `.rpm` and the Arch
   package can name.
 - **That a notification appears on a desktop and its click opens what
-  it tells of:** the Bot, the chat at its message or the item. The
+  it tells of:** the Bot, or the chat at its message. The
   tests stop at the core's sender and at the event the page takes.
 - **That `pkexec` starts the unit, admits the account or imports an
   engine login from the app on an installed PC.** The tests put a fake

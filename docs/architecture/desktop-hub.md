@@ -74,7 +74,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   it from a bot whose Bot the owner deleted.
 - `internal/message/` holds chat and mail from any participant to any
   other, a group's going to its lead, each person's and bot's inbox,
-  held messages, grant requests, the task each chat to a bot becomes and
+  held messages, grant requests, the choices a bot asks the owner
+  (ADR 0281), the task each chat to a bot becomes and
   the bot's reply, with its SQLite code in `sqlite/` and its daemon code
   in `daemon/`. It answers the chat between any two participants and
   every chat one takes part in, latest first, and the mail one
@@ -501,7 +502,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given, and
   `ask_for_connector` asks the owner for one it is not, refused with
-  `needs-grant` until the owner gives it.
+  `needs-grant` until the owner gives it. `ask_owner` keeps a question
+  with the choices retry, leave and reply for the owner to answer
+  (ADR 0281).
 - The hub keeps no products, processes, items or orders. They live on the
   platform and a registered bot works them through `internal/bottool/`'s
   `Board`, which `internal/account/` implements with the platform SDK

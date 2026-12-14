@@ -32,6 +32,10 @@ type memoryProducts struct {
 	itemOf      map[string]string
 	waitingFile map[string]waitingFile
 	files       map[string][]keptFile
+	// limits are the limits every organization set; the zero value is none.
+	limits product.Limits
+	// botMinutes is the time the bots of every organization have spent.
+	botMinutes int
 }
 
 func (m *memoryProducts) id(kind string, n int) string { return kind + "-" + strconv.Itoa(n) }

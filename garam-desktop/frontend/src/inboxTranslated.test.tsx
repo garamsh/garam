@@ -11,6 +11,7 @@ import { HeldMessage } from "./HeldMessage";
 import type { HubCore } from "./hub";
 import { LanguageProvider } from "./i18n";
 import { Inbox } from "./Inbox";
+import type { OrgMail } from "./orgMail";
 import { Compose, InboxThread } from "./InboxThread";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
@@ -154,4 +155,65 @@ test("a message's date shows the 24-hour clock in Korean and English", () => {
   const hour = String(at.getHours()).padStart(2, "0");
   expect(korean24).toContain(`${at.getHours()}시 30분`);
   expect(english24).toContain(`${hour}:30`);
+});
+
+test("a choice a bot asks is in Korean", async () => {
+  korean(
+    <Inbox
+      core={
+        {
+          ...core,
+          ownerAsks: async () => [
+            {
+              id: "a1",
+              bot: "ada",
+              task: "",
+              question: "빌드가 두 번 실패했습니다.",
+              choices: ["retry", "leave", "reply"],
+              state: "open",
+              choice: "",
+              askedAt: "2026-12-13T09:00:00Z",
+              answeredAt: "0001-01-01T00:00:00Z",
+            },
+          ],
+        } as unknown as HubCore
+      }
+      openChat={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /알림/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /빌드가 두 번/ }));
+
+  expect(screen.getByText("ada이(가) 묻습니다")).toBeTruthy();
+  for (const word of ["다시 시도", "그대로 두기", "채팅으로 답하기"]) {
+    expect(screen.getByRole("button", { name: word })).toBeTruthy();
+  }
+});
+
+test("an organization's mail is in Korean", async () => {
+  korean(
+    <Inbox
+      core={core}
+      orgMail={async () => [
+        {
+          id: "om1",
+          organization: "acme",
+          organizationName: "Acme",
+          senderName: "Sam",
+          subject: "휴무 안내",
+          body: "금요일은 쉽니다.",
+          sentAt: new Date("2026-12-13T09:00:00Z"),
+        } as unknown as OrgMail,
+      ]}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: "알림" }));
+  fireEvent.click(await screen.findByRole("button", { name: /휴무 안내/ }));
+
+  expect(
+    await screen.findByRole("heading", { name: "휴무 안내" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Acme의 Sam", { exact: false })).toBeTruthy();
+  expect(screen.getByText("조직 메일", { exact: false })).toBeTruthy();
+  expect(screen.getByText(/답장할 수 없습니다/)).toBeTruthy();
 });

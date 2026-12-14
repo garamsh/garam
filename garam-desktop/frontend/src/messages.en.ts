@@ -144,8 +144,6 @@ export const en = {
   "notifications.tellMe": "Tell me when",
   "notifications.chats": "Chats",
   "notifications.chatsHint": "A bot writes to you or replies.",
-  "notifications.handOffs": "Hand-offs",
-  "notifications.handOffsHint": "An item is handed to you.",
   "notifications.faults": "Bot problems",
   "notifications.faultsHint": "A bot stops responding or fails to start.",
   "notifications.kept":

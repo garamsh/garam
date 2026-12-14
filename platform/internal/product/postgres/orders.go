@@ -226,15 +226,16 @@ func (s *Store) Place(ctx context.Context, pid, by string, d product.OrderDraft,
 // without counting.
 func (s *Store) withinLimits(ctx context.Context, q *db.Queries, by, maker string) error {
 	now := time.Now().UTC()
-	if err := q.LockOrderPlacing(ctx, maker+"/"+by); err != nil {
-		return pgxerr.Classify(err, "lock placing", nil, nil)
-	}
 	l, err := s.limits(ctx, q, maker)
 	if err != nil {
 		return err
 	}
+	// A maker that set no limit counts nothing and holds no lock.
 	if l.PerMonth == nil && l.PerPersonPerDay == nil {
 		return nil
+	}
+	if err := q.LockOrderPlacing(ctx, maker+"/"+by); err != nil {
+		return pgxerr.Classify(err, "lock placing", nil, nil)
 	}
 	placed, err := q.CountPlacedSince(ctx, db.CountPlacedSinceParams{PlacedBy: by, MakerOrg: maker, Since: pgtype.Timestamptz{Time: now.Add(-24 * time.Hour), Valid: true}})
 	if err != nil {

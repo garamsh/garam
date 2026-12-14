@@ -2040,6 +2040,274 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getCoworkSharing", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/sharing",
+		Words: []string{"cowork", "nodes", "sharing"}, Verb: "get", Short: "Who a page is shared with and whether it is published. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"publication.token", "publication.by", "publication.at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkSharingRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "setCoworkShares", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/sharing",
+		Words: []string{"cowork", "nodes", "sharing"}, Verb: "set", Short: "Set who a page is shared with. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "shares", In: "body", Kind: "json", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"publication.token", "publication.by", "publication.at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetCoworkSharesRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "publishCoworkNode", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/publication",
+		Words: []string{"cowork", "nodes", "publication"}, Verb: "publish", Short: "Publish a page at a public link. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"token", "by", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPublishCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "unpublishCoworkNode", Method: "DELETE", Path: "/orgs/{org}/cowork/nodes/{node}/publication",
+		Words: []string{"cowork", "nodes", "publication"}, Verb: "unpublish", Short: "Take a page off its public link. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUnpublishCoworkNodeRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listCoworkComments", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/comments",
+		Words: []string{"cowork", "nodes", "comments"}, Verb: "list", Short: "The comments on a page. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"id", "author", "name", "bot", "body", "at"},
+		Rows:    "comments",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkCommentsRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "commentCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/comments",
+		Words: []string{"cowork", "nodes", "comments"}, Verb: "comment", Short: "Comment on a page. Requires `iam:document.write`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "name", "bot", "body", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCommentCoworkNodeRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "exportCoworkNode", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/export",
+		Words: []string{"cowork", "nodes"}, Verb: "export", Short: "Export a page as a file. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "format", In: "query", Kind: "string", Required: true, Help: "The file the page is exported to."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewExportCoworkNodeRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "getPublishedCoworkPage", Method: "GET", Path: "/published/{token}",
+		Words: []string{"published"}, Verb: "get", Short: "Read a published page.",
+		Args: []string{"token"}, FromOrg: false,
+		Columns: []string{"name", "orgName", "html", "changedAt"},
+		Public:  true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetPublishedCoworkPageRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listCoworkCopies", Method: "GET", Path: "/me/cowork/copies",
+		Words: []string{"me", "cowork", "copies"}, Verb: "list", Short: "The caller's shared personal pages.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"id", "source", "name", "body", "version", "editor", "size", "changedAt", "syncedAt"},
+		Rows:    "copies",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkCopiesRequest(server)
+		},
+	},
+	{
+		ID: "getCoworkCopy", Method: "GET", Path: "/me/cowork/copies/{source}",
+		Words: []string{"me", "cowork", "copies"}, Verb: "get", Short: "One shared personal page, with who it is shared with and its comments.",
+		Args: []string{"source"}, FromOrg: false,
+		Columns: []string{"id", "source", "name", "body", "version", "editor", "size", "changedAt", "syncedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkCopyRequest(server, path[0])
+		},
+	},
+	{
+		ID: "putCoworkCopy", Method: "PUT", Path: "/me/cowork/copies/{source}",
+		Words: []string{"me", "cowork", "copies"}, Verb: "put", Short: "Keep or bring in step the copy of a shared personal page.",
+		Args: []string{"source"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The copy's version the PC last read, 0 to make it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "source", "name", "body", "version", "editor", "size", "changedAt", "syncedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutCoworkCopyRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "deleteCoworkCopy", Method: "DELETE", Path: "/me/cowork/copies/{source}",
+		Words: []string{"me", "cowork", "copies"}, Verb: "delete", Short: "Stop sharing a personal page, deleting its copy.",
+		Args: []string{"source"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteCoworkCopyRequest(server, path[0])
+		},
+	},
+	{
+		ID: "setCoworkCopyShares", Method: "PUT", Path: "/me/cowork/copies/{source}/shares",
+		Words: []string{"me", "cowork", "copies", "shares"}, Verb: "set", Short: "Set who a shared personal page is shared with.",
+		Args: []string{"source"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "shares", In: "body", Kind: "json", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "source", "name", "body", "version", "editor", "size", "changedAt", "syncedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetCoworkCopySharesRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "commentCoworkCopy", Method: "POST", Path: "/me/cowork/copies/{source}/comments",
+		Words: []string{"me", "cowork", "copies", "comments"}, Verb: "comment", Short: "Comment on a shared personal page as its owner.",
+		Args: []string{"source"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "name", "bot", "body", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCommentCoworkCopyRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listCoworkRecipients", Method: "GET", Path: "/me/cowork/recipients",
+		Words: []string{"me", "cowork", "recipients"}, Verb: "list", Short: "Who the caller may share a personal page with.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"id", "name", "bot", "org"},
+		Rows:    "recipients",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkRecipientsRequest(server)
+		},
+	},
+	{
+		ID: "listCoworkSharedWithMe", Method: "GET", Path: "/me/cowork/shared",
+		Words: []string{"me", "cowork", "shared"}, Verb: "list", Short: "The pages shared with the caller.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"share", "kind", "org", "orgName", "owner", "ownerName", "name", "body", "version", "role", "changedAt", "sharedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkSharedWithMeRequest(server)
+		},
+	},
+	{
+		ID: "getCoworkSharedPage", Method: "GET", Path: "/me/cowork/shared/{share}",
+		Words: []string{"me", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the caller.",
+		Args: []string{"share"}, FromOrg: false,
+		Columns: []string{"id", "author", "name", "bot", "body", "at"},
+		Rows:    "comments",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkSharedPageRequest(server, path[0])
+		},
+	},
+	{
+		ID: "changeCoworkSharedPage", Method: "PATCH", Path: "/me/cowork/shared/{share}",
+		Words: []string{"me", "cowork", "shared"}, Verb: "change", Short: "Change the body of a page shared with the caller to edit.",
+		Args: []string{"share"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The page's version the write is over."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "name", "bot", "body", "at"},
+		Rows:     "comments",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeCoworkSharedPageRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "commentCoworkSharedPage", Method: "POST", Path: "/me/cowork/shared/{share}/comments",
+		Words: []string{"me", "cowork", "shared", "comments"}, Verb: "comment", Short: "Comment on a page shared with the caller.",
+		Args: []string{"share"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "name", "bot", "body", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCommentCoworkSharedPageRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "exportCoworkSharedPage", Method: "GET", Path: "/me/cowork/shared/{share}/export",
+		Words: []string{"me", "cowork", "shared"}, Verb: "export", Short: "Export a page shared with the caller as a file.",
+		Args: []string{"share"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "format", In: "query", Kind: "string", Required: true, Help: "The file the page is exported to."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewExportCoworkSharedPageRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listBotCoworkShared", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared",
+		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "list", Short: "The pages shared with the registered bot. Presents the bot's credential.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"share", "kind", "org", "orgName", "owner", "ownerName", "name", "body", "version", "role", "changedAt", "sharedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotCoworkSharedRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "getBotCoworkSharedPage", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
+		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the registered bot. Presents the bot's credential.",
+		Args: []string{"bot", "share"}, FromOrg: true,
+		Columns: []string{"id", "author", "name", "bot", "body", "at"},
+		Rows:    "comments",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotCoworkSharedPageRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "changeBotCoworkSharedPage", Method: "PATCH", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
+		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "change", Short: "Change a page shared with the registered bot to edit. Presents the bot's credential.",
+		Args: []string{"bot", "share"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The page's version the write is over."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "name", "bot", "body", "at"},
+		Rows:     "comments",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeBotCoworkSharedPageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "commentBotCoworkSharedPage", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments",
+		Words: []string{"registered-bots", "cowork", "shared", "comments"}, Verb: "comment", Short: "Comment on a page shared with the registered bot. Presents the bot's credential.",
+		Args: []string{"bot", "share"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "author", "name", "bot", "body", "at"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCommentBotCoworkSharedPageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
 		ID: "listPresence", Method: "GET", Path: "/orgs/{org}/presence",
 		Words: []string{"presence"}, Verb: "list", Short: "Who of the organization is online. Requires `iam:presence.read`.",
 		Args: []string(nil), FromOrg: true,

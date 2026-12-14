@@ -124,7 +124,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   step that ends the task, so a reply is made once. A task that ended
   with no result keeps no reply.
 - The page's chat lists the bots the owner runs, on this PC or a
-  cluster, and no person (ADR 0289); it sends chat alone. It creates a bot
+  cluster, and no person (ADR 0289); it sends chat alone.
+  `MessageService.ChatBots(org)`, `hubCore.chatBots`, lists an
+  organization's cluster bots the signed-in person may chat with and
+  where each runs, read from the platform's `listChatBots`; given such a
+  bot's GRN, `SendMessage` and `Conversation` post to and read the
+  organization's chat through the account rather than the hub, carry no
+  files, and answer no events or waiting tasks
+  ([ADR 0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)). It creates a bot
   from a name and a SOUL, and shows a conversation, which it reads
   again 2 seconds after each answer. A bot's conversation leads to its
   chats with other bots, latest first, which the owner opens and reads

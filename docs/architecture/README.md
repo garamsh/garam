@@ -2386,6 +2386,13 @@ ADRs:
   Documents screens, routes, words and the operations only they called
   go; the bots' document tools stay; amends 0228, 0270, 0277 and 0292;
   accepted (#2890)
+- [0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)
+  — `iam:bot.chat`, held by every role and decided on the bot, is
+  chatting with a bot an organization placed on a cluster; such a bot is
+  a participant of the organization's chat, `listChatBots` lists the
+  ones the caller may chat with and where each runs, and a post to one
+  asks the action; the desktop lists them through `MessageService` and
+  chats with one by its GRN; extends 0274 and 0289; accepted (#2534)
 - [0302](./adr/0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md)
   — a bot's Work tab lists the items of its workers and subagents as the
   daemon reports them (interface 12 release 0.19.0, garam-bot ADR 0088):

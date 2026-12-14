@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const service = vi.hoisted(() => ({
   SendMessageWithFiles: vi.fn(),
   MessageFile: vi.fn(),
+  ChatBots: vi.fn(),
 }));
 
 vi.mock(
@@ -33,5 +34,23 @@ describe("hubCore attachments", () => {
     service.MessageFile.mockResolvedValue(file);
     expect(await hubCore.messageFile("m1", 0)).toBe(file);
     expect(service.MessageFile).toHaveBeenCalledWith("m1", 0);
+  });
+});
+
+describe("hubCore cluster bots", () => {
+  it("lists an organization's cluster bots, none for a null answer", async () => {
+    const bot = {
+      grn: "grn:acme/iam/bot/decl-helper",
+      org: "acme",
+      name: "helper",
+      namespace: "org-acme",
+      instance: "grn:acme/iam/instance/default",
+      instanceName: "default",
+      defaultCluster: true,
+    };
+    service.ChatBots.mockResolvedValueOnce([bot]).mockResolvedValueOnce(null);
+    expect(await hubCore.chatBots("acme")).toEqual([bot]);
+    expect(service.ChatBots).toHaveBeenCalledWith("acme");
+    expect(await hubCore.chatBots("acme")).toEqual([]);
   });
 });

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SpaceMenu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="min-height: 780px; height: 100%; display: flex; flex-direction: column; gap: 3px; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B">
+  <div style="flex: none; display: flex; align-items: center; gap: 2px; height: 42px; margin: -16px -12px 8px; padding: 0 8px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box">
+    <span aria-hidden="true" style="{{badgeStyle}}">{{badge}}</span>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 0 6px">
+      <span style="font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{title}}</span>
+    </div>
+    <button type="button" onClick="{{startEdit}}" aria-label="Edit menu" title="Edit menu" style="width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: #5A5E65; cursor: pointer; font-size: 16px">⋯</button>
+    <button type="button" aria-label="Search {{title}}" title="Search {{title}} (Ctrl+K)" style="width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: #5A5E65; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path> <circle cx="11" cy="11" r="8"></circle></svg></button>
+  </div>
+
+  <sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}">
+    <sc-for list="{{menu}}" as="m" hint-placeholder-count="5">
+      <a href="{{m.href}}" aria-current="{{m.current}}" style="{{m.rowStyle}}">
+        <sc-if value="{{m.isChat}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6V2H8"></path> <path d="M15 11v2"></path> <path d="M2 12h2"></path> <path d="M20 12h2"></path> <path d="M20 16a2 2 0 0 1-2 2H8.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 4 20.286V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"></path> <path d="M9 11v2"></path></svg></sc-if>
+        <sc-if value="{{m.isCowork}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect> <rect width="7" height="7" x="14" y="3" rx="1"></rect> <rect width="7" height="7" x="14" y="14" rx="1"></rect> <rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></sc-if>
+        <sc-if value="{{m.isProducts}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"></path> <path d="M12 22V12"></path> <polyline points="3.29 7 12 12 20.71 7"></polyline> <path d="m7.5 4.27 9 5.15"></path></svg></sc-if>
+        <sc-if value="{{m.isBots}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"></path> <rect width="16" height="12" x="4" y="8" rx="2"></rect> <path d="M2 14h2"></path> <path d="M20 14h2"></path> <path d="M15 13v2"></path> <path d="M9 13v2"></path></svg></sc-if>
+        <sc-if value="{{m.isPeople}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path> <path d="M16 3.128a4 4 0 0 1 0 7.744"></path> <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path> <circle cx="9" cy="7" r="4"></circle></svg></sc-if>
+        <sc-if value="{{m.isInbox}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline> <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"></path></svg></sc-if>
+        <span style="flex: 1">{{m.label}}</span>
+        <sc-if value="{{m.badge}}" hint-placeholder-val="{{ false }}"><span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #3567DE; color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{m.badge}}</span></sc-if>
+        <span aria-hidden="true" style="color: #8A8E95; font-size: 14px">›</span>
+      </a>
+    </sc-for>
+  </sc-if>
+
+  <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+    <sc-for list="{{editRows}}" as="r" hint-placeholder-count="4">
+      <div style="{{r.style}}">
+        <span style="flex: 1">{{r.label}}</span>
+        <button type="button" onClick="{{r.up}}" aria-label="Move {{r.label}} up" style="width: 28px; height: 28px; border: none; border-radius: 6px; background: transparent; color: #5A5E65; cursor: pointer">↑</button>
+        <button type="button" onClick="{{r.down}}" aria-label="Move {{r.label}} down" style="width: 28px; height: 28px; border: none; border-radius: 6px; background: transparent; color: #5A5E65; cursor: pointer">↓</button>
+        <button type="button" onClick="{{r.toggle}}" aria-label="{{r.toggleLabel}}" title="{{r.toggleLabel}}" style="width: 28px; height: 28px; border: none; border-radius: 6px; background: transparent; color: #5A5E65; cursor: pointer">{{r.eye}}</button>
+      </div>
+    </sc-for>
+    <div style="display: flex; gap: 8px; padding: 6px 4px 0">
+      <button type="button" onClick="{{doneEdit}}" style="height: 32px; padding: 0 14px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Done</button>
+      <button type="button" onClick="{{resetMenu}}" style="height: 32px; padding: 0 12px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; color: #3A3D42; font-size: 13px; cursor: pointer">Reset</button>
+    </div>
+  </sc-if>
+
+  <div style="flex: 1"></div>
+  <sc-if value="{{hasSettings}}" hint-placeholder-val="{{ true }}"><a href="{{settingsHref}}" style="{{settingsStyle}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path> <path d="m9 12 2 2 4-4"></path></svg><span style="flex: 1">{{settingsLabel}}</span><sc-if value="{{settingsCount}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: #E6EFFF; color: #3567DE">{{settingsCount}}</span></sc-if></a></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"space":{"editor":"enum","options":["me","garamsh","mina"],"default":"garamsh"},"active":{"editor":"enum","options":["chat","cowork","products","bots","people","inbox","settings"],"default":"chat"},"$preview":{"width":260,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.base = { me: ['chat', 'inbox', 'cowork', 'bots'], garamsh: ['cowork', 'products', 'bots', 'people'], mina: ['cowork', 'products', 'people'] };
+    this.state = { editing: false, order: { me: this.base.me.slice(), garamsh: this.base.garamsh.slice(), mina: this.base.mina.slice() }, hidden: {} };
+  }
+  renderVals() {
+    const s = this.state; const active = this.props.active ?? 'chat'; const space = this.props.space ?? 'garamsh';
+    const SP = {
+      me: { title: 'You', sub: 'sauce · your own work', settingsLabel: 'Settings', settingsHref: 'Settings.dc.html', settingsCount: 0,
+        menu: { chat: ['Chat', 'Chat.dc.html', 0], cowork: ['Cowork', 'Cowork.dc.html', 0], bots: ['Bots', 'Bots.dc.html', 0], inbox: ['Inbox', 'Inbox.dc.html', 3] },
+        sections: [] },
+      garamsh: { title: 'garamsh', sub: '3 people · 3 bots', settingsLabel: 'Admin', settingsHref: 'Org.dc.html', settingsCount: 2,
+        menu: { cowork: ['Cowork', 'OCowork.dc.html', 4], products: ['Products', 'OProducts.dc.html', 2], bots: ['Bots', 'OBots.dc.html', 0], people: ['People', 'OPeople.dc.html', 0] },
+        sections: [] },
+      mina: { title: 'Mina Studio', sub: 'You are a member', settingsLabel: 'Admin', settingsHref: 'Org.dc.html', settingsCount: 0,
+        menu: { cowork: ['Cowork', 'OCowork.dc.html', 0], products: ['Products', 'OProducts.dc.html', 0], people: ['People', 'OPeople.dc.html', 0] },
+        sections: [] }
+    };
+    const cur = SP[space] || SP.me;
+    const order = s.order[space] || this.base.me;
+    const hid = s.hidden[space] || {};
+    const setOrder = (o) => this.setState({ order: Object.assign({}, s.order, { [space]: o }) });
+    const move = (id, d) => { const o = order.slice(); const i = o.indexOf(id); const j = i + d; if (j < 0 || j >= o.length) return; o[i] = o[j]; o[j] = id; setOrder(o); };
+    const chips = { Chat: '#E6EFFF;color:#204EC3', Doc: '#EEF0F4;color:#3A3D42', Prod: '#E3F3E8;color:#1C6B38', '#': '#EEF0F4;color:#5A5E65' };
+    const row = (on) => 'display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 14px; ' + (on ? 'background: #E6EFFF; color: #3567DE; font-weight: 600' : 'color: #3A3D42; font-weight: 500');
+    return {
+      badge: space === 'me' ? 'S' : space === 'mina' ? 'M' : 'G', badgeStyle: 'flex: none; margin-left: 4px; width: 20px; height: 20px; border-radius: ' + (space === 'me' ? '50%' : '6px') + '; background: ' + (space === 'me' ? '#D5D8DB; color: #17181B' : space === 'mina' ? '#CC7200; color: #fff' : '#3567DE; color: #fff') + '; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center',
+      title: cur.title, sub: cur.sub, editing: s.editing, notEditing: !s.editing,
+      menu: order.filter(id => !hid[id]).map(id => { const [label, href, badge] = cur.menu[id]; const on = id === active;
+        return { label, href, badge, current: on ? 'page' : 'false', rowStyle: row(on),
+          isChat: id === 'chat', isCowork: id === 'cowork', isProducts: id === 'products', isBots: id === 'bots', isPeople: id === 'people', isInbox: id === 'inbox' }; }),
+      hiddenCount: Object.keys(hid).filter(k => hid[k]).length || 0,
+      editRows: order.map(id => { const h = !!hid[id]; const label = cur.menu[id][0];
+        return { label, eye: h ? '◌' : '◉', toggleLabel: (h ? 'Show ' : 'Hide ') + label,
+          style: 'display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 4px 0 10px; border-radius: 8px; background: #fff; border: 1px solid #E3E5E7; margin-bottom: 4px; font-size: 14px; color: ' + (h ? '#8A8E95' : '#17181B'),
+          up: () => move(id, -1), down: () => move(id, 1),
+          toggle: () => this.setState({ hidden: Object.assign({}, s.hidden, { [space]: Object.assign({}, hid, { [id]: !h }) }) }) }; }),
+      startEdit: () => this.setState({ editing: true }), doneEdit: () => this.setState({ editing: false }),
+      resetMenu: () => this.setState({ order: Object.assign({}, s.order, { [space]: this.base[space].slice() }), hidden: Object.assign({}, s.hidden, { [space]: {} }) }),
+      sections: cur.sections.map(g => ({ label: g.label, items: g.items.map(([kind, label, href]) => ({ kind, label, href, chip: 'flex: none; font-size: 12px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: ' + chips[kind] })) })),
+      hasSettings: space !== 'me', settingsHref: cur.settingsHref, settingsLabel: cur.settingsLabel, settingsCount: cur.settingsCount, settingsStyle: row(active === 'settings')
+    };
+  }
+}
+</script>
+</body>
+</html>

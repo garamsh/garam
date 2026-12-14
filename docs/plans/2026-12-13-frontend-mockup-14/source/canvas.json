@@ -1,0 +1,226 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Chat.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "1 Chat · 내 봇과 대화",
+      "w": 1280,
+      "x": 0,
+      "y": 0,
+      "expand": "fill"
+    },
+    "Inbox.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "2 Inbox · 메시지와 알림",
+      "w": 1280,
+      "x": 1360,
+      "y": 0,
+      "expand": "fill"
+    },
+    "Cowork.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "3 Cowork 홈 · 내 서랍 (이 PC)",
+      "w": 1280,
+      "x": 2720,
+      "y": 0,
+      "expand": "fill"
+    },
+    "Bots.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "4 Bots · 내 봇",
+      "w": 1280,
+      "x": 4080,
+      "y": 0,
+      "expand": "fill"
+    },
+    "OCowork.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "5 Cowork 홈 · garamsh 서랍",
+      "w": 1280,
+      "x": 0,
+      "y": 1260,
+      "expand": "fill"
+    },
+    "OCoworkRoom.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "6 대화방 · 회의 중 · # 페이지 부르기",
+      "w": 1280,
+      "x": 1360,
+      "y": 1260,
+      "expand": "fill"
+    },
+    "OCoworkDrawer.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "7 회의 서랍 · 표 · + 기본 종류",
+      "w": 1280,
+      "x": 2720,
+      "y": 1260,
+      "expand": "fill"
+    },
+    "OCoworkPage.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "8 페이지 · 공유·공개·내보내기",
+      "w": 1280,
+      "x": 4080,
+      "y": 1260,
+      "expand": "fill"
+    },
+    "OProducts.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "9 Products",
+      "w": 1280,
+      "x": 5440,
+      "y": 1260,
+      "expand": "fill"
+    },
+    "OPeople.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "10 People",
+      "w": 1280,
+      "x": 6800,
+      "y": 1260,
+      "expand": "fill"
+    },
+    "OBots.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "11 Bots · 조직 봇",
+      "w": 1280,
+      "x": 8160,
+      "y": 1260,
+      "expand": "fill"
+    },
+    "Main.dc.html": {
+      "h": 920,
+      "is_interactive": true,
+      "title": "12 첫 실행",
+      "w": 1280,
+      "x": 0,
+      "y": 2520,
+      "expand": "fill"
+    },
+    "Store.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "13 Store",
+      "w": 1280,
+      "x": 1360,
+      "y": 2520,
+      "expand": "fill"
+    },
+    "Settings.dc.html": {
+      "h": 960,
+      "is_interactive": true,
+      "title": "14 내 Settings",
+      "w": 1280,
+      "x": 2880,
+      "y": 2520,
+      "expand": "fill"
+    },
+    "Org.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "15 garamsh Admin",
+      "w": 1280,
+      "x": 4240,
+      "y": 2520,
+      "expand": "fill"
+    },
+    "ChatDock.dc.html": {
+      "h": 600,
+      "is_interactive": true,
+      "title": "16 떠 있는 채팅창",
+      "w": 420,
+      "x": 5600,
+      "y": 2520
+    },
+    "Icons.dc.html": {
+      "h": 1360,
+      "is_interactive": false,
+      "title": "17 아이콘",
+      "w": 760,
+      "x": 6100,
+      "y": 2520
+    },
+    "CoworkEmpty.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "빈 서랍 · 첫 항목 만들기",
+      "w": 1280,
+      "x": 5440,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-11T10:21:34Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "s1": {
+      "kind": "title1",
+      "maxW": 9440,
+      "text": "내 공간",
+      "x": 0,
+      "y": -160
+    },
+    "s2": {
+      "kind": "title1",
+      "maxW": 9440,
+      "text": "조직 공간 (garamsh)",
+      "x": 0,
+      "y": 1100
+    },
+    "s3": {
+      "kind": "title1",
+      "maxW": 9440,
+      "text": "그 밖에",
+      "x": 0,
+      "y": 2360
+    },
+    "title": {
+      "kind": "title1",
+      "maxW": 9440,
+      "text": "garam 새 프론트 14차 · Cowork는 서랍 나무, 문서는 Cowork 안으로",
+      "x": 0,
+      "y": -320
+    }
+  },
+  "order": [
+    "Chat.dc.html",
+    "Inbox.dc.html",
+    "Cowork.dc.html",
+    "Bots.dc.html",
+    "CoworkEmpty.dc.html",
+    "OCowork.dc.html",
+    "OCoworkRoom.dc.html",
+    "OCoworkDrawer.dc.html",
+    "OCoworkPage.dc.html",
+    "OProducts.dc.html",
+    "OPeople.dc.html",
+    "OBots.dc.html",
+    "Main.dc.html",
+    "Store.dc.html",
+    "Settings.dc.html",
+    "Org.dc.html",
+    "ChatDock.dc.html",
+    "Icons.dc.html"
+  ],
+  "pages": [],
+  "title": "garam 새 프론트 시안 (14차)"
+}

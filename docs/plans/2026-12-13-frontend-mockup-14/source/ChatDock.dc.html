@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ChatDock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+
+  <sc-if value="{{min}}" hint-placeholder-val="{{ false }}">
+    <button type="button" onClick="{{openDock}}" aria-label="Open chat with your bots. {{unread}} unread" style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px 0 10px; border: 1px solid #E3E5E7; border-radius: 999px; background: #fff; box-shadow: 0 8px 28px rgba(23,24,27,0.16); cursor: pointer; font-family: inherit">
+      <span style="display: flex">
+        <sc-for list="{{heads}}" as="h" hint-placeholder-count="3"><span style="{{h.stack}}">{{h.initial}}</span></sc-for>
+      </span>
+      <span style="font-size: 14px; font-weight: 600; color: #17181B">My bots</span>
+      <sc-if value="{{unread}}" hint-placeholder-val="{{ true }}"><span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #3567DE; color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{unread}}</span></sc-if>
+    </button>
+  </sc-if>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+    <section role="dialog" aria-label="{{dialogLabel}}" style="width: 380px; height: 540px; background: #fff; border: 1px solid #E3E5E7; border-radius: 14px; box-shadow: 0 12px 40px rgba(23,24,27,0.16); display: flex; flex-direction: column; overflow: hidden">
+
+      <sc-if value="{{inList}}" hint-placeholder-val="{{ true }}">
+        <header style="display: flex; align-items: center; gap: 6px; padding: 12px 8px 8px 14px">
+          <h2 style="flex: 1; margin: 0; font-size: 16px; font-weight: 700">My bots</h2>
+          <button type="button" aria-label="New chat" title="New chat" style="width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: #5A5E65; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path> <path d="M12 5v14"></path></svg></button>
+          <a href="Chat.dc.html" aria-label="Open Chat full screen" title="Open Chat full screen" style="width: 32px; height: 32px; border-radius: 8px; color: #5A5E65; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"></path> <path d="m21 3-9 9"></path> <path d="M15 3h6v6"></path></svg></a>
+          <button type="button" onClick="{{minimize}}" aria-label="Minimize" title="Minimize" style="width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: #5A5E65; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+        </header>
+        <div style="padding: 0 12px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #F0F1F3">
+          <label for="dockq" style="position: absolute; left: -9999px">Search chats</label>
+          <input id="dockq" value="{{q}}" onInput="{{typedQ}}" placeholder="Search" style="width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid #D3D4D7; border-radius: 8px; font-size: 13px; font-family: inherit">
+          <div role="tablist" aria-label="Where" style="display: flex; gap: 4px; flex-wrap: wrap">
+            <sc-for list="{{scopes}}" as="sc" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{sc.on}}" onClick="{{sc.go}}" style="{{sc.style}}">{{sc.label}}<sc-if value="{{sc.n}}" hint-placeholder-val="{{ false }}"><span style="margin-left: 4px; font-weight: 700; color: #3567DE">{{sc.n}}</span></sc-if></button></sc-for>
+          </div>
+        </div>
+        <div role="list" style="flex: 1; overflow: auto; padding: 4px 6px 8px">
+          <sc-for list="{{sections}}" as="g" hint-placeholder-count="3">
+            <div style="padding: 10px 8px 4px; font-size: 12px; font-weight: 600; color: #5A5E65; text-transform: uppercase; letter-spacing: 0.06em">{{g.label}}</div>
+            <sc-for list="{{g.rooms}}" as="r" hint-placeholder-count="3">
+              <button type="button" role="listitem" onClick="{{r.go}}" style="display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 8px; border: none; border-radius: 10px; background: transparent; cursor: pointer; text-align: left; font-family: inherit">
+                <span style="{{r.av}}">{{r.initial}}</span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                  <span style="display: flex; align-items: center; gap: 6px"><span style="{{r.nameStyle}}">{{r.name}}</span><span style="flex: 1"></span><span style="flex: none; font-size: 12px; color: #8A8E95">{{r.when}}</span></span>
+                  <span style="display: flex; align-items: center; gap: 6px"><span style="{{r.lastStyle}}">{{r.last}}</span><sc-if value="{{r.unread}}" hint-placeholder-val="{{ false }}"><span style="flex: none; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #3567DE; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{r.unread}}</span></sc-if></span>
+                </span>
+              </button>
+            </sc-for>
+          </sc-for>
+          <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><div style="padding: 24px 12px; text-align: center; font-size: 13px; color: #5A5E65">No chats match.</div></sc-if>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{inRoom}}" hint-placeholder-val="{{ false }}">
+        <header style="display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 6px; border-bottom: 1px solid #E9EBEE">
+          <button type="button" onClick="{{back}}" aria-label="Back to chats" title="Back to chats" style="flex: none; width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: #3A3D42; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg><sc-if value="{{otherUnread}}" hint-placeholder-val="{{ false }}"><span style="margin-left: -2px; font-size: 12px; font-weight: 700; color: #3567DE">{{otherUnread}}</span></sc-if></button>
+          <span style="{{cur.av}}">{{cur.initial}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; overflow: hidden; white-space: nowrap">{{cur.name}}<span style="{{cur.tag}}">{{cur.space}}</span></span>
+          </span>
+          <a href="{{cur.full}}" aria-label="Open full screen" title="Open full screen" style="flex: none; width: 32px; height: 32px; border-radius: 8px; color: #5A5E65; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"></path> <path d="m21 3-9 9"></path> <path d="M15 3h6v6"></path></svg></a>
+          <button type="button" onClick="{{minimize}}" aria-label="Minimize" title="Minimize" style="flex: none; width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: #5A5E65; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+        </header>
+
+        <div style="flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #FBFBFC">
+          <sc-if value="{{cur.note}}" hint-placeholder-val="{{ false }}">
+            <div style="align-self: center; max-width: 92%; padding: 6px 10px; border-radius: 8px; background: #F7EEDF; color: #7A4C0B; font-size: 12px; line-height: 1.45; text-align: center">{{cur.note}}</div>
+          </sc-if>
+          <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3">
+            <div style="{{m.wrap}}">
+              <sc-if value="{{m.showFrom}}" hint-placeholder-val="{{ false }}"><span style="{{m.fromAv}}">{{m.fromInitial}}</span></sc-if>
+              <div style="min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                <sc-if value="{{m.showFrom}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #3A3D42">{{m.from}}</span></sc-if>
+                <div style="{{m.style}}">{{m.text}}</div>
+                <sc-if value="{{m.ctx}}" hint-placeholder-val="{{ false }}"><div style="align-self: flex-end; font-size: 12px; color: #5A5E65">📎 {{m.ctx}}</div></sc-if>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+
+        <footer style="border-top: 1px solid #E9EBEE; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px">
+          <sc-if value="{{hasCtx}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; align-items: center; gap: 6px">
+              <button type="button" onClick="{{toggleCtx}}" aria-pressed="{{attach}}" title="Let them see what you're looking at" style="{{ctxChip}}">📎 {{ctxLabel}}</button>
+            </div>
+          </sc-if>
+          <div style="display: flex; align-items: flex-end; gap: 6px">
+            <label for="dockmsg" style="position: absolute; left: -9999px">Message {{cur.name}}</label>
+            <textarea id="dockmsg" rows="1" value="{{draft}}" onInput="{{typed}}" onKeyDown="{{key}}" placeholder="{{cur.placeholder}}" style="flex: 1; min-height: 38px; max-height: 96px; resize: none; box-sizing: border-box; padding: 9px 12px; border: 1px solid #D3D4D7; border-radius: 10px; font-size: 14px; font-family: inherit; line-height: 1.4"></textarea>
+            <button type="button" onClick="{{send}}" aria-label="Send" style="flex: none; width: 38px; height: 38px; border: none; border-radius: 10px; background: #3567DE; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path> <path d="m12 5 7 7-7 7"></path></svg></button>
+          </div>
+        </footer>
+      </sc-if>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"context":{"editor":"text","default":"garamsh › Requests"},"bot":{"editor":"enum","options":["list","loa","res","release","reviewers","ops","rev","mina","mreviews"],"default":"list"},"minimized":{"editor":"boolean","default":false},"$preview":{"width":420,"height":600}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const start = (p && p.room) || 'list';
+    this.state = {
+      room: start === 'list' ? null : start, min: !!(p && (p.minimized === true || p.minimized === 'true')), scope: 'all', q: '', attach: true, draft: '',
+      read: {},
+      log: {
+        loa: [
+          { from: 'loa', text: '좋은 아침이에요. 오늘 garamsh 요청 2건, 받은 편지 3통이 있어요.' },
+          { from: 'me', text: '요청 두 개 요약해 줘.', ctx: 'garamsh › Requests' },
+          { from: 'loa', text: 'Mina가 Painter 등록을 신청했어요(Mina PC, 약한 격리). Translator는 garamsh 클러스터에서 만들어 달라는 요청이에요.' }
+        ],
+        res: [ { from: 'res', text: 'mvmd 게이트웨이 자료 4건 모아 뒀어요. Cowork에 정리할까요?' } ],
+        release: [
+          { from: 'ops', text: 'garam-dev 배포 2번 실패. 이미지 태그가 비어 있어요. 고치거나 마지막 정상 태그로 돌릴까요?' },
+          { from: 'mina', text: '@Reviewer 릴리스 노트 한 번 봐 줄래요?' },
+          { from: 'rev', text: '보고 있어요. 머지된 PR과 맞춰 보는 중이에요.' }
+        ],
+        reviewers: [ { from: 'rev', text: 'PR 2774 리뷰 끝. 머지해도 됩니다.' } ],
+        ops: [ { from: 'ops', text: '백업 정상 · 디스크 61%' } ],
+        rev: [ { from: 'rev', text: 'PR 2781은 테스트 돌리는 중이에요.' } ],
+        mina: [ { from: 'mina', text: '목요일 회의 메모 보냈어요 :)' } ],
+        mreviews: [ { from: 'painter', text: '표지 시안 3장 올렸어요. 골라 주세요.' } ]
+      }
+    };
+  }
+  renderVals() {
+    const s = this.state; const ctx = this.props.context ?? 'garamsh › Requests';
+    const P = {
+      me: { name: 'You', initial: 'S', bg: '#D5D8DB', fg: '#17181B', round: true },
+      loa: { name: 'Loa', initial: 'L', bg: '#3567DE', bot: true }, res: { name: 'Researcher', initial: 'R', bg: '#6B4FD8', bot: true },
+      rev: { name: 'Reviewer', initial: 'V', bg: '#1C6B38', bot: true }, ops: { name: 'Ops', initial: 'O', bg: '#16202E', bot: true },
+      painter: { name: 'Painter', initial: 'P', bg: '#CC7200', bot: true }, mina: { name: 'Mina', initial: 'M', bg: '#B5487A', round: true }
+    };
+    const R = {
+      loa: { space: 'me', kind: 'bot', who: 'loa', sub: 'Your assistant · this PC', when: '09:12', unread: 0, full: 'Chat.dc.html' },
+      res: { space: 'me', kind: 'bot', who: 'res', sub: 'Your bot · this PC', when: 'Yesterday', unread: 0, full: 'Chat.dc.html' },
+      rev: { space: 'garamsh', kind: 'bot', who: 'rev', sub: 'garamsh cluster bot · you can use it', when: '09:30', unread: 0, full: 'Chat.dc.html' },
+      ops: { space: 'garamsh', kind: 'bot', who: 'ops', sub: 'garamsh cluster bot · you can use it', when: '08:40', unread: 1, full: 'Chat.dc.html' }
+    };
+    const SPACES = { me: ['You', '#EEF0F4;color:#3A3D42'], garamsh: ['garamsh', '#E6EFFF;color:#204EC3'], mina: ['Mina Studio', '#F7EEDF;color:#7A4C0B'] };
+    const nameOf = (id) => R[id].name || P[R[id].who].name;
+    const unreadOf = (id) => s.read[id] ? 0 : R[id].unread;
+    const av = (o, n, group) => 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: ' + (o.round ? '50%' : Math.round(n / 4) + 'px') + '; background: ' + (group ? '#EEF0F4' : o.bg) + '; color: ' + (group ? '#3A3D42' : (o.fg || '#fff')) + '; display: flex; align-items: center; justify-content: center; font-size: ' + (n > 30 ? 15 : 12) + 'px; font-weight: 700';
+    const roomAv = (id, n) => R[id].kind === 'group' ? av({}, n, true) : av(P[R[id].who], n);
+    const roomInitial = (id) => R[id].kind === 'group' ? '#' : P[R[id].who].initial;
+    const lastOf = (id) => { const l = s.log[id] || []; const m = l[l.length - 1]; if (!m) return ''; return (m.from === 'me' ? 'You: ' : (R[id].kind === 'group' ? P[m.from].name + ': ' : '')) + m.text; };
+    const ids = Object.keys(R);
+    const q = s.q.trim().toLowerCase();
+    const shown = ids.filter(id => (s.scope === 'all' || R[id].space === s.scope) && (!q || (nameOf(id) + ' ' + R[id].sub).toLowerCase().includes(q)));
+    const enter = (id) => () => this.setState({ room: id, read: Object.assign({}, s.read, { [id]: true }) });
+    const sections = ['me', 'garamsh'].map(sp => ({ label: SPACES[sp][0], rooms: shown.filter(id => R[id].space === sp).map(id => {
+      const u = unreadOf(id);
+      return { name: nameOf(id), initial: roomInitial(id), av: roomAv(id, 36), isBot: R[id].kind === 'bot', when: R[id].when, last: lastOf(id), unread: u, go: enter(id),
+        nameStyle: 'min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #17181B; font-weight: ' + (u ? 700 : 600),
+        lastStyle: 'flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: ' + (u ? '#17181B' : '#5A5E65') }; }) })).filter(g => g.rooms.length);
+    const totalUnread = ids.reduce((a, id) => a + unreadOf(id), 0);
+    const spaceUnread = (sp) => ids.filter(id => R[id].space === sp).reduce((a, id) => a + unreadOf(id), 0);
+    const r = s.room ? R[s.room] : null;
+    const send = () => {
+      const st = this.state; const t = (st.draft || '').trim(); const rr = st.room ? R[st.room] : null; if (!t || !rr) return;
+      const log = Object.assign({}, st.log); const reply = rr.kind === 'group' ? (st.room === 'mreviews' ? 'painter' : 'rev') : rr.who;
+      log[st.room] = (log[st.room] || []).concat([{ from: 'me', text: t, ctx: st.attach && ctx ? ctx : '' }].concat(P[reply].bot ? [{ from: reply, text: '확인했어요. 바로 볼게요.' }] : []));
+      this.setState({ log, draft: '' });
+    };
+    const isGroup = r && r.kind === 'group';
+    return {
+      rootStyle: 'position: absolute; right: 24px; bottom: 24px; z-index: 5; font-family: \'Pretendard Variable\', Inter, \'Noto Sans KR\', system-ui, sans-serif; color: #17181B',
+      min: s.min, open: !s.min, inList: !s.room, inRoom: !!s.room, unread: totalUnread || 0, empty: !sections.length,
+      dialogLabel: s.room ? 'Chat: ' + nameOf(s.room) : 'Chat with your bots',
+      heads: ['loa', 'res', 'rev'].map((id, i) => ({ initial: P[id].initial, stack: av(P[id], 28) + '; border: 2px solid #fff; margin-left: ' + (i ? -8 : 0) + 'px' })),
+      openDock: () => this.setState({ min: false }),
+      minimize: () => this.setState({ min: true }),
+      back: () => this.setState({ room: null }),
+      otherUnread: s.room ? (totalUnread - unreadOf(s.room)) || 0 : 0,
+      q: s.q, typedQ: (e) => this.setState({ q: e.target.value }),
+      scopes: [['all', 'All'], ['me', 'This PC'], ['garamsh', 'garamsh cluster']].map(([id, label]) => ({ label, n: id === 'all' ? 0 : spaceUnread(id), on: s.scope === id, go: () => this.setState({ scope: id }),
+        style: 'height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit; ' + (s.scope === id ? 'border: 1px solid #17181B; background: #17181B; color: #fff; font-weight: 600' : 'border: 1px solid #D3D4D7; background: #fff; color: #3A3D42') })),
+      sections,
+      cur: r ? { name: nameOf(s.room), initial: roomInitial(s.room), av: roomAv(s.room, 30), space: SPACES[r.space][0], sub: r.sub, note: r.note || '', full: r.full,
+        placeholder: isGroup ? 'Message ' + nameOf(s.room) + ' · @ to call a person or bot' : 'Message ' + nameOf(s.room),
+        tag: 'flex: none; font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: ' + SPACES[r.space][1] }
+        : { name: '', initial: '', av: '', space: '', sub: '', note: '', full: 'Chat.dc.html', placeholder: '', tag: '' },
+      msgs: (s.room ? s.log[s.room] || [] : []).map(m => { const me = m.from === 'me'; const who = P[m.from];
+        return { text: m.text, ctx: m.ctx || '', showFrom: isGroup && !me, from: who.name, fromInitial: who.initial, fromAv: av(who, 26),
+          wrap: 'display: flex; gap: 8px; align-items: flex-start; ' + (me ? 'align-self: flex-end; max-width: 82%' : 'align-self: flex-start; max-width: 90%'),
+          style: me ? 'background: #E6EFFF; color: #17181B; border-radius: 14px 14px 4px 14px; padding: 8px 12px; font-size: 14px; line-height: 1.5' : 'background: #fff; border: 1px solid #E9EBEE; border-radius: 14px 14px 14px 4px; padding: 8px 12px; font-size: 14px; line-height: 1.5' }; }),
+      hasCtx: !!ctx, attach: s.attach, ctxLabel: (s.attach ? 'Sharing: ' : 'Share: ') + ctx,
+      ctxChip: 'height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit; ' + (s.attach ? 'border: 1px solid #B9CDF6; background: #E6EFFF; color: #204EC3' : 'border: 1px dashed #D3D4D7; background: #fff; color: #5A5E65'),
+      toggleCtx: () => this.setState({ attach: !s.attach }),
+      draft: s.draft,
+      typed: (e) => this.setState({ draft: e.target.value }),
+      key: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } },
+      send
+    };
+  }
+}
+</script>
+</body>
+</html>

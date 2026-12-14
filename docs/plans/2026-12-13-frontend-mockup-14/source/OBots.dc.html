@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OBots</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+body{margin:0;background:#fff}
+a{color:#3567DE}
+button,input,select,textarea{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; position: relative; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; background: #fff">
+  <dc-import name="Sidebar" space="garamsh" active="bots" hint-size="64px,860px"></dc-import>
+  <nav aria-label="Bots" style="flex: 0 0 260px; box-sizing: border-box; min-height: 860px; background: #F4F5F7; border-right: 1px solid #E3E5E7; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: auto">
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><dc-import name="SpaceMenu" space="garamsh" active="bots" hint-size="236px,780px"></dc-import></sc-if>
+<sc-if value="{{listOpen}}" hint-placeholder-val="{{ true }}">
+<header style="flex: none; display: flex; align-items: center; height: 42px; margin: -16px -12px 8px; padding: 0 8px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box"><button type="button" onClick="{{openMenu}}" aria-label="Back to garamsh menu" title="Back to garamsh menu" style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 32px; padding: 0 6px 0 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A5E65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #17181B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Bots</span></button><a href="Main.dc.html" aria-label="New" title="New" style="display: flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border: none; border-radius: 8px; background: transparent; color: #3A3D42; cursor: pointer; text-decoration: none; font-size: 18px; font-weight: 500; font-family: inherit">+</a></header>
+
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+          <div style="padding: 10px 8px 4px; font-size: 12px; font-weight: 600; color: #5A5E65; text-transform: uppercase; letter-spacing: 0.06em">{{g.label}}</div>
+          <sc-for list="{{g.bots}}" as="b" hint-placeholder-count="2">
+            <button type="button" onClick="{{b.pick}}" style="{{b.row}}">
+              <span style="{{b.av}}">{{b.initial}}</span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+                <span style="font-size: 14px; font-weight: 600; color: #17181B">{{b.name}}</span>
+                
+              </span>
+              <span style="{{b.dot}}"></span>
+            </button>
+          </sc-for>
+        </sc-for>
+      
+</sc-if>
+</nav>
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <dc-import name="TabBar" active="obots" hint-size="100%,42px"></dc-import>
+    <div style="flex: 1; min-width: 0; display: flex">
+
+      
+
+      <main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <header style="flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; box-sizing: border-box; padding: 0 24px; border-bottom: 1px solid #E9EBEE">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="{{cur.avBig}}">{{cur.initial}}</span>
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700">{{cur.name}}<span style="{{cur.ownChip}}">{{cur.own}}</span></span>
+              <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5A5E65"><span style="{{cur.dot}}"></span>{{cur.status}}</span>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px">
+            <button type="button" onClick="{{togglePause}}" style="height: 34px; padding: 0 14px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer">{{pauseLabel}}</button>
+          </div>
+        </header>
+
+        <div style="flex: 1; overflow: auto; padding: 24px 24px 16px; display: flex; flex-direction: column; gap: 16px; min-height: 420px">
+          <sc-for list="{{cur.msgs}}" as="m" hint-placeholder-count="4">
+            <div style="{{m.wrap}}">
+              <sc-if value="{{m.isEvent}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #8A8E95">✓ {{m.text}} · {{m.when}}</span></sc-if>
+              <sc-if value="{{m.isMsg}}" hint-placeholder-val="{{ true }}"><div style="{{m.bubble}}">{{m.text}}</div><span style="font-size: 12px; color: #8A8E95">{{m.when}}</span></sc-if>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="padding: 0 24px 24px">
+          <sc-if value="{{cur.canChat}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px; border: 1px solid #D3D4D7; border-radius: 14px; background: #fff">
+              <textarea rows="1" value="{{draft}}" onInput="{{onDraft}}" onKeyDown="{{onKey}}" placeholder="Message {{cur.name}}" aria-label="Message {{cur.name}}" style="flex: 1; min-height: 24px; border: none; outline: none; resize: none; font-size: 14px; line-height: 1.6; background: transparent"></textarea>
+              <button type="button" onClick="{{send}}" aria-label="Send" style="width: 32px; height: 32px; border: none; border-radius: 8px; background: #3567DE; color: #fff; cursor: pointer; font-size: 15px">↑</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{cur.noChat}}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 12px 14px; border-radius: 12px; background: #F4F5F7; font-size: 13px; color: #5A5E65">{{cur.idleText}}</div>
+          </sc-if>
+        </div>
+      </main>
+
+        <aside aria-label="{{cur.name}} work and settings" style="flex: 0 0 300px; border-left: 1px solid #E9EBEE; background: #FBFBFC; display: flex; flex-direction: column; box-sizing: border-box; overflow: auto">
+          <div role="tablist" aria-label="{{cur.name}}" style="flex: none; display: flex; align-items: center; gap: 4px; height: 64px; box-sizing: border-box; padding: 0 12px; border-bottom: 1px solid #E9EBEE">
+            <button type="button" role="tab" aria-selected="{{tabWork}}" onClick="{{pickWork}}" style="{{workTabStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h8"></path> <path d="M13 12h8"></path> <path d="M13 19h8"></path> <path d="m3 17 2 2 4-4"></path> <path d="m3 7 2 2 4-4"></path></svg>Work</button>
+            <button type="button" role="tab" aria-selected="{{tabSet}}" onClick="{{pickSet}}" style="{{setTabStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path> <circle cx="12" cy="12" r="3"></circle></svg>Settings</button>
+          </div>
+          <sc-if value="{{tabWork}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 20px; padding: 16px 0">
+              <section style="display: flex; flex-direction: column; gap: 2px">
+                <h3 style="margin: 0 0 4px; padding: 0 16px; font-size: 13px; font-weight: 600; color: #5A5E65">In progress</h3>
+                <sc-if value="{{cur.hasNow}}" hint-placeholder-val="{{ true }}">
+                  <button type="button" onClick="{{toggleAct}}" aria-expanded="{{actOpen}}" style="display: flex; align-items: center; gap: 10px; margin: 0 8px; padding: 8px; border: none; border-radius: 8px; background: transparent; cursor: pointer; text-align: left">
+                    <span style="{{cur.dot}}"></span>
+                    <span style="flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{cur.nowTitle}}</span>
+                    <span style="font-size: 12px; color: #5A5E65">{{cur.progress}} {{actCaret}}</span>
+                  </button>
+                  <sc-if value="{{actOpen}}" hint-placeholder-val="{{ false }}">
+                    <ol style="list-style: none; margin: 0; padding: 4px 16px 4px 34px; display: flex; flex-direction: column; gap: 8px">
+                      <sc-for list="{{cur.steps}}" as="st" hint-placeholder-count="4">
+                        <li style="display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5"><span style="{{st.mark}}">{{st.icon}}</span><span style="flex: 1; min-width: 0; color: {{st.color}}">{{st.text}}<sc-if value="{{st.detail}}" hint-placeholder-val="{{ false }}"><span style="display: block; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: #16202E; color: #D5D8DB; font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere">{{st.detail}}</span></sc-if></span></li>
+                      </sc-for>
+                    </ol>
+                  </sc-if>
+                </sc-if>
+                <sc-if value="{{cur.idle}}" hint-placeholder-val="{{ false }}"><span style="padding: 4px 16px; font-size: 13px; color: #8A8E95">Nothing right now</span></sc-if>
+              </section>
+              <sc-if value="{{cur.hasNext}}" hint-placeholder-val="{{ true }}">
+                <section style="display: flex; flex-direction: column; gap: 2px">
+                  <h3 style="margin: 0 0 4px; padding: 0 16px; font-size: 13px; font-weight: 600; color: #5A5E65">Up next</h3>
+                  <sc-for list="{{cur.next}}" as="n" hint-placeholder-count="2">
+                    <div style="display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 14px"><span style="flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #8A8E95; box-sizing: border-box"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.title}}</span><span style="font-size: 12px; color: #8A8E95">{{n.when}}</span></div>
+                  </sc-for>
+                </section>
+              </sc-if>
+              <sc-if value="{{cur.hasDone}}" hint-placeholder-val="{{ true }}">
+                <section style="display: flex; flex-direction: column; gap: 2px">
+                  <h3 style="margin: 0 0 4px; padding: 0 16px; font-size: 13px; font-weight: 600; color: #5A5E65">Done</h3>
+                  <sc-for list="{{cur.done}}" as="d" hint-placeholder-count="2">
+                    <a href="{{d.href}}" style="display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 14px; color: #17181B; text-decoration: none"><span style="flex: none; color: #1C6B38">✓</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{d.text}}</span><span style="font-size: 12px; color: #8A8E95">{{d.when}}</span></a>
+                  </sc-for>
+                </section>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{tabSet}}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #EEF0F4">
+            <sc-for list="{{cur.facts}}" as="f" hint-placeholder-count="4">
+              <div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="color: #5A5E65">{{f.k}}</span><span style="display: flex; align-items: center; gap: 6px; font-weight: 600; text-align: right">{{f.v}}<sc-if value="{{f.chip}}" hint-placeholder-val="{{ false }}"><span style="{{f.chipStyle}}">{{f.chip}}</span></sc-if></span></div>
+            </sc-for>
+          </div>
+          <sc-for list="{{secs}}" as="x" hint-placeholder-count="6">
+            <div style="border-bottom: 1px solid #EEF0F4">
+              <button type="button" onClick="{{x.toggle}}" aria-expanded="{{x.open}}" style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 16px; border: none; background: transparent; cursor: pointer; text-align: left"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{x.label}}</span><span style="font-size: 12px; color: #5A5E65">{{x.sum}}</span></span><span aria-hidden="true" style="color: #8A8E95">{{x.caret}}</span></button>
+              <sc-if value="{{x.open}}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 0 16px 14px; display: flex; flex-direction: column; gap: 8px">
+                  <sc-if value="{{x.isText}}" hint-placeholder-val="{{ false }}"><textarea aria-label="{{x.label}}" rows="7" style="padding: 10px; border: 1px solid #D3D4D7; border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.55; resize: vertical">{{x.text}}</textarea></sc-if>
+                  <sc-for list="{{x.rows}}" as="r" hint-placeholder-count="2">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: flex; flex-direction: column"><span>{{r.t}}</span><span style="font-size: 12px; color: #5A5E65">{{r.d}}</span></span><span style="{{r.style}}">{{r.a}}</span></div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+          <sc-if value="{{cur.canRegister}}" hint-placeholder-val="{{ true }}">
+            <div style="padding: 14px 16px"><button type="button" onClick="{{openReg}}" style="width: 100%; height: 36px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Register to an organization</button></div>
+          </sc-if>
+          </sc-if>
+        </aside>
+    </div>
+  </div>
+
+  <sc-if value="{{reg}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(23,24,27,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10">
+      <div role="dialog" aria-label="Register to an organization" style="width: 100%; max-width: 540px; background: #fff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 48px rgba(23,24,27,0.2)">
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700">Register {{cur.name}} to an organization</h2>
+        <div style="font-size: 14px; line-height: 1.5; color: #5A5E65">The organization gets a new bot made from {{cur.name}}'s instructions. {{cur.name}} stays yours as it is.</div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Organization<select style="height: 40px; padding: 0 10px; border: 1px solid #D3D4D7; border-radius: 8px; font-weight: 400"><option>garamsh</option><option>Mina Studio</option></select></label>
+        <sc-for list="{{regModes}}" as="m" hint-placeholder-count="2">
+          <label style="{{m.style}}"><input type="radio" name="rm" checked="{{m.on}}" onChange="{{m.pick}}" style="margin-top: 3px"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{m.title}}</span><span style="font-size: 13px; color: #5A5E65">{{m.desc}}</span></span></label>
+        </sc-for>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: #3A3D42"><span style="color: #5A5E65">Stays with you:</span><span style="padding: 3px 9px; border-radius: 999px; background: #EEF0F4">Memory</span><span style="padding: 3px 9px; border-radius: 999px; background: #EEF0F4">Connectors</span><span style="padding: 3px 9px; border-radius: 999px; background: #EEF0F4">Secrets</span><span style="padding: 3px 9px; border-radius: 999px; background: #EEF0F4">Chats</span></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" onClick="{{closeReg}}" style="height: 38px; padding: 0 16px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-weight: 600; cursor: pointer">Cancel</button>
+          <button type="button" onClick="{{closeReg}}" style="height: 38px; padding: 0 16px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-weight: 600; cursor: pointer">{{regCta}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <dc-import name="ChatDock" context="garamsh · Bots" bot="loa" minimized="true" hint-size="380px,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.SPACE = 'garamsh';
+    this.state = { bot: this.SPACE === 'me' ? 'loa' : 'rev', tab: 'work', open: { ins: true }, reg: false, mode: 'apply', paused: {}, act: false, draft: '', sent: {} };
+  }
+  sendMsg() {
+    const st = this.state; const t = (st.draft || '').trim(); if (!t) return;
+    const list = (st.sent[st.bot] || []).concat([['me', t, 'now']]);
+    this.setState({ draft: '', sent: Object.assign({}, st.sent, { [st.bot]: list }) });
+  }
+  renderVals() {
+    const s = this.state;
+    const strong = 'font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #E3F3E8; color: #1C6B38';
+    const weak = 'font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #F7EEDF; color: #7A4C0B';
+    const B = {
+      loa: { name: 'Loa', initial: 'L', bg: '#3567DE', own: 'Mine', status: 'Working', doing: 'Summarizing garamsh requests',
+        nowTitle: 'garamsh 요청 두 건 요약', nowFrom: 'Asked by you in chat · 2m ago',
+        steps: [['done', 'Opened garamsh › Requests (shared screen)'], ['done', 'Read Painter\'s instructions (SOUL)'], ['run', 'Comparing isolation: Painter runs on Mina\'s PC', 'mvmd status --host mina-pc → sandbox (weak)'], ['wait', 'Write the summary and a recommendation']],
+        next: [['아침 메일 정리', 'Every day 08:00', 'Tomorrow'], ['Store 카드 문구 초안', 'Asked in #release', 'Today']],
+        workers: [['dot-run', 'Draft release notes', 'Sonnet · 12 min · in garam workspace']],
+        done: [['Sorted 14 messages, 3 need you', 'Inbox', 'Inbox.dc.html', '08:01'], ['Wrote release notes draft in garamsh Cowork', 'Open', 'OCowork.dc.html', '09:20']],
+        facts: [['Owner', 'You'], ['Acts as', 'You · shares your inbox & workspace'], ['Runs on', 'This PC', 'Sandbox', 'weak'], ['Model', 'Claude · your login']], canRegister: true },
+      res: { name: 'Researcher', initial: 'R', bg: '#6B4FD8', own: 'Mine', status: 'Idle', doing: 'Idle · 4 sources saved', idle: 'Not working on anything. Last: collected 4 sources on mvmd gateways.',
+        next: [['Weekly AI news digest', 'Every Monday', 'Mon']], workers: [], done: [['Collected 4 sources on mvmd gateways', 'Open', 'Cowork.dc.html', 'Yesterday']],
+        facts: [['Owner', 'You'], ['Acts as', 'Itself · own inbox'], ['Runs on', 'This PC', 'microVM', 'strong'], ['Model', 'Claude · your login']], canRegister: true },
+      rev: { name: 'Reviewer', initial: 'V', bg: '#1C6B38', own: 'garamsh', status: 'Working', doing: 'Reviewing release notes',
+        nowTitle: 'garam 0.1 릴리스 노트 리뷰', nowFrom: 'Mina in #release · 09:10',
+        steps: [['done', 'Opened garamsh › garam 0.1 릴리스 노트'], ['done', 'Checked links and version numbers'], ['run', 'Comparing with merged PRs since 0.0.9', 'gh pr list --state merged --search "merged:>2026-12-01"'], ['wait', 'Comment in the document, then tell #release']],
+        next: [['PR 2781 review', 'From Theo · garam', 'Queued'], ['PR 980 review', 'From Leo · mvmd', 'Queued']],
+        workers: [['dot-run', 'Run garam tests on PR 2781', 'Sonnet · 4 min']],
+        done: [['Reviewed PR 2774 · ready to merge', 'PR', '#', 'Yesterday'], ['Answered 3 questions in Weekly sync', 'Cowork', 'OCowork.dc.html', 'Yesterday']],
+        facts: [['Owner', 'garamsh · registered by you'], ['Acts as', 'Itself · own inbox'], ['Runs on', 'Your PC', 'microVM', 'strong'], ['You can open it', 'Yes · recorded']], canRegister: false },
+      ops: { name: 'Ops', initial: 'O', bg: '#16202E', own: 'garamsh', status: 'Needs you', doing: 'Deploy failed twice',
+        nowTitle: 'garam-dev 다시 배포', nowFrom: 'garam release › Deploy · 09:02',
+        steps: [['done', 'Deploy attempt 1 failed: empty image tag'], ['done', 'Deploy attempt 2 failed: same'], ['need', 'Waiting: someone fixes the tag, or lets Ops pick the last good one']],
+        next: [['Nightly backup check', 'Every day 03:00', 'Tonight']], workers: [],
+        done: [['Backups OK · disk 61%', 'Runbook', 'OCowork.dc.html', '08:40']],
+        facts: [['Owner', 'garamsh'], ['Acts as', 'Itself · own inbox'], ['Runs on', 'garamsh cluster', 'microVM', 'strong'], ['Who can open it', 'Admins only']], canRegister: false },
+      painter: { name: 'Painter', initial: 'P', bg: '#CC7200', own: 'garamsh · pending', status: 'Idle', doing: 'Waiting for approval', idle: 'Mina applied to register Painter. It starts working here once an admin accepts.',
+        next: [], workers: [], done: [],
+        facts: [['Owner', 'garamsh · registered by Mina'], ['Runs on', 'Mina\'s PC', 'Sandbox · weak', 'weak'], ['Mina can open it', 'Yes · recorded']], canRegister: false }
+    };
+    const MSG = {
+      loa: [['me', 'garamsh 요청 두 건 요약해 줘. Painter 등록 건 포함.', '09:58'], ['bot', '네. Painter는 Mina PC의 샌드박스(약한 격리)에서 돌아요. 격리 비교 끝나면 추천까지 붙여 드릴게요.', '09:58'], ['ev', 'Sorted 14 messages, 3 need you', '08:01']],
+      res: [['me', 'mvmd 게이트웨이 관련 자료 모아 줘.', 'Yesterday'], ['bot', '4건 모아 Cowork에 저장했어요.', 'Yesterday'], ['ev', 'Collected 4 sources on mvmd gateways', 'Yesterday']],
+      rev: [['ev', 'Reviewed PR 2774 · ready to merge', 'Yesterday'], ['me', '릴리스 노트도 봐 줘.', '09:10'], ['bot', '보는 중이에요. 링크·버전은 확인했고, 머지된 PR과 대조하고 있어요.', '09:14']],
+      ops: [['bot', 'garam-dev 배포가 두 번 실패했어요. 이미지 태그가 비어 있어요. 마지막으로 성공한 태그로 배포할까요?', '09:02']],
+      painter: []
+    };
+    const G = this.SPACE === 'me'
+      ? [{ label: 'Your bots', ids: ['loa', 'res'] }, { label: 'Organization bots on this PC', ids: ['rev'] }]
+      : [{ label: 'garamsh bots', ids: ['rev', 'ops'] }, { label: 'Waiting to join', ids: ['painter'] }];
+    const c = B[s.bot]; const paused = !!s.paused[s.bot];
+    const dotC = (st) => st === 'Working' ? '#CC7200' : st === 'Needs you' ? '#D93025' : '#25984D';
+    const dot = (st, n) => 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: 50%; background: ' + (paused && st ? '#8A8E95' : dotC(st));
+    const av = (b, n) => 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: ' + Math.round(n / 4) + 'px; background: ' + b.bg + '; color: #fff; display: flex; align-items: center; justify-content: center; font-size: ' + (n > 30 ? 16 : 12) + 'px; font-weight: 700';
+    const mark = { done: ['✓', '#E3F3E8', '#1C6B38', '#5A5E65'], run: ['●', '#FFF1DE', '#CC7200', '#17181B'], wait: ['○', '#EEF0F4', '#8A8E95', '#8A8E95'], need: ['!', '#FDECEA', '#A2271D', '#A2271D'] };
+    const btn = (k) => k === 'On' ? 'font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #E6EFFF; color: #3567DE' : 'font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 7px; border: 1px solid #D3D4D7; color: #17181B';
+    const SECS = [
+      { id: 'ins', label: 'Instructions', sum: 'SOUL.md · what the bot is for', text: '# ' + c.name + '\n' + (s.bot === 'loa' ? 'Personal assistant for sauce.\n\n- Answer in Korean, lead with the conclusion.\n- Ask before anything that costs money.' : 'Reviews pull requests and documents for garamsh.\n\n- Comment, never merge.\n- Tell the group when done.') },
+      { id: 'mem', label: 'Memory', sum: '12 lines · written by the bot', rows: [['Prefers short Korean summaries', '', 'Forget'], ['garam first release is v0.1.0', '', 'Forget']] },
+      { id: 'model', label: 'Model and workers', sum: 'Claude · workers start on Sonnet', rows: [['Model', 'Claude', 'Change'], ['Workers start with', 'Sonnet', 'Change']] },
+      { id: 'ws', label: 'Workspace', sum: c.facts[2] ? c.facts[2][1] + ' · ' + (c.facts[2][2] || '') : '', rows: [['Sandbox', 'bubblewrap + Landlock', s.bot === 'loa' ? 'On' : 'Use'], ['microVM (mvmd)', 'Strongest isolation', s.bot === 'loa' ? 'Use' : 'On'], ['Internet access', '', 'On']] },
+      { id: 'con', label: 'Connectors and automations', sum: 'GitHub · 2 automations', rows: [['GitHub', 'as sauce-git', 'On'], ['Every day 08:00', 'Sort the inbox', 'Edit']] },
+      { id: 'danger', label: 'Pause or remove', sum: '', rows: [['Remove this bot', 'Its inbox and memory are deleted', 'Remove']] }
+    ];
+    return {
+      menuOpen: !!this.state.menuOpen, listOpen: !this.state.menuOpen, openMenu: () => this.setState({ menuOpen: true }),
+      groups: G.map(g => ({ label: g.label, bots: g.ids.map(id => { const b = B[id];
+        return { name: b.name, initial: b.initial, doing: s.paused[id] ? 'Paused' : b.doing, av: av(b, 30), dot: 'flex: none; width: 8px; height: 8px; border-radius: 50%; background: ' + (s.paused[id] ? '#8A8E95' : dotC(b.status)),
+          row: 'display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 8px; border: none; border-radius: 8px; cursor: pointer; text-align: left; background: ' + (id === s.bot ? '#E6EFFF' : 'transparent'),
+          pick: () => this.setState({ bot: id }) }; }) })),
+      cur: { name: c.name, initial: c.initial, avBig: av(c, 40), own: c.own, status: paused ? 'Paused' : c.status, dot: dot(c.status, 8),
+        ownChip: 'font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: ' + (c.own === 'Mine' ? '#EEF0F4; color: #3A3D42' : '#E6EFFF; color: #204EC3'),
+        hasNow: !!c.nowTitle, idle: !c.nowTitle, idleText: c.idle || '', nowTitle: c.nowTitle || '', nowFrom: c.nowFrom || '',
+        steps: (c.steps || []).map(([k, text, detail]) => ({ text, detail: detail || '', icon: mark[k][0], color: mark[k][3],
+          mark: 'flex: none; width: 20px; height: 20px; border-radius: 50%; background: ' + mark[k][1] + '; color: ' + mark[k][2] + '; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center' })),
+        next: c.next.map(([title, from, when]) => ({ title, from, when })),
+        workers: c.workers.length ? c.workers.map(([d, title, sub]) => ({ title, sub, dot: 'flex: none; width: 8px; height: 8px; border-radius: 50%; background: #CC7200' })) : [{ title: 'None running', sub: '', dot: 'flex: none; width: 8px; height: 8px; border-radius: 50%; background: #D5D8DB' }],
+        done: c.done.map(([text, link, href, when]) => ({ text, link, href, when })),
+        facts: c.facts.map(([k, v, chip, kind]) => ({ k, v, chip: chip || '', chipStyle: kind === 'weak' ? weak : strong })),
+        hasNext: c.next.length > 0, hasDone: c.done.length > 0,
+        canChat: s.bot !== 'painter', noChat: s.bot === 'painter',
+        progress: c.steps ? c.steps.filter(x => x[0] === 'done').length + '/' + c.steps.length : '',
+        msgs: MSG[s.bot].concat(s.sent[s.bot] || []).map(([who, text, when]) => ({ text, when, isEvent: who === 'ev', isMsg: who !== 'ev',
+          wrap: 'display: flex; flex-direction: column; gap: 4px; align-items: ' + (who === 'me' ? 'flex-end' : who === 'ev' ? 'center' : 'flex-start'),
+          bubble: 'max-width: 560px; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; ' + (who === 'me' ? 'background: #3567DE; color: #fff' : 'background: #F4F5F7; color: #17181B') })),
+        canRegister: c.canRegister },
+      actOpen: !!s.act, actCaret: s.act ? '▾' : '▸', toggleAct: () => this.setState({ act: !s.act }),
+      draft: s.draft, onDraft: (e) => this.setState({ draft: e.target.value }),
+      onKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.sendMsg(); } },
+      send: () => this.sendMsg(),
+      tabWork: s.tab === 'work', tabSet: s.tab === 'set', pickWork: () => this.setState({ tab: 'work' }), pickSet: () => this.setState({ tab: 'set' }),
+      workTabStyle: 'display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; ' + (s.tab === 'work' ? 'background: #E6EFFF; color: #204EC3' : 'background: transparent; color: #5A5E65'),
+      setTabStyle: 'display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; ' + (s.tab === 'set' ? 'background: #E6EFFF; color: #204EC3' : 'background: transparent; color: #5A5E65'),
+      pauseLabel: paused ? 'Resume' : 'Pause',
+      togglePause: () => this.setState({ paused: Object.assign({}, s.paused, { [s.bot]: !paused }) }),
+      secs: SECS.map(x => { const open = !!s.open[x.id];
+        return { label: x.label, sum: x.sum, open, caret: open ? '▾' : '▸', isText: !!x.text, text: x.text || '',
+          rows: (x.rows || []).map(([t, d, a]) => ({ t, d, a, style: btn(a) })),
+          toggle: () => this.setState({ open: Object.assign({}, s.open, { [x.id]: !open }) }) }; }),
+      reg: s.reg, openReg: () => this.setState({ reg: true }), closeReg: () => this.setState({ reg: false }),
+      regModes: [['apply', 'Apply to join', 'An admin accepts it. It runs on this PC.'], ['ask', 'Ask the organization to create it', 'It runs where the organization decides.']].map(([id, title, desc]) => ({ title, desc, on: s.mode === id, pick: () => this.setState({ mode: id }),
+        style: 'display: flex; gap: 10px; padding: 12px; border-radius: 10px; cursor: pointer; border: 1px solid ' + (s.mode === id ? '#3567DE' : '#E3E5E7') })),
+      regCta: s.mode === 'apply' ? 'Send application' : 'Send request'
+    };
+  }
+}
+</script>
+</body>
+</html>

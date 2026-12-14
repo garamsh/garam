@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#3567DE}a:hover{color:#204EC3}
+button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 960px; display: flex; position: relative; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; background: #fff">
+  <dc-import name="Sidebar" space="me" active="settings" hint-size="64px,800px"></dc-import>
+  <nav aria-label="Settings sections" style="flex: 0 0 260px; box-sizing: border-box; min-height: 860px; background: #F4F5F7; border-right: 1px solid #E3E5E7; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: auto">
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><dc-import name="SpaceMenu" space="me" active="settings" hint-size="236px,780px"></dc-import></sc-if>
+<sc-if value="{{listOpen}}" hint-placeholder-val="{{ true }}">
+<header style="flex: none; display: flex; align-items: center; height: 42px; margin: -16px -12px 8px; padding: 0 8px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box"><button type="button" onClick="{{openMenu}}" aria-label="Back to You menu" title="Back to You menu" style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 32px; padding: 0 6px 0 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A5E65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #17181B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Settings</span></button></header>
+      <sc-for list="{{sections}}" as="s" hint-placeholder-count="14">
+        <sc-if value="{{s.divider}}" hint-placeholder-val="{{ false }}">
+          <hr style="border: none; border-top: 1px solid #E3E5E7; margin: 10px 10px">
+        </sc-if>
+        <sc-if value="{{s.head}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px">
+            <sc-if value="{{s.isYou}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #D5D8DB; color: #17181B; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">S</span></sc-if>
+            <sc-if value="{{s.isOrg}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: {{s.orgBg}}; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">{{s.initial}}</span></sc-if>
+            <sc-if value="{{s.isPc}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #EEF0F4; color: #3A3D42; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"></rect> <line x1="8" x2="16" y1="21" y2="21"></line> <line x1="12" x2="12" y1="17" y2="21"></line></svg></span></sc-if>
+            <sc-if value="{{s.notOrg}}" hint-placeholder-val="{{ true }}"><span style="flex: 1; font-size: 13px; font-weight: 700; color: #17181B">{{s.label}}</span></sc-if>
+            <sc-if value="{{s.isOrg}}" hint-placeholder-val="{{ false }}"><span style="flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px"><span style="font-size: 13px; font-weight: 700; color: #17181B">Organization</span><span style="font-size: 12px; color: #5A5E65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.label}}</span></span></sc-if>
+            <sc-if value="{{s.tag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #E6EFFF; color: #3567DE">{{s.tag}}</span></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{s.item}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button>
+        </sc-if>
+      </sc-for>
+    
+</sc-if>
+</nav>
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+  <dc-import name="TabBar" active="settings" hint-size="100%,42px"></dc-import>
+  <div style="flex: 1; min-width: 0; display: flex; flex-wrap: wrap">
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-wrap: wrap">
+    
+
+    <section aria-label="Section" style="flex: 999 1 380px; min-width: 0; padding: 28px 36px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+      <div style="display: flex; flex-direction: column; gap: 6px; max-width: 680px">
+        <span style="font-size: 12px; font-weight: 600; color: #3567DE">{{cur.group}}</span>
+        <h2 style="margin: 0; font-size: 22px; font-weight: 700">{{cur.label}}</h2>
+        <sc-if value="{{cur.desc}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; line-height: 1.55; color: #5A5E65">{{cur.desc}}</div></sc-if>
+      </div>
+      <div style="display: flex; flex-direction: column; max-width: 680px; border: 1px solid #E3E5E7; border-radius: 12px; overflow: hidden">
+        <sc-for list="{{cur.rows}}" as="r" hint-placeholder-count="4">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-top: 1px solid #EEF0F4">
+            <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+              <span style="font-size: 14px; font-weight: 600">{{r.title}}</span>
+              <sc-if value="{{r.desc}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; line-height: 1.45; color: #5A5E65">{{r.desc}}</span></sc-if>
+            </span>
+            <span style="{{r.style}}">{{r.action}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+  </div>
+  </div>
+  <dc-import name="ChatDock" context="Settings · Connectors" bot="loa" minimized="true" hint-size="380px,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sec: 'orgs' }; }
+  renderVals() {
+    const btn = (k) => k === 'on'
+      ? 'flex: none; padding: 6px 12px; border-radius: 999px; background: #E6EFFF; color: #3567DE; font-size: 13px; font-weight: 600'
+      : 'flex: none; padding: 6px 12px; border-radius: 8px; border: 1px solid #D3D4D7; color: #17181B; font-size: 13px; font-weight: 600';
+    const O = 'garamsh';
+    const ORG = { head: 'Organizations', kind: 'orgs', area: 'Organizations', sub: '', items: [
+      { id: 'orgs', label: 'Your organizations', desc: 'Each organization is its own space on the far-left bar: you work there with its people and bots. Members, requests and the access log are in that space\'s settings.', rows: [
+        ['garamsh', 'Admin · 3 people · 4 bots', 'Open'], ['Mina Studio', 'Member', 'Open'], ['Join an organization', 'Invite link or code', 'Join'], ['Create an organization', '', 'Create']] },
+      { id: 'orgpc', label: 'Organization bots on this PC', desc: 'Bots that belong to an organization but run here. You can open them; each opening is recorded and the organization sees it.', rows: [
+        ['Reviewer', 'garamsh · microVM', 'Open'], ['Shared folders', 'garam, mvmd, Ops runbooks → garamsh', 'Choose']] } ] };
+    const G = [
+      { head: 'sauce', kind: 'you', area: 'You', sub: 'Follows you on every computer.', items: [
+        { id: 'profile', label: 'Profile', desc: '', rows: [
+          ['Name and picture', 'sauce', 'Edit'], ['Personal assistant', 'Loa', 'Open']] },
+        { id: 'ai', label: 'AI accounts', desc: 'Used top to bottom; switches when one runs out.', rows: [
+          ['Claude login on this PC', 'Max · used first', 'on'], ['Long-lived token', 'claude setup-token', 'on'], ['API key', '', 'Add']] },
+        { id: 'notifications', label: 'Notifications', desc: '', rows: [
+          ['Needs you', 'Desktop notification', 'on'], ['Bot replies', 'When garam is in the background', 'on'], ['Messages', 'Inbox badge only', 'Change']] },
+        { id: 'look', label: 'Look and language', desc: '', rows: [
+          ['Theme', '', 'System'], ['Language', '', '한국어']] } ] },
+      ORG,
+      { head: 'This PC', kind: 'pc', area: 'This PC', sub: 'Only this computer and the bots running on it.', items: [
+        { id: 'workspaces', label: 'Workspaces', desc: 'Default for every bot; each bot can override it.', rows: [
+          ['This PC · sandbox', 'bubblewrap + Landlock · default', 'on'], ['Container', 'Docker or Podman', 'Set up'], ['microVM (mvmd)', 'Needs KVM · strongest isolation', 'Set up']] },
+        { id: 'connectors', label: 'Connectors', desc: 'Which bots may use each is set on the bot.', rows: [
+          ['GitHub', 'Connected as sauce-git', 'on'], ['Slack', 'Not connected', 'Connect'], ['MCP server', 'URL or command', 'Add']] },
+        { id: 'limits', label: 'Bot-to-bot limits', desc: 'Stops bots waking each other in loops.', rows: [
+          ['Wake chain', 'Depth 4 · 20 an hour', 'Change'], ['Messages per sender', '30 a day, then asks you', 'Change']] },
+        { id: 'advanced', label: 'Advanced', desc: '', rows: [
+          ['Developer mode', 'Logs, daemon socket, unsandboxed runs', 'Off'], ['Daemon', 'v0.1 · running · 4 bots', 'Details'], ['Updates', 'Up to date', 'Check']] } ] }
+    ];
+    let cur, curG;
+    for (const g of G) for (const s of g.items) if (s.id === this.state.sec) { cur = s; curG = g; }
+    if (!cur) { cur = ORG.items[0]; curG = ORG; }
+    const sections = [];
+    G.forEach((g, gi) => {
+      if (gi > 0) sections.push({ divider: true, head: false, item: false });
+      sections.push({ divider: false, head: true, item: false, notOrg: true, initial: O === 'mina' ? 'M' : O === 'personal' ? '–' : 'G', orgBg: O === 'mina' ? '#CC7200' : O === 'personal' ? '#8A8E95' : '#3567DE', label: g.head, tag: g.tag || '', isYou: g.kind === 'you', isOrg: false, isPc: g.kind === 'pc' });
+      for (const s of g.items) {
+        const on = s.id === cur.id;
+        sections.push({ divider: false, head: false, item: true, label: s.label, tag: '', pick: () => this.setState({ sec: s.id }),
+          style: 'height: 34px; padding: 0 10px; border: none; border-radius: 8px; text-align: left; cursor: pointer; font-size: 14px; margin-left: 22px; background: ' + (on ? '#EEF0F4' : 'transparent') + '; color: ' + (on ? '#17181B' : '#3A3D42') + '; font-weight: ' + (on ? 600 : 500) });
+      }
+    });
+    return {
+      menuOpen: !!this.state.menuOpen, listOpen: !this.state.menuOpen, openMenu: () => this.setState({ menuOpen: true }),
+      org: O,
+      pickOrg: (e) => { const v = e.target.value; this.setState({ org: v, sec: v === 'personal' ? 'connect' : 'here' }); },
+      cur: { group: curG.area, label: cur.label, desc: cur.desc, note: cur.note || '',
+        rows: cur.rows.map(([title, desc, a]) => ({ title, desc, action: a === 'on' ? 'On' : a, style: btn(a) })) },
+      sections
+    };
+  }
+}
+</script>
+</body>
+</html>

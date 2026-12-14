@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>garam 일과 문서 구조</title>
+<meta name="claude:search" content="garam 협업 공간 Cowork의 구조 초안. Cowork를 열면 맨 위 서랍이 첫 화면이고, 그 안에 서랍·페이지·대화방·일정·할 일·파일·canvas가 나무로 놓이며, 모든 노드는 마크다운 본문과 속성으로 이뤄진다. 실제 제품 같은 화면 시안과 봇이 보는 경로·파일, 복잡도를 줄이는 장치와 대안 비교를 담은 설계 문서.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101318);--ink:light-dark(#17181b,#eceef2);--mut:light-dark(#5a5e65,#a6abb4);--line:light-dark(#e3e5e7,#2a2f38);--soft:light-dark(#f4f5f7,#181c23);--acc:#3567de;--accs:light-dark(#e6efff,#1d2a4a);--warn:light-dark(#b5470f,#ff9a66);--ok:light-dark(#1c6b38,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Pretendard Variable',Pretendard,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.08;margin:0 0 14px;letter-spacing:-.02em;font-weight:750}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;color:var(--mut)}
+.top{background:var(--acc);color:#fff}
+.top .lead{color:#dfe7ff}
+.top b{color:#fff}
+.rec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:18px 0 0;padding:0;list-style:none}
+.rec li{background:rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.5}
+.rec li b{display:block;font-size:16px;margin-bottom:2px}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+.nav a{flex:none;font-size:14px;padding:8px 12px;border-radius:999px;background:var(--soft);color:var(--ink);text-decoration:none}
+.nav a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.part{font-size:14px;font-weight:700;color:var(--acc);margin-bottom:6px}
+.sec{border-top:1px solid var(--line)}
+.note{font-size:13px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg)}
+.card h3{display:flex;gap:8px;align-items:center}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;font-size:14px;line-height:1.5}
+.pc div{background:var(--soft);border-radius:10px;padding:10px}
+.pc b{display:block;font-size:13px}
+.pro b{color:var(--ok)}.con b{color:var(--warn)}
+.shot{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:light-dark(#eef1f6,#0b0e12);padding:14px;margin:14px 0 8px}
+.cap{font-size:14px;color:var(--mut);margin:0 0 22px}
+@media(max-width:700px){.shot .app,.shot .mini{zoom:.52}.shot{padding:8px}}
+/* product */
+.app{width:1240px;height:560px;display:flex;background:#fff;color:#17181b;border-radius:12px;overflow:hidden;box-shadow:0 8px 30px rgba(20,30,60,.12);font-size:14px;line-height:1.45;color-scheme:light}
+.app.s{height:460px}
+.menu{flex:0 0 132px;background:#fbfbfc;border-right:1px solid #e3e5e7;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.menu .mh{font-weight:700;font-size:14px;padding:2px 8px 10px}
+.menu .mi{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:7px;color:#3a3d42}
+.menu .mi.on{background:#17181b;color:#fff;font-weight:600}
+.menu .gap{flex:1}
+.tb{display:flex;gap:2px;height:36px;align-items:flex-end;padding:0 10px;background:#f4f5f7;border-bottom:1px solid #e3e5e7;font-size:12.5px}
+.tb span{padding:7px 12px;border-radius:8px 8px 0 0;color:#5a5e65;white-space:nowrap}
+.tb .on{background:#fff;color:#17181b;font-weight:600;border:1px solid #e3e5e7;border-bottom-color:#fff;margin-bottom:-1px}
+.mine{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.mine>div{border:1px solid #e3e5e7;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.mine b{font-size:13px}
+.mine .r{display:flex;gap:8px;align-items:center}
+.mine .r .chip{margin-left:auto}
+.rail{flex:0 0 60px;background:#17181b;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.av{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;background:#3a3d42}
+.av.on{background:#3567de;box-shadow:0 0 0 2px #17181b,0 0 0 4px #8fb0ff}
+.av.me{border-radius:50%;background:#d5d8db;color:#17181b}
+.side{flex:0 0 220px;background:#f4f5f7;border-right:1px solid #e3e5e7;padding:12px 10px;display:flex;flex-direction:column;gap:1px;overflow:hidden}
+.sh{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;padding:2px 6px 10px}
+.sh span{font-size:12px;color:#5a5e65;font-weight:500}
+.t{display:flex;align-items:center;gap:7px;height:30px;padding:0 6px;border-radius:7px;color:#3a3d42;white-space:nowrap;overflow:hidden}
+.t.cur{background:#e6efff;color:#204ec3;font-weight:600}
+.t .c{width:10px;color:#8a8e95;font-size:11px}
+.t .k{margin-left:auto;font-size:11px;color:#8a8e95}
+.d1{padding-left:20px}.d2{padding-left:36px}.d3{padding-left:52px}
+.grp{font-size:12px;font-weight:700;color:#8a8e95;padding:12px 6px 4px}
+.ic{width:16px;height:16px;flex:none;display:inline-block}
+.ic svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;height:46px;padding:0 18px;border-bottom:1px solid #eef0f4;font-size:13px;color:#5a5e65}
+.bar b{color:#17181b;font-size:14px}
+.bar .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:8px;border:1px solid #d3d4d7;background:#fff;font-size:13px;font-weight:600;color:#17181b}
+.btn.p{background:#3567de;border-color:#3567de;color:#fff}
+.tabs{display:flex;gap:4px}
+.tabs span{padding:5px 10px;border-radius:7px;font-size:13px;color:#5a5e65}
+.tabs .on{background:#eef0f4;color:#17181b;font-weight:600}
+.body{flex:1;overflow:hidden;padding:18px 22px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;background:#eef0f4;color:#3a3d42;white-space:nowrap}
+.chip.b{background:#e6efff;color:#204ec3}.chip.g{background:#e3f3e8;color:#1c6b38}.chip.o{background:#f7eedf;color:#7a4c0b}.chip.v{background:#f0e9ff;color:#5b3cc4}
+.pp{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#d5d8db;font-size:10px;font-weight:700;color:#17181b}
+.pp.bot{border-radius:5px;background:#e6efff;color:#3567de}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-weight:600;color:#5a5e65;font-size:12px;padding:7px 8px;border-bottom:1px solid #e3e5e7;background:#f9fafb}
+.tbl td{padding:8px;border-bottom:1px solid #eef0f4;vertical-align:middle;white-space:nowrap}
+.kids{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kid{border:1px solid #e3e5e7;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:#fff}
+.kid .h{display:flex;align-items:center;gap:7px;font-weight:600}
+.kid .m{font-size:12px;color:#5a5e65;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pane{flex:0 0 300px;border-left:1px solid #e3e5e7;display:flex;flex-direction:column;overflow:hidden;background:#fff}
+.msg{display:flex;gap:10px;padding:6px 0}
+.msg .w{font-size:12px;color:#8a8e95}
+.msg .w b{color:#17181b;font-size:13px;margin-right:4px}
+.mt{border:1px solid #bcd0ff;background:#f5f8ff;border-radius:12px;padding:10px 12px;margin:6px 0 6px 30px}
+.pop{position:absolute;width:360px;background:#fff;border:1px solid #e3e5e7;border-radius:14px;box-shadow:0 16px 44px rgba(23,24,27,.18);padding:10px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:9px}
+.opt.on{background:#e6efff}
+.opt .ic{margin-top:2px;color:#3567de}
+.opt small{display:block;color:#5a5e65;font-size:12px}
+.cal{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.day{background:#f9fafb;border:1px solid #eef0f4;border-radius:10px;padding:8px;min-height:300px;display:flex;flex-direction:column;gap:6px}
+.day .dh{font-size:12px;color:#5a5e65;font-weight:600}
+.ev{border-radius:8px;padding:7px 8px;font-size:12px;line-height:1.35;background:#e6efff;color:#17181b;border-left:3px solid #3567de}
+.ev.o{background:#fff3e3;border-left-color:#cc7200}
+.ev.g{background:#e9f6ee;border-left-color:#1c8a4a}
+.ev.dash{background:#fff;border:1px dashed #9db6f2;border-left:3px dashed #3567de;color:#204ec3}
+.ev b{display:block;font-size:12px}
+.code{background:#0f1420;color:#d6deeb;border-radius:12px;padding:14px;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow:auto}
+.code .k{color:#7fdbca}.code .s{color:#ecc48d}.code .c{color:#7a8599}.code .h{color:#82aaff}
+.files{font:13px/1.9 ui-monospace,SFMono-Regular,Menlo,monospace;color:#3a3d42;background:#f9fafb;border:1px solid #e3e5e7;border-radius:12px;padding:12px 14px;white-space:pre;overflow:auto}
+.files b{color:#204ec3;font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:14px 0}
+.step{background:var(--soft);border-radius:12px;padding:14px}
+.step b{display:block;font-size:17px;margin-bottom:4px}
+.step code{display:block;margin-top:8px;font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;white-space:pre-wrap}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:14px 0}
+.ty{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.ty .ic{color:var(--acc);width:20px;height:20px}.ty .ic svg{width:20px;height:20px}
+.ty b{font-size:15px}.ty span{font-size:13px;color:var(--mut);line-height:1.45}
+.node{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px}
+.node>div{padding:16px}
+.node .l{background:var(--accs)}
+.node h3{font-size:16px}
+@media(max-width:640px){.node{grid-template-columns:1fr}}
+.bars{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.br .n{display:flex;justify-content:space-between;font-weight:600;font-size:15px;margin-bottom:6px}
+.br .n span{font-size:13px;color:var(--mut);font-weight:500}
+.row{display:grid;grid-template-columns:7em 1fr 2em;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin:3px 0}
+.trk{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.trk i{display:block;height:100%;background:var(--acc);border-radius:5px}
+.best{border:2px solid var(--acc);border-radius:14px;padding:14px}
+.warn{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:light-dark(#fdeee4,#3a2114);color:var(--warn)}
+.mini{width:520px;height:300px;display:flex;background:#fff;color:#17181b;border-radius:10px;overflow:hidden;font-size:13px;line-height:1.45;box-shadow:0 6px 20px rgba(20,30,60,.1);color-scheme:light}
+.mini .side{flex:0 0 210px;padding:10px 8px}
+.mini .body{padding:14px 16px}
+ol.q{padding-left:20px;margin:8px 0 0}ol.q li{margin:0 0 10px;max-width:72ch}
+.src a{color:var(--acc)}
+.src li{margin:4px 0}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="in">
+<div class="part" style="color:#cfdcff">garam 일과 문서 구조 · 다섯 번째 초안 (Cowork 홈 고침)</div>
+<h1>Cowork를 열면 맨 위 서랍이 첫 화면. 그 안은 노드 나무 하나.</h1>
+<p class="lead">앱 틀은 그대로예요. 공간 줄, 공간 메뉴(Chat · Inbox · Cowork · Bots, 조직은 Products · People 더), 탭. 메뉴에서 Cowork를 누르면 그 공간의 맨 위 서랍(Cowork 홈)이 열려요. Cowork 패널에는 서랍, 페이지, 대화방, 일정, 할 일, 파일, canvas가 나무로 있고, 모든 노드는 마크다운 본문 + 속성이에요. 서랍은 곧 데이터베이스예요.</p>
+<ul class="rec">
+<li><b>그대로 가져갈 것</b>Cowork 안의 노드 7종, 본문은 마크다운, 속성은 종류가 정함. 경로가 키, 값은 파일.</li>
+<li><b>꼭 붙일 장치</b>서랍이 새 항목의 종류와 틀을 정함. 첫 판은 7종 고정. 깊이 3단계와 고정 핀. 봇 기억·휴지통 자리 예약.</li>
+<li><b>봇에게는</b>찾기는 서랍 단위 검색, 행동은 종류별 도구, 깨어나기는 노드 사건, 기억은 봇 기억 서랍.</li>
+<li><b>뒤로 미룰 것</b>맞춤 종류와 태그(슈퍼태그)는 첫 판 뒤 보조 기능으로.</li>
+</ul>
+</div>
+</header>
+
+<nav class="nav" aria-label="바로가기">
+<a href="#model">노드 하나</a><a href="#home">Cowork 홈</a><a href="#add">새로 만들기</a><a href="#db">서랍 = 데이터베이스</a><a href="#chat">대화방</a><a href="#sched">일정</a><a href="#bots">봇이 보는 모습</a><a href="#cx">복잡해지는 곳</a><a href="#alt">장치와 대안</a><a href="#pick">추천</a><a href="#open">남은 질문</a>
+</nav>
+
+<section class="band" id="home">
+<div class="in">
+<div class="part">1부 · sauce 안</div>
+<h2>Cowork를 누르면 맨 위 서랍(Cowork 홈)이 열려요.</h2>
+<p>공간 메뉴는 그대로 두고, Cowork 패널에 그 공간의 나무가 나와요. 가운데는 맨 위 서랍의 내용이에요. 위에 "내 일정·내 할 일"을 모아 보여 주고, 그 아래 자식들을 카드나 표로 보여 줘요. 화면이 좁으면 공간 메뉴가 접히고 "‹ Cowork"로 돌아가요.</p>
+<div class="shot"><div class="app">
+ <div class="rail"><div class="av me">S</div><div class="av on">G</div><div class="av" style="background:#cc7200">M</div></div>
+ <div class="menu"><div class="mh">garamsh</div><div class="mi"><i class="ic" data-i="chat"></i>Chat</div><div class="mi"><i class="ic" data-i="inbox"></i>Inbox</div><div class="mi on"><i class="ic" data-i="drawer"></i>Cowork</div><div class="mi"><i class="ic" data-i="bot"></i>Bots</div><div class="mi"><i class="ic" data-i="box"></i>Products</div><div class="mi"><i class="ic" data-i="meet"></i>People</div><div class="gap"></div><div class="mi"><i class="ic" data-i="gear"></i>Admin</div></div>
+ <div class="side">
+  <div class="sh">Cowork <span>garamsh 서버</span></div>
+  <div class="grp">고정</div>
+  <div class="t"><i class="ic" data-i="chat"></i>전체</div>
+  <div class="t"><i class="ic" data-i="sched"></i>팀 달력</div>
+  <div class="grp">홈</div>
+  <div class="t"><span class="c">▾</span><i class="ic" data-i="drawer"></i>garam 출시<span class="k">12</span></div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>회의<span class="k">8</span></div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>할 일<span class="k">23</span></div>
+  <div class="t d1"><i class="ic" data-i="chat"></i>출시 채팅</div>
+  <div class="t d1"><i class="ic" data-i="sched"></i>출시 일정</div>
+  <div class="t d1"><i class="ic" data-i="page"></i>출시 체크리스트</div>
+  <div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>운영<span class="k">17</span></div>
+  <div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>위키<span class="k">31</span></div>
+  <div class="t"><i class="ic" data-i="canvas"></i>로고 시안</div>
+  <div class="t"><i class="ic" data-i="file"></i>브랜드 가이드.pdf</div>
+  <div class="grp">시스템</div>
+  <div class="t"><i class="ic" data-i="mem"></i>봇 기억</div>
+  <div class="t"><i class="ic" data-i="trash"></i>휴지통</div>
+ </div>
+ <div class="main"><div class="tb"><span class="on">Cowork 홈</span><span>출시 채팅</span><span>배포 복구 절차</span></div>
+  <div class="bar"><i class="ic" data-i="drawer"></i><b>Cowork 홈</b><span class="chip">garamsh 맨 위 서랍 · 7개</span><span class="sp"></span><div class="tabs"><span class="on">카드</span><span>표</span></div><span class="btn">공유</span><span class="btn p">+ 새로 만들기</span></div>
+  <div class="body">
+   <div class="mine">
+    <div><b>내 일정 · 이번 주</b><div class="r"><i class="ic" data-i="meet"></i>Weekly sync<span class="chip">월 10:00</span></div><div class="r"><i class="ic" data-i="meet"></i>0.1 출시 점검<span class="chip">목 11:00</span></div></div>
+    <div><b>내 할 일 · 3</b><div class="r"><i class="ic" data-i="task"></i>받기 페이지 문구 확인<span class="chip">목 · garam 출시</span></div><div class="r"><i class="ic" data-i="task"></i>Store 첫 Product 확인<span class="chip">금 · 운영</span></div></div>
+   </div>
+   <div class="kids">
+    <div class="kid"><div class="h"><i class="ic" data-i="drawer"></i>garam 출시</div><div class="m"><span class="chip">서랍</span>12개 · 회의 중 1</div></div>
+    <div class="kid"><div class="h"><i class="ic" data-i="drawer"></i>운영</div><div class="m"><span class="chip">서랍</span>17개 · 기한 2</div></div>
+    <div class="kid"><div class="h"><i class="ic" data-i="drawer"></i>위키</div><div class="m"><span class="chip">서랍</span>31개 · 검토 필요 1</div></div>
+    <div class="kid"><div class="h"><i class="ic" data-i="chat"></i>전체</div><div class="m"><span class="chip b">대화방</span>구성원 3 · 봇 3 · 새 글 5</div></div>
+    <div class="kid"><div class="h"><i class="ic" data-i="sched"></i>팀 달력</div><div class="m"><span class="chip o">일정</span>이번 주 5건</div></div>
+    <div class="kid"><div class="h"><i class="ic" data-i="canvas"></i>로고 시안</div><div class="m"><span class="chip v">canvas</span>Painter가 만듦</div></div>
+    <div class="kid"><div class="h"><i class="ic" data-i="file"></i>브랜드 가이드.pdf</div><div class="m"><span class="chip">파일</span>Mina · 지난주</div></div>
+   </div>
+  </div>
+ </div>
+</div></div>
+<p class="cap">앱 메뉴(가운데 줄)는 그대로이고, 나무는 Cowork 패널 안에만 있어요. 시스템 자리(봇 기억, 휴지통)는 나무 맨 아래예요. 예시 데이터예요.</p>
+</div>
+</section>
+
+<section class="band sec" id="model">
+<div class="in">
+<h2>노드 하나 = 본문(마크다운) + 속성. 종류가 속성의 모양을 정해요.</h2>
+<p>모든 노드는 같은 재료예요. 차이는 위에 붙는 속성뿐이에요. 종류마다 틀(템플릿)이 있어서, 새로 만들면 속성과 본문 뼈대가 채워진 채로 시작해요.</p>
+<div class="types">
+ <div class="ty"><i class="ic" data-i="drawer"></i><b>서랍</b><span>자식을 담는 데이터베이스. 자식의 칸과 보기를 정함.</span></div>
+ <div class="ty"><i class="ic" data-i="page"></i><b>페이지</b><span>글. 칸은 제목·쓴 사람 정도.</span></div>
+ <div class="ty"><i class="ic" data-i="chat"></i><b>대화방</b><span>단체 대화. 안에서 회의를 엶.</span></div>
+ <div class="ty"><i class="ic" data-i="sched"></i><b>일정</b><span>일정들을 달력으로 모음. 조율도 여기서.</span></div>
+ <div class="ty"><i class="ic" data-i="task"></i><b>할 일</b><span>담당·상태·기한. 봇에게 맡길 수 있음.</span></div>
+ <div class="ty"><i class="ic" data-i="file"></i><b>파일</b><span>그림·PDF·CSV. 설명 본문이 붙음.</span></div>
+ <div class="ty"><i class="ic" data-i="canvas"></i><b>canvas</b><span>디자인 협업 판. 설명은 마크다운.</span></div>
+</div>
+<div class="node">
+ <div class="l"><h3>사람이 보는 회의 노드</h3>
+  <p style="font-size:15px;margin:0 0 6px"><b>Weekly sync · 12-14 (월)</b></p>
+  <p style="font-size:14px;margin:0">날짜 12-14 10:00 · 참석 sauce, Mina, Theo, Reviewer · 상태 끝남</p>
+  <p style="font-size:14px;margin:8px 0 0;color:var(--mut)">결정: 표지 시안은 2번. 할 일 3개가 할 일 서랍으로 갔어요.</p>
+ </div>
+ <div><h3>같은 노드의 파일</h3>
+<pre class="code" style="margin:0"><span class="c">---</span>
+<span class="k">type</span>: <span class="s">meeting</span>
+<span class="k">when</span>: <span class="s">2026-12-14 10:00</span>
+<span class="k">people</span>: [<span class="s">sauce, mina, theo, reviewer</span>]
+<span class="k">status</span>: <span class="s">done</span>
+<span class="c">---</span>
+<span class="h">## 결정</span>
+- 표지 시안은 2번 (Mina)
+<span class="h">## 할 일</span>
+- [[할 일/받기 페이지 문구 확인]]</pre>
+ </div>
+</div>
+</div>
+</section>
+
+<section class="band sec" id="add">
+<div class="in">
+<h2>"+ 새로 만들기"는 종류를 고르는 한 번의 선택이에요.</h2>
+<p>지금 열린 서랍 안에 들어가요. 서랍이 "새 항목은 회의"로 정해 두었다면 이 창 없이 바로 회의가 생겨요(2부 장치 ①).</p>
+<div class="shot"><div class="app s" style="position:relative">
+ <div class="rail"><div class="av me">S</div><div class="av on">G</div></div>
+ <div class="menu"><div class="mh">garamsh</div><div class="mi"><i class="ic" data-i="chat"></i>Chat</div><div class="mi"><i class="ic" data-i="inbox"></i>Inbox</div><div class="mi on"><i class="ic" data-i="drawer"></i>Cowork</div><div class="mi"><i class="ic" data-i="bot"></i>Bots</div><div class="mi"><i class="ic" data-i="box"></i>Products</div><div class="mi"><i class="ic" data-i="meet"></i>People</div><div class="gap"></div><div class="mi"><i class="ic" data-i="gear"></i>Admin</div></div>
+ <div class="side">
+  <div class="sh">Cowork <span>garamsh 서버</span></div>
+  <div class="grp">홈</div>
+  <div class="t cur"><span class="c">▾</span><i class="ic" data-i="drawer"></i>garam 출시</div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>회의</div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>할 일</div>
+  <div class="t d1"><i class="ic" data-i="chat"></i>출시 채팅</div>
+  <div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>운영</div>
+ </div>
+ <div class="main"><div class="tb"><span class="on">Cowork 홈</span><span>출시 채팅</span></div>
+  <div class="bar"><i class="ic" data-i="drawer"></i><b>garam 출시</b><span class="sp"></span><span class="btn p">+ 새로 만들기</span></div>
+  <div class="body" style="opacity:.35"><div class="kids"><div class="kid"><div class="h">회의</div></div><div class="kid"><div class="h">할 일</div></div><div class="kid"><div class="h">출시 채팅</div></div></div></div>
+ </div>
+ <div class="pop" style="right:18px;top:52px">
+  <div style="font-size:12px;color:#5a5e65;padding:4px 8px 8px">넣을 곳: garamsh / garam 출시 /</div>
+  <div class="opt"><i class="ic" data-i="drawer"></i><div><b>서랍</b><small>안에 여러 개를 모아 둘 곳</small></div></div>
+  <div class="opt on"><i class="ic" data-i="page"></i><div><b>페이지</b><small>틀: 빈 페이지 · 기획서 · 절차</small></div></div>
+  <div class="opt"><i class="ic" data-i="chat"></i><div><b>대화방</b><small>사람·봇과 단체 대화, 회의 열기</small></div></div>
+  <div class="opt"><i class="ic" data-i="sched"></i><div><b>일정</b><small>달력과 일정 조율</small></div></div>
+  <div class="opt"><i class="ic" data-i="task"></i><div><b>할 일</b><small>담당·상태·기한</small></div></div>
+  <div class="opt"><i class="ic" data-i="file"></i><div><b>파일 · canvas</b><small>올리기, 또는 새 디자인 판</small></div></div>
+ </div>
+</div></div>
+<p class="cap">고르는 종류는 일곱 가지뿐이에요. 틀은 종류 안에서 고르고, 고르지 않으면 기본 틀로 시작해요.</p>
+</div>
+</section>
+
+<section class="band sec" id="db">
+<div class="in">
+<h2>서랍을 열면 데이터베이스예요. 자식들이 칸을 가진 줄이 돼요.</h2>
+<p>"회의" 서랍은 자식의 칸(날짜, 참석, 상태)을 정해요. 표로 보면 줄마다 회의 노드 하나예요. 서랍의 칸 정의도 서랍 자신의 속성이에요.</p>
+<div class="shot"><div class="app">
+ <div class="rail"><div class="av me">S</div><div class="av on">G</div></div>
+ <div class="menu"><div class="mh">garamsh</div><div class="mi"><i class="ic" data-i="chat"></i>Chat</div><div class="mi"><i class="ic" data-i="inbox"></i>Inbox</div><div class="mi on"><i class="ic" data-i="drawer"></i>Cowork</div><div class="mi"><i class="ic" data-i="bot"></i>Bots</div><div class="mi"><i class="ic" data-i="box"></i>Products</div><div class="mi"><i class="ic" data-i="meet"></i>People</div><div class="gap"></div><div class="mi"><i class="ic" data-i="gear"></i>Admin</div></div>
+ <div class="side">
+  <div class="sh">Cowork <span>garamsh 서버</span></div>
+  <div class="grp">홈</div>
+  <div class="t"><span class="c">▾</span><i class="ic" data-i="drawer"></i>garam 출시</div>
+  <div class="t d1 cur"><span class="c">▾</span><i class="ic" data-i="drawer"></i>회의<span class="k">8</span></div>
+  <div class="t d2"><i class="ic" data-i="meet"></i>Weekly sync · 12-14</div>
+  <div class="t d2"><i class="ic" data-i="meet"></i>표지 시안 리뷰</div>
+  <div class="t d2"><i class="ic" data-i="meet"></i>0.1 출시 점검</div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>할 일</div>
+  <div class="t d1"><i class="ic" data-i="chat"></i>출시 채팅</div>
+ </div>
+ <div class="main"><div class="tb"><span>Cowork 홈</span><span class="on">회의</span><span>출시 채팅</span></div>
+  <div class="bar"><i class="ic" data-i="drawer"></i><b>회의</b><span class="chip">새 항목: 회의 · 틀: 주간 회의</span><span class="sp"></span><div class="tabs"><span>목록</span><span class="on">표</span><span>달력</span></div><span class="btn p">+ 회의</span></div>
+  <div style="display:flex;flex:1;overflow:hidden">
+  <div class="body" style="flex:1">
+   <table class="tbl">
+    <thead><tr><th>제목</th><th>날짜</th><th>참석</th><th>상태</th><th>할 일</th><th>열린 곳</th></tr></thead>
+    <tbody>
+     <tr><td><b>Weekly sync · 12-14</b></td><td>12-14 (월) 10:00</td><td><span class="pp">S</span> <span class="pp">M</span> <span class="pp">T</span> <span class="pp bot">R</span></td><td><span class="chip g">끝남</span></td><td>3</td><td>출시 채팅</td></tr>
+     <tr><td><b>표지 시안 리뷰</b></td><td>12-15 (화) 14:00</td><td><span class="pp">S</span> <span class="pp">M</span> <span class="pp bot">P</span></td><td><span class="chip b">예정</span></td><td>0</td><td>출시 채팅</td></tr>
+     <tr><td><b>백업 점검</b></td><td>12-16 (수) 15:00</td><td><span class="pp">O</span> <span class="pp bot">R</span></td><td><span class="chip b">예정</span></td><td>1</td><td>운영 · 전체</td></tr>
+     <tr><td><b>0.1 출시 점검</b></td><td>12-17 (목) 11:00</td><td><span class="pp">S</span> <span class="pp">T</span> <span class="pp">O</span></td><td><span class="chip b">예정</span></td><td>0</td><td>출시 채팅</td></tr>
+     <tr><td><b>Weekly sync · 12-07</b></td><td>12-07 (월) 10:00</td><td><span class="pp">S</span> <span class="pp">M</span> <span class="pp">T</span></td><td><span class="chip g">끝남</span></td><td>5</td><td>출시 채팅</td></tr>
+    </tbody>
+   </table>
+  </div>
+  <div class="pane" style="flex-basis:250px;padding:14px">
+   <b style="font-size:14px">칸 정의</b>
+   <table class="tbl" style="margin-top:8px"><tbody>
+    <tr><td>날짜</td><td><span class="chip">날짜·시간</span></td></tr>
+    <tr><td>참석</td><td><span class="chip">사람·봇 여러 명</span></td></tr>
+    <tr><td>상태</td><td><span class="chip">고르기</span></td></tr>
+    <tr><td>할 일</td><td><span class="chip">연결 · 할 일</span></td></tr>
+    <tr><td>열린 곳</td><td><span class="chip">연결 · 대화방</span></td></tr>
+   </tbody></table>
+   <p style="font-size:12px;color:#5a5e65;margin:10px 0 0">권한: garamsh 구성원과 조직 봇. 이 서랍 아래 경로 전부에 같이 적용돼요.</p>
+  </div>
+  </div>
+ </div>
+</div></div>
+<p class="cap">서랍 = 칸 정의 + 보기 + 권한. 자식이 서랍이면 그 서랍도 자기 칸을 가질 수 있어요(서랍 안 서랍).</p>
+</div>
+</section>
+
+<section class="band sec" id="chat">
+<div class="in">
+<h2>Cowork 대화방은 여럿이 함께하는 단체 대화와 회의예요.</h2>
+<div class="grid3" style="margin:12px 0 14px">
+ <div class="card"><h3>Cowork 대화방</h3><p style="font-size:15px;margin:0">사람과 봇 여럿이 한 곳에서 이야기하고 회의를 열어요. Cowork 나무 안의 노드라서 서랍에 놓이고, 회의록과 할 일이 서랍에 남아요.</p></div>
+ <div class="card"><h3>앱 메뉴의 Chat</h3><p style="font-size:15px;margin:0">내가 돌리는 내 봇과 바로 하는 대화예요. 봇마다 하나예요.</p></div>
+ <div class="card"><h3>앱 메뉴의 Inbox</h3><p style="font-size:15px;margin:0">누구에게나 보내는 메시지와 알림이에요. 상대가 꺼져 있어도 쌓여요.</p></div>
+</div>
+<p>"출시 채팅"에서 회의를 열면 회의 노드가 "회의" 서랍에 생겨요. 대화 중에 회의록과 할 일이 오른쪽에서 같이 채워져요.</p>
+<div class="shot"><div class="app">
+ <div class="rail"><div class="av me">S</div><div class="av on">G</div></div>
+ <div class="menu"><div class="mh">garamsh</div><div class="mi"><i class="ic" data-i="chat"></i>Chat</div><div class="mi"><i class="ic" data-i="inbox"></i>Inbox</div><div class="mi on"><i class="ic" data-i="drawer"></i>Cowork</div><div class="mi"><i class="ic" data-i="bot"></i>Bots</div><div class="mi"><i class="ic" data-i="box"></i>Products</div><div class="mi"><i class="ic" data-i="meet"></i>People</div><div class="gap"></div><div class="mi"><i class="ic" data-i="gear"></i>Admin</div></div>
+ <div class="side">
+  <div class="sh">Cowork <span>garamsh 서버</span></div>
+  <div class="grp">홈</div>
+  <div class="t"><span class="c">▾</span><i class="ic" data-i="drawer"></i>garam 출시</div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>회의</div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>할 일</div>
+  <div class="t d1 cur"><i class="ic" data-i="chat"></i>출시 채팅<span class="k">회의 중</span></div>
+  <div class="t d1"><i class="ic" data-i="sched"></i>출시 일정</div>
+ </div>
+ <div class="main"><div class="tb"><span>Cowork 홈</span><span class="on">출시 채팅</span><span>회의 · Weekly sync</span></div>
+  <div class="bar"><i class="ic" data-i="chat"></i><b>출시 채팅</b><span class="chip b">대화방 · 사람 4 · 봇 2</span><span class="sp"></span><span class="btn">회의 끝내기</span></div>
+  <div style="display:flex;flex:1;overflow:hidden">
+   <div class="body" style="flex:1;display:flex;flex-direction:column;gap:2px">
+    <div class="msg"><span class="pp">T</span><div><div class="w"><b>Theo</b>09:58</div>배포 실패는 레지스트리 권한 문제였어요. 고쳤어요.</div></div>
+    <div class="mt"><div style="display:flex;align-items:center;gap:8px;font-weight:600"><i class="ic" data-i="meet" style="color:#3567de"></i>회의 중 · Weekly sync · 12-14<span class="chip" style="margin-left:auto">10:00 시작 · 18분</span></div><div style="font-size:12px;color:#5a5e65;margin-top:4px">회의록: 회의 / Weekly sync · 12-14 · Reviewer가 받아 적는 중</div></div>
+    <div class="msg"><span class="pp">M</span><div><div class="w"><b>Mina</b>10:12</div>표지 시안은 2번으로 가요.</div></div>
+    <div class="msg"><span class="pp">S</span><div><div class="w"><b>sauce</b>10:14</div>좋아요. @Reviewer 받기 페이지 문구는 나한테 할 일로 남겨 줘.</div></div>
+    <div class="msg"><span class="pp bot">R</span><div><div class="w"><b>Reviewer</b>10:14 · 봇</div>할 일을 만들었어요: "받기 페이지 문구 확인" · 담당 sauce · 목요일까지.</div></div>
+    <div style="margin-top:auto;border:1px solid #d3d4d7;border-radius:10px;padding:9px 12px;color:#8a8e95">메시지 쓰기 · @로 사람, 봇, 노드를 부르기</div>
+   </div>
+   <div class="pane">
+    <div class="bar" style="height:40px"><i class="ic" data-i="meet"></i><b>회의록</b><span class="sp"></span><span class="chip g">자동 저장</span></div>
+    <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px">
+     <div style="color:#5a5e65">12-14 (월) 10:00 · sauce, Mina, Theo, Reviewer</div>
+     <b>결정</b>
+     <div>· 표지 시안은 2번 (Mina)</div>
+     <div>· 배포 실패 원인: 레지스트리 권한, 고침 (Theo)</div>
+     <b>할 일</b>
+     <div style="display:flex;gap:6px;align-items:center"><i class="ic" data-i="task"></i>받기 페이지 문구 확인 <span class="pp">S</span><span class="chip">목</span></div>
+     <div style="display:flex;gap:6px;align-items:center"><i class="ic" data-i="task"></i>배포 복구 절차 쓰기 <span class="pp">O</span><span class="chip">화</span></div>
+     <div style="font-size:12px;color:#3567de">Reviewer가 받아 적는 중…</div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div></div>
+<p class="cap">대화는 대화방 노드에, 회의록은 회의 노드에, 할 일은 할 일 서랍에 들어가요. 서로 연결돼 있어서 어디서 열어도 같아요.</p>
+</div>
+</section>
+
+<section class="band sec" id="sched">
+<div class="in">
+<h2>일정 노드는 일정들을 달력으로 모으고, 조율도 여기서 해요.</h2>
+<p>"출시 일정"은 이 서랍 아래 회의와 기한을 모아 보여 줘요. 봇에게 "다음 주 화요일 이후 30분"을 맡기면 비는 시간 셋을 점선으로 제안해요.</p>
+<div class="shot"><div class="app">
+ <div class="rail"><div class="av me">S</div><div class="av on">G</div></div>
+ <div class="menu"><div class="mh">garamsh</div><div class="mi"><i class="ic" data-i="chat"></i>Chat</div><div class="mi"><i class="ic" data-i="inbox"></i>Inbox</div><div class="mi on"><i class="ic" data-i="drawer"></i>Cowork</div><div class="mi"><i class="ic" data-i="bot"></i>Bots</div><div class="mi"><i class="ic" data-i="box"></i>Products</div><div class="mi"><i class="ic" data-i="meet"></i>People</div><div class="gap"></div><div class="mi"><i class="ic" data-i="gear"></i>Admin</div></div>
+ <div class="side">
+  <div class="sh">Cowork <span>garamsh 서버</span></div>
+  <div class="grp">홈</div>
+  <div class="t"><span class="c">▾</span><i class="ic" data-i="drawer"></i>garam 출시</div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>회의</div>
+  <div class="t d1"><span class="c">▸</span><i class="ic" data-i="drawer"></i>할 일</div>
+  <div class="t d1"><i class="ic" data-i="chat"></i>출시 채팅</div>
+  <div class="t d1 cur"><i class="ic" data-i="sched"></i>출시 일정</div>
+ </div>
+ <div class="main"><div class="tb"><span>Cowork 홈</span><span>출시 채팅</span><span class="on">출시 일정</span></div>
+  <div class="bar"><i class="ic" data-i="sched"></i><b>출시 일정</b><span class="chip o">12-14 ~ 12-18</span><span class="sp"></span><div class="tabs"><span class="on">주</span><span>월</span><span>목록</span></div><span class="btn p">+ 일정</span></div>
+  <div class="body">
+   <div class="cal">
+    <div class="day"><div class="dh">월 12-14</div><div class="ev"><b>10:00 Weekly sync</b>출시 채팅</div><div class="ev g"><b>기한</b>회의록 정리 · Reviewer</div></div>
+    <div class="day"><div class="dh">화 12-15</div><div class="ev o"><b>14:00 표지 시안 리뷰</b>Mina Studio와</div><div class="ev g"><b>기한</b>배포 복구 절차 · Ops</div></div>
+    <div class="day"><div class="dh">수 12-16</div><div class="ev"><b>15:00 백업 점검</b>운영</div><div class="ev dash"><b>제안 15:30</b>문구 검토 30분</div></div>
+    <div class="day"><div class="dh">목 12-17</div><div class="ev"><b>11:00 0.1 출시 점검</b>sauce · Theo · Ops</div><div class="ev g"><b>기한</b>받기 페이지 문구 · sauce</div><div class="ev dash"><b>제안 16:00</b>문구 검토 30분</div></div>
+    <div class="day"><div class="dh">금 12-18</div><div class="ev"><b>17:00 주간 회고</b>Reviewer 정리</div><div class="ev dash"><b>제안 10:00</b>문구 검토 30분</div></div>
+   </div>
+   <div style="display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px"><span class="pp bot">L</span>Loa가 참석자 4명의 빈 시간을 보고 세 곳을 골랐어요.<span class="btn" style="margin-left:auto">수 15:30으로 잡기</span></div>
+  </div>
+ </div>
+</div></div>
+<p class="cap">일정 노드는 자기 안의 일정과, 이 서랍 아래 다른 노드의 날짜 칸을 같이 모아 보여 줘요. 예시 날짜는 2026년 12월 둘째 주예요.</p>
+</div>
+</section>
+
+<section class="band sec" id="bots">
+<div class="in">
+<h2>봇에게는 같은 Cowork 나무가 경로와 파일이에요. 메뉴를 열 필요가 없어요.</h2>
+<p>경로가 키이고 값은 마크다운 파일이에요. 자식이 있는 노드는 폴더가 되고, 자기 속성은 그 안의 index.md에 있어요. 개인 공간은 이 PC 폴더에, 조직 공간은 garamsh 서버에 있어요.</p>
+<div class="grid2">
+<div class="files">garamsh/                 <span style="color:#8a8e95"># Cowork 홈 = 맨 위 서랍</span>
+  index.md
+  <b>garam 출시/</b>
+    index.md             <span style="color:#8a8e95"># type: drawer</span>
+    <b>회의/</b>
+      index.md           <span style="color:#8a8e95"># child_type: meeting</span>
+      2026-12-14 Weekly sync.md
+      2026-12-15 표지 시안 리뷰.md
+    <b>할 일/</b>
+      index.md           <span style="color:#8a8e95"># child_type: task</span>
+      받기 페이지 문구 확인.md
+    <b>출시 채팅/</b>
+      index.md           <span style="color:#8a8e95"># type: chat</span>
+      2026-12-14.md      <span style="color:#8a8e95"># 그날 메시지</span>
+    출시 일정.md          <span style="color:#8a8e95"># type: schedule</span>
+    출시 체크리스트.md
+    받기 페이지 시안.canvas
+  <b>위키/</b> …
+  <b>.system/</b>
+    memory/Reviewer/  trash/</div>
+<pre class="code"><span class="c"># garam 출시/회의/index.md</span>
+<span class="c">---</span>
+<span class="k">type</span>: <span class="s">drawer</span>
+<span class="k">child_type</span>: <span class="s">meeting</span>
+<span class="k">template</span>: <span class="s">주간 회의</span>
+<span class="k">fields</span>:
+  <span class="k">when</span>: <span class="s">datetime</span>
+  <span class="k">people</span>: <span class="s">people[]</span>
+  <span class="k">status</span>: <span class="s">select(예정, 진행, 끝남)</span>
+  <span class="k">tasks</span>: <span class="s">link[할 일]</span>
+  <span class="k">room</span>: <span class="s">link[chat]</span>
+<span class="k">views</span>: [<span class="s">table, calendar</span>]
+<span class="c">---</span>
+출시까지의 회의를 모아 둡니다.</pre>
+</div>
+<h3 style="margin-top:22px">봇의 입구 네 가지</h3>
+<div class="steps">
+ <div class="step"><b>찾기</b>서랍 단위로 검색해요. 결과는 경로와 마크다운으로 받아요.<code>find("garam 출시/회의", "표지 결정")</code></div>
+ <div class="step"><b>행동</b>종류마다 정해진 도구를 써요. 권한 확인과 실행 기록이 저절로 남아요.<code>meeting.write_notes(...)
+task.assign(to: sauce)</code></div>
+ <div class="step"><b>깨어나기</b>노드에 일이 생기면 깨어나요. 회의 10분 전, @로 불림, 일을 맡음, 기한.<code>on meeting.starting(-10m)</code></div>
+ <div class="step"><b>기억</b>봇마다 자기 기억 서랍이 있어요. 기본으로 봇과 주인만 봐요.<code>.system/memory/Reviewer/</code></div>
+</div>
+</div>
+</section>
+
+<section class="band sec" id="cx" style="background:var(--soft)">
+<div class="in">
+<div class="part">2부 · 내 의견</div>
+<h2>이 구조가 복잡해지는 곳은 세 군데예요.</h2>
+<p>재료가 하나라서 바닥은 단순해요. 복잡함은 사람이 "무엇을, 어디에" 고를 때와, 봇이 "여기 뭐가 있지?"를 매번 물을 때 생겨요.</p>
+<div class="grid3">
+ <div class="card"><span class="warn">사람</span><h3 style="margin-top:8px">끝없는 깊이</h3><p style="font-size:15px">서랍 안 서랍이 무한하면 노션처럼 "어디 뒀더라"가 생겨요. 메뉴가 길어지고, 같은 것을 두 군데 만들어요.</p></div>
+ <div class="card"><span class="warn">사람</span><h3 style="margin-top:8px">섞인 종류</h3><p style="font-size:15px">한 서랍에 대화방, 회의, 파일이 마구 섞이면 서랍을 열어도 무엇이 중심인지 안 보여요. 매번 종류를 고르는 것도 피곤해요.</p></div>
+ <div class="card"><span class="warn">봇</span><h3 style="margin-top:8px">서랍 안을 모름</h3><p style="font-size:15px">서랍마다 모양이 다르면 봇은 먼저 안을 훑어야 해요. "회의록은 어느 서랍에?"를 매번 찾느라 시간과 토큰이 들어요.</p></div>
+</div>
+<p style="margin-top:14px">시스템 쪽 부담은 작아요. 종류 일곱 개에 화면과 도구를 하나씩 만들면 되고, 검색과 정렬은 밑의 색인 하나가 처리해요.</p>
+</div>
+</section>
+
+<section class="band sec" id="alt">
+<div class="in">
+<h2>복잡함을 막는 장치 셋과, 다른 길 하나</h2>
+<p>앞의 셋은 sauce 안에 그대로 얹는 장치예요. 마지막은 비교용 대안이에요.</p>
+
+<div class="grid2" style="margin-top:16px">
+ <div class="card">
+  <h3>① 서랍이 새 항목의 종류와 틀을 정해요</h3>
+  <p style="font-size:15px">"회의" 서랍에서 +를 누르면 바로 회의가 생겨요. 고르는 창이 안 떠요. 봇은 index.md 한 장만 읽으면 안에 무엇이 있는지 알아요.</p>
+  <div class="shot"><div class="mini">
+   <div class="side"><div class="sh" style="font-size:13px">‹ Cowork <span>garamsh</span></div><div class="grp">garam 출시</div><div class="t cur"><span class="c">▾</span><i class="ic" data-i="drawer"></i>회의</div><div class="t d1"><i class="ic" data-i="meet"></i>Weekly sync · 12-14</div><div class="t d1"><i class="ic" data-i="meet"></i>표지 시안 리뷰</div><div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>할 일</div></div>
+   <div class="main"><div class="bar"><b>회의 · 서랍 설정</b></div><div class="body">
+    <table class="tbl"><tbody><tr><td>새 항목</td><td><span class="chip b">회의</span></td></tr><tr><td>틀</td><td><span class="chip">주간 회의</span></td></tr><tr><td>다른 종류</td><td><span class="chip">못 넣음</span> <span class="chip">파일만 허용</span></td></tr><tr><td>기본 보기</td><td><span class="chip">표</span> <span class="chip">달력</span></td></tr></tbody></table>
+    <span class="btn p" style="margin-top:12px">+ 회의</span>
+   </div></div>
+  </div></div>
+  <div class="pc"><div class="pro"><b>좋은 점</b>고를 일이 줄고, 서랍이 저절로 정돈돼요. 봇이 바로 알아요.</div><div class="con"><b>아쉬운 점</b>섞어 넣고 싶을 때 설정을 한 번 바꿔야 해요.</div></div>
+ </div>
+
+ <div class="card">
+  <h3>② 깊이 3단계 + 고정 핀 + 내 것 모아 보기</h3>
+  <p style="font-size:15px">서랍은 세 단계까지만 넣어요. 자주 쓰는 노드는 위에 고정하고, 맨 위에 "내 일정·내 할 일"을 모아 보여 줘요.</p>
+  <div class="shot"><div class="mini">
+   <div class="side"><div class="sh" style="font-size:13px">‹ Cowork <span>garamsh</span></div><div class="grp">내 것</div><div class="t"><i class="ic" data-i="sched"></i>내 일정<span class="k">4</span></div><div class="t"><i class="ic" data-i="task"></i>내 할 일<span class="k">3</span></div><div class="grp">고정</div><div class="t"><i class="ic" data-i="chat"></i>출시 채팅</div><div class="t"><i class="ic" data-i="page"></i>배포 복구 절차</div><div class="grp">홈</div><div class="t"><span class="c">▾</span><i class="ic" data-i="drawer"></i>garam 출시</div><div class="t d1"><span class="c">▾</span><i class="ic" data-i="drawer"></i>회의</div><div class="t d2" style="color:#b5470f"><i class="ic" data-i="drawer"></i>여기까지 3단계</div></div>
+   <div class="main"><div class="bar"><b>내 할 일</b><span class="chip">모든 서랍에서</span></div><div class="body" style="display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;gap:8px;align-items:center"><i class="ic" data-i="task"></i>받기 페이지 문구 확인<span class="chip" style="margin-left:auto">목 · garam 출시</span></div>
+    <div style="display:flex;gap:8px;align-items:center"><i class="ic" data-i="task"></i>표지 시안 고르기<span class="chip" style="margin-left:auto">화 · Mina Studio</span></div>
+    <div style="display:flex;gap:8px;align-items:center"><i class="ic" data-i="task"></i>Store 첫 Product 확인<span class="chip" style="margin-left:auto">금 · 운영</span></div>
+   </div></div>
+  </div></div>
+  <div class="pc"><div class="pro"><b>좋은 점</b>메뉴가 길어지지 않아요. 깊이 넣어도 내 것은 위에서 바로 보여요.</div><div class="con"><b>아쉬운 점</b>큰 조직은 3단계가 모자랄 수 있어요. 숫자는 시험해 보고 정해요.</div></div>
+ </div>
+
+ <div class="card">
+  <h3>③ 시스템 노드는 예약해 둬요</h3>
+  <p style="font-size:15px">봇 기억과 휴지통은 모든 Cowork 나무 맨 아래 같은 자리에 있어요. 옮기거나 지울 수 없어요. 사람도 봇도 늘 같은 곳에서 찾아요. Inbox는 앱 메뉴에 그대로 있어요.</p>
+  <div class="shot"><div class="mini">
+   <div class="side"><div class="sh" style="font-size:13px">‹ Cowork <span>garamsh</span></div><div class="grp">홈</div><div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>garam 출시</div><div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>운영</div><div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>위키</div><div class="grp">시스템</div><div class="t cur"><i class="ic" data-i="mem"></i>봇 기억</div><div class="t"><i class="ic" data-i="trash"></i>휴지통</div></div>
+   <div class="main"><div class="bar"><b>봇 기억 / Reviewer</b><span class="chip">봇과 주인만</span></div><div class="body" style="font-size:12.5px;display:flex;flex-direction:column;gap:6px">
+    <div>· 12-14 표지 시안은 2번으로 정함 · 출처 Weekly sync</div>
+    <div>· 12-12 배포는 CI 초록일 때만 · 출처 garamsh 위키</div>
+    <div style="text-decoration:line-through;color:#8a8e95">· 12-10 회의는 화요일</div>
+    <div style="color:#1c6b38">· 12-13 sauce가 고침: 회의는 월요일 10:00</div>
+   </div></div>
+  </div></div>
+  <div class="pc"><div class="pro"><b>좋은 점</b>봇이 기억을 늘 같은 경로에서 찾아요. 사람은 봇이 아는 것을 보고 고칠 수 있어요.</div><div class="con"><b>아쉬운 점</b>사용자가 바꿀 수 없는 자리가 몇 개 생겨요.</div></div>
+ </div>
+
+ <div class="card">
+  <h3>대안 · 종류를 위치 대신 태그로 (Tana 슈퍼태그)</h3>
+  <p style="font-size:15px">Tana는 아무 노드에나 #회의 같은 태그를 붙이면 그 태그의 칸이 생겨요. 같은 태그끼리는 어디 있든 모아서 표로 봐요.</p>
+  <div class="shot"><div class="mini">
+   <div class="side"><div class="sh" style="font-size:13px">‹ Cowork <span>garamsh</span></div><div class="grp">태그</div><div class="t cur"><span class="chip b">#회의</span><span class="k">8</span></div><div class="t"><span class="chip g">#할일</span><span class="k">23</span></div><div class="t"><span class="chip o">#고객</span><span class="k">6</span></div><div class="grp">홈</div><div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>garam 출시</div><div class="t"><span class="c">▸</span><i class="ic" data-i="drawer"></i>Mina Studio</div></div>
+   <div class="main"><div class="bar"><b>#회의 모두</b><span class="chip">어디 있든</span></div><div class="body">
+    <table class="tbl"><thead><tr><th>제목</th><th>날짜</th><th>있는 곳</th></tr></thead><tbody><tr><td>Weekly sync</td><td>12-14</td><td>garam 출시</td></tr><tr><td>표지 시안 리뷰 <span class="chip o">#고객</span></td><td>12-15</td><td>Mina Studio</td></tr><tr><td>백업 점검</td><td>12-16</td><td>운영</td></tr></tbody></table>
+   </div></div>
+  </div></div>
+  <div class="pc"><div class="pro"><b>좋은 점</b>한 노드가 회의이면서 고객 기록일 수 있어요. 위치를 몰라도 모아 봐요.</div><div class="con"><b>아쉬운 점</b>"어디 있지?"와 "무슨 종류지?"가 갈라져 헷갈려요. 경로가 키라는 원칙이 약해져요.</div></div>
+ </div>
+</div>
+</div>
+</section>
+
+<section class="band sec" id="pick">
+<div class="in">
+<h2>추천: sauce 안 + 장치 셋. 태그는 첫 판 뒤 보조로.</h2>
+<p>sauce 안의 바닥(노드 하나, 본문 + 속성, 경로가 키)은 그대로 좋아요. 장치 셋이 사람과 봇의 복잡함을 막아요. 첫 판 노드 종류는 일곱 개로 고정하고, 서랍마다 보기(목록·표·달력·보드)를 줘요.</p>
+<div class="bars">
+ <div class="br best"><div class="n">sauce 안 + 장치 셋 <span>추천</span></div>
+  <div class="row">사람 쉬움<div class="trk"><i style="width:80%"></i></div>4</div>
+  <div class="row">봇 쉬움<div class="trk"><i style="width:100%"></i></div>5</div>
+  <div class="row">시스템 단순<div class="trk"><i style="width:80%"></i></div>4</div>
+ </div>
+ <div class="br card"><div class="n">sauce 안 그대로 <span>장치 없이</span></div>
+  <div class="row">사람 쉬움<div class="trk"><i style="width:60%"></i></div>3</div>
+  <div class="row">봇 쉬움<div class="trk"><i style="width:60%"></i></div>3</div>
+  <div class="row">시스템 단순<div class="trk"><i style="width:80%"></i></div>4</div>
+ </div>
+ <div class="br card"><div class="n">태그(슈퍼태그) 중심 <span>대안</span></div>
+  <div class="row">사람 쉬움<div class="trk"><i style="width:40%"></i></div>2</div>
+  <div class="row">봇 쉬움<div class="trk"><i style="width:60%"></i></div>3</div>
+  <div class="row">시스템 단순<div class="trk"><i style="width:60%"></i></div>3</div>
+ </div>
+</div>
+<p class="note" style="margin-top:10px">점수는 제 판단이에요(5가 가장 쉬움·단순).</p>
+</div>
+</section>
+
+<section class="band sec" id="open">
+<div class="in">
+<h2>남은 질문</h2>
+<ol class="q">
+ <li><b>대화방 메시지 저장.</b> 하루 한 파일(출시 채팅/2026-12-14.md)이 좋아 보여요. 오래된 날은 묶어서 보관해요.</li>
+ <li><b>깊이 숫자.</b> 3단계로 시작하고, 써 보며 바꿔요.</li>
+ <li><b>한 노드를 두 서랍에 보이기.</b> 복사 대신 "바로가기 노드"를 둘지 정해야 해요. 태그 대안의 장점을 일부 가져오는 방법이에요.</li>
+ <li><b>동시 편집.</b> 파일 위에 여러 사람이 같이 고치는 층을 얹는 건 리드가 풀 기술 문제예요.</li>
+ <li><b>개인 문서 공유.</b> 이 PC에만 있으니 그 순간의 사본을 메시지로 보내는 쪽을 추천해요.</li>
+ <li><b>맞춤 종류와 태그.</b> 첫 판 뒤에 열어요. 조직마다 다른 형식이 필요해지면 그때 칸을 직접 정하는 종류를 더해요.</li>
+</ol>
+</div>
+</section>
+
+<section class="band sec">
+<div class="in src">
+<h2 style="font-size:20px">출처</h2>
+<ul>
+ <li><a href="https://tana.inc/docs/supertags">Tana: Supertags</a>, 태그를 붙이면 칸 틀이 생기고 같은 태그끼리 모아 봄</li>
+ <li><a href="https://www.notion.com/help/guides/when-to-use-each-type-of-database-view">Notion: When to use each type of database view</a>, 서랍마다 주는 보기의 참고</li>
+ <li><a href="https://notion.com/help/database-properties">Notion: Database properties</a>, 칸 종류의 참고</li>
+ <li><a href="https://linear.app/docs/assigning-issues">Linear: Assign and delegate issues</a>, 담당은 사람, 실행은 봇</li>
+</ul>
+</div>
+</section>
+
+<script>
+{
+const P={
+drawer:'<path d="M3 7.5h18v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M3 7.5 5 4h14l2 3.5"/><path d="M9.5 12h5"/>',
+page:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/>',
+chat:'<path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12z"/>',
+sched:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+task:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+file:'<path d="M15.5 7.5 9 14a2 2 0 0 0 2.8 2.8l7-7a4 4 0 0 0-5.6-5.6l-7 7a6 6 0 0 0 8.5 8.5L20 14"/>',
+canvas:'<path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M13.5 7.5l3 3"/>',
+meet:'<circle cx="9" cy="9" r="3"/><circle cx="16.5" cy="10" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/>',
+inbox:'<path d="M3.5 13.5 6 5h12l2.5 8.5V19H3.5z"/><path d="M3.5 13.5H9a3 3 0 0 0 6 0h5.5"/>',
+mem:'<path d="M12 4a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2.5 4.6V18h7v-3.4c1.3-1 2.5-2.4 2.5-4.6a6 6 0 0 0-6-6z"/><path d="M9.5 21h5"/>',
+bot:'<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/>',
+box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+trash:'<path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>'
+};
+for(const el of document.querySelectorAll('i.ic[data-i]')){const d=P[el.dataset.i];if(d)el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'}
+}
+</script>
+</body>
+</html>

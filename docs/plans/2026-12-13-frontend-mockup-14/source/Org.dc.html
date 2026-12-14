@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>garamsh settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#3567DE}a:hover{color:#204EC3}
+button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; position: relative; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; background: #fff">
+  <dc-import name="Sidebar" space="garamsh" active="settings" hint-size="64px,900px"></dc-import>
+  <nav aria-label="garamsh settings sections" style="flex: 0 0 260px; box-sizing: border-box; min-height: 860px; background: #F4F5F7; border-right: 1px solid #E3E5E7; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: auto">
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><dc-import name="SpaceMenu" space="garamsh" active="settings" hint-size="236px,780px"></dc-import></sc-if>
+<sc-if value="{{listOpen}}" hint-placeholder-val="{{ true }}">
+<header style="flex: none; display: flex; align-items: center; height: 42px; margin: -16px -12px 8px; padding: 0 8px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box"><button type="button" onClick="{{openMenu}}" aria-label="Back to garamsh menu" title="Back to garamsh menu" style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 32px; padding: 0 6px 0 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A5E65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #17181B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Admin</span></button></header>
+
+<div role="tablist" aria-orientation="vertical" aria-label="garamsh settings" style="display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="9">
+          <button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}<sc-if value="{{t.count}}" hint-placeholder-val="{{ false }}"><span style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #3567DE; color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">{{t.count}}</span></sc-if></button>
+        </sc-for>
+      </div>
+
+
+</sc-if>
+</nav>
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <dc-import name="TabBar" active="org" hint-size="100%,42px"></dc-import>
+    <main style="flex: 1; min-width: 0; padding: 32px 40px 120px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+
+      <header style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+        <h1 style="margin: 0; font-size: 20px; font-weight: 700">{{cur.label}}</h1>
+        <div style="display: flex; gap: 8px">
+          <button type="button" style="height: 36px; padding: 0 14px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; color: #17181B; font-size: 13px; font-weight: 600; cursor: pointer">Message everyone</button>
+          <button type="button" style="height: 36px; padding: 0 14px; border: none; border-radius: 8px; background: #3567DE; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer">Invite people or bots</button>
+        </div>
+      </header>
+
+      
+
+      <sc-if value="{{isOverview}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+          <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+            <button type="button" onClick="{{s.go}}" style="flex: 1 1 150px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border: 1px solid #E3E5E7; border-radius: 12px; background: #fff; cursor: pointer; text-align: left">
+              <span style="font-size: 12px; color: #5A5E65">{{s.label}}</span>
+              <span style="font-size: 24px; font-weight: 700">{{s.value}}</span>
+              <span style="font-size: 12px; color: #5A5E65">{{s.sub}}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 16px; flex-wrap: wrap">
+          <section style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 700">Needs you</h2>
+            <div style="border: 1px solid #E3E5E7; border-radius: 12px; overflow: hidden">
+              <sc-for list="{{needs}}" as="r" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-top: 1px solid #EEF0F4">
+                  <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 14px; font-weight: 600">{{r.title}}</span><span style="font-size: 12px; color: #5A5E65">{{r.sub}}</span></span>
+                  <button type="button" onClick="{{r.go}}" style="flex: none; height: 30px; padding: 0 12px; border: 1px solid #D3D4D7; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer">{{r.action}}</button>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+          <section style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 700">Recent</h2>
+            <div style="border: 1px solid #E3E5E7; border-radius: 12px; overflow: hidden">
+              <sc-for list="{{recent}}" as="r" hint-placeholder-count="4">
+                <div style="display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-top: 1px solid #EEF0F4; font-size: 13px">
+                  <span style="{{r.av}}">{{r.initial}}</span>
+                  <span style="flex: 1; min-width: 0; color: #3A3D42">{{r.text}}</span>
+                  <span style="flex: none; font-size: 12px; color: #8A8E95">{{r.time}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+        <sc-if value="{{cur.desc}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; line-height: 1.55; color: #5A5E65; max-width: 760px">{{cur.desc}}</div></sc-if>
+        <div role="table" aria-label="{{cur.label}}" style="border: 1px solid #E3E5E7; border-radius: 12px; overflow: hidden">
+          <div role="row" style="display: grid; grid-template-columns: {{cur.cols}}; gap: 12px; padding: 10px 16px; background: #F8F9FA; font-size: 12px; font-weight: 600; color: #5A5E65">
+            <sc-for list="{{cur.head}}" as="h" hint-placeholder-count="4"><span role="columnheader">{{h.text}}</span></sc-for>
+          </div>
+          <sc-for list="{{cur.rows}}" as="r" hint-placeholder-count="4">
+            <div role="row" style="display: grid; grid-template-columns: {{cur.cols}}; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid #EEF0F4; font-size: 13px">
+              <span role="cell" style="display: flex; align-items: center; gap: 10px; min-width: 0">
+                <span style="{{r.av}}">{{r.initial}}</span>
+                <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px; font-weight: 600">{{r.name}}</span><sc-if value="{{r.sub}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #5A5E65">{{r.sub}}</span></sc-if></span>
+              </span>
+              <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="2">
+                <span role="cell" style="display: flex; align-items: center; gap: 6px; min-width: 0; color: #3A3D42"><span>{{c.text}}</span><sc-if value="{{c.chip}}" hint-placeholder-val="{{ false }}"><span style="{{c.chipStyle}}">{{c.chip}}</span></sc-if></span>
+              </sc-for>
+              <span role="cell" style="display: flex; justify-content: flex-end; gap: 6px">
+                <sc-for list="{{r.actions}}" as="a" hint-placeholder-count="1">
+                  <button type="button" onClick="{{a.go}}" style="{{a.style}}">{{a.label}}</button>
+                </sc-for>
+              </span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+  <dc-import name="ChatDock" context="garamsh › Admin" bot="loa" minimized="true" hint-size="380px,520px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: 'overview', done: {} };
+  }
+  renderVals() {
+    const s = this.state;
+    const P = {
+      sauce: { initial: 'S', bg: '#D5D8DB', fg: '#17181B', round: true }, mina: { initial: 'M', bg: '#B5487A', round: true }, jun: { initial: 'J', bg: '#8A8E95', round: true },
+      rev: { initial: 'V', bg: '#1C6B38' }, ops: { initial: 'O', bg: '#16202E' }, painter: { initial: 'P', bg: '#CC7200' }, tr: { initial: 'T', bg: '#6B4FD8' },
+      grp: { initial: '#', bg: '#5A5E65' }, prod: { initial: '▣', bg: '#204EC3' }, pc: { initial: '▭', bg: '#8A8E95' }, key: { initial: '⚙', bg: '#5A5E65' }
+    };
+    const av = (k) => { const p = P[k]; return 'flex: none; width: 28px; height: 28px; border-radius: ' + (p.round ? '50%' : '7px') + '; background: ' + p.bg + '; color: ' + (p.fg || '#fff') + '; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700'; };
+    const chip = { weak: 'font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #F7EEDF; color: #7A4C0B', strong: 'font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #E3F3E8; color: #1C6B38', info: 'font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #EEF0F4; color: #3A3D42' };
+    const btn = (primary) => 'height: 30px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; ' + (primary ? 'border: none; background: #3567DE; color: #fff' : 'border: 1px solid #D3D4D7; background: #fff; color: #17181B');
+    const act = (label, primary, key) => ({ label, style: btn(primary), go: () => key ? this.setState({ done: Object.assign({}, s.done, { [key]: label }) }) : null });
+    const C = (text, c, kind) => ({ text, chip: c || '', chipStyle: chip[kind || 'info'] });
+    const row = (k, name, sub, cells, actions) => ({ initial: P[k].initial, av: av(k), name, sub, cells, actions });
+    const reqDone = (key, a) => s.done[key] ? [{ label: s.done[key] === 'Accept' ? 'Accepted' : 'Declined', style: btn(false) + '; opacity: 0.6', go: () => null }] : a;
+    const TABS = [
+      { id: 'overview', label: 'Overview' },
+      { id: 'members', label: 'Members', cols: '2fr 1.2fr 1.4fr 120px', head: ['Who', 'Role', 'Groups'], rows: [
+        row('sauce', 'sauce', 'Person', [C('Admin'), C('Reviewers, Ops')], [act('Manage')]),
+        row('mina', 'Mina', 'Person', [C('Member'), C('Reviewers')], [act('Manage')]),
+        row('rev', 'Reviewer', 'Bot · registered by sauce', [C('Member'), C('Reviewers (lead)')], [act('Manage')]),
+        row('ops', 'Ops', 'Bot · made by garamsh', [C('Member'), C('Ops (lead)')], [act('Manage')]),
+        row('jun', 'Jun', 'Invited · 2 days ago', [C('—'), C('—')], [act('Cancel')])],
+        note: 'People and bots are members the same way. Only here, the organization page, shows which is which.' },
+      { id: 'groups', label: 'Groups', cols: '2fr 1.2fr 1.4fr 120px', head: ['Group', 'Lead', 'Members'], desc: 'Work sent to a group goes to its lead first.', rows: [
+        row('grp', 'Reviewers', '', [C('Reviewer'), C('sauce, Mina, Reviewer')], [act('Open')]),
+        row('grp', 'Ops', '', [C('Ops'), C('sauce, Ops')], [act('Open')])] },
+      { id: 'bots', label: 'Bots', cols: '1.6fr 1.6fr 1.3fr 1.5fr 150px', head: ['Bot', 'Runs on', 'Isolation', 'Who else can open it'], desc: 'Each bot has its own inbox, workspace and keys. Only its instructions came from its owner.', rows: [
+        row('rev', 'Reviewer', 'Registered by sauce', [C('sauce\'s PC'), C('', 'microVM', 'strong'), C('sauce (recorded)')], [act('Open'), act('Remove')]),
+        row('painter', 'Painter', 'Registered by Mina', [C('Mina\'s PC'), C('', 'Sandbox · weak', 'weak'), C('Mina (recorded)')], [act('Open'), act('Remove')]),
+        row('ops', 'Ops', 'Made by garamsh', [C('garamsh cluster'), C('', 'microVM', 'strong'), C('Admins only')], [act('Open'), act('Remove')])],
+        note: 'Weak isolation is shown, not blocked. The computer\'s owner can still open a bot running there, and every opening is in the Access log.' },
+      { id: 'requests', label: 'Requests', count: 2, cols: '2fr 1.6fr 1.3fr 190px', head: ['Request', 'Would run on', 'Isolation'], desc: 'Bots join by invite, or their owner applies and you accept. Only the bot\'s instructions come over; its memory, connectors, secrets and chats stay with the owner.', rows: [
+        row('painter', 'Painter', 'Mina applied · read its instructions', [C('Mina\'s PC'), C('', 'Sandbox · weak', 'weak')], reqDone('p', [act('Decline', false, 'p'), act('Accept', true, 'p')])),
+        row('tr', 'Translator', 'Mina asked garamsh to make it', [C('garamsh cluster'), C('', 'microVM', 'strong')], reqDone('t', [act('Decline', false, 't'), act('Accept', true, 't')]))] },
+      { id: 'access', label: 'Access log', cols: '2.4fr 1.2fr 1.2fr 90px', head: ['What happened', 'When', 'Where'], desc: 'Every time a computer\'s owner opens a bot running on it.', rows: [
+        row('sauce', 'sauce opened Reviewer\'s Inbox', '', [C('Today 09:12'), C('sauce\'s PC')], [act('View')]),
+        row('sauce', 'Loa (sauce) chatted with Reviewer', '', [C('Yesterday 18:40'), C('sauce\'s PC')], [act('View')]),
+        row('mina', 'Mina opened Painter\'s workspace', '', [C('Mon 11:02'), C('Mina\'s PC')], [act('View')])] },
+      { id: 'settings', label: 'Settings', cols: '2fr 2fr 120px', head: ['Setting', 'Now'], rows: [
+        row('key', 'Permissions', 'Folders, documents, bot-to-bot messages', [C('Organization rules win over each computer\'s')], [act('Open')]),
+        row('key', 'Connectors', 'Shared by the organization', [C('GitHub garamsh')], [act('Open')]),
+        row('pc', 'Computers', 'Where garamsh bots run', [C('sauce\'s PC · Mina\'s PC · cluster')], [act('Open')]),
+        row('key', 'Plan and limits', 'Bot hours, bots at once, disk', [C('Free · 1 bot · 20 h')], [act('Change')]),
+        row('key', 'Leave or delete', 'Your bots and documents on your PC stay', [C('')], [act('Leave')])] }
+    ];
+    const cur = TABS.find(t => t.id === s.tab) || TABS[0];
+    const open = Object.keys(s.done).length;
+    return {
+      menuOpen: !!this.state.menuOpen, listOpen: !this.state.menuOpen, openMenu: () => this.setState({ menuOpen: true }),
+      tabs: TABS.map(t => ({ label: t.label, count: t.id === 'requests' ? Math.max(0, 2 - open) : 0, on: t.id === cur.id, pick: () => this.setState({ tab: t.id }),
+        style: 'display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; height: 36px; padding: 0 10px; border: none; border-radius: 8px; cursor: pointer; text-align: left; font-size: 14px; ' + (t.id === cur.id ? 'background: #E6EFFF; color: #3567DE; font-weight: 600' : 'background: transparent; color: #3A3D42; font-weight: 500') })),
+      isOverview: cur.id === 'overview', isList: cur.id !== 'overview',
+      cur: { label: cur.label, desc: cur.desc || '', note: cur.note || '', cols: cur.cols || '1fr', head: (cur.head || []).map(text => ({ text })).concat([{ text: '' }]), rows: cur.rows || [] },
+      stats: [['People', '2', '1 invite waiting', 'members'], ['Bots', '3', '1 on this PC', 'bots'], ['Requests', String(Math.max(0, 2 - open)), 'Bot applications', 'requests'], ['Products', '1', '2 open orders', 'products']].map(([label, value, sub, id]) => ({ label, value, sub, go: () => { if (id === 'products') { window.location.href = 'OProducts.dc.html'; return; } this.setState({ tab: id }); } })),
+      needs: [
+        { title: 'Mina applied to register Painter', sub: 'Runs on Mina\'s PC · weak isolation', action: 'Review', go: () => this.setState({ tab: 'requests' }) },
+        { title: 'Mina asked to create Translator', sub: 'Would run on the garamsh cluster', action: 'Review', go: () => this.setState({ tab: 'requests' }) },
+        { title: 'Jun hasn\'t accepted the invite', sub: 'Sent 2 days ago', action: 'Resend', go: () => this.setState({ tab: 'members' }) }],
+      recent: [['ops', 'Ops: garam-dev deploy failed twice', '18m'], ['rev', 'Reviewer finished PR 2774 review', '1h'], ['sauce', 'sauce opened Reviewer\'s Inbox (recorded)', '09:12'], ['mina', 'Mina joined Reviewers', 'Mon']].map(([k, text, time]) => ({ initial: P[k].initial, av: av(k), text, time }))
+    };
+  }
+}
+</script>
+</body>
+</html>

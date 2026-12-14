@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#3567DE}a:hover{color:#204EC3}
+input,textarea,button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 800px; display: flex; position: relative; font-family: 'Pretendard Variable', Inter, 'Noto Sans KR', system-ui, sans-serif; color: #17181B; background: #fff">
+
+  <dc-import name="Sidebar" space="me" active="chat" hint-size="64px,800px"></dc-import>
+  <nav aria-label="Chats" style="flex: 0 0 260px; box-sizing: border-box; min-height: 860px; background: #F4F5F7; border-right: 1px solid #E3E5E7; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: auto">
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><dc-import name="SpaceMenu" space="me" active="chat" hint-size="236px,780px"></dc-import></sc-if>
+<sc-if value="{{listOpen}}" hint-placeholder-val="{{ true }}">
+<header style="flex: none; display: flex; align-items: center; height: 42px; margin: -16px -12px 8px; padding: 0 8px; border-bottom: 1px solid #E3E5E7; box-sizing: border-box"><button type="button" onClick="{{openMenu}}" aria-label="Back to You menu" title="Back to You menu" style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 32px; padding: 0 6px 0 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A5E65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #17181B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Chats</span></button><button type="button" onClick="{{togglePick}}" aria-expanded="{{pick}}" aria-label="New" title="New" style="display: flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border: none; border-radius: 8px; background: transparent; color: #3A3D42; cursor: pointer; text-decoration: none; font-size: 18px; font-weight: 500; font-family: inherit">+</button></header>
+
+    <sc-if value="{{pick}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 2px; padding: 8px; margin: 0 2px 8px; border: 1px solid #E3E5E7; border-radius: 10px; background: #fff; box-shadow: 0 4px 16px rgba(23,24,27,0.08)">
+        <label for="botq" style="position: absolute; left: -9999px">Find a bot</label>
+        <input id="botq" placeholder="Find a bot" style="height: 32px; padding: 0 8px; border: 1px solid #D3D4D7; border-radius: 6px; font-size: 13px; margin-bottom: 4px">
+        <sc-for list="{{pickGroups}}" as="g" hint-placeholder-count="2">
+          <sc-for list="{{g.bots}}" as="b" hint-placeholder-count="3">
+              <button type="button" onClick="{{b.start}}" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px; border: none; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; font-size: 13px; color: #17181B">
+              <span style="{{b.av}}">{{b.initial}}</span><span style="flex: 1">{{b.name}}</span><span style="font-size: 12px; color: #5A5E65">{{b.where}}</span>
+            </button>
+          </sc-for>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-for list="{{bots}}" as="b" hint-placeholder-count="3">
+      <button type="button" onClick="{{b.openMain}}" style="{{b.row}}">
+        <span style="{{b.av}}">{{b.initial}}</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+          <span style="display: flex; justify-content: space-between; gap: 6px"><span style="font-size: 14px; font-weight: 600; color: #17181B">{{b.name}}</span><span style="font-size: 12px; color: #8A8E95">{{b.time}}</span></span>
+          <span style="font-size: 12px; color: #5A5E65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{b.last}}</span>
+        </span>
+      </button>
+      <sc-for list="{{b.topics}}" as="t" hint-placeholder-count="1">
+        <button type="button" onClick="{{t.open}}" style="{{t.row}}">
+          <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{t.title}}</span>
+          <sc-if value="{{t.working}}" hint-placeholder-val="{{ false }}"><span title="Working" style="flex: none; width: 7px; height: 7px; border-radius: 50%; background: #25984D"></span></sc-if>
+        </button>
+      </sc-for>
+    </sc-for>
+  
+</sc-if>
+</nav>
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+  <dc-import name="TabBar" active="chat" hint-size="100%,42px"></dc-import>
+  <div style="flex: 1; min-width: 0; display: flex; flex-wrap: wrap">
+
+  
+
+  <main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 28px; border-bottom: 1px solid #E9EBEE">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="{{cur.av}}">{{cur.initial}}</span>
+        <div style="display: flex; flex-direction: column">
+          <span style="font-size: 15px; font-weight: 600">{{cur.name}}<span style="font-weight: 400; color: #5A5E65">{{cur.topic}}</span></span>
+          <span style="font-size: 12px; color: #5A5E65; display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{cur.dot}}"></span>{{cur.status}}</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button type="button" aria-label="Starred. Unstar this chat" title="Starred" style="width: 36px; height: 36px; border: 1px solid #E3E5E7; border-radius: 8px; background: #fff; color: #CC7200; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"></path></svg></button>
+        <a href="Bots.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid #E3E5E7; border-radius: 8px; color: #17181B; text-decoration: none; font-size: 13px; font-weight: 500">What it is doing</a>
+        <button type="button" aria-label="More" style="width: 36px; height: 36px; border: 1px solid #E3E5E7; border-radius: 8px; background: #fff; cursor: pointer">⋯</button>
+      </div>
+    </header>
+
+    <div style="flex: 1; overflow: auto; padding: 28px; display: flex; flex-direction: column; align-items: center">
+      <div style="width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 22px">
+
+        <sc-if value="{{isGw}}" hint-placeholder-val="{{ true }}">
+        <div style="align-self: flex-end; max-width: 80%; background: #EEF0F4; border-radius: 16px; padding: 12px 16px; font-size: 15px; line-height: 1.55">mvmd 나가는 게이트웨이 ADR 초안 읽고 정할 것만 추려 줘. 추천도 같이.</div>
+
+        <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #5A5E65">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3567DE" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+          Read PR #B7191C · Started 1 worker (Researcher) · 1m 40s
+          <a href="Inbox.dc.html" style="font-size: 13px">Details</a>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.6">
+          <p style="margin: 0"><strong>Three things to decide.</strong> My pick is first in each.</p>
+          <ol style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px">
+            <li><strong>TLS</strong>: the Machine sends plain HTTP to the gateway, which opens TLS upstream. No CA inside guests.</li>
+            <li><strong>Secret store</strong>: the signer's store, so one place owns secrets for single host and fleets.</li>
+            <li><strong>Non-HTTP</strong> (database, ssh): an explicit per-Machine exception for now, tunnelling later.</li>
+          </ol>
+          <p style="margin: 0; color: #3A3D42">Want me to write these on the issue as your decision?</p>
+        </div>
+
+        <div style="border: 1px solid #E3E5E7; border-radius: 14px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; background: #F9FAFB">
+          <div style="width: 28px; height: 28px; flex: none; border-radius: 8px; background: #EAE6F5; color: #4B3A8C; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">R</div>
+          <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.5">
+            <span><strong>Researcher</strong> <span style="color: #5A5E65">replied to Loa</span></span>
+            <span style="color: #3A3D42">AWS and Fly both keep egress secrets outside the guest; links in the report.</span>
+            <a href="Cowork.dc.html" style="font-size: 13px">Open report: egress-secrets.md</a>
+          </div>
+        </div>
+        </sc-if>
+        <sc-if value="{{notGw}}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{cur.ask}}" hint-placeholder-val="{{ true }}">
+            <div style="align-self: flex-end; max-width: 80%; background: #EEF0F4; border-radius: 16px; padding: 12px 16px; font-size: 15px; line-height: 1.55">{{cur.ask}}</div>
+          </sc-if>
+          <div style="font-size: 15px; line-height: 1.6">{{cur.last}}</div>
+        </sc-if>
+      </div>
+    </div>
+
+    <div style="padding: 16px 28px 24px; display: flex; justify-content: center">
+      <div style="width: 100%; max-width: 760px; border: 1px solid #D3D4D7; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.04)">
+        <label for="msg" style="position: absolute; left: -9999px">Message {{cur.name}}</label>
+        <textarea id="msg" rows="2" placeholder="Message {{cur.name}}…" style="border: none; outline: none; resize: none; font-size: 15px; color: #17181B"></textarea>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+          <div style="display: flex; gap: 8px">
+            <button type="button" aria-label="Attach" style="width: 36px; height: 36px; border: 1px solid #E3E5E7; border-radius: 8px; background: #fff; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3A3D42" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path></svg></button>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center">
+            <span style="font-size: 12px; color: #5A5E65">Claude Opus</span>
+            <button type="button" aria-label="Send" style="width: 36px; height: 36px; border: none; border-radius: 8px; background: #3567DE; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path> <path d="M12 19V5"></path></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { cur: 'loa-main', pick: false, extra: [] }; }
+  renderVals() {
+    const S = this.state;
+    const av = (b, n) => 'flex: none; width: ' + n + 'px; height: ' + n + 'px; border-radius: 8px; background: ' + b.bg + '; color: ' + b.fg + '; display: flex; align-items: center; justify-content: center; font-size: ' + (n > 30 ? 14 : 12) + 'px; font-weight: 700';
+    const BOTS = [
+      { id: 'loa', name: 'Loa', initial: 'L', bg: '#E6EFFF', fg: '#3567DE', where: 'This PC', main: { ask: '내일 오전 일정 정리해 줘.', last: '세 건 정리했어요. 10시 회의는 11시로 옮겼어요.', time: '9:12' },
+        topics: [] },
+      { id: 'rev', name: 'Reviewer', initial: 'R', bg: '#EAE6F5', fg: '#4B3A8C', where: 'This PC', main: { ask: 'garam 사이드바 PR 봐 줘.', last: '두 군데 고치면 머지해도 돼요. PR에 남겼어요.', time: 'Tue' }, topics: [] },
+      { id: 'ops', name: 'Ops', initial: 'O', bg: '#E5F4EA', fg: '#1E7A3D', where: 'garamsh cluster', main: { ask: '클러스터 상태 어때?', last: '노드 3개 모두 정상이에요.', time: 'Mon' },
+        topics: [] }
+    ];
+    const OTHER = [{ id: 'writer', name: 'Writer', initial: 'W', bg: '#FCE8EC', fg: '#B4234A', where: 'This PC' }];
+    for (const x of S.extra) { const b = BOTS.find(b => b.id === x.bot); if (b) {} else { const o = OTHER.find(o => o.id === x.bot); BOTS.push(Object.assign({}, o, { main: { ask: '', last: '', time: 'now' }, topics: [] })); } }
+    let cur = null;
+    const rowB = (on) => 'display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; margin-top: 6px; border: none; border-radius: 8px; cursor: pointer; text-align: left; background: ' + (on ? '#EEF0F4' : 'transparent');
+    const rowT = (on) => 'display: flex; align-items: center; gap: 8px; width: calc(100% - 38px); margin-left: 38px; height: 30px; padding: 0 8px; border: none; border-radius: 6px; cursor: pointer; text-align: left; font-size: 13px; color: ' + (on ? '#17181B' : '#3A3D42') + '; font-weight: ' + (on ? 600 : 400) + '; background: ' + (on ? '#EEF0F4' : 'transparent');
+    const bots = BOTS.map(b => {
+      const mid = b.id + '-main';
+      if (S.cur === mid) cur = { b, topic: '', ask: b.main.ask, last: b.main.last, working: false };
+      b.topics.forEach(t => { if (S.cur === t.id) cur = { b, topic: ' · ' + t.title, ask: t.ask, last: t.last, working: t.working }; });
+      return {
+      name: b.name, initial: b.initial, av: av(b, 32), time: b.main.time, last: b.main.last || 'New chat', row: rowB(S.cur === mid), openMain: () => this.setState({ cur: mid, pick: false }),
+        topics: b.topics.map(t => ({ title: t.title, working: t.working, row: rowT(S.cur === t.id), open: () => this.setState({ cur: t.id, pick: false }) })) };
+    });
+    if (!cur) cur = { b: BOTS[0], topic: '', ask: '', last: '', working: false };
+    const start = (b) => () => { const id = b.id + '-n' + (S.extra.length + 1); this.setState({ extra: S.extra.concat([{ id, bot: b.id }]), cur: b.id + '-main', pick: false }); };
+    const pb = (b) => ({ name: b.name, initial: b.initial, where: b.where, av: av(b, 24), start: start(b) });
+    return {
+      menuOpen: !!this.state.menuOpen, listOpen: !this.state.menuOpen, openMenu: () => this.setState({ menuOpen: true }), 
+      bots, pick: S.pick, togglePick: () => this.setState({ pick: !S.pick }),
+      pickGroups: [{ label: '', bots: BOTS.concat(OTHER.filter(o => !BOTS.some(b => b.id === o.id))).map(pb) }],
+      isGw: S.cur === 'loa-gw', notGw: S.cur !== 'loa-gw',
+      cur: { name: cur.b.name, initial: cur.b.initial, av: av(cur.b, 36), topic: cur.topic, ask: cur.ask, last: cur.last || 'New chat with ' + cur.b.name + '.', dot: cur.working ? '#25984D' : '#B4B8BE', status: (cur.working ? 'Working · ' : 'Idle · ') + cur.b.where }
+    };
+  }
+}
+</script>
+</body>
+</html>

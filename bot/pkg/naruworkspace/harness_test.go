@@ -2,6 +2,7 @@ package naruworkspace_test
 
 import (
 	"context"
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -44,23 +45,43 @@ type fleet struct {
 	proxy  *proxyDouble
 	// orchLeaf is the certificate the fake presents.
 	orchLeaf *x509.Certificate
+	// gatewayKey is the gateway key the fake lists, to which a secret the caller puts is sealed: the
+	// Machine API takes no plaintext value (mvmd ADR 0104).
+	gatewayKey machineapi.GatewayKey
 }
 
 func newFleet(t *testing.T) *fleet {
 	t.Helper()
+	private, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	gatewayKey := machineapi.NewGatewayKey(private.PublicKey().Bytes())
 	server := machineapifake.Start(t, machineapifake.Options{
 		Zone: zone, Latency: 50 * time.Millisecond, Exec: conformanceImage,
 		AliasDomains: map[string][]string{callerName: {"alias.test"}},
+		GatewayKeys:  []machineapi.GatewayKey{gatewayKey},
 	})
 	u, err := url.Parse(server.URL)
 	require.NoError(t, err)
 	orchLeaf := serverCertificate(t, u.Host)
 	roots := x509.NewCertPool()
 	roots.AddCert(orchLeaf)
-	f := &fleet{t: t, server: server, gate: newGate(t, u.Host), roots: roots, orchLeaf: orchLeaf}
+	f := &fleet{
+		t: t, server: server, gate: newGate(t, u.Host), roots: roots, orchLeaf: orchLeaf, gatewayKey: gatewayKey,
+	}
 	f.proxy = newProxyDouble(t, server.Client(callerName), false)
 
 	return f
+}
+
+// putSecret has the caller hold the secret name, its value sealed to the fleet's gateway key for the
+// hosts given, as a caller of the Machine API puts one.
+func (f *fleet) putSecret(name, value string, hosts ...string) {
+	f.t.Helper()
+	request, err := machineapi.SealSecret(f.gatewayKey, callerName, name,
+		machineapi.SecretRequest{Hosts: hosts}, []byte(value), nil)
+	require.NoError(f.t, err)
+	_, _, err = f.server.Client(callerName).PutSecret(f.t.Context(), name, request)
+	require.NoError(f.t, err)
 }
 
 // singleHost has the fleet's proxy stand in for a single host's, which serves the caller alone.

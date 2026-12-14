@@ -145,7 +145,7 @@ Interface 3's errors reach the client so:
 - **The answer.** `Workspace` is:
   - `attachment`: the attachment's name;
   - `phase`: one of interface 3's phases;
-  - `reason`: why it is pending, failed or unknown, and empty otherwise;
+  - `reason`: why it is pending, failed or unknown, and empty otherwise, but on a workspace its place stopped on its own, which is answered `stopped` with the place's reason (interface 3's LIFE-6, `egress-limit` for a Machine its host stopped for its egress). Release 0.8.0;
   - `model`: `{"baseUrl": <url>, "trust": <PEM>}`, the model gateway this workspace reaches, and the roots its certificate chains to where TRUST-1 asks for them;
   - `tools`: an array, one per tool the bot may use, each `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}` at the tool proxy this workspace reaches, or `{"name": <tool>, "socket": <path>}` at a socket.
     - `trust` is the roots the tool proxy's certificate chains to, where TRUST-1 asks for them.
@@ -269,6 +269,7 @@ Interface 3's errors reach the client so:
 - **CRED-2's single audience** is a tightening of release 0.4.0: a credential whose `aud` names the server's own audience with another is refused. A Kubernetes TokenRequest asked for the server's audience alone gives exactly that, so no conforming client relies on a credential of several.
 - **The wait for a view of the bot's tools** of WS-1, WS-2 and TOK-1 is a tightening of release 0.5.0: a server that answered such a bot no tools and its model token alone answers 503 `waiting_for_gateway` with `Retry-After`, which every client of an earlier release already waits on (REN-1).
 - **A new requirement of the server** that no conforming client relies on, a tightening, is a release, as FILE-1's refusal of a link at any component is (release 0.2.0). One a client must act on is a new version.
+- **A stop by the place** of WS-1 is release 0.8.0: a server answers a workspace its place stopped on its own `stopped` with the place's reason, and starts it no longer. A client of an earlier release reads it as any stopped workspace and acquires it again, which a server of this release answers the same, so it waits as it does for a pending one; a client of this release learns why it waits from `reason`.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

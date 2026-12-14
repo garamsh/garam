@@ -323,6 +323,27 @@ func TestWorkspace_WritesItsTokensAgainAfterAnAcquireThatStartedTheWorkspace(t *
 	assert.Equal(t, workspace.PhaseRunning, w.Status().Phase)
 }
 
+func TestWorkspace_KeepsTheReasonOfAWorkspaceItsPlaceStoppedAndStartsWhenTheStopIsLifted(t *testing.T) {
+	p := startPlace(t)
+	uid, _, credential := p.bot()
+	w, _ := drive(t, p, credential, &sleeps{})
+	first := writtenAt(t, w)
+	p.fixture(nil, "workspace", uid, attachment, "--egress-limit")
+
+	_, err := w.Dial(context.Background())
+	require.Error(t, err, "a dial to a stopped workspace fails, and has the workspace acquired again")
+	require.Eventually(t, func() bool {
+		s := w.Status()
+		return s.Phase == workspace.PhaseStopped && s.Reason == workspace.StopEgressLimit
+	}, 10*time.Second, 5*time.Millisecond, "the acquire answers the place's stop and its reason (WS-1, LIFE-6)")
+	assert.Equal(t, first, w.Status().TokensWrittenAt, "nothing is written to a workspace its place keeps stopped")
+
+	p.fixture(nil, "workspace", uid, attachment, "--running")
+	require.Eventually(t, func() bool { return w.Status().TokensWrittenAt.After(first) }, 10*time.Second, 5*time.Millisecond)
+	assert.Equal(t, workspace.PhaseRunning, w.Status().Phase)
+	assert.Empty(t, w.Status().Reason)
+}
+
 func TestWorkspace_WritesTheAdapterTokenAndWaitsForThePlacesGateway(t *testing.T) {
 	p := startPlace(t)
 	uid, _, credential := p.bot()

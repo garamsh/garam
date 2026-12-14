@@ -128,6 +128,16 @@ func usageStopWords(t Tongue, org string) (title, body string) {
 	return org + " bots stopped", "The month's run time on the default bot cluster is used up. Ask your operator to raise the limit."
 }
 
+// egressStopWords words the stop of bot's workspace in org, which its
+// place made for the workspace's egress and keeps until an
+// administrator starts it again (garam#2902).
+func egressStopWords(t Tongue, org, bot string) (title, body string) {
+	if t == Korean {
+		return org + "의 " + bot + " 작업 공간 중지됨", "작업 공간이 허용된 네트워크 사용량(메일 포트 시도나 새 연결 수)을 넘어 중지되었습니다. 봇 페이지에서 확인하세요."
+	}
+	return bot + "'s workspace stopped in " + org, "Its workspace went past the network use its place allows (tries at mail ports or new connections) and was stopped. Check it on the bot page."
+}
+
 // chatWords words a chat from sender, a reply when replied.
 func chatWords(t Tongue, sender string, replied bool) (title, body string) {
 	switch {

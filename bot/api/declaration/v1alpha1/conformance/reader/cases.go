@@ -326,7 +326,7 @@ func setsRunning(t *testing.T, r Readers) {
 var availableFalseReasons = []string{
 	"Starting", "WaitingForWorkspace", "WaitingForGateway", "HarnessMismatch", "AdapterUnavailable",
 	"MessageSourceUnavailable", "NoWorkspace", "NoMessageSource", "Stopped", "BotInvalid", "Failed",
-	"Unresponsive", "NotReady",
+	"Unresponsive", "NotReady", "EgressLimit",
 }
 
 // setsAvailableAsNamed holds a writer that sets Available to STA-2 (the condition is optional, so a

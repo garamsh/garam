@@ -382,9 +382,12 @@ func (c *Client) LeaveOrg(ctx context.Context, org string) error {
 
 // Notice is one thing an organization was told about its bot usage.
 type Notice struct {
-	// Kind is warning, limit or stopped.
+	// Kind is warning, limit, stopped or egress-limit.
 	Kind string
 	At   time.Time
+	// Bot is the identifier of the bot whose workspace was stopped, on
+	// an egress-limit notice alone.
+	Bot string
 }
 
 // BotUsage is an organization's month of the default bot cluster
@@ -418,7 +421,13 @@ func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 		Limit: resp.JSON200.Limit, State: string(resp.JSON200.State),
 	}
 	for _, n := range resp.JSON200.Notices {
-		usage.Notices = append(usage.Notices, Notice{Kind: string(n.Kind), At: n.At})
+		notice := Notice{Kind: string(n.Kind), At: n.At}
+		if n.Bot != nil {
+			if g, err := grn.Parse(*n.Bot); err == nil {
+				notice.Bot = g.Identifier
+			}
+		}
+		usage.Notices = append(usage.Notices, notice)
 	}
 	return usage, nil
 }

@@ -1071,7 +1071,7 @@ var apiOperations = []apiOperation{
 		ID: "getBotUsage", Method: "GET", Path: "/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"kind", "at"},
+		Columns: []string{"kind", "at", "bot"},
 		Rows:    "notices",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotUsageRequest(server, path[0])

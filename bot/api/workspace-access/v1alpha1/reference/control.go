@@ -287,7 +287,7 @@ func (p *place) assign(name string, args []string) (any, error) {
 // The caller holds mu.
 func (p *place) moveSpace(args []string) (any, error) {
 	if len(args) != 3 {
-		return nil, errors.New("workspace takes UID ATTACHMENT --stopped|--failed|--pending|--deleting|--running")
+		return nil, errors.New("workspace takes UID ATTACHMENT --stopped|--egress-limit|--failed|--pending|--deleting|--running")
 	}
 	key := spaceKey(args[0], args[1])
 	sp, ok := p.spaces[key]
@@ -297,6 +297,11 @@ func (p *place) moveSpace(args []string) (any, error) {
 	switch args[2] {
 	case "--stopped":
 		p.setPhase(key, sp, workspace.PhaseStopped, false)
+	case "--egress-limit":
+		// The place stops it on its own, as a Machine's host does over its egress (interface 3's
+		// LIFE-6), and only --running, someone answerable for it, starts it again.
+		p.setPhase(key, sp, workspace.PhaseStopped, false)
+		sp.reason = workspace.StopEgressLimit
 	case "--failed":
 		p.setPhase(key, sp, workspace.PhaseFailed, false)
 	case "--pending":
@@ -306,7 +311,7 @@ func (p *place) moveSpace(args []string) (any, error) {
 	case "--running":
 		p.setPhase(key, sp, workspace.PhaseRunning, false)
 	default:
-		return nil, errors.New("workspace takes --stopped, --failed, --pending, --deleting or --running")
+		return nil, errors.New("workspace takes --stopped, --egress-limit, --failed, --pending, --deleting or --running")
 	}
 	return done{}, nil
 }

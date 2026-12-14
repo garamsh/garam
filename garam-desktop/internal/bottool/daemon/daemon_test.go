@@ -115,7 +115,8 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	h.documents = document.NewService(documentsqlite.New(db), h.participants, engine, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
 		oauth.New())
-	h.secrets = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h, func(string) bool { return false })
+	h.secrets, err = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h, func(string) bool { return false })
+	require.NoError(t, err)
 	for _, name := range bots {
 		_, err := h.participants.CreateBot(t.Context(),
 			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})

@@ -158,6 +158,7 @@ export {
   lookupBotCreationRequests,
   type BotCreationRequest,
 } from "./api/bot-requests";
+export { lookupMyOrgMail, type OrgMail } from "./api/org-mail";
 export {
   lookupOrgEvents,
   type OrgEvent,

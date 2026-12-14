@@ -11,6 +11,7 @@ import { HeldMessage } from "./HeldMessage";
 import type { HubCore } from "./hub";
 import { LanguageProvider } from "./i18n";
 import { Inbox } from "./Inbox";
+import type { OrgMail } from "./orgMail";
 import { Compose, InboxThread } from "./InboxThread";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
@@ -187,4 +188,32 @@ test("a choice a bot asks is in Korean", async () => {
   for (const word of ["다시 시도", "그대로 두기", "채팅으로 답하기"]) {
     expect(screen.getByRole("button", { name: word })).toBeTruthy();
   }
+});
+
+test("an organization's mail is in Korean", async () => {
+  korean(
+    <Inbox
+      core={core}
+      orgMail={async () => [
+        {
+          id: "om1",
+          organization: "acme",
+          organizationName: "Acme",
+          senderName: "Sam",
+          subject: "휴무 안내",
+          body: "금요일은 쉽니다.",
+          sentAt: new Date("2026-12-13T09:00:00Z"),
+        } as unknown as OrgMail,
+      ]}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: "알림" }));
+  fireEvent.click(await screen.findByRole("button", { name: /휴무 안내/ }));
+
+  expect(
+    await screen.findByRole("heading", { name: "휴무 안내" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Acme의 Sam", { exact: false })).toBeTruthy();
+  expect(screen.getByText("조직 메일", { exact: false })).toBeTruthy();
+  expect(screen.getByText(/답장할 수 없습니다/)).toBeTruthy();
 });

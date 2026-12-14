@@ -27,6 +27,7 @@ import {
   TaskState,
 } from "./hub";
 import { HubSettings } from "./HubSettings";
+import type { OrgMail } from "./orgMail";
 import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
@@ -299,6 +300,56 @@ test("pins what needs the owner above a bot's answer in Chat", async () => {
   fireEvent.click(within(list).getByRole("button", { name: /answered/ }));
   fireEvent.click(screen.getByRole("button", { name: "Open the chat" }));
   expect(openChat).toHaveBeenCalledWith("bo", "c9");
+});
+
+const sentToEveryone = {
+  id: "om1",
+  organization: "acme",
+  organizationName: "Acme",
+  senderName: "Sam",
+  subject: "Office closed",
+  body: "Closed on **Friday**.",
+  sentAt: "2026-12-13T09:00:00Z",
+} as unknown as OrgMail;
+
+test("an organization's mail to every member is a notification that only informs", async () => {
+  render(<Inbox core={chatOf({})} orgMail={async () => [sentToEveryone]} />);
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("tab", { name: /Notifications/ })).queryByText(
+        "1",
+      ),
+    ).toBeNull(),
+  );
+  await toNotifications();
+
+  const list = screen.getByRole("list", { name: "Notifications" });
+  const row = await within(list).findByRole("button", {
+    name: /Office closed/,
+  });
+  expect(list.textContent).toMatch(/^Earlier.*Acme.*Organization mail/);
+  expect(row.textContent).not.toContain("Needs you");
+
+  fireEvent.click(row);
+  expect(
+    await screen.findByRole("heading", { name: "Office closed" }),
+  ).toBeDefined();
+  expect(screen.getByText("From Sam, Acme", { exact: false })).toBeDefined();
+  expect(screen.getByText("Friday")).toBeDefined();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("a failure to read the organizations' mail is told", async () => {
+  render(
+    <Inbox
+      core={chatOf({})}
+      orgMail={async () => {
+        throw new Error("offline");
+      }}
+    />,
+  );
+  await toNotifications();
+  expect((await screen.findByRole("alert")).textContent).toContain("offline");
 });
 
 const openHeld = async () => {

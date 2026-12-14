@@ -158,7 +158,9 @@ bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-
 which asks `/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
 on this PC, under no organization, and every organization chosen shows the
-same ones. Admin's members lists the organization's people with their roles
+same ones. The Inbox's Notifications hold the mail an administrator sent to every
+member, read through `OrgMailService`, as notices that only inform, with no reply
+and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
 calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));

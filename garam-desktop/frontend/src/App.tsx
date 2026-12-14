@@ -1,3 +1,4 @@
+import { orgMailCore } from "./orgMail";
 import { Button } from "@garam/design/ui/button";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
@@ -817,6 +818,7 @@ export function App({ core }: { core: Core }) {
             ) : shown === "inbox" ? (
               <Inbox
                 core={core}
+                orgMail={orgMailCore.list}
                 organizations={orgNames}
                 composing={composing}
                 setComposing={setComposing}

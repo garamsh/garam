@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sentWhen } from "./ChatList";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldMessage } from "./HeldMessage";
+import type { OrgMail } from "./orgMail";
 import {
   type Conversation,
   type GrantRequest,
@@ -37,19 +38,24 @@ import {
 } from "./organizationTags";
 import { usePolled } from "./usePolled";
 
+// Without a read of the organizations' mail there is none.
+const noOrgMail = async (): Promise<OrgMail[]> => [];
+
 type Tab = "messages" | "notifications";
 
 // The messages exchanged with one counterpart, oldest first.
 type Thread = { with: string; mails: Mail[]; unread: number };
 
 // A notification: a choice a bot asks, a request for a grant and a
-// message no rule allows, which need the owner, or a bot's answer in
-// Chat, which points there.
+// message no rule allows, which need the owner, a bot's answer in
+// Chat, which points there, or the mail an organization's administrator
+// sent to every member, which only informs.
 type Notice =
   | { ask: Ask }
   | { grant: GrantRequest }
   | { held: Sent }
-  | { answer: Conversation };
+  | { answer: Conversation }
+  | { orgMail: OrgMail };
 
 const noticeKey = (notice: Notice) =>
   "ask" in notice
@@ -58,9 +64,12 @@ const noticeKey = (notice: Notice) =>
       ? `grant:${notice.grant.id}`
       : "held" in notice
         ? `held:${notice.held.id}`
-        : `answer:${notice.answer.with}`;
+        : "orgMail" in notice
+          ? `orgMail:${notice.orgMail.id}`
+          : `answer:${notice.answer.with}`;
 
-const needsYou = (notice: Notice) => !("answer" in notice);
+const needsYou = (notice: Notice) =>
+  !("answer" in notice) && !("orgMail" in notice);
 
 // The threads of an Inbox, one for each counterpart, the latest first.
 // The core answers the mail in order, so a later mail ends a later
@@ -90,8 +99,11 @@ export function Inbox({
   composing = false,
   setComposing = () => {},
   openChat,
+  orgMail = noOrgMail,
 }: {
   core: HubCore;
+  // Reads the mail the organizations sent to every member.
+  orgMail?: () => Promise<OrgMail[]>;
   // The organizations this PC joined, for the organization of a message.
   organizations?: OrganizationNames;
   composing?: boolean;
@@ -117,6 +129,7 @@ export function Inbox({
   const asks = usePolled(core.ownerAsks);
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
   const connectors = usePolled(core.connectors).data;
+  const orgMails = usePolled(orgMail);
   const tags = useTags(core.mailOrganizations);
   const connectorName = (id: string) =>
     connectors?.find((one) => one.id === id)?.name ?? id;
@@ -135,6 +148,7 @@ export function Inbox({
         ...(chats.data ?? [])
           .filter((one) => isBot(one.with) && one.last.sender === one.with)
           .map((one) => ({ answer: one })),
+        ...(orgMails.data ?? []).map((one) => ({ orgMail: one })),
       ]
     : [];
   const waiting = notices.filter(needsYou).length;
@@ -191,7 +205,11 @@ export function Inbox({
   const readFailure =
     failure ??
     (mine
-      ? (asks.failure ?? held.failure ?? grants.failure ?? chats.failure)
+      ? (asks.failure ??
+        held.failure ??
+        grants.failure ??
+        chats.failure ??
+        orgMails.failure)
       : undefined);
   const shown: Tab = mine ? tab : "messages";
 
@@ -288,6 +306,7 @@ export function Inbox({
                 grants.data &&
                 held.data &&
                 chats.data &&
+                orgMails.data &&
                 notices.length === 0 && (
                   <li className="px-4 py-2 text-sm text-muted-foreground">
                     {t("inbox.noNotifications")}
@@ -305,7 +324,11 @@ export function Inbox({
                       ? one.grant.principal
                       : "held" in one
                         ? one.held.sender
-                        : one.answer.with;
+                        : "orgMail" in one
+                          ? one.orgMail.organization
+                          : one.answer.with;
+                const title =
+                  "orgMail" in one ? one.orgMail.organizationName : names(from);
                 const at =
                   "ask" in one
                     ? one.ask.askedAt
@@ -313,7 +336,9 @@ export function Inbox({
                       ? one.grant.askedAt
                       : "held" in one
                         ? one.held.sentAt
-                        : one.answer.last.sentAt;
+                        : "orgMail" in one
+                          ? one.orgMail.sentAt
+                          : one.answer.last.sentAt;
                 return (
                   <li key={noticeKey(one)}>
                     {head && (
@@ -327,17 +352,15 @@ export function Inbox({
                       current={selected === noticeKey(one) && !composing}
                       open={() => open(noticeKey(one))}
                       avatar={
-                        <Avatar
-                          id={from}
-                          bot={isBot(from)}
-                          name={names(from)}
-                        />
+                        <Avatar id={from} bot={isBot(from)} name={title} />
                       }
-                      name={names(from)}
+                      name={title}
                       tag={
-                        "answer" in one && (
+                        ("answer" in one || "orgMail" in one) && (
                           <span className="shrink-0 rounded bg-muted px-1.5 text-xs text-muted-foreground">
-                            {t("menu.chat")}
+                            {"orgMail" in one
+                              ? t("inbox.orgMail")
+                              : t("menu.chat")}
                           </span>
                         )
                       }
@@ -353,7 +376,9 @@ export function Inbox({
                                   sender: names(one.held.sender),
                                   recipient: names(one.held.recipient),
                                 })
-                              : t("inbox.answered", { name: names(from) })
+                              : "orgMail" in one
+                                ? one.orgMail.subject
+                                : t("inbox.answered", { name: names(from) })
                       }
                       dot={needsYou(one) ? t("inbox.needs") : undefined}
                     />
@@ -477,6 +502,7 @@ export function Inbox({
                 leave={() => setSelected(undefined)}
               />
             )}
+            {"orgMail" in notice && <OrgMailRead mail={notice.orgMail} />}
             {"answer" in notice && (
               <Answer
                 name={names(notice.answer.with)}
@@ -637,6 +663,31 @@ function NewMessage({
 
 // A bot's answer in Chat: what it said, and the way there. A
 // notification is answered where it happened.
+function OrgMailRead({ mail }: { mail: OrgMail }) {
+  const t = useT();
+  const format = useFormat();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="text-xs text-muted-foreground">
+        {t("inbox.orgMailFrom", {
+          sender: mail.senderName,
+          organization: mail.organizationName,
+        })}{" "}
+        · {format.dateTime(mail.sentAt)}
+      </p>
+      <h1 className="text-2xl font-bold tracking-tight break-words">
+        {mail.subject}
+      </h1>
+      <div className="w-full rounded-xl border bg-card px-4 py-3 text-[15px] leading-relaxed">
+        <Markdown text={mail.body} />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t("inbox.orgMailNoReply")}
+      </p>
+    </div>
+  );
+}
+
 function Answer({
   name,
   last,

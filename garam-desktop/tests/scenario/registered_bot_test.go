@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -221,14 +223,16 @@ func (k *keyring) Delete(_ context.Context, ref string) error {
 	return nil
 }
 
-func beginRegistered(t *testing.T) (*story, *orgServer, *keyring, *[]app.Notice) {
-	s, org, ring, notices, _ := beginRegisteredEnded(t)
+// beginRegistered is beginWith with the parts a registered bot's story
+// needs, then whatever sets change.
+func beginRegistered(t *testing.T, sets ...func(*app.HubParts)) (*story, *orgServer, *keyring, *[]app.Notice) {
+	s, org, ring, notices, _ := beginRegisteredEnded(t, sets...)
 	return s, org, ring, notices
 }
 
 // beginRegisteredEnded is beginRegistered that also hands back what the
 // owner was told when a registration ended.
-func beginRegisteredEnded(t *testing.T) (*story, *orgServer, *keyring, *[]app.Notice, *[]app.EndedNotice) {
+func beginRegisteredEnded(t *testing.T, sets ...func(*app.HubParts)) (*story, *orgServer, *keyring, *[]app.Notice, *[]app.EndedNotice) {
 	t.Helper()
 	ended := &[]app.EndedNotice{}
 	org := &orgServer{replies: map[string]string{}}
@@ -239,6 +243,9 @@ func beginRegisteredEnded(t *testing.T) (*story, *orgServer, *keyring, *[]app.No
 		p.Egress = place.New(nil)
 		p.Notify = func(n app.Notice) { *notices = append(*notices, n) }
 		p.NotifyEnded = func(n app.EndedNotice) { *ended = append(*ended, n) }
+		for _, set := range sets {
+			set(p)
+		}
 	})
 	return s, org, ring, notices, ended
 }
@@ -574,7 +581,9 @@ func bots(all []participant.Participant) []participant.Participant {
 }
 
 func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndTheBoardAsItself(t *testing.T) {
-	s, org, _, _ := beginRegistered(t)
+	cowork, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	require.NoError(t, err)
+	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) { p.Cowork = cowork })
 	ctx := t.Context()
 	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
 	require.NoError(t, err)
@@ -588,12 +597,21 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 	require.NoError(t, err)
 	stored, err := s.hub.Secrets.Add(ctx, secret.NewSecret{Name: "Key", Value: "v4lue", Sites: []string{"example.com"}})
 	require.NoError(t, err)
+	pageBody := "The owner's private recipe: 42."
+	page, err := cowork.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Private page", Body: &pageBody})
+	require.NoError(t, err)
 	s.serve(t)
 
 	s.chat(t, helper.ID, "Read the private document.")
 	task := s.wake(t, helper.ID)
 	read := s.call(t, helper.ID, bottool.ReadDocument, map[string]string{"id": doc.ID})
 	require.False(t, read.IsError, "a personal bot reads it: %s", text(t, read))
+	found := s.call(t, helper.ID, bottool.FindInCowork, map[string]string{"query": "Private page"})
+	require.False(t, found.IsError, "a personal bot finds the owner's page: %s", text(t, found))
+	assert.Contains(t, text(t, found), page.Name)
+	pageRead := s.call(t, helper.ID, bottool.ReadNode, map[string]string{"id": page.ID})
+	require.False(t, pageRead.IsError, "a personal bot reads the owner's page: %s", text(t, pageRead))
+	assert.Contains(t, text(t, pageRead), pageBody)
 	s.end(t, helper.ID, task.id, "")
 
 	s.chat(t, bot, "Read the private document.")
@@ -635,6 +653,12 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 	refused, err := s.daemon.CallTool(ctx, helper.ID, bottool.Entry, bottool.ListProducts, []byte(`{}`))
 	require.NoError(t, err)
 	assert.NotNil(t, refused.RPCError, "a personal bot has no credential to reach the board with")
+	lost := s.call(t, bot, bottool.FindInCowork, map[string]string{"query": "Private page"})
+	assert.True(t, lost.IsError, "the registered bot finds the owner's private page: %s", text(t, lost))
+	assert.NotContains(t, text(t, lost), page.Name)
+	blind := s.call(t, bot, bottool.ReadNode, map[string]string{"id": page.ID})
+	assert.True(t, blind.IsError, "the registered bot reads the owner's private page: %s", text(t, blind))
+	assert.NotContains(t, text(t, blind), pageBody)
 	s.end(t, bot, task.id, "")
 }
 

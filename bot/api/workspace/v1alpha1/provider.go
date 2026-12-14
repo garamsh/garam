@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.13.0"
+const SpecRelease = "0.14.0"
 
 // DataPath is where a workspace's data volume is mounted: what survives a stop, a start and a
 // restore is under it (DATA-1, SNAP-2).
@@ -21,8 +21,10 @@ type Provider interface {
 	Capabilities(ctx context.Context) (Capabilities, error)
 
 	// Create makes the workspace name from spec, running. It is idempotent by name: created is
-	// false when name already holds the same spec, and ErrConflict is returned when it holds
-	// another (LIFE-1).
+	// false when name already holds the same spec (LIFE-1). Where name holds a spec that differs
+	// from spec only in what SameData does not compare, its workload is replaced by one of spec and
+	// its data volume kept, created false; an implementation whose backend cannot answers
+	// ErrConflict, as it does for a spec with another data volume (LIFE-7).
 	Create(ctx context.Context, name Name, spec Spec) (ws Workspace, created bool, err error)
 	// Get returns the workspace name.
 	Get(ctx context.Context, name Name) (Workspace, error)

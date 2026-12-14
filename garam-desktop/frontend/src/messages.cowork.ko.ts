@@ -102,6 +102,14 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.about.todo": "담당 · 기한 · 상태",
   "cowork.about.file": "그림 · CSV · PDF",
   "cowork.about.canvas": "그려 가며 같이 만들기",
+  "cowork.ref.linkPage": "페이지 연결 · #",
+  "cowork.ref.mention": "부르기 · @",
+  "cowork.ref.hint":
+    "#를 치면 페이지를 잇고, @를 치면 사람이나 봇을 불러요. 줄 맨 앞의 “# ”는 그대로 제목이에요.",
+  "cowork.backlinks": "쓰인 곳",
+  "cowork.noBacklinks": "아직 여기를 잇는 페이지가 없어요.",
+  "cowork.edit": "고치기",
+  "cowork.body": "본문",
   "cowork.room.subtitle": "채팅방 · 사람과 봇이 함께",
   "cowork.room.members": "방에 있는 사람",
   "cowork.room.membersDetail":
@@ -114,8 +122,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.room.closed":
     "이 방은 휴지통에 있습니다. 되살려야 이야기할 수 있습니다.",
   "cowork.room.bot": "봇",
-  "cowork.room.linkPage": "페이지 연결",
-  "cowork.room.mention": "사람 부르기",
   "cowork.room.live": "회의 중 · {name} · {minutes}분",
   "cowork.room.notesRight": "오른쪽에 회의록",
   "cowork.room.meeting": "회의",

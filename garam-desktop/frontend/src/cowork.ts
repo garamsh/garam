@@ -54,6 +54,8 @@ export interface CoworkSpace {
   trash: (id: string) => Promise<CoworkNode>;
   restore: (id: string) => Promise<CoworkNode>;
   purge: (id: string) => Promise<void>;
+  // The nodes whose body links a node (ADR-0298).
+  backlinks: (id: string) => Promise<CoworkNode[]>;
   // The person's schedules from the whole space that are not over, the
   // earliest first, and their to-dos that are not done, the nearest due
   // first (ADR-0294).
@@ -101,6 +103,7 @@ const personal: CoworkSpace = {
   trash: async (id) => await CoworkService.TrashCoworkNode(id),
   restore: async (id) => await CoworkService.RestoreCoworkNode(id),
   purge: async (id) => await CoworkService.PurgeCoworkNode(id),
+  backlinks: async (id) => (await CoworkService.CoworkBacklinks(id)) ?? [],
   mySchedule: async () => (await CoworkService.CoworkMySchedule()) ?? [],
   myTodos: async () => (await CoworkService.CoworkMyTodos()) ?? [],
   // On this PC the owner is the one person, and every bot is theirs.
@@ -139,6 +142,7 @@ const organization = (org: string): CoworkSpace => ({
   trash: async (id) => await OrgCoworkService.Trash(org, id),
   restore: async (id) => await OrgCoworkService.Restore(org, id),
   purge: async (id) => await OrgCoworkService.Purge(org, id),
+  backlinks: async (id) => (await OrgCoworkService.Backlinks(org, id)) ?? [],
   mySchedule: async () => (await OrgCoworkService.MySchedule(org)) ?? [],
   myTodos: async () => (await OrgCoworkService.MyTodos(org)) ?? [],
   people: async () => (await OrgCoworkService.People(org)) ?? [],

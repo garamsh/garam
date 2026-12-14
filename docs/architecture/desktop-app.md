@@ -624,6 +624,11 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+- A page's body, a room's composer and a meeting's notes are edited in
+  one textarea where `#` links a node and `@` mentions the person or a
+  bot, written as `[name](node:<id>)` and `[@name](person:<id>)` and
+  drawn as chips; each node's screen lists the nodes whose body links
+  it ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
 
 ## The releases it requires
 
@@ -770,6 +775,9 @@ account's places and bots are is the platform's.
 - [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
   — a schedule's and a to-do's fixed fields, a bot's runs on its
   to-do, and the homes' 내 일정 · 내 할 일 read as the person's own
+- [ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
+  — `#` links and `@` mentions as markdown links to an ID, drawn as
+  chips, and every node's list of what links it
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views

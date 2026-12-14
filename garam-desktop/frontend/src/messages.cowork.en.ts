@@ -100,6 +100,14 @@ export const coworkEn = {
   "cowork.about.todo": "Who · when · state",
   "cowork.about.file": "Picture · CSV · PDF",
   "cowork.about.canvas": "Draw and build together",
+  "cowork.ref.linkPage": "Link a page · #",
+  "cowork.ref.mention": "Mention · @",
+  "cowork.ref.hint":
+    "Type # to link a page, @ to mention a person or bot. “# ” at the start of a line is still a heading.",
+  "cowork.backlinks": "Referenced in",
+  "cowork.noBacklinks": "No page links here yet.",
+  "cowork.edit": "Edit",
+  "cowork.body": "Body",
   "cowork.room.subtitle": "Chat room · people and bots together",
   "cowork.room.members": "Who is in the room",
   "cowork.room.membersDetail":
@@ -111,8 +119,6 @@ export const coworkEn = {
   "cowork.room.empty": "Nothing has been said here yet.",
   "cowork.room.closed": "This room is in the trash. Restore it to talk here.",
   "cowork.room.bot": "bot",
-  "cowork.room.linkPage": "Link a page",
-  "cowork.room.mention": "Mention someone",
   "cowork.room.live": "Meeting on now · {name} · {minutes} min",
   "cowork.room.notesRight": "Notes on the right",
   "cowork.room.meeting": "Meeting",

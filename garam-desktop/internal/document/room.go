@@ -128,10 +128,10 @@ func RoomMessageBody(s string) (string, error) {
 	return s, nil
 }
 
-// ActionItemLine is the line that links a to-do at path from a
-// meeting's notes.
-func ActionItemLine(path string) string {
-	return "- [ ] [[" + path + "]]"
+// ActionItemLine is the line that links the to-do todo from a
+// meeting's notes (ADR-0298).
+func ActionItemLine(todo Node) string {
+	return "- [ ] " + LinkTo(todo.Name, todo.ID)
 }
 
 // AppendLine adds line at the end of body, on a line of its own.

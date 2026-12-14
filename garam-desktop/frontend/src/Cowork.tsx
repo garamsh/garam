@@ -5,12 +5,14 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
+import { ReferenceTextarea } from "@garam/design/components/reference-textarea";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 import { ItemFields } from "./CoworkItem";
 import { RenameDialog, TypePicker, typeWord } from "./CoworkPicker";
+import { Backlinks, pagesOf, useReferences } from "./CoworkReferences";
 import { CoworkRoom } from "./CoworkRoom";
 import { CoworkTree, type Place, TYPE_ICONS, placeOf } from "./CoworkTree";
 import { DrawerScreen } from "./CoworkViews";
@@ -201,6 +203,7 @@ export function Cowork({
             cowork={cowork}
             room={roomNode}
             nodes={nodes}
+            everyone={people.data ?? []}
             open={(n) => select(placeOf(n))}
             changed={tree.refresh}
           />
@@ -245,6 +248,8 @@ export function Cowork({
                 id={place.id}
                 people={people.data ?? []}
                 rooms={nodes.filter((n) => n.type === NodeType.NodeChatRoom)}
+                nodes={nodes}
+                open={(n) => select(placeOf(n))}
                 write={write}
               />
             ) : (
@@ -553,24 +558,32 @@ function Memory({
 }
 
 // A node that is not a drawer: its properties, a schedule's or a
-// to-do's own fields, and its body.
+// to-do's own fields, what links it, and its body, which the person
+// edits with `#` and `@` references (ADR-0298).
 function NodeScreen({
   cowork,
   id,
   people,
   rooms,
+  nodes,
+  open,
   write,
 }: {
   cowork: CoworkSpace;
   id: string;
   people: Person[];
   rooms: CoworkNode[];
+  nodes: CoworkNode[];
+  open: (n: CoworkNode) => void;
   write: <T>(work: Promise<T>) => Promise<T>;
 }) {
   const t = useT();
   const format = useFormat();
   const read = useCallback(() => cowork.node(id), [cowork, id]);
   const node = useRead(read);
+  const refs = useReferences(people, nodes, open);
+  const [editing, setEditing] = useState<string>();
+  const [saving, setSaving] = useState(false);
   if (node.failure)
     return (
       <p role="alert" className="text-xs text-danger">
@@ -583,21 +596,33 @@ function NodeScreen({
   const properties = Object.entries(n.properties ?? {}).filter(
     ([, v]) => v !== undefined && v !== null && v !== "",
   );
+  const writable =
+    n.type !== NodeType.NodeFile &&
+    n.path !== MEMORY &&
+    !n.path.startsWith(`${MEMORY}/`) &&
+    !n.path.startsWith(`${TRASH}/`);
   return (
     <article className="flex max-w-3xl flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Icon aria-hidden className="size-4" />
-          {t(typeWord(n.type))}
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
-        <p className="text-xs text-muted-foreground">
-          {t("cowork.column.changed")}{" "}
-          {format.dateTime(n.changedAt, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-        </p>
+      <div className="flex items-start gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Icon aria-hidden className="size-4" />
+            {t(typeWord(n.type))}
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
+          <p className="text-xs text-muted-foreground">
+            {t("cowork.column.changed")}{" "}
+            {format.dateTime(n.changedAt, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </p>
+        </div>
+        {writable && editing === undefined && (
+          <Button variant="outline" onClick={() => setEditing(n.body ?? "")}>
+            {t("cowork.edit")}
+          </Button>
+        )}
       </div>
       <ItemFields
         node={n}
@@ -632,6 +657,7 @@ function NodeScreen({
           ))}
         </dl>
       )}
+      <Backlinks cowork={cowork} id={n.id} open={open} />
       {n.type === NodeType.NodeFile && (
         <p className="text-sm text-muted-foreground">
           {n.file
@@ -642,7 +668,59 @@ function NodeScreen({
             : t("cowork.noFile")}
         </p>
       )}
-      {n.body && <Markdown text={n.body} />}
+      {editing === undefined ? (
+        n.body && <Markdown text={n.body} chip={refs.chip} />
+      ) : (
+        <form
+          className="flex flex-col gap-2 border-t pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSaving(true);
+            write(
+              cowork.change(n.id, {
+                body: editing,
+                version: n.version,
+                properties: null,
+                drawer: null,
+                schedule: null,
+                todo: null,
+              }),
+            )
+              .then(
+                () => setEditing(undefined),
+                () => undefined,
+              )
+              .finally(() => setSaving(false));
+          }}
+        >
+          <ReferenceTextarea
+            aria-label={t("cowork.body")}
+            value={editing}
+            onChange={setEditing}
+            pages={pagesOf(nodes, n.id)}
+            people={refs.people}
+            labels={refs.labels}
+            rows={16}
+            className="w-full rounded-lg border bg-transparent p-3 font-mono text-sm"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("cowork.ref.hint")}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={saving}
+              onClick={() => setEditing(undefined)}
+            >
+              {t("cowork.cancel")}
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {t("cowork.save")}
+            </Button>
+          </div>
+        </form>
+      )}
     </article>
   );
 }

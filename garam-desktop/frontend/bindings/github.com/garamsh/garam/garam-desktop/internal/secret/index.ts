@@ -9,6 +9,7 @@ export {
 export type {
     Change,
     Limits,
+    ModelUsage,
     NewSecret,
     Secret,
     Use

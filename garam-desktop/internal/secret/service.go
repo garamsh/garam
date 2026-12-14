@@ -80,6 +80,9 @@ type service struct {
 	client   *http.Client
 	// reserved says whether the bot's harness reserves a variable's name.
 	reserved func(name string) bool
+	// usage is the model usage the LLM gateway reported, nil where the
+	// hub reads none.
+	usage *Ledger
 }
 
 // NewService returns the Service over repository, with values in

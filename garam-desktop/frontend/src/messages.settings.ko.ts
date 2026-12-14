@@ -46,6 +46,15 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
   "secrets.limitsNote":
     "이 한도는 내 봇에 직접 거는 것이며 요금제와는 관계가 없습니다. mvmd 위의 봇에는 LLM 게이트웨이가 적용하고, 일반 모드에서는 적용되지 않습니다.",
+  "secrets.usage": "{bot}의 모델 사용량",
+  "secrets.usageLine":
+    "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
+  "secrets.limitReached": "{at}에 한도에 닿음",
+  "secrets.limitReachedNamed": "{at}에 {limit} 한도에 닿음",
+  "secrets.limitName.requests": "분당 요청",
+  "secrets.limitName.tokens": "하루 토큰",
+  "secrets.usageNote":
+    "모델 사용량은 mvmd의 LLM 게이트웨이가 알려 준 그대로이며 참고용입니다. 요금제 한도에는 세지 않습니다.",
   "secrets.place": "값이 있는 곳",
   "place.outside": "봇 밖에 보관",
   "place.inside": "격리된 봇 안",

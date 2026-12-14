@@ -71,6 +71,7 @@ export {
 export type Secret = secret.Secret;
 export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
+export type ModelUsage = secret.ModelUsage;
 export type SecretUse = secret.Use;
 // A bot an organization placed on a cluster that the person may chat
 // with, and where it runs (ADR-0303). Its grn is what a chat names.

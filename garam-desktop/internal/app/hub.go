@@ -65,6 +65,9 @@ type Hub struct {
 	// MvmdLink hands the daemon's mvmd provider garam's caller and each
 	// bot's bindings (bot ADR 0086), nil without a daemon.
 	MvmdLink *MvmdLink
+	// LLMUsage reads the model usage mvmd's LLM gateway reports into
+	// what the secrets show of each bot given a model key (ADR-0304).
+	LLMUsage *LLMUsage
 	// Organizations are the organizations this PC joined (ADR-0225).
 	Organizations organization.Service
 	// Decisions are what the organizations decide about the bots shown
@@ -215,8 +218,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if now == nil {
 		now = time.Now
 	}
+	// The model usage mvmd's LLM gateway reports is kept in memory,
+	// read again from the event log at every start (ADR-0304).
+	ledger := secret.NewLedger()
 	secrets, err = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
-		agent.ReservedEnvironmentName, secret.WithGateway(mvmd.NewGateway(hostRepository)),
+		agent.ReservedEnvironmentName, secret.WithGateway(mvmd.NewGateway(hostRepository)), secret.WithUsage(ledger),
 		// A bot's copy in mvmd's egress gateway follows the permission
 		// check, its organization's decision included, and a bot on mvmd
 		// is given stand-ins (ADR-0296).
@@ -256,6 +262,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Secrets:       secrets,
 		Mvmd:          host,
 		MvmdLink:      mvmdLink,
+		LLMUsage:      NewLLMUsage(mvmd.NewEvents(hostRepository), ledger, slog.Default().With("component", "llm-usage")),
 		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),

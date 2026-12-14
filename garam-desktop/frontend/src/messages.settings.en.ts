@@ -46,6 +46,15 @@ export const settingsEn = {
   "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
   "secrets.limitsNote":
     "These limits are your own, for your own bot, and no part of a plan. The LLM gateway applies them to a bot on mvmd; in normal mode they are not applied.",
+  "secrets.usage": "{bot}’s model usage",
+  "secrets.usageLine":
+    "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",
+  "secrets.limitReached": "reached a limit at {at}",
+  "secrets.limitReachedNamed": "reached its {limit} limit at {at}",
+  "secrets.limitName.requests": "requests per minute",
+  "secrets.limitName.tokens": "tokens per day",
+  "secrets.usageNote":
+    "Model usage is as mvmd’s LLM gateway reports it, for your information. It never counts toward a plan.",
   "secrets.place": "Where it lives",
   "place.outside": "Kept outside the bot",
   "place.inside": "Inside the isolated bot",

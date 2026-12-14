@@ -54,7 +54,8 @@ type Config struct {
 	// so leaves this false and the workspace reports no BoundedRead. It waits for garamsh/mvmd#1020,
 	// which asks the Machine API's read to refuse links.
 	BoundedRead bool
-	// Warn reports what the place's operator must act on: a certificate that renews no more.
+	// Warn reports what the place's operator must act on: a certificate that renews no more, and a
+	// Machine its host stopped on its own (LIFE-6).
 	Warn func(message string)
 	// Log receives what the provider does. It is never given a key, a certificate or a token.
 	Log *slog.Logger
@@ -264,13 +265,18 @@ func (p *Provider) apply(ctx context.Context, page machineapi.EventPage) {
 		p.mu.Lock()
 		e := p.record[name]
 		known := e != nil && e.id == ev.ID
+		warning := ""
 		switch {
 		case ev.Type == machineapi.EventDeleted && known:
 			delete(p.record, name)
 		case ev.Type == machineapi.EventStatus && known:
+			warning = stopWarning(name, e.status, ev.Status)
 			e.status = ev.Status
 		}
 		p.mu.Unlock()
+		if warning != "" {
+			p.cfg.Warn(warning)
+		}
 		if ev.Type != machineapi.EventStatus || known {
 			continue
 		}
@@ -278,6 +284,7 @@ func (p *Provider) apply(ctx context.Context, page machineapi.EventPage) {
 		p.mu.Lock()
 		switch {
 		case err == nil:
+			warning = stopWarning(name, machineapi.Status{}, m.Status)
 			p.record[name] = entryOf(m)
 		case isCode(err, machineapi.CodeNotFound):
 			delete(p.record, name)
@@ -285,6 +292,9 @@ func (p *Provider) apply(ctx context.Context, page machineapi.EventPage) {
 			p.cfg.Log.Warn("reading a Machine an event named", "machine", ev.Machine, "error", err)
 		}
 		p.mu.Unlock()
+		if warning != "" {
+			p.cfg.Warn(warning)
+		}
 	}
 	p.mu.Lock()
 	p.cursor = page.Cursor
@@ -314,8 +324,32 @@ func workspace(name v1alpha1.Name, e *entry) v1alpha1.Workspace {
 	return v1alpha1.Workspace{
 		Name:   name,
 		Spec:   cloneSpec(e.spec),
-		Status: v1alpha1.Status{Phase: phase(e.status.Phase), Reason: e.status.Reason},
+		Status: status(e.status),
 	}
+}
+
+// status is the workspace status of a Machine's. A stopped Machine's reason is the stop reason its host
+// stopped it for, empty where its caller stopped it (LIFE-6); the host's words for it go to the warning
+// stopWarning raises.
+func status(s machineapi.Status) v1alpha1.Status {
+	p := phase(s.Phase)
+	if p == v1alpha1.PhaseStopped {
+		return v1alpha1.Status{Phase: p, Reason: s.StopReason}
+	}
+	return v1alpha1.Status{Phase: p, Reason: s.Reason}
+}
+
+// stopWarning is the warning of a Machine its host stopped on its own, which was not so stopped
+// before, and empty otherwise: the place's operator learns of each such stop once.
+func stopWarning(name v1alpha1.Name, before, after machineapi.Status) string {
+	if after.StopReason == "" || after.StopReason == before.StopReason {
+		return ""
+	}
+	message := fmt.Sprintf("the host stopped the Machine %s for %s", name, after.StopReason)
+	if after.Reason != "" {
+		message += ": " + after.Reason
+	}
+	return message + "; it stays stopped until it is started"
 }
 
 // cloneSpec copies spec, so no answer shares the record's maps and slices.

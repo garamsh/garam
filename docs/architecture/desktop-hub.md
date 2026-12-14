@@ -336,7 +336,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   with it to a daemon of interface 12's 0.8.0 or later alone, refusing
   a message with variables to an earlier one, so the value reaches the
   harness of that message's task and nothing the hub keeps (ADR 0227,
-  garam-bot ADR 0066).
+  garam-bot ADR 0066). `NewService` takes the harness's reserved names
+  from the wiring and builds nothing without them. A grant kept under a
+  name reserved since (garam-bot ADR 0087) is listed `refused`, and
+  `Environment` answers `ErrEnvRefused` naming the variable and no
+  value, which the wiring ends the message with as refused rather than
+  give it without the variable; the Secrets page shows that use with
+  the reason and lets the owner rename the variable or take the secret
+  back.
   Removing a secret deletes its keyring entry, then closes the requests
   and takes back the grants on it, as removing a connector does.
   `internal/app/` binds adding, listing, changing, removing, giving and

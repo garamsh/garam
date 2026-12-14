@@ -43,7 +43,9 @@ type Service interface {
 	// Environment answers the variables the bot's code is given, each
 	// the value of a secret given to it with a variable, read now: a
 	// secret taken back or removed is in no answer after. It is held
-	// only to give one message, and never kept.
+	// only to give one message, and never kept. A use kept under a name
+	// the harness reserves, from before the name was reserved, answers
+	// ErrEnvRefused naming the variable and no value.
 	Environment(ctx context.Context, bot string) (map[string]Value, error)
 	// Bindings answers, by bot, what each bot's workspace binds where
 	// the gateway puts its secrets in: a binding of every HTTP secret it
@@ -84,13 +86,19 @@ type service struct {
 // keyring, the bots given a secret in grants and their requests for one
 // in requests, sending requests over transport. It follows no redirect,
 // so a value goes to a site of the secret alone. A variable for which
-// reserved answers true is refused when a bot is given a secret with it:
-// the hub's packages reach the bot's interfaces through place alone, so
-// the wiring gives the harness's own list.
+// reserved answers true is refused when a bot is given a secret with it,
+// and a use kept under one from before is shown refused and gives the
+// bot no message: the hub's packages reach the bot's interfaces through
+// place alone, so the wiring gives the harness's own list. Without
+// reserved it builds nothing and answers ErrNoReserved, as a hub that
+// could not tell a reserved name would give a bot any.
 func NewService(
 	repository Repository, keyring Keyring, grants Grants, requests Requests, transport http.RoundTripper,
 	reserved func(name string) bool, opts ...Option,
-) Service {
+) (Service, error) {
+	if reserved == nil {
+		return nil, ErrNoReserved
+	}
 	s := &service{
 		repository: repository, keyring: keyring, grants: grants, requests: requests, reserved: reserved,
 		gateway: noGateway{},
@@ -105,5 +113,5 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s
+	return s, nil
 }

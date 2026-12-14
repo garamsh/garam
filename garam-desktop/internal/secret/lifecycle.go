@@ -90,7 +90,8 @@ func (s *service) List(ctx context.Context) ([]Secret, error) {
 }
 
 // uses answers the bots given the secret id, each with the variable its
-// code is given the value as, where it has one.
+// code is given the value as, where it has one, and whether the harness
+// now reserves that variable.
 func (s *service) uses(ctx context.Context, id string) ([]Use, error) {
 	bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
 	if err != nil {
@@ -102,7 +103,8 @@ func (s *service) uses(ctx context.Context, id string) ([]Use, error) {
 	}
 	uses := []Use{}
 	for _, bot := range bots {
-		uses = append(uses, Use{Bot: bot, Env: variables[bot], Protected: variables[bot] == ""})
+		env := variables[bot]
+		uses = append(uses, Use{Bot: bot, Env: env, Protected: env == "", Refused: env != "" && s.reserved(env)})
 	}
 	return uses, nil
 }

@@ -1,4 +1,4 @@
-# ADR 0312: The default cluster's connector claims each organization's namespace for the manager's release, and the manager watches the Bots and claims of every namespace
+# ADR 0313: The default cluster's connector claims each organization's namespace for the manager's release, and the manager watches the Bots and claims of every namespace
 
 > Status: accepted
 > Date: 2026-12-14

@@ -39,7 +39,7 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 
 {{/*
 Whether the manager hosts the Bots of every namespace claimed for this release, the default cluster's
-organization namespaces, which its connector makes and claims after install (garam ADR-0312). The
+organization namespaces, which its connector makes and claims after install (garam ADR-0313). The
 manager then watches the Bots and the claims cluster-wide, and the chart renders no watched namespace,
 no claim and no connector: watchNamespaces and the connector are refused beside it.
 */}}

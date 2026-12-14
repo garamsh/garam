@@ -91,7 +91,7 @@ func TestChart_RefusesTheManagersMachinesWithoutWhatTheyNeed(t *testing.T) {
 }
 
 // organizationValues are the default cluster's manager: Machines for the Bots of every namespace claimed
-// for the release, with no watched namespace and no chart connector (garam ADR-0312).
+// for the release, with no watched namespace and no chart connector (garam ADR-0313).
 var organizationValues = append(slices.Clone(machinesValues), "--set=manager.machines.organizationNamespaces=true",
 	releaseNamespaceAlone, "--set=connector.enabled=false")
 

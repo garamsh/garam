@@ -218,7 +218,7 @@ instance, first met here.
   the manager's release, and the manager watches the Bots and claims of
   every namespace, so a namespace made after install is hosted with no
   restart
-  ([ADR-0312](./adr/0312-the-default-clusters-connector-claims-each-organizations-namespace-for-the-managers-release-and-the-manager-watches-the-bots-and-claims-of-every-namespace.md),
+  ([ADR-0313](./adr/0313-the-default-clusters-connector-claims-each-organizations-namespace-for-the-managers-release-and-the-manager-watches-the-bots-and-claims-of-every-namespace.md),
   #2871). The cap counts the machines the manager made; machines other
   callers of the same orchestrator made are not counted yet (#2869). A
   bot, its engine and its tools run in one mvmd machine, and a

@@ -234,7 +234,7 @@ func TestReconcileMachine_HostsNothingForANamespaceClaimedForAnotherRelease(t *t
 }
 
 // A namespace the default cluster's connector makes and claims after the manager started has its Bots
-// hosted once the claim is written: the claim wakes them, with no restart (ADR-0312).
+// hosted once the claim is written: the claim wakes them, with no restart (ADR-0313).
 func TestReconcileMachine_HostsTheBotsOfANamespaceOnceItIsClaimed(t *testing.T) {
 	c := newMachineCluster(t, 6, true)
 	bot := c.bot("org-new", "triage", nil)

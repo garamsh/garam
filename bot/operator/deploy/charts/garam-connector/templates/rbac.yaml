@@ -1,6 +1,6 @@
 {{- /*
 Roles in named namespaces alone, and no ClusterRole (ADR 0091 decision 1), but for the default cluster's
-organization namespaces: there the manager reads the Bots and their claims cluster-wide (garam ADR-0312). The connector reads the API
+organization namespaces: there the manager reads the Bots and their claims cluster-wide (garam ADR-0313). The connector reads the API
 server's ServiceAccount issuer and keys through the default system:service-account-issuer-discovery
 binding, which every ServiceAccount holds, so it needs none (ADR 0097). Each program holds only the
 verbs its own work calls (ADR 0091 decision 2, as ADR 0097 and ADR 0098 amend it).
@@ -143,7 +143,7 @@ subjects:
 ---
 # The manager of the default cluster's organization namespaces, which its connector makes and claims
 # after install: each Bot and its status, and each namespace's claim, by name, cluster-wide (garam
-# ADR-0312). It hosts a Bot only where the claim names this release, and builds nothing in the
+# ADR-0313). It hosts a Bot only where the claim names this release, and builds nothing in the
 # namespace, so it holds no other right there.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

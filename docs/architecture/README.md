@@ -2334,7 +2334,7 @@ ADRs:
   of the new size once the cluster's memory holds it: the workload is
   replaced where the provider can, and the machine is deleted and made
   again where it cannot; builds what 0283 left; accepted (#2870)
-- [0312](./adr/0312-the-default-clusters-connector-claims-each-organizations-namespace-for-the-managers-release-and-the-manager-watches-the-bots-and-claims-of-every-namespace.md)
+- [0313](./adr/0313-the-default-clusters-connector-claims-each-organizations-namespace-for-the-managers-release-and-the-manager-watches-the-bots-and-claims-of-every-namespace.md)
   — the default cluster's connector claims each organization's namespace
   for the manager's release, and the manager watches the Bots and claims
   of every namespace through one narrow ClusterRole, so a namespace made

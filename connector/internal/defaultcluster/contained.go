@@ -49,7 +49,7 @@ type Contained struct {
 	limits  connector.Limits
 	// release is the connector chart's release each namespace is
 	// claimed for, so that its manager hosts the namespace's bots once
-	// the namespace is made, with no restart (ADR-0312).
+	// the namespace is made, with no restart (ADR-0313).
 	release string
 	// noCountCheck turns off the connector's own check of the plan's
 	// cap, so that a test shows the quota refuses alone.

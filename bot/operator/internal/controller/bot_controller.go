@@ -342,7 +342,7 @@ func (r *BotReconciler) writeBotStatus(ctx context.Context, bot *botv1.Bot) erro
 // it runs as a Pod by what it owns, by its Pod, and by the connector's trust bundle and garam's root,
 // whose every change is copied out. Where Bots run in Machines nothing of a Pod is built or read, so
 // the manager watches the Bots and the claims alone, which is all the default cluster's ClusterRole
-// names (ADR-0312), and a queued Bot is also woken when a Machine frees a place.
+// names (ADR-0313), and a queued Bot is also woken when a Machine frees a place.
 func (r *BotReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	builder := ctrl.NewControllerManagedBy(mgr).
 		For(&botv1.Bot{}).

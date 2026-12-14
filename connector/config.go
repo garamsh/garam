@@ -31,7 +31,7 @@ const (
 	// EnvManagerRelease is the release of the connector chart whose
 	// manager hosts the default cluster's bots, as
 	// <release-namespace>/<release-name>: each organization's namespace
-	// is claimed for it (garam ADR-0312).
+	// is claimed for it (garam ADR-0313).
 	EnvManagerRelease = "GARAM_CONNECTOR_MANAGER_RELEASE"
 
 	// envSystemdStateDir is set by systemd's StateDirectory=.

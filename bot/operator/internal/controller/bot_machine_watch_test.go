@@ -98,7 +98,7 @@ func startedWatches(t *testing.T, r *BotReconciler, want int) []string {
 }
 
 // In machine mode the manager watches the Bots and their namespaces' claims alone, so a ClusterRole that
-// names those two is all it needs to host the Bots of a namespace made after it started (ADR-0312).
+// names those two is all it needs to host the Bots of a namespace made after it started (ADR-0313).
 func TestSetupWithManager_InMachineModeWatchesTheBotsAndTheClaimsAlone(t *testing.T) {
 	c := newMachineCluster(t, 6, true)
 

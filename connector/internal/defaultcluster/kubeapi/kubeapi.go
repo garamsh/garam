@@ -34,7 +34,7 @@ const (
 	// claimName is the Lease that claims a namespace for one release of
 	// the connector chart, whose manager hosts the namespace's bots only
 	// while its holder names that release (garam-bot operator CLAIM-1,
-	// CLAIM-2; ADR-0312).
+	// CLAIM-2; ADR-0313).
 	claimName = "garam-connector-claim"
 	// organizationAnnotation names the organization a namespace is
 	// made for.

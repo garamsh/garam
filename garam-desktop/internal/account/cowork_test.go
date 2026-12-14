@@ -1,0 +1,148 @@
+package account_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/lib/session"
+)
+
+// coworkAPI is the platform's Cowork routes as far as the desktop
+// reaches them: an organization's node list by the drawer asked for, two
+// pages at the top; a node made; and a purge, refused for "m". The
+// sign-in routes are shopAPI's.
+type coworkAPI struct {
+	signIn  shopAPI
+	created string
+}
+
+func node(id, path, parent, name, typ string) map[string]any {
+	return map[string]any{"id": id, "path": path, "parent": parent, "name": name, "type": typ, "properties": map[string]any{},
+		"author": "grn:u", "editor": "grn:u", "version": 1, "size": 0, "createdAt": placedAt, "changedAt": placedAt}
+}
+
+func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api")
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case strings.HasPrefix(path, "/auth/"):
+		c.signIn.ServeHTTP(w, r)
+	case r.Method == http.MethodGet && path == "/orgs/acme/cowork/nodes":
+		trash := node("t", ".trash", "", ".trash", "drawer")
+		trash["reserved"] = "trash"
+		pages := map[string]any{
+			"|":       map[string]any{"nodes": []any{trash, node("a", "Plans", "", "Plans", "drawer")}, "next": "Plans"},
+			"|Plans":  map[string]any{"nodes": []any{node("b", "Notes", "", "Notes", "page")}},
+			"Plans|":  map[string]any{"nodes": []any{node("c", "Plans/Q1", "Plans", "Q1", "todo")}},
+			".trash|": map[string]any{"nodes": []any{}},
+		}
+		_ = json.NewEncoder(w).Encode(pages[r.URL.Query().Get("parent")+"|"+r.URL.Query().Get("after")])
+	case r.Method == http.MethodPost && path == "/orgs/acme/cowork/nodes":
+		body, _ := io.ReadAll(r.Body)
+		c.created = string(body)
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(node("n", "Plans/Kickoff", "Plans", "Kickoff", "page"))
+	case path == "/orgs/acme/cowork/my-schedule":
+		_ = json.NewEncoder(w).Encode(map[string]any{"nodes": []any{node("s", "Plans/Sync", "Plans", "Sync", "schedule")}})
+	case path == "/me":
+		_ = json.NewEncoder(w).Encode(map[string]any{"grn": "grn:user:u-1", "nickname": "sam"})
+	case path == "/orgs/acme/members":
+		_ = json.NewEncoder(w).Encode([]any{
+			map[string]any{"userGrn": "grn:user:u-1", "role": "owner", "since": placedAt, "nickname": "sam"},
+			map[string]any{"userGrn": "grn:user:u-9", "role": "member", "since": placedAt},
+		})
+	case path == "/orgs/acme/registered-bots":
+		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []any{map[string]any{
+			"grn": "grn:acme:bot:loa", "name": "Loa", "createdAt": placedAt, "state": "active", "startedBy": "owner",
+			"owner": map[string]any{"grn": "grn:user:u-1", "name": "sam"},
+		}}})
+	case path == "/orgs/acme/cowork/nodes/n/purge":
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "message": "refused here"})
+	}
+}
+
+func (c *coworkAPI) client(t *testing.T) *account.Client {
+	t.Helper()
+	srv := httptest.NewServer(c)
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	_, err = client.StartSignIn(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, client.FinishSignIn(t.Context()))
+	return client
+}
+
+func TestOrgCoworkTree_WalksTheDrawersPageAfterPage(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	tree, err := c.OrgCoworkTree(t.Context(), "acme")
+
+	require.NoError(t, err)
+	paths := []string{}
+	for _, n := range tree {
+		paths = append(paths, n.Path)
+	}
+	assert.Equal(t, []string{"Plans", "Plans/Q1", "Notes"}, paths, "the trash is left out")
+	assert.Equal(t, document.NodeTodo, tree[1].Type)
+}
+
+func TestCreateOrgCoworkNode_SendsTheDraftAndReadsTheNode(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	n, err := c.CreateOrgCoworkNode(t.Context(), "acme", document.NodeDraft{Parent: "Plans", Name: "Kickoff", Type: document.NodePage})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Plans/Kickoff", n.Path)
+	assert.JSONEq(t, `{"name":"Kickoff","parent":"Plans","type":"page"}`, api.created)
+}
+
+func TestPurgeOrgCoworkNode_ReadsARefusal(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	require.NoError(t, c.PurgeOrgCoworkNode(t.Context(), "acme", "n"))
+	assert.Error(t, c.PurgeOrgCoworkNode(t.Context(), "acme", "m"))
+}
+
+func TestOrgCoworkMySchedule_ReadsTheNodes(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	mine, err := c.OrgCoworkMySchedule(t.Context(), "acme")
+
+	require.NoError(t, err)
+	require.Len(t, mine, 1)
+	assert.Equal(t, document.NodeSchedule, mine[0].Type)
+	_, err = c.OrgCoworkMyTodos(t.Context(), "acme")
+	assert.Error(t, err, "a refusal is the error")
+}
+
+func TestOrgCoworkPeople_ListsTheMembersThenTheBots(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	people, err := c.OrgCoworkPeople(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []document.Person{
+		{ID: "grn:user:u-1", Name: "sam", You: true},
+		{ID: "grn:user:u-9"},
+		{ID: "grn:acme:bot:loa", Name: "Loa", Bot: true},
+	}, people)
+}

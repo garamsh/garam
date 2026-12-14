@@ -141,6 +141,11 @@ func TestCreateRefusesWhatTheClusterCannotDo(t *testing.T) {
 	restore.FromSnapshot = "snap"
 	_, _, err = f.provider.Create(t.Context(), "two", restore)
 	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported, "a restore on a cluster that serves no snapshots")
+
+	bound := testSpec()
+	bound.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "stand-in", Secret: "s"}}
+	_, _, err = f.provider.Create(t.Context(), "three", bound)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported, "secret bindings, which no egress gateway of a Pod serves")
 }
 
 func TestCapabilitiesFollowTheClusterAndTheConfiguration(t *testing.T) {

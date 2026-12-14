@@ -17,10 +17,12 @@ import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
 import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
+import { stubCowork } from "./stubCowork";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import {
   AdmitOutcome,
   DeveloperOutcome,
+  EngineLoginOutcome,
   type Core,
   type DaemonStart,
   Fault,
@@ -57,6 +59,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubHub,
     ...stubWorkspace,
     ...stubOrganization,
+    ...stubCowork,
     ...stubRegisteredBots,
     ...stubCluster,
     listBots: async () => listing,
@@ -75,6 +78,10 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     }),
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+    importEngineLogin: async () => ({
+      outcome: EngineLoginOutcome.EngineLoginImported,
+      detail: "",
+    }),
     setDeveloperMode: async () => ({
       outcome: DeveloperOutcome.DeveloperChanged,
       detail: "",
@@ -84,7 +91,6 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     onRegistrationEnded: () => () => {},
     accessTrouble: async () => [],
     onOpenChat: () => () => {},
-    onOpenItem: () => () => {},
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),
     start: async () => {},

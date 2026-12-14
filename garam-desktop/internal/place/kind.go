@@ -78,6 +78,10 @@ const (
 	RuntimeMvmd      = "microVM"
 )
 
+// NotLinkedMessage is a kind's message where the daemon links no
+// provider of it.
+const NotLinkedMessage = "this PC's daemon does not link it"
+
 // KindStatus says whether this PC can run a kind of workspace.
 type KindStatus struct {
 	Kind  WorkspaceKind `json:"kind"`
@@ -106,7 +110,7 @@ func (c *Client) KindStatuses(ctx context.Context) ([]KindStatus, error) {
 	}
 	all := make([]KindStatus, 0, len(Kinds))
 	for _, k := range Kinds {
-		status := KindStatus{Kind: k, Message: "this PC's daemon does not link it"}
+		status := KindStatus{Kind: k, Message: NotLinkedMessage}
 		for _, p := range held.Providers {
 			if p.Name == string(k) {
 				status.Ready, status.Message = p.Ready, p.Message

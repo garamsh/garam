@@ -22,7 +22,7 @@ export function sentWhen(
   return format.date(at, { month: "short", day: "numeric" });
 }
 
-// The chats the owner has, one for each bot or person, the latest
+// The chats the owner has, one for each bot it runs, the latest
 // first: a row of the name, when the last message was sent and what
 // it said, on one line. Finding opens a list of everyone to start a
 // chat with.

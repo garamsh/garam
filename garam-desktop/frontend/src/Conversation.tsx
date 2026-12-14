@@ -78,13 +78,8 @@ export function Conversation({
   );
   const { data: events } = usePolled(readEvents);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
-  // Whether the draft goes as a mail, which the other reads in its
-  // inbox, and not as a chat message.
-  const [asMail, setAsMail] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string>();
-  // A mail went, which the chat does not show.
-  const [mailed, setMailed] = useState(false);
   // The files chosen to go with the next message.
   const [files, setFiles] = useState<File[]>([]);
   const picker = useRef<HTMLInputElement>(null);
@@ -108,30 +103,24 @@ export function Conversation({
   const waiting = entries?.some(
     (entry) => entry.task === "pending" || entry.task === "given",
   );
-  // A mail carries words alone; a chat takes words, files or both.
-  const sendable = asMail
-    ? Boolean(draft.trim()) && files.length === 0
-    : Boolean(draft.trim() || files.length);
+  // A chat takes words, files or both.
+  const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
     if (sending || !sendable) return;
     setSending(true);
     setSendFailure(undefined);
-    setMailed(false);
     const going = files;
-    (asMail
-      ? core.sendMail(other.id, draft, "")
-      : going.length
-        ? Promise.all(going.map(upload)).then((all) =>
-            core.sendWithFiles(other.id, draft, all),
-          )
-        : core.send(other.id, draft)
+    (going.length
+      ? Promise.all(going.map(upload)).then((all) =>
+          core.sendWithFiles(other.id, draft, all),
+        )
+      : core.send(other.id, draft)
     ).then(
       () => {
         // What was typed meanwhile stays.
         setDraft((now) => (now === draft ? "" : now));
         setFiles((now) => (now === going ? [] : now));
         setSending(false);
-        setMailed(asMail);
         refresh();
         sent();
       },
@@ -245,11 +234,6 @@ export function Conversation({
         </div>
       </div>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-7 pb-6">
-        {mailed && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {t("conversation.mailSent")}
-          </p>
-        )}
         {sendFailure && (
           <p role="alert" className="text-xs text-danger">
             {sendFailure}
@@ -287,21 +271,10 @@ export function Conversation({
               ))}
             </ul>
           )}
-          {asMail && files.length > 0 && (
-            <p role="status" className="px-1 text-xs text-warn">
-              {t("conversation.mailNoFiles")}
-            </p>
-          )}
           <Textarea
             autoFocus
-            aria-label={t(
-              asMail ? "conversation.mailTo" : "conversation.messageTo",
-              { name: other.name },
-            )}
-            placeholder={t(
-              asMail ? "conversation.mailTo" : "conversation.messageTo",
-              { name: other.name },
-            )}
+            aria-label={t("conversation.messageTo", { name: other.name })}
+            placeholder={t("conversation.messageTo", { name: other.name })}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             // Enter sends and Shift+Enter breaks the line. An Enter that
@@ -338,32 +311,10 @@ export function Conversation({
               size="icon"
               aria-label={t("conversation.attach")}
               title={t("conversation.attach")}
-              disabled={asMail}
               onClick={() => picker.current?.click()}
             >
               <PaperclipIcon aria-hidden />
             </Button>
-            <div
-              role="group"
-              aria-label={t("conversation.sendAs")}
-              className="flex rounded-lg bg-muted p-0.5"
-            >
-              {[
-                [t("conversation.asChat"), false],
-                [t("conversation.asMail"), true],
-              ].map(([name, mailing]) => (
-                <Button
-                  key={String(name)}
-                  type="button"
-                  size="xs"
-                  variant={asMail === mailing ? "outline" : "ghost"}
-                  aria-pressed={asMail === mailing}
-                  onClick={() => setAsMail(mailing as boolean)}
-                >
-                  {name}
-                </Button>
-              ))}
-            </div>
             {engine && (
               <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
                 {engine}

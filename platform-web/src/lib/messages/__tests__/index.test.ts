@@ -5,7 +5,26 @@ import { translator } from "../index";
 import { ko } from "../ko";
 
 // Words that read the same in both languages.
-const SAME = new Set(["registeredBots.soul", "locale.en"]);
+const SAME = new Set([
+  "registeredBots.soul",
+  "locale.en",
+  "shared.size.kib",
+  "shared.size.mib",
+  // Mockup 14 keeps these names in English in the Korean screens.
+  "cowork.title",
+  "cowork.pageTitle",
+  "cowork.cards",
+  "cowork.table",
+  "cowork.addTo",
+  "cowork.type.canvas",
+  "shell.menu.cowork",
+  "shell.cowork.cowork",
+  "nav.cowork",
+  // File formats are named as their files are.
+  "cowork.export.markdown",
+  "cowork.export.pdf",
+  "cowork.export.html",
+]);
 
 describe("the message catalogue", () => {
   it("words every key in Korean, and in Korean", () => {

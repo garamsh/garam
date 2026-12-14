@@ -6,7 +6,7 @@ export const shellEn = {
   "shell.readPersonFailed": "Couldn’t read who is signed in: {reason}",
   "shell.signOutFailed": "Couldn’t sign out: {reason}",
   "shell.accessNotice":
-    "One of your bots opened the mailbox of a bot registered with {organization}; that organization can see it.",
+    "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",
   "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
     "{organization} ended the registration of {name}. The bot was removed from this PC, and what it built belongs to {organization}.",
@@ -111,15 +111,8 @@ export const shellEn = {
   "conversation.attach": "Attach files",
   "conversation.files": "Files to send",
   "conversation.detach": "Leave out {name}",
-  "conversation.mailNoFiles":
-    "A mail carries no files. Leave them out, or send as Chat.",
   "conversation.you": "You",
-  "conversation.mailSent": "Mail sent",
-  "conversation.mailTo": "Mail to {name}",
   "conversation.messageTo": "Message to {name}",
-  "conversation.sendAs": "Send as",
-  "conversation.asChat": "Chat",
-  "conversation.asMail": "Mail",
   "conversation.send": "Send",
   "star.star": "Star",
   "markdown.copyCode": "Copy code",
@@ -127,10 +120,12 @@ export const shellEn = {
   "error.message.body_invalid":
     "A message needs text, and not more than the daemon takes.",
   "error.message.denied":
-    "Not sent: over the mail limit or the wake chain’s, or bots may not message each other.",
+    "Not sent: over the message limit or the wake chain’s, or bots may not message each other.",
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
   "error.message.gone": "The daemon has no such bot or message.",
+  "error.message.ask_task_gone":
+    "The task is no longer the one in hand, so it can’t be tried again. The ask stays open.",
   "error.message.refused": "The daemon refuses the message.",
   "error.workspace.kind_unknown": "That is not a kind of workspace.",
   "error.workspace.kind_not_ready": "This PC can’t run that kind of workspace.",
@@ -168,6 +163,59 @@ export const shellEn = {
   "error.document.too_large": "A document’s content is at most {kib} KiB.",
   "error.document.encoding":
     "A document is text in UTF-8, with no control character but a tab or a line break.",
+  "error.cowork.name":
+    "A name is 1 to {max} characters on one line, holds no slash and does not start with a dot.",
+  "error.cowork.type":
+    "Choose a drawer, page, chat room, schedule, to-do, file or canvas.",
+  "error.cowork.body": "This type of item keeps no text.",
+  "error.cowork.path": "This is not a place in Cowork.",
+  "error.cowork.not_drawer": "Only a drawer holds other items.",
+  "error.cowork.depth": "Drawers nest at most {max} deep.",
+  "error.cowork.into_itself":
+    "A drawer cannot move into itself or into what it holds.",
+  "error.cowork.field":
+    "A drawer has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+  "error.cowork.schedule":
+    "A schedule has a start, an end not before it and at most {max} attendees, each once.",
+  "error.cowork.room":
+    "A schedule's room is a chat room of this Cowork, outside the trash.",
+  "error.cowork.todo":
+    "A to-do is planned, doing, waiting or done, is due on a day, and is assigned to someone of this space.",
+  "error.cowork.accountable": "A person answers for a to-do, never a bot.",
+  "error.cowork.not_assignee":
+    "Only the bot a to-do is assigned to records a run on it.",
+  "error.cowork.run": "A run is done or failed, with a short note.",
+  "error.cowork.view": "Choose a table, board, calendar or list.",
+  "error.cowork.property":
+    "A value belongs to one of the drawer's fields and holds what that field takes.",
+  "error.cowork.query": "Search for 1 to 200 characters.",
+  "error.cowork.reserved":
+    "The trash and the bots' memory are kept by garam. Restore an item from the trash before you change it.",
+  "error.cowork.unknown": "There is no such item.",
+  "error.cowork.unknown_parent": "There is no drawer there.",
+  "error.cowork.taken":
+    "This drawer already holds an item with that name. Choose another name.",
+  "error.cowork.not_trashed":
+    "Only an item in the trash is restored or deleted for good.",
+  "error.cowork.export_format": "A page is exported to Markdown, PDF or HTML.",
+  "error.cowork.not_shareable":
+    "Only a page, a schedule or a to-do outside the trash and the bots' memory is shared.",
+  "error.cowork.copy_version":
+    "Someone changed the shared copy of this page meanwhile. It is brought in step again shortly.",
+  "error.cowork.not_file": "Only a file item keeps a file.",
+  "error.cowork.file_size": "A file is at most {mib} MiB.",
+  "error.cowork.no_file": "This file item has no file yet.",
+  "error.cowork.not_room": "Only a chat room holds talk and meetings.",
+  "error.cowork.room_message": "A message says something, in at most 32 KiB.",
+  "error.cowork.room_member":
+    "Only the people and bots of this space join its rooms.",
+  "error.cowork.room_members": "A room holds at most {max} people and bots.",
+  "error.cowork.not_in_room": "That bot is not in this room.",
+  "error.cowork.room_cursor": "The room's messages moved on. Read them again.",
+  "error.cowork.meeting_live":
+    "A meeting is already on in this room. End it before you start another.",
+  "error.cowork.meeting_ended": "This meeting has already ended.",
+  "error.cowork.unknown_meeting": "There is no such meeting in this room.",
   "error.document.author":
     "Only a participant of this PC can write a document. Sign in as one, then try again.",
   "error.document.unknown": "There is no such document.",

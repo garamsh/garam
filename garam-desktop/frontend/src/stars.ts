@@ -2,12 +2,12 @@ import { createContext, useContext, useMemo } from "react";
 
 import { useStored } from "./stored";
 
-export type StarKind = "chat" | "document" | "bot";
+export type StarKind = "chat" | "bot";
 
 // One starred thing, under the name it had when it was starred.
 export interface Star {
   kind: StarKind;
-  // A participant's id, a document's id or a bot's name.
+  // A participant's id or a bot's name.
   id: string;
   name: string;
 }
@@ -25,7 +25,7 @@ function parseStars(stored: unknown): Star[] {
   if (!Array.isArray(stored)) return [];
   return stored.filter(
     (one): one is Star =>
-      ["chat", "document", "bot"].includes(one?.kind) &&
+      ["chat", "bot"].includes(one?.kind) &&
       typeof one.id === "string" &&
       typeof one.name === "string",
   );

@@ -16,6 +16,28 @@ export const productsEn = {
   "products.coverRefused":
     "The cover is a PNG, JPEG, WebP or GIF of at most 512 KiB.",
   "products.open": "{count} open",
+  "products.limits.usage": "{received} orders received this month",
+  "products.limits.usageOf": "{received} of {limit} orders received this month",
+  "products.limits.perPerson": "One person may place {limit} orders a day.",
+  "products.limits.full":
+    "This month\u2019s orders are all taken, so no new order is accepted until next month.",
+  "products.limits.bot":
+    "Your bots spent {hours} h {minutes} min on orders this month.",
+  "products.limits.botOf":
+    "Your bots spent {hours} h {minutes} min of {limit} h on orders this month.",
+  "products.limits.perBotHours": "Hours your bots spend on orders a month",
+  "products.limits.botFull":
+    "The hours set for this month are spent, so no new order is accepted until next month.",
+  "products.limits.edit": "Order limits",
+  "products.limits.title": "Limit the orders you receive",
+  "products.limits.hint":
+    "Leave a field empty for no limit. garam sets none for you.",
+  "products.limits.perMonth": "Orders received a month",
+  "products.limits.perPersonPerDay": "Orders one person places a day",
+  "products.limits.save": "Save",
+  "products.limits.pending": "Saving…",
+  "products.limits.refused":
+    "That could not be saved. A limit is a whole number from 1 to 1,000,000, or empty.",
   "products.inStore": "In Store",
   "products.notInStore": "Not in Store",
   "products.back": "Products",
@@ -68,6 +90,7 @@ export const productsEn = {
   "products.promotionTitle": "Title in the Store",
   "products.promotionSummary": "Short intro",
   "products.promotionIntro": "About",
+  "products.promotionDuration": "Hours it usually takes (0 for none stated)",
   "products.promotionCover": "Cover",
   "products.promotionSave": "Save",
   "products.promotionSaving": "Saving…",
@@ -76,4 +99,13 @@ export const productsEn = {
   "products.unpublish": "Hide from Store",
   "products.publishNeeds": "A title, a short intro and a process come first.",
   "products.cover": "Cover of {name}",
+  "products.orders.files": "Files",
+  "products.orders.attached": "Documents the orderer attached",
+  "products.orders.resultFiles": "Result files handed over",
+  "products.orders.addResult": "Hand over a file",
+  "products.orders.addResultSend": "Hand over",
+  "products.orders.addingResult": "Sending…",
+  "products.orders.removeResult": "Remove {name}",
+  "products.orders.turn.orderer": "Waiting for the orderer",
+  "products.orders.turn.maker": "Your turn",
 } as const;

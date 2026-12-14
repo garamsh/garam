@@ -27,6 +27,8 @@ const ProductParser = parserFor<Product>()(
       summary: z.string(),
       introduction: z.string(),
       hasImage: z.boolean(),
+      kind: z.enum(["code", "docs", "design", "ops", "other"]),
+      durationHours: z.number(),
     }),
     published: z.boolean(),
     processes: z.number(),
@@ -109,6 +111,7 @@ export const OrderParser = parserFor<ProductOrder>()(
     title: z.string(),
     request: z.string(),
     state: z.enum(["open", "delivered", "withdrawn"]),
+    turn: z.enum(["orderer", "maker", "none"]),
     result: z.string(),
     placedAt: z.string(),
     deliveredAt: z.string().optional(),
@@ -122,9 +125,24 @@ const OrderListParser = parserFor<components["schemas"]["OrderList"]>()(
 /** One received order with the places its item has been and the conversation. */
 export type ProductOrderDetail = components["schemas"]["OrderDetail"];
 
+/** A file an order carries: a document attached or a result handed over (ADR-0275). */
+export type OrderFile = components["schemas"]["OrderFile"];
+
+export const OrderFileParser = parserFor<OrderFile>()(
+  z.object({
+    id: z.string(),
+    role: z.enum(["attachment", "result"]),
+    name: z.string(),
+    mediaType: z.string(),
+    size: z.number(),
+    createdAt: z.string(),
+  }),
+);
+
 export const OrderDetailParser = parserFor<ProductOrderDetail>()(
   z.object({
     order: OrderParser,
+    files: z.array(OrderFileParser),
     steps: z.array(z.object({ process: z.string(), at: z.string() })),
     messages: z.array(
       z.object({
@@ -162,5 +180,34 @@ export function lookupProductOrders(
       `/orgs/${orgPath(org)}/products/${encodeURIComponent(product)}/orders`,
       OrderListParser,
     ).then((list) => list.orders),
+  );
+}
+
+export type ProductLimits = components["schemas"]["ProductLimits"];
+
+const ProductLimitsParser = parserFor<ProductLimits>()(
+  z.object({
+    ordersPerMonth: z.number().optional(),
+    ordersPerPersonPerDay: z.number().optional(),
+    botHoursPerMonth: z.number().optional(),
+    received: z.number(),
+    botMinutes: z.number(),
+    since: z.string(),
+    until: z.string(),
+  }),
+);
+
+/**
+ * The limits the organization set on the orders its products receive,
+ * and what they received this calendar month (`iam:product.read`).
+ */
+export function lookupProductLimits(
+  org: string,
+): Promise<RefusableRead<ProductLimits>> {
+  return refusableRead(
+    garamFetchAuthenticated(
+      `/orgs/${orgPath(org)}/product-limits`,
+      ProductLimitsParser,
+    ),
   );
 }

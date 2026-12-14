@@ -102,7 +102,7 @@ func TestStartBotLogin_ACodeClaudeCodeDoesNotAcceptFailsTheSessionWithoutTheCode
 	_, err := s.StartBotLogin(t.Context(), "claude-code", "kai")
 	require.NoError(t, err)
 	session := claudeSession(t, s, v1alpha1.SessionWaitingForCode)
-	signer.run.fail = errors.New("Claude Code did not report the workspace signed in after the code; start a new sign-in")
+	signer.run.fail = errors.New("the workspace was not reported signed in by Claude Code after the code; start a new sign-in")
 	_, err = s.AnswerLoginCode(t.Context(), "claude-code", session.ID, "secret-code")
 	require.NoError(t, err)
 	failed := claudeSession(t, s, v1alpha1.SessionFailed)

@@ -22,6 +22,7 @@ const (
 	ListParticipants = "list_participants"
 	ListConnectors   = "list_connectors"
 	AskForConnector  = "ask_for_connector"
+	AskOwner         = "ask_owner"
 	ListSecrets      = "list_secrets"
 	SendWithSecret   = "send_with_secret"
 	ListDocuments    = "list_documents"
@@ -112,7 +113,8 @@ var tools = append([]Tool{
 			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
 			`"required":["connector"],"additionalProperties":false}`),
 	},
-}, slices.Concat(secretTools[:], documentTools[:], productTools[:], orderTools[:])...)
+	askOwnerTool,
+}, slices.Concat(secretTools[:], documentTools[:], coworkTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	answer := s.call(ctx, c)
@@ -126,14 +128,30 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	return answer
 }
 
-// messaging is the tools a restricted bot is served: those that reach
-// its own chat and mail.
+// messaging is the tools a restricted bot is served besides the board's:
+// those that reach its own chat and mail.
 var messaging = []string{SendChat, SendMail, ListInbox, ReadMail}
 
-// messagingTools answers the tools a restricted bot is served. It is not
-// served ListParticipants: the names and roles are the owner's.
-func messagingTools() []Tool {
-	return slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool { return !slices.Contains(messaging, t.Name) })
+// boardTools is the tools over the organization's products and the
+// Store's orders, which only a bot registered with an organization is
+// served: it presents its own credential to the platform, which decides
+// what it may (ADR-0275). A bot of the owner's has none to present.
+var boardTools = slices.Concat(productTools[:], orderTools[:])
+
+// isBoardTool says whether name is one of boardTools.
+func isBoardTool(name string) bool {
+	return slices.ContainsFunc(boardTools, func(t Tool) bool { return t.Name == name })
+}
+
+// restrictedTools answers the tools a restricted bot is served: the
+// messaging tools, the board's and the Cowork's, which reach its
+// organization's Cowork. It is not served ListParticipants: the names
+// and roles are the owner's.
+func restrictedTools() []Tool {
+	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
+		return !slices.Contains(messaging, t.Name) && !isCoworkTool(t.Name)
+	})
+	return append(list, boardTools...)
 }
 
 // isRestricted says whether bot is served the messaging tools alone. A
@@ -159,8 +177,15 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		if err != nil {
 			return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
 		}
-		if limited {
+		switch {
+		case isCoworkTool(c.Name):
+			// Either bot is served the Cowork's tools, each in its own
+			// Cowork.
+			return coworkAnswer(s.callCowork(ctx, c, limited))
+		case limited && !isBoardTool(c.Name):
 			return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
+		case !limited && isBoardTool(c.Name):
+			return failed(fmt.Sprintf("the hub serves %q only to a bot registered with an organization", c.Name))
 		}
 	}
 	switch c.Name {
@@ -176,6 +201,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.list(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
+	case AskOwner:
+		value, err = s.askOwner(ctx, c)
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
 	case ListSecrets:
@@ -411,6 +438,18 @@ func answered(value any) Answer {
 	}
 	written := bytes.TrimSuffix(data.Bytes(), []byte("\n"))
 	return Answer{Text: string(written), Structured: written}
+}
+
+// coworkAnswer is what a Cowork tool's value is answered: markdown as
+// text alone, carried once, and anything else as JSON.
+func coworkAnswer(value any, err error) Answer {
+	if err != nil {
+		return failed(err.Error())
+	}
+	if text, ok := value.(markdown); ok {
+		return Answer{Text: string(text)}
+	}
+	return answered(value)
 }
 
 func failed(text string) Answer {

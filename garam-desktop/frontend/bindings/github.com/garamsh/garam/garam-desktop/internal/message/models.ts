@@ -6,6 +6,76 @@
 import * as permission$0 from "../permission/models.js";
 
 /**
+ * Ask is a choice a bot asks the owner.
+ */
+export interface Ask {
+    "id": string;
+    "bot": string;
+
+    /**
+     * Task is the message of the task the bot asked from, empty for an
+     * ask made outside one.
+     */
+    "task": string;
+    "question": string;
+    "choices": Choice[] | null;
+    "state": AskState;
+
+    /**
+     * Choice is the answer, empty while the ask is open.
+     */
+    "choice": Choice;
+    "askedAt": string;
+    "answeredAt": string;
+}
+
+/**
+ * AskState says whether the owner answered an ask.
+ */
+export enum AskState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of an ask.
+     */
+    AskOpen = "open",
+    AskAnswered = "answered",
+};
+
+/**
+ * Choice is one way the owner may answer a bot's ask. The set is
+ * closed: each is something the core does, not a label the bot writes.
+ */
+export enum Choice {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The choices of an ask.
+     *
+     * ChoiceRetry gives the bot the task it asked from again, as the
+     * owner's chat of the same text.
+     */
+    ChoiceRetry = "retry",
+
+    /**
+     * ChoiceLeave closes the ask and does nothing.
+     */
+    ChoiceLeave = "leave",
+
+    /**
+     * ChoiceReply closes the ask and leaves the owner to answer in the
+     * chat with the bot, which the screen opens.
+     */
+    ChoiceReply = "reply",
+};
+
+/**
  * Conversation is the chat a participant has with another: who that
  * is, and the last message either sent.
  */
@@ -39,12 +109,6 @@ export interface Entry {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
-
-    /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
 
     /**
      * Files lists what the message carries: name, type and size of each
@@ -188,12 +252,6 @@ export interface Mail {
     "state": State;
 
     /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
-
-    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -227,12 +285,6 @@ export interface Message {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
-
-    /**
-     * Item is the item a hand-off's wake is about, empty for any other
-     * message. A hand-off is chat: it wakes a bot or notifies a person.
-     */
-    "item"?: string;
 
     /**
      * Files lists what the message carries: name, type and size of each

@@ -1,0 +1,103 @@
+package app_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+)
+
+const clusterHelper = "grn:acme/iam/bot/decl-helper"
+
+// platformChat keeps the organization chat as the platform does, for
+// the one bot of acme the person may chat with.
+type platformChat struct {
+	said []account.ChatMessage
+}
+
+func (p *platformChat) ChatBots(_ context.Context, org string) ([]account.ChatBot, error) {
+	if org != "acme" {
+		return nil, nil
+	}
+	return []account.ChatBot{{GRN: clusterHelper, Org: "acme", Name: "helper", InstanceName: "default", DefaultCluster: true}}, nil
+}
+
+func (p *platformChat) PostChat(_ context.Context, org, to, body string) (account.ChatMessage, error) {
+	if org != "acme" || to != clusterHelper {
+		return account.ChatMessage{}, errors.New("refused")
+	}
+	m := account.ChatMessage{
+		ID: "m-1", Sender: "grn:root/iam/user/u-1", Recipient: to, Body: body,
+		SentAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC),
+	}
+	p.said = append(p.said, m, account.ChatMessage{
+		ID: "m-2", Sender: to, Recipient: m.Sender, Body: "on it", SentAt: m.SentAt.Add(time.Minute),
+	})
+	return m, nil
+}
+
+func (p *platformChat) ChatMessages(_ context.Context, _, _ string) ([]account.ChatMessage, error) {
+	return p.said, nil
+}
+
+// noHub fails a test that reaches the hub's messages.
+type noHub struct {
+	message.Service
+	t *testing.T
+}
+
+func (n noHub) Send(context.Context, message.Draft) (message.Message, error) {
+	n.t.Fatal("a chat to a bot on a cluster reached the hub")
+	return message.Message{}, nil
+}
+
+func TestMessageService_ListsTheOrganizationsClusterBotsToChatWith(t *testing.T) {
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), &platformChat{})
+
+	bots, err := s.ChatBots(t.Context(), "acme")
+
+	require.NoError(t, err)
+	require.Len(t, bots, 1)
+	assert.Equal(t, clusterHelper, bots[0].GRN)
+	assert.True(t, bots[0].DefaultCluster, "each bot names where it runs")
+}
+
+func TestMessageService_ChatsWithAClusterBotOnThePlatformAndNotInTheHub(t *testing.T) {
+	chat := &platformChat{}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chat)
+
+	sent, err := s.SendMessage(t.Context(), clusterHelper, "summarize the release")
+	require.NoError(t, err)
+	assert.Equal(t, message.Message{
+		ID: "m-1", Kind: message.KindChat, Sender: participant.OwnerID, Recipient: clusterHelper,
+		Body: "summarize the release", SentAt: chat.said[0].SentAt, State: message.StateSent,
+	}, sent)
+
+	got, err := s.Conversation(t.Context(), clusterHelper)
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, participant.OwnerID, got[0].Sender)
+	assert.Equal(t, clusterHelper, got[1].Sender, "the bot's answer is the bot's")
+	assert.Equal(t, participant.OwnerID, got[1].Recipient)
+
+	_, err = s.SendMessageWithFiles(t.Context(), clusterHelper, "with a file", []message.Upload{{Name: "a.txt"}})
+	assert.ErrorIs(t, err, app.ErrClusterBotFiles)
+}
+
+func TestMessageService_ChatsWithNoClusterBotWhileSignedOut(t *testing.T) {
+	s := app.NewMessageService(noHub{t: t})
+
+	_, err := s.ChatBots(t.Context(), "acme")
+	assert.ErrorIs(t, err, organization.ErrSignedOut)
+	_, err = s.SendMessage(t.Context(), clusterHelper, "hi")
+	assert.ErrorIs(t, err, organization.ErrSignedOut)
+}

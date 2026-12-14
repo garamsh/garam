@@ -74,10 +74,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   it from a bot whose Bot the owner deleted.
 - `internal/message/` holds chat and mail from any participant to any
   other, a group's going to its lead, each person's and bot's inbox,
-  held messages, grant requests, the task each chat to a bot becomes and
+  held messages, grant requests, the choices a bot asks the owner
+  (ADR 0281), the task each chat to a bot becomes and
   the bot's reply, with its SQLite code in `sqlite/` and its daemon code
   in `daemon/`. It answers the chat between any two participants and
-  every chat one takes part in, latest first. A bot has one
+  every chat one takes part in, latest first, and the mail one
+  exchanged, sent and received, its Inbox threads (ADR 0289). A bot has one
   chat with the owner (ADR 0265, which supersedes ADR 0230's topic
   conversations; migration 0039 folded the topics kept into it), and a
   bot's `send_chat` answers it. `internal/app/` binds
@@ -122,7 +124,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
   refused when it is sent. The result is kept before it is taken, in the
   step that ends the task, so a reply is made once. A task that ended
   with no result keeps no reply.
-- The page's chat lists the participants as one list, creates a bot
+- The page's chat lists the bots the owner runs, on this PC or a
+  cluster, and no person (ADR 0289); it sends chat alone.
+  `MessageService.ChatBots(org)`, `hubCore.chatBots`, lists an
+  organization's cluster bots the signed-in person may chat with and
+  where each runs, read from the platform's `listChatBots`; given such a
+  bot's GRN, `SendMessage` and `Conversation` post to and read the
+  organization's chat through the account rather than the hub, carry no
+  files, and answer no events or waiting tasks
+  ([ADR 0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)). It creates a bot
   from a name and a SOUL, and shows a conversation, which it reads
   again 2 seconds after each answer. A bot's conversation leads to its
   chats with other bots, latest first, which the owner opens and reads
@@ -131,12 +141,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
   daemon refuses a Bot without one and the page asks for none, one with
   no engine `claude-code`, and one with no host its engine's hosts; it
   reaches them where the PC's daemon gives workspaces a network.
-- The page's inbox shows what waits for the owner, the grant requests
-  and the held messages, above the owner's mail, which opening marks
-  read and a reply answers. A held message shows, on the owner's
-  asking, the chat between its sender and its recipient. A bot's
-  conversation leads to that bot's inbox, where the owner mails it and
-  marks nothing read. A settings screen changes the settings of
+- The page's Inbox (ADR 0289) has Messages, one thread for each
+  participant the owner exchanged mail with, which opening marks read
+  and a reply or a new message adds to, and Notifications: the grant
+  requests and the held messages pinned on top, then each bot whose
+  chat's last word is its own, which opens that chat. A held message
+  shows, on the owner's asking, the chat between its sender and its
+  recipient. "Other inboxes on this PC" shows a bot's threads, where
+  the owner writes nothing and marks nothing read. The screens say
+  "message", never "mail". A settings screen changes the settings of
   decision 13. All of it reads the core again 2 seconds after each
   answer, but the settings, read as the screen opens.
 - A person is notified once for each chat a bot sends them, a task's
@@ -331,7 +344,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   with it to a daemon of interface 12's 0.8.0 or later alone, refusing
   a message with variables to an earlier one, so the value reaches the
   harness of that message's task and nothing the hub keeps (ADR 0227,
-  garam-bot ADR 0066).
+  garam-bot ADR 0066). `NewService` takes the harness's reserved names
+  from the wiring and builds nothing without them. A grant kept under a
+  name reserved since (garam-bot ADR 0087) is listed `refused`, and
+  `Environment` answers `ErrEnvRefused` naming the variable and no
+  value, which the wiring ends the message with as refused rather than
+  give it without the variable; the Secrets page shows that use with
+  the reason and lets the owner rename the variable or take the secret
+  back.
   Removing a secret deletes its keyring entry, then closes the requests
   and takes back the grants on it, as removing a connector does.
   `internal/app/` binds adding, listing, changing, removing, giving and
@@ -343,6 +363,47 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a minute at most, and answers the status, the headers and at most
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
+- `internal/mvmd/` sets the PC up to run mvmd for garam (ADR-0263).
+  At the app's first start with `/usr/bin/mvmctl` installed it runs
+  `pkexec /usr/bin/mvmctl setup single-host --user <login>` once,
+  after the window is up, and keeps in `hub.db` (`mvmd_host`, `sqlite/`)
+  what it came to: `ready` with the Machine API's URL and the paths of
+  the caller files, `noKvm`, `hostUnfit`, `failed`, `refused` or
+  `noPkexec`, with mvm-proxy's address and authority where the setup
+  names them (migration 0046); a PC without mvmd is `notInstalled` and
+  keeps nothing.
+  No state is asked again at a start; `MvmdService.Enable`, which the
+  owner turns protection on with, runs setup again. A caller
+  certificate in its last 30 days renews at the start. On a PC set up,
+  `Gateway` keeps a copy of each HTTP secret for each bot given and
+  allowed it, as a caller-owned secret of the Machine API named by
+  `secret.GatewayName`, its sites as the hosts, the value substituted
+  in headers only (ADR-0296); `internal/secret/` brings the gateway in
+  step after an add, a change, a removal, a give and a take-back, so a
+  take-back deletes that bot's copy at once, answers a step the
+  gateway did not take as `gatewayRefused` with the hub's step kept,
+  and `SyncGateway` brings the gateway in step at every start. A bot on
+  mvmd is given `secret.StandIn` in its variable in place of the
+  value. A site
+  that is an address is refused before anything is sent; a model key
+  and a secret of another kind are not put (#2796). On a PC not set
+  up, the hub asks nothing of the gateway. To a Machine API of spec
+  release 7 or later each value is sealed to the gateway key the setup
+  names (`gatewayKey`, kept as `mvmd_host.gateway_key`): the hub reads
+  its public half at each put and seals only where the Machine API
+  lists that key with the same bytes, else it sends nothing and answers
+  `gatewayRefused`; a setup run again rotates the key, and the next
+  start or Enable seals every secret to it (ADR-0297). To an earlier
+  release a value goes in plaintext over mutual TLS to the PC.
+  Interface 3's release 0.12.0 lets a Machine bind a stand-in to such
+  a secret by name, so its value stays in the gateway
+  (garam-bot ADR 0085). `app.MvmdLink` hands the daemon, over
+  interface 12's `PUT .../providers/mvmd/link`, the Machine API, the
+  loopback mvm-proxy, the caller's certificate and key read from their
+  files, and each bot's bindings from `secret.Service.Bindings`, at the
+  app's start and each minute where the link changed or the daemon's
+  mvmd provider is not ready; it alone renews (ADR-0296, garam-bot ADR
+  0086).
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside
@@ -353,8 +414,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   never a value. It asks the kind when it adds a secret, changes a
   secret's sites, or a model key's models and limits, and removes it
   once the owner confirms; it changes no name and no value, and gives
-  and takes back none. It shows no model usage: the hub receives no
-  `machine.llm-usage` event yet.
+  and takes back none. Under each bot given a model key it shows, by
+  model, the requests, the tokens in and out and the requests refused
+  that mvmd's LLM gateway reported for that bot's binding, since when,
+  and the last limit it reached, as information that never counts
+  toward a plan; a bot with no report shows nothing (ADR-0304).
+- `mvmd.Events` reads the `machine.llm-usage` and `machine.llm-limit`
+  events from the Machine API's event log (`GET .../events`) as
+  garam's caller, reading the log's JSON itself since the client
+  library skips the gateway's fields; a binding is the copy name
+  `secret.GatewayName` of one bot's model key. `app.LLMUsage` reads
+  the whole log at the app's start and each minute after, beside the
+  daemon's link, into `secret.Ledger`, which sums each binding's usage
+  by model in memory and keeps the last limit reached; a cursor the log
+  no longer keeps starts it again from the log's start, so nothing is
+  counted twice. `secret.Service.List` puts each bot's usage on its use
+  of a model key. Nothing of it reaches `hub.db` or a plan limit
+  (ADR-0304).
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
   `list_secrets`, `send_with_secret`,
@@ -363,7 +439,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
   `list_versions`, `undo_version`, `read_canvas`, `export_canvas_page`,
   `list_products`, `read_product`, `list_items`, `read_item`,
-  `create_item`, `change_item`, `hand_on_item` and `finish_item`. The sender is the Bot the call came
+  `create_item`, `change_item`, `hand_on_item` and `finish_item`, and
+  the Cowork's fifteen (`find_in_cowork`, `read_node`, `create_page`,
+  `edit_node`, `schedule_meeting`, `add_todo`, `assign_todo`,
+  `finish_todo`, `write_meeting_notes`, `post_in_room`, `recall`,
+  `read_memory`, `remember`, `revise_memory` and `forget`; the list is
+  [bots.md](./bots.md)'s). The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one
   was refused or that it is held for the owner. A document a bot
@@ -421,82 +502,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given, and
   `ask_for_connector` asks the owner for one it is not, refused with
-  `needs-grant` until the owner gives it.
-- `internal/product/` holds the products, their processes and their
-  items, with its SQLite code in `sqlite/`: a product's name, manager,
-  organization, promotion and whether it is published, a process's name, owner and next processes, an item's
-  process, parent, title, content and state, and each item's moves
-  (from which process, to which, by whom, when, and what came of the
-  wake). Names are at most 200 characters, and an item's title and
-  content follow a document's limits, so a bot reads the largest item
-  in one tool answer. A bot's hand-on, creation or finish is first
-  checked through the `Waker` to come from the task it has in hand, and
-  each kept is kept with its move; the next owner is then woken through
-  the `Waker`. A wake held, denied or failing leaves the item moved. A
-  move no answer was kept for is asked again under the same identifier
-  at start and every minute while the app runs, the app waiting for a
-  pass to stop before it closes the database; one that fails each time
-  is asked each time, and the app's log says why. A move whose wake was
-  held reads what the owner's approval or refusal made of it, which the
-  `Waker` answers and which is kept once read. Removing a product
-  refuses, through the `Waker`, the wakes still held about its items
-  before it removes them. `internal/app/` binds the products, processes
-  and items to the page, as the owner, and the rules are under Products
-  below. A product belongs to an organization this PC joined
-  ([ADR 0234](./adr/0234-a-product-belongs-to-the-organization-it-was-made-in-and-carries-the-promotion-its-manager-publishes-in-the-store.md)):
-  `Products` lists the current organization's and none for this PC
-  only, `SetPromotion`, `Publish` and `Unpublish` keep what the Store
-  shows, and `list_products` tells a bot each product's organization
-  and whether it is published.
-  An order on a published product ([ADR 0236](./adr/0236-an-order-on-a-published-product-is-an-item-at-its-first-process-and-is-delivered-to-its-orderer-when-the-item-is-done.md)) is an item at
-  its first process kept beside a record in `internal/order/`; the
-  Store's `StoreService` and the bots' `place_order`, `list_orders` and
-  `read_order` place and read it, and its result is the item's content
-  kept when it is first read done.
-- The app's `Waker` is `internal/message/`'s `Wake`, which keeps a
-  move's wake as the actor's chat to the owner of the process reached,
-  a group's lead for a group, naming the group and the item, under the
-  move's identifier. `Check` decides it as a `wake` with the hand-off
-  as its context, in the actor's chain: the owner's starts one, and a
-  bot's is that of the task it names, one deeper, which may have ended
-  by the time it is asked again. Allowed, it gives a bot a
-  task whose input is the move's text, or notifies a person and shows
-  in their chat; needing a grant, it is held, and approving it for good
-  grants `wake`; denied, it is kept refused. Asked again under the same
-  identifier it answers what it came to and wakes nobody twice. An
-  actor, the owner or a bot, whose move reaches themself or a group
-  they lead wakes nobody, and nothing is held. The `Waker` also answers
-  whether a bot acts from the task it has in hand, as `Send` checks it,
-  what a held wake came to once the owner answered it, and refuses the
-  held wakes about items a removal takes.
-- A person is notified once for each hand-off to them, recorded as
-  told before it is sent as a reply is, as "the actor handed you" and
-  the item's title; a click raises the window and has the page open the
-  item (`open-item`).
+  `needs-grant` until the owner gives it. `ask_owner` keeps a question
+  with the choices retry, leave and reply for the owner to answer
+  (ADR 0281).
+- The hub keeps no products, processes, items or orders. They live on the
+  platform and a registered bot works them through `internal/bottool/`'s
+  `Board`, which `internal/account/` implements with the platform SDK
+  and the bearer of the bot's own credential (`registeredbot.Acting`),
+  so the platform decides each call as that bot under the organization's
+  policy ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md), ADR-0255). A personal bot has no
+  credential and is served no board tool. The platform wakes the next
+  owner of an item by mail; the hub keeps no wake of its own.
+- A click on a notification opens the Products of the organization the
+  person works in, choosing the first organization joined where This PC
+  only was chosen; a person in no organization has no Products and the
+  click only raises the window ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The hub's own products screen,
+  process flow and item page are removed.
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- The page's products screen, the sidebar's Store, lists the
-  products as cards, each with its name. It creates, changes and removes one, the removal confirmed and naming
-  the processes and items it takes. A product shows its processes as a
-  flow in columns by their distance from the first, a branch stacked
-  in one column, each with its owner, what follows it and its items as
-  cards. It adds, changes and removes a process and creates an item,
-  and shows the core's refusals in its words. An item shows its
-  content, its sub-items nested with their process and state, and its
-  moves: from, to, by whom, when, and whether the next owner was told
-  or the wake held for the owner's approval in the inbox. It is
-  changed, handed on to one or more next processes, the dialog saying
-  first that several make a sub-item in each, and finished at a final
-  process. The open items of processes the owner owns or leads are
-  listed at the top, and counted beside Store in the sidebar; the
-  `open-item` event a clicked notification sends opens that item there,
-  choosing the first organization where This PC only was chosen, also
-  for a click from before the core said who is signed in. A person in no organization has no Store, and the click only raises the
-  window.
-  A manager or owner is chosen from the participants and groups by
-  name, and no product, process, item or picker view shows whether a
-  participant is a person or a bot (decision 3). All of it reads the
-  core again 2 seconds after each answer.
 - `internal/boundary/` holds the import rules of decision 2.
 
 ## Participants
@@ -576,61 +599,26 @@ once the registered bot's record carries the value (#2779;
 
 ## Products
 
-A product belongs to one organization, the one current when it was
-made, and has a manager: a person, a bot or a group. Processes form
-chains and branches; items move along them and may split into sub-items,
-and handing an item on wakes the next owner (decisions 14 and 15).
-Where the ADR is silent the hub decides (#2438):
+A product belongs to one organization and is kept by the platform, not
+by the hub ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The rules of who acts, how an item is
+handed on, split and finished, and what an order carries are the
+platform's, in [organizations.md](./organizations.md) and
+[authz.md](./authz.md). What the hub decides is how a bot reaches them:
 
-- **Organization.** A product is made in the current organization and
-  never moves; with this PC only chosen none is made and none is
-  listed. A product, its items and their actions are opened in every
-  joined organization; one of an organization this PC left is kept and
-  answered as no such product until it joins again. Products kept
-  before they had one go to the current organization, else the first
-  joined, else the first one chosen (ADR 0234 decisions 1 to 3).
-- **Promotion and publishing.** The manager (a group through its lead)
-  and the owner write a promotion: a title (200 characters), a short
-  intro (300), an introduction (128 KiB) and a cover image as a
-  PNG, JPEG, WebP or GIF `data:` URL of at most 512 KiB, never SVG. A
-  product is published with a title, a short intro and a process, and
-  while published keeps them (ADR 0234 decisions 4 and 5).
-- **Who acts.** The owner does everything, and only the owner creates a
-  product. A product's manager changes and removes the product, adds,
-  changes and removes its processes, and creates, changes, hands on and
-  finishes any of its items. A process's owner creates items in it and
-  changes, hands on and finishes the items in it. A group does each
-  through its lead; its other members do not. Nobody else changes
-  anything, and everyone reads everything. An actor is a participant,
-  never a group, and who acts is the caller's identity, never an
-  argument. This is the product domain's own rule, not an action of
-  `Check`.
-- **Next processes** are other processes of the same product, never the
-  process itself. A cycle through other processes is kept, so a review
-  can send an item back; the wake chain's limits stop a runaway loop of
-  bots.
-- **Handing on** names one or more of the item's process's next
-  processes. One moves the item there. Several make a sub-item in each,
-  with the same title and its content copied, and the parent waits in
-  its process; the parent's own move of the split wakes nobody, each
-  sub-item's move wakes its owner. A sub-item may be handed on and split
-  in turn.
-- **Done and the join.** An item at a final process is finished and is
-  done. A parent whose sub-items are all done is open again in its own
-  process, to be handed on again or, at a final process, finished; its
-  process's owner is woken for it as a hand-off from the owner of the
-  last sub-item's process. No other join exists.
-- **States** are open (at its process, its owner's to act on), waiting
-  (on its sub-items) and done. A done item is not changed or handed on
-  again; a waiting one is changed but neither handed on nor finished.
-- **Creating** an item wakes its process's owner with no hand-off, so a
-  bot creating an item in another's process is held unless a lead rule
-  or a grant covers it. Creating one in a process of one's own, or of a
-  group one leads, wakes nobody, for a bot as for the owner (#2451).
-- **Removing** a process needs it to hold no item and to be no
-  process's next; removing a product removes its processes, items and
-  moves, and refuses the hand-offs about its items still held for the
-  owner, so no approval wakes a bot for an item gone.
+- **As itself.** A registered bot calls the platform's products and
+  orders routes with the bearer of its own credential, so the organization's
+  policy decides the call with the bot as principal. The system policy
+  lets it read products and work their items (`iam:product.read` and
+  `iam:product.work`) and not manage them; an organization narrows that
+  with a forbid. A bot never acts as its owner.
+- **Tools.** `list_products`, `read_product`, `list_items`, `read_item`,
+  `add_item`, `change_item`, `hand_on`, `finish_item`, `place_order`,
+  `list_orders` and `read_order` are served to a bot registered with an
+  organization and to no other. A registered bot not credentialed on this
+  PC, or no longer registered, is refused with a plain answer.
+- **Orders.** A bot places an order for itself and reads only its own;
+  the platform answers whose turn an order waits for and its result files.
+
 
 ## Connectors, automations and documents
 
@@ -663,6 +651,39 @@ Where the ADR is silent the hub decides (#2438):
   through Yjs kept in the hub; a bot writes through the hub's tools
   over the version it read, and a folder's rules say who edits and who
   only suggests (ADR 0228).
+- The hub's documents and folders move into the personal Cowork once,
+  at the app's start (`app.MoveDocuments`, ADR 0300): a folder becomes
+  a drawer, a document a page and a canvas a canvas node, each with its
+  ID, authors, times and versions, kept by `disk.Store.Keep`; a
+  `.documents-moved` file in the Cowork's folder marks the move done.
+  The page has no Documents screen; it reads only a canvas's images
+  from the hub, which keeps them under the canvas's ID. The bots'
+  document tools still read and write the hub's documents.
+- A personal space's Cowork is files on this PC, not rows of `hub.db`:
+  `internal/document/disk/` keeps the tree under `cowork/` beside
+  `hub.db`, each node a markdown file with its properties on top, in
+  the node format `internal/document/node.go` copies from the
+  platform's, its versions under `.history/`; `CoworkService` binds it
+  to the page as the owner (ADR 0290); a schedule's and a to-do's
+  fixed fields are `schedule:` and `todo:` lines of a node file's head,
+  and every schedule and to-do there is the owner's (ADR 0294). The
+  Cowork's pins, the personal
+  space's and each organization's, are this PC's, in
+  `cowork-pins.json` beside `hub.db` (ADR 0291).
+- Every bot is served the Cowork's tools in its own Cowork
+  (`bottool.Coworks`): a personal bot the personal Cowork through
+  `bottool.PersonalCowork` over the disk store, as its participant, on
+  every node but the trash's and another bot's memory; a registered bot
+  its organization's through `account.BotCowork`, with its own
+  credential, as the board is. A to-do a bot writes naming no one
+  accountable is the owner's to answer for. Each bot keeps its own drawer
+  `.memory/<participant id>` on this PC (`.memory/<slug>` on the
+  platform), which only it writes and the owner reads. A write in the
+  personal Cowork that newly mentions or names a bot of this PC wakes
+  it by a chat from the writer, a bot's in its task, the owner's from
+  `CoworkService`; `MeetingWakes` sweeps the tree every 30 seconds and
+  wakes the bots a meeting names when it starts, by the owner's chat as
+  an automation fires; the platform wakes its own (ADR 0295).
 
 ## Organizations
 
@@ -744,7 +765,7 @@ Where the ADR is silent the hub decides (#2438):
   Ending a registration, by either side, removes the bot from this PC
   and tells the owner on screen (`registeredbot:ended`); it never
   becomes a personal bot, and what it built belongs to the organization.
-  A registered bot is served the messaging tools alone
+  A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - `internal/botaccess/` is the one rule table for who opens whose chat
   or mailbox: the owner and a personal bot open another bot's, a
@@ -810,6 +831,18 @@ Where the ADR is silent the hub decides (#2438):
   — documents edited live through Yjs in `hub.db`, bots' changes merged
   over the version they read, versions, folders' rules, suggestions and
   draft copies; supersedes 0219 decision 18 in part
+- [ADR 0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+  — a schedule's and a to-do's fixed fields kept in the node file's
+  head, and a bot's runs on its to-do
+- [ADR 0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
+  — a bot finds, acts, wakes and remembers in its Cowork through the
+  hub's fifteen Cowork tools, with its own memory drawer
+- [ADR 0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
+  — the Cowork screens, with pins kept on this PC for every space
+- [ADR 0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
+  — a personal space's Cowork kept on this PC as markdown node files in
+  the organization's node format, with a history, a trash and the
+  bots' memory
 - [ADR 0229](./adr/0229-a-canvas-is-a-document-of-pages-and-excalidraw-element-lines-that-the-hub-reads-draws-as-svg-and-keeps-within-limits.md)
   — a canvas is a document of pages and Excalidraw element lines,
   drawn as SVG and kept within limits
@@ -823,3 +856,18 @@ Where the ADR is silent the hub decides (#2438):
   — a canvas's images are kept in `hub.db` and drawn as data images
 - [ADR 0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
   — a bot's own workspace alone by path, and the isolation value
+- [ADR 0263](./adr/0263-the-desktop-sets-mvmd-up-once-with-one-admin-prompt-and-keeps-each-http-secret-in-its-egress-gateway-as-a-caller-owned-secret.md)
+  — mvmd set up once with one admin prompt, and each HTTP secret kept
+  in its egress gateway as a caller-owned secret
+- [ADR 0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
+  — a gateway copy of each HTTP secret for each bot given it, stand-ins
+  for bots on mvmd, and the link handed to the daemon
+- [ADR 0297](./adr/0297-the-desktop-seals-each-http-secret-to-the-gateway-key-mvmds-setup-gave-it-and-puts-nothing-where-the-machine-api-does-not-list-that-key-as-the-setup-gave-it.md)
+  — each HTTP secret sealed to the gateway key mvmd's setup gave the
+  hub, from spec release 7
+- [ADR 0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
+  — the hub's documents move into the personal Cowork once, keeping
+  their IDs and history; the bots' document tools stay
+- [ADR 0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)
+  — the LLM gateway's usage and limit events read from mvmd's event
+  log, each bot's model usage of a model key shown as information

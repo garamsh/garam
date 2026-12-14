@@ -107,6 +107,16 @@ func TestCreate_RefusesASpecAMachineCannotRecord(t *testing.T) {
 	}
 }
 
+func TestCreate_RefusesSecretBindings(t *testing.T) {
+	f := newFake()
+	p := newTestProvider(t, f, "test")
+	spec := testSpec()
+	spec.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "stand-in", Secret: "s"}}
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported, "mvmd's runtime API has no egress gateway (GATE-2)")
+	assert.Zero(t, f.pulls, "refused before mvmd was asked to make anything")
+}
+
 func TestCreate_LeavesNothingWhenTheStartFails(t *testing.T) {
 	f := newFake()
 	p := newTestProvider(t, f, "test")

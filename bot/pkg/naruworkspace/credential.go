@@ -170,6 +170,35 @@ func (p *Provider) renew(ctx context.Context, cred Credential, cert *x509.Certif
 	return nil
 }
 
+// ErrNotExternal is SetCredential on a provider that registers and renews its own certificate.
+var ErrNotExternal = errors.New("naruworkspace: the provider manages its own caller certificate")
+
+// SetCredential makes cred the pair every later call and Dial presents, for a provider whose
+// certificate is External. It refuses a pair whose key is not the certificate's, or whose
+// certificate has expired, and keeps the pair in memory alone.
+func (p *Provider) SetCredential(cred Credential) error {
+	if !p.cfg.External {
+		return ErrNotExternal
+	}
+	if cred.Key == nil {
+		return errors.New("naruworkspace: the handed caller pair has no key")
+	}
+	cert, err := x509.ParseCertificate(cred.Certificate)
+	if err != nil {
+		return fmt.Errorf("naruworkspace: the handed caller certificate does not parse: %w", err)
+	}
+	if public, ok := cert.PublicKey.(*ecdsa.PublicKey); !ok || !public.Equal(cred.Key.Public()) {
+		return errors.New("naruworkspace: the handed caller key is not the certificate's")
+	}
+	if !p.cfg.Now().Before(cert.NotAfter) {
+		return fmt.Errorf("naruworkspace: the handed caller certificate expired at %s", cert.NotAfter.UTC().Format(time.RFC3339))
+	}
+	p.use(Credential{Key: cred.Key, Certificate: cred.Certificate}, cert)
+	p.cfg.Log.Info("took the Machine API caller certificate handed to the place", "caller", cert.Subject.CommonName, "not_after", cert.NotAfter)
+
+	return nil
+}
+
 // use makes cred the pair every later connection presents.
 func (p *Provider) use(cred Credential, cert *x509.Certificate) {
 	p.credMu.Lock()

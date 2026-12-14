@@ -640,6 +640,240 @@ func (e ChatMessageKind) Valid() bool {
 	}
 }
 
+// Defines values for CoworkExportFormat.
+const (
+	CoworkExportHTML     CoworkExportFormat = "html"
+	CoworkExportMarkdown CoworkExportFormat = "markdown"
+)
+
+// Valid indicates whether the value is a known member of the CoworkExportFormat enum.
+func (e CoworkExportFormat) Valid() bool {
+	switch e {
+	case CoworkExportHTML:
+		return true
+	case CoworkExportMarkdown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkFieldKind.
+const (
+	CoworkFieldCheckbox CoworkFieldKind = "checkbox"
+	CoworkFieldDate     CoworkFieldKind = "date"
+	CoworkFieldNumber   CoworkFieldKind = "number"
+	CoworkFieldPerson   CoworkFieldKind = "person"
+	CoworkFieldSelect   CoworkFieldKind = "select"
+	CoworkFieldText     CoworkFieldKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the CoworkFieldKind enum.
+func (e CoworkFieldKind) Valid() bool {
+	switch e {
+	case CoworkFieldCheckbox:
+		return true
+	case CoworkFieldDate:
+		return true
+	case CoworkFieldNumber:
+		return true
+	case CoworkFieldPerson:
+		return true
+	case CoworkFieldSelect:
+		return true
+	case CoworkFieldText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeReserved.
+const (
+	CoworkReservedMemory CoworkNodeReserved = "memory"
+	CoworkReservedTrash  CoworkNodeReserved = "trash"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeReserved enum.
+func (e CoworkNodeReserved) Valid() bool {
+	switch e {
+	case CoworkReservedMemory:
+		return true
+	case CoworkReservedTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeType.
+const (
+	CoworkCanvasNode   CoworkNodeType = "canvas"
+	CoworkChatRoomNode CoworkNodeType = "chat_room"
+	CoworkDrawerNode   CoworkNodeType = "drawer"
+	CoworkFileNode     CoworkNodeType = "file"
+	CoworkPageNode     CoworkNodeType = "page"
+	CoworkScheduleNode CoworkNodeType = "schedule"
+	CoworkTodoNode     CoworkNodeType = "todo"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeType enum.
+func (e CoworkNodeType) Valid() bool {
+	switch e {
+	case CoworkCanvasNode:
+		return true
+	case CoworkChatRoomNode:
+		return true
+	case CoworkDrawerNode:
+		return true
+	case CoworkFileNode:
+		return true
+	case CoworkPageNode:
+		return true
+	case CoworkScheduleNode:
+		return true
+	case CoworkTodoNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkNodeVersionKind.
+const (
+	CoworkVersionCreate  CoworkNodeVersionKind = "create"
+	CoworkVersionEdit    CoworkNodeVersionKind = "edit"
+	CoworkVersionFile    CoworkNodeVersionKind = "file"
+	CoworkVersionMove    CoworkNodeVersionKind = "move"
+	CoworkVersionRestore CoworkNodeVersionKind = "restore"
+	CoworkVersionRun     CoworkNodeVersionKind = "run"
+	CoworkVersionTrash   CoworkNodeVersionKind = "trash"
+)
+
+// Valid indicates whether the value is a known member of the CoworkNodeVersionKind enum.
+func (e CoworkNodeVersionKind) Valid() bool {
+	switch e {
+	case CoworkVersionCreate:
+		return true
+	case CoworkVersionEdit:
+		return true
+	case CoworkVersionFile:
+		return true
+	case CoworkVersionMove:
+		return true
+	case CoworkVersionRestore:
+		return true
+	case CoworkVersionRun:
+		return true
+	case CoworkVersionTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkRunOutcome.
+const (
+	CoworkRunDone   CoworkRunOutcome = "done"
+	CoworkRunFailed CoworkRunOutcome = "failed"
+)
+
+// Valid indicates whether the value is a known member of the CoworkRunOutcome enum.
+func (e CoworkRunOutcome) Valid() bool {
+	switch e {
+	case CoworkRunDone:
+		return true
+	case CoworkRunFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkShareRole.
+const (
+	CoworkShareComment CoworkShareRole = "comment"
+	CoworkShareEdit    CoworkShareRole = "edit"
+)
+
+// Valid indicates whether the value is a known member of the CoworkShareRole enum.
+func (e CoworkShareRole) Valid() bool {
+	switch e {
+	case CoworkShareComment:
+		return true
+	case CoworkShareEdit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkSharedPageKind.
+const (
+	CoworkSharedCopy CoworkSharedPageKind = "copy"
+	CoworkSharedNode CoworkSharedPageKind = "node"
+)
+
+// Valid indicates whether the value is a known member of the CoworkSharedPageKind enum.
+func (e CoworkSharedPageKind) Valid() bool {
+	switch e {
+	case CoworkSharedCopy:
+		return true
+	case CoworkSharedNode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkTodoStatus.
+const (
+	CoworkTodoDoing   CoworkTodoStatus = "doing"
+	CoworkTodoDone    CoworkTodoStatus = "done"
+	CoworkTodoPlanned CoworkTodoStatus = "planned"
+	CoworkTodoWaiting CoworkTodoStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the CoworkTodoStatus enum.
+func (e CoworkTodoStatus) Valid() bool {
+	switch e {
+	case CoworkTodoDoing:
+		return true
+	case CoworkTodoDone:
+		return true
+	case CoworkTodoPlanned:
+		return true
+	case CoworkTodoWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkView.
+const (
+	CoworkViewBoard    CoworkView = "board"
+	CoworkViewCalendar CoworkView = "calendar"
+	CoworkViewList     CoworkView = "list"
+	CoworkViewTable    CoworkView = "table"
+)
+
+// Valid indicates whether the value is a known member of the CoworkView enum.
+func (e CoworkView) Valid() bool {
+	switch e {
+	case CoworkViewBoard:
+		return true
+	case CoworkViewCalendar:
+		return true
+	case CoworkViewList:
+		return true
+	case CoworkViewTable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CredentialEventAction.
 const (
 	EventIssue CredentialEventAction = "issue"
@@ -811,48 +1045,6 @@ func (e DeviceTokenRequestGrantType) Valid() bool {
 	case RefreshToken:
 		return true
 	case UrnIetfParamsOauthGrantTypeDeviceCode:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DocumentAccess.
-const (
-	Edit DocumentAccess = "edit"
-	View DocumentAccess = "view"
-)
-
-// Valid indicates whether the value is a known member of the DocumentAccess enum.
-func (e DocumentAccess) Valid() bool {
-	switch e {
-	case Edit:
-		return true
-	case View:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DocumentFormat.
-const (
-	Canvas DocumentFormat = "canvas"
-	Html   DocumentFormat = "html"
-	Md     DocumentFormat = "md"
-	Txt    DocumentFormat = "txt"
-)
-
-// Valid indicates whether the value is a known member of the DocumentFormat enum.
-func (e DocumentFormat) Valid() bool {
-	switch e {
-	case Canvas:
-		return true
-	case Html:
-		return true
-	case Md:
-		return true
-	case Txt:
 		return true
 	default:
 		return false
@@ -1068,13 +1260,13 @@ func (e IssuerConfigurationSubjectTypesSupported) Valid() bool {
 
 // Defines values for IssuerConfigurationTokenEndpointAuthMethodsSupported.
 const (
-	None IssuerConfigurationTokenEndpointAuthMethodsSupported = "none"
+	IssuerConfigurationTokenEndpointAuthMethodsSupportedNone IssuerConfigurationTokenEndpointAuthMethodsSupported = "none"
 )
 
 // Valid indicates whether the value is a known member of the IssuerConfigurationTokenEndpointAuthMethodsSupported enum.
 func (e IssuerConfigurationTokenEndpointAuthMethodsSupported) Valid() bool {
 	switch e {
-	case None:
+	case IssuerConfigurationTokenEndpointAuthMethodsSupportedNone:
 		return true
 	default:
 		return false
@@ -1321,6 +1513,27 @@ func (e OrderState) Valid() bool {
 	}
 }
 
+// Defines values for OrderTurn.
+const (
+	OrderTurnMaker   OrderTurn = "maker"
+	OrderTurnNone    OrderTurn = "none"
+	OrderTurnOrderer OrderTurn = "orderer"
+)
+
+// Valid indicates whether the value is a known member of the OrderTurn enum.
+func (e OrderTurn) Valid() bool {
+	switch e {
+	case OrderTurnMaker:
+		return true
+	case OrderTurnNone:
+		return true
+	case OrderTurnOrderer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrderDraftFor.
 const (
 	OrderDraftForBot          OrderDraftFor = "bot"
@@ -1336,6 +1549,24 @@ func (e OrderDraftFor) Valid() bool {
 	case OrderDraftForMe:
 		return true
 	case OrderDraftForOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderFileRole.
+const (
+	Attachment OrderFileRole = "attachment"
+	Result     OrderFileRole = "result"
+)
+
+// Valid indicates whether the value is a known member of the OrderFileRole enum.
+func (e OrderFileRole) Valid() bool {
+	switch e {
+	case Attachment:
+		return true
+	case Result:
 		return true
 	default:
 		return false
@@ -1362,16 +1593,82 @@ func (e OrderMessageKind) Valid() bool {
 
 // Defines values for OrderMessageSide.
 const (
-	Maker   OrderMessageSide = "maker"
-	Orderer OrderMessageSide = "orderer"
+	OrderMessageSideMaker   OrderMessageSide = "maker"
+	OrderMessageSideOrderer OrderMessageSide = "orderer"
 )
 
 // Valid indicates whether the value is a known member of the OrderMessageSide enum.
 func (e OrderMessageSide) Valid() bool {
 	switch e {
-	case Maker:
+	case OrderMessageSideMaker:
 		return true
-	case Orderer:
+	case OrderMessageSideOrderer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgBotAccessActor.
+const (
+	OrgBotAccessActorOwner       OrgBotAccessActor = "owner"
+	OrgBotAccessActorPersonalBot OrgBotAccessActor = "personal_bot"
+)
+
+// Valid indicates whether the value is a known member of the OrgBotAccessActor enum.
+func (e OrgBotAccessActor) Valid() bool {
+	switch e {
+	case OrgBotAccessActorOwner:
+		return true
+	case OrgBotAccessActorPersonalBot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgBotAccessTarget.
+const (
+	OrgBotAccessTargetChat       OrgBotAccessTarget = "chat"
+	OrgBotAccessTargetCredential OrgBotAccessTarget = "credential"
+	OrgBotAccessTargetMailbox    OrgBotAccessTarget = "mailbox"
+)
+
+// Valid indicates whether the value is a known member of the OrgBotAccessTarget enum.
+func (e OrgBotAccessTarget) Valid() bool {
+	switch e {
+	case OrgBotAccessTargetChat:
+		return true
+	case OrgBotAccessTargetCredential:
+		return true
+	case OrgBotAccessTargetMailbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgEventKind.
+const (
+	BotEnded           OrgEventKind = "bot_ended"
+	BotRegistered      OrgEventKind = "bot_registered"
+	InvitationAccepted OrgEventKind = "invitation_accepted"
+	MailSent           OrgEventKind = "mail_sent"
+	MemberJoined       OrgEventKind = "member_joined"
+)
+
+// Valid indicates whether the value is a known member of the OrgEventKind enum.
+func (e OrgEventKind) Valid() bool {
+	switch e {
+	case BotEnded:
+		return true
+	case BotRegistered:
+		return true
+	case InvitationAccepted:
+		return true
+	case MailSent:
+		return true
+	case MemberJoined:
 		return true
 	default:
 		return false
@@ -1522,6 +1819,33 @@ func (e ProductItemState) Valid() bool {
 	case ProductItemStateOpen:
 		return true
 	case ProductItemStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductKind.
+const (
+	Code   ProductKind = "code"
+	Design ProductKind = "design"
+	Docs   ProductKind = "docs"
+	Ops    ProductKind = "ops"
+	Other  ProductKind = "other"
+)
+
+// Valid indicates whether the value is a known member of the ProductKind enum.
+func (e ProductKind) Valid() bool {
+	switch e {
+	case Code:
+		return true
+	case Design:
+		return true
+	case Docs:
+		return true
+	case Ops:
+		return true
+	case Other:
 		return true
 	default:
 		return false
@@ -2415,6 +2739,34 @@ type ChangeEvent struct {
 // ChangeEventChange defines model for ChangeEvent.Change.
 type ChangeEventChange string
 
+// ChatBot defines model for ChatBot.
+type ChatBot struct {
+	// DefaultCluster True where the instance is the organization's default cluster, which garam runs.
+	DefaultCluster bool `json:"defaultCluster"`
+
+	// Grn The bot's GRN, `grn:<org>/iam/bot/<declaration id>`, which a chat names as `to` or `with`.
+	//
+	// Example: grn:acme/iam/bot/decl-0123456789abcdef
+	Grn string `json:"grn"`
+
+	// Instance The GRN of the instance it runs on.
+	Instance string `json:"instance"`
+
+	// InstanceName What the organization calls the instance.
+	InstanceName string `json:"instanceName"`
+
+	// Name The name its declaration gives it.
+	Name string `json:"name"`
+
+	// Namespace The namespace its declaration places it in.
+	Namespace string `json:"namespace"`
+}
+
+// ChatBotList defines model for ChatBotList.
+type ChatBotList struct {
+	Bots []ChatBot `json:"bots"`
+}
+
 // ChatDraft defines model for ChatDraft.
 type ChatDraft struct {
 	Body string `json:"body"`
@@ -2481,6 +2833,542 @@ type Conversation struct {
 	// With The GRN of the other member or bot, or of the group.
 	With string `json:"with"`
 }
+
+// CoworkActionItem defines model for CoworkActionItem.
+type CoworkActionItem struct {
+	Body *string `json:"body,omitempty"`
+
+	// Name The to-do's name.
+	Name string `json:"name"`
+
+	// Parent The drawer the to-do goes in, the meeting page's own where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+}
+
+// CoworkComment defines model for CoworkComment.
+type CoworkComment struct {
+	At     time.Time `json:"at"`
+	Author string    `json:"author"`
+	Body   string    `json:"body"`
+	Bot    bool      `json:"bot"`
+	Id     string    `json:"id"`
+
+	// Name The author's nickname or the bot's name, empty where neither is kept.
+	Name string `json:"name"`
+}
+
+// CoworkCommentDraft defines model for CoworkCommentDraft.
+type CoworkCommentDraft struct {
+	Body string `json:"body"`
+}
+
+// CoworkCommentList defines model for CoworkCommentList.
+type CoworkCommentList struct {
+	Comments []CoworkComment `json:"comments"`
+}
+
+// CoworkCopy defines model for CoworkCopy.
+type CoworkCopy struct {
+	// Body Absent in a list.
+	Body      *string         `json:"body,omitempty"`
+	ChangedAt time.Time       `json:"changedAt"`
+	Comments  []CoworkComment `json:"comments"`
+
+	// Editor Who wrote its latest version, the owner or a recipient.
+	Editor string        `json:"editor"`
+	Id     string        `json:"id"`
+	Name   string        `json:"name"`
+	Shares []CoworkShare `json:"shares"`
+	Size   int64         `json:"size"`
+
+	// Source The page's node ID on its owner's PC.
+	Source string `json:"source"`
+
+	// SyncedAt When the owner's PC last sent it.
+	SyncedAt time.Time `json:"syncedAt"`
+
+	// Version Counts the copy's changes, the owner's and its recipients' alike.
+	Version int `json:"version"`
+}
+
+// CoworkCopyList defines model for CoworkCopyList.
+type CoworkCopyList struct {
+	Bytes  int64        `json:"bytes"`
+	Copies []CoworkCopy `json:"copies"`
+	Limit  int64        `json:"limit"`
+}
+
+// CoworkCopyWrite defines model for CoworkCopyWrite.
+type CoworkCopyWrite struct {
+	Body string `json:"body"`
+	Name string `json:"name"`
+
+	// Version The copy's version the PC last read, 0 to make it.
+	Version int `json:"version"`
+}
+
+// CoworkDrawer What a drawer says of its children.
+type CoworkDrawer struct {
+	DefaultType *CoworkNodeType `json:"defaultType,omitempty"`
+	Fields      *[]CoworkField  `json:"fields,omitempty"`
+
+	// Template The body a new child of the default type starts with.
+	Template *string     `json:"template,omitempty"`
+	View     *CoworkView `json:"view,omitempty"`
+}
+
+// CoworkExportFormat defines model for CoworkExportFormat.
+type CoworkExportFormat string
+
+// CoworkField defines model for CoworkField.
+type CoworkField struct {
+	Kind CoworkFieldKind `json:"kind"`
+	Name string          `json:"name"`
+
+	// Options The values a `select` field takes, and only a `select` field.
+	Options *[]string `json:"options,omitempty"`
+}
+
+// CoworkFieldKind defines model for CoworkFieldKind.
+type CoworkFieldKind string
+
+// CoworkFile defines model for CoworkFile.
+type CoworkFile struct {
+	Bytes     int    `json:"bytes"`
+	MediaType string `json:"mediaType"`
+}
+
+// CoworkMeeting defines model for CoworkMeeting.
+type CoworkMeeting struct {
+	// EndedAt Absent while the meeting is on.
+	EndedAt *time.Time `json:"endedAt,omitempty"`
+	Id      string     `json:"id"`
+
+	// Name The meeting page's name.
+	Name string `json:"name"`
+
+	// NoteTaker Who was asked to take the notes, absent for none.
+	NoteTaker *string `json:"noteTaker,omitempty"`
+
+	// Page The meeting page's node, whose body is the notes.
+	Page     string `json:"page"`
+	PagePath string `json:"pagePath"`
+
+	// Room The chat room's node.
+	Room      string    `json:"room"`
+	StartedAt time.Time `json:"startedAt"`
+	StartedBy string    `json:"startedBy"`
+}
+
+// CoworkMeetingDraft defines model for CoworkMeetingDraft.
+type CoworkMeetingDraft struct {
+	// Body The notes it starts with, the drawer's template where absent.
+	Body *string `json:"body,omitempty"`
+
+	// Name The meeting page's name.
+	Name string `json:"name"`
+
+	// NoteTaker A member or bot of the organization asked to take the notes.
+	NoteTaker *string `json:"noteTaker,omitempty"`
+
+	// Parent The drawer the meeting page goes in, the room's own where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+}
+
+// CoworkNode defines model for CoworkNode.
+type CoworkNode struct {
+	// Author The GRN of whoever made it.
+	Author string `json:"author"`
+
+	// Body Its markdown body, or a canvas; absent in a list.
+	Body      *string   `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+
+	// Editor The GRN of whoever last changed it.
+	Editor string      `json:"editor"`
+	File   *CoworkFile `json:"file,omitempty"`
+	Id     string      `json:"id"`
+	Name   string      `json:"name"`
+
+	// Parent The path of the drawer it is in, empty at the top.
+	Parent string `json:"parent"`
+
+	// Path The node's names from the top joined by `/`, its key in the space.
+	Path string `json:"path"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties CoworkProperties `json:"properties"`
+
+	// Reserved Set on the two drawers garam keeps.
+	Reserved *CoworkNodeReserved `json:"reserved,omitempty"`
+
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
+	// Size The bytes it keeps, its file included, its versions not.
+	Size int64 `json:"size"`
+
+	// Todo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+	Todo *CoworkTodo `json:"todo,omitempty"`
+
+	// TrashedFrom Set on a node moved to the trash, the path of the drawer it was in, empty for the top.
+	TrashedFrom *string        `json:"trashedFrom,omitempty"`
+	Type        CoworkNodeType `json:"type"`
+	Version     int            `json:"version"`
+}
+
+// CoworkNodeReserved Set on the two drawers garam keeps.
+type CoworkNodeReserved string
+
+// CoworkNodeChange defines model for CoworkNodeChange.
+type CoworkNodeChange struct {
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
+	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+	Todo *CoworkTodoDraft `json:"todo,omitempty"`
+
+	// Version The version the body was written over.
+	Version *int `json:"version,omitempty"`
+}
+
+// CoworkNodeDraft defines model for CoworkNodeDraft.
+type CoworkNodeDraft struct {
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer `json:"drawer,omitempty"`
+	Name   string        `json:"name"`
+
+	// Parent The path of the drawer it goes in, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties *CoworkProperties `json:"properties,omitempty"`
+
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
+	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+	Todo *CoworkTodoDraft `json:"todo,omitempty"`
+	Type *CoworkNodeType  `json:"type,omitempty"`
+}
+
+// CoworkNodeList defines model for CoworkNodeList.
+type CoworkNodeList struct {
+	// Next The `after` of the next page, absent on the last.
+	Next  *string      `json:"next,omitempty"`
+	Nodes []CoworkNode `json:"nodes"`
+}
+
+// CoworkNodeMove defines model for CoworkNodeMove.
+type CoworkNodeMove struct {
+	// Name The name it takes there, its own where absent.
+	Name *string `json:"name,omitempty"`
+
+	// Parent The path of the drawer it goes to, the top where absent.
+	Parent *string `json:"parent,omitempty"`
+}
+
+// CoworkNodeType defines model for CoworkNodeType.
+type CoworkNodeType string
+
+// CoworkNodeVersion defines model for CoworkNodeVersion.
+type CoworkNodeVersion struct {
+	At time.Time `json:"at"`
+
+	// Body Absent in a list.
+	Body *string `json:"body,omitempty"`
+
+	// Drawer What a drawer says of its children.
+	Drawer *CoworkDrawer         `json:"drawer,omitempty"`
+	Editor string                `json:"editor"`
+	Kind   CoworkNodeVersionKind `json:"kind"`
+	Path   string                `json:"path"`
+
+	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+	Properties CoworkProperties `json:"properties"`
+
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
+	// Todo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+	Todo    *CoworkTodo `json:"todo,omitempty"`
+	Version int         `json:"version"`
+}
+
+// CoworkNodeVersionKind defines model for CoworkNodeVersion.Kind.
+type CoworkNodeVersionKind string
+
+// CoworkNodeVersionList defines model for CoworkNodeVersionList.
+type CoworkNodeVersionList struct {
+	Versions []CoworkNodeVersion `json:"versions"`
+}
+
+// CoworkProperties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+type CoworkProperties map[string]any
+
+// CoworkPublication defines model for CoworkPublication.
+type CoworkPublication struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+
+	// Token The public link's token, read with `getPublishedCoworkPage`.
+	Token string `json:"token"`
+}
+
+// CoworkPublishedPage defines model for CoworkPublishedPage.
+type CoworkPublishedPage struct {
+	ChangedAt time.Time `json:"changedAt"`
+
+	// Html The body rendered, with no script, style, frame or form.
+	Html    string `json:"html"`
+	Name    string `json:"name"`
+	OrgName string `json:"orgName"`
+}
+
+// CoworkRecipient defines model for CoworkRecipient.
+type CoworkRecipient struct {
+	Bot bool `json:"bot"`
+
+	// Id The person's or the registered bot's GRN.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Org The slug of the organization through which they are reached.
+	Org string `json:"org"`
+}
+
+// CoworkRecipientList defines model for CoworkRecipientList.
+type CoworkRecipientList struct {
+	Recipients []CoworkRecipient `json:"recipients"`
+}
+
+// CoworkRoom defines model for CoworkRoom.
+type CoworkRoom struct {
+	// Joinable The members and active bots of the organization, who may be added.
+	Joinable []CoworkRoomMember `json:"joinable"`
+	Live     *CoworkMeeting     `json:"live,omitempty"`
+
+	// Meetings The latest 20, the one on now first.
+	Meetings []CoworkMeeting    `json:"meetings"`
+	Members  []CoworkRoomMember `json:"members"`
+}
+
+// CoworkRoomMember defines model for CoworkRoomMember.
+type CoworkRoomMember struct {
+	Bot bool `json:"bot"`
+
+	// Id The member's or the bot's GRN.
+	Id string `json:"id"`
+
+	// Name Their nickname or the bot's name, empty where neither is kept.
+	Name string `json:"name"`
+}
+
+// CoworkRoomMembers defines model for CoworkRoomMembers.
+type CoworkRoomMembers struct {
+	Members []string `json:"members"`
+}
+
+// CoworkRoomMessage defines model for CoworkRoomMessage.
+type CoworkRoomMessage struct {
+	Body   string    `json:"body"`
+	Id     string    `json:"id"`
+	Sender string    `json:"sender"`
+	SentAt time.Time `json:"sentAt"`
+}
+
+// CoworkRoomMessageDraft defines model for CoworkRoomMessageDraft.
+type CoworkRoomMessageDraft struct {
+	Body string `json:"body"`
+}
+
+// CoworkRoomMessageList defines model for CoworkRoomMessageList.
+type CoworkRoomMessageList struct {
+	Messages []CoworkRoomMessage `json:"messages"`
+
+	// Next The `before` of the page of older messages, absent on the first.
+	Next *string `json:"next,omitempty"`
+}
+
+// CoworkRunOutcome defines model for CoworkRunOutcome.
+type CoworkRunOutcome string
+
+// CoworkSchedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+type CoworkSchedule struct {
+	// Attendees The members and bots it is for, each by GRN and once.
+	Attendees []string `json:"attendees"`
+
+	// End Not before `start`.
+	End *time.Time `json:"end,omitempty"`
+
+	// Room The ID of the chat room node of the same Cowork it is held in.
+	Room  *string   `json:"room,omitempty"`
+	Start time.Time `json:"start"`
+}
+
+// CoworkShare defines model for CoworkShare.
+type CoworkShare struct {
+	At  time.Time `json:"at"`
+	Bot bool      `json:"bot"`
+
+	// By Who shared it.
+	By string `json:"by"`
+	Id string `json:"id"`
+
+	// Name Their nickname or the bot's name, empty where neither is kept.
+	Name string `json:"name"`
+
+	// Recipient The person's or the registered bot's GRN.
+	Recipient string `json:"recipient"`
+
+	// Role What a recipient may do with a shared page; comment reads and comments.
+	Role CoworkShareRole `json:"role"`
+}
+
+// CoworkShareDraft defines model for CoworkShareDraft.
+type CoworkShareDraft struct {
+	// Recipient The person's or the registered bot's GRN.
+	Recipient string `json:"recipient"`
+
+	// Role What a recipient may do with a shared page; comment reads and comments.
+	Role *CoworkShareRole `json:"role,omitempty"`
+}
+
+// CoworkShareList defines model for CoworkShareList.
+type CoworkShareList struct {
+	Shares []CoworkShareDraft `json:"shares"`
+}
+
+// CoworkShareRole What a recipient may do with a shared page; comment reads and comments.
+type CoworkShareRole string
+
+// CoworkSharedChange defines model for CoworkSharedChange.
+type CoworkSharedChange struct {
+	Body string `json:"body"`
+
+	// Version The page's version the write is over.
+	Version int `json:"version"`
+}
+
+// CoworkSharedPage defines model for CoworkSharedPage.
+type CoworkSharedPage struct {
+	// Body Absent in a list.
+	Body      *string         `json:"body,omitempty"`
+	ChangedAt time.Time       `json:"changedAt"`
+	Comments  []CoworkComment `json:"comments"`
+
+	// Kind An organization's page, or a personal page's copy.
+	Kind CoworkSharedPageKind `json:"kind"`
+	Name string               `json:"name"`
+
+	// Org The organization's slug, for a node.
+	Org     *string `json:"org,omitempty"`
+	OrgName *string `json:"orgName,omitempty"`
+
+	// Owner The copy's owner, or who shared the node.
+	Owner     string `json:"owner"`
+	OwnerName string `json:"ownerName"`
+
+	// Role What a recipient may do with a shared page; comment reads and comments.
+	Role     CoworkShareRole `json:"role"`
+	Share    string          `json:"share"`
+	SharedAt time.Time       `json:"sharedAt"`
+	Version  int             `json:"version"`
+}
+
+// CoworkSharedPageKind An organization's page, or a personal page's copy.
+type CoworkSharedPageKind string
+
+// CoworkSharedPageList defines model for CoworkSharedPageList.
+type CoworkSharedPageList struct {
+	Pages []CoworkSharedPage `json:"pages"`
+}
+
+// CoworkSharing defines model for CoworkSharing.
+type CoworkSharing struct {
+	Publication *CoworkPublication `json:"publication,omitempty"`
+
+	// Recipients Who it may be shared with.
+	Recipients []CoworkRecipient `json:"recipients"`
+	Shares     []CoworkShare     `json:"shares"`
+}
+
+// CoworkTodo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+type CoworkTodo struct {
+	// Accountable The GRN of the member who answers for it, never a bot.
+	Accountable string `json:"accountable"`
+
+	// Assignee The GRN of the member or bot doing it.
+	Assignee *string `json:"assignee,omitempty"`
+
+	// Due The day it is due, `YYYY-MM-DD`.
+	Due *string `json:"due,omitempty"`
+
+	// Runs The assignee bots' runs, the oldest first.
+	Runs   []CoworkTodoRun  `json:"runs"`
+	Status CoworkTodoStatus `json:"status"`
+}
+
+// CoworkTodoDraft A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+type CoworkTodoDraft struct {
+	// Accountable The GRN of the member who answers for it, never a bot.
+	Accountable *string `json:"accountable,omitempty"`
+
+	// Assignee The GRN of the member or bot doing it.
+	Assignee *string `json:"assignee,omitempty"`
+
+	// Due The day it is due, `YYYY-MM-DD`.
+	Due    *string           `json:"due,omitempty"`
+	Status *CoworkTodoStatus `json:"status,omitempty"`
+}
+
+// CoworkTodoRun defines model for CoworkTodoRun.
+type CoworkTodoRun struct {
+	At time.Time `json:"at"`
+
+	// Bot The GRN of the bot that ran.
+	Bot     string           `json:"bot"`
+	Note    *string          `json:"note,omitempty"`
+	Outcome CoworkRunOutcome `json:"outcome"`
+}
+
+// CoworkTodoRunReport defines model for CoworkTodoRunReport.
+type CoworkTodoRunReport struct {
+	Note    *string          `json:"note,omitempty"`
+	Outcome CoworkRunOutcome `json:"outcome"`
+}
+
+// CoworkTodoStatus defines model for CoworkTodoStatus.
+type CoworkTodoStatus string
+
+// CoworkUsage defines model for CoworkUsage.
+type CoworkUsage struct {
+	Bytes int64 `json:"bytes"`
+	Limit int64 `json:"limit"`
+}
+
+// CoworkView defines model for CoworkView.
+type CoworkView string
 
 // CreatedInstance defines model for CreatedInstance.
 type CreatedInstance struct {
@@ -2665,150 +3553,6 @@ type DeviceTokenRequestClientId string
 
 // DeviceTokenRequestGrantType defines model for DeviceTokenRequest.GrantType.
 type DeviceTokenRequestGrantType string
-
-// Document defines model for Document.
-type Document struct {
-	// Access What the organization's members may do to a document beyond reading it.
-	Access DocumentAccess `json:"access"`
-
-	// Author The GRN of the member who wrote it.
-	Author string `json:"author"`
-
-	// CanEdit Whether the caller may change the content, the title, the description and the folder: its access is `edit`, or the caller is its author or holds `iam:document.manage`. The caller's `iam:document.write` is separate.
-	CanEdit bool `json:"canEdit"`
-
-	// CanShare Whether the caller may change its access, being its author or a holder of `iam:document.manage`.
-	CanShare    bool      `json:"canShare"`
-	ChangedAt   time.Time `json:"changedAt"`
-	Content     string    `json:"content"`
-	CreatedAt   time.Time `json:"createdAt"`
-	Description string    `json:"description"`
-
-	// Editor The GRN of the member who last changed it, its author until another does.
-	Editor string `json:"editor"`
-
-	// Folder The identifier of the folder it is in, absent at the top.
-	Folder *string        `json:"folder,omitempty"`
-	Format DocumentFormat `json:"format"`
-	Id     string         `json:"id"`
-	Title  string         `json:"title"`
-
-	// Version The number of its latest version of content, 1 when written.
-	Version int `json:"version"`
-}
-
-// DocumentAccess What the organization's members may do to a document beyond reading it.
-type DocumentAccess string
-
-// DocumentChange defines model for DocumentChange.
-type DocumentChange struct {
-	// Access What the organization's members may do to a document beyond reading it.
-	Access      *DocumentAccess `json:"access,omitempty"`
-	Content     *string         `json:"content,omitempty"`
-	Description *string         `json:"description,omitempty"`
-
-	// Folder The identifier of the folder to move it to, empty for the top.
-	Folder *string `json:"folder,omitempty"`
-	Title  *string `json:"title,omitempty"`
-
-	// Version The version the content was written over.
-	Version *int `json:"version,omitempty"`
-}
-
-// DocumentDraft defines model for DocumentDraft.
-type DocumentDraft struct {
-	// Access What the organization's members may do to a document beyond reading it.
-	Access      *DocumentAccess `json:"access,omitempty"`
-	Content     string          `json:"content"`
-	Description *string         `json:"description,omitempty"`
-
-	// Folder The identifier of a folder of the organization, absent for the top.
-	Folder *string        `json:"folder,omitempty"`
-	Format DocumentFormat `json:"format"`
-	Title  string         `json:"title"`
-}
-
-// DocumentFolder defines model for DocumentFolder.
-type DocumentFolder struct {
-	Documents int    `json:"documents"`
-	Id        string `json:"id"`
-	Name      string `json:"name"`
-}
-
-// DocumentFolderDeleted defines model for DocumentFolderDeleted.
-type DocumentFolderDeleted struct {
-	// Released How many documents the folder held, now at the top.
-	Released int `json:"released"`
-}
-
-// DocumentFolderDraft defines model for DocumentFolderDraft.
-type DocumentFolderDraft struct {
-	Name string `json:"name"`
-}
-
-// DocumentFolderList defines model for DocumentFolderList.
-type DocumentFolderList struct {
-	Folders []DocumentFolder `json:"folders"`
-
-	// Top How many documents are in no folder.
-	Top int `json:"top"`
-}
-
-// DocumentFormat defines model for DocumentFormat.
-type DocumentFormat string
-
-// DocumentImport defines model for DocumentImport.
-type DocumentImport struct {
-	Documents []DocumentDraft `json:"documents"`
-}
-
-// DocumentImported defines model for DocumentImported.
-type DocumentImported struct {
-	Documents []DocumentSummary `json:"documents"`
-}
-
-// DocumentList defines model for DocumentList.
-type DocumentList struct {
-	Documents []DocumentSummary `json:"documents"`
-
-	// Next The `before` of the next page, absent on the last.
-	Next *string `json:"next,omitempty"`
-}
-
-// DocumentMove defines model for DocumentMove.
-type DocumentMove struct {
-	// Folder The folder to move into; none is the top.
-	Folder *string `json:"folder,omitempty"`
-}
-
-// DocumentMoved defines model for DocumentMoved.
-type DocumentMoved struct {
-	Moved int `json:"moved"`
-}
-
-// DocumentSummary defines model for DocumentSummary.
-type DocumentSummary struct {
-	// Access What the organization's members may do to a document beyond reading it.
-	Access DocumentAccess `json:"access"`
-
-	// Author The GRN of the member who wrote it.
-	Author      string    `json:"author"`
-	ChangedAt   time.Time `json:"changedAt"`
-	CreatedAt   time.Time `json:"createdAt"`
-	Description string    `json:"description"`
-
-	// Editor The GRN of the member who last changed it, its author until another does.
-	Editor string `json:"editor"`
-
-	// Folder The identifier of the folder it is in, absent at the top.
-	Folder *string        `json:"folder,omitempty"`
-	Format DocumentFormat `json:"format"`
-	Id     string         `json:"id"`
-	Title  string         `json:"title"`
-
-	// Version The number of its latest version of content, 1 when written.
-	Version int `json:"version"`
-}
 
 // Error defines model for Error.
 type Error struct {
@@ -3342,6 +4086,9 @@ type Notifications struct {
 	// Chats A bot writes to the person or replies.
 	Chats bool `json:"chats"`
 
+	// Email The person wants what notifies them sent to their email as well. Off until they turn it on (ADR-0280).
+	Email bool `json:"email"`
+
 	// Faults A bot stops responding or fails to start.
 	Faults bool `json:"faults"`
 
@@ -3352,6 +4099,7 @@ type Notifications struct {
 // NotificationsPatch defines model for NotificationsPatch.
 type NotificationsPatch struct {
 	Chats    *bool `json:"chats,omitempty"`
+	Email    *bool `json:"email,omitempty"`
 	Faults   *bool `json:"faults,omitempty"`
 	HandOffs *bool `json:"handOffs,omitempty"`
 }
@@ -3575,6 +4323,9 @@ type Order struct {
 	Result      string     `json:"result"`
 	State       OrderState `json:"state"`
 	Title       string     `json:"title"`
+
+	// Turn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+	Turn OrderTurn `json:"turn"`
 }
 
 // OrderFor defines model for Order.For.
@@ -3583,8 +4334,13 @@ type OrderFor string
 // OrderState defines model for Order.State.
 type OrderState string
 
+// OrderTurn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+type OrderTurn string
+
 // OrderDetail defines model for OrderDetail.
 type OrderDetail struct {
+	// Files The documents attached and the result files handed over.
+	Files    []OrderFile    `json:"files"`
 	Messages []OrderMessage `json:"messages"`
 	Order    Order          `json:"order"`
 	Steps    []OrderStep    `json:"steps"`
@@ -3592,6 +4348,8 @@ type OrderDetail struct {
 
 // OrderDraft defines model for OrderDraft.
 type OrderDraft struct {
+	// Files The identifiers of files uploaded to attach as documents.
+	Files   *[]string     `json:"files,omitempty"`
 	For     OrderDraftFor `json:"for"`
 	Request *string       `json:"request,omitempty"`
 
@@ -3602,6 +4360,19 @@ type OrderDraft struct {
 
 // OrderDraftFor defines model for OrderDraft.For.
 type OrderDraftFor string
+
+// OrderFile defines model for OrderFile.
+type OrderFile struct {
+	CreatedAt time.Time     `json:"createdAt"`
+	Id        string        `json:"id"`
+	MediaType string        `json:"mediaType"`
+	Name      string        `json:"name"`
+	Role      OrderFileRole `json:"role"`
+	Size      int           `json:"size"`
+}
+
+// OrderFileRole defines model for OrderFile.Role.
+type OrderFileRole string
 
 // OrderList defines model for OrderList.
 type OrderList struct {
@@ -3633,6 +4404,30 @@ type OrderMessageDraft struct {
 type OrderStep struct {
 	At      time.Time `json:"at"`
 	Process string    `json:"process"`
+}
+
+// OrgBotAccess defines model for OrgBotAccess.
+type OrgBotAccess struct {
+	Actor OrgBotAccessActor `json:"actor"`
+	Bot   string            `json:"bot"`
+
+	// BotName The registered bot's name.
+	BotName    string             `json:"botName"`
+	Id         string             `json:"id"`
+	OpenedAt   time.Time          `json:"openedAt"`
+	RecordedAt time.Time          `json:"recordedAt"`
+	Target     OrgBotAccessTarget `json:"target"`
+}
+
+// OrgBotAccessActor defines model for OrgBotAccess.Actor.
+type OrgBotAccessActor string
+
+// OrgBotAccessTarget defines model for OrgBotAccess.Target.
+type OrgBotAccessTarget string
+
+// OrgBotAccessList defines model for OrgBotAccessList.
+type OrgBotAccessList struct {
+	Entries []OrgBotAccess `json:"entries"`
 }
 
 // OrgConsent One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses.
@@ -3685,6 +4480,61 @@ type OrgDeletionPreview struct {
 	//
 	// A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 	Counts OrgDeletionCounts `json:"counts"`
+}
+
+// OrgEvent defines model for OrgEvent.
+type OrgEvent struct {
+	At time.Time `json:"at"`
+
+	// Detail The role a member came in with, the bot's name, or the mail's subject.
+	Detail string       `json:"detail"`
+	Id     string       `json:"id"`
+	Kind   OrgEventKind `json:"kind"`
+
+	// Who The GRN of the principal it concerns.
+	Who     string `json:"who"`
+	WhoName string `json:"whoName"`
+}
+
+// OrgEventKind defines model for OrgEvent.Kind.
+type OrgEventKind string
+
+// OrgEventList defines model for OrgEventList.
+type OrgEventList struct {
+	Events []OrgEvent `json:"events"`
+}
+
+// OrgMail defines model for OrgMail.
+type OrgMail struct {
+	Body       string    `json:"body"`
+	Id         string    `json:"id"`
+	Org        string    `json:"org"`
+	OrgName    string    `json:"orgName"`
+	Sender     string    `json:"sender"`
+	SenderName string    `json:"senderName"`
+	SentAt     time.Time `json:"sentAt"`
+	Subject    string    `json:"subject"`
+}
+
+// OrgMailBody defines model for OrgMailBody.
+type OrgMailBody struct {
+	Body    string `json:"body"`
+	Subject string `json:"subject"`
+}
+
+// OrgMailList defines model for OrgMailList.
+type OrgMailList struct {
+	Mail []OrgMail `json:"mail"`
+}
+
+// OrgMailSent defines model for OrgMailSent.
+type OrgMailSent struct {
+	Id string `json:"id"`
+
+	// Recipients How many members it reached.
+	Recipients int       `json:"recipients"`
+	SentAt     time.Time `json:"sentAt"`
+	Subject    string    `json:"subject"`
 }
 
 // OrgSearch defines model for OrgSearch.
@@ -3953,6 +4803,36 @@ type ProductItemText struct {
 	Title   string  `json:"title"`
 }
 
+// ProductKind What the Store files a product under.
+type ProductKind string
+
+// ProductLimits defines model for ProductLimits.
+type ProductLimits struct {
+	// BotHoursPerMonth The most hours the organization's bots spend on orders in the period; absent when the organization set none.
+	BotHoursPerMonth *int `json:"botHoursPerMonth,omitempty"`
+
+	// BotMinutes The whole minutes the organization's bots spent on orders in the period
+	BotMinutes int `json:"botMinutes"`
+
+	// OrdersPerMonth The most orders the products receive in the period; absent when the organization set none.
+	OrdersPerMonth *int `json:"ordersPerMonth,omitempty"`
+
+	// OrdersPerPersonPerDay The most orders one person places against the products in 24 hours; absent when the organization set none.
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+
+	// Received The orders the products received in the period.
+	Received int       `json:"received"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+}
+
+// ProductLimitsInput defines model for ProductLimitsInput.
+type ProductLimitsInput struct {
+	BotHoursPerMonth      *int `json:"botHoursPerMonth,omitempty"`
+	OrdersPerMonth        *int `json:"ordersPerMonth,omitempty"`
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+}
+
 // ProductList defines model for ProductList.
 type ProductList struct {
 	Products []Product `json:"products"`
@@ -3980,22 +4860,34 @@ type ProductProcessDraft struct {
 
 // ProductPromotion What the Store shows of a product.
 type ProductPromotion struct {
+	// DurationHours Hours the product usually takes; 0 or left out for none stated.
+	DurationHours *int `json:"durationHours,omitempty"`
+
 	// Image A data: URL of a PNG, JPEG, WebP or GIF, empty for none.
 	Image *string `json:"image,omitempty"`
 
 	// Introduction Plain text of at most 128 KiB.
 	Introduction string `json:"introduction"`
-	Summary      string `json:"summary"`
-	Title        string `json:"title"`
+
+	// Kind What the Store files a product under.
+	Kind    *ProductKind `json:"kind,omitempty"`
+	Summary string       `json:"summary"`
+	Title   string       `json:"title"`
 }
 
 // ProductPromotionView defines model for ProductPromotionView.
 type ProductPromotionView struct {
+	// DurationHours How many hours the product usually takes; 0 where its maker states none.
+	DurationHours int `json:"durationHours"`
+
 	// HasImage The cover is read at the product's image path.
 	HasImage     bool   `json:"hasImage"`
 	Introduction string `json:"introduction"`
-	Summary      string `json:"summary"`
-	Title        string `json:"title"`
+
+	// Kind What the Store files a product under.
+	Kind    ProductKind `json:"kind"`
+	Summary string      `json:"summary"`
+	Title   string      `json:"title"`
 }
 
 // ProductPublication defines model for ProductPublication.
@@ -4257,15 +5149,45 @@ type SessionToken struct {
 // SessionTokenTokenType defines model for SessionToken.TokenType.
 type SessionTokenTokenType string
 
+// StoreChainLink One process of how a product is made and the ones after it.
+type StoreChainLink struct {
+	Id   string   `json:"id"`
+	Name string   `json:"name"`
+	Next []string `json:"next"`
+}
+
+// StoreMaker What the Store says of the organization that makes a product.
+type StoreMaker struct {
+	// Bots Its active registered bots.
+	Bots int `json:"bots"`
+
+	// People Its members.
+	People int `json:"people"`
+
+	// Products Its published products.
+	Products int `json:"products"`
+}
+
 // StoreProduct defines model for StoreProduct.
 type StoreProduct struct {
-	CreatedAt time.Time `json:"createdAt"`
-	HasImage  bool      `json:"hasImage"`
-	Id        string    `json:"id"`
+	// Chain How the product is made, its processes in the order they were added. Left out of the listing.
+	Chain     *[]StoreChainLink `json:"chain,omitempty"`
+	CreatedAt time.Time         `json:"createdAt"`
+
+	// DurationHours Hours the product usually takes; 0 where none is stated.
+	DurationHours int    `json:"durationHours"`
+	HasImage      bool   `json:"hasImage"`
+	Id            string `json:"id"`
 
 	// Introduction The introduction; the listing leaves it empty.
 	Introduction string `json:"introduction"`
-	Name         string `json:"name"`
+
+	// Kind What the Store files a product under.
+	Kind ProductKind `json:"kind"`
+
+	// Maker What the Store says of the organization that makes a product.
+	Maker *StoreMaker `json:"maker,omitempty"`
+	Name  string      `json:"name"`
 
 	// Org The maker organization's identifier.
 	Org     string `json:"org"`
@@ -4399,14 +5321,26 @@ type ChatWith = string
 // ContractVersion defines model for contractVersion.
 type ContractVersion = string
 
+// CoworkCopySource defines model for coworkCopySource.
+type CoworkCopySource = string
+
+// CoworkMeetingID defines model for coworkMeeting.
+type CoworkMeetingID = string
+
+// CoworkNodeID defines model for coworkNode.
+type CoworkNodeID = string
+
+// CoworkRoomBefore defines model for coworkRoomBefore.
+type CoworkRoomBefore = string
+
+// CoworkShareID defines model for coworkShare.
+type CoworkShareID = string
+
 // DeclarationID defines model for declaration.
 type DeclarationID = string
 
-// DocumentID defines model for document.
-type DocumentID = string
-
-// DocumentFolderID defines model for documentFolder.
-type DocumentFolderID = string
+// FileName defines model for fileName.
+type FileName = string
 
 // GroupSlug defines model for group.
 type GroupSlug = string
@@ -4438,11 +5372,23 @@ type OperatorSlug = string
 // OrderID defines model for order.
 type OrderID = string
 
+// OrderFileID defines model for orderFile.
+type OrderFileID = string
+
 // Org defines model for org.
 type Org = string
 
 // OtherSlug defines model for other.
 type OtherSlug = string
+
+// PageBefore defines model for pageBefore.
+type PageBefore = time.Time
+
+// PageBeforeId defines model for pageBeforeId.
+type PageBeforeId = string
+
+// PageLimit defines model for pageLimit.
+type PageLimit = int
 
 // PageSize defines model for pageSize.
 type PageSize = int32
@@ -4490,6 +5436,24 @@ type OauthCallbackParams struct {
 type ListMyBotRepliesParams struct {
 	// Before Only replies stored before this time.
 	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ExportCoworkSharedPageParams defines parameters for ExportCoworkSharedPage.
+type ExportCoworkSharedPageParams struct {
+	// Format The file the page is exported to.
+	Format CoworkExportFormat `form:"format" json:"format"`
+}
+
+// ListMyOrgMailParams defines parameters for ListMyOrgMail.
+type ListMyOrgMailParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListOrgsParams defines parameters for ListOrgs.
@@ -4575,6 +5539,42 @@ type ReadChatParams struct {
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
 
+// ListCoworkMemoryParams defines parameters for ListCoworkMemory.
+type ListCoworkMemoryParams struct {
+	// Parent The path of a drawer in the bot's memory, names joined by `/`.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// ListCoworkNodesParams defines parameters for ListCoworkNodes.
+type ListCoworkNodesParams struct {
+	// Parent The path of a drawer, names joined by `/`.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+
+	// After The name the page before ended at.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// ExportCoworkNodeParams defines parameters for ExportCoworkNode.
+type ExportCoworkNodeParams struct {
+	// Format The file the page is exported to.
+	Format CoworkExportFormat `form:"format" json:"format"`
+}
+
+// ListCoworkRoomMessagesParams defines parameters for ListCoworkRoomMessages.
+type ListCoworkRoomMessagesParams struct {
+	// Before The `next` of the later page; the latest page where absent.
+	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// SearchCoworkParams defines parameters for SearchCowork.
+type SearchCoworkParams struct {
+	Q string `form:"q" json:"q"`
+
+	// Under The path of the drawer or subtree to search.
+	Under *string `form:"under,omitempty" json:"under,omitempty"`
+}
+
 // ListCredentialEventsParams defines parameters for ListCredentialEvents.
 type ListCredentialEventsParams struct {
 	// Subject The GRN of the operator, agent or supervisor.
@@ -4585,13 +5585,16 @@ type ListCredentialEventsParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
-// ListDocumentsParams defines parameters for ListDocuments.
-type ListDocumentsParams struct {
-	// Folder A folder's identifier, or `top`.
-	Folder *string `form:"folder,omitempty" json:"folder,omitempty"`
+// ListOrgEventsParams defines parameters for ListOrgEvents.
+type ListOrgEventsParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
 
-	// Before The `next` of the page before, to read the page after it. Opaque.
-	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListGroupsParams defines parameters for ListGroups.
@@ -4678,11 +5681,29 @@ type ListPermissionHoldersParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// AddOrderResultParams defines parameters for AddOrderResult.
+type AddOrderResultParams struct {
+	// Name The file's name, without a path.
+	Name FileName `form:"name" json:"name"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	// Limit Maximum entries to return; 0 means no limit.
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListOrgRegisteredBotAccessParams defines parameters for ListOrgRegisteredBotAccess.
+type ListOrgRegisteredBotAccessParams struct {
+	// Before Only what happened before this time.
+	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
+	// Limit At most this many, 1 to 100.
+	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRegisteredBotAccessParams defines parameters for ListRegisteredBotAccess.
@@ -4715,6 +5736,12 @@ type ReadBotChatParams struct {
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
 
+// ListBotCoworkRoomMessagesParams defines parameters for ListBotCoworkRoomMessages.
+type ListBotCoworkRoomMessagesParams struct {
+	// Before The `next` of the later page; the latest page where absent.
+	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // SearchOrgParams defines parameters for SearchOrg.
 type SearchOrgParams struct {
 	// Q What to find, 1 to 100 characters once trimmed.
@@ -4743,10 +5770,19 @@ type DescribeGrnParams struct {
 	Grn string `form:"grn" json:"grn"`
 }
 
+// UploadOrderFileParams defines parameters for UploadOrderFile.
+type UploadOrderFileParams struct {
+	// Name The file's name, without a path.
+	Name FileName `form:"name" json:"name"`
+}
+
 // ListStoreProductsParams defines parameters for ListStoreProducts.
 type ListStoreProductsParams struct {
 	// Q Words the title, short intro or organization name holds.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Kind Only the products of this kind.
+	Kind *ProductKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
@@ -4778,6 +5814,21 @@ type RegisterPasswordJSONRequestBody = PasswordRegistration
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UserPatch
+
+// PutCoworkCopyJSONRequestBody defines body for PutCoworkCopy for application/json ContentType.
+type PutCoworkCopyJSONRequestBody = CoworkCopyWrite
+
+// CommentCoworkCopyJSONRequestBody defines body for CommentCoworkCopy for application/json ContentType.
+type CommentCoworkCopyJSONRequestBody = CoworkCommentDraft
+
+// SetCoworkCopySharesJSONRequestBody defines body for SetCoworkCopyShares for application/json ContentType.
+type SetCoworkCopySharesJSONRequestBody = CoworkShareList
+
+// ChangeCoworkSharedPageJSONRequestBody defines body for ChangeCoworkSharedPage for application/json ContentType.
+type ChangeCoworkSharedPageJSONRequestBody = CoworkSharedChange
+
+// CommentCoworkSharedPageJSONRequestBody defines body for CommentCoworkSharedPage for application/json ContentType.
+type CommentCoworkSharedPageJSONRequestBody = CoworkCommentDraft
 
 // CreateMyDeclarationJSONRequestBody defines body for CreateMyDeclaration for application/json ContentType.
 type CreateMyDeclarationJSONRequestBody = DeclarationWrite
@@ -4836,20 +5887,38 @@ type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
 
-// CreateDocumentFolderJSONRequestBody defines body for CreateDocumentFolder for application/json ContentType.
-type CreateDocumentFolderJSONRequestBody = DocumentFolderDraft
+// RememberCoworkJSONRequestBody defines body for RememberCowork for application/json ContentType.
+type RememberCoworkJSONRequestBody = CoworkNodeDraft
 
-// CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
-type CreateDocumentJSONRequestBody = DocumentDraft
+// ChangeCoworkMemoryJSONRequestBody defines body for ChangeCoworkMemory for application/json ContentType.
+type ChangeCoworkMemoryJSONRequestBody = CoworkNodeChange
 
-// ImportDocumentsJSONRequestBody defines body for ImportDocuments for application/json ContentType.
-type ImportDocumentsJSONRequestBody = DocumentImport
+// CreateCoworkNodeJSONRequestBody defines body for CreateCoworkNode for application/json ContentType.
+type CreateCoworkNodeJSONRequestBody = CoworkNodeDraft
 
-// MoveOwnDocumentsJSONRequestBody defines body for MoveOwnDocuments for application/json ContentType.
-type MoveOwnDocumentsJSONRequestBody = DocumentMove
+// ChangeCoworkNodeJSONRequestBody defines body for ChangeCoworkNode for application/json ContentType.
+type ChangeCoworkNodeJSONRequestBody = CoworkNodeChange
 
-// ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
-type ChangeDocumentJSONRequestBody = DocumentChange
+// CommentCoworkNodeJSONRequestBody defines body for CommentCoworkNode for application/json ContentType.
+type CommentCoworkNodeJSONRequestBody = CoworkCommentDraft
+
+// MoveCoworkNodeJSONRequestBody defines body for MoveCoworkNode for application/json ContentType.
+type MoveCoworkNodeJSONRequestBody = CoworkNodeMove
+
+// StartCoworkMeetingJSONRequestBody defines body for StartCoworkMeeting for application/json ContentType.
+type StartCoworkMeetingJSONRequestBody = CoworkMeetingDraft
+
+// AddCoworkMeetingTodoJSONRequestBody defines body for AddCoworkMeetingTodo for application/json ContentType.
+type AddCoworkMeetingTodoJSONRequestBody = CoworkActionItem
+
+// SetCoworkRoomMembersJSONRequestBody defines body for SetCoworkRoomMembers for application/json ContentType.
+type SetCoworkRoomMembersJSONRequestBody = CoworkRoomMembers
+
+// PostCoworkRoomMessageJSONRequestBody defines body for PostCoworkRoomMessage for application/json ContentType.
+type PostCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
+
+// SetCoworkSharesJSONRequestBody defines body for SetCoworkShares for application/json ContentType.
+type SetCoworkSharesJSONRequestBody = CoworkShareList
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupCreate
@@ -4889,6 +5958,9 @@ type PutInstanceDeclarationJSONRequestBody = DeclarationWrite
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationCreate
+
+// SendOrgMailJSONRequestBody defines body for SendOrgMail for application/json ContentType.
+type SendOrgMailJSONRequestBody = OrgMailBody
 
 // UpdateOrgMemberJSONRequestBody defines body for UpdateOrgMember for application/json ContentType.
 type UpdateOrgMemberJSONRequestBody = MemberUpdate
@@ -4931,6 +6003,9 @@ type ChangeProductItemJSONRequestBody = ProductItemText
 
 // HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
 type HandOnProductItemJSONRequestBody = ProductHandOn
+
+// SetProductLimitsJSONRequestBody defines body for SetProductLimits for application/json ContentType.
+type SetProductLimitsJSONRequestBody = ProductLimitsInput
 
 // SayToOrdererJSONRequestBody defines body for SayToOrderer for application/json ContentType.
 type SayToOrdererJSONRequestBody = OrderMessageDraft
@@ -4976,6 +6051,18 @@ type ApproveBotRegistrationJSONRequestBody = BotApproval
 
 // PostBotChatMessageJSONRequestBody defines body for PostBotChatMessage for application/json ContentType.
 type PostBotChatMessageJSONRequestBody = ChatDraft
+
+// PostBotCoworkRoomMessageJSONRequestBody defines body for PostBotCoworkRoomMessage for application/json ContentType.
+type PostBotCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
+
+// RecordCoworkTodoRunJSONRequestBody defines body for RecordCoworkTodoRun for application/json ContentType.
+type RecordCoworkTodoRunJSONRequestBody = CoworkTodoRunReport
+
+// ChangeBotCoworkSharedPageJSONRequestBody defines body for ChangeBotCoworkSharedPage for application/json ContentType.
+type ChangeBotCoworkSharedPageJSONRequestBody = CoworkSharedChange
+
+// CommentBotCoworkSharedPageJSONRequestBody defines body for CommentBotCoworkSharedPage for application/json ContentType.
+type CommentBotCoworkSharedPageJSONRequestBody = CoworkCommentDraft
 
 // SetBotIsolationJSONRequestBody defines body for SetBotIsolation for application/json ContentType.
 type SetBotIsolationJSONRequestBody = BotIsolationBody
@@ -5081,6 +6168,42 @@ type ServerInterface interface {
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	// (GET /me/bot-replies)
 	ListMyBotReplies(w http.ResponseWriter, r *http.Request, params ListMyBotRepliesParams)
+	// ListCoworkCopies The caller's shared personal pages.
+	// (GET /me/cowork/copies)
+	ListCoworkCopies(w http.ResponseWriter, r *http.Request)
+	// DeleteCoworkCopy Stop sharing a personal page, deleting its copy.
+	// (DELETE /me/cowork/copies/{source})
+	DeleteCoworkCopy(w http.ResponseWriter, r *http.Request, coworkCopySource CoworkCopySource)
+	// GetCoworkCopy One shared personal page, with who it is shared with and its comments.
+	// (GET /me/cowork/copies/{source})
+	GetCoworkCopy(w http.ResponseWriter, r *http.Request, coworkCopySource CoworkCopySource)
+	// PutCoworkCopy Keep or bring in step the copy of a shared personal page.
+	// (PUT /me/cowork/copies/{source})
+	PutCoworkCopy(w http.ResponseWriter, r *http.Request, coworkCopySource CoworkCopySource)
+	// CommentCoworkCopy Comment on a shared personal page as its owner.
+	// (POST /me/cowork/copies/{source}/comments)
+	CommentCoworkCopy(w http.ResponseWriter, r *http.Request, coworkCopySource CoworkCopySource)
+	// SetCoworkCopyShares Set who a shared personal page is shared with.
+	// (PUT /me/cowork/copies/{source}/shares)
+	SetCoworkCopyShares(w http.ResponseWriter, r *http.Request, coworkCopySource CoworkCopySource)
+	// ListCoworkRecipients Who the caller may share a personal page with.
+	// (GET /me/cowork/recipients)
+	ListCoworkRecipients(w http.ResponseWriter, r *http.Request)
+	// ListCoworkSharedWithMe The pages shared with the caller.
+	// (GET /me/cowork/shared)
+	ListCoworkSharedWithMe(w http.ResponseWriter, r *http.Request)
+	// GetCoworkSharedPage Read a page shared with the caller.
+	// (GET /me/cowork/shared/{share})
+	GetCoworkSharedPage(w http.ResponseWriter, r *http.Request, coworkShareID CoworkShareID)
+	// ChangeCoworkSharedPage Change the body of a page shared with the caller to edit.
+	// (PATCH /me/cowork/shared/{share})
+	ChangeCoworkSharedPage(w http.ResponseWriter, r *http.Request, coworkShareID CoworkShareID)
+	// CommentCoworkSharedPage Comment on a page shared with the caller.
+	// (POST /me/cowork/shared/{share}/comments)
+	CommentCoworkSharedPage(w http.ResponseWriter, r *http.Request, coworkShareID CoworkShareID)
+	// ExportCoworkSharedPage Export a page shared with the caller as a file.
+	// (GET /me/cowork/shared/{share}/export)
+	ExportCoworkSharedPage(w http.ResponseWriter, r *http.Request, coworkShareID CoworkShareID, params ExportCoworkSharedPageParams)
 	// ListMyDeclarations List the declarations the signed-in person placed on their own default-cluster instance.
 	// (GET /me/default-cluster/declarations)
 	ListMyDeclarations(w http.ResponseWriter, r *http.Request)
@@ -5138,6 +6261,9 @@ type ServerInterface interface {
 	// ReissueMyInstanceRegistrationToken Answer a new registration token for one of the signed-in person's instances.
 	// (POST /me/installations/{installation}/instances/{instance}/registration-token)
 	ReissueMyInstanceRegistrationToken(w http.ResponseWriter, r *http.Request, installationSlug InstallationSlug, instanceSlug InstanceSlug)
+	// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
+	// (GET /me/org-mail)
+	ListMyOrgMail(w http.ResponseWriter, r *http.Request, params ListMyOrgMailParams)
 	// GetMyPreferences Read the signed-in user's preferences.
 	// (GET /me/preferences)
 	GetMyPreferences(w http.ResponseWriter, r *http.Request)
@@ -5258,6 +6384,9 @@ type ServerInterface interface {
 	// ListChats List the caller's conversations. Requires `iam:chat.read`.
 	// (GET /orgs/{org}/chat)
 	ListChats(w http.ResponseWriter, r *http.Request, org Org, params ListChatsParams)
+	// ListChatBots List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
+	// (GET /orgs/{org}/chat/bots)
+	ListChatBots(w http.ResponseWriter, r *http.Request, org Org)
 	// ListChatMessages Read one conversation. Requires `iam:chat.read`.
 	// (GET /orgs/{org}/chat/messages)
 	ListChatMessages(w http.ResponseWriter, r *http.Request, org Org, params ListChatMessagesParams)
@@ -5276,42 +6405,135 @@ type ServerInterface interface {
 	// GrantOrgConsent Grant the org's half of a cross-organization consent. Requires the `admin` role.
 	// (PUT /orgs/{org}/consents/{other})
 	GrantOrgConsent(w http.ResponseWriter, r *http.Request, org Org, otherSlug OtherSlug)
+	// ListCoworkMemory List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	// (GET /orgs/{org}/cowork/memory/{bot})
+	ListCoworkMemory(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, params ListCoworkMemoryParams)
+	// RememberCowork Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	// (POST /orgs/{org}/cowork/memory/{bot})
+	RememberCowork(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
+	// ForgetCoworkMemory Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
+	// (DELETE /orgs/{org}/cowork/memory/{bot}/{node})
+	ForgetCoworkMemory(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID)
+	// GetCoworkMemory Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+	// (GET /orgs/{org}/cowork/memory/{bot}/{node})
+	GetCoworkMemory(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID)
+	// ChangeCoworkMemory Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+	// (PATCH /orgs/{org}/cowork/memory/{bot}/{node})
+	ChangeCoworkMemory(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID)
+	// ListMyCoworkSchedule The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/my-schedule)
+	ListMyCoworkSchedule(w http.ResponseWriter, r *http.Request, org Org)
+	// ListMyCoworkTodos The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/my-todos)
+	ListMyCoworkTodos(w http.ResponseWriter, r *http.Request, org Org)
+	// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes)
+	ListCoworkNodes(w http.ResponseWriter, r *http.Request, org Org, params ListCoworkNodesParams)
+	// CreateCoworkNode Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes)
+	CreateCoworkNode(w http.ResponseWriter, r *http.Request, org Org)
+	// TrashCoworkNode Move a node and what it holds to the trash. Requires `iam:document.write`.
+	// (DELETE /orgs/{org}/cowork/nodes/{node})
+	TrashCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// GetCoworkNode Read a node of the organization's Cowork. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node})
+	GetCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// ChangeCoworkNode Change a node's body, properties or drawer. Requires `iam:document.write`.
+	// (PATCH /orgs/{org}/cowork/nodes/{node})
+	ChangeCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/backlinks)
+	ListCoworkBacklinks(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// ListCoworkComments The comments on a page. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/comments)
+	ListCoworkComments(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// CommentCoworkNode Comment on a page. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/comments)
+	CommentCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// ExportCoworkNode Export a page as a file. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/export)
+	ExportCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID, params ExportCoworkNodeParams)
+	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/file)
+	GetCoworkFile(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// PutCoworkFile Keep a file in a file node. Requires `iam:document.write`.
+	// (PUT /orgs/{org}/cowork/nodes/{node}/file)
+	PutCoworkFile(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// MoveCoworkNode Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/move)
+	MoveCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// UnpinCoworkNode Unpin a node. Requires `iam:document.write`.
+	// (DELETE /orgs/{org}/cowork/nodes/{node}/pin)
+	UnpinCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// PinCoworkNode Pin a node for the organization. Requires `iam:document.write`.
+	// (PUT /orgs/{org}/cowork/nodes/{node}/pin)
+	PinCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// UnpublishCoworkNode Take a page off its public link. Requires `iam:document.write`.
+	// (DELETE /orgs/{org}/cowork/nodes/{node}/publication)
+	UnpublishCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// PublishCoworkNode Publish a page at a public link. Requires `iam:document.write`.
+	// (PUT /orgs/{org}/cowork/nodes/{node}/publication)
+	PublishCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// PurgeCoworkNode Delete for good a node in the trash. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/purge)
+	PurgeCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// RestoreCoworkNode Bring a node back from the trash. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/restore)
+	RestoreCoworkNode(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// GetCoworkRoom Who is in a chat room and its meetings. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/room)
+	GetCoworkRoom(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// StartCoworkMeeting Start a meeting in a chat room. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/room/meetings)
+	StartCoworkMeeting(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// EndCoworkMeeting End a meeting of a chat room. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end)
+	EndCoworkMeeting(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID)
+	// AddCoworkMeetingTodo Add an action item of a meeting. Requires `iam:document.write`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos)
+	AddCoworkMeetingTodo(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID, coworkMeetingID CoworkMeetingID)
+	// SetCoworkRoomMembers Set who is in a chat room. Requires `iam:document.write`.
+	// (PUT /orgs/{org}/cowork/nodes/{node}/room/members)
+	SetCoworkRoomMembers(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// ListCoworkRoomMessages Read a chat room. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/room/messages)
+	ListCoworkRoomMessages(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID, params ListCoworkRoomMessagesParams)
+	// PostCoworkRoomMessage Say something in a chat room. Requires `iam:chat.post`.
+	// (POST /orgs/{org}/cowork/nodes/{node}/room/messages)
+	PostCoworkRoomMessage(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// GetCoworkSharing Who a page is shared with and whether it is published. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/sharing)
+	GetCoworkSharing(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// SetCoworkShares Set who a page is shared with. Requires `iam:document.write`.
+	// (PUT /orgs/{org}/cowork/nodes/{node}/sharing)
+	SetCoworkShares(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/versions)
+	ListCoworkNodeVersions(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID)
+	// GetCoworkNodeVersion Read one version of a node. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/nodes/{node}/versions/{version})
+	GetCoworkNodeVersion(w http.ResponseWriter, r *http.Request, org Org, coworkNodeID CoworkNodeID, version int)
+	// ListCoworkPins The organization's pinned nodes. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/pins)
+	ListCoworkPins(w http.ResponseWriter, r *http.Request, org Org)
+	// SearchCowork Search the organization's Cowork. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/search)
+	SearchCowork(w http.ResponseWriter, r *http.Request, org Org, params SearchCoworkParams)
+	// GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/tree)
+	GetCoworkTree(w http.ResponseWriter, r *http.Request, org Org)
+	// GetCoworkUsage How much the organization's Cowork holds. Requires `iam:document.read`.
+	// (GET /orgs/{org}/cowork/usage)
+	GetCoworkUsage(w http.ResponseWriter, r *http.Request, org Org)
 	// ListCredentialEvents List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 	// (GET /orgs/{org}/credential-events)
 	ListCredentialEvents(w http.ResponseWriter, r *http.Request, org Org, params ListCredentialEventsParams)
 	// GetOrgDeletionPreview What deleting the organization would destroy. Requires the `owner` role.
 	// (GET /orgs/{org}/deletion-preview)
 	GetOrgDeletionPreview(w http.ResponseWriter, r *http.Request, org Org)
-	// ListDocumentFolders List the organization's document folders. Requires `iam:document.read`.
-	// (GET /orgs/{org}/document-folders)
-	ListDocumentFolders(w http.ResponseWriter, r *http.Request, org Org)
-	// CreateDocumentFolder Make a document folder. Requires `iam:document.write`.
-	// (POST /orgs/{org}/document-folders)
-	CreateDocumentFolder(w http.ResponseWriter, r *http.Request, org Org)
-	// DeleteDocumentFolder Delete a document folder. Requires `iam:document.manage`.
-	// (DELETE /orgs/{org}/document-folders/{folder})
-	DeleteDocumentFolder(w http.ResponseWriter, r *http.Request, org Org, documentFolderID DocumentFolderID)
-	// ListDocuments List the organization's documents. Requires `iam:document.read`.
-	// (GET /orgs/{org}/documents)
-	ListDocuments(w http.ResponseWriter, r *http.Request, org Org, params ListDocumentsParams)
-	// CreateDocument Write a new document. Requires `iam:document.write`.
-	// (POST /orgs/{org}/documents)
-	CreateDocument(w http.ResponseWriter, r *http.Request, org Org)
-	// ImportDocuments Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
-	// (POST /orgs/{org}/documents/import)
-	ImportDocuments(w http.ResponseWriter, r *http.Request, org Org)
-	// MoveOwnDocuments Move the documents the caller made into a folder. Requires `iam:document.write`.
-	// (POST /orgs/{org}/documents/mine)
-	MoveOwnDocuments(w http.ResponseWriter, r *http.Request, org Org)
-	// DeleteDocument Delete a document. Requires `iam:document.write`.
-	// (DELETE /orgs/{org}/documents/{document})
-	DeleteDocument(w http.ResponseWriter, r *http.Request, org Org, documentID DocumentID)
-	// GetDocument Read a document. Requires `iam:document.read`.
-	// (GET /orgs/{org}/documents/{document})
-	GetDocument(w http.ResponseWriter, r *http.Request, org Org, documentID DocumentID)
-	// ChangeDocument Change a document. Requires `iam:document.write`.
-	// (PATCH /orgs/{org}/documents/{document})
-	ChangeDocument(w http.ResponseWriter, r *http.Request, org Org, documentID DocumentID)
+	// ListOrgEvents Read what happened in an organization beyond its audit records. Requires the `admin` role.
+	// (GET /orgs/{org}/events)
+	ListOrgEvents(w http.ResponseWriter, r *http.Request, org Org, params ListOrgEventsParams)
 	// ListGroups List an organization's groups. Requires the `member` role.
 	// (GET /orgs/{org}/groups)
 	ListGroups(w http.ResponseWriter, r *http.Request, org Org, params ListGroupsParams)
@@ -5432,6 +6654,9 @@ type ServerInterface interface {
 	// LeaveOrg Leave the organization. Requires membership.
 	// (POST /orgs/{org}/leave)
 	LeaveOrg(w http.ResponseWriter, r *http.Request, org Org)
+	// SendOrgMail Send one mail to every member of an organization. Requires the `admin` role.
+	// (POST /orgs/{org}/mail)
+	SendOrgMail(w http.ResponseWriter, r *http.Request, org Org)
 	// ListOrgMembers List members of an organization. Requires the `member` role.
 	// (GET /orgs/{org}/members)
 	ListOrgMembers(w http.ResponseWriter, r *http.Request, org Org)
@@ -5513,9 +6738,24 @@ type ServerInterface interface {
 	// HandOnProductItem Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
 	// (POST /orgs/{org}/product-items/{item}/hand-on)
 	HandOnProductItem(w http.ResponseWriter, r *http.Request, org Org, productItemID ProductItemID)
+	// GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+	// (GET /orgs/{org}/product-limits)
+	GetProductLimits(w http.ResponseWriter, r *http.Request, org Org)
+	// SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	// (PUT /orgs/{org}/product-limits)
+	SetProductLimits(w http.ResponseWriter, r *http.Request, org Org)
 	// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
 	// (GET /orgs/{org}/product-orders/{order})
 	GetReceivedOrder(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID)
+	// AddOrderResult Hand over a result file of an order. Requires `iam:product.work`.
+	// (POST /orgs/{org}/product-orders/{order}/files)
+	AddOrderResult(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID, params AddOrderResultParams)
+	// RemoveOrderResult Remove a result file of an order. Requires `iam:product.work`.
+	// (DELETE /orgs/{org}/product-orders/{order}/files/{file})
+	RemoveOrderResult(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID, orderFileID OrderFileID)
+	// GetReceivedOrderFile Download a file of an order the organization received. Requires `iam:product.read`.
+	// (GET /orgs/{org}/product-orders/{order}/files/{file})
+	GetReceivedOrderFile(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID, orderFileID OrderFileID)
 	// SayToOrderer Write to the orderer of an order the organization received. Requires `iam:product.work`.
 	// (POST /orgs/{org}/product-orders/{order}/messages)
 	SayToOrderer(w http.ResponseWriter, r *http.Request, org Org, orderID OrderID)
@@ -5582,6 +6822,9 @@ type ServerInterface interface {
 	// RemoveProjectMember Remove a member from a project. Requires the `admin` role.
 	// (DELETE /orgs/{org}/projects/{project}/members/{member})
 	RemoveProjectMember(w http.ResponseWriter, r *http.Request, org Org, projectSlug ProjectSlug, memberGrn MemberGrn)
+	// ListOrgRegisteredBotAccess Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+	// (GET /orgs/{org}/registered-bot-access)
+	ListOrgRegisteredBotAccess(w http.ResponseWriter, r *http.Request, org Org, params ListOrgRegisteredBotAccessParams)
 	// ListRegisteredBots List the personal bots registered with an organization. Requires the `member` role.
 	// (GET /orgs/{org}/registered-bots)
 	ListRegisteredBots(w http.ResponseWriter, r *http.Request, org Org)
@@ -5618,6 +6861,27 @@ type ServerInterface interface {
 	// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
 	// (POST /orgs/{org}/registered-bots/{bot}/chat/read)
 	ReadBotChat(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, params ReadBotChatParams)
+	// ListBotCoworkRoomMessages Read a chat room the registered bot is in. Presents the bot's credential.
+	// (GET /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages)
+	ListBotCoworkRoomMessages(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, params ListBotCoworkRoomMessagesParams)
+	// PostBotCoworkRoomMessage Say something in a chat room as the registered bot. Presents the bot's credential.
+	// (POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages)
+	PostBotCoworkRoomMessage(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID)
+	// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	// (POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs)
+	RecordCoworkTodoRun(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID)
+	// ListBotCoworkShared The pages shared with the registered bot. Presents the bot's credential.
+	// (GET /orgs/{org}/registered-bots/{bot}/cowork/shared)
+	ListBotCoworkShared(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
+	// GetBotCoworkSharedPage Read a page shared with the registered bot. Presents the bot's credential.
+	// (GET /orgs/{org}/registered-bots/{bot}/cowork/shared/{share})
+	GetBotCoworkSharedPage(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID)
+	// ChangeBotCoworkSharedPage Change a page shared with the registered bot to edit. Presents the bot's credential.
+	// (PATCH /orgs/{org}/registered-bots/{bot}/cowork/shared/{share})
+	ChangeBotCoworkSharedPage(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID)
+	// CommentBotCoworkSharedPage Comment on a page shared with the registered bot. Presents the bot's credential.
+	// (POST /orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments)
+	CommentBotCoworkSharedPage(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug, coworkShareID CoworkShareID)
 	// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
 	// (POST /orgs/{org}/registered-bots/{bot}/credential)
 	IssueRegisteredBotCredential(w http.ResponseWriter, r *http.Request, org Org, registeredBotSlug RegisteredBotSlug)
@@ -5663,12 +6927,18 @@ type ServerInterface interface {
 	// ChangeWorkItem Move a work item. Requires `iam:work.update`.
 	// (PATCH /orgs/{org}/work-items/{item})
 	ChangeWorkItem(w http.ResponseWriter, r *http.Request, org Org, item string)
+	// GetPublishedCoworkPage Read a published page.
+	// (GET /published/{token})
+	GetPublishedCoworkPage(w http.ResponseWriter, r *http.Request, token string)
 	// GetRegistry List the services, their types and their actions. Requires a signed-in caller.
 	// (GET /registry)
 	GetRegistry(w http.ResponseWriter, r *http.Request)
 	// DescribeGrn Describe a GRN's service, type, parent and actions. Requires a signed-in caller.
 	// (GET /registry/grn)
 	DescribeGrn(w http.ResponseWriter, r *http.Request, params DescribeGrnParams)
+	// UploadOrderFile Upload a document to attach to an order. Requires a signed-in person.
+	// (POST /store/files)
+	UploadOrderFile(w http.ResponseWriter, r *http.Request, params UploadOrderFileParams)
 	// ListMyOrders List the orders the caller placed. Requires a signed-in person.
 	// (GET /store/orders)
 	ListMyOrders(w http.ResponseWriter, r *http.Request)
@@ -5678,6 +6948,9 @@ type ServerInterface interface {
 	// AskOrderChanges Ask for changes to a delivered order. Requires a signed-in person.
 	// (POST /store/orders/{order}/changes)
 	AskOrderChanges(w http.ResponseWriter, r *http.Request, orderID OrderID)
+	// GetMyOrderFile Download a file of an order the caller placed. Requires a signed-in person.
+	// (GET /store/orders/{order}/files/{file})
+	GetMyOrderFile(w http.ResponseWriter, r *http.Request, orderID OrderID, orderFileID OrderFileID)
 	// SayToMaker Write to the maker of an order the caller placed. Requires a signed-in person.
 	// (POST /store/orders/{order}/messages)
 	SayToMaker(w http.ResponseWriter, r *http.Request, orderID OrderID)
@@ -6150,6 +7423,298 @@ func (siw *ServerInterfaceWrapper) ListMyBotReplies(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyBotReplies(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkCopies operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkCopies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkCopies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCoworkCopy operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCoworkCopy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var coworkCopySource CoworkCopySource
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &coworkCopySource, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCoworkCopy(w, r, coworkCopySource)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkCopy operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkCopy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var coworkCopySource CoworkCopySource
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &coworkCopySource, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkCopy(w, r, coworkCopySource)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCoworkCopy operation middleware
+func (siw *ServerInterfaceWrapper) PutCoworkCopy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var coworkCopySource CoworkCopySource
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &coworkCopySource, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCoworkCopy(w, r, coworkCopySource)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentCoworkCopy operation middleware
+func (siw *ServerInterfaceWrapper) CommentCoworkCopy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var coworkCopySource CoworkCopySource
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &coworkCopySource, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentCoworkCopy(w, r, coworkCopySource)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCoworkCopyShares operation middleware
+func (siw *ServerInterfaceWrapper) SetCoworkCopyShares(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var coworkCopySource CoworkCopySource
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &coworkCopySource, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCoworkCopyShares(w, r, coworkCopySource)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkRecipients operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkRecipients(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkRecipients(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkSharedWithMe operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkSharedWithMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkSharedWithMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkSharedPage operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkSharedPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "share" -------------
+	var coworkShareID CoworkShareID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "share", r.PathValue("share"), &coworkShareID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "share", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkSharedPage(w, r, coworkShareID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeCoworkSharedPage operation middleware
+func (siw *ServerInterfaceWrapper) ChangeCoworkSharedPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "share" -------------
+	var coworkShareID CoworkShareID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "share", r.PathValue("share"), &coworkShareID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "share", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeCoworkSharedPage(w, r, coworkShareID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentCoworkSharedPage operation middleware
+func (siw *ServerInterfaceWrapper) CommentCoworkSharedPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "share" -------------
+	var coworkShareID CoworkShareID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "share", r.PathValue("share"), &coworkShareID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "share", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentCoworkSharedPage(w, r, coworkShareID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCoworkSharedPage operation middleware
+func (siw *ServerInterfaceWrapper) ExportCoworkSharedPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "share" -------------
+	var coworkShareID CoworkShareID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "share", r.PathValue("share"), &coworkShareID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "share", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCoworkSharedPageParams
+
+	// ------------- Required query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCoworkSharedPage(w, r, coworkShareID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6695,6 +8260,65 @@ func (siw *ServerInterfaceWrapper) ReissueMyInstanceRegistrationToken(w http.Res
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReissueMyInstanceRegistrationToken(w, r, installationSlug, instanceSlug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyOrgMail operation middleware
+func (siw *ServerInterfaceWrapper) ListMyOrgMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyOrgMailParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyOrgMail(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8042,6 +9666,32 @@ func (siw *ServerInterfaceWrapper) ListChats(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListChatBots operation middleware
+func (siw *ServerInterfaceWrapper) ListChatBots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListChatBots(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListChatMessages operation middleware
 func (siw *ServerInterfaceWrapper) ListChatMessages(w http.ResponseWriter, r *http.Request) {
 
@@ -8274,6 +9924,1507 @@ func (siw *ServerInterfaceWrapper) GrantOrgConsent(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListCoworkMemory operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCoworkMemoryParams
+
+	// ------------- Optional query parameter "parent" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent", r.URL.Query(), &params.Parent, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkMemory(w, r, org, registeredBotSlug, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RememberCowork operation middleware
+func (siw *ServerInterfaceWrapper) RememberCowork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RememberCowork(w, r, org, registeredBotSlug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetCoworkMemory operation middleware
+func (siw *ServerInterfaceWrapper) ForgetCoworkMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetCoworkMemory(w, r, org, registeredBotSlug, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkMemory operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkMemory(w, r, org, registeredBotSlug, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeCoworkMemory operation middleware
+func (siw *ServerInterfaceWrapper) ChangeCoworkMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeCoworkMemory(w, r, org, registeredBotSlug, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyCoworkSchedule operation middleware
+func (siw *ServerInterfaceWrapper) ListMyCoworkSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyCoworkSchedule(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyCoworkTodos operation middleware
+func (siw *ServerInterfaceWrapper) ListMyCoworkTodos(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyCoworkTodos(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkNodes operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkNodes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCoworkNodesParams
+
+	// ------------- Optional query parameter "parent" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent", r.URL.Query(), &params.Parent, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkNodes(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) CreateCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCoworkNode(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TrashCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) TrashCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TrashCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) ChangeCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkBacklinks operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkBacklinks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkBacklinks(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkComments operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkComments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkComments(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) CommentCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) ExportCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCoworkNodeParams
+
+	// ------------- Required query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCoworkNode(w, r, org, coworkNodeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkFile operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkFile(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCoworkFile operation middleware
+func (siw *ServerInterfaceWrapper) PutCoworkFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCoworkFile(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) MoveCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnpinCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) UnpinCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnpinCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PinCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) PinCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PinCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnpublishCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) UnpublishCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnpublishCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) PublishCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) PurgeCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreCoworkNode operation middleware
+func (siw *ServerInterfaceWrapper) RestoreCoworkNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreCoworkNode(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkRoom operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkRoom(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkRoom(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartCoworkMeeting operation middleware
+func (siw *ServerInterfaceWrapper) StartCoworkMeeting(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartCoworkMeeting(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndCoworkMeeting operation middleware
+func (siw *ServerInterfaceWrapper) EndCoworkMeeting(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "meeting" -------------
+	var coworkMeetingID CoworkMeetingID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "meeting", r.PathValue("meeting"), &coworkMeetingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "meeting", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndCoworkMeeting(w, r, org, coworkNodeID, coworkMeetingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddCoworkMeetingTodo operation middleware
+func (siw *ServerInterfaceWrapper) AddCoworkMeetingTodo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "meeting" -------------
+	var coworkMeetingID CoworkMeetingID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "meeting", r.PathValue("meeting"), &coworkMeetingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "meeting", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddCoworkMeetingTodo(w, r, org, coworkNodeID, coworkMeetingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCoworkRoomMembers operation middleware
+func (siw *ServerInterfaceWrapper) SetCoworkRoomMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCoworkRoomMembers(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkRoomMessages operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkRoomMessages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCoworkRoomMessagesParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkRoomMessages(w, r, org, coworkNodeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCoworkRoomMessage operation middleware
+func (siw *ServerInterfaceWrapper) PostCoworkRoomMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCoworkRoomMessage(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkSharing operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkSharing(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkSharing(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCoworkShares operation middleware
+func (siw *ServerInterfaceWrapper) SetCoworkShares(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCoworkShares(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkNodeVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkNodeVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkNodeVersions(w, r, org, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkNodeVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkNodeVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkNodeVersion(w, r, org, coworkNodeID, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCoworkPins operation middleware
+func (siw *ServerInterfaceWrapper) ListCoworkPins(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCoworkPins(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchCowork operation middleware
+func (siw *ServerInterfaceWrapper) SearchCowork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchCoworkParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "under" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "under", r.URL.Query(), &params.Under, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "under"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "under", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchCowork(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkTree operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkTree(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkTree(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoworkUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetCoworkUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoworkUsage(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCredentialEvents operation middleware
 func (siw *ServerInterfaceWrapper) ListCredentialEvents(w http.ResponseWriter, r *http.Request) {
 
@@ -8368,95 +11519,8 @@ func (siw *ServerInterfaceWrapper) GetOrgDeletionPreview(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
-// ListDocumentFolders operation middleware
-func (siw *ServerInterfaceWrapper) ListDocumentFolders(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDocumentFolders(w, r, org)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateDocumentFolder operation middleware
-func (siw *ServerInterfaceWrapper) CreateDocumentFolder(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDocumentFolder(w, r, org)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteDocumentFolder operation middleware
-func (siw *ServerInterfaceWrapper) DeleteDocumentFolder(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "folder" -------------
-	var documentFolderID DocumentFolderID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "folder", r.PathValue("folder"), &documentFolderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteDocumentFolder(w, r, org, documentFolderID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDocuments operation middleware
-func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.Request) {
+// ListOrgEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListOrgEvents(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -8471,24 +11535,11 @@ func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListDocumentsParams
-
-	// ------------- Optional query parameter "folder" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "folder", r.URL.Query(), &params.Folder, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder", Err: err})
-		}
-		return
-	}
+	var params ListOrgEventsParams
 
 	// ------------- Optional query parameter "before" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -8499,191 +11550,34 @@ func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.
 		return
 	}
 
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDocuments(w, r, org, params)
-	}))
+	// ------------- Optional query parameter "beforeId" -------------
 
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
+		}
+		return
 	}
 
-	handler.ServeHTTP(w, r)
-}
+	// ------------- Optional query parameter "limit" -------------
 
-// CreateDocument operation middleware
-func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDocument(w, r, org)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ImportDocuments operation middleware
-func (siw *ServerInterfaceWrapper) ImportDocuments(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ImportDocuments(w, r, org)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// MoveOwnDocuments operation middleware
-func (siw *ServerInterfaceWrapper) MoveOwnDocuments(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.MoveOwnDocuments(w, r, org)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteDocument operation middleware
-func (siw *ServerInterfaceWrapper) DeleteDocument(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "document" -------------
-	var documentID DocumentID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "document", r.PathValue("document"), &documentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteDocument(w, r, org, documentID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetDocument operation middleware
-func (siw *ServerInterfaceWrapper) GetDocument(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "document" -------------
-	var documentID DocumentID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "document", r.PathValue("document"), &documentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDocument(w, r, org, documentID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ChangeDocument operation middleware
-func (siw *ServerInterfaceWrapper) ChangeDocument(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "document" -------------
-	var documentID DocumentID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "document", r.PathValue("document"), &documentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ChangeDocument(w, r, org, documentID)
+		siw.Handler.ListOrgEvents(w, r, org, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10236,6 +13130,32 @@ func (siw *ServerInterfaceWrapper) LeaveOrg(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// SendOrgMail operation middleware
+func (siw *ServerInterfaceWrapper) SendOrgMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendOrgMail(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOrgMembers operation middleware
 func (siw *ServerInterfaceWrapper) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 
@@ -11378,6 +14298,58 @@ func (siw *ServerInterfaceWrapper) HandOnProductItem(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetProductLimits operation middleware
+func (siw *ServerInterfaceWrapper) GetProductLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductLimits(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProductLimits operation middleware
+func (siw *ServerInterfaceWrapper) SetProductLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProductLimits(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetReceivedOrder operation middleware
 func (siw *ServerInterfaceWrapper) GetReceivedOrder(w http.ResponseWriter, r *http.Request) {
 
@@ -11404,6 +14376,145 @@ func (siw *ServerInterfaceWrapper) GetReceivedOrder(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetReceivedOrder(w, r, org, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddOrderResult operation middleware
+func (siw *ServerInterfaceWrapper) AddOrderResult(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddOrderResultParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddOrderResult(w, r, org, orderID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveOrderResult operation middleware
+func (siw *ServerInterfaceWrapper) RemoveOrderResult(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "file" -------------
+	var orderFileID OrderFileID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "file", r.PathValue("file"), &orderFileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveOrderResult(w, r, org, orderID, orderFileID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReceivedOrderFile operation middleware
+func (siw *ServerInterfaceWrapper) GetReceivedOrderFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "file" -------------
+	var orderFileID OrderFileID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "file", r.PathValue("file"), &orderFileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReceivedOrderFile(w, r, org, orderID, orderFileID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12185,6 +15296,74 @@ func (siw *ServerInterfaceWrapper) RemoveProjectMember(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListOrgRegisteredBotAccess operation middleware
+func (siw *ServerInterfaceWrapper) ListOrgRegisteredBotAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrgRegisteredBotAccessParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrgRegisteredBotAccess(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRegisteredBots operation middleware
 func (siw *ServerInterfaceWrapper) ListRegisteredBots(w http.ResponseWriter, r *http.Request) {
 
@@ -12668,6 +15847,321 @@ func (siw *ServerInterfaceWrapper) ReadBotChat(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReadBotChat(w, r, org, registeredBotSlug, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBotCoworkRoomMessages operation middleware
+func (siw *ServerInterfaceWrapper) ListBotCoworkRoomMessages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBotCoworkRoomMessagesParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBotCoworkRoomMessages(w, r, org, registeredBotSlug, coworkNodeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostBotCoworkRoomMessage operation middleware
+func (siw *ServerInterfaceWrapper) PostBotCoworkRoomMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostBotCoworkRoomMessage(w, r, org, registeredBotSlug, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordCoworkTodoRun operation middleware
+func (siw *ServerInterfaceWrapper) RecordCoworkTodoRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "node" -------------
+	var coworkNodeID CoworkNodeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", r.PathValue("node"), &coworkNodeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordCoworkTodoRun(w, r, org, registeredBotSlug, coworkNodeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBotCoworkShared operation middleware
+func (siw *ServerInterfaceWrapper) ListBotCoworkShared(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBotCoworkShared(w, r, org, registeredBotSlug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBotCoworkSharedPage operation middleware
+func (siw *ServerInterfaceWrapper) GetBotCoworkSharedPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "share" -------------
+	var coworkShareID CoworkShareID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "share", r.PathValue("share"), &coworkShareID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "share", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBotCoworkSharedPage(w, r, org, registeredBotSlug, coworkShareID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeBotCoworkSharedPage operation middleware
+func (siw *ServerInterfaceWrapper) ChangeBotCoworkSharedPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "share" -------------
+	var coworkShareID CoworkShareID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "share", r.PathValue("share"), &coworkShareID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "share", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeBotCoworkSharedPage(w, r, org, registeredBotSlug, coworkShareID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentBotCoworkSharedPage operation middleware
+func (siw *ServerInterfaceWrapper) CommentBotCoworkSharedPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bot" -------------
+	var registeredBotSlug RegisteredBotSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot", r.PathValue("bot"), &registeredBotSlug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "share" -------------
+	var coworkShareID CoworkShareID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "share", r.PathValue("share"), &coworkShareID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "share", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentBotCoworkSharedPage(w, r, org, registeredBotSlug, coworkShareID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13249,6 +16743,32 @@ func (siw *ServerInterfaceWrapper) ChangeWorkItem(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublishedCoworkPage operation middleware
+func (siw *ServerInterfaceWrapper) GetPublishedCoworkPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", r.PathValue("token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublishedCoworkPage(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRegistry operation middleware
 func (siw *ServerInterfaceWrapper) GetRegistry(w http.ResponseWriter, r *http.Request) {
 
@@ -13287,6 +16807,39 @@ func (siw *ServerInterfaceWrapper) DescribeGrn(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DescribeGrn(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadOrderFile operation middleware
+func (siw *ServerInterfaceWrapper) UploadOrderFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadOrderFileParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadOrderFile(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13353,6 +16906,41 @@ func (siw *ServerInterfaceWrapper) AskOrderChanges(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AskOrderChanges(w, r, orderID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyOrderFile operation middleware
+func (siw *ServerInterfaceWrapper) GetMyOrderFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "order" -------------
+	var orderID OrderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "order", r.PathValue("order"), &orderID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "file" -------------
+	var orderFileID OrderFileID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "file", r.PathValue("file"), &orderFileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyOrderFile(w, r, orderID, orderFileID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13432,6 +17020,19 @@ func (siw *ServerInterfaceWrapper) ListStoreProducts(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
 		}
 		return
 	}
@@ -13766,6 +17367,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/presence", wrapper.ReportRegisteredBotPresence)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/access", wrapper.ListRegisteredBotAccess)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/access", wrapper.RecordRegisteredBotAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bot-access", wrapper.ListOrgRegisteredBotAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/events", wrapper.ListOrgEvents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/mail", wrapper.SendOrgMail)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/org-mail", wrapper.ListMyOrgMail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/bot-usage", wrapper.GetBotUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/bots/{bot}/availability", wrapper.GetBotAvailability)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/bots/{bot}/permission-checks", wrapper.CheckBotPermissions)
@@ -13829,16 +17434,67 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/chat/messages", wrapper.ListChatMessages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/chat/messages", wrapper.PostChatMessage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/chat/read", wrapper.ReadChat)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/document-folders", wrapper.ListDocumentFolders)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/document-folders", wrapper.CreateDocumentFolder)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/document-folders/{folder}", wrapper.DeleteDocumentFolder)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.ListDocuments)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents", wrapper.CreateDocument)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents/import", wrapper.ImportDocuments)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/documents/mine", wrapper.MoveOwnDocuments)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.DeleteDocument)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.GetDocument)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/documents/{document}", wrapper.ChangeDocument)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/chat/bots", wrapper.ListChatBots)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes", wrapper.ListCoworkNodes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes", wrapper.CreateCoworkNode)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}", wrapper.TrashCoworkNode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}", wrapper.GetCoworkNode)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}", wrapper.ChangeCoworkNode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/move", wrapper.MoveCoworkNode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/restore", wrapper.RestoreCoworkNode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/purge", wrapper.PurgeCoworkNode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/versions", wrapper.ListCoworkNodeVersions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/versions/{version}", wrapper.GetCoworkNodeVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/file", wrapper.GetCoworkFile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/file", wrapper.PutCoworkFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/search", wrapper.SearchCowork)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/usage", wrapper.GetCoworkUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/backlinks", wrapper.ListCoworkBacklinks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/memory/{bot}", wrapper.ListCoworkMemory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/memory/{bot}", wrapper.RememberCowork)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/cowork/memory/{bot}/{node}", wrapper.ForgetCoworkMemory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/memory/{bot}/{node}", wrapper.GetCoworkMemory)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/cowork/memory/{bot}/{node}", wrapper.ChangeCoworkMemory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/tree", wrapper.GetCoworkTree)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/pins", wrapper.ListCoworkPins)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/pin", wrapper.UnpinCoworkNode)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/pin", wrapper.PinCoworkNode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/room", wrapper.GetCoworkRoom)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/room/members", wrapper.SetCoworkRoomMembers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/room/messages", wrapper.ListCoworkRoomMessages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/room/messages", wrapper.PostCoworkRoomMessage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/room/meetings", wrapper.StartCoworkMeeting)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end", wrapper.EndCoworkMeeting)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos", wrapper.AddCoworkMeetingTodo)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages", wrapper.ListBotCoworkRoomMessages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages", wrapper.PostBotCoworkRoomMessage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/my-schedule", wrapper.ListMyCoworkSchedule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/my-todos", wrapper.ListMyCoworkTodos)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs", wrapper.RecordCoworkTodoRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/sharing", wrapper.GetCoworkSharing)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/sharing", wrapper.SetCoworkShares)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/publication", wrapper.UnpublishCoworkNode)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/publication", wrapper.PublishCoworkNode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/comments", wrapper.ListCoworkComments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/comments", wrapper.CommentCoworkNode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/cowork/nodes/{node}/export", wrapper.ExportCoworkNode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/published/{token}", wrapper.GetPublishedCoworkPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/cowork/copies", wrapper.ListCoworkCopies)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/cowork/copies/{source}", wrapper.DeleteCoworkCopy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/cowork/copies/{source}", wrapper.GetCoworkCopy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/cowork/copies/{source}", wrapper.PutCoworkCopy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/cowork/copies/{source}/shares", wrapper.SetCoworkCopyShares)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/cowork/copies/{source}/comments", wrapper.CommentCoworkCopy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/cowork/recipients", wrapper.ListCoworkRecipients)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/cowork/shared", wrapper.ListCoworkSharedWithMe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/cowork/shared/{share}", wrapper.GetCoworkSharedPage)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/cowork/shared/{share}", wrapper.ChangeCoworkSharedPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/cowork/shared/{share}/comments", wrapper.CommentCoworkSharedPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/cowork/shared/{share}/export", wrapper.ExportCoworkSharedPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/cowork/shared", wrapper.ListBotCoworkShared)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}", wrapper.GetBotCoworkSharedPage)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}", wrapper.ChangeBotCoworkSharedPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments", wrapper.CommentBotCoworkSharedPage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/presence", wrapper.ListPresence)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/presence", wrapper.ReportPresence)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/work-items", wrapper.ListWorkItems)
@@ -13862,6 +17518,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/store/orders/{order}/changes", wrapper.AskOrderChanges)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/store/orders/{order}/withdrawal", wrapper.WithdrawOrder)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/orders", wrapper.ListReceivedOrders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/store/files", wrapper.UploadOrderFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/store/orders/{order}/files/{file}", wrapper.GetMyOrderFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/files", wrapper.AddOrderResult)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/files/{file}", wrapper.RemoveOrderResult)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/files/{file}", wrapper.GetReceivedOrderFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/product-limits", wrapper.GetProductLimits)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/product-limits", wrapper.SetProductLimits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}", wrapper.GetReceivedOrder)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/product-orders/{order}/messages", wrapper.SayToOrderer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/products/{product}/board", wrapper.GetProductBoard)

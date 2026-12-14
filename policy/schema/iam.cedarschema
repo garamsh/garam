@@ -191,13 +191,16 @@ namespace Iam {
     appliesTo { principal: [User], resource: [Org, Bot] };
   // An organization's products (ADR-0266): reading them with their
   // board and the orders they received, working the board, and making
-  // and publishing the products themselves.
+  // and publishing the products themselves. A registered bot is a
+  // principal of the three, so the organization's policy decides what
+  // it does with the board (ADR-0275); `product.manage` is none a
+  // bot is permitted by default.
   action "product.read" in ["role-owner", "role-admin", "role-member"]
-    appliesTo { principal: [User], resource: [Org] };
+    appliesTo { principal: [User, Bot], resource: [Org] };
   action "product.work" in ["role-owner", "role-admin", "role-member"]
-    appliesTo { principal: [User], resource: [Org] };
+    appliesTo { principal: [User, Bot], resource: [Org] };
   action "product.manage" in ["role-owner", "role-admin"]
-    appliesTo { principal: [User], resource: [Org] };
+    appliesTo { principal: [User, Bot], resource: [Org] };
   // Ordering from the Store in the organization's name (ADR-0267).
   action "product.order" in ["role-owner", "role-admin"]
     appliesTo { principal: [User], resource: [Org] };
@@ -207,6 +210,19 @@ namespace Iam {
   action "chat.read" in ["role-owner", "role-admin", "role-member"]
     appliesTo { principal: [User], resource: [Org] };
   action "chat.post" in ["role-owner", "role-admin", "role-member"]
+    appliesTo { principal: [User], resource: [Org] };
+  // Chatting with one bot the organization placed on a cluster, asked
+  // of each such bot (ADR-0303): a member chats with every one, and an
+  // organization narrows that with a forbid naming a bot, a team or a
+  // project.
+  action "bot.chat" in ["role-owner", "role-admin", "role-member"]
+    appliesTo { principal: [User], resource: [Org, Bot] };
+
+  // What happened in an organization beyond its audit records, and mail
+  // to every member (ADR-0282): an administrator's.
+  action "event.read" in ["role-owner", "role-admin"]
+    appliesTo { principal: [User], resource: [Org] };
+  action "mail.send" in ["role-owner", "role-admin"]
     appliesTo { principal: [User], resource: [Org] };
 
   // Presence and work items of an organization's members and bots
@@ -224,9 +240,10 @@ namespace Iam {
 
   // An organization's documents (ADR-0277): reading them, writing one or
   // changing one its members may edit, and changing a document's access
-  // or any document whatever its access.
+  // or any document whatever its access. A registered bot is a principal
+  // of reading and writing, which its Cowork tools are (ADR-0295).
   action "document.read", "document.write" in ["role-owner", "role-admin", "role-member"]
-    appliesTo { principal: [User], resource: [Org] };
+    appliesTo { principal: [User, Bot], resource: [Org] };
   action "document.manage" in ["role-owner", "role-admin"]
     appliesTo { principal: [User], resource: [Org] };
   // Hosting bots: an installation holds it where its owner granted it,

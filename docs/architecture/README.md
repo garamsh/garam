@@ -2026,6 +2026,10 @@ ADRs:
   one-minute lifetime, and uses a key that puts under `garam/` and
   cannot list or delete; supersedes 0231 decision 2 in part; accepted,
   built (#2554)
+- [0305](./adr/0305-the-release-storage-s3-endpoint-bucket-and-public-address-are-repository-variables-and-the-workflow-writes-none.md)
+  — the release storage's endpoint, bucket and public address are the
+  repository variables `RELEASES_ENDPOINT`, `RELEASES_BUCKET` and
+  `RELEASES_PUBLIC`, and `release.yml` writes none; accepted, built
 - [0232](./adr/0232-images-and-charts-are-published-to-the-oci-registry-the-deployment-configures-and-no-address-or-cloud-account-is-written-in-the-repository.md)
   — images and charts are published to the OCI registry the variable
   `OCI_REGISTRY` and the secrets `OCI_REGISTRY_USERNAME` and
@@ -2203,6 +2207,13 @@ ADRs:
   document a bot handles in `bot_material`, so the mixed-organization
   notice counts them beside delivered orders; amends 0253; accepted
   (#2786)
+- [0263](./adr/0263-the-desktop-sets-mvmd-up-once-with-one-admin-prompt-and-keeps-each-http-secret-in-its-egress-gateway-as-a-caller-owned-secret.md)
+  — the desktop runs `mvmctl setup single-host` once through pkexec at
+  its first start with mvmd installed, keeps the outcome in `hub.db`,
+  asks no more after a refusal or no KVM unless the owner turns
+  protection on, renews the caller certificate, and keeps each HTTP
+  secret as a caller-owned secret of the Machine API, its sites as the
+  hosts; narrows 0227; accepted, built in part (#2485)
 - [0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
   — the You space's Chat is one chat for each bot or person with files
   on a message, Inbox is a column of mailboxes and filters with what
@@ -2211,7 +2222,8 @@ ADRs:
 - [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot has one chat, and its screen shows the chat beside its work
   and settings; topic conversations are removed and migration 0039 folds
-  them into the one chat; supersedes 0230; accepted, built (#2807)
+  them into the one chat; supersedes 0230; amended by 0302; accepted,
+  built (#2807)
 - [0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)
   — an organization keeps products with processes, items that move
   along them and a promotion; `iam:product.read`, `.work` and `.manage`
@@ -2259,6 +2271,13 @@ ADRs:
   organization and read with `iam:chat.read`; a direct message is seen
   by its two participants alone; the console lists Chat first in the
   menu; amends 0260; accepted (#2816)
+- [0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
+  — an order carries attached documents and result files kept behind
+  `product.Market`, a product a kind and a duration, a product's page its
+  chain and the maker's counts, and an order whose turn it waits for;
+  the desktop's hub-backed product and order services and screens are
+  removed and a notified item opens the organization's Products;
+  accepted (#2836, #2843, #2844)
 - [0276](./adr/0276-a-registered-bot-chats-through-its-own-credential-and-the-console-shows-the-chats-in-a-dock-and-in-its-list-column.md)
   — a registered bot reads and answers an organization's chat with its
   own credential, through the same four operations a member has; the
@@ -2278,7 +2297,141 @@ ADRs:
   — a registered bot reports its own presence with its credential and
   its page shows its dot and what it was given; an agent is shown no
   dot; completes 0278; accepted (#2853)
-- [0285](./adr/0285-an-organization-deletes-documents-and-folders-shares-documents-with-another-organization-and-edits-canvases-in-the-console.md)
-  — an organization deletes documents and folders, shares documents with
-  another organization and edits canvases in the console; completes 0277;
-  accepted (#2855, #2856, #2857, #2863)
+- [0280](./adr/0280-an-agent-reports-its-own-presence-under-its-execution-fence-and-a-member-sets-their-notifications-from-the-web.md)
+  — an agent reports its own presence under its execution fence and
+  People shows its dot, and a member sets their notifications, email
+  included, from the web gear; completes 0279; accepted (#2860, #2823)
+- [0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)
+  — an organization's events beyond the audit are read off the records
+  that hold them, an administrator mails every member and reads every
+  registered bot's access log in one call, each with `iam:event.read`,
+  `iam:mail.send` or `iam:bot.register`; amends 0271 and 0273;
+  accepted (#2839, #2850)
+- [0284](./adr/0284-an-organization-sets-the-limits-on-the-orders-its-products-receive-and-the-platform-sets-none.md)
+  — an organization sets the limits on the orders its products receive,
+  a month's, one person's day's and its bots' hours on them, refused
+  with 429, and the platform sets none; extends 0267; accepted (#2833,
+  #2873)
+- [0287](./adr/0287-an-organization-keeps-its-cowork-as-a-tree-of-typed-nodes-in-drawers-with-a-trash-a-memory-and-a-history.md)
+  — an organization keeps its Cowork as a tree of typed nodes in
+  drawers three deep, each drawer a schema for what it holds, with a
+  trash, the bots' memory, a version per change, scoped search and a
+  size limit; extends 0277; accepted (#2881)
+- [0288](./adr/0288-an-organization-pins-cowork-nodes-reads-its-whole-tree-at-once-and-the-web-console-draws-its-cowork.md)
+  — an organization pins Cowork nodes, reads its whole tree at once, and
+  the web console draws its Cowork as mockup 14 does: the tree, pins,
+  trash and memory in the list column, the root drawer as home;
+  extends 0287; accepted (#2884)
+- [0289](./adr/0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)
+  — the desktop's Inbox holds messages, a thread for each counterpart,
+  and notifications that point to where something happened, what needs
+  the owner on top; Chat lists only the bots the owner runs and sends
+  chat alone; the screens never say "mail"; amends 0264; accepted
+  (#2880)
+- [0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
+  — a personal space keeps its Cowork on this PC as markdown node
+  files with properties on top, in the organization's node format whose
+  rules the desktop copies, with a history, a trash and the bots'
+  memory; counterpart of 0287; accepted (#2882)
+- [0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
+  — the desktop Cowork is a node tree in the column with pins on top
+  and the bots' memory and the trash below, a type picker with the
+  drawer's default first, and a drawer shown as cards, a table, a board
+  or a calendar; pins are kept on the PC; extends 0261 and 0290;
+  accepted (#2883)
+- [0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
+  — a space's menu is Chat, Inbox, Cowork and Bots for the person and
+  Cowork, Products, Bots and People for an organization, Admin apart;
+  Documents opens from Cowork's column and an organization's Chat from
+  the dock until #2890 and #2885; every icon from one Lucide set; amends
+  0260, 0261, 0270, 0274 and 0277; accepted (#2879)
+- [0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
+  — a Cowork chat room holds a space's people and bots, kept by the
+  node store apart from Chat and the Inbox; a meeting started in it is a
+  page whose body is the notes, a bot may take them, and an action item
+  is a to-do linked from them; extends 0287 and 0290; accepted (#2885)
+- [0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+  — a schedule (start, end, attendees, room) and a to-do (assignee, a
+  person accountable, status, due day) are nodes with fixed fields; the
+  bot assigned a to-do records its runs on it; each Cowork home lists
+  the person's own schedule and to-dos, and the views read the fixed
+  fields first; extends 0287 and 0290, amends 0291; accepted (#2886)
+- [0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
+  — a bot finds, acts, wakes and remembers in Cowork through fifteen
+  hub tools, in the personal Cowork as a participant and in its
+  organization's as itself; a body links and mentions by markdown
+  links, each bot keeps its own memory drawer that its owner reads, and
+  a mention, an assignment or a meeting's start wakes it, and its owner
+  answers for a to-do it writes; extends 0287 and 0290, amends 0294;
+  accepted (#2889)
+- [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
+  — the gateway keeps a copy of an HTTP secret for each bot given and
+  allowed it, taken back by deleting that copy; a bot on mvmd sends a
+  stand-in; the hub hands the daemon mvmd's caller, mvm-proxy and each
+  bot's bindings over interface 12; amends 0263; accepted (#2485)
+- [0297](./adr/0297-the-desktop-seals-each-http-secret-to-the-gateway-key-mvmds-setup-gave-it-and-puts-nothing-where-the-machine-api-does-not-list-that-key-as-the-setup-gave-it.md)
+  — the desktop keeps the path of the gateway key's public half that
+  `mvmctl setup single-host` names, and from spec release 7 seals each
+  HTTP secret to it with HPKE, only where the Machine API lists that
+  key with the same bytes; it reads the file at each put, so a setup
+  run again rotates it; amends 0263; accepted (#2795)
+- [0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+  — a schedule (start, end, attendees, room) and a to-do (assignee, a
+  person accountable, status, due day) are nodes with fixed fields; the
+  bot assigned a to-do records its runs on it; each Cowork home lists
+  the person's own schedule and to-dos, and the views read the fixed
+  fields first; extends 0287 and 0290, amends 0291; accepted (#2886)
+- [0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
+  — a Cowork body links a node as `[name](node:<id>)` and mentions a
+  person or a bot as `[@name](person:<id>)`, typed with `#` and `@` in
+  every editor and drawn as chips, `# ` at a line's start staying a
+  heading; every node lists the nodes whose body links it, by an index
+  on the platform (migration 000128); extends 0287 and 0290, amends
+  0293; accepted (#2887)
+- [0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)
+  — a page, schedule or to-do is shared with people and bots to comment
+  or edit; an organization's page is published at a public link; a
+  shared personal page keeps a copy on the platform that the PC keeps
+  in step, merging a recipient's edits; any page exports to Markdown,
+  HTML or PDF (printed); extends 0287 and 0290; accepted (#2888)
+- [0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
+  — an organization's documents and folders become Cowork pages,
+  canvases and drawers in migration 000130 and the PC's at the app's
+  first start, each keeping its ID, authors, times and versions; the
+  Documents screens, routes, words and the operations only they called
+  go; the bots' document tools stay; amends 0228, 0270, 0277 and 0292;
+  accepted (#2890)
+- [0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)
+  — `iam:bot.chat`, held by every role and decided on the bot, is
+  chatting with a bot an organization placed on a cluster; such a bot is
+  a participant of the organization's chat, `listChatBots` lists the
+  ones the caller may chat with and where each runs, and a post to one
+  asks the action; the desktop lists them through `MessageService` and
+  chats with one by its GRN; extends 0274 and 0289; accepted (#2534)
+- [0302](./adr/0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md)
+  — a bot's Work tab lists the items of its workers and subagents as the
+  daemon reports them (interface 12 release 0.19.0, garam-bot ADR 0088):
+  running ones in In progress beside the task, unfolding the tools each
+  called, ended ones in Done with the finished tasks; amends 0265;
+  accepted (#2832)
+- [0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)
+  — the hub reads `machine.llm-usage` and `machine.llm-limit` from the
+  Machine API's event log as the caller it is, sums each binding's
+  usage by model in memory, rebuilt from the log at every start, and
+  the Secrets screen shows each bot's usage of a model key as
+  information, never in a plan limit; extends 0247 and 0296; accepted
+  (#2740)
+- [0306](./adr/0306-the-desktop-reads-the-persons-own-codex-or-opencode-login-and-hands-it-to-garam-bots-engine-login-import-through-pkexec.md)
+  — the first-run card gives the daemon the person's own Codex or
+  opencode login: the core reads it as the person and hands it on
+  standard input to `pkexec garam-bot engine-login import <engine>`
+  under the package's action `sh.garam.bot.engine-login` (garam-bot ADR
+  0089), answering done, no login, refused, no pkexec or failed, and
+  never logging it; accepted (#2702)
+- [0281](./adr/0281-a-bot-asks-the-owner-a-choice-and-the-inbox-shows-it-with-the-answers-retry-leave-it-and-reply-in-chat.md)
+  — a bot asks the owner a choice (retry, leave it, reply in chat) that
+  the Inbox shows and the core answers; completes 0264; accepted (#2826)
+- [0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)
+  — a member reads the mail an administrator sent to every member in the
+  desktop Inbox, as a notification that only informs, and in a console
+  screen below People; completes 0282; accepted (#2926)

@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -26,8 +28,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
-	"github.com/garamsh/garam/garam-desktop/internal/order"
-	ordersqlite "github.com/garamsh/garam/garam-desktop/internal/order/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
+	mvmdsqlite "github.com/garamsh/garam/garam-desktop/internal/mvmd/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -38,8 +40,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
-	"github.com/garamsh/garam/garam-desktop/internal/product"
-	productsqlite "github.com/garamsh/garam/garam-desktop/internal/product/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -54,11 +54,20 @@ type Hub struct {
 	Messages     message.Service
 	Automations  automation.Service
 	Documents    document.Service
-	Products     product.Service
-	// Orders are the Store's orders (ADR-0236).
-	Orders     order.Service
-	Connectors connectors.Service
-	Secrets    secret.Service
+	Connectors   connectors.Service
+	// Board is the platform as each registered bot itself reads and
+	// moves the organization's products and orders (ADR-0275).
+	Board   bottool.Board
+	Secrets secret.Service
+	// Mvmd is whether this PC runs mvmd for garam, whose egress gateway
+	// the secrets keep their HTTP values in.
+	Mvmd *mvmd.Service
+	// MvmdLink hands the daemon's mvmd provider garam's caller and each
+	// bot's bindings (bot ADR 0086), nil without a daemon.
+	MvmdLink *MvmdLink
+	// LLMUsage reads the model usage mvmd's LLM gateway reports into
+	// what the secrets show of each bot given a model key (ADR-0304).
+	LLMUsage *LLMUsage
 	// Organizations are the organizations this PC joined (ADR-0225).
 	Organizations organization.Service
 	// Decisions are what the organizations decide about the bots shown
@@ -109,10 +118,19 @@ type HubParts struct {
 	// Isolation says how a bot working in a kind is isolated on this PC.
 	// Nil says on_this_pc.
 	Isolation func(ctx context.Context, kind participant.WorkspaceKind) string
+	// Cowork is the personal Cowork kept on this PC, which the owner's
+	// bots work in through the hub's tools (ADR-0295). Nil serves them
+	// none.
+	Cowork document.NodeStore
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
 	DecisionMaxAge time.Duration
+	// Setup runs mvmd's setup through pkexec, and mvmd.ExecRunner where
+	// it is nil; Login is the user garam runs as, whose the caller files
+	// become.
+	Setup mvmd.Runner
+	Login string
 }
 
 // DecisionMaxAgeVariable names the environment variable that sets
@@ -163,15 +181,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	// bot's environment from them once both are made.
 	var secrets secret.Service
 	environment := func(ctx context.Context, bot string) (map[string]string, error) {
-		values, err := secrets.Environment(ctx, bot)
-		if err != nil {
-			return nil, err
-		}
-		env := make(map[string]string, len(values))
-		for name, value := range values {
-			env[name] = string(value)
-		}
-		return env, nil
+		return botEnvironment(ctx, secrets, bot)
 	}
 	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon, environment), parts.Now)
 	platform2 := parts.Registered
@@ -200,13 +210,44 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
-	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
-		agent.ReservedEnvironmentName)
-	products := product.NewService(productsqlite.New(db), participants,
-		ProductOrganizations{Organizations: organizations}, Waker{Messages: gated}, parts.Now)
-	orders := order.NewService(ordersqlite.New(db), products, participants, parts.Now)
+	hostRepository := mvmdsqlite.New(db)
+	setupRunner, now := parts.Setup, parts.Now
+	if setupRunner == nil {
+		setupRunner = mvmd.ExecRunner{}
+	}
+	if now == nil {
+		now = time.Now
+	}
+	// The model usage mvmd's LLM gateway reports is kept in memory,
+	// read again from the event log at every start (ADR-0304).
+	ledger := secret.NewLedger()
+	secrets, err = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
+		agent.ReservedEnvironmentName, secret.WithGateway(mvmd.NewGateway(hostRepository)), secret.WithUsage(ledger),
+		// A bot's copy in mvmd's egress gateway follows the permission
+		// check, its organization's decision included, and a bot on mvmd
+		// is given stand-ins (ADR-0296).
+		secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
+			answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
+			return answer == permission.AnswerAllow, err
+		}),
+		secret.WithStandIns(func(ctx context.Context, bot string) (bool, error) {
+			return onMvmd(ctx, parts.Daemon, bot)
+		}))
+	if err != nil {
+		return Hub{}, err
+	}
+	host := mvmd.NewService(hostRepository, setupRunner, mvmd.Mvmctl, parts.Login, now)
+	var mvmdLink *MvmdLink
+	if parts.Daemon != nil {
+		mvmdLink = NewMvmdLink(host, secrets, parts.Daemon, slog.Default().With("component", "mvmd-link"))
+	}
+	board := boardOf(platform2, registered)
+	coworks := bottool.Coworks{Organization: coworkOf(platform2, registered)}
+	if parts.Cowork != nil {
+		coworks.Personal = bottool.PersonalCowork{Nodes: parts.Cowork}
+	}
 	return Hub{
-		Orders:        orders,
+		Board:         board,
 		Organizations: organizations,
 		Decisions:     decisions,
 		Participants:  participants,
@@ -217,11 +258,33 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Material:      handled,
 		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
 		Documents:     documents,
-		Products:      products,
 		Connectors:    connected,
 		Secrets:       secrets,
-		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, products, orders, connected, secrets,
+		Mvmd:          host,
+		MvmdLink:      mvmdLink,
+		LLMUsage:      NewLLMUsage(mvmd.NewEvents(hostRepository), ledger, slog.Default().With("component", "llm-usage")),
+		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
+}
+
+// botEnvironment is the variables a message to bot is given, the values
+// of the secrets it is given with a variable. A grant kept under a name
+// the harness now reserves ends the message refused, naming the variable
+// and no value, and the Secrets page shows the grant to rename or take
+// back (garam#2601).
+func botEnvironment(ctx context.Context, secrets secret.Service, bot string) (map[string]string, error) {
+	values, err := secrets.Environment(ctx, bot)
+	if errors.Is(err, secret.ErrEnvRefused) {
+		return nil, fmt.Errorf("%w: %w", message.ErrRefused, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	env := make(map[string]string, len(values))
+	for name, value := range values {
+		env[name] = string(value)
+	}
+	return env, nil
 }

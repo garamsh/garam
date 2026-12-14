@@ -86,10 +86,11 @@ tags:
     description: >-
       An organization's chat: what its members and bots say to each other and
       to a group, with the unread state of each conversation (ADR-0274).
-  - name: document
+  - name: cowork
     description: >-
-      An organization's documents, in folders, in md, html, txt or canvas,
-      edited by its members with every change a version (ADR-0277).
+      An organization's Cowork: a tree of drawers, pages, chat rooms,
+      schedules, to-dos, files and canvases keyed by path, every node a
+      markdown body plus properties and every change a version (ADR-0287).
   - name: product
     description: >-
       An organization's products, their process board, the orders they
@@ -3918,6 +3919,142 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bot-access:
+    get:
+      operationId: listOrgRegisteredBotAccess
+      tags: [registration]
+      summary: Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+      description: >-
+        The entries of every registered bot of the organization, active
+        or ended, newest first, with the name of the bot each opened
+        (ADR-0282). It answers what `listRegisteredBotAccess` answers for
+        one bot, so an administrator reads the organization's record in
+        one call. At most `limit` entries, 100 at most and by default;
+        a caller reaches older ones by asking again with `before` set to
+        the oldest `openedAt` it holds. Authorized as `iam:bot.register`
+        on the organization, like the per-bot read: a member who is not
+        an administrator is refused with 403.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
+        - $ref: '#/components/parameters/pageLimit'
+      responses:
+        '200':
+          description: The entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgBotAccessList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/events:
+    get:
+      operationId: listOrgEvents
+      tags: [org]
+      summary: Read what happened in an organization beyond its audit records. Requires the `admin` role.
+      description: >-
+        A member who joined, an invitation accepted, a registered bot
+        registered or ended, and mail sent to every member, newest first
+        (ADR-0282). Each names who it concerns, what and when. It is read
+        off the records that hold the facts, and it holds no policy write
+        or denial: those are the audit records. At most `limit` events,
+        100 at most and by default; older ones are reached with `before`.
+        Authorized as `iam:event.read` on the organization, which
+        administrators hold: a member is refused with 403.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
+        - $ref: '#/components/parameters/pageLimit'
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgEventList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/mail:
+    post:
+      operationId: sendOrgMail
+      tags: [org]
+      summary: Send one mail to every member of an organization. Requires the `admin` role.
+      description: >-
+        Keeps one mail and one delivery for each member the organization
+        has at that moment, in one transaction (ADR-0282); a member who
+        joins later does not read it. Bots are not members and receive
+        none. A member reads what they were sent with `listMyOrgMail`.
+        Authorized as `iam:mail.send` on the organization, which
+        administrators hold: a member is refused with 403.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgMailBody'
+      responses:
+        '201':
+          description: The mail, kept, and how many members it reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgMailSent'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/org-mail:
+    get:
+      operationId: listMyOrgMail
+      tags: [org]
+      summary: Read the mail organizations sent to every member that reached the caller.
+      description: >-
+        Newest first, from every organization the caller was a member of
+        when it was sent, including one they have since left. At most
+        100; older ones are reached with `before`.
+      parameters:
+        - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
+        - $ref: '#/components/parameters/pageLimit'
+      responses:
+        '200':
+          description: The mail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgMailList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/bot-usage:
     get:
       operationId: getBotUsage
@@ -5916,7 +6053,9 @@ paths:
         caller is in. The body is up to 32 KiB of text. A reply names a message of
         the same conversation. A message to a bot is kept with the
         conversation; the bot's own side of reading and answering is not part of
-        this route (ADR-0274).
+        this route (ADR-0274). A bot the organization placed on a cluster is
+        written to only where `iam:bot.chat` on that bot allows the caller,
+        and is refused 403 otherwise (ADR-0303).
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -5970,24 +6109,80 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
-  /orgs/{org}/document-folders:
+  /orgs/{org}/chat/bots:
     get:
-      operationId: listDocumentFolders
-      tags: [document]
-      summary: List the organization's document folders. Requires `iam:document.read`.
+      operationId: listChatBots
+      tags: [chat]
+      summary: List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
       description: >-
-        Every folder of the organization by name, with how many documents each
-        holds, and how many documents are at the top, in no folder
-        (ADR-0277).
+        Every bot the organization placed on a cluster, its default
+        cluster or one it connected, that the caller may chat with: a live
+        declaration of kind `Bot` on an instance of the organization, each
+        asked `iam:bot.chat` with the bot as the resource and kept where
+        the decision allows it, so a forbid naming a bot, or a team or
+        project the caller is in, leaves it out (ADR-0303). Each names
+        where it runs: the instance, its name and whether it is the
+        organization's default cluster. A chat to one is `postChatMessage`
+        with the bot's GRN as `to`, which asks the same. Sorted by the
+        instance's name, then the bot's namespace and name. A bot placed
+        on a person's own cluster is that person's and is not listed.
       parameters:
         - $ref: '#/components/parameters/org'
       responses:
         '200':
-          description: The folders.
+          description: The bots.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DocumentFolderList'
+                $ref: '#/components/schemas/ChatBotList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes:
+    get:
+      operationId: listCoworkNodes
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The nodes in the drawer at `parent`, the top where absent, by name and
+        without their bodies, 200 to a page; `next` of a page is the `after` of
+        the one after it. The top holds the reserved drawers `.trash` and
+        `.memory`; nothing under `.memory` is listed here, since a bot's memory
+        is the bot's and its owner's (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: parent
+          in: query
+          required: false
+          description: The path of a drawer, names joined by `/`.
+          schema:
+            type: string
+            maxLength: 1000
+        - name: after
+          in: query
+          required: false
+          description: The name the page before ended at.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: The nodes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -5997,12 +6192,20 @@ paths:
         '503':
           $ref: '#/components/responses/Error'
     post:
-      operationId: createDocumentFolder
-      tags: [document]
-      summary: Make a document folder. Requires `iam:document.write`.
+      operationId: createCoworkNode
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
       description: >-
-        A folder's name is 1 to 200 characters and no other folder of the
-        organization has it (ADR-0277).
+        The caller is its author. A node without a type takes its drawer's
+        default type, and without a body its drawer's template where the types
+        match. Its properties are the drawer's fields; a new drawer says what
+        its own children follow, and drawers nest at most three deep. Nothing
+        is made in `.trash` or `.memory`, and the organization's Cowork holds at
+        most 1 GiB (ADR-0287).
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -6010,14 +6213,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DocumentFolderDraft'
+              $ref: '#/components/schemas/CoworkNodeDraft'
       responses:
         '201':
-          description: The folder.
+          description: The node.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DocumentFolder'
+                $ref: '#/components/schemas/CoworkNode'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -6028,199 +6231,32 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /orgs/{org}/document-folders/{folder}:
-    delete:
-      operationId: deleteDocumentFolder
-      tags: [document]
-      summary: Delete a document folder. Requires `iam:document.manage`.
-      description: >-
-        The folder goes and its documents are not deleted: they are at the
-        top. It answers how many (ADR-0285).
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/documentFolder'
-      responses:
-        '200':
-          description: The folder is gone.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DocumentFolderDeleted'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
-  /orgs/{org}/documents:
+  /orgs/{org}/cowork/nodes/{node}:
     get:
-      operationId: listDocuments
-      tags: [document]
-      summary: List the organization's documents. Requires `iam:document.read`.
+      operationId: getCoworkNode
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read a node of the organization's Cowork. Requires `iam:document.read`.
       description: >-
-        The documents of the organization without their content, the latest
-        change first, 50 to a page. `folder` is a folder's identifier, or `top`
-        for the documents in no folder; without it every document is listed.
-        `next` of a page is the `before` of the one after it, and is absent on
-        the last. A member reads every document of the organization and no one
-        reads another organization's (ADR-0277).
+        The node with its body. A node of another organization, or under
+        `.memory`, is answered as one that does not exist (ADR-0287).
       parameters:
         - $ref: '#/components/parameters/org'
-        - name: folder
-          in: query
-          required: false
-          description: A folder's identifier, or `top`.
-          schema:
-            type: string
-            maxLength: 64
-        - $ref: '#/components/parameters/chatBefore'
+        - $ref: '#/components/parameters/coworkNode'
       responses:
         '200':
-          description: The documents.
+          description: The node.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DocumentList'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-    post:
-      operationId: createDocument
-      tags: [document]
-      summary: Write a new document. Requires `iam:document.write`.
-      description: >-
-        The caller is its author. Content is up to 128 KiB of text without
-        control characters but tab and line break; a canvas is the line
-        `garam-canvas 1` and its pages, one JSON element a line, and is refused
-        with the line that is wrong. `access` says what the other members may
-        do and is `edit` where absent (ADR-0277).
-      parameters:
-        - $ref: '#/components/parameters/org'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DocumentDraft'
-      responses:
-        '201':
-          description: The document.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Document'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /orgs/{org}/documents/import:
-    post:
-      operationId: importDocuments
-      tags: [document]
-      summary: Bring documents the caller kept elsewhere into the organization. Requires `iam:document.write`.
-      description: >-
-        Writes each document as version 1 with the caller as its author, so
-        the caller goes on editing and sharing it as any member does the
-        documents they made. The platform keeps no personal documents: a
-        person's own live on their desktop, and a client that holds them
-        sends them here, which is what moving them into the organization
-        is. One to 50 documents, all or none (ADR-0285).
-      parameters:
-        - $ref: '#/components/parameters/org'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DocumentImport'
-      responses:
-        '201':
-          description: The documents written, in the order sent.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DocumentImported'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /orgs/{org}/documents/mine:
-    post:
-      operationId: moveOwnDocuments
-      tags: [document]
-      summary: Move the documents the caller made into a folder. Requires `iam:document.write`.
-      description: >-
-        Every document of the organization the caller made, wherever it is
-        filed, goes into the folder, or to the top where none is named. It
-        answers how many were elsewhere. Filing is not a change to the
-        content, so no version is written (ADR-0277).
-      parameters:
-        - $ref: '#/components/parameters/org'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DocumentMove'
-      responses:
-        '200':
-          description: How many documents moved.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DocumentMoved'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '503':
-          $ref: '#/components/responses/Error'
-  /orgs/{org}/documents/{document}:
-    get:
-      operationId: getDocument
-      tags: [document]
-      summary: Read a document. Requires `iam:document.read`.
-      description: >-
-        The document with its content and what the caller may do to it. A
-        document of another organization is answered as one that does not
-        exist (ADR-0277).
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/document'
-      responses:
-        '200':
-          description: The document.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Document'
+                $ref: '#/components/schemas/CoworkNode'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -6230,33 +6266,104 @@ paths:
         '503':
           $ref: '#/components/responses/Error'
     patch:
-      operationId: changeDocument
-      tags: [document]
-      summary: Change a document. Requires `iam:document.write`.
+      operationId: changeCoworkNode
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Change a node's body, properties or drawer. Requires `iam:document.write`.
       description: >-
-        Each field that is present is changed. Content written over `version`
-        is merged into what others wrote since: where they changed the same
-        place the answer is 409 and the caller reads the latest and writes
-        again over it; without `version` it is written over the latest as it
-        is. A member changes a document whose access is `edit`; its author and
-        the holders of `iam:document.manage` change any, and alone change its
-        `access`. A change that changes nothing is 400 (ADR-0277).
+        Each field that is present is changed, and every change is a version. A
+        body written over `version` is merged into what others wrote since:
+        where they changed the same place the answer is 409. Properties are
+        replaced whole and follow the drawer's fields. A drawer whose fields
+        change keeps in each child only the values its fields still hold. A
+        change that changes nothing is 400; a node in `.trash` is restored
+        before it is changed (ADR-0287).
       parameters:
         - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/document'
+        - $ref: '#/components/parameters/coworkNode'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DocumentChange'
+              $ref: '#/components/schemas/CoworkNodeChange'
       responses:
         '200':
-          description: The document as it stands.
+          description: The node as it stands.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Document'
+                $ref: '#/components/schemas/CoworkNode'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: trashCoworkNode
+      tags: [cowork]
+      summary: Move a node and what it holds to the trash. Requires `iam:document.write`.
+      description: >-
+        The node goes into `.trash` with what it holds, under its own name or
+        its name with the lowest free ` (n)`, and remembers the drawer it was
+        in. The reserved drawers are not trashed (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The node in the trash.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/move:
+    post:
+      operationId: moveCoworkNode
+      tags: [cowork]
+      summary: Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
+      description: >-
+        The node and what it holds go to `name` in the drawer at `parent`; the
+        node keeps its name where `name` is absent. A drawer does not move into
+        itself, drawers stay at most three deep, and the node keeps the
+        properties its new drawer's fields hold. A move is a version
+        (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkNodeMove'
+      responses:
+        '200':
+          description: The node where it now is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -6269,25 +6376,1641 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
-    delete:
-      operationId: deleteDocument
-      tags: [document]
-      summary: Delete a document. Requires `iam:document.write`.
+  /orgs/{org}/cowork/nodes/{node}/restore:
+    post:
+      operationId: restoreCoworkNode
+      tags: [cowork]
+      summary: Bring a node back from the trash. Requires `iam:document.write`.
       description: >-
-        The document and every version of it go. Its author deletes it, and
-        the holders of `iam:document.manage` delete any; another member is
-        403 (ADR-0285).
+        A node that was moved to `.trash` goes back with what it holds to the
+        drawer it was in, or to the top where that drawer is gone or would be
+        too deep, under its name or the lowest free ` (n)` (ADR-0287).
       parameters:
         - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/document'
+        - $ref: '#/components/parameters/coworkNode'
       responses:
-        '204':
-          description: The document is gone.
+        '200':
+          description: The node where it now is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/purge:
+    post:
+      operationId: purgeCoworkNode
+      tags: [cowork]
+      summary: Delete for good a node in the trash. Requires `iam:document.write`.
+      description: >-
+        The node, what it holds, their versions and their files are deleted. Its
+        author deletes it, and a holder of `iam:document.manage` deletes any
+        (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/versions:
+    get:
+      operationId: listCoworkNodeVersions
+      tags: [cowork]
+      summary: List a node's versions. Requires `iam:document.read`.
+      description: >-
+        Every version of the node, the latest first, without their bodies: what
+        kind of change made it, where the node stood, who made it and when
+        (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeVersionList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/versions/{version}:
+    get:
+      operationId: getCoworkNodeVersion
+      tags: [cowork]
+      summary: Read one version of a node. Requires `iam:document.read`.
+      description: The version with its body, properties and drawer (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeVersion'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/file:
+    get:
+      operationId: getCoworkFile
+      tags: [cowork]
+      summary: Download a file node's file. Requires `iam:document.read`.
+      description: The file is sent as an attachment and never rendered (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The file's bytes.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: putCoworkFile
+      tags: [cowork]
+      summary: Keep a file in a file node. Requires `iam:document.write`.
+      description: >-
+        The body is the file's bytes, at most 8 MiB (413 above it); it replaces
+        the file the node held and is a version. Its media type is read from
+        the node's name (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: The node.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/search:
+    get:
+      operationId: searchCowork
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Search the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The nodes whose name or body holds `q`, the latest change first, at most
+        50, without their bodies. `under` scopes it to a drawer or a subtree;
+        the whole space where absent. `.memory` is never searched, and
+        `.trash` only when `under` is in it (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: under
+          in: query
+          required: false
+          description: The path of the drawer or subtree to search.
+          schema:
+            type: string
+            maxLength: 1000
+      responses:
+        '200':
+          description: The nodes found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/usage:
+    get:
+      operationId: getCoworkUsage
+      tags: [cowork]
+      summary: How much the organization's Cowork holds. Requires `iam:document.read`.
+      description: >-
+        The bytes of every node, version and file, and the limit they count
+        against (ADR-0287).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkUsage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/backlinks:
+    get:
+      operationId: listCoworkBacklinks
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The nodes outside `.trash` and `.memory` whose body links the node as
+        `[name](node:<id>)`, by path and without their bodies, at most 200,
+        read by the index of the IDs a body links (ADR-0295, ADR-0298).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The nodes that link it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/memory/{bot}:
+    get:
+      operationId: listCoworkMemory
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+      description: >-
+        The nodes in the drawer at `parent` of the bot's own drawer in
+        `.memory`, by name and without their bodies; with `q`, the nodes under
+        it whose name or body holds `q`, the latest change first, at most 50.
+        The drawer is made the first time it is reached. Anyone but the bot
+        and its owner finds nothing: 404 (ADR-0295).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - name: parent
+          in: query
+          required: false
+          description: The path of a drawer in the bot's memory, names joined by `/`.
+          schema:
+            type: string
+            maxLength: 1000
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: The nodes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: rememberCowork
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+      description: >-
+        The bot is its author, and `parent` is a path in the bot's own drawer
+        in `.memory`, the drawer itself where absent. The node follows the rules
+        of every node, counts against the organization's Cowork limit and wakes
+        nobody (ADR-0295).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkNodeDraft'
+      responses:
+        '201':
+          description: The node.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/memory/{bot}/{node}:
+    get:
+      operationId: getCoworkMemory
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+      description: >-
+        The node with its body. A node outside the bot's own drawer is
+        answered as one that does not exist (ADR-0295).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The node.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: changeCoworkMemory
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+      description: >-
+        As `changeCoworkNode`, inside the bot's own drawer; the drawer itself
+        is not changed (ADR-0295).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkNodeChange'
+      responses:
+        '200':
+          description: The node as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: forgetCoworkMemory
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.
+      description: >-
+        The node and what it holds are deleted with their versions; the memory
+        has no trash, which members read. The bot's drawer itself is not
+        deleted (ADR-0295).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '204':
+          description: Forgotten.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/tree:
+    get:
+      operationId: getCoworkTree
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
+      description: >-
+        The nodes by path, the trash and the memory drawers included and what
+        they hold left out, at most 2000 (ADR-0288).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The tree.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/pins:
+    get:
+      operationId: listCoworkPins
+      tags: [cowork]
+      summary: The organization's pinned nodes. Requires `iam:document.read`.
+      description: >-
+        The pinned nodes outside the trash, without bodies, first pinned first
+        (ADR-0288).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The pins.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/pin:
+    put:
+      operationId: pinCoworkNode
+      tags: [cowork]
+      summary: Pin a node for the organization. Requires `iam:document.write`.
+      description: >-
+        Pins a node to the top of the organization's tree; a pin is no
+        version. A reserved node or one in the trash is refused, and so is a
+        pin past 20 (ADR-0288).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '204':
+          description: Pinned.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: unpinCoworkNode
+      tags: [cowork]
+      summary: Unpin a node. Requires `iam:document.write`.
+      description: Takes the node's pin off, if it has one (ADR-0288).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '204':
+          description: Unpinned.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/room:
+    get:
+      operationId: getCoworkRoom
+      tags: [cowork]
+      summary: Who is in a chat room and its meetings. Requires `iam:document.read`.
+      description: >-
+        The people and bots in a chat room, the meeting on in it now, its
+        20 latest meetings, and the members and active bots of the
+        organization who may be added (ADR-0293). A node that is no chat
+        room is refused.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkRoom'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/room/members:
+    put:
+      operationId: setCoworkRoomMembers
+      tags: [cowork]
+      summary: Set who is in a chat room. Requires `iam:document.write`.
+      description: >-
+        Makes the listed members and active registered bots of the
+        organization the room's, at most 50; anyone else is refused, and so
+        is a room in the trash (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkRoomMembers'
+      responses:
+        '200':
+          description: The room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkRoom'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/room/messages:
+    get:
+      operationId: listCoworkRoomMessages
+      tags: [cowork]
+      summary: Read a chat room. Requires `iam:document.read`.
+      description: >-
+        A page of 50 messages of the room, oldest first: the latest, or
+        the one before `before`, which is the `next` of the page after it
+        (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+        - $ref: '#/components/parameters/coworkRoomBefore'
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkRoomMessageList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: postCoworkRoomMessage
+      tags: [cowork]
+      summary: Say something in a chat room. Requires `iam:chat.post`.
+      description: >-
+        Keeps the message with the room, the caller as its sender, and adds
+        the caller to the room where they are not in it. A room in the trash
+        is refused, and what is said counts against the Cowork's limit
+        (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkRoomMessageDraft'
+      responses:
+        '201':
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkRoomMessage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/room/meetings:
+    post:
+      operationId: startCoworkMeeting
+      tags: [cowork]
+      summary: Start a meeting in a chat room. Requires `iam:document.write`.
+      description: >-
+        Makes the meeting page, a page node whose body is the notes, in the
+        room's drawer or the one `parent` names, and starts the meeting. A
+        note taker is a member or bot of the organization asked to take
+        the notes, and joins the room with the caller. A room holds one
+        meeting at a time (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkMeetingDraft'
+      responses:
+        '201':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkMeeting'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end:
+    post:
+      operationId: endCoworkMeeting
+      tags: [cowork]
+      summary: End a meeting of a chat room. Requires `iam:document.write`.
+      description: >-
+        Ends the meeting on in the room; its page stays where it is. One
+        that has ended is refused (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+        - $ref: '#/components/parameters/coworkMeeting'
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkMeeting'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos:
+    post:
+      operationId: addCoworkMeetingTodo
+      tags: [cowork]
+      summary: Add an action item of a meeting. Requires `iam:document.write`.
+      description: >-
+        Makes a to-do node in the meeting page's drawer or the one `parent`
+        names, and adds the line `- [ ] [[path]]` linking it at the end of
+        the meeting's notes, as a version of the page (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+        - $ref: '#/components/parameters/coworkMeeting'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkActionItem'
+      responses:
+        '201':
+          description: The to-do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages:
+    get:
+      operationId: listBotCoworkRoomMessages
+      tags: [cowork]
+      summary: Read a chat room the registered bot is in. Presents the bot's credential.
+      description: >-
+        The same answer `listCoworkRoomMessages` gives a member, for a room
+        the bot was added to; any other room answers as one that does not
+        exist (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkNode'
+        - $ref: '#/components/parameters/coworkRoomBefore'
+      security:
+        - registeredBotCredential: []
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkRoomMessageList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: postBotCoworkRoomMessage
+      tags: [cowork]
+      summary: Say something in a chat room as the registered bot. Presents the bot's credential.
+      description: >-
+        The same as `postCoworkRoomMessage` with the bot as the sender, in a
+        room the bot was added to (ADR-0293).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkNode'
+      security:
+        - registeredBotCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkRoomMessageDraft'
+      responses:
+        '201':
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkRoomMessage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/my-schedule:
+    get:
+      operationId: listMyCoworkSchedule
+      tags: [cowork]
+      summary: The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The schedule nodes of the whole Cowork, outside the trash and the bots'
+        memory, that the caller attends, or made naming no attendee, and that
+        are not over yet, the earliest start first, at most 50, without their
+        bodies (ADR-0294).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/my-todos:
+    get:
+      operationId: listMyCoworkTodos
+      tags: [cowork]
+      summary: The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The to-do nodes of the whole Cowork, outside the trash and the bots'
+        memory, that are not done and are assigned to the caller or that the
+        caller is accountable for, the earliest due first and the undated
+        last, at most 50, without their bodies (ADR-0294).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The to-dos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs:
+    post:
+      operationId: recordCoworkTodoRun
+      tags: [cowork]
+      summary: Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+      description: >-
+        Appends the run to the to-do's runs as a version of kind `run`, the
+        bot its editor; a to-do keeps its last 50 runs. Only the bot the
+        to-do is assigned to records one, and a to-do in the trash takes
+        none. The member accountable for the to-do stays so (ADR-0294).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkNode'
+      security:
+        - registeredBotCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkTodoRunReport'
+      responses:
+        '200':
+          description: The to-do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNode'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/sharing:
+    get:
+      operationId: getCoworkSharing
+      tags: [cowork]
+      summary: Who a page is shared with and whether it is published. Requires `iam:document.read`.
+      description: >-
+        A page, a schedule or a to-do outside the trash and the bots' memory
+        answers who it is shared with, its public link where it is published,
+        and who it may be shared with: the organization's members and active
+        registered bots (ADR-0299). Any other node answers 400
+        `cowork.not_shareable`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: Its sharing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharing'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: setCoworkShares
+      tags: [cowork]
+      summary: Set who a page is shared with. Requires `iam:document.write`.
+      description: >-
+        The list replaces who the page is shared with: each recipient a member
+        or an active registered bot of the organization, other than the
+        caller, at most 50. A recipient comments by default; `edit` also
+        changes the page's body (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkShareList'
+      responses:
+        '200':
+          description: Its sharing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharing'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/publication:
+    put:
+      operationId: publishCoworkNode
+      tags: [cowork]
+      summary: Publish a page at a public link. Requires `iam:document.write`.
+      description: >-
+        Anyone holding the link's token reads the page, signed in or not,
+        through `getPublishedCoworkPage`. A page published already answers
+        its link as it is (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: Its public link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPublication'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: unpublishCoworkNode
+      tags: [cowork]
+      summary: Take a page off its public link. Requires `iam:document.write`.
+      description: The link stops answering; publishing again draws a new one (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '204':
+          description: Unpublished, or it was not published.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/comments:
+    get:
+      operationId: listCoworkComments
+      tags: [cowork]
+      summary: The comments on a page. Requires `iam:document.read`.
+      description: Its latest 200 comments, the oldest first (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkCommentList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: commentCoworkNode
+      tags: [cowork]
+      summary: Comment on a page. Requires `iam:document.write`.
+      description: The comment counts against the organization's Cowork limit (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkCommentDraft'
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkComment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/export:
+    get:
+      operationId: exportCoworkNode
+      tags: [cowork]
+      summary: Export a page as a file. Requires `iam:document.read`.
+      description: >-
+        Markdown is the page's name as a heading over its body; HTML is a
+        whole document of its rendered body, with no script, readable on
+        screen and on paper, which the app prints when a PDF is asked for
+        (ADR-0299). The file is sent as an attachment.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+        - $ref: '#/components/parameters/coworkExportFormat'
+      responses:
+        '200':
+          description: The file.
+          content:
+            text/markdown:
+              schema: {type: string}
+            text/html:
+              schema: {type: string}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /published/{token}:
+    get:
+      operationId: getPublishedCoworkPage
+      tags: [cowork]
+      summary: Read a published page.
+      description: >-
+        It needs no session: holding the link's token is the whole claim.
+        The page answers its name, its organization's name and its body
+        rendered as HTML with no script, style, frame or form. A page
+        unpublished, trashed or gone answers 404 `cowork.unpublished`
+        (ADR-0299).
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPublishedPage'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/copies:
+    get:
+      operationId: listCoworkCopies
+      tags: [cowork]
+      summary: The caller's shared personal pages.
+      description: >-
+        A personal page lives on its owner's PC; sharing it keeps a copy of
+        that page alone here (ADR-0299). The list answers each copy without
+        its body, shares or comments, and the bytes the copies and their
+        comments hold against the personal limit.
+      responses:
+        '200':
+          description: The copies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkCopyList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/copies/{source}:
+    get:
+      operationId: getCoworkCopy
+      tags: [cowork]
+      summary: One shared personal page, with who it is shared with and its comments.
+      parameters:
+        - $ref: '#/components/parameters/coworkCopySource'
+      responses:
+        '200':
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkCopy'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: putCoworkCopy
+      tags: [cowork]
+      summary: Keep or bring in step the copy of a shared personal page.
+      description: >-
+        The owner's PC sends the page's name and markdown body over the
+        copy's version it last read, 0 to make the copy. A write over any
+        other version answers 409 `cowork.copy_version`: the PC reads the
+        copy, merges what a recipient wrote into its page and writes again.
+        The copies hold at most the personal limit (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/coworkCopySource'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkCopyWrite'
+      responses:
+        '200':
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkCopy'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteCoworkCopy
+      tags: [cowork]
+      summary: Stop sharing a personal page, deleting its copy.
+      description: The copy, who it was shared with and its comments are deleted (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/coworkCopySource'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/copies/{source}/shares:
+    put:
+      operationId: setCoworkCopyShares
+      tags: [cowork]
+      summary: Set who a shared personal page is shared with.
+      description: >-
+        The list replaces who the copy is shared with: each recipient a member
+        or an active registered bot of an organization the caller is in, at
+        most 50 (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/coworkCopySource'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkShareList'
+      responses:
+        '200':
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkCopy'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/copies/{source}/comments:
+    post:
+      operationId: commentCoworkCopy
+      tags: [cowork]
+      summary: Comment on a shared personal page as its owner.
+      parameters:
+        - $ref: '#/components/parameters/coworkCopySource'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkCommentDraft'
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkComment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/recipients:
+    get:
+      operationId: listCoworkRecipients
+      tags: [cowork]
+      summary: Who the caller may share a personal page with.
+      description: >-
+        The other members and the active registered bots of the organizations
+        the caller is in, each once, people before bots, at most 500
+        (ADR-0299).
+      responses:
+        '200':
+          description: The recipients.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkRecipientList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/shared:
+    get:
+      operationId: listCoworkSharedWithMe
+      tags: [cowork]
+      summary: The pages shared with the caller.
+      description: >-
+        Organizations' pages shared with the caller while it is a member and
+        the page is outside the trash, and personal pages' copies, the latest
+        shared first, at most 500, without bodies or comments (ADR-0299).
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharedPageList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/shared/{share}:
+    get:
+      operationId: getCoworkSharedPage
+      tags: [cowork]
+      summary: Read a page shared with the caller.
+      description: >-
+        A personal page's copy answers the content its owner's PC last sent,
+        whether the PC is on or not (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/coworkShare'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharedPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: changeCoworkSharedPage
+      tags: [cowork]
+      summary: Change the body of a page shared with the caller to edit.
+      description: >-
+        Only a recipient allowed to edit writes (403 `cowork.read_only`). An
+        organization's page merges the write over the version read as any
+        node does; a personal page's copy takes a write over its latest
+        version alone (409 `cowork.copy_version`), and its owner's PC takes
+        it in when it is on (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/coworkShare'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkSharedChange'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharedPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/shared/{share}/comments:
+    post:
+      operationId: commentCoworkSharedPage
+      tags: [cowork]
+      summary: Comment on a page shared with the caller.
+      parameters:
+        - $ref: '#/components/parameters/coworkShare'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkCommentDraft'
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkComment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /me/cowork/shared/{share}/export:
+    get:
+      operationId: exportCoworkSharedPage
+      tags: [cowork]
+      summary: Export a page shared with the caller as a file.
+      description: The same files as `exportCoworkNode` (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/coworkShare'
+        - $ref: '#/components/parameters/coworkExportFormat'
+      responses:
+        '200':
+          description: The file.
+          content:
+            text/markdown:
+              schema: {type: string}
+            text/html:
+              schema: {type: string}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/cowork/shared:
+    get:
+      operationId: listBotCoworkShared
+      tags: [cowork]
+      summary: The pages shared with the registered bot. Presents the bot's credential.
+      description: The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      security:
+        - registeredBotCredential: []
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharedPageList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/cowork/shared/{share}:
+    get:
+      operationId: getBotCoworkSharedPage
+      tags: [cowork]
+      summary: Read a page shared with the registered bot. Presents the bot's credential.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkShare'
+      security:
+        - registeredBotCredential: []
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharedPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: changeBotCoworkSharedPage
+      tags: [cowork]
+      summary: Change a page shared with the registered bot to edit. Presents the bot's credential.
+      description: The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkShare'
+      security:
+        - registeredBotCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkSharedChange'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkSharedPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments:
+    post:
+      operationId: commentBotCoworkSharedPage
+      tags: [cowork]
+      summary: Comment on a page shared with the registered bot. Presents the bot's credential.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/coworkShare'
+      security:
+        - registeredBotCredential: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkCommentDraft'
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkComment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -6462,6 +8185,10 @@ paths:
     get:
       operationId: listProducts
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: List the organization's products. Requires `iam:product.read`.
       description: >-
         Every product of the organization, oldest first, at most 1000, with how many
@@ -6694,6 +8421,12 @@ paths:
           schema:
             type: string
             maxLength: 200
+        - name: kind
+          in: query
+          required: false
+          description: Only the products of this kind.
+          schema:
+            $ref: '#/components/schemas/ProductKind'
       responses:
         '200':
           description: The products.
@@ -6754,9 +8487,13 @@ paths:
     post:
       operationId: placeOrder
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Order a published product. Requires a signed-in person.
       description: >-
-        The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+        The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
       parameters:
         - $ref: '#/components/parameters/product'
       requestBody:
@@ -6780,12 +8517,18 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /store/orders:
     get:
       operationId: listMyOrders
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: List the orders the caller placed. Requires a signed-in person.
       description: >-
         Newest first. An order placed for an organization or a bot is the placing person's to read.
@@ -6804,6 +8547,10 @@ paths:
     get:
       operationId: getMyOrder
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Read an order the caller placed. Requires a signed-in person.
       description: >-
         The order with the places its item has been and the conversation with the maker. An order another person placed is not found.
@@ -6933,6 +8680,210 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /store/files:
+    post:
+      operationId: uploadOrderFile
+      tags: [product]
+      summary: Upload a document to attach to an order. Requires a signed-in person.
+      description: >-
+        The body is the file's bytes, at most 8 MiB (413 above it); its media
+        type is read from the name's extension, which is one of a document, a
+        sheet, a slide deck, text, data, an image or an archive (415 for any
+        other). The file waits as the person's until an order is
+        placed with its identifier, and is removed after an hour if none is.
+        A person has at most 10 waiting files.
+      parameters:
+        - $ref: '#/components/parameters/fileName'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '201':
+          description: The file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderFile'
+        '400':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /store/orders/{order}/files/{file}:
+    get:
+      operationId: getMyOrderFile
+      tags: [product]
+      summary: Download a file of an order the caller placed. Requires a signed-in person.
+      description: >-
+        An attached document or a result file; the file is sent as an
+        attachment with its own media type.
+      parameters:
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/orderFile'
+      responses:
+        '200':
+          description: The file's bytes.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/product-orders/{order}/files:
+    post:
+      operationId: addOrderResult
+      tags: [product]
+      summary: Hand over a result file of an order. Requires `iam:product.work`.
+      description: >-
+        The body is the file's bytes, at most 8 MiB (413 above it), and its
+        name ends in an extension a file of an order may have (415 for any
+        other). An order holds at most 20 result files; a withdrawn order
+        takes none.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/fileName'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '201':
+          description: The file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderFile'
+        '400':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/product-orders/{order}/files/{file}:
+    get:
+      operationId: getReceivedOrderFile
+      tags: [product]
+      summary: Download a file of an order the organization received. Requires `iam:product.read`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/orderFile'
+      responses:
+        '200':
+          description: The file's bytes.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: removeOrderResult
+      tags: [product]
+      summary: Remove a result file of an order. Requires `iam:product.work`.
+      description: An attached document is the orderer's record and is not removed.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/orderFile'
+      responses:
+        '204':
+          description: The file is removed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /orgs/{org}/product-limits:
+    get:
+      operationId: getProductLimits
+      tags: [product]
+      summary: Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+      description: >-
+        The limits the organization set, the orders its products received and the minutes its
+        bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set
+        is no limit: the platform sets none.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The limits and the month's usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductLimits'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: setProductLimits
+      tags: [product]
+      summary: Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+      description: >-
+        Replaces all the limits. A limit that is omitted is removed, and an
+        organization with none takes every order. A limit is a whole number from 1 to 1000000.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductLimitsInput'
+      responses:
+        '200':
+          description: The limits as set, with the month's usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductLimits'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/product-orders/{order}:
     get:
       operationId: getReceivedOrder
@@ -6993,6 +8944,10 @@ paths:
     get:
       operationId: getProductBoard
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Read a product's process board. Requires `iam:product.read`.
       description: >-
         The processes in the order they were made and the items in them,
@@ -7107,6 +9062,10 @@ paths:
     post:
       operationId: addProductItem
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Add an item to a process. Requires `iam:product.work`.
       description: >-
         The item opens in the process named. The caller is its product's manager
@@ -7140,6 +9099,10 @@ paths:
     patch:
       operationId: changeProductItem
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Rewrite an item's title and content. Requires `iam:product.work`.
       description: >-
         An item that is done is not changed again (409).
@@ -7175,6 +9138,10 @@ paths:
     post:
       operationId: handOnProductItem
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Hand an item on to the next process, or split it across several. Requires `iam:product.work`.
       description: >-
         The caller is the product's manager or the owner of the process the item
@@ -7212,6 +9179,10 @@ paths:
     post:
       operationId: finishProductItem
       tags: [product]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Finish an item at a final process. Requires `iam:product.work`.
       description: >-
         The last sub-item finished opens its parent again.
@@ -7284,24 +9255,57 @@ components:
       description: The identifier of the last message of the conversation the caller was shown.
       schema:
         type: string
-    document:
-      name: document
+    coworkNode:
+      name: node
       in: path
       required: true
-      description: A document's identifier.
-      x-go-name: DocumentID
+      description: A Cowork node's identifier.
+      x-go-name: CoworkNodeID
       schema:
         type: string
         maxLength: 64
-    documentFolder:
-      name: folder
+    coworkMeeting:
+      name: meeting
       in: path
       required: true
-      description: A document folder's identifier.
-      x-go-name: DocumentFolderID
+      description: A chat room meeting's identifier.
+      x-go-name: CoworkMeetingID
       schema:
         type: string
         maxLength: 64
+    coworkRoomBefore:
+      name: before
+      in: query
+      required: false
+      description: The `next` of the later page; the latest page where absent.
+      schema:
+        type: string
+        maxLength: 32
+    coworkCopySource:
+      name: source
+      in: path
+      required: true
+      description: The node ID on the owner's PC of a shared personal page.
+      x-go-name: CoworkCopySource
+      schema:
+        type: string
+        maxLength: 100
+    coworkShare:
+      name: share
+      in: path
+      required: true
+      description: A share's identifier.
+      x-go-name: CoworkShareID
+      schema:
+        type: string
+        maxLength: 64
+    coworkExportFormat:
+      name: format
+      in: query
+      required: true
+      description: The file the page is exported to.
+      schema:
+        $ref: '#/components/schemas/CoworkExportFormat'
     product:
       name: product
       in: path
@@ -7318,6 +9322,23 @@ components:
       x-go-name: OrderID
       schema:
         type: string
+    orderFile:
+      name: file
+      in: path
+      required: true
+      description: A file of an order, by identifier.
+      x-go-name: OrderFileID
+      schema:
+        type: string
+    fileName:
+      name: name
+      in: query
+      required: true
+      description: The file's name, without a path.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
     productProcess:
       name: process
       in: path
@@ -7508,6 +9529,35 @@ components:
         `resourceType`.
       schema:
         type: string
+    pageBefore:
+      name: before
+      in: query
+      required: false
+      description: Only what happened before this time.
+      schema:
+        type: string
+        format: date-time
+    pageBeforeId:
+      name: beforeId
+      in: query
+      required: false
+      description: >-
+        With `before`, the id of the oldest entry held: only what is older
+        than that entry, so entries of one instant are neither skipped nor
+        repeated between pages.
+      schema:
+        type: string
+        maxLength: 200
+    pageLimit:
+      name: limit
+      in: query
+      required: false
+      description: At most this many, 1 to 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 100
     limit:
       name: limit
       in: query
@@ -7829,7 +9879,7 @@ components:
     Notifications:
       type: object
       description: Which desktop notifications are raised.
-      required: [chats, handOffs, faults]
+      required: [chats, handOffs, faults, email]
       properties:
         chats:
           type: boolean
@@ -7840,6 +9890,11 @@ components:
         faults:
           type: boolean
           description: A bot stops responding or fails to start.
+        email:
+          type: boolean
+          description: >-
+            The person wants what notifies them sent to their email as
+            well. Off until they turn it on (ADR-0280).
     PreferencesPatch:
       type: object
       additionalProperties: false
@@ -7857,6 +9912,8 @@ components:
         handOffs:
           type: boolean
         faults:
+          type: boolean
+        email:
           type: boolean
     Registry:
       type: object
@@ -10059,6 +12116,122 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BotAccess'
+    OrgBotAccess:
+      type: object
+      required: [id, bot, botName, actor, target, openedAt, recordedAt]
+      properties:
+        id:
+          type: string
+        bot:
+          type: string
+        botName:
+          type: string
+          description: The registered bot's name.
+        actor:
+          type: string
+          enum: [owner, personal_bot]
+        target:
+          type: string
+          enum: [mailbox, chat, credential]
+        openedAt:
+          type: string
+          format: date-time
+        recordedAt:
+          type: string
+          format: date-time
+    OrgBotAccessList:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgBotAccess'
+    OrgEvent:
+      type: object
+      required: [id, kind, who, whoName, detail, at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [member_joined, invitation_accepted, bot_registered, bot_ended, mail_sent]
+        who:
+          type: string
+          description: The GRN of the principal it concerns.
+        whoName:
+          type: string
+        detail:
+          type: string
+          description: >-
+            The role a member came in with, the bot's name, or the mail's
+            subject.
+        at:
+          type: string
+          format: date-time
+    OrgEventList:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgEvent'
+    OrgMailBody:
+      type: object
+      required: [subject, body]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 32768
+    OrgMailSent:
+      type: object
+      required: [id, subject, sentAt, recipients]
+      properties:
+        id:
+          type: string
+        subject:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        recipients:
+          type: integer
+          description: How many members it reached.
+    OrgMail:
+      type: object
+      required: [id, org, orgName, sender, senderName, subject, body, sentAt]
+      properties:
+        id:
+          type: string
+        org:
+          type: string
+        orgName:
+          type: string
+        sender:
+          type: string
+        senderName:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+    OrgMailList:
+      type: object
+      required: [mail]
+      properties:
+        mail:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgMail'
     BotMailList:
       type: object
       required: [mail]
@@ -10536,10 +12709,28 @@ components:
         image:
           type: string
           description: 'A data: URL of a PNG, JPEG, WebP or GIF, empty for none.'
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        durationHours:
+          type: integer
+          minimum: 0
+          maximum: 8760
+          description: Hours the product usually takes; 0 or left out for none stated.
+    ProductKind:
+      type: string
+      description: What the Store files a product under.
+      enum: [code, docs, design, ops, other]
     ProductPromotionView:
       type: object
-      required: [title, summary, introduction, hasImage]
+      required: [title, summary, introduction, hasImage, kind, durationHours]
       properties:
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        durationHours:
+          type: integer
+          minimum: 0
+          maximum: 8760
+          description: How many hours the product usually takes; 0 where its maker states none.
         title:
           type: string
         summary:
@@ -10726,187 +12917,789 @@ components:
           type: integer
           minimum: 0
           description: How many messages across all the caller's conversations the caller has not read.
-    DocumentAccess:
-      type: string
-      enum: [edit, view]
-      description: What the organization's members may do to a document beyond reading it.
-    DocumentFormat:
-      type: string
-      enum: [md, html, txt, canvas]
-    DocumentFolder:
+    ChatBot:
       type: object
-      required: [id, name, documents]
+      required: [grn, name, namespace, instance, instanceName, defaultCluster]
       properties:
-        id:
+        grn:
           type: string
+          description: The bot's GRN, `grn:<org>/iam/bot/<declaration id>`, which a chat names as `to` or `with`.
+          example: grn:acme/iam/bot/decl-0123456789abcdef
         name:
           type: string
-        documents:
-          type: integer
-          minimum: 0
-    DocumentFolderList:
+          description: The name its declaration gives it.
+        namespace:
+          type: string
+          description: The namespace its declaration places it in.
+        instance:
+          type: string
+          description: The GRN of the instance it runs on.
+        instanceName:
+          type: string
+          description: What the organization calls the instance.
+        defaultCluster:
+          type: boolean
+          description: True where the instance is the organization's default cluster, which garam runs.
+    ChatBotList:
       type: object
-      required: [folders, top]
+      required: [bots]
       properties:
-        folders:
+        bots:
           type: array
           items:
-            $ref: '#/components/schemas/DocumentFolder'
-        top:
-          type: integer
-          minimum: 0
-          description: How many documents are in no folder.
-    DocumentFolderDraft:
+            $ref: '#/components/schemas/ChatBot'
+    CoworkNodeType:
+      type: string
+      enum: [drawer, page, chat_room, schedule, todo, file, canvas]
+      x-enum-varnames: [CoworkDrawerNode, CoworkPageNode, CoworkChatRoomNode, CoworkScheduleNode, CoworkTodoNode, CoworkFileNode, CoworkCanvasNode]
+    CoworkFieldKind:
+      type: string
+      enum: [text, number, date, person, select, checkbox]
+      x-enum-varnames: [CoworkFieldText, CoworkFieldNumber, CoworkFieldDate, CoworkFieldPerson, CoworkFieldSelect, CoworkFieldCheckbox]
+    CoworkView:
+      type: string
+      enum: [list, table, board, calendar]
+      x-enum-varnames: [CoworkViewList, CoworkViewTable, CoworkViewBoard, CoworkViewCalendar]
+    CoworkField:
       type: object
-      required: [name]
+      required: [name, kind]
       properties:
         name:
           type: string
           minLength: 1
-          maxLength: 200
-    DocumentMove:
+          maxLength: 50
+        kind:
+          $ref: '#/components/schemas/CoworkFieldKind'
+        options:
+          type: array
+          maxItems: 50
+          description: The values a `select` field takes, and only a `select` field.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+    CoworkDrawer:
       type: object
+      description: What a drawer says of its children.
       properties:
-        folder:
+        fields:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/CoworkField'
+        defaultType:
+          $ref: '#/components/schemas/CoworkNodeType'
+        template:
           type: string
-          description: The folder to move into; none is the top.
-    DocumentMoved:
+          maxLength: 131072
+          description: The body a new child of the default type starts with.
+        view:
+          $ref: '#/components/schemas/CoworkView'
+    CoworkProperties:
       type: object
-      required: [moved]
+      additionalProperties: true
+      description: >-
+        Values of the drawer's fields by field name: a string for text, a
+        `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a
+        select, a number, or a boolean for a checkbox.
+    CoworkFile:
+      type: object
+      required: [mediaType, bytes]
       properties:
-        moved:
+        mediaType:
+          type: string
+        bytes:
           type: integer
-    DocumentSummary:
+          minimum: 0
+    CoworkSchedule:
       type: object
-      required: [id, title, description, format, access, author, editor, version, createdAt, changedAt]
+      required: [start, attendees]
+      description: >-
+        What a schedule node says of itself, beside its drawer's properties
+        (ADR-0294). A new schedule without one starts at the next whole hour.
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+          description: Not before `start`.
+        attendees:
+          type: array
+          maxItems: 50
+          description: The members and bots it is for, each by GRN and once.
+          items:
+            type: string
+        room:
+          type: string
+          description: The ID of the chat room node of the same Cowork it is held in.
+    CoworkTodoStatus:
+      type: string
+      enum: [planned, doing, waiting, done]
+      x-enum-varnames: [CoworkTodoPlanned, CoworkTodoDoing, CoworkTodoWaiting, CoworkTodoDone]
+    CoworkRunOutcome:
+      type: string
+      enum: [done, failed]
+      x-enum-varnames: [CoworkRunDone, CoworkRunFailed]
+    CoworkTodoRun:
+      type: object
+      required: [bot, at, outcome]
+      properties:
+        bot:
+          type: string
+          description: The GRN of the bot that ran.
+        at:
+          type: string
+          format: date-time
+        outcome:
+          $ref: '#/components/schemas/CoworkRunOutcome'
+        note:
+          type: string
+    CoworkTodoDraft:
+      type: object
+      description: >-
+        A to-do's own fields as a member writes them, replacing them whole;
+        its runs are kept. Accountable is a member: where absent, the
+        assignee where a member, else the writer (ADR-0294).
+      properties:
+        assignee:
+          type: string
+          description: The GRN of the member or bot doing it.
+        accountable:
+          type: string
+          description: The GRN of the member who answers for it, never a bot.
+        status:
+          $ref: '#/components/schemas/CoworkTodoStatus'
+        due:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          description: The day it is due, `YYYY-MM-DD`.
+    CoworkTodo:
+      type: object
+      required: [accountable, status, runs]
+      description: What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+      properties:
+        assignee:
+          type: string
+          description: The GRN of the member or bot doing it.
+        accountable:
+          type: string
+          description: The GRN of the member who answers for it, never a bot.
+        status:
+          $ref: '#/components/schemas/CoworkTodoStatus'
+        due:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          description: The day it is due, `YYYY-MM-DD`.
+        runs:
+          type: array
+          maxItems: 50
+          description: The assignee bots' runs, the oldest first.
+          items:
+            $ref: '#/components/schemas/CoworkTodoRun'
+    CoworkTodoRunReport:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          $ref: '#/components/schemas/CoworkRunOutcome'
+        note:
+          type: string
+          maxLength: 1000
+    CoworkNode:
+      type: object
+      required: [id, path, parent, name, type, properties, author, editor, version, size, createdAt, changedAt]
       properties:
         id:
           type: string
-        title:
+        path:
           type: string
-        description:
+          description: The node's names from the top joined by `/`, its key in the space.
+        parent:
           type: string
-        format:
-          $ref: '#/components/schemas/DocumentFormat'
-        folder:
+          description: The path of the drawer it is in, empty at the top.
+        name:
           type: string
-          description: The identifier of the folder it is in, absent at the top.
-        access:
-          $ref: '#/components/schemas/DocumentAccess'
+        type:
+          $ref: '#/components/schemas/CoworkNodeType'
+        reserved:
+          type: string
+          enum: [trash, memory]
+          x-enum-varnames: [CoworkReservedTrash, CoworkReservedMemory]
+          description: Set on the two drawers garam keeps.
+        body:
+          type: string
+          description: Its markdown body, or a canvas; absent in a list.
+        properties:
+          $ref: '#/components/schemas/CoworkProperties'
+        drawer:
+          $ref: '#/components/schemas/CoworkDrawer'
+        trashedFrom:
+          type: string
+          description: Set on a node moved to the trash, the path of the drawer it was in, empty for the top.
+        file:
+          $ref: '#/components/schemas/CoworkFile'
+        schedule:
+          $ref: '#/components/schemas/CoworkSchedule'
+        todo:
+          $ref: '#/components/schemas/CoworkTodo'
         author:
           type: string
-          description: The GRN of the member who wrote it.
+          description: The GRN of whoever made it.
         editor:
           type: string
-          description: The GRN of the member who last changed it, its author until another does.
+          description: The GRN of whoever last changed it.
         version:
           type: integer
           minimum: 1
-          description: The number of its latest version of content, 1 when written.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The bytes it keeps, its file included, its versions not.
         createdAt:
           type: string
           format: date-time
         changedAt:
           type: string
           format: date-time
-    DocumentList:
+    CoworkNodeList:
       type: object
-      required: [documents]
+      required: [nodes]
       properties:
-        documents:
+        nodes:
           type: array
           items:
-            $ref: '#/components/schemas/DocumentSummary'
+            $ref: '#/components/schemas/CoworkNode'
         next:
           type: string
-          description: The `before` of the next page, absent on the last.
-    Document:
-      allOf:
-        - $ref: '#/components/schemas/DocumentSummary'
-        - type: object
-          required: [content, canEdit, canShare]
-          properties:
-            content:
-              type: string
-            canEdit:
-              type: boolean
-              description: >-
-                Whether the caller may change the content, the title, the
-                description and the folder: its access is `edit`, or the
-                caller is its author or holds `iam:document.manage`. The
-                caller's `iam:document.write` is separate.
-            canShare:
-              type: boolean
-              description: Whether the caller may change its access, being its author or a holder of `iam:document.manage`.
-    DocumentDraft:
+          description: The `after` of the next page, absent on the last.
+    CoworkNodeDraft:
       type: object
-      required: [title, format, content]
+      required: [name]
       properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
+        parent:
           type: string
           maxLength: 1000
-        format:
-          $ref: '#/components/schemas/DocumentFormat'
-        content:
+          description: The path of the drawer it goes in, the top where absent.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        type:
+          $ref: '#/components/schemas/CoworkNodeType'
+        body:
           type: string
           maxLength: 131072
-        folder:
-          type: string
-          description: The identifier of a folder of the organization, absent for the top.
-        access:
-          $ref: '#/components/schemas/DocumentAccess'
-    DocumentImport:
-      type: object
-      required: [documents]
-      properties:
-        documents:
-          type: array
-          minItems: 1
-          maxItems: 50
-          items:
-            $ref: '#/components/schemas/DocumentDraft'
-    DocumentImported:
-      type: object
-      required: [documents]
-      properties:
-        documents:
-          type: array
-          items:
-            $ref: '#/components/schemas/DocumentSummary'
-    DocumentFolderDeleted:
-      type: object
-      required: [released]
-      properties:
-        released:
-          type: integer
-          minimum: 0
-          description: How many documents the folder held, now at the top.
-    DocumentChange:
+        properties:
+          $ref: '#/components/schemas/CoworkProperties'
+        drawer:
+          $ref: '#/components/schemas/CoworkDrawer'
+        schedule:
+          $ref: '#/components/schemas/CoworkSchedule'
+        todo:
+          $ref: '#/components/schemas/CoworkTodoDraft'
+    CoworkNodeChange:
       type: object
       properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
-          type: string
-          maxLength: 1000
-        content:
+        body:
           type: string
           maxLength: 131072
         version:
           type: integer
           minimum: 1
-          description: The version the content was written over.
-        folder:
+          description: The version the body was written over.
+        properties:
+          $ref: '#/components/schemas/CoworkProperties'
+        drawer:
+          $ref: '#/components/schemas/CoworkDrawer'
+        schedule:
+          $ref: '#/components/schemas/CoworkSchedule'
+        todo:
+          $ref: '#/components/schemas/CoworkTodoDraft'
+    CoworkNodeMove:
+      type: object
+      properties:
+        parent:
           type: string
-          description: The identifier of the folder to move it to, empty for the top.
-        access:
-          $ref: '#/components/schemas/DocumentAccess'
+          maxLength: 1000
+          description: The path of the drawer it goes to, the top where absent.
+        name:
+          type: string
+          maxLength: 100
+          description: The name it takes there, its own where absent.
+    CoworkRoomMember:
+      type: object
+      required: [id, name, bot]
+      properties:
+        id:
+          type: string
+          description: The member's or the bot's GRN.
+        name:
+          type: string
+          description: Their nickname or the bot's name, empty where neither is kept.
+        bot:
+          type: boolean
+    CoworkMeeting:
+      type: object
+      required: [id, room, page, pagePath, name, startedBy, startedAt]
+      properties:
+        id:
+          type: string
+        room:
+          type: string
+          description: The chat room's node.
+        page:
+          type: string
+          description: The meeting page's node, whose body is the notes.
+        pagePath:
+          type: string
+        name:
+          type: string
+          description: The meeting page's name.
+        noteTaker:
+          type: string
+          description: Who was asked to take the notes, absent for none.
+        startedBy:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          description: Absent while the meeting is on.
+    CoworkRoom:
+      type: object
+      required: [members, meetings, joinable]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkRoomMember'
+        live:
+          $ref: '#/components/schemas/CoworkMeeting'
+        meetings:
+          type: array
+          description: The latest 20, the one on now first.
+          items:
+            $ref: '#/components/schemas/CoworkMeeting'
+        joinable:
+          type: array
+          description: The members and active bots of the organization, who may be added.
+          items:
+            $ref: '#/components/schemas/CoworkRoomMember'
+    CoworkRoomMembers:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 512
+    CoworkRoomMessage:
+      type: object
+      required: [id, sender, body, sentAt]
+      properties:
+        id:
+          type: string
+        sender:
+          type: string
+        body:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+    CoworkRoomMessageList:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkRoomMessage'
+        next:
+          type: string
+          description: The `before` of the page of older messages, absent on the first.
+    CoworkRoomMessageDraft:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 32768
+    CoworkMeetingDraft:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The meeting page's name.
+        parent:
+          type: string
+          maxLength: 1000
+          description: The drawer the meeting page goes in, the room's own where absent.
+        body:
+          type: string
+          maxLength: 131072
+          description: The notes it starts with, the drawer's template where absent.
+        properties:
+          $ref: '#/components/schemas/CoworkProperties'
+        noteTaker:
+          type: string
+          maxLength: 512
+          description: A member or bot of the organization asked to take the notes.
+    CoworkActionItem:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The to-do's name.
+        parent:
+          type: string
+          maxLength: 1000
+          description: The drawer the to-do goes in, the meeting page's own where absent.
+        body:
+          type: string
+          maxLength: 131072
+        properties:
+          $ref: '#/components/schemas/CoworkProperties'
+    CoworkNodeVersion:
+      type: object
+      required: [version, kind, path, properties, editor, at]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          enum: [create, edit, move, trash, restore, file, run]
+          x-enum-varnames: [CoworkVersionCreate, CoworkVersionEdit, CoworkVersionMove, CoworkVersionTrash, CoworkVersionRestore, CoworkVersionFile, CoworkVersionRun]
+        path:
+          type: string
+        body:
+          type: string
+          description: Absent in a list.
+        properties:
+          $ref: '#/components/schemas/CoworkProperties'
+        drawer:
+          $ref: '#/components/schemas/CoworkDrawer'
+        schedule:
+          $ref: '#/components/schemas/CoworkSchedule'
+        todo:
+          $ref: '#/components/schemas/CoworkTodo'
+        editor:
+          type: string
+        at:
+          type: string
+          format: date-time
+    CoworkNodeVersionList:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkNodeVersion'
+    CoworkUsage:
+      type: object
+      required: [bytes, limit]
+      properties:
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        limit:
+          type: integer
+          format: int64
+          minimum: 0
+    CoworkExportFormat:
+      type: string
+      enum: [markdown, html]
+      x-enum-varnames: [CoworkExportMarkdown, CoworkExportHTML]
+    CoworkShareRole:
+      type: string
+      enum: [comment, edit]
+      x-enum-varnames: [CoworkShareComment, CoworkShareEdit]
+      description: What a recipient may do with a shared page; comment reads and comments.
+    CoworkShareDraft:
+      type: object
+      required: [recipient]
+      properties:
+        recipient:
+          type: string
+          maxLength: 512
+          description: The person's or the registered bot's GRN.
+        role:
+          $ref: '#/components/schemas/CoworkShareRole'
+    CoworkShareList:
+      type: object
+      required: [shares]
+      properties:
+        shares:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/CoworkShareDraft'
+    CoworkShare:
+      type: object
+      required: [id, recipient, name, bot, role, by, at]
+      properties:
+        id:
+          type: string
+        recipient:
+          type: string
+          description: The person's or the registered bot's GRN.
+        name:
+          type: string
+          description: Their nickname or the bot's name, empty where neither is kept.
+        bot:
+          type: boolean
+        role:
+          $ref: '#/components/schemas/CoworkShareRole'
+        by:
+          type: string
+          description: Who shared it.
+        at:
+          type: string
+          format: date-time
+    CoworkRecipient:
+      type: object
+      required: [id, name, bot, org]
+      properties:
+        id:
+          type: string
+          description: The person's or the registered bot's GRN.
+        name:
+          type: string
+        bot:
+          type: boolean
+        org:
+          type: string
+          description: The slug of the organization through which they are reached.
+    CoworkRecipientList:
+      type: object
+      required: [recipients]
+      properties:
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkRecipient'
+    CoworkPublication:
+      type: object
+      required: [token, by, at]
+      properties:
+        token:
+          type: string
+          description: The public link's token, read with `getPublishedCoworkPage`.
+        by:
+          type: string
+        at:
+          type: string
+          format: date-time
+    CoworkSharing:
+      type: object
+      required: [shares, recipients]
+      properties:
+        shares:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkShare'
+        publication:
+          $ref: '#/components/schemas/CoworkPublication'
+        recipients:
+          type: array
+          description: Who it may be shared with.
+          items:
+            $ref: '#/components/schemas/CoworkRecipient'
+    CoworkComment:
+      type: object
+      required: [id, author, name, bot, body, at]
+      properties:
+        id:
+          type: string
+        author:
+          type: string
+        name:
+          type: string
+          description: The author's nickname or the bot's name, empty where neither is kept.
+        bot:
+          type: boolean
+        body:
+          type: string
+        at:
+          type: string
+          format: date-time
+    CoworkCommentList:
+      type: object
+      required: [comments]
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkComment'
+    CoworkCommentDraft:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 8192
+    CoworkCopy:
+      type: object
+      required: [id, source, name, version, editor, size, changedAt, syncedAt, shares, comments]
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          description: The page's node ID on its owner's PC.
+        name:
+          type: string
+        body:
+          type: string
+          description: Absent in a list.
+        version:
+          type: integer
+          minimum: 1
+          description: Counts the copy's changes, the owner's and its recipients' alike.
+        editor:
+          type: string
+          description: Who wrote its latest version, the owner or a recipient.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        changedAt:
+          type: string
+          format: date-time
+        syncedAt:
+          type: string
+          format: date-time
+          description: When the owner's PC last sent it.
+        shares:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkShare'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkComment'
+    CoworkCopyList:
+      type: object
+      required: [copies, bytes, limit]
+      properties:
+        copies:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkCopy'
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        limit:
+          type: integer
+          format: int64
+          minimum: 0
+    CoworkCopyWrite:
+      type: object
+      required: [name, body, version]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        body:
+          type: string
+          maxLength: 131072
+        version:
+          type: integer
+          minimum: 0
+          description: The copy's version the PC last read, 0 to make it.
+    CoworkSharedPage:
+      type: object
+      required: [share, kind, owner, ownerName, name, version, role, changedAt, sharedAt, comments]
+      properties:
+        share:
+          type: string
+        kind:
+          type: string
+          enum: [node, copy]
+          x-enum-varnames: [CoworkSharedNode, CoworkSharedCopy]
+          description: An organization's page, or a personal page's copy.
+        org:
+          type: string
+          description: The organization's slug, for a node.
+        orgName:
+          type: string
+        owner:
+          type: string
+          description: The copy's owner, or who shared the node.
+        ownerName:
+          type: string
+        name:
+          type: string
+        body:
+          type: string
+          description: Absent in a list.
+        version:
+          type: integer
+          minimum: 1
+        role:
+          $ref: '#/components/schemas/CoworkShareRole'
+        changedAt:
+          type: string
+          format: date-time
+        sharedAt:
+          type: string
+          format: date-time
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkComment'
+    CoworkSharedPageList:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkSharedPage'
+    CoworkSharedChange:
+      type: object
+      required: [body, version]
+      properties:
+        body:
+          type: string
+          maxLength: 131072
+        version:
+          type: integer
+          minimum: 1
+          description: The page's version the write is over.
+    CoworkPublishedPage:
+      type: object
+      required: [name, orgName, html, changedAt]
+      properties:
+        name:
+          type: string
+        orgName:
+          type: string
+        html:
+          type: string
+          description: The body rendered, with no script, style, frame or form.
+        changedAt:
+          type: string
+          format: date-time
     ProductDraft:
       type: object
       required: [name, manager]
@@ -11060,10 +13853,40 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductItem'
+    StoreChainLink:
+      type: object
+      description: One process of how a product is made and the ones after it.
+      required: [id, name, next]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        next:
+          type: array
+          items: {type: string}
+    StoreMaker:
+      type: object
+      description: What the Store says of the organization that makes a product.
+      required: [products, people, bots]
+      properties:
+        products: {type: integer, description: Its published products.}
+        people: {type: integer, description: Its members.}
+        bots: {type: integer, description: Its active registered bots.}
     StoreProduct:
       type: object
-      required: [id, org, orgName, name, title, summary, introduction, hasImage, createdAt]
+      required: [id, org, orgName, name, title, summary, introduction, hasImage, kind, durationHours, createdAt]
       properties:
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        durationHours:
+          type: integer
+          description: Hours the product usually takes; 0 where none is stated.
+        chain:
+          type: array
+          description: How the product is made, its processes in the order they were added. Left out of the listing.
+          items:
+            $ref: '#/components/schemas/StoreChainLink'
+        maker:
+          $ref: '#/components/schemas/StoreMaker'
         id: {type: string}
         org: {type: string, description: The maker organization's identifier.}
         orgName: {type: string}
@@ -11099,10 +13922,34 @@ components:
           description: >-
             The organization's identifier or the bot's GRN the order is
             placed for; left out for `me`.
+        files:
+          type: array
+          maxItems: 10
+          description: The identifiers of files uploaded to attach as documents.
+          items: {type: string}
+    OrderFile:
+      type: object
+      required: [id, role, name, mediaType, size, createdAt]
+      properties:
+        id: {type: string}
+        role:
+          type: string
+          enum: [attachment, result]
+        name: {type: string}
+        mediaType: {type: string}
+        size: {type: integer}
+        createdAt: {type: string, format: date-time}
     Order:
       type: object
-      required: [id, productName, maker, placedBy, for, forSubject, title, request, state, result, placedAt]
+      required: [id, productName, maker, placedBy, for, forSubject, title, request, state, turn, result, placedAt]
       properties:
+        turn:
+          type: string
+          enum: [orderer, maker, none]
+          description: >-
+            Whose move the order waits for: the orderer's once the maker spoke
+            last, the maker's otherwise while it is open, and nobody's once it
+            is delivered or withdrawn.
         id: {type: string}
         product:
           type: string
@@ -11122,6 +13969,23 @@ components:
         result: {type: string}
         placedAt: {type: string, format: date-time}
         deliveredAt: {type: string, format: date-time}
+    ProductLimits:
+      type: object
+      required: [received, botMinutes, since, until]
+      properties:
+        ordersPerMonth: {type: integer, description: The most orders the products receive in the period; absent when the organization set none.}
+        ordersPerPersonPerDay: {type: integer, description: The most orders one person places against the products in 24 hours; absent when the organization set none.}
+        botHoursPerMonth: {type: integer, description: The most hours the organization's bots spend on orders in the period; absent when the organization set none.}
+        received: {type: integer, description: The orders the products received in the period.}
+        botMinutes: {type: integer, description: The whole minutes the organization's bots spent on orders in the period, counted from an order's item reaching a process a bot owns to its leaving it.}
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+    ProductLimitsInput:
+      type: object
+      properties:
+        ordersPerMonth: {type: integer, minimum: 1, maximum: 1000000}
+        ordersPerPersonPerDay: {type: integer, minimum: 1, maximum: 1000000}
+        botHoursPerMonth: {type: integer, minimum: 1, maximum: 1000000}
     OrderList:
       type: object
       required: [orders]
@@ -11157,8 +14021,13 @@ components:
         at: {type: string, format: date-time}
     OrderDetail:
       type: object
-      required: [order, steps, messages]
+      required: [order, steps, messages, files]
       properties:
+        files:
+          type: array
+          description: The documents attached and the result files handed over.
+          items:
+            $ref: '#/components/schemas/OrderFile'
         order:
           $ref: '#/components/schemas/Order'
         steps:
@@ -11208,7 +14077,11 @@ components:
       description: >-
         A registered bot's own credential (ADR-0255), answered once by
         `issueRegisteredBotCredential`. It reaches that bot's mail, chat, access
-        and presence routes and nothing else.
+        and presence routes, and the routes that name it in their `security`: the
+        organization's products, the board's items and the orders the bot
+        places as itself (ADR-0275), and the organization's Cowork and the
+        bot's own memory there (ADR-0295). The bot is the principal the policy
+        service decides there, and a route that does not name it refuses it.
     sessionCookie:
       type: apiKey
       in: cookie

@@ -59,12 +59,16 @@ func (s *shopAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "not_found", "message": "no such route"})
 		return
 	}
+	if r.Method == http.MethodDelete && answer == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if raw, isRaw := answer.([]byte); isRaw {
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(raw)
 		return
 	}
-	if r.Method == http.MethodPost && (strings.HasSuffix(path, "/orders") || strings.HasSuffix(path, "/messages")) {
+	if r.Method == http.MethodPost && (strings.HasSuffix(path, "/orders") || strings.HasSuffix(path, "/messages") || strings.HasSuffix(path, "/files")) {
 		w.WriteHeader(http.StatusCreated)
 	}
 	_ = json.NewEncoder(w).Encode(answer)
@@ -98,26 +102,116 @@ const placedAt = "2026-12-13T00:00:00Z"
 
 var storeProduct = map[string]any{
 	"id": "p-1", "org": "acme", "orgName": "Acme", "name": "Mug", "title": "Hand-made mug",
-	"summary": "A mug", "introduction": "Thrown by hand.", "hasImage": true, "createdAt": placedAt,
+	"summary": "A mug", "introduction": "Thrown by hand.", "hasImage": true, "kind": "design", "durationHours": 48, "createdAt": placedAt,
 }
 
 var anOrder = map[string]any{
 	"id": "o-1", "product": "p-1", "productName": "Mug", "maker": "acme", "placedBy": "grn:root/iam/user/sam",
 	"for": "me", "forSubject": "", "title": "Two mugs", "request": "Blue", "state": "delivered",
-	"result": "Shipped", "placedAt": placedAt, "deliveredAt": "2026-12-14T00:00:00Z",
+	"result": "Shipped", "turn": "none", "placedAt": placedAt, "deliveredAt": "2026-12-14T00:00:00Z",
 }
 
 func TestStoreProducts_ListsAndSearches(t *testing.T) {
 	api := &shopAPI{answers: map[string]any{"GET /store/products": map[string]any{"products": []any{storeProduct}}}}
 	c := api.client(t)
 
-	got, err := c.StoreProducts(t.Context(), "mug")
+	got, err := c.StoreProducts(t.Context(), "mug", "design")
 
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	assert.Equal(t, "Hand-made mug", got[0].Title)
 	assert.Equal(t, "Acme", got[0].OrgName)
 	assert.True(t, got[0].HasImage)
+	assert.Equal(t, "design", got[0].Kind)
+	assert.Equal(t, 48, got[0].DurationHours)
+	assert.True(t, api.saw("GET /store/products"), "the kind is asked for")
+}
+
+func TestStoreProduct_ReadsHowItIsMadeAndWhoMakesIt(t *testing.T) {
+	made := map[string]any{}
+	for k, v := range storeProduct {
+		made[k] = v
+	}
+	made["chain"] = []any{map[string]any{"id": "pr-1", "name": "Sketch", "next": []any{"pr-2"}}, map[string]any{"id": "pr-2", "name": "Glaze", "next": []any{}}}
+	made["maker"] = map[string]any{"products": 3, "people": 4, "bots": 2}
+	api := &shopAPI{answers: map[string]any{"GET /store/products/p-1": made}}
+	c := api.client(t)
+
+	got, err := c.StoreProduct(t.Context(), "p-1")
+
+	require.NoError(t, err)
+	require.Len(t, got.Chain, 2)
+	assert.Equal(t, "Sketch", got.Chain[0].Name)
+	assert.Equal(t, []string{"pr-2"}, got.Chain[0].Next)
+	require.NotNil(t, got.Maker)
+	assert.Equal(t, account.MakerCounts{Products: 3, People: 4, Bots: 2}, *got.Maker)
+}
+
+func TestPlaceOrder_UploadsTheDocumentsAndAttachesThem(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{
+		"POST /store/files":               map[string]any{"id": "f-1", "name": "brief.txt", "mediaType": "text/plain", "size": 5, "role": "attachment", "createdAt": placedAt},
+		"POST /store/products/p-1/orders": anOrder,
+	}}
+	c := api.client(t)
+
+	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{
+		Title: "Two mugs", For: "me", Files: []account.FileUpload{{Name: "brief.txt", Data: []byte("hello")}},
+	})
+
+	require.NoError(t, err)
+	assert.True(t, api.saw("POST /store/files hello"), "the bytes go up as they are")
+	assert.True(t, api.saw(`POST /store/products/p-1/orders {"files":["f-1"],"for":"me","title":"Two mugs"}`))
+}
+
+func TestPlaceOrder_SaysAnUploadTheStoreRefusesAndPlacesNothing(t *testing.T) {
+	api := &shopAPI{statuses: map[string]int{"POST /store/files": http.StatusBadRequest}}
+	c := api.client(t)
+
+	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{
+		Title: "Two mugs", For: "me", Files: []account.FileUpload{{Name: "brief.txt", Data: []byte("hello")}},
+	})
+
+	require.Error(t, err)
+	assert.False(t, api.saw("POST /store/products/p-1/orders"))
+}
+
+func TestMyOrderFile_ReadsTheBytes(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{"GET /store/orders/o-1/files/f-1": []byte{1, 2, 3}}}
+	c := api.client(t)
+
+	got, err := c.MyOrderFile(t.Context(), "o-1", "f-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, []byte{1, 2, 3}, got.Data)
+	assert.NotEmpty(t, got.MediaType)
+}
+
+func TestMyOrderFile_SaysTheRefusal(t *testing.T) {
+	api := &shopAPI{statuses: map[string]int{"GET /store/orders/o-1/files/f-1": http.StatusForbidden}}
+	c := api.client(t)
+
+	_, err := c.MyOrderFile(t.Context(), "o-1", "f-1")
+
+	require.Error(t, err)
+}
+
+func TestResultFiles_AreHandedOverReadAndTakenBack(t *testing.T) {
+	file := map[string]any{"id": "f-9", "name": "mug.png", "mediaType": "image/png", "size": 3, "role": "result", "createdAt": placedAt}
+	api := &shopAPI{answers: map[string]any{
+		"POST /orgs/acme/product-orders/o-1/files":       file,
+		"GET /orgs/acme/product-orders/o-1/files/f-9":    []byte{1, 2, 3},
+		"DELETE /orgs/acme/product-orders/o-1/files/f-9": nil,
+	}, statuses: map[string]int{}}
+	c := api.client(t)
+
+	added, err := c.AddOrderResult(t.Context(), "acme", "o-1", account.FileUpload{Name: "mug.png", Data: []byte{1, 2, 3}})
+	require.NoError(t, err)
+	assert.Equal(t, "f-9", added.ID)
+	assert.Equal(t, "result", added.Role)
+	read, err := c.ReceivedOrderFile(t.Context(), "acme", "o-1", "f-9")
+	require.NoError(t, err)
+	assert.Equal(t, []byte{1, 2, 3}, read.Data)
+	require.NoError(t, c.RemoveOrderResult(t.Context(), "acme", "o-1", "f-9"))
 }
 
 func TestStoreCover_IsADataURL(t *testing.T) {
@@ -316,11 +410,11 @@ func TestOrgProducts_BoardAndOrders(t *testing.T) {
 	assert.Equal(t, "Two mugs", detail.Order.Title)
 	require.NoError(t, c.SayToOrderer(t.Context(), "acme", "o-1", "hi"))
 	require.NoError(t, c.FinishItem(t.Context(), "acme", "i-1"))
-	_, err = c.Promote(t.Context(), "acme", "p-1", account.Promotion{Title: "T", Summary: "S", Introduction: "I"})
+	_, err = c.Promote(t.Context(), "acme", "p-1", account.Promotion{Title: "T", Summary: "S", Introduction: "I", Kind: "design", DurationHours: 24})
 	require.NoError(t, err)
 	_, err = c.Publish(t.Context(), "acme", "p-1", false)
 	require.NoError(t, err)
 
-	assert.True(t, api.saw(`PUT /orgs/acme/products/p-1/promotion {"introduction":"I","summary":"S","title":"T"}`))
+	assert.True(t, api.saw(`PUT /orgs/acme/products/p-1/promotion {"durationHours":24,"introduction":"I","kind":"design","summary":"S","title":"T"}`))
 	assert.True(t, api.saw(`PUT /orgs/acme/products/p-1/publication {"published":false}`))
 }

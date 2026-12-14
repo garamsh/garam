@@ -11,11 +11,21 @@ import { ClaudeLogin } from "./ClaudeLogin";
 import { useT } from "./i18n";
 import type { Participant } from "./hub";
 import { message } from "./message";
-import { type Core, type Engine, SignInKind } from "./place";
+import {
+  type Core,
+  type DaemonEngineLogin,
+  type Engine,
+  EngineLoginOutcome,
+  SignInKind,
+} from "./place";
 import { WorkspaceKind } from "./workspaceKind";
 
 // The most characters of a bot's role (the Bot declaration's limit).
 const PURPOSE_MAX = 256;
+
+// The engines whose login on this PC the daemon takes through
+// `garam-bot engine-login import` (garam-bot ADR 0089).
+const IMPORTS_LOGIN = new Set(["codex", "opencode"]);
 
 // The short card a bot is made with: the first one on a PC, and every
 // later one. cancel is absent where there is nothing to go back to.
@@ -163,12 +173,17 @@ export function NewBotCard({
       ) : signsInHere ? (
         <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {t("newBot.engineLogin", {
-            command: engine.signIn.command,
-            engine: engine.id,
-          })}
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            {t("newBot.engineLogin", {
+              command: engine.signIn.command,
+              engine: engine.id,
+            })}
+          </p>
+          {IMPORTS_LOGIN.has(engine.id) && (
+            <EngineLoginImport key={engine.id} core={core} engine={engine} />
+          )}
+        </div>
       )}
       <BotLookPicker value={look} onChange={setLook} />
       <Button
@@ -286,6 +301,79 @@ export function NewBotCard({
               : t("newBot.create")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// The button that gives the daemon this PC's own login of the engine,
+// with one password prompt, and what that came to.
+function EngineLoginImport({ core, engine }: { core: Core; engine: Engine }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<DaemonEngineLogin>();
+  const imported = answer?.outcome === EngineLoginOutcome.EngineLoginImported;
+  const ask = () => {
+    setBusy(true);
+    setAnswer(undefined);
+    core.importEngineLogin(engine.id).then(
+      (got) => {
+        setAnswer(got);
+        setBusy(false);
+      },
+      (error) => {
+        setAnswer({
+          outcome: EngineLoginOutcome.EngineLoginFailed,
+          detail: message(error),
+        });
+        setBusy(false);
+      },
+    );
+  };
+  const said = (() => {
+    if (!answer) return undefined;
+    switch (answer.outcome) {
+      case EngineLoginOutcome.EngineLoginImported:
+        return t("newBot.engineImported", { engine: engine.name });
+      case EngineLoginOutcome.EngineLoginNone:
+        return t("newBot.engineImportNone", {
+          engine: engine.name,
+          command: engine.signIn.command,
+        });
+      case EngineLoginOutcome.EngineLoginNoPkexec:
+        return t("newBot.engineImportNoPkexec");
+      case EngineLoginOutcome.EngineLoginRefused:
+        return t("newBot.engineImportRefused");
+      default:
+        return t("newBot.engineImportFailed", {
+          reason: answer.detail || answer.outcome,
+        });
+    }
+  })();
+  return (
+    <div className="flex flex-col gap-1.5">
+      {!imported && (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          disabled={busy}
+          onClick={ask}
+        >
+          {busy
+            ? t("newBot.engineImporting")
+            : t("newBot.engineImport", { engine: engine.name })}
+        </Button>
+      )}
+      {said && (
+        <p
+          role={imported ? "status" : "alert"}
+          className={
+            imported ? "text-xs text-muted-foreground" : "text-xs text-danger"
+          }
+        >
+          {said}
+        </p>
+      )}
     </div>
   );
 }

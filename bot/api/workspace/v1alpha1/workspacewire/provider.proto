@@ -52,6 +52,16 @@ message Spec {
   repeated SocketDir socket_dirs = 8;
   // Release 0.11.0: host:port destinations the workspace's egress gateway forwards to (GATE-1).
   repeated string gateway_hosts = 9;
+  // Release 0.12.0: the stand-in values the egress gateway puts the caller's secrets in place of
+  // (GATE-2).
+  repeated SecretBinding secret_bindings = 10;
+}
+
+// A stand-in value the workspace sends and the name of the caller's secret the gateway puts in its
+// place (GATE-2).
+message SecretBinding {
+  string placeholder = 1;
+  string secret = 2;
 }
 
 // A directory of the caller's host and the path the workspace sees it at (SOCK-1).
@@ -124,6 +134,8 @@ message CapabilitiesResponse {
   bool bounded_read = 8;
   // Release 0.11.0: a spec's gateway_hosts are served (GATE-1).
   bool gateway_hosts = 9;
+  // Release 0.12.0: a spec's secret_bindings are served (GATE-2).
+  bool secret_bindings = 10;
 }
 
 message CreateRequest {

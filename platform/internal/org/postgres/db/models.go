@@ -31,10 +31,13 @@ type Invitation struct {
 }
 
 type Org struct {
-	Grn       string
-	Name      string
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
+	Grn                string
+	Name               string
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	OrdersPerMonth     pgtype.Int4
+	OrdersPerPersonDay pgtype.Int4
+	BotHoursPerMonth   pgtype.Int4
 }
 
 type OrgMember struct {

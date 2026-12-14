@@ -9,15 +9,18 @@ import {
 } from "@/app/console/_components/shell-menu";
 
 describe("the organization's menu", () => {
-  it("lists Chat, Documents, Bots, People, Products and Admin in that order", () => {
-    expect(SHELL_MENU.map((entry) => entry.id)).toEqual([
-      "chat",
-      "documents",
-      "bots",
-      "people",
-      "products",
-      "admin",
-    ]);
+  it("lists Cowork, Products, Bots, People and Admin in that order", () => {
+    expect(
+      SHELL_MENU.filter((entry) => !entry.unlisted).map((entry) => entry.id),
+    ).toEqual(["cowork", "products", "bots", "people", "admin"]);
+  });
+
+  it("lists no Chat, whose column still stands, and no Documents", () => {
+    expect(
+      SHELL_MENU.filter((entry) => entry.unlisted).map((entry) => entry.id),
+    ).toEqual(["chat"]);
+    expect(entryOf("chat")?.id).toBe("chat");
+    expect(entryOf("documents")).toBeUndefined();
   });
 
   it("reaches every section but Home exactly once", () => {

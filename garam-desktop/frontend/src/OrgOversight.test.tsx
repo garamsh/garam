@@ -215,14 +215,13 @@ test("the access log lists each opening and the audit records, a page at a time"
         }),
         opening({ id: "a3", actor: "agent", target: "calendar" }),
       ],
-      unread: [],
     }),
     auditRecords,
   });
   render(admin(core, "access"));
 
   expect(
-    await screen.findByText("The owner opened Painter’s mailbox"),
+    await screen.findByText("The owner opened Painter’s Inbox"),
   ).toBeDefined();
   expect(
     screen.getByText("The owner’s bot opened Painter’s key"),
@@ -299,7 +298,6 @@ test("the overview says what waits and what happened last, from one read of the 
         openedAt: "2026-12-13T09:10:00Z",
       }),
     ],
-    unread: [],
   }));
   const core = stubCore({
     orgRegistrations: async () => [registration()],
@@ -338,36 +336,17 @@ test("the overview says what waits and what happened last, from one read of the 
 });
 
 test("the Overview and the Access log share one read of the log", async () => {
-  const botAccess = vi.fn(async () => ({ entries: [opening()], unread: [] }));
+  const botAccess = vi.fn(async () => ({ entries: [opening()] }));
   const core = stubCore({ botAccess });
   const { rerender } = render(admin(core, "overview"));
-  await screen.findByText("The owner opened Painter’s mailbox");
+  await screen.findByText("The owner opened Painter’s Inbox");
 
   rerender(admin(core, "access"));
 
   expect(
-    await screen.findByText("The owner opened Painter’s mailbox"),
+    await screen.findByText("The owner opened Painter’s Inbox"),
   ).toBeDefined();
   expect(botAccess).toHaveBeenCalledTimes(1);
-});
-
-test("a registration whose log is not answered gets its own note and the rest of the log stands", async () => {
-  const core = stubCore({
-    botAccess: async () => ({
-      entries: [opening()],
-      unread: [{ bot: "scribe", botName: "Scribe", reason: "gone" }],
-    }),
-  });
-  render(admin(core, "access"));
-
-  expect(
-    await screen.findByText("The owner opened Painter’s mailbox"),
-  ).toBeDefined();
-  expect(
-    screen.getByText(
-      "Scribe’s log could not be read, so its openings are missing: gone",
-    ),
-  ).toBeDefined();
 });
 
 test.each([

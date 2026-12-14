@@ -123,8 +123,10 @@ func (p *Provider) WriteFile(ctx context.Context, name v1alpha1.Name, path strin
 }
 
 // Dial opens TLS to mvm-proxy with the SNI of the port's service, which the proxy terminates and
-// carries on to the Machine as plain TCP (DIAL-1). The proxy authenticates no caller, so the
-// listener behind the port authenticates each connection itself.
+// carries on to the Machine as plain TCP (DIAL-1). It presents the caller's certificate where the
+// proxy asks for one: a single host's proxy, on its loopback, routes every service to its Machine's
+// caller alone (mvmd ADR 0108), while a cluster's proxy asks for none on a service that is not
+// caller-only. The listener behind the port authenticates each connection either way.
 func (p *Provider) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (net.Conn, error) {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return nil, err
@@ -153,7 +155,10 @@ func (p *Provider) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (n
 	if err != nil {
 		return nil, fmt.Errorf("dial port %d of the Machine %s: %v", port, name, err)
 	}
-	d := tls.Dialer{Config: &tls.Config{ServerName: host, RootCAs: p.cfg.ProxyRoots, MinVersion: tls.VersionTLS12}}
+	d := tls.Dialer{Config: &tls.Config{
+		ServerName: host, RootCAs: p.cfg.ProxyRoots, MinVersion: tls.VersionTLS12,
+		GetClientCertificate: p.clientCertificate,
+	}}
 	conn, err := d.DialContext(ctx, "tcp", p.cfg.ProxyAddress)
 	if err != nil {
 		return nil, fmt.Errorf("dial port %d of the Machine %s through mvm-proxy: %v", port, name, err)

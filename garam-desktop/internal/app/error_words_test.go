@@ -15,7 +15,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
-	"github.com/garamsh/garam/garam-desktop/internal/product"
 )
 
 // words reads the page's words of one language, keyed by error code,
@@ -43,7 +42,7 @@ func words(t *testing.T, file string) map[string][]string {
 
 // packages are the ones whose errors a person meets from the page and
 // whose codes this test reads off the source.
-var packages = []string{"document", "product", "organization", "automation", "registration"}
+var packages = []string{"document", "organization", "automation", "registration"}
 
 // codes reads every code the packages give an error, off the source, so
 // a code added without words fails here without anyone listing it.
@@ -65,11 +64,11 @@ func codes(t *testing.T) []string {
 			}
 		}
 	}
-	require.Greater(t, len(out), 60)
+	require.Greater(t, len(out), 40)
 	return out
 }
 
-// Every code the document, product, organization, automation and
+// Every code the document, organization, automation and
 // registration packages give an error has words in English and in
 // Korean that fill the same placeholders, and no two sites share a code
 // but the ones that give one refusal its several causes.
@@ -88,7 +87,7 @@ func TestCodedErrorsAreWorded(t *testing.T) {
 func TestSentinelsCarryTheirCodes(t *testing.T) {
 	for _, err := range []error{
 		document.ErrTitle, document.ErrImage, document.ErrCanvas,
-		organization.ErrSignedOut, automation.ErrText, product.ErrName,
+		organization.ErrSignedOut, automation.ErrText,
 	} {
 		_, _, ok := errorx.CodeOf(err)
 		assert.True(t, ok, "%v has no code", err)

@@ -51,7 +51,7 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 			}
 			return Secret{}, err
 		}
-		return added, nil
+		return added, s.SyncGateway(ctx)
 	}
 	return Secret{}, ErrTaken
 }
@@ -82,16 +82,19 @@ func (s *service) List(ctx context.Context) ([]Secret, error) {
 		return nil, err
 	}
 	for i := range kept {
-		if kept[i].Uses, err = s.uses(ctx, kept[i].ID); err != nil {
+		if kept[i].Uses, err = s.uses(ctx, kept[i]); err != nil {
 			return nil, err
 		}
 	}
 	return kept, nil
 }
 
-// uses answers the bots given the secret id, each with the variable its
-// code is given the value as, where it has one.
-func (s *service) uses(ctx context.Context, id string) ([]Use, error) {
+// uses answers the bots given the secret k, each with the variable its
+// code is given the value as, where it has one, whether the harness now
+// reserves that variable, and, for a model key, what it used of each
+// model through its binding.
+func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
+	id := k.ID
 	bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
 	if err != nil {
 		return nil, err
@@ -102,7 +105,15 @@ func (s *service) uses(ctx context.Context, id string) ([]Use, error) {
 	}
 	uses := []Use{}
 	for _, bot := range bots {
-		uses = append(uses, Use{Bot: bot, Env: variables[bot], Protected: variables[bot] == ""})
+		env := variables[bot]
+		use := Use{Bot: bot, Env: env, Protected: env == "", Refused: env != "" && s.reserved(env)}
+		if k.Kind == KindModel {
+			use.Usage = []ModelUsage{}
+			if s.usage != nil {
+				use.Usage = s.usage.Of(GatewayName(id, bot))
+			}
+		}
+		uses = append(uses, use)
 	}
 	return uses, nil
 }
@@ -134,17 +145,19 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if err := s.repository.Change(ctx, changed); err != nil {
 		return Secret{}, err
 	}
-	if changed.Uses, err = s.uses(ctx, id); err != nil {
+	if changed.Uses, err = s.uses(ctx, changed); err != nil {
 		return Secret{}, err
 	}
-	return changed, nil
+	return changed, s.SyncGateway(ctx)
 }
 
 // Remove deletes the keyring entry, then the grant requests and the
 // grants, then the secret, so a removal that stops part way is finished
-// by removing again.
+// by removing again. The gateway forgets it last: one it did not forget
+// is forgotten when the hub next brings it in step.
 func (s *service) Remove(ctx context.Context, id string) error {
-	if _, err := s.repository.Get(ctx, id); err != nil {
+	was, err := s.repository.Get(ctx, id)
+	if err != nil {
 		return err
 	}
 	if err := s.keyring.Delete(ctx, ref(id)); err != nil {
@@ -153,7 +166,13 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err := s.forget(ctx, id); err != nil {
 		return err
 	}
-	return s.repository.Remove(ctx, id)
+	if err := s.repository.Remove(ctx, id); err != nil {
+		return err
+	}
+	if was.Kind != KindHTTP {
+		return nil
+	}
+	return s.SyncGateway(ctx)
 }
 
 // checkName answers name trimmed, or ErrNoName.

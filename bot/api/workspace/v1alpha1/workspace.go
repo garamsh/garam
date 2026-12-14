@@ -74,7 +74,30 @@ type Spec struct {
 	// requests to, such as "api.anthropic.com:443" (GATE-1). Added in release 0.11.0. An
 	// implementation without Capabilities.GatewayHosts refuses any.
 	GatewayHosts []string
+	// SecretBindings are the stand-in values the workspace sends, each with the name of the caller's
+	// secret the egress gateway puts in its place (GATE-2), so the value never enters the workspace.
+	// Added in release 0.12.0. An implementation without Capabilities.SecretBindings refuses any.
+	SecretBindings []SecretBinding
 }
+
+// SecretBinding binds a stand-in value the workspace sends to one of the caller's secrets by name: the
+// egress gateway replaces each exact occurrence of Placeholder in a request with the secret's value,
+// for the hosts the secret is allowed for alone (GATE-2).
+type SecretBinding struct {
+	// Placeholder is 1 to MaxPlaceholder visible ASCII characters, and neither is nor holds another
+	// binding's.
+	Placeholder string
+	// Secret is the name of the caller's secret, a DNS label.
+	Secret string
+}
+
+// The bounds of a spec's secret bindings (GATE-2).
+const (
+	// MaxSecretBindings is the most bindings a spec holds.
+	MaxSecretBindings = 64
+	// MaxPlaceholder is the longest a placeholder may be.
+	MaxPlaceholder = 256
+)
 
 // SocketDir is a directory of the caller's host that holds the Unix sockets the caller serves one
 // workspace, and where the workspace sees it (SOCK-1).
@@ -197,6 +220,9 @@ func (s Spec) checkRest() error {
 	if err := checkGatewayHosts(s.GatewayHosts); err != nil {
 		return err
 	}
+	if err := checkSecretBindings(s.SecretBindings); err != nil {
+		return err
+	}
 
 	return checkSocketDirs(s.SocketDirs)
 }
@@ -212,6 +238,32 @@ func checkGatewayHosts(hosts []string) error {
 		}
 		if slices.Contains(hosts[:i], h) {
 			return fmt.Errorf("%w: gateway host %q is repeated", ErrInvalid, h)
+		}
+	}
+
+	return nil
+}
+
+// checkSecretBindings refuses more than MaxSecretBindings bindings, a placeholder that is empty, longer
+// than MaxPlaceholder or holds a character other than visible ASCII, one that is or holds another's,
+// and a secret's name that is not a DNS label (GATE-2): the gateway replaces each exact occurrence of
+// a placeholder, so one inside another would be replaced by the wrong value.
+func checkSecretBindings(bindings []SecretBinding) error {
+	if len(bindings) > MaxSecretBindings {
+		return fmt.Errorf("%w: more than %d secret bindings", ErrInvalid, MaxSecretBindings)
+	}
+	for i, b := range bindings {
+		if b.Placeholder == "" || len(b.Placeholder) > MaxPlaceholder ||
+			strings.ContainsFunc(b.Placeholder, func(c rune) bool { return c <= ' ' || c > '~' }) {
+			return fmt.Errorf("%w: secret binding %d's placeholder is not 1 to %d visible ASCII characters", ErrInvalid, i, MaxPlaceholder)
+		}
+		if !labelPattern.MatchString(b.Secret) {
+			return fmt.Errorf("%w: secret binding %d names %q, which is not a DNS label", ErrInvalid, i, b.Secret)
+		}
+		for _, other := range bindings[:i] {
+			if strings.Contains(other.Placeholder, b.Placeholder) || strings.Contains(b.Placeholder, other.Placeholder) {
+				return fmt.Errorf("%w: secret binding %d's placeholder is or holds another's, or another holds it", ErrInvalid, i)
+			}
 		}
 	}
 
@@ -266,7 +318,7 @@ func (r EgressRule) check() error {
 }
 
 // SameSpec reports whether a and b ask for the same workspace, the comparison Create's
-// idempotency makes (LIFE-1). The order of Ports, of Egress and of SocketDirs counts, as written. Every field it
+// idempotency makes (LIFE-1). The order of Ports, of Egress, of SocketDirs, of GatewayHosts and of SecretBindings counts, as written. Every field it
 // compares reaches the backend unchanged, so a backend that compares what it was given, as naru's
 // Machine API does, makes the same comparison.
 func SameSpec(a, b Spec) bool {
@@ -280,7 +332,8 @@ func SameSpec(a, b Spec) bool {
 		a.FromSnapshot == b.FromSnapshot &&
 		maps.Equal(a.Labels, b.Labels) &&
 		slices.Equal(a.SocketDirs, b.SocketDirs) &&
-		slices.Equal(a.GatewayHosts, b.GatewayHosts)
+		slices.Equal(a.GatewayHosts, b.GatewayHosts) &&
+		slices.Equal(a.SecretBindings, b.SecretBindings)
 }
 
 // Phase is where a workspace is in its life. A caller reads a phase it does not know as

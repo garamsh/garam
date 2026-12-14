@@ -1,6 +1,7 @@
 package account
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"net/http"
@@ -20,9 +21,56 @@ type StoreProduct struct {
 	Title   string `json:"title"`
 	Summary string `json:"summary"`
 	// Introduction is left empty by the listing.
-	Introduction string    `json:"introduction"`
-	HasImage     bool      `json:"hasImage"`
-	CreatedAt    time.Time `json:"createdAt"`
+	Introduction string `json:"introduction"`
+	HasImage     bool   `json:"hasImage"`
+	// Kind is code, docs, design, ops or other; DurationHours how long it
+	// usually takes, 0 where its maker states none (ADR-0275).
+	Kind          string `json:"kind"`
+	DurationHours int    `json:"durationHours"`
+	// Chain is how it is made, left out by the listing; Maker what the
+	// Store says of the organization, absent from the listing as well.
+	Chain     []ChainLink  `json:"chain"`
+	Maker     *MakerCounts `json:"maker"`
+	CreatedAt time.Time    `json:"createdAt"`
+}
+
+// ChainLink is a process of how a product is made, with those that may
+// follow it.
+type ChainLink struct {
+	ID   string   `json:"id"`
+	Name string   `json:"name"`
+	Next []string `json:"next"`
+}
+
+// MakerCounts is what the Store says of the organization that makes a
+// product.
+type MakerCounts struct {
+	Products int `json:"products"`
+	People   int `json:"people"`
+	Bots     int `json:"bots"`
+}
+
+// OrderFile is a document an orderer attached or a file the maker
+// handed over; its bytes are read apart.
+type OrderFile struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	MediaType string    `json:"mediaType"`
+	Size      int       `json:"size"`
+	Role      string    `json:"role"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// FileUpload is a file the person chose: its name and its bytes.
+type FileUpload struct {
+	Name string `json:"name"`
+	Data []byte `json:"data"`
+}
+
+// FileContent is a file read: its media type and its bytes.
+type FileContent struct {
+	MediaType string `json:"mediaType"`
+	Data      []byte `json:"data"`
 }
 
 // Order is an order of a product, as the orderer and the maker both
@@ -42,8 +90,10 @@ type Order struct {
 	Title      string `json:"title"`
 	Request    string `json:"request"`
 	// State is open, delivered or withdrawn.
-	State       string     `json:"state"`
-	Result      string     `json:"result"`
+	State  string `json:"state"`
+	Result string `json:"result"`
+	// Turn is whose move it waits for: orderer, maker or none (ADR-0275).
+	Turn        string     `json:"turn"`
 	PlacedAt    time.Time  `json:"placedAt"`
 	DeliveredAt *time.Time `json:"deliveredAt"`
 }
@@ -70,6 +120,7 @@ type OrderDetail struct {
 	Order    Order          `json:"order"`
 	Steps    []OrderStep    `json:"steps"`
 	Messages []OrderMessage `json:"messages"`
+	Files    []OrderFile    `json:"files"`
 }
 
 // OrderDraft is what the orderer writes: a title, what is needed and
@@ -80,6 +131,8 @@ type OrderDraft struct {
 	Request string `json:"request"`
 	For     string `json:"for"`
 	Subject string `json:"subject"`
+	// Files are the documents attached to the order.
+	Files []FileUpload `json:"files"`
 }
 
 // OrderingName is a name an order may be placed in besides the
@@ -96,7 +149,7 @@ func order(o platformsdk.Order) Order {
 	out := Order{
 		ID: o.Id, ProductName: o.ProductName, Maker: o.Maker, PlacedBy: o.PlacedBy,
 		For: string(o.For), ForSubject: o.ForSubject, Title: o.Title, Request: o.Request,
-		State: string(o.State), Result: o.Result, PlacedAt: o.PlacedAt, DeliveredAt: o.DeliveredAt,
+		State: string(o.State), Result: o.Result, Turn: string(o.Turn), PlacedAt: o.PlacedAt, DeliveredAt: o.DeliveredAt,
 	}
 	if o.Product != nil {
 		out.Product = *o.Product
@@ -113,7 +166,13 @@ func orders(list []platformsdk.Order) []Order {
 }
 
 func orderDetail(d platformsdk.OrderDetail) OrderDetail {
-	out := OrderDetail{Order: order(d.Order), Steps: make([]OrderStep, 0, len(d.Steps)), Messages: make([]OrderMessage, 0, len(d.Messages))}
+	out := OrderDetail{
+		Order: order(d.Order), Steps: make([]OrderStep, 0, len(d.Steps)),
+		Messages: make([]OrderMessage, 0, len(d.Messages)), Files: make([]OrderFile, 0, len(d.Files)),
+	}
+	for _, f := range d.Files {
+		out.Files = append(out.Files, orderFile(f))
+	}
 	for _, s := range d.Steps {
 		out.Steps = append(out.Steps, OrderStep{Process: s.Process, At: s.At})
 	}
@@ -125,17 +184,33 @@ func orderDetail(d platformsdk.OrderDetail) OrderDetail {
 	return out
 }
 
-func storeProduct(p platformsdk.StoreProduct) StoreProduct {
-	return StoreProduct{
-		ID: p.Id, Org: p.Org, OrgName: p.OrgName, Name: p.Name, Title: p.Title, Summary: p.Summary,
-		Introduction: p.Introduction, HasImage: p.HasImage, CreatedAt: p.CreatedAt,
+func orderFile(f platformsdk.OrderFile) OrderFile {
+	return OrderFile{
+		ID: f.Id, Name: f.Name, MediaType: f.MediaType, Size: f.Size, Role: string(f.Role), CreatedAt: f.CreatedAt,
 	}
+}
+
+func storeProduct(p platformsdk.StoreProduct) StoreProduct {
+	out := StoreProduct{
+		ID: p.Id, Org: p.Org, OrgName: p.OrgName, Name: p.Name, Title: p.Title, Summary: p.Summary,
+		Introduction: p.Introduction, HasImage: p.HasImage, Kind: string(p.Kind), DurationHours: p.DurationHours,
+		CreatedAt: p.CreatedAt,
+	}
+	if p.Chain != nil {
+		for _, l := range *p.Chain {
+			out.Chain = append(out.Chain, ChainLink{ID: l.Id, Name: l.Name, Next: l.Next})
+		}
+	}
+	if p.Maker != nil {
+		out.Maker = &MakerCounts{Products: p.Maker.Products, People: p.Maker.People, Bots: p.Maker.Bots}
+	}
+	return out
 }
 
 // StoreProducts lists the published products, the newest first,
 // narrowed to those whose title, intro or organization holds the
-// words of query.
-func (c *Client) StoreProducts(ctx context.Context, query string) ([]StoreProduct, error) {
+// words of query and, where kind is not empty, to that kind.
+func (c *Client) StoreProducts(ctx context.Context, query, kind string) ([]StoreProduct, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -143,6 +218,10 @@ func (c *Client) StoreProducts(ctx context.Context, query string) ([]StoreProduc
 	params := &platformsdk.ListStoreProductsParams{}
 	if query != "" {
 		params.Q = &query
+	}
+	if kind != "" {
+		k := platformsdk.ProductKind(kind)
+		params.Kind = &k
 	}
 	resp, err := api.ListStoreProductsWithResponse(ctx, params)
 	if err != nil {
@@ -209,6 +288,17 @@ func (c *Client) PlaceOrder(ctx context.Context, product string, draft OrderDraf
 	if draft.For != "me" && draft.Subject != "" {
 		body.Subject = &draft.Subject
 	}
+	if len(draft.Files) > 0 {
+		ids := make([]string, 0, len(draft.Files))
+		for _, f := range draft.Files {
+			kept, err := c.uploadDocument(ctx, api, f)
+			if err != nil {
+				return Order{}, err
+			}
+			ids = append(ids, kept.ID)
+		}
+		body.Files = &ids
+	}
 	resp, err := api.PlaceOrderWithResponse(ctx, product, body)
 	if err != nil {
 		return Order{}, errorx.Wrap(err, "place the order", errorx.KindUnavailable)
@@ -217,6 +307,42 @@ func (c *Client) PlaceOrder(ctx context.Context, product string, draft OrderDraf
 		return Order{}, refusal(resp.HTTPResponse, resp.Body)
 	}
 	return order(*resp.JSON201), nil
+}
+
+// uploadDocument keeps one document the person chose for an order, to
+// attach it when the order is placed.
+func (c *Client) uploadDocument(ctx context.Context, api *platformsdk.ClientWithResponses, f FileUpload) (OrderFile, error) {
+	resp, err := api.UploadOrderFileWithBodyWithResponse(ctx, &platformsdk.UploadOrderFileParams{Name: f.Name},
+		"application/octet-stream", bytes.NewReader(f.Data))
+	if err != nil {
+		return OrderFile{}, errorx.Wrap(err, "upload the document", errorx.KindUnavailable)
+	}
+	if resp.JSON201 == nil {
+		return OrderFile{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return orderFile(*resp.JSON201), nil
+}
+
+// MyOrderFile reads a file of one of the person's orders: a document
+// they attached or a file the maker handed over.
+func (c *Client) MyOrderFile(ctx context.Context, order, file string) (FileContent, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return FileContent{}, err
+	}
+	resp, err := api.GetMyOrderFileWithResponse(ctx, order, file)
+	if err != nil {
+		return FileContent{}, errorx.Wrap(err, "read the order's file", errorx.KindUnavailable)
+	}
+	return content(resp.HTTPResponse, resp.Body)
+}
+
+// content is what a file route answered, or its refusal.
+func content(resp *http.Response, body []byte) (FileContent, error) {
+	if resp.StatusCode != http.StatusOK {
+		return FileContent{}, refusal(resp, body)
+	}
+	return FileContent{MediaType: resp.Header.Get("Content-Type"), Data: body}, nil
 }
 
 // MyOrders lists the orders the person placed, in any name, the

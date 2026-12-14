@@ -60,7 +60,7 @@ async function send(write: Write): Promise<RegistrationState> {
 }
 
 async function refused(
-  key: "products.refused" | "products.coverRefused",
+  key: "products.refused" | "products.coverRefused" | "products.limits.refused",
 ): Promise<RegistrationState> {
   return { status: "error", message: (await words())(key) };
 }
@@ -88,6 +88,44 @@ export async function createProduct(
   });
 }
 
+const LimitField = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : Number(v)))
+  .pipe(z.number().int().min(1).max(1000000).optional());
+
+/**
+ * Sets the limits the organization puts on the orders its products
+ * receive. A field left empty is no limit: the platform sets none.
+ */
+export async function setProductLimits(
+  _state: RegistrationState,
+  formData: FormData,
+): Promise<RegistrationState> {
+  const parsed = z
+    .object({
+      org: z.string().min(1),
+      ordersPerMonth: LimitField,
+      ordersPerPersonPerDay: LimitField,
+      botHoursPerMonth: LimitField,
+    })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return refused("products.limits.refused");
+  const { org, ordersPerMonth, ordersPerPersonPerDay, botHoursPerMonth } =
+    parsed.data;
+  return send({
+    org,
+    path: "/product-limits",
+    method: "PUT",
+    body: {
+      ordersPerMonth,
+      ordersPerPersonPerDay,
+      botHoursPerMonth,
+    } satisfies Schemas["ProductLimitsInput"],
+    revalidate: "products",
+  });
+}
+
 /** Writes what the Store shows of a product, with its cover where one is chosen. */
 export async function promoteProduct(
   _state: RegistrationState,
@@ -100,12 +138,15 @@ export async function promoteProduct(
       title: z.string().trim().max(200),
       summary: z.string().trim().max(300),
       introduction: z.string().trim().max(131072),
+      kind: z.enum(["code", "docs", "design", "ops", "other"]),
+      durationHours: z.coerce.number().int().min(0).max(8760),
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return refused("products.refused");
   const cover = await coverOf(formData.get("cover"));
   if (cover === null) return refused("products.coverRefused");
-  const { org, product, title, summary, introduction } = parsed.data;
+  const { org, product, title, summary, introduction, kind, durationHours } =
+    parsed.data;
   return send({
     org,
     path: `/products/${encodeURIComponent(product)}/promotion`,
@@ -114,6 +155,8 @@ export async function promoteProduct(
       title,
       summary,
       introduction,
+      kind,
+      durationHours,
       ...(cover === "" ? {} : { image: cover }),
     } satisfies Schemas["ProductPromotion"],
     revalidate: "products",
@@ -240,6 +283,28 @@ export async function sayToOrderer(
     path: `/product-orders/${encodeURIComponent(order)}/messages`,
     method: "POST",
     body: { body } satisfies Schemas["OrderMessageDraft"],
+    revalidate: "products",
+  });
+}
+
+/** Removes a result file of a received order, as the maker (`iam:product.work`). */
+export async function removeOrderResult(
+  _state: RegistrationState,
+  formData: FormData,
+): Promise<RegistrationState> {
+  const parsed = z
+    .object({
+      org: z.string().min(1),
+      order: z.string().min(1),
+      file: z.string().min(1),
+    })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return refused("products.refused");
+  const { org, order, file } = parsed.data;
+  return send({
+    org,
+    path: `/product-orders/${encodeURIComponent(order)}/files/${encodeURIComponent(file)}`,
+    method: "DELETE",
     revalidate: "products",
   });
 }

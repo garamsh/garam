@@ -24,9 +24,6 @@ import * as permission$0 from "../permission/models.js";
 import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as product$0 from "../product/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as secret$0 from "../secret/models.js";
 
 /**
@@ -209,6 +206,14 @@ export enum ConnectorState {
 };
 
 /**
+ * CoworkFile is a file node with its file.
+ */
+export interface CoworkFile {
+    "node": document$0.Node;
+    "data": string | null;
+}
+
+/**
  * DaemonAdmit is the answer of an admit.
  */
 export interface DaemonAdmit {
@@ -228,6 +233,19 @@ export interface DaemonDeveloperMode {
 
     /**
      * Detail is what the programs said, where Outcome is failed.
+     */
+    "detail": string;
+}
+
+/**
+ * DaemonEngineLogin is the answer of an engine login's import.
+ */
+export interface DaemonEngineLogin {
+    "outcome": EngineLoginOutcome;
+
+    /**
+     * Detail is what the programs said, where Outcome is failed. It
+     * holds no login: garam-bot prints none.
      */
     "detail": string;
 }
@@ -324,12 +342,42 @@ export enum DeveloperOutcome {
 };
 
 /**
- * FolderList is the folders with their rules, and the rules at the top.
+ * EngineLoginOutcome says what asking for the daemon to take this
+ * account's login of an engine came to.
  */
-export interface FolderList {
-    "folders": document$0.Folder[] | null;
-    "top": document$0.Rule[] | null;
-}
+export enum EngineLoginOutcome {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The outcomes of an engine login's import.
+     */
+    EngineLoginImported = "imported",
+
+    /**
+     * EngineLoginNone is an account that holds no login of the engine,
+     * so nothing was asked.
+     */
+    EngineLoginNone = "noLogin",
+
+    /**
+     * EngineLoginNoPkexec is a PC without pkexec, so nothing was asked.
+     */
+    EngineLoginNoPkexec = "noPkexec",
+
+    /**
+     * EngineLoginRefused is a password not given or not accepted.
+     */
+    EngineLoginRefused = "refused",
+
+    /**
+     * EngineLoginFailed is an import that was allowed and did not work,
+     * or a login that could not be read.
+     */
+    EngineLoginFailed = "failed",
+};
 
 /**
  * IsolationState is how a bot's isolation reads on its status. It is
@@ -361,22 +409,6 @@ export enum IsolationState {
      */
     IsolationUnknown = "unknown",
 };
-
-/**
- * ItemDetail is an item with its moves, the first first.
- */
-export interface ItemDetail {
-    "id": string;
-    "product": string;
-    "process": string;
-    "parent": string;
-    "title": string;
-    "content": string;
-    "state": product$0.State;
-    "subItems": string[] | null;
-    "changedAt": string;
-    "moves": product$0.Move[] | null;
-}
 
 /**
  * Listing is the place's Bots, or why there is no list of them.
@@ -705,32 +737,6 @@ export interface Placed {
 }
 
 /**
- * ProductDetail is a product with its processes, in the order they
- * were added.
- */
-export interface ProductDetail {
-    "id": string;
-    "name": string;
-    "manager": string;
-
-    /**
-     * Organization is the joined organization's identifier, as
-     * organization.Joined names it. A product kept before products had
-     * one and not yet adopted has none and is shown to nobody.
-     */
-    "organization": string;
-    "promotion": product$0.Promotion;
-
-    /**
-     * Published says whether the Store shows the product to those who
-     * order. Only a product with a promotion and a process is
-     * published.
-     */
-    "published": boolean;
-    "processes": product$0.Process[] | null;
-}
-
-/**
  * SecretAnswer is what a step on a secret came to, where the owner acts
  * on why it was not taken.
  */
@@ -738,7 +744,8 @@ export interface SecretAnswer {
     "state": SecretState;
 
     /**
-     * Secret is set where Add or Change is done.
+     * Secret is set where Add or Change is done, or done in the keyring
+     * alone (SecretGatewayRefused).
      */
     "secret"?: secret$0.Secret | null;
 
@@ -781,6 +788,13 @@ export enum SecretState {
      * a value.
      */
     SecretKeyringRefused = "keyringRefused",
+
+    /**
+     * SecretGatewayRefused is a step the keyring took and mvmd's egress
+     * gateway did not: the hub tries the gateway again at its next
+     * start.
+     */
+    SecretGatewayRefused = "gatewayRefused",
 };
 
 /**

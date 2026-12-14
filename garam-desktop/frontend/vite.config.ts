@@ -46,6 +46,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/vitest.setup.ts"],
     // Node 25+ defines its own global localStorage, a getter that is
     // undefined without a storage file, and vitest's jsdom environment
     // keeps a global that already exists, so the tests would read

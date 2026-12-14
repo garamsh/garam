@@ -58,9 +58,14 @@ func newFleet(t *testing.T) *fleet {
 	roots := x509.NewCertPool()
 	roots.AddCert(orchLeaf)
 	f := &fleet{t: t, server: server, gate: newGate(t, u.Host), roots: roots, orchLeaf: orchLeaf}
-	f.proxy = newProxyDouble(t, server.Client(callerName))
+	f.proxy = newProxyDouble(t, server.Client(callerName), false)
 
 	return f
+}
+
+// singleHost has the fleet's proxy stand in for a single host's, which serves the caller alone.
+func (f *fleet) singleHost() {
+	f.proxy = newProxyDouble(f.t, f.server.Client(callerName), true)
 }
 
 // config is the provider's configuration on this fleet, with a token for callerName in a file and
@@ -244,12 +249,15 @@ func (g *gate) open() {
 // proxyDouble stands in for mvm-proxy: it terminates TLS with a certificate for *.<zone>, or the
 // alias's own, and, for an SNI that is the stable name of the tcp service of a running Machine of
 // the caller or an alias of one, echoes what it is sent, as the conformance image does on its port.
-// Any other SNI is closed.
+// Any other SNI is closed. A double that is callerOnly stands in for a single host's proxy, which
+// routes every service to its Machine's caller alone (mvmd ADR 0108): it echoes only on a connection
+// that presented the caller's certificate.
 type proxyDouble struct {
-	addr   string
-	roots  *x509.CertPool
-	caller *machineapi.Client
-	leaf   *x509.Certificate
+	addr       string
+	roots      *x509.CertPool
+	caller     *machineapi.Client
+	leaf       *x509.Certificate
+	callerOnly bool
 
 	mu        sync.Mutex
 	aliasName string
@@ -263,7 +271,7 @@ func (p *proxyDouble) serveAlias(hostname string, pair *tls.Certificate) {
 	p.aliasName, p.aliasPair = hostname, pair
 }
 
-func newProxyDouble(t *testing.T, caller *machineapi.Client) *proxyDouble {
+func newProxyDouble(t *testing.T, caller *machineapi.Client, callerOnly bool) *proxyDouble {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
@@ -279,7 +287,11 @@ func newProxyDouble(t *testing.T, caller *machineapi.Client) *proxyDouble {
 	require.NoError(t, err)
 	roots := x509.NewCertPool()
 	roots.AddCert(leaf)
-	p := &proxyDouble{roots: roots, caller: caller, leaf: leaf}
+	p := &proxyDouble{roots: roots, caller: caller, leaf: leaf, callerOnly: callerOnly}
+	clientAuth := tls.NoClientCert
+	if callerOnly {
+		clientAuth = tls.RequireAnyClientCert
+	}
 	zonePair := &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}
 	l, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
 		GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
@@ -290,6 +302,7 @@ func newProxyDouble(t *testing.T, caller *machineapi.Client) *proxyDouble {
 			}
 			return zonePair, nil
 		},
+		ClientAuth: clientAuth,
 		MinVersion: tls.VersionTLS12,
 	})
 	require.NoError(t, err)
@@ -314,7 +327,11 @@ func (p *proxyDouble) serve(c net.Conn) {
 	if !ok || conn.HandshakeContext(context.Background()) != nil {
 		return
 	}
-	if !p.routes(conn.ConnectionState().ServerName) {
+	state := conn.ConnectionState()
+	if p.callerOnly && (len(state.PeerCertificates) == 0 || state.PeerCertificates[0].Subject.CommonName != callerName) {
+		return
+	}
+	if !p.routes(state.ServerName) {
 		return
 	}
 	_, _ = io.Copy(conn, conn)

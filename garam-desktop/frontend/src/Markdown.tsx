@@ -1,32 +1,49 @@
+import type { Reference } from "@garam/design/lib/references";
 import { Check, Copy } from "lucide-react";
 import { Lexer, type Token, type Tokens } from "marked";
 import { type ReactNode, useState } from "react";
 
 import { useT } from "./i18n";
 
+// Draws a Cowork reference (ADR-0298) as a chip.
+type Chip = (reference: Reference) => ReactNode;
+
 // A body as Markdown. The text is parsed into tokens and each becomes
 // an element; a body's HTML is shown as the text it is and never
-// becomes markup, so there is nothing to sanitize afterwards.
-export function Markdown({ text }: { text: string }) {
+// becomes markup, so there is nothing to sanitize afterwards. Where chip
+// is given, a link to `node:` or `person:` is drawn by it.
+export function Markdown({ text, chip }: { text: string; chip?: Chip }) {
   return (
     <div className="flex flex-col gap-2 break-words">
-      {blocks(Lexer.lex(text, { gfm: true, breaks: true }))}
+      {blocks(Lexer.lex(text, { gfm: true, breaks: true }), chip)}
     </div>
   );
 }
 
+// The reference a link is, if it is one.
+const referenceOf = (link: Tokens.Link): Reference | undefined => {
+  const m = /^(node|person):(\S+)$/.exec(link.href.trim());
+  if (!m) return undefined;
+  const kind = m[1] as Reference["kind"];
+  return {
+    kind,
+    id: m[2],
+    name: kind === "person" ? link.text.replace(/^@/, "") : link.text,
+  };
+};
+
 // Only these reach an href; any other scheme is shown as plain text.
 const linkable = (href: string) => /^(https?:|mailto:)/i.test(href.trim());
 
-function inline(tokens: Token[] | undefined): ReactNode[] {
+function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
   return (tokens ?? []).map((token, index) => {
     switch (token.type) {
       case "strong":
-        return <strong key={index}>{inline(token.tokens)}</strong>;
+        return <strong key={index}>{inline(token.tokens, chip)}</strong>;
       case "em":
-        return <em key={index}>{inline(token.tokens)}</em>;
+        return <em key={index}>{inline(token.tokens, chip)}</em>;
       case "del":
-        return <del key={index}>{inline(token.tokens)}</del>;
+        return <del key={index}>{inline(token.tokens, chip)}</del>;
       case "codespan":
         return (
           <code key={index} className="rounded bg-muted px-1 py-0.5 text-xs">
@@ -37,6 +54,8 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
         return <br key={index} />;
       case "link": {
         const link = token as Tokens.Link;
+        const reference = chip && referenceOf(link);
+        if (reference) return <span key={index}>{chip(reference)}</span>;
         return linkable(link.href) ? (
           <a
             key={index}
@@ -45,10 +64,10 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
             rel="noopener noreferrer"
             className="underline underline-offset-2"
           >
-            {inline(link.tokens)}
+            {inline(link.tokens, chip)}
           </a>
         ) : (
-          <span key={index}>{inline(link.tokens)}</span>
+          <span key={index}>{inline(link.tokens, chip)}</span>
         );
       }
       case "image":
@@ -57,7 +76,7 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
       case "text": {
         const text = token as Tokens.Text;
         return text.tokens ? (
-          <span key={index}>{inline(text.tokens)}</span>
+          <span key={index}>{inline(text.tokens, chip)}</span>
         ) : (
           <span key={index}>{text.text}</span>
         );
@@ -110,7 +129,7 @@ const headings = [
   "text-sm font-medium",
 ];
 
-function blocks(tokens: Token[]): ReactNode[] {
+function blocks(tokens: Token[], chip?: Chip): ReactNode[] {
   return tokens.flatMap((token, index): ReactNode[] => {
     switch (token.type) {
       case "space":
@@ -120,17 +139,17 @@ function blocks(tokens: Token[]): ReactNode[] {
         const Tag = `h${heading.depth}` as "h1";
         return [
           <Tag key={index} className={headings[heading.depth - 1]}>
-            {inline(heading.tokens)}
+            {inline(heading.tokens, chip)}
           </Tag>,
         ];
       }
       case "paragraph":
         return [
-          <p key={index}>{inline((token as Tokens.Paragraph).tokens)}</p>,
+          <p key={index}>{inline((token as Tokens.Paragraph).tokens, chip)}</p>,
         ];
       case "text": {
         const text = token as Tokens.Text;
-        return [<p key={index}>{inline(text.tokens ?? [token])}</p>];
+        return [<p key={index}>{inline(text.tokens ?? [token], chip)}</p>];
       }
       case "code":
         return [<Code key={index} text={(token as Tokens.Code).text} />];
@@ -140,7 +159,7 @@ function blocks(tokens: Token[]): ReactNode[] {
             key={index}
             className="flex flex-col gap-2 border-l-2 pl-3 text-muted-foreground"
           >
-            {blocks((token as Tokens.Blockquote).tokens)}
+            {blocks((token as Tokens.Blockquote).tokens, chip)}
           </blockquote>,
         ];
       case "hr":
@@ -164,7 +183,7 @@ function blocks(tokens: Token[]): ReactNode[] {
                     className="mr-1.5"
                   />
                 )}
-                {blocks(item.tokens)}
+                {blocks(item.tokens, chip)}
               </li>
             ))}
           </Tag>,
@@ -183,7 +202,7 @@ function blocks(tokens: Token[]): ReactNode[] {
                       className="border px-2 py-1 text-left font-medium"
                       style={{ textAlign: table.align[at] ?? undefined }}
                     >
-                      {inline(cell.tokens)}
+                      {inline(cell.tokens, chip)}
                     </th>
                   ))}
                 </tr>
@@ -197,7 +216,7 @@ function blocks(tokens: Token[]): ReactNode[] {
                         className="border px-2 py-1"
                         style={{ textAlign: table.align[to] ?? undefined }}
                       >
-                        {inline(cell.tokens)}
+                        {inline(cell.tokens, chip)}
                       </td>
                     ))}
                   </tr>

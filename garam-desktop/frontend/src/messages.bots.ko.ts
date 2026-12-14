@@ -51,7 +51,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botCluster.removed":
     "기본 클러스터에서 내렸습니다. 봇은 이 PC에 남아 있습니다.",
   "botCluster.keeps":
-    "이 PC의 봇은 그대로이며 기억, 메일, 파일도 남습니다. 클러스터에는 봇의 정체, 에이전트, 접속할 수 있는 사이트가 갑니다.",
+    "이 PC의 봇은 그대로이며 기억, 받은 편지함, 파일도 남습니다. 클러스터에는 봇의 정체, 에이전트, 접속할 수 있는 사이트가 갑니다.",
   "botCluster.stayed": "클러스터가 담을 수 없어 이 PC에 남은 것:",
   "botCluster.hub": "허브의 도구",
   "botCluster.tools": "이 PC에서 제공하는 도구",
@@ -80,14 +80,14 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botPermissions.title": "권한",
   "botPermissions.senders": "{name}에게 닿을 수 있는 대상",
   "botPermissions.noSenders": "상시 허용한 대상이 아직 없습니다.",
-  "botPermissions.covers": "채팅, 메일, 깨우기",
+  "botPermissions.covers": "채팅, 메시지, 깨우기",
   "botPermissions.takeBackNamed": "{name} 회수",
   "botPermissions.pick": "허용할 대상",
   "botPermissions.allow": "허용",
   "botPermissions.botToBotOff":
     "적용되지 않습니다: 이 PC에서는 봇끼리 닿을 수 없습니다.",
   "botPermissions.limits":
-    "이 한도는 허용 여부와 상관없이 모두에게 적용됩니다: 시간당 메일 {mails}통, 깨우기 연쇄 깊이 {depth}, 연쇄당 깨우기 {wakes}회.",
+    "이 한도는 허용 여부와 상관없이 모두에게 적용됩니다: 시간당 메시지 {mails}개, 깨우기 연쇄 깊이 {depth}, 연쇄당 깨우기 {wakes}회.",
   "botPermissions.hosts": "닿을 수 있는 사이트",
   "botPermissions.noHosts": "아직 사이트가 없습니다.",
   "botPermissions.host": "사이트",

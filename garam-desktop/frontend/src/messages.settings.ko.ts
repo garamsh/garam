@@ -13,6 +13,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.locked":
     "키링이 잠겨 있습니다. PC가 요청하면 잠금을 해제한 뒤 다시 시도해 주세요.",
   "secrets.refused": "키링이 거부했습니다: {detail}",
+  "secrets.gatewayRefused":
+    "키링에는 보관했지만 mvmd 출구 게이트웨이가 변경을 받지 않았습니다: {detail}. garam이 다음에 시작할 때 다시 시도합니다.",
   "secrets.sites": "허용된 사이트",
   "secrets.addFailed": "비밀 값을 추가하지 못했습니다: {reason}",
   "secrets.name": "이름",
@@ -44,6 +46,15 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
   "secrets.limitsNote":
     "이 한도는 내 봇에 직접 거는 것이며 요금제와는 관계가 없습니다. mvmd 위의 봇에는 LLM 게이트웨이가 적용하고, 일반 모드에서는 적용되지 않습니다.",
+  "secrets.usage": "{bot}의 모델 사용량",
+  "secrets.usageLine":
+    "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
+  "secrets.limitReached": "{at}에 한도에 닿음",
+  "secrets.limitReachedNamed": "{at}에 {limit} 한도에 닿음",
+  "secrets.limitName.requests": "분당 요청",
+  "secrets.limitName.tokens": "하루 토큰",
+  "secrets.usageNote":
+    "모델 사용량은 mvmd의 LLM 게이트웨이가 알려 준 그대로이며 참고용입니다. 요금제 한도에는 세지 않습니다.",
   "secrets.place": "값이 있는 곳",
   "place.outside": "봇 밖에 보관",
   "place.inside": "격리된 봇 안",
@@ -65,6 +76,15 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.removeNamed": "{name} 삭제",
   "secrets.editSites": "사이트 편집",
   "secrets.remove": "삭제",
+  "secrets.useRefused":
+    "거부됨: {env}은(는) 봇의 하네스가 직접 쓰는 이름이라, 이름을 바꾸거나 비밀 값을 회수하기 전까지 이 봇에게 메시지가 전달되지 않습니다.",
+  "secrets.rename": "이름 바꾸기",
+  "secrets.renameNamed": "{bot}의 {env} 이름 바꾸기",
+  "secrets.newEnv": "새 변수 이름",
+  "secrets.renameFailed": "변수 이름을 바꾸지 못했습니다: {reason}",
+  "secrets.takeBack": "회수",
+  "secrets.takeBackNamed": "{bot}에게서 {name} 회수",
+  "secrets.takeBackFailed": "비밀 값을 회수하지 못했습니다: {reason}",
   "connectors.title": "커넥터",
   "connectors.about":
     "커넥터를 받은 봇은 서비스의 도구를 사용할 수 있습니다. 앱이 서비스를 직접 호출하므로 토큰은 봇에게 전달되지 않습니다.",
@@ -177,7 +197,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "automations.save": "저장",
   "automations.create": "자동화 만들기",
   "hub.title": "봇 간 메시지 한도",
-  "hub.mailsPerHour": "발신자가 한 시간에 보낼 수 있는 메일 수",
+  "hub.mailsPerHour": "발신자가 한 시간에 보낼 수 있는 메시지 수",
   "hub.wakeDepth": "체인에서 허용하는 최대 깨우기 깊이",
   "hub.wakes": "체인이 가질 수 있는 깨우기 수",
   "hub.saveFailed": "설정을 저장하지 못했습니다: {reason}",

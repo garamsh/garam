@@ -39,7 +39,8 @@ export type RefusalOperation =
   | "withdrawAgentEnrollment"
   | "revokeAgentSupervisor"
   | "decideDeviceCode"
-  | "revokeSession";
+  | "revokeSession"
+  | "placeOrder";
 
 /** `status kind`, the stable pair a refusal is matched by. */
 type RefusalKey = `${number} ${string}`;
@@ -85,6 +86,14 @@ const BY_OPERATION: Record<
   },
   revokeSession: {
     "404 not_found": "That session has already ended.",
+  },
+  // garam answers an order past a limit with 429 for two reasons the
+  // status and kind do not tell apart: the maker takes no more orders
+  // from the person today, or no more this month, or its bots have spent
+  // the month's hours. The maker sets each.
+  placeOrder: {
+    "429 resource_exhausted":
+      "This order wasn't placed: the maker takes no more orders from you today, or no more this month, or its bots have spent the hours it allows. Try again later.",
   },
   acceptInvitation: {
     "404 not_found": INVITATION_NOT_FOUND,

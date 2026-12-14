@@ -138,7 +138,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if f.notifications == nil {
-			f.notifications = map[string]bool{"chats": true, "handOffs": true, "faults": true}
+			f.notifications = map[string]bool{"chats": true, "faults": true}
 		}
 		for kind, on := range body.Notifications {
 			f.notifications[kind] = on
@@ -351,7 +351,7 @@ func declaration(id, kind, namespace, name string) map[string]any {
 // preferences is the person's, with every notification on and the
 // system's language until they chose.
 func (f *fake) preferences() map[string]any {
-	on := map[string]bool{"chats": true, "handOffs": true, "faults": true}
+	on := map[string]bool{"chats": true, "faults": true}
 	if f.notifications != nil {
 		on = f.notifications
 	}
@@ -731,8 +731,8 @@ func TestNotifications_AreKeptWithTheAccountAndReadBack(t *testing.T) {
 	after, err := c.Notifications(t.Context())
 	require.NoError(t, err)
 
-	assert.Equal(t, account.Notifications{Chats: true, HandOffs: true, Faults: true}, before, "every kind is on until chosen")
-	assert.Equal(t, account.Notifications{Chats: false, HandOffs: true, Faults: false}, kept, "the second change keeps the first")
+	assert.Equal(t, account.Notifications{Chats: true, Faults: true}, before, "every kind is on until chosen")
+	assert.Equal(t, account.Notifications{Chats: false, Faults: false}, kept, "the second change keeps the first")
 	assert.Equal(t, kept, after)
 }
 

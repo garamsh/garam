@@ -268,7 +268,7 @@ export function ShareDialog({
           }))}
           recipients={[
             ...sharing.recipients,
-            // Someone shared with who is no longer offered keeps a name.
+            // One shared with who is no longer offered keeps a name.
             ...sharing.shares
               .filter(
                 (s) => !sharing.recipients.some((r) => r.id === s.recipient),

@@ -624,6 +624,16 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+- A page, a schedule or a to-do has Share and, in an organization,
+  Publish in its header, and Export (Markdown, PDF, HTML) in its `⋯`;
+  a PDF is the HTML export printed. Sharing a personal page puts a
+  copy on the platform, and while the app runs it keeps each copy in
+  step every 30 seconds and after a Cowork change: a recipient's edit
+  is merged line by line into the page, theirs taking the lines both
+  changed, and the page goes up. What the two last agreed on is kept in
+  `cowork-shares.json` beside the Cowork; the last share stopped
+  deletes the copy
+  ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
 
 ## The releases it requires
 
@@ -770,6 +780,9 @@ account's places and bots are is the platform's.
 - [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
   — a schedule's and a to-do's fixed fields, a bot's runs on its
   to-do, and the homes' 내 일정 · 내 할 일 read as the person's own
+- [ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)
+  — a page's Share, Publish and Export, and the copy of a shared
+  personal page the app keeps in step
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views

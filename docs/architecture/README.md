@@ -2351,3 +2351,9 @@ ADRs:
   bot assigned a to-do records its runs on it; each Cowork home lists
   the person's own schedule and to-dos, and the views read the fixed
   fields first; extends 0287 and 0290, amends 0291; accepted (#2886)
+- [0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)
+  — a page, schedule or to-do is shared with people and bots to comment
+  or edit; an organization's page is published at a public link; a
+  shared personal page keeps a copy on the platform that the PC keeps
+  in step, merging a recipient's edits; any page exports to Markdown,
+  HTML or PDF (printed); extends 0287 and 0290; accepted (#2888)

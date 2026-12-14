@@ -73,7 +73,7 @@ func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document
 	return c.orgSharing(ctx, api, org, id, *resp.JSON200)
 }
 
-// SetOrgCoworkShares sets who a page of the organization is shared with.
+// SetOrgCoworkShares sets who an organization's page is shared with.
 func (c *Client) SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft) (document.PageSharing, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {

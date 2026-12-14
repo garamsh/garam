@@ -500,7 +500,7 @@ func (s *Server) ExportCoworkSharedPage(w http.ResponseWriter, r *http.Request, 
 	writeExport(w, p.Name, p.Body, params.Format)
 }
 
-// sharingBot is the registered bot that presents its credential, by GRN.
+// sharingBot is the registered bot presenting its credential, by GRN.
 func (s *Server) sharingBot(r *http.Request, orgSlug apigen.Org, bot apigen.RegisteredBotSlug) (string, error) {
 	if s.cowork == nil {
 		return "", errorx.New(errorx.KindUnavailable, "Cowork is not configured")

@@ -135,8 +135,8 @@ func copyComments(ctx context.Context, q *db.Queries, id pgtype.UUID) ([]documen
 	return commentsFrom(conv), nil
 }
 
-// readSharing reads who the page pid is shared with, its publication and
-// who it may be shared with.
+// readSharing reads who the page pid is shared with, its publication
+// and who it may be shared with.
 func readSharing(ctx context.Context, q *db.Queries, org grn.GRN, pid pgtype.UUID) (document.Sharing, error) {
 	shares, err := nodeShares(ctx, q, pid)
 	if err != nil {
@@ -503,7 +503,7 @@ func (s *Store) SetCopyShares(ctx context.Context, owner, source string, shares 
 	return out, err
 }
 
-// commentCopy writes a comment on the copy id, within its owner's limit.
+// commentCopy writes a comment on the copy id within its owner's limit.
 func commentCopy(ctx context.Context, q *db.Queries, id pgtype.UUID, owner, author, body string) (document.Comment, error) {
 	if err := fitsPersonal(ctx, q, owner, int64(len(body))); err != nil {
 		return document.Comment{}, err
@@ -599,9 +599,9 @@ func (s *Store) SharedWith(ctx context.Context, recipient string) ([]document.Sh
 	return out, nil
 }
 
-// shareOf reads a share of recipient. A share of a page that went to the
-// trash, of an organization the recipient is no longer in, or that is
-// not theirs answers as unknown.
+// shareOf reads a share of recipient. A share of a page that went to
+// the trash, of an organization the recipient is no longer in, or that
+// is not theirs answers as unknown.
 func shareOf(ctx context.Context, q *db.Queries, recipient, share string) (db.GetShareOfRow, error) {
 	id, err := nodeID(share)
 	if err != nil {

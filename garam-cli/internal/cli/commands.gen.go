@@ -1597,6 +1597,16 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listChatBots", Method: "GET", Path: "/orgs/{org}/chat/bots",
+		Words: []string{"chat", "bots"}, Verb: "list", Short: "List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "defaultCluster"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListChatBotsRequest(server, path[0])
+		},
+	},
+	{
 		ID: "listCoworkNodes", Method: "GET", Path: "/orgs/{org}/cowork/nodes",
 		Words: []string{"cowork", "nodes"}, Verb: "list", Short: "List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,

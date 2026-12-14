@@ -292,3 +292,19 @@ func TestStore_TheLimitsAreReadOnlyWithIamProductRead(t *testing.T) {
 	assert.Equal(t, http.StatusOK, f.do(t, "GET", f.path("/product-limits"), "", f.reader).Code)
 	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/product-limits"), "", f.nobody).Code)
 }
+
+func TestStore_TheLimitsAreRefusedToAMemberWithoutManageAndToAStranger(t *testing.T) {
+	f := newProductFixture(t)
+	limits := f.path("/product-limits")
+	// The stranger holds every product permission and is no member.
+	for _, action := range []string{org.ActionProductRead, org.ActionProductManage} {
+		f.allowed[permission{userGRNOf("nobody-sub"), action}] = true
+	}
+
+	assert.Equal(t, http.StatusForbidden, f.do(t, "PUT", limits, `{"ordersPerMonth":5}`, f.member).Code, "a member who works products but may not manage them")
+	assert.Equal(t, http.StatusForbidden, f.do(t, "PUT", limits, `{"ordersPerMonth":5}`, f.reader).Code, "a member who only reads")
+	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", limits, "", f.nobody).Code, "a stranger reads no limit")
+	assert.Equal(t, http.StatusForbidden, f.do(t, "PUT", limits, `{"ordersPerMonth":5}`, f.nobody).Code, "a stranger sets no limit")
+	use := decodeBody[apigen.ProductLimits](t, f.do(t, "GET", limits, "", f.admin))
+	assert.Nil(t, use.OrdersPerMonth, "none of the refused writes took")
+}

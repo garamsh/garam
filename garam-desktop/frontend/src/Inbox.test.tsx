@@ -9,6 +9,8 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
+  AskState,
+  Choice,
   Kind as MessageKind,
   RequestState,
   State,
@@ -19,6 +21,7 @@ import {
   type HubCore,
   Kind,
   type Mail,
+  type OwnerAsk,
   type Participant,
   type Sent,
   TaskState,
@@ -623,4 +626,131 @@ test("shows the organization of a message as a chip, once it is one this PC join
   await waitFor(() => expect(within(thread).getByText("Acme")).toBeTruthy());
   expect(within(thread).getAllByText("Acme")).toHaveLength(1);
   expect(within(thread).queryByText("gone")).toBeNull();
+});
+
+const ask = (over: Partial<OwnerAsk> = {}): OwnerAsk => ({
+  id: "a1",
+  bot: "ada",
+  task: "t1",
+  question: "The build failed twice.",
+  choices: [Choice.ChoiceRetry, Choice.ChoiceLeave, Choice.ChoiceReply],
+  state: AskState.AskOpen,
+  choice: Choice.$zero,
+  askedAt: "2026-12-13T09:00:00Z",
+  answeredAt: "0001-01-01T00:00:00Z",
+  ...over,
+});
+
+const openAsk = async () => {
+  await toNotifications();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: /Ada.*The build failed twice\..*Needs you/,
+    }),
+  );
+  return screen.getByRole("region", { name: "Opened" });
+};
+
+test("lists a choice a bot asks as needing the owner and answers it", async () => {
+  const answerOwnerAsk = vi.fn(async () => {});
+  render(
+    <Inbox core={chatOf({ ownerAsks: async () => [ask()], answerOwnerAsk })} />,
+  );
+  const card = await openAsk();
+
+  expect(within(card).getByText("Ada asks you")).toBeTruthy();
+  fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
+
+  await waitFor(() =>
+    expect(answerOwnerAsk).toHaveBeenCalledWith("a1", Choice.ChoiceRetry),
+  );
+});
+
+test("offers only the choices the ask holds", async () => {
+  render(
+    <Inbox
+      core={chatOf({
+        ownerAsks: async () => [
+          ask({ choices: [Choice.ChoiceLeave, Choice.ChoiceReply] }),
+        ],
+      })}
+      openChat={vi.fn()}
+    />,
+  );
+  const card = await openAsk();
+
+  expect(
+    within(card)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Leave it", "Reply in chat"]);
+});
+
+test("opens the chat with the bot for Reply in chat", async () => {
+  const openChat = vi.fn();
+  const answerOwnerAsk = vi.fn(async () => {});
+  render(
+    <Inbox
+      core={chatOf({ ownerAsks: async () => [ask()], answerOwnerAsk })}
+      openChat={openChat}
+    />,
+  );
+  const card = await openAsk();
+
+  fireEvent.click(within(card).getByRole("button", { name: "Reply in chat" }));
+
+  await waitFor(() => expect(openChat).toHaveBeenCalledWith("ada", ""));
+  expect(answerOwnerAsk).toHaveBeenCalledWith("a1", Choice.ChoiceReply);
+});
+
+test("does not offer Reply in chat where no chat can be opened", async () => {
+  render(<Inbox core={chatOf({ ownerAsks: async () => [ask()] })} />);
+  const card = await openAsk();
+
+  expect(
+    within(card).queryByRole("button", { name: "Reply in chat" }),
+  ).toBeNull();
+  expect(within(card).getByRole("button", { name: "Leave it" })).toBeTruthy();
+});
+
+test("says why a choice was not taken and keeps the ask", async () => {
+  const openChat = vi.fn();
+  render(
+    <Inbox
+      core={chatOf({
+        ownerAsks: async () => [ask()],
+        answerOwnerAsk: async () => {
+          throw new Error("the daemon is down");
+        },
+      })}
+      openChat={openChat}
+    />,
+  );
+  const card = await openAsk();
+
+  fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t answer the ask: the daemon is down",
+  );
+  expect(openChat).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+});
+
+test("a bot's inbox shows no ask, which is the owner's", async () => {
+  render(
+    <Inbox
+      core={chatOf({
+        ownerAsks: async () => [ask()],
+        exchanged: async () => [mail({ sender: "ada", recipient: "bo" })],
+      })}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Other inboxes on this PC" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Ada’s Inbox/ }));
+
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(screen.queryByText(/The build failed twice/)).toBeNull();
 });

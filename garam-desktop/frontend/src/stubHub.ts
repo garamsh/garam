@@ -25,6 +25,8 @@ export const stubHub: HubCore = {
   grantRequests: async () => [],
   approveGrantRequest: async () => {},
   refuseGrantRequest: async () => {},
+  ownerAsks: async () => [],
+  answerOwnerAsk: async () => {},
   botPermissions: async () => ({
     senders: [],
     others: [],

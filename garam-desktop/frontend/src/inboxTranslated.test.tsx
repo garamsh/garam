@@ -155,3 +155,36 @@ test("a message's date shows the 24-hour clock in Korean and English", () => {
   expect(korean24).toContain(`${at.getHours()}시 30분`);
   expect(english24).toContain(`${hour}:30`);
 });
+
+test("a choice a bot asks is in Korean", async () => {
+  korean(
+    <Inbox
+      core={
+        {
+          ...core,
+          ownerAsks: async () => [
+            {
+              id: "a1",
+              bot: "ada",
+              task: "",
+              question: "빌드가 두 번 실패했습니다.",
+              choices: ["retry", "leave", "reply"],
+              state: "open",
+              choice: "",
+              askedAt: "2026-12-13T09:00:00Z",
+              answeredAt: "0001-01-01T00:00:00Z",
+            },
+          ],
+        } as unknown as HubCore
+      }
+      openChat={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /알림/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /빌드가 두 번/ }));
+
+  expect(screen.getByText("ada이(가) 묻습니다")).toBeTruthy();
+  for (const word of ["다시 시도", "그대로 두기", "채팅으로 답하기"]) {
+    expect(screen.getByRole("button", { name: word })).toBeTruthy();
+  }
+});

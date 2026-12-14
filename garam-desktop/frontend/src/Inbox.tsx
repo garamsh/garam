@@ -11,6 +11,7 @@ import {
   type HubCore,
   Kind,
   type Mail,
+  type OwnerAsk as Ask,
   OWNER,
   type Participant,
   type Sent,
@@ -27,6 +28,7 @@ import { InColumn } from "./ListColumn";
 import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { nameOf } from "./names";
+import { OwnerAsk } from "./OwnerAsk";
 import {
   NO_ORGANIZATIONS,
   tagNames,
@@ -40,17 +42,23 @@ type Tab = "messages" | "notifications";
 // The messages exchanged with one counterpart, oldest first.
 type Thread = { with: string; mails: Mail[]; unread: number };
 
-// A notification: a request for a grant and a message no rule allows,
-// which need the owner, or a bot's answer in Chat, which points there.
+// A notification: a choice a bot asks, a request for a grant and a
+// message no rule allows, which need the owner, or a bot's answer in
+// Chat, which points there.
 type Notice =
-  { grant: GrantRequest } | { held: Sent } | { answer: Conversation };
+  | { ask: Ask }
+  | { grant: GrantRequest }
+  | { held: Sent }
+  | { answer: Conversation };
 
 const noticeKey = (notice: Notice) =>
-  "grant" in notice
-    ? `grant:${notice.grant.id}`
-    : "held" in notice
-      ? `held:${notice.held.id}`
-      : `answer:${notice.answer.with}`;
+  "ask" in notice
+    ? `ask:${notice.ask.id}`
+    : "grant" in notice
+      ? `grant:${notice.grant.id}`
+      : "held" in notice
+        ? `held:${notice.held.id}`
+        : `answer:${notice.answer.with}`;
 
 const needsYou = (notice: Notice) => !("answer" in notice);
 
@@ -106,6 +114,7 @@ export function Inbox({
   const { data: mails, failure, refresh } = usePolled(read);
   const held = usePolled(core.heldMessages);
   const grants = usePolled(core.grantRequests);
+  const asks = usePolled(core.ownerAsks);
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
   const connectors = usePolled(core.connectors).data;
   const tags = useTags(core.mailOrganizations);
@@ -119,6 +128,7 @@ export function Inbox({
   const threads = useMemo(() => threadsOf(mails ?? [], box), [mails, box]);
   const notices: Notice[] = mine
     ? [
+        ...(asks.data ?? []).map((one) => ({ ask: one })),
         ...(grants.data ?? []).map((one) => ({ grant: one })),
         ...(held.data ?? []).map((one) => ({ held: one })),
         // A bot's answer in Chat: the chat's last word is the bot's.
@@ -180,7 +190,9 @@ export function Inbox({
   const notice = notices.find((one) => selected === noticeKey(one));
   const readFailure =
     failure ??
-    (mine ? (held.failure ?? grants.failure ?? chats.failure) : undefined);
+    (mine
+      ? (asks.failure ?? held.failure ?? grants.failure ?? chats.failure)
+      : undefined);
   const shown: Tab = mine ? tab : "messages";
 
   return (
@@ -272,7 +284,8 @@ export function Inbox({
             </ul>
           ) : (
             <ul aria-label={t("inbox.notifications")} className="flex flex-col">
-              {grants.data &&
+              {asks.data &&
+                grants.data &&
                 held.data &&
                 chats.data &&
                 notices.length === 0 && (
@@ -286,17 +299,21 @@ export function Inbox({
                   ? index === 0 && t("inbox.needs")
                   : first && t("inbox.earlier");
                 const from =
-                  "grant" in one
-                    ? one.grant.principal
-                    : "held" in one
-                      ? one.held.sender
-                      : one.answer.with;
+                  "ask" in one
+                    ? one.ask.bot
+                    : "grant" in one
+                      ? one.grant.principal
+                      : "held" in one
+                        ? one.held.sender
+                        : one.answer.with;
                 const at =
-                  "grant" in one
-                    ? one.grant.askedAt
-                    : "held" in one
-                      ? one.held.sentAt
-                      : one.answer.last.sentAt;
+                  "ask" in one
+                    ? one.ask.askedAt
+                    : "grant" in one
+                      ? one.grant.askedAt
+                      : "held" in one
+                        ? one.held.sentAt
+                        : one.answer.last.sentAt;
                 return (
                   <li key={noticeKey(one)}>
                     {head && (
@@ -327,14 +344,16 @@ export function Inbox({
                       sentAt={at}
                       when={sentWhen(at, new Date(), format)}
                       line={
-                        "grant" in one
-                          ? grantAsk(one.grant, names, connectorName, t)
-                          : "held" in one
-                            ? t("held.wants", {
-                                sender: names(one.held.sender),
-                                recipient: names(one.held.recipient),
-                              })
-                            : t("inbox.answered", { name: names(from) })
+                        "ask" in one
+                          ? one.ask.question
+                          : "grant" in one
+                            ? grantAsk(one.grant, names, connectorName, t)
+                            : "held" in one
+                              ? t("held.wants", {
+                                  sender: names(one.held.sender),
+                                  recipient: names(one.held.recipient),
+                                })
+                              : t("inbox.answered", { name: names(from) })
                       }
                       dot={needsYou(one) ? t("inbox.needs") : undefined}
                     />
@@ -429,6 +448,16 @@ export function Inbox({
           />
         ) : notice ? (
           <div className="flex max-w-3xl flex-col gap-3 overflow-y-auto px-7 py-7">
+            {"ask" in notice && (
+              <OwnerAsk
+                key={notice.ask.id}
+                core={core}
+                ask={notice.ask}
+                name={names(notice.ask.bot)}
+                done={asks.refresh}
+                reply={openChat && ((bot) => openChat(bot, ""))}
+              />
+            )}
             {"grant" in notice && (
               <GrantAsk
                 key={notice.grant.id}

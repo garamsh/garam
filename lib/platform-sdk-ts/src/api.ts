@@ -3887,7 +3887,7 @@ export interface paths {
         put?: never;
         /**
          * Order a published product. Requires a signed-in person.
-         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+         * @description The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
          */
         post: operations["placeOrder"];
         delete?: never;
@@ -4103,12 +4103,12 @@ export interface paths {
         };
         /**
          * Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
-         * @description The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+         * @description The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
          */
         get: operations["getProductLimits"];
         /**
          * Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
-         * @description Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+         * @description Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
          */
         put: operations["setProductLimits"];
         post?: never;
@@ -6610,8 +6610,12 @@ export interface components {
             ordersPerMonth?: number;
             /** @description The most orders one person places against the products in 24 hours; absent when the organization set none. */
             ordersPerPersonPerDay?: number;
+            /** @description The most hours the organization's bots spend on orders in the period; absent when the organization set none. */
+            botHoursPerMonth?: number;
             /** @description The orders the products received in the period. */
             received: number;
+            /** @description The whole minutes the organization's bots spent on orders in the period */
+            botMinutes: number;
             /** Format: date-time */
             since: string;
             /** Format: date-time */
@@ -6620,6 +6624,7 @@ export interface components {
         ProductLimitsInput: {
             ordersPerMonth?: number;
             ordersPerPersonPerDay?: number;
+            botHoursPerMonth?: number;
         };
         OrderList: {
             orders: components["schemas"]["Order"][];

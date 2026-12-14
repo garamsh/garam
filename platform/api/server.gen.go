@@ -5384,6 +5384,9 @@ type OtherSlug = string
 // PageBefore defines model for pageBefore.
 type PageBefore = time.Time
 
+// PageBeforeId defines model for pageBeforeId.
+type PageBeforeId = string
+
 // PageLimit defines model for pageLimit.
 type PageLimit = int
 
@@ -5445,6 +5448,9 @@ type ExportCoworkSharedPageParams struct {
 type ListMyOrgMailParams struct {
 	// Before Only what happened before this time.
 	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
 
 	// Limit At most this many, 1 to 100.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5584,6 +5590,9 @@ type ListOrgEventsParams struct {
 	// Before Only what happened before this time.
 	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
 
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
 	// Limit At most this many, 1 to 100.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
@@ -5689,6 +5698,9 @@ type ListProjectsParams struct {
 type ListOrgRegisteredBotAccessParams struct {
 	// Before Only what happened before this time.
 	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
 
 	// Limit At most this many, 1 to 100.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8275,6 +8287,19 @@ func (siw *ServerInterfaceWrapper) ListMyOrgMail(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
 		}
 		return
 	}
@@ -11521,6 +11546,19 @@ func (siw *ServerInterfaceWrapper) ListOrgEvents(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
 		}
 		return
 	}
@@ -15285,6 +15323,19 @@ func (siw *ServerInterfaceWrapper) ListOrgRegisteredBotAccess(w http.ResponseWri
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "beforeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "beforeId", r.URL.Query(), &params.BeforeId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "beforeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "beforeId", Err: err})
 		}
 		return
 	}

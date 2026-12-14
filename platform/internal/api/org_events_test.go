@@ -3,6 +3,8 @@ package api_test
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"sort"
 	"strconv"
 	"testing"
 	"time"
@@ -29,12 +31,27 @@ type memoryOrgEvents struct {
 // memoryOrgs is the members the fake sends to.
 type memoryOrgs struct{ members map[grn.GRN][]grn.GRN }
 
-func (m *memoryOrgEvents) Events(_ context.Context, _ grn.GRN, before time.Time, max int) ([]orgevent.Event, error) {
+// olderThan is the store's cursor: strictly older by time, and at the
+// same instant by id.
+func olderThan(at time.Time, id string, before time.Time, beforeID string) bool {
+	return at.Before(before) || (at.Equal(before) && id < beforeID)
+}
+
+func (m *memoryOrgEvents) Events(_ context.Context, _ grn.GRN, before time.Time, beforeID string, max int) ([]orgevent.Event, error) {
 	var out []orgevent.Event
-	for i := len(m.events) - 1; i >= 0; i-- {
-		if e := m.events[i]; e.At.Before(before) && len(out) < max {
+	for _, e := range m.events {
+		if olderThan(e.At, e.ID, before, beforeID) {
 			out = append(out, e)
 		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].At.Equal(out[j].At) {
+			return out[i].At.After(out[j].At)
+		}
+		return out[i].ID > out[j].ID
+	})
+	if len(out) > max {
+		out = out[:max]
 	}
 	return out, nil
 }
@@ -52,12 +69,12 @@ func (m *memoryOrgEvents) SendMail(_ context.Context, o, sender grn.GRN, subject
 	return k, nil
 }
 
-func (m *memoryOrgEvents) MailOf(_ context.Context, user grn.GRN, before time.Time, max int) ([]orgevent.Mail, error) {
+func (m *memoryOrgEvents) MailOf(_ context.Context, user grn.GRN, before time.Time, beforeID string, max int) ([]orgevent.Mail, error) {
 	var out []orgevent.Mail
 	for i := len(m.mail) - 1; i >= 0; i-- {
 		k := m.mail[i]
 		for _, u := range m.orgs.members[k.Org] {
-			if u == user && k.SentAt.Before(before) && len(out) < max {
+			if u == user && olderThan(k.SentAt, k.ID, before, beforeID) && len(out) < max {
 				out = append(out, k)
 			}
 		}
@@ -210,4 +227,75 @@ func TestOrgAccess_AnAdministratorReadsEveryRegistrationInOneCall(t *testing.T) 
 		assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/registered-bot-access"), "", cookie).Code, name)
 	}
 	assert.Equal(t, http.StatusUnauthorized, f.do(t, "GET", f.path("/registered-bot-access"), "").Code)
+}
+
+// TestOrgEvents_EntriesOfOneInstantAreNeitherSkippedNorRepeatedBetweenPages
+// holds the page cursor: it is the (time, id) of the oldest entry held, so
+// events stamped with the same instant fall on one page or the next.
+func TestOrgEvents_EntriesOfOneInstantAreNeitherSkippedNorRepeatedBetweenPages(t *testing.T) {
+	f := newOrgEventFixture(t)
+	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Microsecond)
+	for _, id := range []string{"e1", "e2", "e3", "e4", "e5"} {
+		f.store.events = append(f.store.events, orgevent.Event{
+			ID: id, Kind: orgevent.MemberJoined, Who: userGRNOf("member-sub"), WhoName: "Member", Detail: "member", At: at,
+		})
+	}
+
+	var seen []string
+	query := "?limit=2"
+	for range 5 {
+		page := decodeBody[apigen.OrgEventList](t, f.do(t, "GET", f.path("/events"+query), "", f.admin)).Events
+		if len(page) == 0 {
+			break
+		}
+		for _, e := range page {
+			seen = append(seen, e.Id)
+		}
+		last := page[len(page)-1]
+		query = "?limit=2&before=" + url.QueryEscape(last.At.Format(time.RFC3339Nano)) + "&beforeId=" + url.QueryEscape(last.Id)
+	}
+	assert.Equal(t, []string{"e5", "e4", "e3", "e2", "e1"}, seen, "each once, newest id first")
+}
+
+// TestOrgEvents_AMemberOfAnotherOrganizationReadsNothingOfThisOne holds
+// the per-organization check: holding the actions in one's own organization
+// opens none of another's events, mail or bots' access log.
+func TestOrgEvents_AMemberOfAnotherOrganizationReadsNothingOfThisOne(t *testing.T) {
+	f := newOrgEventFixture(t)
+	f.store.events = append(f.store.events, orgevent.Event{
+		ID: "e0", Kind: orgevent.MemberJoined, Who: userGRNOf("member-sub"), WhoName: "Member", Detail: "member", At: time.Now().UTC().Add(-time.Hour),
+	})
+	outsider := f.sessionCookieFor(t, "outsider-sub", "Outsider")
+	createOrg(t, f.fixture, outsider, "beta")
+	for _, a := range []string{org.ActionOrgEventRead, org.ActionOrgMailSend, org.ActionBotRegister} {
+		f.allowed[permission{userGRNOf("outsider-sub"), a}] = true
+	}
+
+	require.Equal(t, http.StatusOK, f.do(t, "GET", f.path("/events"), "", f.admin).Code, "the organization's own administrator reads it")
+	for _, c := range []struct{ method, path, body string }{
+		{"GET", f.path("/events"), ""},
+		{"POST", f.path("/mail"), `{"subject":"hi","body":"all"}`},
+		{"GET", f.path("/registered-bot-access"), ""},
+	} {
+		rec := f.do(t, c.method, c.path, c.body, outsider)
+		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, rec.Code, "%s %s", c.method, c.path)
+		assert.NotContains(t, rec.Body.String(), "e0", "%s %s shows nothing of the organization", c.method, c.path)
+	}
+	assert.Empty(t, f.store.mail, "a refused send keeps nothing")
+}
+
+// TestOrgEvents_AMemberWithoutTheActionIsRefused holds that membership
+// alone reads no events and sends no mail: each action is its own.
+func TestOrgEvents_AMemberWithoutTheActionIsRefused(t *testing.T) {
+	f := newOrgEventFixture(t)
+	f.allowed[permission{userGRNOf("member-sub"), org.ActionOrgEventRead}] = true
+
+	assert.Equal(t, http.StatusOK, f.do(t, "GET", f.path("/events"), "", f.member).Code, "the read is granted")
+	assert.Equal(t, http.StatusForbidden,
+		f.do(t, "POST", f.path("/mail"), `{"subject":"hi","body":"all"}`, f.member).Code, "but the send is not")
+	assert.Empty(t, f.store.mail)
+
+	delete(f.allowed, permission{userGRNOf("member-sub"), org.ActionOrgEventRead})
+	f.allowed[permission{userGRNOf("member-sub"), org.ActionOrgMailSend}] = true
+	assert.Equal(t, http.StatusForbidden, f.do(t, "GET", f.path("/events"), "", f.member).Code, "the send does not read")
 }

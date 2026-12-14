@@ -39,20 +39,25 @@ func (s *Server) orgEventCall(r *http.Request, orgSlug apigen.Org, action string
 	return c, nil
 }
 
-// pageOf reads the before and limit of a newest-first read.
-func pageOf(before *time.Time, limit *int) (time.Time, int, error) {
+// pageOf reads the before, its entry's id and the limit of a newest-first
+// read: the page's cursor is the (time, id) of the oldest entry held.
+func pageOf(before *time.Time, beforeID *string, limit *int) (time.Time, string, int, error) {
 	at := time.Now().UTC().Add(time.Minute)
 	if before != nil {
 		at = *before
 	}
+	id := ""
+	if beforeID != nil {
+		id = *beforeID
+	}
 	max := orgevent.PageSize
 	if limit != nil {
 		if *limit < 1 || *limit > max {
-			return at, 0, orgevent.ErrPage
+			return at, id, 0, orgevent.ErrPage
 		}
 		max = *limit
 	}
-	return at, max, nil
+	return at, id, max, nil
 }
 
 // ListOrgEvents answers what happened in the organization beyond its
@@ -63,12 +68,12 @@ func (s *Server) ListOrgEvents(w http.ResponseWriter, r *http.Request, orgSlug a
 		writeError(w, err)
 		return
 	}
-	before, max, err := pageOf(params.Before, params.Limit)
+	before, beforeID, max, err := pageOf(params.Before, params.BeforeId, params.Limit)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	events, err := s.orgEvents.Events(r.Context(), c.org, before, max)
+	events, err := s.orgEvents.Events(r.Context(), c.org, before, beforeID, max)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -120,12 +125,12 @@ func (s *Server) ListMyOrgMail(w http.ResponseWriter, r *http.Request, params ap
 		writeError(w, err)
 		return
 	}
-	before, max, err := pageOf(params.Before, params.Limit)
+	before, beforeID, max, err := pageOf(params.Before, params.BeforeId, params.Limit)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	mail, err := s.orgEvents.MailOf(r.Context(), u.GRN, before, max)
+	mail, err := s.orgEvents.MailOf(r.Context(), u.GRN, before, beforeID, max)
 	if err != nil {
 		writeError(w, err)
 		return

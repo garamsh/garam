@@ -475,7 +475,8 @@ and not in the same place on every surface.
   access log are the platform's own.** `listOrgEvents`
   (`GET /orgs/{org}/events`, `iam:event.read`) answers what happened beyond
   the audit, newest first, at most `limit` (1 to 100) and older by
-  `before`; `sendOrgMail` (`POST /orgs/{org}/mail`, `iam:mail.send`) keeps
+  `before` with `beforeId`, the cursor being the time and id of the oldest
+  entry held; `sendOrgMail` (`POST /orgs/{org}/mail`, `iam:mail.send`) keeps
   one mail for each member and answers how many it reached;
   `listMyOrgMail` (`GET /me/org-mail`) reads one's own;
   `listOrgRegisteredBotAccess` (`GET /orgs/{org}/registered-bot-access`,

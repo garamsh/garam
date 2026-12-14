@@ -309,12 +309,12 @@ func (m *memoryRegistrations) Accesses(_ context.Context, g grn.GRN, before time
 	return out, nil
 }
 
-func (m *memoryRegistrations) OrgAccesses(_ context.Context, o grn.GRN, before time.Time, max int) ([]registration.OrgAccess, error) {
+func (m *memoryRegistrations) OrgAccesses(_ context.Context, o grn.GRN, before time.Time, beforeID string, max int) ([]registration.OrgAccess, error) {
 	var out []registration.OrgAccess
 	for i := len(m.accesses) - 1; i >= 0; i-- {
 		a := m.accesses[i]
 		b := m.find(a.Bot)
-		if b != nil && b.Organization == o && a.OpenedAt.Before(before) && len(out) < max {
+		if b != nil && b.Organization == o && (a.OpenedAt.Before(before) || (a.OpenedAt.Equal(before) && a.ID < beforeID)) && len(out) < max {
 			out = append(out, registration.OrgAccess{Access: a, BotName: b.Name})
 		}
 	}

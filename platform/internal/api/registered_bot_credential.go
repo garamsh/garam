@@ -246,12 +246,12 @@ func (s *Server) ListOrgRegisteredBotAccess(w http.ResponseWriter, r *http.Reque
 		writeError(w, err)
 		return
 	}
-	before, max, err := pageOf(params.Before, params.Limit)
+	before, beforeID, max, err := pageOf(params.Before, params.BeforeId, params.Limit)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	entries, err := s.registrations.OrgAccesses(r.Context(), c.org, before, max)
+	entries, err := s.registrations.OrgAccesses(r.Context(), c.org, before, beforeID, max)
 	if err != nil {
 		writeError(w, err)
 		return

@@ -5385,6 +5385,9 @@ type OtherSlug = string
 // PageBefore defines model for pageBefore.
 type PageBefore = time.Time
 
+// PageBeforeId defines model for pageBeforeId.
+type PageBeforeId = string
+
 // PageLimit defines model for pageLimit.
 type PageLimit = int
 
@@ -5446,6 +5449,9 @@ type ExportCoworkSharedPageParams struct {
 type ListMyOrgMailParams struct {
 	// Before Only what happened before this time.
 	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
 
 	// Limit At most this many, 1 to 100.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5585,6 +5591,9 @@ type ListOrgEventsParams struct {
 	// Before Only what happened before this time.
 	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
 
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
+
 	// Limit At most this many, 1 to 100.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
@@ -5690,6 +5699,9 @@ type ListProjectsParams struct {
 type ListOrgRegisteredBotAccessParams struct {
 	// Before Only what happened before this time.
 	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
+	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
 
 	// Limit At most this many, 1 to 100.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -18574,6 +18586,18 @@ func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.
 
 		}
 
+		if params.BeforeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
@@ -22924,6 +22948,18 @@ func NewListOrgEventsRequest(server string, org Org, params *ListOrgEventsParams
 		if params.Before != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BeforeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -27755,6 +27791,18 @@ func NewListOrgRegisteredBotAccessRequest(server string, org Org, params *ListOr
 		if params.Before != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BeforeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

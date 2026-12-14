@@ -3937,6 +3937,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
         - $ref: '#/components/parameters/pageLimit'
       responses:
         '200':
@@ -3972,6 +3973,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
         - $ref: '#/components/parameters/pageLimit'
       responses:
         '200':
@@ -4038,6 +4040,7 @@ paths:
         100; older ones are reached with `before`.
       parameters:
         - $ref: '#/components/parameters/pageBefore'
+        - $ref: '#/components/parameters/pageBeforeId'
         - $ref: '#/components/parameters/pageLimit'
       responses:
         '200':
@@ -9534,6 +9537,17 @@ components:
       schema:
         type: string
         format: date-time
+    pageBeforeId:
+      name: beforeId
+      in: query
+      required: false
+      description: >-
+        With `before`, the id of the oldest entry held: only what is older
+        than that entry, so entries of one instant are neither skipped nor
+        repeated between pages.
+      schema:
+        type: string
+        maxLength: 200
     pageLimit:
       name: limit
       in: query

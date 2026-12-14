@@ -32,8 +32,8 @@ func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool, q: db.New(pool)}
 func stamp(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
 
 // Events implements orgevent.Store.
-func (s *Store) Events(ctx context.Context, org grn.GRN, before time.Time, max int) ([]orgevent.Event, error) {
-	rows, err := s.q.ListOrgEvents(ctx, db.ListOrgEventsParams{OrgGrn: org.String(), Before: stamp(before), Max: int32(max)})
+func (s *Store) Events(ctx context.Context, org grn.GRN, before time.Time, beforeID string, max int) ([]orgevent.Event, error) {
+	rows, err := s.q.ListOrgEvents(ctx, db.ListOrgEventsParams{OrgGrn: org.String(), Before: stamp(before), BeforeID: beforeID, Max: int32(max)})
 	if err != nil {
 		return nil, pgxerr.Classify(err, "list organization events", nil, nil)
 	}
@@ -75,8 +75,8 @@ func (s *Store) SendMail(ctx context.Context, org, sender grn.GRN, subject, body
 }
 
 // MailOf implements orgevent.Store.
-func (s *Store) MailOf(ctx context.Context, user grn.GRN, before time.Time, max int) ([]orgevent.Mail, error) {
-	rows, err := s.q.ListMyOrgMail(ctx, db.ListMyOrgMailParams{UserGrn: user.String(), Before: stamp(before), Max: int32(max)})
+func (s *Store) MailOf(ctx context.Context, user grn.GRN, before time.Time, beforeID string, max int) ([]orgevent.Mail, error) {
+	rows, err := s.q.ListMyOrgMail(ctx, db.ListMyOrgMailParams{UserGrn: user.String(), Before: stamp(before), BeforeID: beforeID, Max: int32(max)})
 	if err != nil {
 		return nil, pgxerr.Classify(err, "list mail", nil, nil)
 	}

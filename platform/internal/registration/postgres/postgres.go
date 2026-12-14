@@ -409,9 +409,9 @@ func (s *Store) Accesses(ctx context.Context, botGRN grn.GRN, before time.Time, 
 }
 
 // OrgAccesses implements registration.Store.
-func (s *Store) OrgAccesses(ctx context.Context, org grn.GRN, before time.Time, max int) ([]registration.OrgAccess, error) {
+func (s *Store) OrgAccesses(ctx context.Context, org grn.GRN, before time.Time, beforeID string, max int) ([]registration.OrgAccess, error) {
 	rows, err := s.q.ListOrgRegisteredBotAccesses(ctx, db.ListOrgRegisteredBotAccessesParams{
-		OrgGrn: org.String(), Before: pgtype.Timestamptz{Time: before, Valid: true}, Max: int32(max),
+		OrgGrn: org.String(), Before: pgtype.Timestamptz{Time: before, Valid: true}, BeforeID: beforeID, Max: int32(max),
 	})
 	if err != nil {
 		return nil, pgxerr.Classify(err, "list organization accesses", nil, nil)

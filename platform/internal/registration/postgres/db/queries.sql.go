@@ -282,15 +282,17 @@ const listOrgRegisteredBotAccesses = `-- name: ListOrgRegisteredBotAccesses :man
 SELECT t.id, t.bot_grn, b.name AS bot_name, t.actor, t.target, t.opened_at, t.recorded_at
 FROM registered_bot_access_traces t
 JOIN registered_bots b ON b.grn = t.bot_grn
-WHERE b.org_grn = $1 AND t.opened_at < $2
-ORDER BY t.opened_at DESC, t.id
-LIMIT $3
+WHERE b.org_grn = $1
+  AND (t.opened_at < $2 OR (t.opened_at = $2 AND t.id < $3::text))
+ORDER BY t.opened_at DESC, t.id DESC
+LIMIT $4
 `
 
 type ListOrgRegisteredBotAccessesParams struct {
-	OrgGrn string
-	Before pgtype.Timestamptz
-	Max    int32
+	OrgGrn   string
+	Before   pgtype.Timestamptz
+	BeforeID string
+	Max      int32
 }
 
 type ListOrgRegisteredBotAccessesRow struct {
@@ -304,7 +306,12 @@ type ListOrgRegisteredBotAccessesRow struct {
 }
 
 func (q *Queries) ListOrgRegisteredBotAccesses(ctx context.Context, arg ListOrgRegisteredBotAccessesParams) ([]ListOrgRegisteredBotAccessesRow, error) {
-	rows, err := q.db.Query(ctx, listOrgRegisteredBotAccesses, arg.OrgGrn, arg.Before, arg.Max)
+	rows, err := q.db.Query(ctx, listOrgRegisteredBotAccesses,
+		arg.OrgGrn,
+		arg.Before,
+		arg.BeforeID,
+		arg.Max,
+	)
 	if err != nil {
 		return nil, err
 	}

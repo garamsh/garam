@@ -258,7 +258,7 @@ type Store interface {
 	// OrgAccesses answers at most max entries of every registered bot of
 	// org, active or ended, opened before the time given, newest first,
 	// each with its bot's name (ADR-0282).
-	OrgAccesses(ctx context.Context, org grn.GRN, before time.Time, max int) ([]OrgAccess, error)
+	OrgAccesses(ctx context.Context, org grn.GRN, before time.Time, beforeID string, max int) ([]OrgAccess, error)
 }
 
 // OrgAccess is one entry of the organization's access record: the entry

@@ -73,15 +73,17 @@ FROM org_mail_recipients r
 JOIN org_mail k ON k.id = r.mail_id
 JOIN orgs o ON o.grn = k.org_grn
 LEFT JOIN users u ON u.grn = k.sender_grn
-WHERE r.user_grn = $1 AND r.sent_at < $2
-ORDER BY r.sent_at DESC, k.id
-LIMIT $3
+WHERE r.user_grn = $1
+  AND (r.sent_at < $2 OR (r.sent_at = $2 AND k.id::text < $3::text))
+ORDER BY r.sent_at DESC, k.id DESC
+LIMIT $4
 `
 
 type ListMyOrgMailParams struct {
-	UserGrn string
-	Before  pgtype.Timestamptz
-	Max     int32
+	UserGrn  string
+	Before   pgtype.Timestamptz
+	BeforeID string
+	Max      int32
 }
 
 type ListMyOrgMailRow struct {
@@ -96,7 +98,12 @@ type ListMyOrgMailRow struct {
 }
 
 func (q *Queries) ListMyOrgMail(ctx context.Context, arg ListMyOrgMailParams) ([]ListMyOrgMailRow, error) {
-	rows, err := q.db.Query(ctx, listMyOrgMail, arg.UserGrn, arg.Before, arg.Max)
+	rows, err := q.db.Query(ctx, listMyOrgMail,
+		arg.UserGrn,
+		arg.Before,
+		arg.BeforeID,
+		arg.Max,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -125,10 +132,13 @@ func (q *Queries) ListMyOrgMail(ctx context.Context, arg ListMyOrgMailParams) ([
 }
 
 const listOrgEvents = `-- name: ListOrgEvents :many
+SELECT id::text AS id, kind::text AS kind, who_grn::text AS who_grn, who_name::text AS who_name,
+       detail::text AS detail, at::timestamptz AS at
+FROM (
 SELECT ('member:' || m.user_grn)::text AS id, 'member_joined'::text AS kind, m.user_grn::text AS who_grn,
        u.nickname::text AS who_name, m.role::text AS detail, m.created_at::timestamptz AS at
 FROM org_members m JOIN users u ON u.grn = m.user_grn
-WHERE m.org_grn = $2 AND m.created_at < $3
+WHERE m.org_grn = $1 AND m.created_at <= $2
   AND NOT EXISTS (
       SELECT 1 FROM invitations i
       WHERE i.org_grn = m.org_grn AND i.accepted_by = m.user_grn
@@ -136,27 +146,30 @@ WHERE m.org_grn = $2 AND m.created_at < $3
 UNION ALL
 SELECT 'invitation:' || i.token, 'invitation_accepted', i.accepted_by, u.nickname, i.role, i.accepted_at
 FROM invitations i JOIN users u ON u.grn = i.accepted_by
-WHERE i.org_grn = $2 AND i.accepted_at < $3
+WHERE i.org_grn = $1 AND i.accepted_at <= $2
 UNION ALL
 SELECT 'bot-registered:' || b.grn, 'bot_registered', b.owner_grn, u.nickname, b.name, b.decided_at
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
-WHERE b.org_grn = $2 AND b.decided_at < $3
+WHERE b.org_grn = $1 AND b.decided_at <= $2
 UNION ALL
 SELECT 'bot-ended:' || b.grn, 'bot_ended', b.owner_grn, u.nickname, b.name, b.ended_at
 FROM registered_bots b JOIN users u ON u.grn = b.owner_grn
-WHERE b.org_grn = $2 AND b.ended_at < $3
+WHERE b.org_grn = $1 AND b.ended_at <= $2
 UNION ALL
 SELECT 'mail:' || k.id::text, 'mail_sent', k.sender_grn, COALESCE(u.nickname, ''), k.subject, k.sent_at
 FROM org_mail k LEFT JOIN users u ON u.grn = k.sender_grn
-WHERE k.org_grn = $2 AND k.sent_at < $3
-ORDER BY 6 DESC, 1
-LIMIT $1
+WHERE k.org_grn = $1 AND k.sent_at <= $2
+) e
+WHERE e.at < $2 OR (e.at = $2 AND e.id < $3::text)
+ORDER BY e.at DESC, e.id DESC
+LIMIT $4
 `
 
 type ListOrgEventsParams struct {
-	Max    int32
-	OrgGrn string
-	Before pgtype.Timestamptz
+	OrgGrn   string
+	Before   pgtype.Timestamptz
+	BeforeID string
+	Max      int32
 }
 
 type ListOrgEventsRow struct {
@@ -168,11 +181,18 @@ type ListOrgEventsRow struct {
 	At      pgtype.Timestamptz
 }
 
+// A page is reached by the (time, id) of the oldest event held, so events
+// of one instant are neither skipped nor repeated between pages.
 // What happened in the organization beyond the audit's records, read off
 // the tables that hold it: a member who came in by an invitation is that
 // invitation's event and not a second one.
 func (q *Queries) ListOrgEvents(ctx context.Context, arg ListOrgEventsParams) ([]ListOrgEventsRow, error) {
-	rows, err := q.db.Query(ctx, listOrgEvents, arg.Max, arg.OrgGrn, arg.Before)
+	rows, err := q.db.Query(ctx, listOrgEvents,
+		arg.OrgGrn,
+		arg.Before,
+		arg.BeforeID,
+		arg.Max,
+	)
 	if err != nil {
 		return nil, err
 	}

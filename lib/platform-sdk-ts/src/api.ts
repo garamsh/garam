@@ -6905,6 +6905,8 @@ export interface components {
         permissionResourceId: string;
         /** @description Only what happened before this time. */
         pageBefore: string;
+        /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+        pageBeforeId: string;
         /** @description At most this many, 1 to 100. */
         pageLimit: number;
         /** @description Maximum entries to return; 0 means no limit. */
@@ -10479,6 +10481,8 @@ export interface operations {
             query?: {
                 /** @description Only what happened before this time. */
                 before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
                 /** @description At most this many, 1 to 100. */
                 limit?: components["parameters"]["pageLimit"];
             };
@@ -10512,6 +10516,8 @@ export interface operations {
             query?: {
                 /** @description Only what happened before this time. */
                 before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
                 /** @description At most this many, 1 to 100. */
                 limit?: components["parameters"]["pageLimit"];
             };
@@ -10577,6 +10583,8 @@ export interface operations {
             query?: {
                 /** @description Only what happened before this time. */
                 before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
                 /** @description At most this many, 1 to 100. */
                 limit?: components["parameters"]["pageLimit"];
             };

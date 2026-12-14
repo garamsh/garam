@@ -37,7 +37,7 @@ in another, how the desktop reads the access log.
    events needs a writer in every code path. A member who came in by an
    invitation is that invitation's event and not a second one. A policy
    write or denial is the audit's and is not here.
-2. **Mail to every member is kept in `org_mail`** (migration 000121): one
+2. **Mail to every member is kept in `org_mail`** (migration 000134): one
    row for the mail, with a subject of up to 200 characters and a body of
    up to 32 KiB of text without control characters, and one
    `org_mail_recipients` row for each member the organization has at that
@@ -47,7 +47,7 @@ in another, how the desktop reads the access log.
    membership. Bots are not members and are sent none: their mail is
    their own (ADR-0255). `sendOrgMail` answers how many members it
    reached; `listMyOrgMail` is how a member reads what reached them,
-   from every organization, 100 at most newest first, older by `before`.
+   from every organization, 100 at most newest first, older by `before` and `beforeId`.
 3. **Two permissions decide, `iam:event.read` and
    `iam:mail.send`,** granted to owners and administrators and
    checked per organization by the organization's server (#2481). A member
@@ -57,7 +57,7 @@ in another, how the desktop reads the access log.
 4. **The organization's access log is one read.**
    `listOrgRegisteredBotAccess` answers the entries of every registered
    bot of the organization, active or ended, newest first, with the bot's
-   name, at most `limit` (100 at most and by default), older by `before`.
+   name, at most `limit` (100 at most and by default), older by `before` and `beforeId`.
    It is authorized as `iam:bot.register`, the action of the per-bot read,
    so the administrators who accepted the bots read it and a member does
    not; `listRegisteredBotAccess` stays for one bot. The desktop's
@@ -90,8 +90,10 @@ in another, how the desktop reads the access log.
 - A member's mail has no screen yet. `listMyOrgMail` is the read the
   desktop's Inbox and the console will use; they are asked for in their
   own issues, and the send is not withheld for them.
-- A page of events or mail is reached by `before`, the oldest time held:
-  two rows of the same instant at a page's edge can be skipped, as in the
-  per-bot access read.
+- A page of events, mail or access log is reached by `before` and
+  `beforeId`, the time and id of the oldest entry held, and the order is
+  time then id, newest first: entries of one instant are neither skipped
+  nor repeated. A client that sends `before` alone excludes what shares
+  that instant, as the per-bot access read does.
 - The migration adds two tables and drops nothing; its down script drops
   both.

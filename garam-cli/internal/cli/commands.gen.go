@@ -1014,6 +1014,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
+			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
 			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
 		},
 		Columns: []string{"id", "bot", "botName", "actor", "target", "openedAt", "recordedAt"},
@@ -1028,6 +1029,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
+			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
 			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
 		},
 		Columns: []string{"id", "kind", "who", "whoName", "detail", "at"},
@@ -1056,6 +1058,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
 			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
+			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
 			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
 		},
 		Columns: []string{"id", "org", "orgName", "sender", "senderName", "subject", "body", "sentAt"},

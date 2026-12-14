@@ -82,13 +82,13 @@ type Mail struct {
 type Store interface {
 	// Events answers at most max events of org older than before, newest
 	// first.
-	Events(ctx context.Context, org grn.GRN, before time.Time, max int) ([]Event, error)
+	Events(ctx context.Context, org grn.GRN, before time.Time, beforeID string, max int) ([]Event, error)
 	// SendMail keeps one mail from sender and one delivery for each
 	// member of org at that moment, in one transaction.
 	SendMail(ctx context.Context, org, sender grn.GRN, subject, body string) (Mail, error)
 	// MailOf answers at most max mails sent to user, older than before,
 	// newest first, whichever organization sent them.
-	MailOf(ctx context.Context, user grn.GRN, before time.Time, max int) ([]Mail, error)
+	MailOf(ctx context.Context, user grn.GRN, before time.Time, beforeID string, max int) ([]Mail, error)
 }
 
 // Text answers s when it is UTF-8 without control characters other than,

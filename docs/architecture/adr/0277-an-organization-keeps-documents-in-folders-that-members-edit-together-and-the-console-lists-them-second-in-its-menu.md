@@ -1,6 +1,9 @@
 # ADR 0277: An organization keeps documents in folders that members edit together and the console lists them second in its menu
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0300](./0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
+> (documents and folders become Cowork nodes, and deleting one, which
+> this ADR left out (#2857), is moving the node to Cowork's trash)
 > Date: 2026-12-13
 
 Drafted for #2817, under #2809 and the owner's mockup 8 (`ODocs`). It

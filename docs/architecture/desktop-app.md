@@ -481,9 +481,18 @@ On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
 replacing it. For an engine the owner signs in to with its own command
 (codex, opencode), the card says the command and the
-`garam-bot engine-login import` that hands the daemon that login: the
-import writes the daemon's own folder, so the app does not run it until
-a polkit action allows it (#2702).
+`garam-bot engine-login import` that hands the daemon that login, and
+beside it a button that runs the import. The core reads the login as the
+person, Codex's `auth.json` in `$CODEX_HOME` (`~/.codex` by default) or
+what `opencode auth export` prints, and hands it on standard input to
+`pkexec garam-bot engine-login import <engine>` under the package's
+polkit action `sh.garam.bot.engine-login`, which asks for an
+administrator's password once and writes the daemon's own folder as its
+account (garam-bot ADR 0089). The card says what that came to as the
+admit does: done, refused, no pkexec, failed with what garam-bot said,
+and, where the person has not signed in with the engine's command yet,
+that command. The login is passed through and never logged, shown or
+kept (ADR-0306, #2702).
 
 A bot made where the PC's default workspace is a container or a mvmd
 machine works inside that workspace, so its Claude Code signs in there
@@ -765,9 +774,10 @@ account's places and bots are is the platform's.
 - **That a notification appears on a desktop and its click opens what
   it tells of:** the Bot, the chat at its message or the item. The
   tests stop at the core's sender and at the event the page takes.
-- **That `pkexec` starts the unit or admits the account from the app on
-  an installed PC.** The tests put a fake in the command runner's
-  place.
+- **That `pkexec` starts the unit, admits the account or imports an
+  engine login from the app on an installed PC.** The tests put a fake
+  in the command runner's place; the package's install test runs the
+  import's polkit action with `pkexec` itself.
 - **That the window opens and the page reaches the core.** No test
   starts the web view; the Bot list is tested at the core's method and
   at the page's component, and the call between them is a generated

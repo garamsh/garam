@@ -71,6 +71,10 @@ sed -i 's|^DAEMON_WORKSPACE_FLAGS=|#DAEMON_WORKSPACE_FLAGS=|' /etc/garam-bot/dae
 grep -q 'id="sh.garam.bot.developer-mode"' /usr/share/polkit-1/actions/sh.garam.bot.admit.policy ||
 	fail "the polkit policy holds no action sh.garam.bot.developer-mode"
 grep -q -- '--sandbox-developer-mode' /usr/lib/garam-bot/daemon-start || fail "daemon-start does not add the developer mode flag"
+grep -q 'id="sh.garam.bot.engine-login"' /usr/share/polkit-1/actions/sh.garam.bot.admit.policy ||
+	fail "the polkit policy holds no action sh.garam.bot.engine-login"
+grep -q -- '--engine-login-dir=/var/lib/garam-bot-daemon/engines' /usr/lib/garam-bot/daemon-start ||
+	fail "daemon-start does not name the packaged engine login folder"
 # Developer mode does not outlast the package: a reinstall starts with the sandbox on.
 touch /etc/garam-bot/developer-mode
 pacman -R --noconfirm garam-bot-daemon

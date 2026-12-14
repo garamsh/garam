@@ -12274,16 +12274,19 @@ components:
             `warning`, `limit` and `stopped` once each, and
             `egress-limit` once for each stop of a bot's workspace that
             its place made for the workspace's egress, until an
-            administrator starts it again (garam#2902), and
+            administrator starts it again (garam#2902),
             `concurrent-bot-cap` once for each bot its place refused past
-            the cap of concurrent bots the plan admits (garam#2744).
+            the cap of concurrent bots the plan admits (garam#2744), and
+            `disk-full` once for each stop of a bot's workspace that its
+            place made because the workspace filled the disk the plan
+            gives it (garam#2747).
           items:
             type: object
             required: [kind, at]
             properties:
               kind:
                 type: string
-                enum: [warning, limit, stopped, egress-limit, concurrent-bot-cap]
+                enum: [warning, limit, stopped, egress-limit, concurrent-bot-cap, disk-full]
               at:
                 type: string
                 format: date-time
@@ -12291,7 +12294,8 @@ components:
                 type: string
                 description: >-
                   The GRN of the bot the notice names, on an
-                  `egress-limit` or `concurrent-bot-cap` notice alone.
+                  `egress-limit`, `concurrent-bot-cap` or `disk-full`
+                  notice alone.
     BotAvailability:
       type: object
       description: >-

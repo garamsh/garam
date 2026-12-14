@@ -25,6 +25,7 @@ const BLOCKERS = [
   "AdapterUnavailable",
   "AuthExhausted",
   "EgressLimit",
+  "DiskFull",
 ] as const;
 
 function isBlocker(reason: string): reason is (typeof BLOCKERS)[number] {

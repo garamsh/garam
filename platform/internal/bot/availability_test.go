@@ -95,6 +95,7 @@ func TestJudge_TakesOnlyTheValuesSTA2Names(t *testing.T) {
 		{"a status Unknown keeps the reason the place gave", available("Starting", "Unknown"), bot.AvailabilityUnknown, "Starting"},
 		{"the stop of a workspace for its egress, which release 0.11.0 names", available("EgressLimit", "False"), bot.AvailabilityFalse, bot.ReasonEgressLimit},
 		{"a bot its place queues for room on its cluster, which release 0.12.0 names", available("Queued", "False"), bot.AvailabilityFalse, bot.ReasonQueued},
+		{"the stop of a workspace that filled its disk, which release 0.12.0 names", available("DiskFull", "False"), bot.AvailabilityFalse, bot.ReasonDiskFull},
 		{"a condition that is not an object", `{"conditions":[{"type":"Available","status":true}]}`, bot.AvailabilityUnknown, bot.ReasonUnrecognized},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,6 +167,7 @@ func TestJudge_ABotRefusedPastItsPlansCapIsFalseAndToldAsANotice(t *testing.T) {
 
 func TestVerdict_NoticeNamesTheStopsAndRefusalsToldOnceEach(t *testing.T) {
 	assert.Equal(t, bot.NoticeEgressLimit, bot.Verdict{Status: bot.AvailabilityFalse, Reason: bot.ReasonEgressLimit}.Notice())
+	assert.Equal(t, bot.NoticeDiskFull, bot.Verdict{Status: bot.AvailabilityFalse, Reason: bot.ReasonDiskFull}.Notice())
 	assert.Empty(t, bot.Verdict{Status: bot.AvailabilityFalse, Reason: "Stopped"}.Notice())
 	assert.Empty(t, bot.Verdict{Status: bot.AvailabilityUnknown, Reason: bot.ReasonEgressLimit}.Notice())
 }

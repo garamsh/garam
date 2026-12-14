@@ -23,17 +23,21 @@ const roleEvery = 15 * time.Minute
 // used up, usageEgressLimit once for each bot whose workspace its place
 // stopped for its egress (garam#2902), and usageConcurrentBotCap once for
 // each bot its place refused past the plan's cap of concurrent bots
-// (garam#2744).
+// (garam#2744), and usageDiskFull once for each bot whose workspace its
+// place stopped because it filled the disk the plan gives it
+// (garam#2747).
 const (
 	usageStopped          = "stopped"
 	usageEgressLimit      = "egress-limit"
 	usageConcurrentBotCap = "concurrent-bot-cap"
+	usageDiskFull         = "disk-full"
 )
 
 // botNoticeWords words each notice that names a bot, by its kind.
 var botNoticeWords = map[string]func(t Tongue, org, bot string) (title, body string){
 	usageEgressLimit:      egressStopWords,
 	usageConcurrentBotCap: concurrentBotCapWords,
+	usageDiskFull:         diskFullWords,
 }
 
 // roleOwner and roleAdmin are the roles that are told of a stop.

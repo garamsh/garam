@@ -62,7 +62,7 @@ var reportedReasons = []string{
 	"Available", "Starting", "WaitingForWorkspace", "WaitingForGateway",
 	"HarnessMismatch", "AdapterUnavailable", "MessageSourceUnavailable",
 	"NoWorkspace", "NoMessageSource", "Stopped", "BotInvalid", "Failed",
-	"Unresponsive", "NotReady", ReasonEgressLimit, ReasonQueued,
+	"Unresponsive", "NotReady", ReasonEgressLimit, ReasonQueued, ReasonDiskFull,
 }
 
 // ReasonQueued is the reason STA-2 names, from interface 1's release
@@ -76,6 +76,13 @@ const ReasonQueued = "Queued"
 // egress. A change into it on a metered instance is kept as a
 // NoticeEgressLimit (garam#2902).
 const ReasonEgressLimit = "EgressLimit"
+
+// ReasonDiskFull is the reason STA-2 names, from interface 1's release
+// 0.12.0, for a bot whose workspace its place stopped because its data
+// volume, the disk its organization's plan gives it, was full. A change
+// into it on a metered instance is kept as a NoticeDiskFull
+// (garam#2747).
+const ReasonDiskFull = "DiskFull"
 
 // ReasonConcurrentBotCap is the reason, from interface 4's release
 // 0.7.0 (REP-11), of a bot whose place refused its declaration past the
@@ -96,6 +103,8 @@ func (v Verdict) Notice() string {
 		return NoticeEgressLimit
 	case ReasonConcurrentBotCap:
 		return NoticeConcurrentBotCap
+	case ReasonDiskFull:
+		return NoticeDiskFull
 	}
 	return ""
 }

@@ -35,6 +35,12 @@ const (
 	// plan admits: the place reports it refused for interface 4's
 	// concurrentBotCap, and the bot does not run (garam#2744).
 	NoticeConcurrentBotCap = "concurrent-bot-cap"
+	// NoticeDiskFull is told once for each stop of a bot's workspace
+	// that its place made because the workspace's data volume, the disk
+	// the organization's plan gives it, was full: the bot reports
+	// interface 1's STA-2 reason DiskFull, and its workspace stays
+	// stopped until an administrator starts it (garam#2747).
+	NoticeDiskFull = "disk-full"
 )
 
 // UsageState is where an organization stands against its limit.
@@ -91,8 +97,8 @@ type Admission struct {
 type UsageNoticeRecord struct {
 	Kind string
 	At   time.Time
-	// Bot is the bot the notice names, on a NoticeEgressLimit or a
-	// NoticeConcurrentBotCap, and zero otherwise.
+	// Bot is the bot the notice names, on a NoticeEgressLimit, a
+	// NoticeConcurrentBotCap or a NoticeDiskFull, and zero otherwise.
 	Bot grn.GRN
 }
 

@@ -13,10 +13,12 @@ const NOTICES: Record<string, Word> = {
 
 // What each notice naming a bot reads as, one for each stop or refusal:
 // a workspace stopped for its egress (garam#2902), a bot refused past
-// the plan's cap of concurrent bots (garam#2744).
+// the plan's cap of concurrent bots (garam#2744), a workspace stopped
+// because it filled the disk the plan gives it (garam#2747).
 const BOT_NOTICES: Record<string, Word> = {
   "egress-limit": "usage.egressLimit",
   "concurrent-bot-cap": "usage.concurrentBotCap",
+  "disk-full": "usage.diskFull",
 };
 
 // The organization's bot-hours of the month against its limit, with

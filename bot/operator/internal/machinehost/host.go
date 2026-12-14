@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/diskusage"
 	"github.com/garamsh/garam/bot/pkg/naruworkspace"
 )
 
@@ -29,6 +30,16 @@ const inboxDir = v1alpha1.DataPath + "/inbox"
 // processBound is the longest one process session runs; the host starts the next when it ends.
 const processBound = naruworkspace.MaxProcessRun
 
+// diskBound is the longest the measure of a Machine's data volume runs.
+const diskBound = 30 * time.Second
+
+// stopGrace is what a Machine stopped for a full data volume gives its runtime to end.
+const stopGrace = 10 * time.Second
+
+// StopDiskFull is the stop reason of a Machine the host stopped because its data volume was full. The
+// host stops a Machine for that alone, so a Machine stopped and not by its place is stopped for it.
+const StopDiskFull = "disk-full"
+
 // maxSessions bounds how many ended sessions of one Machine a single pass reads past to find the
 // session to start, so a pass never loops on a Machine that ends every process at once.
 const maxSessions = 64
@@ -40,6 +51,8 @@ type Provider interface {
 	Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error)
 	List(ctx context.Context) ([]v1alpha1.Workspace, error)
 	Delete(ctx context.Context, name v1alpha1.Name) error
+	Stop(ctx context.Context, name v1alpha1.Name, grace time.Duration) (v1alpha1.Workspace, error)
+	Exec(ctx context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest) (v1alpha1.ExecResult, error)
 	WriteFile(ctx context.Context, name v1alpha1.Name, path string, content []byte) error
 	StartProcess(
 		ctx context.Context, name v1alpha1.Name, id string, command []string, timeout time.Duration,
@@ -58,7 +71,8 @@ type Size struct {
 type Config struct {
 	// Image is the garam-bot runtime image, by digest, which each Machine runs.
 	Image string
-	// Command is the runtime's command, the Bot file and inbox flags being added to it.
+	// Command is the runtime's command, the Bot file and inbox flags being added to it. Its first
+	// word is the runtime binary, whose disk verb measures the Machine's data volume.
 	Command []string
 	// Cap is the most Machines the cluster holds at once.
 	Cap int
@@ -93,6 +107,9 @@ const (
 	Starting State = "Starting"
 	// Running means the Machine's process runs.
 	Running State = "Running"
+	// Stopped means the Machine is stopped and stays so, and Placement.StopReason says why: StopDiskFull,
+	// the host's own stop of a full data volume, or the reason its place stopped it for.
+	Stopped State = "Stopped"
 )
 
 // Placement is what the host did for one Bot.
@@ -103,6 +120,10 @@ type Placement struct {
 	Waiting  int
 	// Reason is why the Bot is Refused, or what the Machine's process last said when it ended.
 	Reason string
+	// StopReason is why the Machine is Stopped.
+	StopReason string
+	// Freed is whether this pass stopped the Machine, which frees a place a queued Bot may take.
+	Freed bool
 }
 
 // Host places Bots in Machines.
@@ -162,9 +183,12 @@ func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Place
 		return Placement{}, fmt.Errorf("list the Machines: %w", err)
 	}
 	name := NameOf(req.UID)
+	if machine, has := machineOf(machines, name); has && stopped(machine) {
+		return Placement{State: Stopped, StopReason: stopReasonOf(machine)}, nil
+	}
 	held := heldBy(machines)
 	if _, has := held[name]; !has {
-		position, queue, admitted := h.admission(req, waiting, held)
+		position, queue, admitted := h.admission(req, waiting, held, stoppedIn(machines))
 		if !admitted {
 			return Placement{State: Queued, Position: position, Waiting: queue}, nil
 		}
@@ -204,11 +228,38 @@ func (h *Host) cannotHost(ctx context.Context, size Size) (string, error) {
 	return "", nil
 }
 
-// heldBy is the Bots' Machines of machines, by name, with the size each holds.
+// machineOf is the Machine name of machines.
+func machineOf(machines []v1alpha1.Workspace, name v1alpha1.Name) (v1alpha1.Workspace, bool) {
+	for _, machine := range machines {
+		if machine.Name == name {
+			return machine, true
+		}
+	}
+
+	return v1alpha1.Workspace{}, false
+}
+
+// stopped reports whether machine is stopped or stopping, by its place or by the host.
+func stopped(machine v1alpha1.Workspace) bool {
+	return machine.Status.Phase == v1alpha1.PhaseStopped || machine.Status.Phase == v1alpha1.PhaseStopping
+}
+
+// stopReasonOf is why machine is stopped: the place's reason where its place stopped it, and otherwise
+// the host's own, a full data volume.
+func stopReasonOf(machine v1alpha1.Workspace) string {
+	if machine.Status.StoppedByPlace() {
+		return machine.Status.Reason
+	}
+
+	return StopDiskFull
+}
+
+// heldBy is the Bots' Machines of machines that are not stopped, by name, with the size each holds: a
+// stopped Machine holds no memory, so it takes no place of the cap.
 func heldBy(machines []v1alpha1.Workspace) map[v1alpha1.Name]Size {
 	held := map[v1alpha1.Name]Size{}
-	for _, machine := range machines {
-		if !strings.HasPrefix(string(machine.Name), namePrefix) {
+	for _, machine := range ours(machines) {
+		if stopped(machine) {
 			continue
 		}
 		resources := machine.Spec.Resources
@@ -218,10 +269,32 @@ func heldBy(machines []v1alpha1.Workspace) map[v1alpha1.Name]Size {
 	return held
 }
 
+// stoppedIn is the names of the Bots' Machines of machines that are stopped.
+func stoppedIn(machines []v1alpha1.Workspace) map[v1alpha1.Name]bool {
+	out := map[v1alpha1.Name]bool{}
+	for _, machine := range ours(machines) {
+		if stopped(machine) {
+			out[machine.Name] = true
+		}
+	}
+
+	return out
+}
+
+// ours is the Machines of machines this host made for Bots.
+func ours(machines []v1alpha1.Workspace) []v1alpha1.Workspace {
+	return slices.DeleteFunc(slices.Clone(machines), func(machine v1alpha1.Workspace) bool {
+		return !strings.HasPrefix(string(machine.Name), namePrefix)
+	})
+}
+
 // admission walks the Bots that hold no Machine in the order they came, and admits each while the cap
 // and the memory leave room, and no Bot jumps one before it that waits: it stops at the first that does
-// not fit. It answers req's place among those that wait, how many wait, and whether req is admitted.
-func (h *Host) admission(req Request, waiting []Request, held map[v1alpha1.Name]Size) (int, int, bool) {
+// not fit. A Bot whose Machine is stopped does not wait. It answers req's place among those that wait,
+// how many wait, and whether req is admitted.
+func (h *Host) admission(
+	req Request, waiting []Request, held map[v1alpha1.Name]Size, stopped map[v1alpha1.Name]bool,
+) (int, int, bool) {
 	slots := h.cfg.Cap - len(held)
 	memory := h.cfg.MemoryBytes
 	for _, size := range held {
@@ -229,7 +302,7 @@ func (h *Host) admission(req Request, waiting []Request, held map[v1alpha1.Name]
 	}
 	pending := slices.DeleteFunc(slices.Clone(waiting), func(other Request) bool {
 		_, has := held[NameOf(other.UID)]
-		return has || other.Size.MemoryBytes > h.cfg.MemoryBytes
+		return has || stopped[NameOf(other.UID)] || other.Size.MemoryBytes > h.cfg.MemoryBytes
 	})
 	slices.SortStableFunc(pending, func(a, b Request) int {
 		if c := a.Created.Compare(b.Created); c != 0 {
@@ -261,10 +334,21 @@ func (h *Host) specOf(size Size) v1alpha1.Spec {
 	}
 }
 
-// supervise writes the Bot file into the running Machine and keeps the runtime's process running in it.
-// A process session ends at its bound or when the runtime exits, and the next pass starts the next
-// one, so the runtime is restarted once a pass at most.
+// supervise measures the running Machine's data volume and stops the Machine where it is full, and
+// otherwise writes the Bot file into it and keeps the runtime's process running in it. A process
+// session ends at its bound or when the runtime exits, and the next pass starts the next one, so the
+// runtime is restarted once a pass at most.
 func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (Placement, error) {
+	usage, err := h.measure(ctx, name)
+	if err != nil {
+		return Placement{}, err
+	}
+	if usage.Full() {
+		if _, err := h.provider.Stop(ctx, name, stopGrace); err != nil {
+			return Placement{}, fmt.Errorf("stop the Machine %s, whose data volume is full: %w", name, err)
+		}
+		return Placement{State: Stopped, StopReason: StopDiskFull, Freed: true}, nil
+	}
 	if err := h.provider.WriteFile(ctx, name, botFilePath, req.BotFile); err != nil {
 		return Placement{}, fmt.Errorf("write the Bot file into the Machine %s: %w", name, err)
 	}
@@ -288,6 +372,26 @@ func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (
 	return Placement{State: Starting, Reason: reason}, nil
 }
 
+// measure runs the runtime's disk verb in the Machine, on its data volume.
+func (h *Host) measure(ctx context.Context, name v1alpha1.Name) (diskusage.Usage, error) {
+	result, err := h.provider.Exec(ctx, name, v1alpha1.ExecRequest{
+		Command: []string{h.cfg.Command[0], diskusage.Command, v1alpha1.DataPath}, Timeout: diskBound,
+	})
+	if err != nil {
+		return diskusage.Usage{}, fmt.Errorf("measure the data volume of the Machine %s: %w", name, err)
+	}
+	if result.ExitCode != 0 {
+		return diskusage.Usage{}, fmt.Errorf("measure the data volume of the Machine %s: the runtime exited %d: %s",
+			name, result.ExitCode, strings.TrimSpace(string(result.Stderr)))
+	}
+	usage, err := diskusage.Parse(result.Stdout)
+	if err != nil {
+		return diskusage.Usage{}, fmt.Errorf("measure the data volume of the Machine %s: %w", name, err)
+	}
+
+	return usage, nil
+}
+
 // describeEnd words how a process session ended.
 func describeEnd(process naruworkspace.Process) string {
 	if process.Reason != "" {
@@ -308,7 +412,8 @@ func (h *Host) Sweep(ctx context.Context, live map[types.UID]bool) (bool, error)
 		return false, fmt.Errorf("list the Machines: %w", err)
 	}
 	freed := false
-	for name := range heldBy(machines) {
+	for _, machine := range ours(machines) {
+		name := machine.Name
 		if live[types.UID(strings.TrimPrefix(string(name), namePrefix))] {
 			continue
 		}

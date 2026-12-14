@@ -19,6 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/machinehost"
 )
 
@@ -38,6 +39,18 @@ const (
 	reasonQueued = "Queued"
 	// reasonRefused is a Bot the workspace provider cannot host, whose Available condition is Failed.
 	reasonRefused = "Refused"
+	// reasonDiskFull is a Bot whose Machine the host stopped because its data volume, the size the
+	// organization's plan gives it, was full: the reason of its Running condition, and of its Available
+	// condition, STA-2's DiskFull from interface 1's release 0.12.0.
+	reasonDiskFull = "DiskFull"
+	// reasonEgressLimit is a Bot whose Machine its place stopped for its egress: STA-2's EgressLimit
+	// from interface 1's release 0.11.0.
+	reasonEgressLimit = "EgressLimit"
+	// reasonStoppedByPlace is a Bot whose Machine its place stopped for a reason this release does not
+	// name, whose Available condition is reasonStopped.
+	reasonStoppedByPlace = "StoppedByPlace"
+	// reasonStopped is STA-2's Stopped: nothing runs the Bot.
+	reasonStopped = "Stopped"
 )
 
 // machinePoll is how soon a Bot hosted in a Machine is looked at again, for a process that ended. A
@@ -103,6 +116,9 @@ func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) 
 	placement, err := r.Machines.Place(ctx, request, waiting)
 	if err != nil {
 		return ctrl.Result{}, err
+	}
+	if placement.Freed {
+		r.wakeQueue()
 	}
 	setPlacement(self, placement, r.MachineCap)
 	return ctrl.Result{RequeueAfter: machinePoll}, r.writeBotStatus(ctx, self)
@@ -192,6 +208,8 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 	case machinehost.Refused:
 		setBotCondition(bot, metav1.ConditionFalse, reasonRefused, placement.Reason)
 		setAvailable(bot, reasonFailed, "Refused: "+placement.Reason)
+	case machinehost.Stopped:
+		setStopped(bot, placement.StopReason)
 	case machinehost.Starting:
 		message := "The bot's machine is starting."
 		if placement.Reason != "" {
@@ -202,6 +220,26 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 	default:
 		setBotCondition(bot, metav1.ConditionTrue, reasonBotRunning, "The runtime runs in the bot's machine.")
 		meta.RemoveStatusCondition(&bot.Status.Conditions, botv1.ConditionAvailable)
+	}
+}
+
+// setStopped writes why the Bot's Machine is stopped into its Running and Available conditions.
+func setStopped(bot *botv1.Bot, stopReason string) {
+	const stays = " It stays stopped until someone answerable for the bot starts it."
+	switch stopReason {
+	case machinehost.StopDiskFull:
+		message := "The bot's machine was stopped: its data volume, the disk the organization's plan gives it, is full." + stays
+		setBotCondition(bot, metav1.ConditionFalse, reasonDiskFull, message)
+		setAvailable(bot, reasonDiskFull, message)
+	case workspace.StopEgressLimit:
+		message := "The cluster stopped the bot's machine for its egress: more tries at a mail port, or more new " +
+			"connections, than it allows." + stays
+		setBotCondition(bot, metav1.ConditionFalse, reasonEgressLimit, message)
+		setAvailable(bot, reasonEgressLimit, message)
+	default:
+		message := "The cluster stopped the bot's machine: " + stopReason + "." + stays
+		setBotCondition(bot, metav1.ConditionFalse, reasonStoppedByPlace, message)
+		setAvailable(bot, reasonStopped, message)
 	}
 }
 

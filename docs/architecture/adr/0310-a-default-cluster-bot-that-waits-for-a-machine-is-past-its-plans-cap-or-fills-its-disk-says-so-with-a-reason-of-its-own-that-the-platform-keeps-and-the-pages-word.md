@@ -27,6 +27,11 @@ plan's cap of concurrent bots and the plan's disk for each bot.
   the message as display data and judged such a bot `Unknown`,
   `NotReported`: no notice, nothing the organization's administrators
   were told, nothing a page could word.
+- **The plan's disk sized a Machine and stopped nothing.** The connector
+  stamps each Bot with the plan's disk (`bot.garam.sh/machine-disk`) and
+  the manager makes its Machine's data volume that size, so a bot that
+  fills it fails at its next write, keeps its place in the cap, and
+  nobody is told.
 
 ## Decision
 
@@ -57,12 +62,36 @@ plan's cap of concurrent bots and the plan's disk for each bot.
    tells the organization's owners and administrators and words it on
    the usage page in English and Korean, and the console words it on
    the bot as not placed.
+4. **A bot that fills its disk is stopped and says so.** On each pass
+   over a running Machine the manager runs the runtime's own
+   `garam-bot disk /data` in it, which answers the data volume's size
+   and the room an unprivileged writer has left as JSON (`statfs`, so
+   the distroless image needs no `df`). Where no room is left it stops
+   the Machine through the provider's `Stop` and reports interface 1's
+   release 0.12.0 reason `DiskFull` on `Available` and on `Running`. A
+   stopped Machine holds no place of the cap and its Bot no place in
+   the queue, so the stop wakes the queue as a deletion does (decision
+   2); the Machine and its data stay until the Bot is deleted, and no
+   pass starts it again. A Machine its place stopped, as the host does
+   past its egress limit, is reported the same way with the place's
+   reason (`EgressLimit`), and a reason this release does not name as
+   `Stopped`. The platform keeps a `disk-full` notice naming the bot as
+   it keeps `egress-limit` (migration 000137); the desktop tells the
+   organization's owners and administrators and words it on the usage
+   and bot pages in English and Korean, and the console words it on the
+   bot as stopped. A start on an administrator's word follows the
+   carrier #2936 decides.
 
 ## Consequences
 
 - The queue's position is part of interface 1's contract, in the
   message's words `position N of M`, so a reader may parse it; the rest
   of the message stays display data.
+- The manager runs one short exec in each running Machine on each pass,
+  bounded to 30 seconds; a measure that fails is an error of the pass,
+  which is retried, and stops nothing.
+- A bot that only nears its disk is not told; the stop is the first
+  word.
 
 ## Declined
 
@@ -72,3 +101,9 @@ plan's cap of concurrent bots and the plan's disk for each bot.
 - **A structured field for the position.** A Kubernetes condition has
   none, and a status field of the Bot would be a new member of
   interface 1 for one reason's sake.
+
+- **Deleting the Machine of a bot that fills its disk.** It would free
+  the place as a stop does and lose the bot's data with it.
+
+- **Measuring with the image's `df`.** The runtime image is distroless
+  and has none; the runtime's own verb needs nothing more in the image.

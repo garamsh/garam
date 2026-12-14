@@ -102,6 +102,21 @@ test("names the bot of each refusal past the plan's cap of concurrent bots", asy
   ).toBeDefined();
 });
 
+test("names the bot of each stop for a disk it filled", async () => {
+  show(async () =>
+    usage({
+      notices: [{ kind: "disk-full", at: "2026-12-09T11:00:00Z", bot: "rev" }],
+    }),
+  );
+
+  const notices = await screen.findByRole("list", { name: "Notices" });
+  expect(
+    within(notices).getByText(
+      /^rev’s workspace stopped: it filled the disk the plan gives it · /,
+    ),
+  ).toBeDefined();
+});
+
 test("says why the usage could not be read and shows no numbers", async () => {
   show(async () => {
     throw new Error("forbidden");

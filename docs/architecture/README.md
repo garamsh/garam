@@ -2452,4 +2452,6 @@ ADRs:
   `Queued` with its position, and a freed place wakes the queue; one
   refused past its plan's cap carries interface 4's `concurrentBotCap`,
   which the platform judges and keeps as a notice the administrators are
-  told; supersedes 0283 decision 7; accepted (#2743, #2744)
+  told; one that fills its plan's disk is stopped and reports
+  `DiskFull`, kept as a `disk-full` notice; supersedes 0283 decision 7;
+  accepted (#2743, #2744, #2747)

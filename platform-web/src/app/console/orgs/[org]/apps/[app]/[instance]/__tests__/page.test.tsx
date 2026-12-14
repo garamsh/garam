@@ -271,6 +271,12 @@ describe("instance page, declared bots", () => {
       "Waiting in Field bot's queue for a machine.",
     ],
     ["False", "Stopped", "Stopped", "Stopped on Field bot."],
+    [
+      "False",
+      "DiskFull",
+      "Stopped",
+      "Stopped on Field bot: it filled the disk its plan gives it.",
+    ],
     ["False", "Failed", "Not responding", "It cannot take a message."],
     [
       "False",

@@ -252,8 +252,13 @@ instance, first met here.
     platform judges it `False`, `ConcurrentBotCap`, keeps a
     `concurrent-bot-cap` notice naming it, the desktop tells the
     organization's owners and administrators and words it on the usage
-    page, and the console words it on the bot (ADR-0310, #2744). The
-    disk stop has no producer yet and is #2747.
+    page, and the console words it on the bot (ADR-0310, #2744). A bot
+    that fills the disk its plan gives it is stopped by the manager,
+    which measures each running Machine's data volume with the runtime's
+    `garam-bot disk`, and reports `DiskFull`; the platform keeps a
+    `disk-full` notice naming it, and the desktop and console word it
+    (ADR-0310, #2747). Its start on an administrator's word waits on
+    #2936's carrier.
   - The mvmd hosts are Proxmox VMs that run none of our services.
   - An organization's secrets are sealed by garam with the cluster
     gateway's public key (HPKE, from the gateway-keys route of the

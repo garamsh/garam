@@ -2,6 +2,7 @@ package machinehost_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/machinehost"
+	"github.com/garamsh/garam/bot/pkg/diskusage"
 	"github.com/garamsh/garam/bot/pkg/naruworkspace"
 )
 
@@ -26,9 +28,14 @@ type provider struct {
 	machines     map[v1alpha1.Name]v1alpha1.Spec
 	files        map[v1alpha1.Name][]byte
 	sessions     map[string]naruworkspace.Process
+	status       map[v1alpha1.Name]v1alpha1.Status
+	full         map[v1alpha1.Name]bool
+	measured     [][]string
 	created      []v1alpha1.Name
 	deleted      []v1alpha1.Name
+	stopped      []v1alpha1.Name
 	createErr    error
+	execErr      error
 }
 
 func newProvider() *provider {
@@ -37,6 +44,8 @@ func newProvider() *provider {
 		machines:     map[v1alpha1.Name]v1alpha1.Spec{},
 		files:        map[v1alpha1.Name][]byte{},
 		sessions:     map[string]naruworkspace.Process{},
+		status:       map[v1alpha1.Name]v1alpha1.Status{},
+		full:         map[v1alpha1.Name]bool{},
 	}
 }
 
@@ -64,9 +73,37 @@ func (p *provider) List(context.Context) ([]v1alpha1.Workspace, error) {
 	out := []v1alpha1.Workspace{{Name: "workspace-of-someone", Spec: v1alpha1.Spec{
 		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 64 * gib, DiskBytes: gib}}}}
 	for name, spec := range p.machines {
-		out = append(out, v1alpha1.Workspace{Name: name, Spec: spec})
+		out = append(out, v1alpha1.Workspace{Name: name, Spec: spec, Status: p.status[name]})
 	}
 	return out, nil
+}
+
+// Stop stops the Machine as its caller does, so its status names no reason of its place.
+func (p *provider) Stop(_ context.Context, name v1alpha1.Name, _ time.Duration) (v1alpha1.Workspace, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.status[name] = v1alpha1.Status{Phase: v1alpha1.PhaseStopped}
+	p.stopped = append(p.stopped, name)
+	return v1alpha1.Workspace{Name: name, Spec: p.machines[name], Status: p.status[name]}, nil
+}
+
+// Exec answers the runtime's disk verb: the data volume is full where full says so.
+func (p *provider) Exec(_ context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest) (v1alpha1.ExecResult, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.execErr != nil {
+		return v1alpha1.ExecResult{}, p.execErr
+	}
+	p.measured = append(p.measured, req.Command)
+	usage := diskusage.Usage{SizeBytes: 10 * gib, AvailableBytes: 4 * gib}
+	if p.full[name] {
+		usage.AvailableBytes = 0
+	}
+	out, err := json.Marshal(usage)
+	if err != nil {
+		return v1alpha1.ExecResult{}, err
+	}
+	return v1alpha1.ExecResult{Stdout: out}, nil
 }
 
 func (p *provider) Delete(_ context.Context, name v1alpha1.Name) error {
@@ -312,4 +349,63 @@ func TestNew_RefusesWhatItIsNotGiven(t *testing.T) {
 			assert.Error(t, err)
 		})
 	}
+}
+
+func TestPlace_StopsTheMachineOfABotWhoseDataVolumeIsFullAndFreesItsPlace(t *testing.T) {
+	p := newProvider()
+	cfg := config()
+	cfg.Cap = 1
+	h := host(t, p, cfg)
+	all := bots(h, 2)
+	first, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	require.Equal(t, machinehost.Running, first.State)
+	queued, err := h.Place(t.Context(), all[1], all)
+	require.NoError(t, err)
+	require.Equal(t, machinehost.Queued, queued.State)
+
+	p.full["bot-uid-00"] = true
+	stopped, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Placement{State: machinehost.Stopped, StopReason: machinehost.StopDiskFull, Freed: true}, stopped)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.stopped)
+	assert.Contains(t, p.measured, []string{"/garam-bot", diskusage.Command, v1alpha1.DataPath})
+
+	next, err := h.Place(t.Context(), all[1], all)
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, next.State, "a stopped Machine holds no place of the cap")
+
+	again, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Placement{State: machinehost.Stopped, StopReason: machinehost.StopDiskFull}, again,
+		"the Bot stays stopped, and a later pass neither stops nor starts it")
+	assert.Len(t, p.stopped, 1)
+}
+
+func TestPlace_LeavesAMachineItsPlaceStoppedStoppedAndSaysWhy(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+	_, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	p.status["bot-uid-00"] = v1alpha1.Status{Phase: v1alpha1.PhaseStopped, Reason: v1alpha1.StopEgressLimit}
+
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Placement{State: machinehost.Stopped, StopReason: v1alpha1.StopEgressLimit}, placement)
+	assert.Empty(t, p.stopped)
+}
+
+func TestPlace_AMeasureThatFailsIsAnErrorAndStopsNothing(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+	p.execErr = errors.New("connection refused")
+
+	_, err := h.Place(t.Context(), all[0], all)
+
+	require.Error(t, err)
+	assert.Empty(t, p.stopped)
 }

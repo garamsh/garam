@@ -75,6 +75,12 @@ export function declaredBotState(
     if (reason === "Stopped") {
       return { ...BOT_STATUS.stopped, sentence: `Stopped on ${place}.` };
     }
+    if (reason === "DiskFull") {
+      return {
+        ...BOT_STATUS.stopped,
+        sentence: `Stopped on ${place}: it filled the disk its plan gives it.`,
+      };
+    }
     if (reason === "Queued") {
       return {
         ...BOT_STATUS.starting,

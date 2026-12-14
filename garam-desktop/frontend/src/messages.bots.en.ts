@@ -28,6 +28,7 @@ export const botsEn = {
   "usage.concurrentBotCap":
     "{bot} was not run: the plan admits no more concurrent bots",
   "usage.egressLimit": "{bot}’s workspace stopped: it went past the network use its place allows",
+  "usage.diskFull": "{bot}’s workspace stopped: it filled the disk the plan gives it",
   "usage.readFailed": "Couldn’t read the bot usage: {reason}",
 
   "botConnectors.title": "Connectors",
@@ -174,6 +175,7 @@ export const botsEn = {
   "blocker.QueuedAt":
     "Waiting in its cluster's queue for a machine: number {position} of {waiting}",
   "blocker.EgressLimit": "Its workspace was stopped for going past the network use its place allows",
+  "blocker.DiskFull": "Its workspace was stopped because it filled the disk its plan gives it",
 
   "botScreen.dontPause": "Don’t pause",
   "botScreen.gone": "This bot is no longer on this PC.",

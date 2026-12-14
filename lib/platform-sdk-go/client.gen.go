@@ -563,6 +563,7 @@ func (e BotRunsOn) Valid() bool {
 // Defines values for BotUsageNoticesKind.
 const (
 	BotUsageNoticesKindConcurrentBotCap BotUsageNoticesKind = "concurrent-bot-cap"
+	BotUsageNoticesKindDiskFull         BotUsageNoticesKind = "disk-full"
 	BotUsageNoticesKindEgressLimit      BotUsageNoticesKind = "egress-limit"
 	BotUsageNoticesKindLimit            BotUsageNoticesKind = "limit"
 	BotUsageNoticesKindStopped          BotUsageNoticesKind = "stopped"
@@ -573,6 +574,8 @@ const (
 func (e BotUsageNoticesKind) Valid() bool {
 	switch e {
 	case BotUsageNoticesKindConcurrentBotCap:
+		return true
+	case BotUsageNoticesKindDiskFull:
 		return true
 	case BotUsageNoticesKindEgressLimit:
 		return true
@@ -2709,11 +2712,11 @@ type BotUsage struct {
 	// Limit The bot-hours the month allows: the organization's own limit, else the deployment's configured default.
 	Limit int `json:"limit"`
 
-	// Notices What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), and `concurrent-bot-cap` once for each bot its place refused past the cap of concurrent bots the plan admits (garam#2744).
+	// Notices What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), `concurrent-bot-cap` once for each bot its place refused past the cap of concurrent bots the plan admits (garam#2744), and `disk-full` once for each stop of a bot's workspace that its place made because the workspace filled the disk the plan gives it (garam#2747).
 	Notices []struct {
 		At time.Time `json:"at"`
 
-		// Bot The GRN of the bot the notice names, on an `egress-limit` or `concurrent-bot-cap` notice alone.
+		// Bot The GRN of the bot the notice names, on an `egress-limit`, `concurrent-bot-cap` or `disk-full` notice alone.
 		Bot  *string             `json:"bot,omitempty"`
 		Kind BotUsageNoticesKind `json:"kind"`
 	} `json:"notices"`

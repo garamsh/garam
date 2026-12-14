@@ -90,6 +90,12 @@ export const stubHub: HubCore = {
   removeSecret: async () => {
     throw new Error("no hub");
   },
+  giveSecret: async () => {
+    throw new Error("no hub");
+  },
+  takeBackSecret: async () => {
+    throw new Error("no hub");
+  },
   groups: async () => [],
   createGroup: async () => {
     throw new Error("no hub");

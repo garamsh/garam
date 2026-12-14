@@ -148,4 +148,11 @@ export interface Use {
      * with no Env.
      */
     "protected": boolean;
+
+    /**
+     * Refused is a use whose Env the bot's harness reserves, kept from
+     * before the name was reserved: no message reaches the bot until
+     * the owner gives it another name or takes the secret back.
+     */
+    "refused": boolean;
 }

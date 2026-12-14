@@ -73,7 +73,7 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	}
 	ws, _, err := t.place.Provider.Create(ctx, t.name, spec)
 	if err != nil {
-		return providerError(err)
+		return conflictError(ctx, t, spec, providerError(err))
 	}
 	switch {
 	case ws.Status.StoppedByPlace():
@@ -165,6 +165,25 @@ func knownPhase(phase workspace.Phase) workspace.Phase {
 	default:
 		return workspace.PhaseUnknown
 	}
+}
+
+// conflictError answers a Create the provider refused with ErrConflict because the workspace holds
+// another data volume than the class now asks, as unsupported, naming the difference: the provider
+// replaces any other difference keeping the data (interface 3 LIFE-7), and keeping the data is not
+// the connector's to give up, so the Bot shows why until its class asks the volume again or the
+// workspace is deleted. err is any other error, answered as it is.
+func conflictError(ctx context.Context, t target, spec workspace.Spec, err error) error {
+	if !errors.Is(err, workspace.ErrConflict) {
+		return err
+	}
+	held, getErr := t.place.Provider.Get(ctx, t.name)
+	if getErr != nil {
+		return err
+	}
+	if difference := workspace.DataDifference(held.Spec, spec); difference != "" {
+		return fmt.Errorf("%w: the workspace keeps its data, and %s", errUnsupported, difference)
+	}
+	return err
 }
 
 // providerError is interface 3's error as interface 7 answers it (README §Answers and refusals).

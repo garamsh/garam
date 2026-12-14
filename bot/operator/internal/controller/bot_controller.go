@@ -22,6 +22,8 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"sigs.k8s.io/controller-runtime/pkg/source"
+
+	"github.com/garamsh/garam/bot/operator/internal/machinehost"
 )
 
 // ClaimLeaseName is the Lease that claims a watched namespace for one release of the connector chart,
@@ -59,6 +61,12 @@ type BotReconciler struct {
 	// Bot is woken by its change. It is set wherever Mailbox is.
 	Mailbox   *Mailbox
 	RootCache cache.Cache
+
+	// Machines, where set, hosts each Bot in a Machine of the default cluster's workspace provider in
+	// place of a StatefulSet (garam ADR-0246 decision 4), and no Pod is built for any Bot. MachineCap is
+	// the cluster's cap of Machines, which a queued Bot's status names.
+	Machines   *machinehost.Host
+	MachineCap int
 
 	// Tools is where each Bot's tools are copied for the chart's tool proxy, and nil where the proxy is
 	// off. Where it is set, every claimed Bot is reconciled again each toolRefresh.
@@ -117,6 +125,9 @@ type botMailbox struct {
 // copies its tools where Tools is set, and writes its Running condition from its Pod. Of a Bot whose
 // namespace is not claimed for this release it builds nothing, and removes its tools where Tools is set.
 func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	if r.Machines != nil {
+		return r.reconcileMachine(ctx, req)
+	}
 	bot := &botv1.Bot{}
 	if err := r.Get(ctx, req.NamespacedName, bot); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)

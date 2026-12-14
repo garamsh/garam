@@ -21,12 +21,13 @@ The tests of `README.md`'s requirements: what each one is, and how a new impleme
 | NAME-1 | `NAME-1/a name that is not a DNS label is refused`. The other-caller half needs two callers of one backend, which the suite does not hold, and is pending with LIFE-5's |
 | SPEC-1 | `SPEC-1/a spec that breaks a rule is refused`: a tag (where an image runs), each zero resource, port 0, a repeated port, an env name holding `=`, a prefix not in canonical form. `TestSpecCheck_SPEC1` holds every rule of `Spec.Check` |
 | HOST-1 | `HOST-1/a spec with no image is refused where an image runs`, `HOST-1/a spec naming an image is refused where the host's tools run`. `TestSpecCheck_AnImageIsRequiredUnlessTheHostsToolsRun_HOST1` holds `Spec.CheckHost` |
-| LIFE-1 | `LIFE-1/create is idempotent by name and refuses another spec` |
+| LIFE-1 | `LIFE-1/create is idempotent by name and refuses another data volume` |
 | LIFE-2 | `LIFE-2/a created workspace runs, is listed, and is read without its env values` |
 | LIFE-3 | `LIFE-3/stop and start are idempotent and reach their phase` |
 | LIFE-4 | `LIFE-4/delete is idempotent and the name is freed` |
 | LIFE-5 | `LIFE-5/a name the caller does not have is not found`. The other-caller half needs two callers of one backend, which the suite does not hold |
 | DATA-1 | `DATA-1/the data volume survives a stop and a start` |
+| LIFE-7 | `LIFE-7/create replaces the workload and keeps the data volume`: a file under `DataPath` reads back after a `Create` under other env, which answers `created` false and the new spec, and a `Create` under another disk is refused. A `Subject` whose `NoReplace` says why its backend cannot wants `ErrConflict` for both |
 | RUN-1 | `RUN-1/guest calls to a stopped workspace are refused` |
 | EXEC-1 | `EXEC-1/exec returns the exit code and the output whole`, its input written as a file |
 | EXEC-2 | `EXEC-2/stdin reaches the command with the stdin capability`, `EXEC-2/stdin is refused without the stdin capability` |

@@ -27,13 +27,14 @@ func Cases() []Case {
 		{Requirement: "SPEC-1", Name: "a spec that breaks a rule is refused", run: specRefused},
 		{Requirement: "HOST-1", Name: "a spec with no image is refused where an image runs", run: imageRequired},
 		{Requirement: "HOST-1", Name: "a spec naming an image is refused where the host's tools run", run: imageRefused},
-		{Requirement: "LIFE-1", Name: "create is idempotent by name and refuses another spec", run: createIdempotent},
+		{Requirement: "LIFE-1", Name: "create is idempotent by name and refuses another data volume", run: createIdempotent},
 		{Requirement: "LIFE-2", Name: "a created workspace runs, is listed, and is read without its env values", run: createdRuns},
 		{Requirement: "LIFE-3", Name: "stop and start are idempotent and reach their phase", run: stopStart},
 		{Requirement: "LIFE-4", Name: "delete is idempotent and the name is freed", run: deleteFrees},
 		{Requirement: "LIFE-5", Name: "a name the caller does not have is not found", run: unknownName},
 		{Requirement: "RUN-1", Name: "guest calls to a stopped workspace are refused", run: notRunning},
 		{Requirement: "DATA-1", Name: "the data volume survives a stop and a start", run: dataSurvives},
+		{Requirement: "LIFE-7", Name: "create replaces the workload and keeps the data volume", run: workloadReplaced},
 		{Requirement: "EXEC-1", Name: "exec returns the exit code and the output whole", run: execResult},
 		{Requirement: "EXEC-2", Name: "stdin reaches the command with the stdin capability", run: stdinTaken},
 		{Requirement: "EXEC-2", Name: "stdin is refused without the stdin capability", run: stdinRefused},
@@ -137,9 +138,42 @@ func createIdempotent(t *testing.T, e *env) {
 		t.Fatalf("Create again with the same spec reported created")
 	}
 	other := e.spec()
-	other.Env = map[string]string{"CONFORMANCE": "other"}
+	other.Resources.DiskBytes *= 2
 	_, _, err = e.Provider.Create(t.Context(), name, other)
-	wantErr(t, "Create with another spec", err, v1alpha1.ErrConflict)
+	wantErr(t, "Create with another disk", err, v1alpha1.ErrConflict)
+}
+
+func workloadReplaced(t *testing.T, e *env) {
+	name := e.running(t, e.spec())
+	want := []byte("kept across a replaced workload\n")
+	wantNoErr(t, "WriteFile", e.Provider.WriteFile(t.Context(), name, file, want))
+	other := e.spec()
+	other.Env = map[string]string{"CONFORMANCE": "other"}
+	ws, created, err := e.Provider.Create(t.Context(), name, other)
+	if !wantReplaced(t, e, "Create with other env", err) {
+		return
+	}
+	if created {
+		t.Fatalf("Create with other env reported created")
+	}
+	if ws.Spec.Env["CONFORMANCE"] != v1alpha1.Redacted {
+		t.Fatalf("Create with other env answered env %v, want the new spec's", ws.Spec.Env)
+	}
+	e.waitPhase(t, name, v1alpha1.PhaseRunning)
+	got, err := e.Provider.ReadFile(t.Context(), name, file)
+	wantNoErr(t, "ReadFile", err)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("ReadFile after the workload was replaced: %q, want %q", got, want)
+	}
+	again, created, err := e.Provider.Create(t.Context(), name, other)
+	wantNoErr(t, "Create again with the new spec", err)
+	if created || again.Spec.Env["CONFORMANCE"] != v1alpha1.Redacted {
+		t.Fatalf("Create again with the new spec: created %v, env %v", created, again.Spec.Env)
+	}
+	bigger := other
+	bigger.Resources.DiskBytes *= 2
+	_, _, err = e.Provider.Create(t.Context(), name, bigger)
+	wantErr(t, "Create with another disk", err, v1alpha1.ErrConflict)
 }
 
 func createdRuns(t *testing.T, e *env) {
@@ -437,8 +471,23 @@ func labelsKept(t *testing.T, e *env) {
 		t.Fatalf("List: %s with labels %v absent", name, labels)
 	}
 	spec.Labels["attachment"] = "other"
-	_, _, err = e.Provider.Create(t.Context(), name, spec)
-	wantErr(t, "Create again with other labels", err, v1alpha1.ErrConflict)
+	ws, _, err := e.Provider.Create(t.Context(), name, spec)
+	if wantReplaced(t, e, "Create again with other labels", err) && !maps.Equal(ws.Spec.Labels, spec.Labels) {
+		t.Fatalf("Create again with other labels answered %v, want %v (LIFE-7)", ws.Spec.Labels, spec.Labels)
+	}
+}
+
+// wantReplaced checks a Create under a spec that differs in its workload alone, and reports whether it
+// replaced the workload (LIFE-7): it fails the case where the implementation replaces none and the
+// Create was not ErrConflict, or where it does and the Create failed.
+func wantReplaced(t *testing.T, e *env, what string, err error) bool {
+	t.Helper()
+	if e.NoReplace != "" {
+		wantErr(t, what, err, v1alpha1.ErrConflict)
+		return false
+	}
+	wantNoErr(t, what, err)
+	return true
 }
 
 func labelsRefused(t *testing.T, e *env) {
@@ -534,8 +583,10 @@ func socketReached(t *testing.T, e *env) {
 		t.Fatalf("connect to the socket made again: exit %d, want 0", code)
 	}
 	spec.SocketDirs[0].Path = socketPath + "-other"
-	_, _, err = e.Provider.Create(t.Context(), name, spec)
-	wantErr(t, "Create again with another socket directory", err, v1alpha1.ErrConflict)
+	ws, _, err := e.Provider.Create(t.Context(), name, spec)
+	if wantReplaced(t, e, "Create again with another socket directory", err) && !slices.Equal(ws.Spec.SocketDirs, spec.SocketDirs) {
+		t.Fatalf("Create again with another socket directory answered %v, want %v (LIFE-7)", ws.Spec.SocketDirs, spec.SocketDirs)
+	}
 }
 
 func socketsRefused(t *testing.T, e *env) {

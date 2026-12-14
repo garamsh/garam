@@ -2307,6 +2307,11 @@ ADRs:
   registered bot's access log in one call, each with `iam:event.read`,
   `iam:mail.send` or `iam:bot.register`; amends 0271 and 0273;
   accepted (#2839, #2850)
+- [0283](./adr/0283-the-default-cluster-manager-hosts-each-bot-in-one-mvmd-machine-of-its-own-under-a-cap-of-six-with-a-queue-and-a-refusal-that-creates-nothing.md)
+  — the default cluster's manager hosts each Bot in one mvmd machine of
+  its own under a cap of six, with a queue shown on the Bot's status and
+  a refusal that creates nothing; builds 0246 decision 4 and 0247
+  decisions 1 and 3; accepted (#2759)
 - [0284](./adr/0284-an-organization-sets-the-limits-on-the-orders-its-products-receive-and-the-platform-sets-none.md)
   — an organization sets the limits on the orders its products receive,
   a month's, one person's day's and its bots' hours on them, refused
@@ -2435,3 +2440,10 @@ ADRs:
   — a member reads the mail an administrator sent to every member in the
   desktop Inbox, as a notification that only informs, and in a console
   screen below People; completes 0282; accepted (#2926)
+- [0285](./adr/0285-the-console-edits-a-canvas-node-with-the-excalidraw-editor-the-desktop-uses-and-saves-it-over-the-version-it-opened.md)
+  — the console edits a canvas node with the Excalidraw editor the
+  desktop uses, opened in place by Edit canvas and loaded only then,
+  and Save writes the whole canvas over the version it opened, which
+  the platform merges; no images are added on the web, and the fonts
+  are served by the console itself; supersedes point 5 of 0300 and
+  completes 0277; accepted (#2855)

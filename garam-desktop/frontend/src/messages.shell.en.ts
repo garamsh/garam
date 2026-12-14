@@ -124,6 +124,8 @@ export const shellEn = {
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
   "error.message.gone": "The daemon has no such bot or message.",
+  "error.message.ask_task_gone":
+    "The task is no longer the one in hand, so it can’t be tried again. The ask stays open.",
   "error.message.refused": "The daemon refuses the message.",
   "error.workspace.kind_unknown": "That is not a kind of workspace.",
   "error.workspace.kind_not_ready": "This PC can’t run that kind of workspace.",

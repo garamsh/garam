@@ -69,6 +69,10 @@ var (
 	// not know.
 	ErrChoice = errorx.NewWithCode(errorx.KindInvalidArgument, "message.ask_choice",
 		"the ask does not offer that choice: retry needs a task in hand, and the others are leave and reply", nil)
+	// ErrTaskGone is a retry whose task is no longer the one in hand, or
+	// was not written by the owner; the ask is left open.
+	ErrTaskGone = errorx.NewWithCode(errorx.KindFailedPrecondition, "message.ask_task_gone",
+		"the task is no longer in hand, so it cannot be tried again", nil)
 )
 
 // AskOwner implements Service.
@@ -101,7 +105,10 @@ func (s *service) AskOwner(ctx context.Context, bot, question string, choices []
 			a.Choices = append(a.Choices, c)
 		}
 	}
-	return a, s.repository.AddAsk(ctx, a)
+	if err := s.repository.AddAsk(ctx, a); err != nil {
+		return Ask{}, err
+	}
+	return a, nil
 }
 
 // Asks implements Service.
@@ -151,7 +158,7 @@ func (s *service) retry(ctx context.Context, a Ask) error {
 		return errorx.Wrap(err, "find the task to retry")
 	}
 	if !running || task.Message.ID != a.Task || task.Message.Sender != participant.OwnerID {
-		return ErrChoice
+		return ErrTaskGone
 	}
 	again := Draft{Kind: KindChat, Sender: participant.OwnerID, Recipient: a.Bot, Body: task.Message.Body}
 	if _, err = s.Send(ctx, again); err != nil {

@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -114,4 +115,30 @@ func TestAnswerAsk_AnswersOnceWithAChoiceTheAskOffers(t *testing.T) {
 	require.NoError(t, err)
 	_, err = h.AnswerAsk(t.Context(), a.ID, message.ChoiceReply)
 	assert.ErrorIs(t, err, message.ErrUnknown, "an ask is answered once")
+}
+
+func TestAnswerAsk_ARetryWhoseTaskIsNoLongerInHandSaysSoAndKeepsTheAsk(t *testing.T) {
+	h := team(t)
+	task := h.send(t, "build the report")
+	h.deliver(t)
+	a, err := h.AskOwner(t.Context(), "mira", "It failed.", []message.Choice{message.ChoiceRetry, message.ChoiceLeave})
+	require.NoError(t, err)
+	require.NoError(t, h.api.FinishMessage("mira", task.ID, v1alpha1.OutcomeDone, "done"))
+	h.deliver(t)
+
+	_, err = h.AnswerAsk(t.Context(), a.ID, message.ChoiceRetry)
+
+	assert.ErrorIs(t, err, message.ErrTaskGone)
+	open, err := h.Asks(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, open, 1, "the ask is open again")
+}
+
+func TestAskOwner_ReturnsNothingWhenTheAskIsNotKept(t *testing.T) {
+	h := team(t)
+
+	a, err := h.AskOwner(t.Context(), "nobody", "ok?", nil)
+
+	assert.Error(t, err)
+	assert.Zero(t, a.ID)
 }

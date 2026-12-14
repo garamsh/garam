@@ -148,6 +148,17 @@ func (m *Memory) Put(_ context.Context, name, kind, objectName string, object []
 	return nil
 }
 
+// Object answers the object stored under kind and objectName in the
+// namespace name, nil where there is none.
+func (m *Memory) Object(name, kind, objectName string) map[string]any {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if n := m.namespaces[name]; n != nil {
+		return n.objects[kind+"/"+objectName]
+	}
+	return nil
+}
+
 // Delete implements defaultcluster.Cluster.
 func (m *Memory) Delete(_ context.Context, name, kind, objectName string) error {
 	m.mu.Lock()

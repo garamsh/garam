@@ -12,9 +12,11 @@ import (
 // The annotations the connector writes on a Bot that reaches its model
 // by its organization's model key (ADR-0307). The manager that makes
 // the Bot's machine binds the machine to the binding's sealed secret
-// under a per-machine placeholder and gives the engine the variables
-// of the env annotation, putting in the machine's gateway address and
-// that placeholder for the two names in parentheses. Every annotation
+// under a per-machine placeholder, has its gateway carry the model
+// API's host the host annotation names (mvmd ADR 0111 item 3), and
+// gives the engine the variables of the env annotation with that
+// placeholder put in; the runtime inside the machine puts in its
+// gateway's address (ADR-0312). Every annotation
 // under the prefix is the connector's: one the declaration wrote is
 // dropped, so no organization names another's binding.
 const (
@@ -23,8 +25,11 @@ const (
 	AnnotationLLMBinding = llmAnnotationPrefix + "binding"
 	// AnnotationLLMEnv is the engine's variables, a JSON object.
 	AnnotationLLMEnv = llmAnnotationPrefix + "env"
-	// GatewayVariable and TokenVariable are what the manager puts in
-	// for the machine's gateway address and its placeholder token.
+	// AnnotationLLMHost is the model API's host:port, which the
+	// machine's gateway hosts hold for the key to be put in.
+	AnnotationLLMHost = llmAnnotationPrefix + "host"
+	// GatewayVariable and TokenVariable are what the machine's gateway
+	// address and its placeholder token are put in for.
 	GatewayVariable = "$(MACHINE_GATEWAY)"
 	TokenVariable   = "$(MACHINE_LLM_TOKEN)"
 	// llmPort is the LLM gateway's port on the machine's gateway
@@ -33,10 +38,19 @@ const (
 )
 
 // engineVariables are the base URL's and the API key's variables of
-// each harness that takes a model key through the gateway.
-var engineVariables = map[string][2]string{
-	"claude-code": {"ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY"},
-	"codex":       {"OPENAI_BASE_URL", "OPENAI_API_KEY"},
+// each harness that takes a model key through the gateway, and the
+// host:port of the model API it calls, the one host the platform seals
+// its key for.
+var engineVariables = map[string][3]string{
+	"claude-code": {"ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "api.anthropic.com:443"},
+	"codex":       {"OPENAI_BASE_URL", "OPENAI_API_KEY", "api.openai.com:443"},
+}
+
+// ModelHost is the host:port of the model API harness calls through
+// the gateway, false for a harness that takes no key through it.
+func ModelHost(harness string) (string, bool) {
+	names, ok := engineVariables[harness]
+	return names[2], ok
 }
 
 // EngineEnv is the engine's variables for a harness bound to binding:
@@ -103,6 +117,7 @@ func bindModelKey(object json.RawMessage, org string) (json.RawMessage, string, 
 	}
 	annotations[AnnotationLLMBinding] = binding
 	annotations[AnnotationLLMEnv] = string(encoded)
+	annotations[AnnotationLLMHost], _ = ModelHost(harness)
 	metadata["annotations"] = annotations
 	out, err := json.Marshal(read)
 	return out, "", err

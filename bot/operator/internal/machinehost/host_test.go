@@ -548,3 +548,98 @@ func TestPlace_AMeasureThatFailsIsAnErrorAndStopsNothing(t *testing.T) {
 	require.Error(t, err)
 	assert.Empty(t, p.stopped)
 }
+
+// keyed is a Model of binding, for Claude Code's variables.
+func keyed(binding string) *machinehost.Model {
+	return &machinehost.Model{Binding: binding, Host: "api.anthropic.com:443", Env: map[string]string{
+		"ANTHROPIC_BASE_URL": "http://$(MACHINE_GATEWAY):8090/llm/" + binding + "/",
+		"ANTHROPIC_API_KEY":  machinehost.TokenVariable,
+	}}
+}
+
+func TestPlace_BindsTheMachineOfABotWithAModelKeyUnderATokenOfItsOwn(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 2)
+	for i := range all {
+		all[i].Model = keyed("mk-ours")
+	}
+
+	placed(t, h, all)
+
+	first, second := p.machines["bot-uid-00"], p.machines["bot-uid-01"]
+	require.Len(t, first.SecretBindings, 1)
+	token := first.SecretBindings[0].Placeholder
+	assert.Equal(t, "mk-ours", first.SecretBindings[0].Secret)
+	assert.Regexp(t, `^garam-llm-[0-9a-f]{64}$`, token)
+	assert.Equal(t, []string{"api.anthropic.com:443"}, first.GatewayHosts, "the gateway puts the key in for the model API's host alone")
+	assert.Equal(t, map[string]string{
+		"ANTHROPIC_BASE_URL": "http://$(MACHINE_GATEWAY):8090/llm/mk-ours/",
+		"ANTHROPIC_API_KEY":  token,
+	}, first.Env, "the token is put in, and the gateway is left to the runtime inside")
+	assert.NotEqual(t, token, second.SecretBindings[0].Placeholder, "each Machine has a token of its own")
+	assert.NoError(t, first.Check())
+}
+
+func TestPlace_KeepsTheTokenAMachineWasMadeWith(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+	all[0].Model = keyed("mk-ours")
+	placed(t, h, all)
+	token := p.machines["bot-uid-00"].SecretBindings[0].Placeholder
+
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Equal(t, token, p.machines["bot-uid-00"].SecretBindings[0].Placeholder)
+	assert.Empty(t, p.deleted, "the same spec is asked for again, so nothing is made again")
+}
+
+func TestPlace_MovesABotBoundToAnotherKeyToAMachineBoundToIt(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+	all[0].Model = keyed("mk-ours")
+	placed(t, h, all)
+	before := p.machines["bot-uid-00"].SecretBindings[0].Placeholder
+
+	all[0].Model = keyed("mk-other")
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	bindings := p.machines["bot-uid-00"].SecretBindings
+	require.Len(t, bindings, 1)
+	assert.Equal(t, "mk-other", bindings[0].Secret)
+	assert.NotEqual(t, before, bindings[0].Placeholder, "a new binding gets a new token")
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted, "a naru Machine cannot be replaced, so it is made again")
+}
+
+func TestPlace_RefusesABotWhoseModelTheProviderCannotBind(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+	all[0].Model = keyed("mk-ours")
+	p.createErr = fmt.Errorf("%w: secret bindings", v1alpha1.ErrUnsupported)
+
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Refused, placement.State)
+	assert.Contains(t, placement.Reason, "secret bindings")
+}
+
+func TestPlace_GivesABotWithNoModelKeyNoBindingNoHostAndNoEnvironment(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+
+	placed(t, h, all)
+
+	spec := p.machines["bot-uid-00"]
+	assert.Empty(t, spec.SecretBindings)
+	assert.Empty(t, spec.GatewayHosts)
+	assert.Empty(t, spec.Env)
+}

@@ -35,6 +35,7 @@ export const inboxEn = {
   "inbox.noOneTo": "No bot on this PC yet.",
   "inbox.answered": "{name} answered in Chat",
   "inbox.orgMail": "Organization mail",
+  "inbox.orgMailOlder": "Show older",
   "inbox.orgMailFrom": "From {sender}, {organization}",
   "inbox.orgMailNoReply":
     "An organization's mail goes to every member and takes no reply.",

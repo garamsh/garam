@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 
 import { LocalTime } from "@/components/local-time";
-import { lookupMyOrgMail, slugFromGrn } from "@/features/orgs";
+import Link from "next/link";
+
+import { lookupMyOrgMail, OrgMailLimit, slugFromGrn } from "@/features/orgs";
 import { readLocale } from "@/lib/locale-server";
 import { translator } from "@/lib/messages";
 import { Banner } from "@garam/design/components/banner";
@@ -13,7 +15,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: translator(await readLocale())("orgMail.pageTitle") };
 }
 
-type Params = { params: Promise<{ org: string }> };
+type Params = {
+  params: Promise<{ org: string }>;
+  searchParams?: Promise<{ before?: string; beforeId?: string }>;
+};
 
 /**
  * The mail an administrator sent to every member of the organization
@@ -21,11 +26,15 @@ type Params = { params: Promise<{ org: string }> };
  * permission and takes no reply. A list garam did not answer is said,
  * never shown as empty.
  */
-export default async function OrgMailPage({ params }: Params) {
+export default async function OrgMailPage({ params, searchParams }: Params) {
   const { org } = await params;
+  const { before, beforeId } = (await searchParams) ?? {};
+  // The page older than the one before it: the cursor is the time and id
+  // of the oldest mail that page held.
+  const older = before && beforeId ? { before, beforeId } : undefined;
   const locale = await readLocale();
   const t = translator(locale);
-  const read = await lookupMyOrgMail();
+  const read = await lookupMyOrgMail(older);
 
   if (read.status !== "ok") {
     return (
@@ -43,6 +52,13 @@ export default async function OrgMailPage({ params }: Params) {
   }
 
   const mail = read.data.filter((one) => slugFromGrn(one.org) === org);
+  // A full read may have more behind it, in this organization or another.
+  const oldest = read.data[read.data.length - 1];
+  const base = `/console/orgs/${encodeURIComponent(org)}/mail`;
+  const olderHref =
+    read.data.length >= OrgMailLimit && oldest
+      ? `${base}?${new URLSearchParams({ before: oldest.sentAt, beforeId: oldest.id })}`
+      : undefined;
   return (
     <ListPage
       title={t("orgMail.title")}
@@ -72,6 +88,20 @@ export default async function OrgMailPage({ params }: Params) {
             </li>
           ))}
         </ul>
+      )}
+      {(older || olderHref) && (
+        <nav aria-label={t("orgMail.pages")} className="flex gap-4">
+          {older && (
+            <Link className="underline" href={base}>
+              {t("orgMail.newest")}
+            </Link>
+          )}
+          {olderHref && (
+            <Link className="underline" href={olderHref}>
+              {t("orgMail.older")}
+            </Link>
+          )}
+        </nav>
       )}
     </ListPage>
   );

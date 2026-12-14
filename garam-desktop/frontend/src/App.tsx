@@ -819,6 +819,7 @@ export function App({ core }: { core: Core }) {
               <Inbox
                 core={core}
                 orgMail={orgMailCore.list}
+                olderOrgMail={orgMailCore.older}
                 organizations={orgNames}
                 composing={composing}
                 setComposing={setComposing}

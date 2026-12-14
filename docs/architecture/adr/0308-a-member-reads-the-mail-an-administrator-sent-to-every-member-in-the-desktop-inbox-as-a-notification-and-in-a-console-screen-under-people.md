@@ -54,12 +54,16 @@ to it.
 
 - A member who reads mail on one surface sees it on the other: neither
   keeps a read state, so nothing is "unread" and nothing is marked.
-- The Inbox's list is the newest 100 mails across organizations; an older
-  one is reached by the cursor the API holds (`before`, `beforeId`) once
-  a screen asks for it. None does yet, and no one is sent an outbound
-  email (#2862).
+- Older mail is reached by the cursor of ADR-0282 (`before`, `beforeId`:
+  the time and id of the oldest mail held). The Inbox shows "Show older"
+  while a read came back full and adds the next page to the list; the
+  console's screen links to the page older than the one it shows and
+  back to the newest. Nobody is sent an outbound email (#2862).
+- Mail's body is Markdown in the desktop, drawn by the Inbox's Markdown
+  component, which shows HTML as the text it is and links only http,
+  https and mailto; the console shows it as plain text.
 - The console's screen reads the member's whole list and keeps the
-  organization's own, so it shows fewer than 100 when another
-  organization's mail is newer.
+  organization's own, so a page shows fewer than 100 when other
+  organizations' mail is in it.
 - No API, migration or permission changes; the generated desktop
   bindings gain `OrgMailService`.

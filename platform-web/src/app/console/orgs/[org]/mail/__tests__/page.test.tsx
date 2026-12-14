@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
@@ -51,6 +51,53 @@ describe("the mail an administrator sent to every member", () => {
     expect(within(items[0]).getByText(/See you Monday/)).toBeInTheDocument();
     expect(screen.queryByText("Globex only")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("pages to older mail by the oldest mail held, and back to the newest", async () => {
+    language.value = "en";
+    const seen: string[] = [];
+    server.use(
+      http.get(`${API_URL}/me/org-mail`, ({ request }) => {
+        const url = new URL(request.url);
+        seen.push(
+          `${url.searchParams.get("before")}|${url.searchParams.get("beforeId")}`,
+        );
+        return HttpResponse.json({
+          mail: url.searchParams.has("before")
+            ? [mail("m0", "acme", "Oldest")]
+            : Array.from({ length: 100 }, (_, i) => ({
+                ...mail(`n${i}`, "acme", `Mail ${i}`),
+                sentAt: `2026-12-13T09:${String(59 - (i % 60)).padStart(2, "0")}:00Z`,
+              })),
+        });
+      }),
+    );
+
+    await renderServerComponent(OrgMailPage(params));
+    const older = screen.getByRole("link", { name: "Show older" });
+    const href = new URL(older.getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/console/orgs/acme/mail");
+    expect(href.searchParams.get("beforeId")).toBe("n99");
+    expect(
+      screen.queryByRole("link", { name: "Back to the newest" }),
+    ).toBeNull();
+    cleanup();
+
+    await renderServerComponent(
+      OrgMailPage({
+        ...params,
+        searchParams: Promise.resolve({
+          before: href.searchParams.get("before") ?? "",
+          beforeId: "n99",
+        }),
+      }),
+    );
+    expect(screen.getByText("Oldest")).toBeInTheDocument();
+    expect(seen[1]).toBe(`${href.searchParams.get("before")}|n99`);
+    expect(screen.queryByRole("link", { name: "Show older" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Back to the newest" }),
+    ).toHaveAttribute("href", "/console/orgs/acme/mail");
   });
 
   it("says when no one has mailed every member", async () => {

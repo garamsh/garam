@@ -6,6 +6,9 @@ export const orgMailEn = {
   "orgMail.description":
     "What an administrator of this organization sent to every member. It takes no reply.",
   "orgMail.pageTitle": "Mail to every member — garam",
+  "orgMail.older": "Show older",
+  "orgMail.newest": "Back to the newest",
+  "orgMail.pages": "Pages of mail",
   "orgMail.from": "From {sender}",
   "orgMail.none": "No one has mailed every member yet.",
   "orgMail.unreachable": "The mail could not be read. Try again in a moment.",

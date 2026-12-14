@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sentWhen } from "./ChatList";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldMessage } from "./HeldMessage";
-import type { OrgMail } from "./orgMail";
+import { ORG_MAIL_PAGE, type OrgMail } from "./orgMail";
 import {
   type Conversation,
   type GrantRequest,
@@ -100,10 +100,13 @@ export function Inbox({
   setComposing = () => {},
   openChat,
   orgMail = noOrgMail,
+  olderOrgMail = noOrgMail,
 }: {
   core: HubCore;
   // Reads the mail the organizations sent to every member.
   orgMail?: () => Promise<OrgMail[]>;
+  // Reads the mail older than the oldest one held.
+  olderOrgMail?: (than: OrgMail) => Promise<OrgMail[]>;
   // The organizations this PC joined, for the organization of a message.
   organizations?: OrganizationNames;
   composing?: boolean;
@@ -130,6 +133,28 @@ export function Inbox({
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
   const connectors = usePolled(core.connectors).data;
   const orgMails = usePolled(orgMail);
+  // The pages older than the newest, which polling does not replace.
+  const [olderMails, setOlderMails] = useState<OrgMail[]>([]);
+  const [noOlder, setNoOlder] = useState(false);
+  const [olderFailure, setOlderFailure] = useState<string>();
+  const newestMails = orgMails.data ?? [];
+  const heldIds = new Set(newestMails.map((one) => one.id));
+  const heldMails = [
+    ...newestMails,
+    ...olderMails.filter((one) => !heldIds.has(one.id)),
+  ];
+  const showOlder = async () => {
+    const oldest = heldMails[heldMails.length - 1];
+    if (!oldest) return;
+    try {
+      const page = await olderOrgMail(oldest);
+      setOlderMails((all) => [...all, ...page]);
+      setNoOlder(page.length < ORG_MAIL_PAGE);
+      setOlderFailure(undefined);
+    } catch (error) {
+      setOlderFailure(error instanceof Error ? error.message : String(error));
+    }
+  };
   const tags = useTags(core.mailOrganizations);
   const connectorName = (id: string) =>
     connectors?.find((one) => one.id === id)?.name ?? id;
@@ -148,7 +173,7 @@ export function Inbox({
         ...(chats.data ?? [])
           .filter((one) => isBot(one.with) && one.last.sender === one.with)
           .map((one) => ({ answer: one })),
-        ...(orgMails.data ?? []).map((one) => ({ orgMail: one })),
+        ...heldMails.map((one) => ({ orgMail: one })),
       ]
     : [];
   const waiting = notices.filter(needsYou).length;
@@ -385,6 +410,18 @@ export function Inbox({
                   </li>
                 );
               })}
+              {olderFailure && (
+                <li role="alert" className="px-4 py-2 text-sm text-destructive">
+                  {olderFailure}
+                </li>
+              )}
+              {heldMails.length >= ORG_MAIL_PAGE && !noOlder && (
+                <li className="px-4 py-2">
+                  <Button variant="outline" size="sm" onClick={showOlder}>
+                    {t("inbox.orgMailOlder")}
+                  </Button>
+                </li>
+              )}
             </ul>
           )}
           {mine && bots.length > 0 && (
@@ -661,8 +698,8 @@ function NewMessage({
   );
 }
 
-// A bot's answer in Chat: what it said, and the way there. A
-// notification is answered where it happened.
+// An organization's mail to every member: who sent it, what it said,
+// and that it takes no reply.
 function OrgMailRead({ mail }: { mail: OrgMail }) {
   const t = useT();
   const format = useFormat();
@@ -688,6 +725,8 @@ function OrgMailRead({ mail }: { mail: OrgMail }) {
   );
 }
 
+// A bot's answer in Chat: what it said, and the way there. A
+// notification is answered where it happened.
 function Answer({
   name,
   last,

@@ -30,7 +30,10 @@ const OrgMailListParser = parserFor<OrgMailList>()(
 );
 
 /** The most mail one read answers: the platform's own limit. */
-const OrgMailLimit = 100;
+export const OrgMailLimit = 100;
+
+/** The time and id of the oldest mail a reader holds. */
+export type OrgMailCursor = { before: string; beforeId: string };
 
 /**
  * The mail every member of any organization was sent that reached the
@@ -38,11 +41,17 @@ const OrgMailLimit = 100;
  * permission: it is the caller's own). A page keeps the organization's
  * own. An unanswered read is not an empty list.
  */
-export function lookupMyOrgMail(): Promise<RefusableRead<OrgMail[]>> {
+export function lookupMyOrgMail(
+  older?: OrgMailCursor,
+): Promise<RefusableRead<OrgMail[]>> {
+  const query = new URLSearchParams({ limit: String(OrgMailLimit) });
+  if (older) {
+    query.set("before", older.before);
+    query.set("beforeId", older.beforeId);
+  }
   return refusableRead(
-    garamFetchAuthenticated(
-      `/me/org-mail?limit=${OrgMailLimit}`,
-      OrgMailListParser,
-    ).then((list) => list.mail),
+    garamFetchAuthenticated(`/me/org-mail?${query}`, OrgMailListParser).then(
+      (list) => list.mail,
+    ),
   );
 }

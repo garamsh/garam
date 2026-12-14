@@ -26,14 +26,23 @@ type OrgMail struct {
 const OrgMailLimit = 100
 
 // MyOrgMail lists the mail every member of an organization was sent that
-// reached the signed-in person, from every organization, newest first.
-func (c *Client) MyOrgMail(ctx context.Context) ([]OrgMail, error) {
+// reached the signed-in person, from every organization, newest first,
+// OrgMailLimit at most. Given the time and id of the oldest mail held it
+// lists what is older than that mail, so mails of one instant are
+// neither skipped nor repeated between pages; a zero time lists the
+// newest.
+func (c *Client) MyOrgMail(ctx context.Context, before time.Time, beforeID string) ([]OrgMail, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
 	limit := OrgMailLimit
-	resp, err := api.ListMyOrgMailWithResponse(ctx, &platformsdk.ListMyOrgMailParams{Limit: &limit})
+	params := &platformsdk.ListMyOrgMailParams{Limit: &limit}
+	if !before.IsZero() {
+		params.Before = &before
+		params.BeforeId = &beforeID
+	}
+	resp, err := api.ListMyOrgMailWithResponse(ctx, params)
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the organizations' mail", errorx.KindUnavailable)
 	}

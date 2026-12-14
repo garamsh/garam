@@ -24,6 +24,7 @@ type OrgCowork interface {
 	OrgCoworkBacklinks(ctx context.Context, org, id string) ([]document.Node, error)
 	OrgCoworkPeople(ctx context.Context, org string) ([]document.Person, error)
 	OrgCoworkRooms
+	OrgCoworkSharing
 }
 
 var _ OrgCowork = (*account.Client)(nil)

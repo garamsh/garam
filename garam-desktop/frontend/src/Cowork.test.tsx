@@ -473,3 +473,93 @@ test("a schedule's attendees and room are changed on its screen", async () => {
     }),
   );
 });
+
+test("a personal page is shared, commented on and exported (screen 09)", async () => {
+  const space = sample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  await screen.findByRole("heading", { level: 1, name: "Readme" });
+  expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Comments" })).toBeNull();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(
+    dialog.getByText(/copy of this page is kept on garam.sh/),
+  ).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Share with…"), {
+    target: { value: "grn:acme/iam/user/bob" },
+  });
+  fireEvent.change(dialog.getByLabelText("What Bob may do"), {
+    target: { value: "edit" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(space.sharings.get("n-Readme")?.shares).toMatchObject([
+    { recipient: "grn:acme/iam/user/bob", role: "edit" },
+  ]);
+
+  const comments = within(
+    await screen.findByRole("region", { name: "Comments" }),
+  );
+  fireEvent.change(comments.getByLabelText("Comment on Readme"), {
+    target: { value: "Looks good" },
+  });
+  fireEvent.click(comments.getByRole("button", { name: "Comment" }));
+  expect(await comments.findByText("Looks good")).toBeTruthy();
+
+  let saved = "";
+  const was = URL.createObjectURL;
+  URL.createObjectURL = (blob: Blob) => {
+    void blob.text().then((text) => {
+      saved = text;
+    });
+    return "blob:readme";
+  };
+  URL.revokeObjectURL = () => undefined;
+  try {
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Export Readme" }),
+      { button: 0, ctrlKey: false },
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Markdown (.md)" }),
+    );
+    await waitFor(() => expect(saved).toBe("# Readme\n\n# Hello\n\nThere."));
+  } finally {
+    URL.createObjectURL = was;
+  }
+});
+
+test("an organization's page is published at a public link and unpublished", async () => {
+  const space = fakeCowork(
+    [coworkNode("Plan", NodeType.NodePage, { body: "Ship it." })],
+    "server",
+  );
+  show(space, "Acme", "acme");
+
+  fireEvent.click(
+    await within(
+      await screen.findByRole("navigation", { name: "Acme" }),
+    ).findByRole("button", { name: "Plan" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+  let dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Publish" }));
+  expect(
+    ((await dialog.findByLabelText("Public link")) as HTMLInputElement).value,
+  ).toBe("https://garam.example/p/token-n-Plan");
+  fireEvent.click(dialog.getByRole("button", { name: "Done" }));
+  expect(await screen.findByRole("button", { name: "Published" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Published" }));
+  dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Unpublish" }));
+  await waitFor(() =>
+    expect(space.sharings.get("n-Plan")?.publicLink).toBeUndefined(),
+  );
+  fireEvent.click(dialog.getByRole("button", { name: "Done" }));
+  // An organization's page is commented on whoever it is shared with.
+  expect(await screen.findByRole("region", { name: "Comments" })).toBeTruthy();
+});

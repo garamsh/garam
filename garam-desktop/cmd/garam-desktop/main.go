@@ -71,6 +71,10 @@ func main() {
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
+	shares := app.NewCoworkShareService(cowork, signedIn, disk.OpenShares(disk.SharesPath(cowork.Location())), func(event string, data any) {
+		wails.Event.Emit(event, data)
+	})
+	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	wails = application.New(application.Options{
 		Name: "garam",
@@ -109,7 +113,12 @@ func main() {
 			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
 			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
+				if event == app.CoworkChanged {
+					shareSync.Touch()
+				}
 			}), hub.Messages, hub.Participants)),
+			application.NewService(shares),
+			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),

@@ -46,6 +46,13 @@ export function Children(org: string, parent: string): $CancellablePromise<docum
 }
 
 /**
+ * Comment comments on a page of the organization.
+ */
+export function Comment(org: string, id: string, body: string): $CancellablePromise<document$0.PageSharing> {
+    return $Call.ByID(595065777, org, id, body);
+}
+
+/**
  * Create makes a node.
  */
 export function Create(org: string, draft: document$0.NodeDraft): $CancellablePromise<document$0.Node> {
@@ -57,6 +64,13 @@ export function Create(org: string, draft: document$0.NodeDraft): $CancellablePr
  */
 export function EndMeeting(org: string, room: string, meeting: string): $CancellablePromise<document$0.Meeting> {
     return $Call.ByID(3326357334, org, room, meeting);
+}
+
+/**
+ * Export answers a page of the organization as a file to save.
+ */
+export function Export(org: string, id: string, format: document$0.ExportFormat): $CancellablePromise<document$0.ExportFile> {
+    return $Call.ByID(4241089842, org, id, format);
 }
 
 /**
@@ -108,6 +122,13 @@ export function PostRoomMessage(org: string, id: string, body: string): $Cancell
 }
 
 /**
+ * Publish publishes a page of the organization at a public link.
+ */
+export function Publish(org: string, id: string): $CancellablePromise<document$0.PageSharing> {
+    return $Call.ByID(3504221831, org, id);
+}
+
+/**
  * Purge deletes for good a node in the trash.
  */
 export function Purge(org: string, id: string): $CancellablePromise<void> {
@@ -143,6 +164,21 @@ export function SetRoomMembers(org: string, id: string, members: string[] | null
 }
 
 /**
+ * SetShares sets who a page of the organization is shared with.
+ */
+export function SetShares(org: string, id: string, shares: document$0.ShareDraft[] | null): $CancellablePromise<document$0.PageSharing> {
+    return $Call.ByID(764802908, org, id, shares);
+}
+
+/**
+ * Sharing answers who a page of the organization is shared with, its
+ * public link and what is said about it.
+ */
+export function Sharing(org: string, id: string): $CancellablePromise<document$0.PageSharing> {
+    return $Call.ByID(3184912264, org, id);
+}
+
+/**
  * StartMeeting starts a meeting in a room.
  */
 export function StartMeeting(org: string, id: string, draft: document$0.MeetingDraft): $CancellablePromise<document$0.Meeting> {
@@ -162,4 +198,11 @@ export function Trash(org: string, id: string): $CancellablePromise<document$0.N
  */
 export function Tree(org: string): $CancellablePromise<document$0.Node[] | null> {
     return $Call.ByID(1745926612, org);
+}
+
+/**
+ * Unpublish takes a page of the organization off its public link.
+ */
+export function Unpublish(org: string, id: string): $CancellablePromise<document$0.PageSharing> {
+    return $Call.ByID(1216866494, org, id);
 }

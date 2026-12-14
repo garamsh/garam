@@ -1,0 +1,218 @@
+package document
+
+import (
+	"bytes"
+	"html"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// A page is shared with people and bots, an organization's page is
+// also published at a public link, and every page exports to Markdown,
+// PDF or HTML (platform ADR-0299). A personal page lives on this PC;
+// sharing it keeps a copy of that page alone on the platform, which
+// this PC brings in step while it is on. These are the shapes the page
+// reads for both spaces alike, whose JSON is the platform's.
+
+// ShareRole is what a recipient may do with a shared page: comment
+// reads and comments, edit also changes the body.
+type ShareRole string
+
+// The roles of a recipient.
+const (
+	RoleComment ShareRole = "comment"
+	RoleEdit    ShareRole = "edit"
+)
+
+// Share is a page shared with one person or bot.
+type Share struct {
+	ID        string    `json:"id"`
+	Recipient string    `json:"recipient"`
+	Name      string    `json:"name"`
+	Bot       bool      `json:"bot"`
+	Role      ShareRole `json:"role"`
+	By        string    `json:"by"`
+	At        time.Time `json:"at"`
+}
+
+// ShareDraft is one person or bot a page is to be shared with.
+type ShareDraft struct {
+	Recipient string    `json:"recipient"`
+	Role      ShareRole `json:"role"`
+}
+
+// Recipient is a person or bot a page may be shared with; Org is the
+// slug of the organization through which they are reached.
+type Recipient struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Bot  bool   `json:"bot"`
+	Org  string `json:"org"`
+}
+
+// Comment is one thing said about a shared page.
+type Comment struct {
+	ID     string    `json:"id"`
+	Author string    `json:"author"`
+	Name   string    `json:"name"`
+	Bot    bool      `json:"bot"`
+	Body   string    `json:"body"`
+	At     time.Time `json:"at"`
+}
+
+// PageSharing is who a page is shared with, who it may be shared with
+// and what is said about it. PublicLink is where an organization's
+// published page is read, empty where it is not published. Shared says
+// a personal page keeps a copy on the platform, SyncedAt when this PC
+// last brought it in step, and Bytes of Limit what the person's copies
+// hold.
+type PageSharing struct {
+	Shares     []Share     `json:"shares"`
+	Recipients []Recipient `json:"recipients"`
+	Comments   []Comment   `json:"comments"`
+	PublicLink string      `json:"publicLink,omitempty"`
+	Shared     bool        `json:"shared"`
+	SyncedAt   *time.Time  `json:"syncedAt,omitempty"`
+	Bytes      int64       `json:"bytes"`
+	Limit      int64       `json:"limit"`
+}
+
+// ExportFormat is a file a page is exported to; a PDF is the HTML the
+// page prints.
+type ExportFormat string
+
+// The formats a page is exported to.
+const (
+	ExportMarkdown ExportFormat = "markdown"
+	ExportHTML     ExportFormat = "html"
+)
+
+// ExportFile is a page as a file the person saves.
+type ExportFile struct {
+	Name      string `json:"name"`
+	MediaType string `json:"mediaType"`
+	Content   string `json:"content"`
+}
+
+// ErrExportFormat is a format no page is exported to.
+var ErrExportFormat = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.export_format",
+	"a page is exported to markdown or html", nil)
+
+// ErrNotShareable is a node that is not shared, published or exported.
+var ErrNotShareable = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.not_shareable",
+	"only a page, a schedule or a to-do outside the trash is shared, published or exported", nil)
+
+// Shareable says whether n is shared and exported: a page, a schedule
+// or a to-do outside the trash and the bots' memory.
+func Shareable(n Node) error {
+	switch n.Type {
+	case NodePage, NodeSchedule, NodeTodo:
+	default:
+		return ErrNotShareable
+	}
+	if InTrash(n.Path) || InMemory(n.Path) {
+		return ErrNotShareable
+	}
+	return nil
+}
+
+// exportStyle is the exported HTML's look, readable on screen and on
+// paper alike, as the platform's.
+const exportStyle = `body{font-family:system-ui,-apple-system,"Pretendard","Noto Sans KR",sans-serif;` +
+	`line-height:1.6;max-width:46rem;margin:2.5rem auto;padding:0 1.5rem;color:#111}` +
+	`h1{font-size:2rem;margin:0 0 1.5rem}pre,code{font-family:ui-monospace,monospace}` +
+	`pre{background:#f4f4f5;padding:1rem;overflow-x:auto;border-radius:.5rem}` +
+	`table{border-collapse:collapse}td,th{border:1px solid #d4d4d8;padding:.25rem .5rem}` +
+	`blockquote{border-left:3px solid #d4d4d8;margin:0;padding-left:1rem;color:#52525b}` +
+	`@media print{body{margin:0;max-width:none}}`
+
+// Export answers a page named name, whose markdown body is body, as a
+// file of format: Markdown is the name as a heading over the body, and
+// HTML a whole document of the body rendered and kept to what a
+// document shows, so nothing in it runs.
+func Export(name, body string, format ExportFormat) (ExportFile, error) {
+	switch format {
+	case ExportMarkdown:
+		text := "# " + name + "\n\n" + strings.TrimLeft(body, "\n")
+		if !strings.HasSuffix(text, "\n") {
+			text += "\n"
+		}
+		return ExportFile{Name: fileName(name) + ".md", MediaType: "text/markdown", Content: text}, nil
+	case ExportHTML:
+		var rendered bytes.Buffer
+		if err := markdown.Convert([]byte(body), &rendered); err != nil {
+			return ExportFile{}, errorx.Wrap(err, "render the page", errorx.KindInternal)
+		}
+		title := html.EscapeString(name)
+		doc := "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n" +
+			"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
+			"<title>" + title + "</title>\n<style>" + exportStyle + "</style>\n</head>\n<body>\n<article>\n<h1>" +
+			title + "</h1>\n" + shown.Sanitize(rendered.String()) + "</article>\n</body>\n</html>\n"
+		return ExportFile{Name: fileName(name) + ".html", MediaType: "text/html", Content: doc}, nil
+	}
+	return ExportFile{}, ErrExportFormat
+}
+
+// fileName is a page's name as a file is named on any system: what a
+// file name may not hold becomes "-".
+func fileName(name string) string {
+	clean := strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`/\:*?"<>|`, r) || r < ' ' {
+			return '-'
+		}
+		return r
+	}, name)
+	return strings.TrimSpace(clean)
+}
+
+// MergeShared carries what a recipient wrote of a shared page, theirs
+// over base, the body this PC last sent, onto ours, the page as it is
+// now on this PC. It answers false where both changed the same place.
+func MergeShared(base, ours, theirs string) (string, bool) {
+	if ours == base {
+		return theirs, true
+	}
+	if theirs == base || theirs == ours {
+		return ours, true
+	}
+	return rebase(base, theirs, ours)
+}
+
+// SharedCopy is the copy of a personal page the platform keeps while
+// it is shared: Version counts its changes, the owner's and its
+// recipients' alike, and Editor wrote the latest.
+type SharedCopy struct {
+	Source    string    `json:"source"`
+	Name      string    `json:"name"`
+	Body      string    `json:"body"`
+	Version   int       `json:"version"`
+	Editor    string    `json:"editor"`
+	ChangedAt time.Time `json:"changedAt"`
+	SyncedAt  time.Time `json:"syncedAt"`
+	Shares    []Share   `json:"shares"`
+	Comments  []Comment `json:"comments"`
+}
+
+// SharedCopies are the person's copies without their bodies, and what
+// they hold of the personal limit.
+type SharedCopies struct {
+	Copies []SharedCopy `json:"copies"`
+	Bytes  int64        `json:"bytes"`
+	Limit  int64        `json:"limit"`
+}
+
+// ErrCopyVersion is a write over a version of a shared copy that is not
+// its latest: a recipient wrote since this PC read it.
+var ErrCopyVersion = errorx.NewWithCode(errorx.KindAborted, "cowork.copy_version",
+	"the shared page changed since this PC read it", nil)
+
+// ShareState is what this PC last sent or took in of a shared personal
+// page: the copy's version and the name and body it held then, which
+// is the base a recipient's edit is merged against.
+type ShareState struct {
+	Version int    `json:"version"`
+	Name    string `json:"name"`
+	Body    string `json:"body"`
+}

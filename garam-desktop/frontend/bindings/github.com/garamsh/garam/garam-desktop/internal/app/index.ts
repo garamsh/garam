@@ -11,6 +11,7 @@ import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
+import * as CoworkShareService from "./coworkshareservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
@@ -42,6 +43,7 @@ export {
     ConnectorService,
     CoworkRoomService,
     CoworkService,
+    CoworkShareService,
     DaemonService,
     DocumentService,
     EngineAccountService,

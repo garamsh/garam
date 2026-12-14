@@ -3370,6 +3370,359 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/cowork/nodes/{node}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a page is shared with and whether it is published. Requires `iam:document.read`.
+         * @description A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
+         */
+        get: operations["getCoworkSharing"];
+        /**
+         * Set who a page is shared with. Requires `iam:document.write`.
+         * @description The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient comments by default; `edit` also changes the page's body (ADR-0299).
+         */
+        put: operations["setCoworkShares"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Publish a page at a public link. Requires `iam:document.write`.
+         * @description Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
+         */
+        put: operations["publishCoworkNode"];
+        post?: never;
+        /**
+         * Take a page off its public link. Requires `iam:document.write`.
+         * @description The link stops answering; publishing again draws a new one (ADR-0299).
+         */
+        delete: operations["unpublishCoworkNode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comments on a page. Requires `iam:document.read`.
+         * @description Its latest 200 comments, the oldest first (ADR-0299).
+         */
+        get: operations["listCoworkComments"];
+        put?: never;
+        /**
+         * Comment on a page. Requires `iam:document.write`.
+         * @description The comment counts against the organization's Cowork limit (ADR-0299).
+         */
+        post: operations["commentCoworkNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a page as a file. Requires `iam:document.read`.
+         * @description Markdown is the page's name as a heading over its body; HTML is a whole document of its rendered body, with no script, readable on screen and on paper, which the app prints when a PDF is asked for (ADR-0299). The file is sent as an attachment.
+         */
+        get: operations["exportCoworkNode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/published/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a published page.
+         * @description It needs no session: holding the link's token is the whole claim. The page answers its name, its organization's name and its body rendered as HTML with no script, style, frame or form. A page unpublished, trashed or gone answers 404 `cowork.unpublished` (ADR-0299).
+         */
+        get: operations["getPublishedCoworkPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's shared personal pages.
+         * @description A personal page lives on its owner's PC; sharing it keeps a copy of that page alone here (ADR-0299). The list answers each copy without its body, shares or comments, and the bytes the copies and their comments hold against the personal limit.
+         */
+        get: operations["listCoworkCopies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One shared personal page, with who it is shared with and its comments. */
+        get: operations["getCoworkCopy"];
+        /**
+         * Keep or bring in step the copy of a shared personal page.
+         * @description The owner's PC sends the page's name and markdown body over the copy's version it last read, 0 to make the copy. A write over any other version answers 409 `cowork.copy_version`: the PC reads the copy, merges what a recipient wrote into its page and writes again. The copies hold at most the personal limit (ADR-0299).
+         */
+        put: operations["putCoworkCopy"];
+        post?: never;
+        /**
+         * Stop sharing a personal page, deleting its copy.
+         * @description The copy, who it was shared with and its comments are deleted (ADR-0299).
+         */
+        delete: operations["deleteCoworkCopy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies/{source}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set who a shared personal page is shared with.
+         * @description The list replaces who the copy is shared with: each recipient a member or an active registered bot of an organization the caller is in, at most 50 (ADR-0299).
+         */
+        put: operations["setCoworkCopyShares"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/copies/{source}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on a shared personal page as its owner. */
+        post: operations["commentCoworkCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who the caller may share a personal page with.
+         * @description The other members and the active registered bots of the organizations the caller is in, each once, people before bots, at most 500 (ADR-0299).
+         */
+        get: operations["listCoworkRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages shared with the caller.
+         * @description Organizations' pages shared with the caller while it is a member and the page is outside the trash, and personal pages' copies, the latest shared first, at most 500, without bodies or comments (ADR-0299).
+         */
+        get: operations["listCoworkSharedWithMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/shared/{share}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page shared with the caller.
+         * @description A personal page's copy answers the content its owner's PC last sent, whether the PC is on or not (ADR-0299).
+         */
+        get: operations["getCoworkSharedPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the body of a page shared with the caller to edit.
+         * @description Only a recipient allowed to edit writes (403 `cowork.read_only`). An organization's page merges the write over the version read as any node does; a personal page's copy takes a write over its latest version alone (409 `cowork.copy_version`), and its owner's PC takes it in when it is on (ADR-0299).
+         */
+        patch: operations["changeCoworkSharedPage"];
+        trace?: never;
+    };
+    "/me/cowork/shared/{share}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on a page shared with the caller. */
+        post: operations["commentCoworkSharedPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/cowork/shared/{share}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a page shared with the caller as a file.
+         * @description The same files as `exportCoworkNode` (ADR-0299).
+         */
+        get: operations["exportCoworkSharedPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages shared with the registered bot. Presents the bot's credential.
+         * @description The same answer `listCoworkSharedWithMe` gives a person (ADR-0299).
+         */
+        get: operations["listBotCoworkShared"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a page shared with the registered bot. Presents the bot's credential. */
+        get: operations["getBotCoworkSharedPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a page shared with the registered bot to edit. Presents the bot's credential.
+         * @description The same as `changeCoworkSharedPage` with the bot as the editor (ADR-0299).
+         */
+        patch: operations["changeBotCoworkSharedPage"];
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on a page shared with the registered bot. Presents the bot's credential. */
+        post: operations["commentBotCoworkSharedPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/presence": {
         parameters: {
             query?: never;
@@ -6058,6 +6411,150 @@ export interface components {
             /** Format: int64 */
             limit: number;
         };
+        /** @enum {string} */
+        CoworkExportFormat: "markdown" | "html";
+        /**
+         * @description What a recipient may do with a shared page; comment reads and comments.
+         * @enum {string}
+         */
+        CoworkShareRole: "comment" | "edit";
+        CoworkShareDraft: {
+            /** @description The person's or the registered bot's GRN. */
+            recipient: string;
+            role?: components["schemas"]["CoworkShareRole"];
+        };
+        CoworkShareList: {
+            shares: components["schemas"]["CoworkShareDraft"][];
+        };
+        CoworkShare: {
+            id: string;
+            /** @description The person's or the registered bot's GRN. */
+            recipient: string;
+            /** @description Their nickname or the bot's name, empty where neither is kept. */
+            name: string;
+            bot: boolean;
+            role: components["schemas"]["CoworkShareRole"];
+            /** @description Who shared it. */
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkRecipient: {
+            /** @description The person's or the registered bot's GRN. */
+            id: string;
+            name: string;
+            bot: boolean;
+            /** @description The slug of the organization through which they are reached. */
+            org: string;
+        };
+        CoworkRecipientList: {
+            recipients: components["schemas"]["CoworkRecipient"][];
+        };
+        CoworkPublication: {
+            /** @description The public link's token, read with `getPublishedCoworkPage`. */
+            token: string;
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkSharing: {
+            shares: components["schemas"]["CoworkShare"][];
+            publication?: components["schemas"]["CoworkPublication"];
+            /** @description Who it may be shared with. */
+            recipients: components["schemas"]["CoworkRecipient"][];
+        };
+        CoworkComment: {
+            id: string;
+            author: string;
+            /** @description The author's nickname or the bot's name, empty where neither is kept. */
+            name: string;
+            bot: boolean;
+            body: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkCommentList: {
+            comments: components["schemas"]["CoworkComment"][];
+        };
+        CoworkCommentDraft: {
+            body: string;
+        };
+        CoworkCopy: {
+            id: string;
+            /** @description The page's node ID on its owner's PC. */
+            source: string;
+            name: string;
+            /** @description Absent in a list. */
+            body?: string;
+            /** @description Counts the copy's changes, the owner's and its recipients' alike. */
+            version: number;
+            /** @description Who wrote its latest version, the owner or a recipient. */
+            editor: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            changedAt: string;
+            /**
+             * Format: date-time
+             * @description When the owner's PC last sent it.
+             */
+            syncedAt: string;
+            shares: components["schemas"]["CoworkShare"][];
+            comments: components["schemas"]["CoworkComment"][];
+        };
+        CoworkCopyList: {
+            copies: components["schemas"]["CoworkCopy"][];
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            limit: number;
+        };
+        CoworkCopyWrite: {
+            name: string;
+            body: string;
+            /** @description The copy's version the PC last read, 0 to make it. */
+            version: number;
+        };
+        CoworkSharedPage: {
+            share: string;
+            /**
+             * @description An organization's page, or a personal page's copy.
+             * @enum {string}
+             */
+            kind: "node" | "copy";
+            /** @description The organization's slug, for a node. */
+            org?: string;
+            orgName?: string;
+            /** @description The copy's owner, or who shared the node. */
+            owner: string;
+            ownerName: string;
+            name: string;
+            /** @description Absent in a list. */
+            body?: string;
+            version: number;
+            role: components["schemas"]["CoworkShareRole"];
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: date-time */
+            sharedAt: string;
+            comments: components["schemas"]["CoworkComment"][];
+        };
+        CoworkSharedPageList: {
+            pages: components["schemas"]["CoworkSharedPage"][];
+        };
+        CoworkSharedChange: {
+            body: string;
+            /** @description The page's version the write is over. */
+            version: number;
+        };
+        CoworkPublishedPage: {
+            name: string;
+            orgName: string;
+            /** @description The body rendered, with no script, style, frame or form. */
+            html: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
         ProductDraft: {
             name: string;
             /** @description The GRN of a member, a group or a bot of the organization. */
@@ -6294,6 +6791,12 @@ export interface components {
         coworkMeeting: string;
         /** @description The `next` of the later page; the latest page where absent. */
         coworkRoomBefore: string;
+        /** @description The node ID on the owner's PC of a shared personal page. */
+        coworkCopySource: string;
+        /** @description A share's identifier. */
+        coworkShare: string;
+        /** @description The file the page is exported to. */
+        coworkExportFormat: components["schemas"]["CoworkExportFormat"];
         /** @description A product's identifier. */
         product: string;
         /** @description An order's identifier. */
@@ -13229,6 +13732,719 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its sharing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharing"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCoworkShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkShareList"];
+            };
+        };
+        responses: {
+            /** @description Its sharing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharing"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    publishCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its public link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPublication"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    unpublishCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unpublished, or it was not published. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCommentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentCoworkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exportCoworkNode: {
+        parameters: {
+            query: {
+                /** @description The file the page is exported to. */
+                format: components["parameters"]["coworkExportFormat"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                    "text/html": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPublishedCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPublishedPage"];
+                };
+            };
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkCopies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopyList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopy"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCopyWrite"];
+            };
+        };
+        responses: {
+            /** @description The copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopy"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCoworkCopyShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkShareList"];
+            };
+        };
+        responses: {
+            /** @description The copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCopy"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentCoworkCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipients. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkRecipientList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkSharedWithMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkSharedChange"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exportCoworkSharedPage: {
+        parameters: {
+            query: {
+                /** @description The file the page is exported to. */
+                format: components["parameters"]["coworkExportFormat"];
+            };
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                    "text/html": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotCoworkShared: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeBotCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkSharedChange"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkSharedPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentBotCoworkSharedPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];

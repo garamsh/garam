@@ -1,6 +1,7 @@
 import {
   CoworkRoomService,
   CoworkService,
+  CoworkShareService,
   OrgCoworkService,
   ParticipantService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -13,7 +14,9 @@ import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/interna
 export {
   FieldKind,
   NodeType,
+  ExportFormat,
   RunOutcome,
+  ShareRole,
   TodoStatus,
   View as DrawerView,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
@@ -33,6 +36,12 @@ export type RoomMessagePage = document.RoomMessagePage;
 export type Meeting = document.Meeting;
 export type MeetingDraft = document.MeetingDraft;
 export type ActionItem = document.ActionItem;
+export type PageSharing = document.PageSharing;
+export type PageShare = document.Share;
+export type ShareDraft = document.ShareDraft;
+export type ShareRecipient = document.Recipient;
+export type PageComment = document.Comment;
+export type ExportFile = document.ExportFile;
 
 // The paths of the two drawers garam keeps in every Cowork.
 export const TRASH = ".trash";
@@ -81,6 +90,19 @@ export interface CoworkSpace {
     meeting: string,
     item: ActionItem,
   ) => Promise<CoworkNode>;
+  // A page's sharing (ADR-0299): who it is shared with and what they
+  // say about it. A personal page shared keeps a copy on the platform;
+  // only an organization's page is published at a public link, so a
+  // personal space has no publish.
+  sharing: (id: string) => Promise<PageSharing>;
+  setShares: (id: string, shares: ShareDraft[]) => Promise<PageSharing>;
+  comment: (id: string, body: string) => Promise<PageSharing>;
+  publish?: (id: string) => Promise<PageSharing>;
+  unpublish?: (id: string) => Promise<PageSharing>;
+  exportPage: (
+    id: string,
+    format: document.ExportFormat,
+  ) => Promise<ExportFile>;
 }
 
 // The pins are this PC's for every space (ADR-0291).
@@ -128,6 +150,13 @@ const personal: CoworkSpace = {
     await CoworkRoomService.EndCoworkMeeting(room, meeting),
   addActionItem: async (room, meeting, item) =>
     await CoworkRoomService.AddCoworkActionItem(room, meeting, item),
+  sharing: async (id) => await CoworkShareService.CoworkSharing(id),
+  setShares: async (id, shares) =>
+    await CoworkShareService.SetCoworkShares(id, shares),
+  comment: async (id, body) =>
+    await CoworkShareService.CommentCoworkPage(id, body),
+  exportPage: async (id, format) =>
+    await CoworkShareService.ExportCoworkPage(id, format),
 };
 
 const organization = (org: string): CoworkSpace => ({
@@ -160,6 +189,14 @@ const organization = (org: string): CoworkSpace => ({
     await OrgCoworkService.EndMeeting(org, room, meeting),
   addActionItem: async (room, meeting, item) =>
     await OrgCoworkService.AddActionItem(org, room, meeting, item),
+  sharing: async (id) => await OrgCoworkService.Sharing(org, id),
+  setShares: async (id, shares) =>
+    await OrgCoworkService.SetShares(org, id, shares),
+  comment: async (id, body) => await OrgCoworkService.Comment(org, id, body),
+  publish: async (id) => await OrgCoworkService.Publish(org, id),
+  unpublish: async (id) => await OrgCoworkService.Unpublish(org, id),
+  exportPage: async (id, format) =>
+    await OrgCoworkService.Export(org, id, format),
 });
 
 // What the page asks of the core about a space's Cowork: the person's

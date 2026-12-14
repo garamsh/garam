@@ -13,6 +13,18 @@ export interface ActionItem {
 }
 
 /**
+ * Comment is one thing said about a shared page.
+ */
+export interface Comment {
+    "id": string;
+    "author": string;
+    "name": string;
+    "bot": boolean;
+    "body": string;
+    "at": string;
+}
+
+/**
  * Copy is a draft copy: a rewrite of a document from one of its
  * versions, shown as its difference from the latest and applied whole.
  */
@@ -158,6 +170,32 @@ export interface Editor {
     "participant": string;
     "since": string;
 }
+
+/**
+ * ExportFile is a page as a file the person saves.
+ */
+export interface ExportFile {
+    "name": string;
+    "mediaType": string;
+    "content": string;
+}
+
+/**
+ * ExportFormat is a file a page is exported to; a PDF is the HTML the
+ * page prints.
+ */
+export enum ExportFormat {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The formats a page is exported to.
+     */
+    ExportMarkdown = "markdown",
+    ExportHTML = "html",
+};
 
 /**
  * Field is one column of a drawer's children.
@@ -541,6 +579,25 @@ export interface NodeVersion {
 }
 
 /**
+ * PageSharing is who a page is shared with, who it may be shared with
+ * and what is said about it. PublicLink is where an organization's
+ * published page is read, empty where it is not published. Shared says
+ * a personal page keeps a copy on the platform, SyncedAt when this PC
+ * last brought it in step, and Bytes of Limit what the person's copies
+ * hold.
+ */
+export interface PageSharing {
+    "shares": Share[] | null;
+    "recipients": Recipient[] | null;
+    "comments": Comment[] | null;
+    "publicLink"?: string;
+    "shared": boolean;
+    "syncedAt"?: string | null;
+    "bytes": number;
+    "limit": number;
+}
+
+/**
  * Person is one who can attend a schedule or be assigned a to-do: a
  * person or a bot of the space, by the ID its nodes name them by.
  */
@@ -572,6 +629,17 @@ export type Properties = { [_ in string]?: any } | null;
 export interface Range {
     "start": number;
     "end": number;
+}
+
+/**
+ * Recipient is a person or bot a page may be shared with; Org is the
+ * slug of the organization through which they are reached.
+ */
+export interface Recipient {
+    "id": string;
+    "name": string;
+    "bot": boolean;
+    "org": string;
 }
 
 /**
@@ -700,6 +768,44 @@ export interface Session {
     "version": number;
     "level": Level;
 }
+
+/**
+ * Share is a page shared with one person or bot.
+ */
+export interface Share {
+    "id": string;
+    "recipient": string;
+    "name": string;
+    "bot": boolean;
+    "role": ShareRole;
+    "by": string;
+    "at": string;
+}
+
+/**
+ * ShareDraft is one person or bot a page is to be shared with.
+ */
+export interface ShareDraft {
+    "recipient": string;
+    "role": ShareRole;
+}
+
+/**
+ * ShareRole is what a recipient may do with a shared page: comment
+ * reads and comments, edit also changes the body.
+ */
+export enum ShareRole {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The roles of a recipient.
+     */
+    RoleComment = "comment",
+    RoleEdit = "edit",
+};
 
 /**
  * State is where a suggestion or a draft copy stands.

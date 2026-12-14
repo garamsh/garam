@@ -71,6 +71,7 @@ export type Secret = secret.Secret;
 export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
 export type ModelUsage = secret.ModelUsage;
+export type SecretUse = secret.Use;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
 
@@ -216,6 +217,15 @@ export const hubCore = {
   changeSecret: async (id: string, change: SecretChange) =>
     await SecretService.Change(id, change),
   removeSecret: async (id: string) => await SecretService.Remove(id),
+  // Gives a bot a secret under env, the variable its code reads; empty,
+  // the bot uses it through the hub alone. Given again, env replaces the
+  // bot's variable.
+  giveSecret: async (id: string, bot: string, env: string) => {
+    await SecretService.Give(id, bot, env);
+  },
+  takeBackSecret: async (id: string, bot: string) => {
+    await SecretService.TakeBack(id, bot);
+  },
   // The groups, ordered by id.
   groups: async () => (await ParticipantService.Groups()) ?? [],
   createGroup: async (group: NewGroup) =>

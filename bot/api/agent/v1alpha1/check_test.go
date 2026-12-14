@@ -122,13 +122,19 @@ func TestReservedEnvironmentName_ENV1(t *testing.T) {
 		"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "GARAM_TOKEN", "CH_SERVER",
 		"HTTP_PROXY", "https_proxy", "NO_PROXY", "ALL_PROXY", "LD_PRELOAD", "LD_LIBRARY_PATH", "NODE_OPTIONS", "BASH_ENV", "ENV",
 		"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR",
+		// The loader and interpreter hooks ADR 0087 adds.
+		"LD_AUDIT", "LD_BIND_NOT", "DYLD_INSERT_LIBRARIES", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME",
+		"GIT_SSH_COMMAND", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_EXEC_PATH", "PERL5OPT", "PERL5LIB", "RUBYOPT",
+		"NODE_PATH", "JAVA_TOOL_OPTIONS", "GCONV_PATH", "SHELLOPTS", "PS4", "EDITOR", "PAGER", "XDG_CONFIG_HOME",
+		"SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "npm_config_registry", "NPM_CONFIG_USERCONFIG", "SSH_AUTH_SOCK",
 	} {
 		assert.True(t, v1alpha1.ReservedEnvironmentName(name), name)
 		err := v1alpha1.CheckEnvironment(map[string]string{name: "secret-value"})
 		require.Error(t, err, name)
 		assert.NotContains(t, err.Error(), "secret-value")
 	}
-	for _, name := range []string{"API_KEY", "OPENAI_API_KEY", "ENVIRONMENT", "PATHS", "MY_HOME", "PROXY_URL", "anthropic_key", "CHROME"} {
+	for _, name := range []string{"API_KEY", "OPENAI_API_KEY", "ENVIRONMENT", "PATHS", "MY_HOME", "PROXY_URL", "anthropic_key", "CHROME",
+		"GITHUB_TOKEN", "GITLAB_TOKEN", "OLD_PATH", "MY_PYTHONPATH", "NPM_TOKEN", "LDAP_PASSWORD"} {
 		assert.False(t, v1alpha1.ReservedEnvironmentName(name), name)
 		assert.NoError(t, v1alpha1.CheckEnvironment(map[string]string{name: "v"}), name)
 	}

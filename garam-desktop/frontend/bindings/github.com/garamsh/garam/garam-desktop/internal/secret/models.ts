@@ -176,6 +176,13 @@ export interface Use {
     "protected": boolean;
 
     /**
+     * Refused is a use whose Env the bot's harness reserves, kept from
+     * before the name was reserved: no message reaches the bot until
+     * the owner gives it another name or takes the secret back.
+     */
+    "refused": boolean;
+
+    /**
      * Usage is, for a model key, what the bot used of each model through
      * it as mvmd's LLM gateway reported it, none where no report came,
      * and nil for a secret of another kind. It is information only and

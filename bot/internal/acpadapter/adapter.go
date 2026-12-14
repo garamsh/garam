@@ -250,17 +250,26 @@ func (s *session) prepare() (err error) {
 	return nil
 }
 
-// startAgent starts the agent and its ACP session: initialize, session/new and the choice of its
-// model. An agent that cannot take the session is stopped, with the reason (ADR 0048 decision 2).
-//
-// The agent's environment is the task's, then the session's, so a variable of the adapter's own of the
-// same name wins: the last of a name is the one a process is given (ENV-1).
-func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, model string) (*agent, error) {
-	env := make([]string, 0, len(taskEnv)+len(s.pre)+len(s.post)+4)
+// agentEnv is the agent's environment: the task's, then the session's with what the gateway's
+// configuration adds, so a variable of the adapter's own of the same name wins: the last of a name is
+// the one a process is given (ENV-1).
+func (s *session) agentEnv(taskEnv map[string]string, gateway []string) []string {
+	env := make([]string, 0, len(taskEnv)+len(s.pre)+len(gateway)+len(s.post))
 	for _, name := range slices.Sorted(maps.Keys(taskEnv)) {
 		env = append(env, name+"="+taskEnv[name])
 	}
-	full := append(env, s.pre...)
+	env = append(env, s.pre...)
+	env = append(env, gateway...)
+
+	return append(env, s.post...)
+}
+
+// startAgent starts the agent and its ACP session: initialize, session/new and the choice of its
+// model. An agent that cannot take the session is stopped, with the reason (ADR 0048 decision 2).
+//
+// The agent's environment is agentEnv's.
+func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, model string) (*agent, error) {
+	var gateway []string
 	if !s.spec.Model.UserLogin {
 		// The gateway's configuration is written again at every start of the agent, so a Bot that
 		// changed it cannot keep the change.
@@ -268,9 +277,9 @@ func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, mod
 		if err != nil {
 			return nil, err
 		}
-		full = append(full, added...)
+		gateway = added
 	}
-	full = append(full, s.post...)
+	full := s.agentEnv(taskEnv, gateway)
 	if s.spec.Model.UserLogin && s.cfg.Profile.Prepare != nil {
 		if err := s.cfg.Profile.Prepare(full); err != nil {
 			return nil, err

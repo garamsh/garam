@@ -90,8 +90,9 @@ func (s *service) List(ctx context.Context) ([]Secret, error) {
 }
 
 // uses answers the bots given the secret k, each with the variable its
-// code is given the value as, where it has one, and, for a model key,
-// what it used of each model through its binding.
+// code is given the value as, where it has one, whether the harness now
+// reserves that variable, and, for a model key, what it used of each
+// model through its binding.
 func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	id := k.ID
 	bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
@@ -104,7 +105,8 @@ func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	}
 	uses := []Use{}
 	for _, bot := range bots {
-		use := Use{Bot: bot, Env: variables[bot], Protected: variables[bot] == ""}
+		env := variables[bot]
+		use := Use{Bot: bot, Env: env, Protected: env == "", Refused: env != "" && s.reserved(env)}
 		if k.Kind == KindModel {
 			use.Usage = []ModelUsage{}
 			if s.usage != nil {

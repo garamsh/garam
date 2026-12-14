@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -180,15 +181,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	// bot's environment from them once both are made.
 	var secrets secret.Service
 	environment := func(ctx context.Context, bot string) (map[string]string, error) {
-		values, err := secrets.Environment(ctx, bot)
-		if err != nil {
-			return nil, err
-		}
-		env := make(map[string]string, len(values))
-		for name, value := range values {
-			env[name] = string(value)
-		}
-		return env, nil
+		return botEnvironment(ctx, secrets, bot)
 	}
 	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon, environment), parts.Now)
 	platform2 := parts.Registered
@@ -228,7 +221,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	// The model usage mvmd's LLM gateway reports is kept in memory,
 	// read again from the event log at every start (ADR-0304).
 	ledger := secret.NewLedger()
-	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
+	secrets, err = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		agent.ReservedEnvironmentName, secret.WithGateway(mvmd.NewGateway(hostRepository)), secret.WithUsage(ledger),
 		// A bot's copy in mvmd's egress gateway follows the permission
 		// check, its organization's decision included, and a bot on mvmd
@@ -240,6 +233,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		secret.WithStandIns(func(ctx context.Context, bot string) (bool, error) {
 			return onMvmd(ctx, parts.Daemon, bot)
 		}))
+	if err != nil {
+		return Hub{}, err
+	}
 	host := mvmd.NewService(hostRepository, setupRunner, mvmd.Mvmctl, parts.Login, now)
 	var mvmdLink *MvmdLink
 	if parts.Daemon != nil {
@@ -271,4 +267,24 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
+}
+
+// botEnvironment is the variables a message to bot is given, the values
+// of the secrets it is given with a variable. A grant kept under a name
+// the harness now reserves ends the message refused, naming the variable
+// and no value, and the Secrets page shows the grant to rename or take
+// back (garam#2601).
+func botEnvironment(ctx context.Context, secrets secret.Service, bot string) (map[string]string, error) {
+	values, err := secrets.Environment(ctx, bot)
+	if errors.Is(err, secret.ErrEnvRefused) {
+		return nil, fmt.Errorf("%w: %w", message.ErrRefused, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	env := make(map[string]string, len(values))
+	for name, value := range values {
+		env[name] = string(value)
+	}
+	return env, nil
 }

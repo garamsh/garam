@@ -10,7 +10,9 @@ and
 whose bots' memory waited for this route (ADR-0287 decision 5), and
 follows
 [ADR-0275](./0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
-in how a registered bot reaches the platform as itself.
+in how a registered bot reaches the platform as itself. It amends
+[ADR-0294](./0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+decision 2 for a to-do a bot writes.
 
 ## Context
 
@@ -40,11 +42,13 @@ rules are the same in both (ADR-0290 copies them).
      both answered as markdown;
    - act: `create_page`, `edit_node` (a body merged over the version
      read, properties merged with what the node holds),
-     `schedule_meeting`, `add_todo`, `assign_todo` (sets a person field,
-     the drawer's first where unnamed; `me` is the bot),
-     `finish_todo` (ticks the first checkbox field, else picks the done
-     option of the first select field that has one, else ticks the
-     body's checklist), `write_meeting_notes` (adds to a `## Notes`
+     `schedule_meeting` (its start, end and attendees, ADR-0294's
+     fields; without a start, a property's time of day),
+     `add_todo` (its assignee and due day), `assign_todo` (sets the
+     assignee and a person field, the drawer's first where unnamed;
+     `me` is the bot), `finish_todo` (sets the status done and ticks
+     the first checkbox field, else picks the done option of the first
+     select field that has one, else ticks the body's checklist), `write_meeting_notes` (adds to a `## Notes`
      section) and `post_in_room` (adds a line mentioning the bot);
    - memory: `recall`, `read_memory`, `remember`, `revise_memory` and
      `forget`.
@@ -80,9 +84,11 @@ rules are the same in both (ADR-0290 copies them).
    leave the memory out.
 5. **A node wakes the bots it newly calls on, never its writer.** A
    write calls on whom its body newly mentions (`mentioned`) and, for a
-   to-do or a meeting, whom its properties newly name (`assigned`); a
-   meeting calls on whom it names when its earliest RFC 3339 property
-   with a time of day comes (`starts`). On the platform the bot is
+   to-do or a meeting, whom its properties, a meeting's attendees or a
+   to-do's assignee newly name (`assigned`); a meeting calls on those
+   it names when its schedule's start comes, or, for a node written
+   before ADR-0294's fields, its earliest RFC 3339 property with a time
+   of day (`starts`). On the platform the bot is
    mailed through its registration, from the writer, as an item's move
    wakes its owner (ADR-0275); a meeting's wakes are planned in
    `cowork_wakes` at each write (migration 000127) and taken every 30
@@ -93,6 +99,12 @@ rules are the same in both (ADR-0290 copies them).
    meeting's bots by the owner's chat as an automation fires; a meeting
    that started while the app was closed wakes nobody late. A chat the
    PC's rules refuse or hold wakes nobody, and the write stands.
+6. **A bot's owner answers for the to-do the bot writes.** Where a
+   bot's write of a to-do names no one accountable, the person is the
+   bot's owner, not the writer as ADR-0294 decision 2 has it, since a
+   bot is never accountable: on the platform the member its
+   registration names, on this PC the owner. A person the bot names
+   stays.
 
 ## Consequences
 

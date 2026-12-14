@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.11.0"
+const SpecRelease = "0.12.0"
 
 // DataPath is where a workspace's data volume is mounted: what survives a stop, a start and a
 // restore is under it (DATA-1, SNAP-2).
@@ -90,6 +90,10 @@ type Capabilities struct {
 	// without holding or substituting any secret of the caller's (GATE-1). Without it, only a spec
 	// with none is taken.
 	GatewayHosts bool
+	// SecretBindings is whether a spec's SecretBindings are served (release 0.12.0): the egress
+	// gateway puts the value of each named secret of the caller's in place of its placeholder, for the
+	// hosts the secret is allowed for (GATE-2). Without it, only a spec with none is taken.
+	SecretBindings bool
 }
 
 // BoundedReader is the read a caller makes of a file it does not trust the workspace to have

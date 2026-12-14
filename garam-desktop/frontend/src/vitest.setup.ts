@@ -1,0 +1,27 @@
+import { afterAll } from "vitest";
+
+// @wailsio/runtime's drag.js starts a window.setInterval when it is
+// imported and clears it only from inside its own callback, 50ms later.
+// A test file that finishes sooner has its jsdom window torn down first,
+// and the tick then throws "window is not defined" as an unhandled error
+// that fails the whole run. Clearing the intervals a file left running,
+// before its environment goes away, removes that race.
+const intervals = new Set<number>();
+const setInterval = window.setInterval.bind(window);
+const clearInterval = window.clearInterval.bind(window);
+
+window.setInterval = ((...args: Parameters<typeof window.setInterval>) => {
+  const id = setInterval(...args);
+  intervals.add(id);
+  return id;
+}) as typeof window.setInterval;
+
+window.clearInterval = ((id?: number) => {
+  if (id !== undefined) intervals.delete(id);
+  clearInterval(id);
+}) as typeof window.clearInterval;
+
+afterAll(() => {
+  for (const id of intervals) clearInterval(id);
+  intervals.clear();
+});

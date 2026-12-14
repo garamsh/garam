@@ -39,7 +39,7 @@ func (s *botCowork) Node(_ context.Context, _ grn.GRN, id string) (document.Node
 
 func (s *botCowork) CreateNode(_ context.Context, _ grn.GRN, author string, d document.NodeDraft) (document.Node, error) {
 	n := document.Node{ID: "n" + strconv.Itoa(len(s.nodes)+1), Name: d.Name, Path: d.Name, Type: d.Type,
-		Properties: d.Properties, Author: author, Editor: author, Version: 1}
+		Properties: d.Properties, Todo: d.Todo, Author: author, Editor: author, Version: 1}
 	if d.Body != nil {
 		n.Body = *d.Body
 	}
@@ -140,6 +140,25 @@ func TestCoworkBot_ABotWritesNodesAsItselfAndWakesTheBotsTheyCallOn(t *testing.T
 	links := decodeBody[apigen.CoworkNodeList](t, rec).Nodes
 	require.Len(t, links, 1)
 	assert.Equal(t, "Notes", links[0].Name)
+}
+
+// TestCoworkBot_ABotsOwnerAnswersForTheToDoItWrites holds that a to-do
+// a registered bot makes naming no one accountable is its owner's to
+// answer for, and one that names a member keeps them.
+func TestCoworkBot_ABotsOwnerAnswersForTheToDoItWrites(t *testing.T) {
+	f, store, _, token := newBotCoworkFixture(t)
+
+	rec := f.bearerDo(t, "POST", f.path("/cowork/nodes"), `{"name":"Ship","type":"todo"}`, token)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	n := store.nodes[decodeBody[apigen.CoworkNode](t, rec).Id]
+	require.NotNil(t, n.Todo)
+	assert.Equal(t, userGRNOf("member-sub").String(), n.Todo.Accountable, "the bot's owner answers for it")
+
+	named := `{"name":"Read","type":"todo","todo":{"accountable":"` + userGRNOf("reader-sub").String() + `","status":"planned"}}`
+	rec = f.bearerDo(t, "POST", f.path("/cowork/nodes"), named, token)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	n = store.nodes[decodeBody[apigen.CoworkNode](t, rec).Id]
+	assert.Equal(t, userGRNOf("reader-sub").String(), n.Todo.Accountable, "a member the bot names stays")
 }
 
 // TestCoworkBot_AMemoryIsItsBotsToWriteAndItsOwnersToRead holds the

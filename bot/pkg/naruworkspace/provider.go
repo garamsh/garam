@@ -31,10 +31,15 @@ type Config struct {
 	// Roots verify orch's certificate. Nothing else is trusted for it.
 	Roots *x509.CertPool
 	// TokenFile holds the one-time registration token, read only while the provider holds no
-	// certificate. It is never logged.
+	// certificate. It is never logged. Unset where External is.
 	TokenFile string
-	// Store keeps the caller's key and certificate at the place.
+	// Store keeps the caller's key and certificate at the place. Unset where External is.
 	Store CredentialStore
+	// External makes the caller's certificate another program's to register and renew, as at a PC
+	// whose desktop hub holds it (garamsh/garam#2485, decision (a)): the provider reads no token
+	// file, keeps nothing in a store, renews nothing, and presents the pair last handed to
+	// SetCredential, which it keeps in memory alone.
+	External bool
 	// ProxyAddress is mvm-proxy's host:port, which Dial reaches a Machine's port through.
 	ProxyAddress string
 	// ProxyRoots verify mvm-proxy's certificate. Nil is the system's roots.
@@ -94,9 +99,11 @@ func New(cfg Config) (*Provider, error) {
 	switch {
 	case cfg.Roots == nil:
 		return nil, errors.New("naruworkspace: the roots orch's certificate chains to are required")
-	case cfg.TokenFile == "":
+	case cfg.External && (cfg.TokenFile != "" || cfg.Store != nil):
+		return nil, errors.New("naruworkspace: an externally managed certificate takes no token file and no store")
+	case !cfg.External && cfg.TokenFile == "":
 		return nil, errors.New("naruworkspace: a registration token file is required")
-	case cfg.Store == nil:
+	case !cfg.External && cfg.Store == nil:
 		return nil, errors.New("naruworkspace: a credential store is required")
 	case cfg.RootDiskBytes == 0:
 		return nil, errors.New("naruworkspace: the root disk size is required")
@@ -130,12 +137,7 @@ func New(cfg Config) (*Provider, error) {
 func (p *Provider) httpClient(withCert bool) *http.Client {
 	conf := &tls.Config{RootCAs: p.cfg.Roots, MinVersion: tls.VersionTLS13}
 	if withCert {
-		conf.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			if pair := p.pair.Load(); pair != nil {
-				return pair, nil
-			}
-			return &tls.Certificate{}, nil
-		}
+		conf.GetClientCertificate = p.clientCertificate
 	}
 
 	return &http.Client{
@@ -147,10 +149,24 @@ func (p *Provider) httpClient(withCert bool) *http.Client {
 	}
 }
 
+// clientCertificate is the caller's current pair, or none while the provider holds none.
+func (p *Provider) clientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+	if pair := p.pair.Load(); pair != nil {
+		return pair, nil
+	}
+	return &tls.Certificate{}, nil
+}
+
 // Establish loads the caller's credential, registering once with the token file's token where it
-// holds none, and lists the Machines it has. An error is the place's to stop on.
+// holds none, and lists the Machines it has. An error is the place's to stop on. A provider whose
+// certificate is External registers nothing: it answers ErrNoCredential until SetCredential is
+// handed a pair.
 func (p *Provider) Establish(ctx context.Context) error {
-	if err := p.establishCredential(ctx); err != nil {
+	if p.cfg.External {
+		if p.pair.Load() == nil {
+			return ErrNoCredential
+		}
+	} else if err := p.establishCredential(ctx); err != nil {
 		return err
 	}
 
@@ -158,12 +174,14 @@ func (p *Provider) Establish(ctx context.Context) error {
 }
 
 // Run follows the event log for the Machines' status and renews the certificate in its last 30
-// days, until ctx ends.
+// days, until ctx ends. An External certificate is not renewed here.
 func (p *Provider) Run(ctx context.Context) error {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		p.renewals(ctx)
+		if !p.cfg.External {
+			p.renewals(ctx)
+		}
 	}()
 	p.follow(ctx)
 	<-done
@@ -172,9 +190,16 @@ func (p *Provider) Run(ctx context.Context) error {
 }
 
 // Capabilities reports what README §Mapping onto naru's Machine API states: snapshots of the
-// volume, egress rules, no exec input, and BoundedRead as the place configured it.
+// volume, egress rules, no exec input, the egress gateway's hosts and secret bindings, and
+// BoundedRead as the place configured it.
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, GatewayHosts: true, BoundedRead: p.cfg.BoundedRead}, nil
+	return CapabilitiesOf(p.cfg.BoundedRead), nil
+}
+
+// CapabilitiesOf is what a provider reports whose place configures BoundedRead as boundedRead, which
+// is known before the provider is made.
+func CapabilitiesOf(boundedRead bool) v1alpha1.Capabilities {
+	return v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: false, Labels: false, GatewayHosts: true, SecretBindings: true, BoundedRead: boundedRead}
 }
 
 // list replaces the record with the Machines orch lists, and follows the log from the cursor the
@@ -298,6 +323,8 @@ func cloneSpec(spec v1alpha1.Spec) v1alpha1.Spec {
 	spec.Env = maps.Clone(spec.Env)
 	spec.Ports = slices.Clone(spec.Ports)
 	spec.Egress = slices.Clone(spec.Egress)
+	spec.GatewayHosts = slices.Clone(spec.GatewayHosts)
+	spec.SecretBindings = slices.Clone(spec.SecretBindings)
 	for i := range spec.Egress {
 		spec.Egress[i].Ports = slices.Clone(spec.Egress[i].Ports)
 	}

@@ -18,9 +18,6 @@ const (
 	egressSocketName = "egress.sock"
 	// homePath is the workspace's HOME, on its folder, so that it outlives a stop.
 	homePath = v1alpha1.DataPath + "/.home"
-	// configPath is the harness's own configuration folder, on its folder: the login store stays
-	// read-only (ADR 0058 decision 4).
-	configPath = v1alpha1.DataPath + "/.claude"
 	// agentRunDir is the folder the agent interface's token file is written to (api/agent), the
 	// workspace's alone.
 	agentRunDir = "/run/garam-bot"

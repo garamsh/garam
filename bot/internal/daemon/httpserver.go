@@ -85,6 +85,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{
 		http.MethodPut: h.ownerOnly(owners, h.putAccountLabel), http.MethodDelete: h.ownerOnly(owners, h.deleteAccount),
 	})
+	route(p+v1alpha1.MvmdLinkPath, map[string]http.HandlerFunc{http.MethodPut: h.linkOwner(owners, h.putMvmdLink)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: h.jwks})
 	route(p+"/state", map[string]http.HandlerFunc{http.MethodGet: h.state})
 	route(p+"/changes", map[string]http.HandlerFunc{http.MethodGet: h.changes})
@@ -137,6 +138,8 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	// mvmd is the mvmd provider a PC links (LINK-1), nil where the daemon links none.
+	mvmd *MvmdLink
 }
 
 // traceKey is the context key a request's trace_id is kept under.
@@ -247,6 +250,7 @@ var refusals = []refusal{
 	{ErrMemoryTooLarge, http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge},
 	{ErrMemoryForbidden, http.StatusForbidden, v1alpha1.ErrMemoryForbidden},
 	{ErrMemoryChanged, http.StatusConflict, v1alpha1.ErrMemoryChanged},
+	{ErrLinkForbidden, http.StatusForbidden, v1alpha1.ErrLinkForbidden},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no
@@ -709,6 +713,38 @@ type HandlerOption func(*handler)
 
 // WithMemory serves the Bots' memory through m (MEM-1). Without it no Bot has a home to read.
 func WithMemory(m Memory) HandlerOption { return func(h *handler) { h.memory = m } }
+
+// WithMvmdLink serves the mvmd provider's link to l (LINK-1). Without it the link is 404.
+func WithMvmdLink(l *MvmdLink) HandlerOption { return func(h *handler) { h.mvmd = l } }
+
+// linkOwner serves a provider's link to the uids that name the place owner alone (LINK-1).
+func (h *handler) linkOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !v1alpha1.Admitted(r.Context(), owners) {
+			h.fail(w, r, ErrLinkForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// putMvmdLink hands the mvmd provider its caller and each Bot's bindings (LINK-1, LINK-2).
+func (h *handler) putMvmdLink(w http.ResponseWriter, r *http.Request) {
+	if h.mvmd == nil {
+		h.fail(w, r, fmt.Errorf("%w: the daemon links no mvmd provider", ErrNotFound))
+		return
+	}
+	var link v1alpha1.MvmdLink
+	if err := decode(r, &link); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if err := h.mvmd.Link(r.Context(), link); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
 // memoryOwner serves a memory route to the uids that name the place owner alone (MEM-4).
 func (h *handler) memoryOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {

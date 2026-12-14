@@ -82,10 +82,10 @@ func (c *claudeSigner) SignInFolder(ctx context.Context, dir string) (daemon.Log
 	case <-r.seen:
 		return r, nil
 	case <-r.done:
-		return nil, errors.New("Claude Code's sign-in ended before it showed an address")
+		return nil, errors.New("the sign-in of Claude Code ended before it showed an address")
 	case <-timeout.C:
 		r.End()
-		return nil, errors.New("Claude Code's sign-in showed no address in time")
+		return nil, errors.New("the sign-in of Claude Code showed no address in time")
 	case <-ctx.Done():
 		r.End()
 		return nil, ctx.Err()
@@ -154,7 +154,7 @@ func (r *claudeRun) Wait(verifying func()) (string, error) {
 		return "", errors.New("the sign-in was not finished in time")
 	}
 	if r.ended.Load() || r.err != nil {
-		return "", errors.New("Claude Code's sign-in did not complete")
+		return "", errors.New("the sign-in of Claude Code did not complete")
 	}
 	// Claude Code's own answer, not a read of the folder: a login the person abandoned can still end
 	// the run cleanly.
@@ -164,7 +164,7 @@ func (r *claudeRun) Wait(verifying func()) (string, error) {
 	timer := time.AfterFunc(statusTimeout, func() { killRun(status) })
 	defer timer.Stop()
 	if err := status.Run(); err != nil {
-		return "", errors.New("Claude Code reports no sign-in in the account's folder")
+		return "", errors.New("no sign-in in the account's folder is reported by Claude Code")
 	}
 
 	return "", nil

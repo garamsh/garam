@@ -128,31 +128,38 @@ var coworkTools = [...]Tool{
 	},
 	{
 		Name: ScheduleMeeting,
-		Description: "Schedule a meeting: a schedule node, in a drawer whose fields say when and who. A date field " +
-			"holding a time of day in RFC 3339 (2026-12-14T10:00:00+09:00) is when it starts, and each bot " +
-			"a person field names is woken then. " + references,
-		Schema: json.RawMessage(`{"type":"object","properties":{` + placed + `},` +
+		Description: "Schedule a meeting: a schedule node with its start, end and attendees. Where start is " +
+			"left out, a date field of its drawer holding a time of day is when it starts, else the next whole " +
+			"hour. Each bot it is for, an attendee or one a person field names, is woken when it starts. " + references,
+		Schema: json.RawMessage(`{"type":"object","properties":{` + placed + `,` +
+			`"start":{"type":"string","description":"When it starts, in RFC 3339 (2026-12-14T10:00:00+09:00)"},` +
+			`"end":{"type":"string","description":"When it ends, in RFC 3339; not before start"},` +
+			`"attendees":{"type":"array","items":{"type":"string"},"description":"Whom it is for, each by the id a mention of them holds; me for you"}},` +
 			`"required":["name"],"additionalProperties":false}`),
 	},
 	{
-		Name:        AddTodo,
-		Description: "Add a to-do: a todo node, in a drawer whose fields say whose it is and whether it is done. " + references,
-		Schema: json.RawMessage(`{"type":"object","properties":{` + placed + `},` +
+		Name: AddTodo,
+		Description: "Add a to-do: a todo node, planned, with whom it is assigned to and when it is due. " +
+			"The person who answers for it is your owner. " + references,
+		Schema: json.RawMessage(`{"type":"object","properties":{` + placed + `,` +
+			`"assignee":{"type":"string","description":"Whom it is assigned to, by the id a mention of them holds; me for you"},` +
+			`"due":{"type":"string","description":"The day it is due, YYYY-MM-DD"}},` +
 			`"required":["name"],"additionalProperties":false}`),
 	},
 	{
-		Name:        AssignTodo,
-		Description: "Assign a to-do to someone: its person field names them, which wakes them if they are a bot.",
+		Name: AssignTodo,
+		Description: "Assign a to-do to someone, which wakes them if they are a bot; its drawer's person field, " +
+			"where it has one, names them too.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"id":{"type":"string","description":"The to-do's id"},` +
 			`"who":{"type":"string","description":"Whom to assign it to, by the id a mention of them holds; me for you"},` +
-			`"field":{"type":"string","description":"The person field to set; the drawer's first one where left out"}},` +
+			`"field":{"type":"string","description":"The person field to set as well; the drawer's first one where left out"}},` +
 			`"required":["id","who"],"additionalProperties":false}`),
 	},
 	{
 		Name: FinishTodo,
-		Description: "Mark a to-do done: a checkbox field is ticked, or a select field takes its done option; " +
-			"where its drawer has neither, each open box of its body's checklist is ticked.",
+		Description: "Mark a to-do done: its status is done, and a checkbox field is ticked, or a select field " +
+			"takes its done option; where its drawer has neither, each open box of its body's checklist is ticked.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"id":{"type":"string","description":"The to-do's id"},` +
 			`"field":{"type":"string","description":"The field that says it is done; the drawer's first checkbox, ` +
@@ -447,6 +454,13 @@ type placedArguments struct {
 	Name       string              `json:"name"`
 	Body       *string             `json:"body"`
 	Properties document.Properties `json:"properties"`
+	// A meeting's fixed fields (ADR-0294).
+	Start     *time.Time `json:"start"`
+	End       *time.Time `json:"end"`
+	Attendees []string   `json:"attendees"`
+	// A to-do's fixed fields (ADR-0294).
+	Assignee string `json:"assignee"`
+	Due      string `json:"due"`
 }
 
 // done is what a write is answered: the node as the Cowork keeps it,
@@ -464,13 +478,70 @@ func (a coworkCall) create(ctx context.Context, kind document.NodeType) (any, er
 	if err := arguments(a.call, &args); err != nil {
 		return nil, err
 	}
-	n, err := a.cowork.Create(ctx, a.call.Bot, document.NodeDraft{
-		Parent: args.Parent, Name: args.Name, Type: kind, Body: args.Body, Properties: args.Properties,
-	})
+	d := document.NodeDraft{Parent: args.Parent, Name: args.Name, Type: kind, Body: args.Body, Properties: args.Properties}
+	switch kind {
+	case document.NodeSchedule:
+		s, err := a.schedule(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		d.Schedule = s
+	case document.NodeTodo:
+		who, err := a.who(ctx, args.Assignee)
+		if err != nil {
+			return nil, err
+		}
+		d.Todo = &document.Todo{Assignee: who, Due: args.Due}
+	}
+	n, err := a.cowork.Create(ctx, a.call.Bot, d)
 	if err != nil {
 		return nil, err
 	}
 	return a.wrote(ctx, nil, n), nil
+}
+
+// schedule answers a new meeting's fixed fields: the start given, else
+// the time of day its properties hold, else none, for the store's
+// default.
+func (a coworkCall) schedule(ctx context.Context, args placedArguments) (*document.Schedule, error) {
+	start := args.Start
+	if start == nil {
+		if at, ok := document.Starts(document.Node{Type: document.NodeSchedule, Properties: args.Properties}); ok {
+			start = &at
+		}
+	}
+	if start == nil && args.End == nil && len(args.Attendees) == 0 {
+		return nil, nil
+	}
+	if start == nil {
+		return nil, errors.New("a meeting with an end or attendees needs its start")
+	}
+	attendees := make([]string, 0, len(args.Attendees))
+	for _, one := range args.Attendees {
+		who, err := a.who(ctx, one)
+		if err != nil {
+			return nil, err
+		}
+		attendees = append(attendees, who)
+	}
+	return &document.Schedule{Start: *start, End: args.End, Attendees: attendees}, nil
+}
+
+// who answers how the Cowork names whom a call names: the bot itself
+// for me.
+func (a coworkCall) who(ctx context.Context, named string) (string, error) {
+	if named == "me" {
+		return a.cowork.Self(ctx, a.call.Bot)
+	}
+	return named, nil
+}
+
+// todoOf answers n's fixed to-do fields, to change.
+func todoOf(n document.Node) document.Todo {
+	if n.Todo == nil {
+		return document.Todo{}
+	}
+	return *n.Todo
 }
 
 // wrote answers a write, waking on the personal Cowork the bots it
@@ -598,16 +669,20 @@ func (a coworkCall) assign(ctx context.Context) (any, error) {
 		return nil, err
 	}
 	f, ok := fieldOf(d, args.Field, document.FieldPerson)
-	if !ok || f.Kind != document.FieldPerson {
+	if args.Field != "" && (!ok || f.Kind != document.FieldPerson) {
 		return nil, fmt.Errorf("the to-do's drawer has no person field %q", args.Field)
 	}
-	who := args.Who
-	if who == "me" {
-		if who, err = a.cowork.Self(ctx, a.call.Bot); err != nil {
-			return nil, err
-		}
+	who, err := a.who(ctx, args.Who)
+	if err != nil {
+		return nil, err
 	}
-	return a.change(ctx, n, document.NodeChange{Properties: merged(n.Properties, map[string]any{f.Name: who})})
+	t := todoOf(n)
+	t.Assignee = who
+	c := document.NodeChange{Todo: &t}
+	if ok {
+		c.Properties = merged(n.Properties, map[string]any{f.Name: who})
+	}
+	return a.change(ctx, n, c)
 }
 
 // doneOptions are the options of a select field that say a to-do is
@@ -647,23 +722,25 @@ func (a coworkCall) finish(ctx context.Context) (any, error) {
 			}
 		}
 	}
+	t := todoOf(n)
+	t.Status = document.TodoDone
+	c := document.NodeChange{Todo: &t}
 	switch {
 	case ok && f.Kind == document.FieldCheckbox:
-		return a.change(ctx, n, document.NodeChange{Properties: merged(n.Properties, map[string]any{f.Name: true})})
+		c.Properties = merged(n.Properties, map[string]any{f.Name: true})
 	case ok && f.Kind == document.FieldSelect:
 		option, has := doneOption(f)
 		if !has {
 			return nil, fmt.Errorf("the field %q has no option that says done", f.Name)
 		}
-		return a.change(ctx, n, document.NodeChange{Properties: merged(n.Properties, map[string]any{f.Name: option})})
+		c.Properties = merged(n.Properties, map[string]any{f.Name: option})
 	case ok || args.Field != "":
 		return nil, fmt.Errorf("the field %q does not say whether the to-do is done", args.Field)
+	case strings.Contains(n.Body, "- [ ]"):
+		body := strings.ReplaceAll(n.Body, "- [ ]", "- [x]")
+		c.Body, c.Version = &body, n.Version
 	}
-	if !strings.Contains(n.Body, "- [ ]") {
-		return nil, errors.New("nothing in the to-do says whether it is done: name a field")
-	}
-	body := strings.ReplaceAll(n.Body, "- [ ]", "- [x]")
-	return a.change(ctx, n, document.NodeChange{Body: &body, Version: n.Version})
+	return a.change(ctx, n, c)
 }
 
 type appendArguments struct {

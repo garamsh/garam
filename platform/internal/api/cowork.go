@@ -226,7 +226,14 @@ func (s *Server) CreateCoworkNode(w http.ResponseWriter, r *http.Request, orgSlu
 		writeError(w, err)
 		return
 	}
-	n, err := s.cowork.CreateNode(r.Context(), c.org, c.user.GRN.String(), draftFromAPI(body))
+	d := draftFromAPI(body)
+	if d.Type == document.NodeTodo {
+		if err := s.botAccountable(r.Context(), c, &d.Todo); err != nil {
+			writeError(w, err)
+			return
+		}
+	}
+	n, err := s.cowork.CreateNode(r.Context(), c.org, c.user.GRN.String(), d)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -266,7 +273,14 @@ func (s *Server) ChangeCoworkNode(w http.ResponseWriter, r *http.Request, orgSlu
 	// newly calls on; one that cannot be read leaves the change to
 	// answer for itself.
 	before, beforeErr := s.cowork.Node(r.Context(), c.org, id)
-	n, err := s.cowork.ChangeNode(r.Context(), c.org, c.user.GRN.String(), id, changeFromAPI(body))
+	ch := changeFromAPI(body)
+	if ch.Todo != nil {
+		if err := s.botAccountable(r.Context(), c, &ch.Todo); err != nil {
+			writeError(w, err)
+			return
+		}
+	}
+	n, err := s.cowork.ChangeNode(r.Context(), c.org, c.user.GRN.String(), id, ch)
 	if err != nil {
 		writeError(w, err)
 		return

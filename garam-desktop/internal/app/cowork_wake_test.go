@@ -79,7 +79,7 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 	for name, when := range map[string]time.Time{"Standup": at.Add(time.Minute), "Earlier": at.Add(-time.Minute)} {
 		_, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Parent: "Meetings", Name: name,
-			Properties: document.Properties{"When": when.Format(time.RFC3339), "Who": "mira"}})
+			Schedule: &document.Schedule{Start: when, Attendees: []string{"mira"}}})
 		require.NoError(t, err)
 	}
 

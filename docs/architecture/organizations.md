@@ -332,7 +332,8 @@ beside its documents until #2890.
   which it alone writes and its owner reads. A body links
   `[name](node:<id>)` and mentions `[@name](person:<GRN>)`;
   `listCoworkBacklinks` answers the nodes linking one, and a write or a
-  meeting's start mails each registered bot it newly calls on
+  meeting's start mails each registered bot it newly calls on; a to-do
+  a bot writes naming no one accountable is its owner's to answer for
   ([ADR-0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)).
 
 ### Presence and work

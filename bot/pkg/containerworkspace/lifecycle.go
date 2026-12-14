@@ -194,7 +194,8 @@ func (p *Provider) startContainer(ctx context.Context, id string) error {
 }
 
 // createAgain answers a Create of a name that has a container: the same spec is the same
-// workspace, and another is a conflict.
+// workspace, one that differs in the workload alone replaces the container and keeps the volumes
+// (LIFE-7), and one that asks another data volume is a conflict.
 func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, c container.InspectResponse) (v1alpha1.Workspace, bool, error) {
 	if !p.ours(c, name) {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s was made by another creator", v1alpha1.ErrConflict, name)
@@ -203,8 +204,13 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
+	if difference := v1alpha1.DataDifference(held, spec); difference != "" {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
+	}
 	if !v1alpha1.SameSpec(held, spec) {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
+		if c, err = p.replace(ctx, name, spec, c); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
 	}
 	if err := p.refuseNetwork(ctx, name, c); err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -215,6 +221,48 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	ws, err := p.Get(ctx, name)
 
 	return ws, false, err
+}
+
+// replace makes the workspace's container again of spec, on the data and helper volumes it had, and
+// starts it where the one it replaces ran (LIFE-7). An image that runs as root is refused before
+// anything is removed.
+func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, held container.InspectResponse) (container.InspectResponse, error) {
+	user, err := p.ensureImage(ctx, spec.Image)
+	if err != nil {
+		return container.InspectResponse{}, err
+	}
+	if rootUser(user) {
+		return container.InspectResponse{}, fmt.Errorf("%w: the image runs as root (User %q), which no workspace may", v1alpha1.ErrInvalid, user)
+	}
+	if _, err := p.engine.ContainerRemove(ctx, p.objectName(name), client.ContainerRemoveOptions{Force: true}); err != nil && !cerrdefs.IsNotFound(err) {
+		return container.InspectResponse{}, fmt.Errorf("remove container %s: %w", p.objectName(name), err)
+	}
+	if err := p.removeHolder(ctx, name); err != nil {
+		return container.InspectResponse{}, err
+	}
+	mode, err := p.networkMode(ctx, name, spec.Egress)
+	if err != nil {
+		return container.InspectResponse{}, err
+	}
+	config, host, err := p.containerFor(name, spec, mode)
+	if err != nil {
+		return container.InspectResponse{}, err
+	}
+	created, err := p.engine.ContainerCreate(ctx, client.ContainerCreateOptions{Name: p.objectName(name), Config: config, HostConfig: host})
+	if err != nil {
+		return container.InspectResponse{}, fmt.Errorf("create container %s: %w", p.objectName(name), err)
+	}
+	if held.State != nil && held.State.Running {
+		if err := p.startContainer(ctx, created.ID); err != nil {
+			return container.InspectResponse{}, err
+		}
+	}
+	c, found, err := p.inspect(ctx, name)
+	if err == nil && !found {
+		err = fmt.Errorf("container %s is gone after it was made again", p.objectName(name))
+	}
+
+	return c, err
 }
 
 // ours reports whether c is the container of the workspace name of this place.

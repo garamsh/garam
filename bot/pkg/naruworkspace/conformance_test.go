@@ -30,5 +30,10 @@ func TestConformance_Machineapifake(t *testing.T) {
 		Timeout:   30 * time.Second,
 		// The caller's secret the suite's bindings name (GATE-2).
 		BoundSecret: "conformance",
+		NoReplace:   noReplace,
 	})
 }
+
+// noReplace is why a Machine's workload is not replaced (LIFE-7): naru's Machine API compares the
+// spec it was given and changes no Machine.
+const noReplace = "naru's Machine API changes no Machine"

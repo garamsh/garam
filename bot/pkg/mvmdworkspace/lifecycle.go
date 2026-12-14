@@ -46,7 +46,7 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		return v1alpha1.Workspace{}, false, err
 	}
 	if machine != nil {
-		return p.createAgain(ctx, name, spec, machine)
+		return p.createAgain(ctx, name, spec, annotations, machine)
 	}
 	if err := p.checkSnapshot(ctx, spec); err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -65,8 +65,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 }
 
 // createAgain answers a Create of a name that has a Machine: the same spec is the same
-// workspace, and another is a conflict.
-func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, m *mvmd.Machine) (v1alpha1.Workspace, bool, error) {
+// workspace, one that differs in the workload alone replaces the Machine on the same data disk
+// (LIFE-7), and one that asks another data volume is a conflict.
+func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, annotations map[string]string, m *mvmd.Machine) (v1alpha1.Workspace, bool, error) {
 	held, ours, err := specOf(m)
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -74,8 +75,16 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	if !ours {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s was made by another creator", v1alpha1.ErrConflict, name)
 	}
+	if difference := v1alpha1.DataDifference(held, spec); difference != "" {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
+	}
 	if !v1alpha1.SameSpec(held, spec) {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
+		if err := p.replace(ctx, name, spec, annotations, m.GetState() == mvmd.MachineState_MACHINE_STATE_RUNNING); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
+		ws, err := p.Get(ctx, name)
+
+		return ws, false, err
 	}
 	// A Create cut short between making the Machine and starting it leaves it never started.
 	if m.GetState() == mvmd.MachineState_MACHINE_STATE_CREATED {
@@ -86,6 +95,34 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	ws, err := p.Get(ctx, name)
 
 	return ws, false, err
+}
+
+// replace makes the workspace's Machine again of spec on the data disk it had, and starts it where
+// running says the one it replaces ran (LIFE-7). The disk is never deleted here.
+func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, annotations map[string]string, running bool) error {
+	repository, digest, _ := strings.Cut(spec.Image, "@")
+	if _, err := p.client.PullImage(ctx, &mvmd.PullImageRequest{Image: &mvmd.ImageRef{Repository: repository, Digest: digest}}); err != nil {
+		if notFound(err) {
+			return fmt.Errorf("%w: image %s: %v", v1alpha1.ErrInvalid, spec.Image, err)
+		}
+
+		return translate("pull "+spec.Image, err)
+	}
+	id := p.id(name)
+	if _, err := p.client.StopMachine(ctx, &mvmd.StopMachineRequest{MachineId: id, GracePeriod: durationpb.New(0)}); err != nil && !notFound(err) {
+		return translate("stop Machine "+id, err)
+	}
+	if _, err := p.client.DeleteMachine(ctx, &mvmd.DeleteMachineRequest{MachineId: id}); err != nil && !notFound(err) {
+		return translate("delete Machine "+id, err)
+	}
+	if _, err := p.client.CreateMachine(ctx, p.machineRequest(name, spec, digest, annotations)); err != nil {
+		return translate("create the Machine", err)
+	}
+	if !running {
+		return nil
+	}
+
+	return p.start(ctx, name)
 }
 
 // checkSnapshot refuses a spec whose snapshot is missing or of another size (SNAP-2), which mvmd

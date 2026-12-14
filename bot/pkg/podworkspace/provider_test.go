@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,9 +125,72 @@ func TestCreateMakesClaimPolicyAndPodAndIsIdempotent(t *testing.T) {
 	assert.False(t, created, "the same spec is the same workspace")
 
 	other := testSpec()
-	other.Resources.CPU = 2
+	other.Resources.DiskBytes = 2 << 30
 	_, _, err = f.provider.Create(ctx, "one", other)
-	assert.ErrorIs(t, err, v1alpha1.ErrConflict)
+	assert.ErrorIs(t, err, v1alpha1.ErrConflict, "another data volume")
+}
+
+// An upgrade's image is a new workload on the same claim: the Pod is made again of the new spec, and
+// the claim, which binds the data volume, is the one the workspace had (LIFE-7, garamsh/garam#2267).
+func TestCreateUnderAnotherImageReplacesThePodAndKeepsTheClaim(t *testing.T) {
+	f := newFixture(t, true, false)
+	ctx := t.Context()
+	_, _, err := f.provider.Create(ctx, "one", testSpec())
+	require.NoError(t, err)
+	f.run(t, "one")
+	before, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+
+	upgraded := testSpec()
+	upgraded.Image = "registry.example/image@sha256:" + strings.Repeat("c", 64)
+	upgraded.Resources.CPU = 2
+	upgraded.Labels = map[string]string{"bot": "g10-bot"}
+	upgraded.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("10.0.0.0/8"), Protocol: v1alpha1.ProtocolTCP}}
+	ws, created, err := f.provider.Create(ctx, "one", upgraded)
+	require.NoError(t, err)
+	assert.False(t, created)
+	assert.Equal(t, upgraded.Image, ws.Spec.Image, "the read answers the new spec")
+	assert.NotEqual(t, v1alpha1.PhaseRunning, ws.Status.Phase, "the new Pod has not started yet")
+
+	claim, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, before.UID, claim.UID, "the claim, and the data volume it binds, is kept")
+	assert.Equal(t, "g10-bot", claim.Labels["bot"])
+	pod, err := f.kube.CoreV1().Pods(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, upgraded.Image, pod.Spec.Containers[0].Image, "the Pod runs the new image")
+	assert.Equal(t, "g10-bot", pod.Labels["bot"])
+	policy, err := f.kube.NetworkingV1().NetworkPolicies(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Len(t, policy.Spec.Egress, 1, "the policy holds the new egress")
+
+	_, created, err = f.provider.Create(ctx, "one", upgraded)
+	require.NoError(t, err)
+	assert.False(t, created, "the new spec is now the workspace's")
+}
+
+// A stopped workspace keeps no Pod while its spec changes: its next start makes one of the new spec.
+func TestCreateUnderAnotherImageOfAStoppedWorkspaceMakesNoPodUntilItStarts(t *testing.T) {
+	f := newFixture(t, false, false)
+	ctx := t.Context()
+	_, _, err := f.provider.Create(ctx, "one", testSpec())
+	require.NoError(t, err)
+	_, err = f.provider.Stop(ctx, "one", 0)
+	require.NoError(t, err)
+
+	upgraded := testSpec()
+	upgraded.Image = "registry.example/image@sha256:" + strings.Repeat("c", 64)
+	ws, _, err := f.provider.Create(ctx, "one", upgraded)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseStopped, ws.Status.Phase)
+	_, err = f.kube.CoreV1().Pods(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.True(t, isNotFound(err), "no Pod while stopped: %v", err)
+
+	_, err = f.provider.Start(ctx, "one")
+	require.NoError(t, err)
+	pod, err := f.kube.CoreV1().Pods(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, upgraded.Image, pod.Spec.Containers[0].Image)
 }
 
 func TestCreateRefusesWhatTheClusterCannotDo(t *testing.T) {

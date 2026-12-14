@@ -133,6 +133,7 @@ Interface 3's errors reach the client so:
   - **What it does.**
     - It creates the workspace where none exists, and starts it where it is stopped.
     - A workspace its place stopped on its own (interface 3 LIFE-6), as a Machine its host stopped for its egress, is not started: it is answered `stopped` with the place's reason, `egress-limit` for that stop, until someone answerable for it starts it.
+    - Where the workspace was made under another workload, as before an upgrade of the place's image, interface 3's `Create` replaces the workload and keeps the data volume (its LIFE-7). Where it holds another data volume than the class asks, a disk of another size, it is answered 422 `unsupported` naming the difference, and nothing of its data is deleted.
     - Where it has failed, it recreates the workspace's workload, keeping its data volume as a stop and a start do. An interface 3 implementation whose failed workspace has lost its volume answers `failed` with that reason.
     - Otherwise it changes nothing.
     - **What a start loses.** A stop and a recovery keep the data volume alone, and the token directory is not on it, so an acquire that started or recovered the workspace leaves no token there. The client writes its tokens again with FILE-1 after such an acquire, as TOK-2 writes them.

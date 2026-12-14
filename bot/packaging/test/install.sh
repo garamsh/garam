@@ -87,6 +87,15 @@ grep -q "implicit active: *auth_admin$" /tmp/mode-action || fail "$mode_action d
 daemon_args() { tr '\0' ' ' <"/proc/$(systemctl show -p MainPID --value "$unit")/cmdline"; }
 ! daemon_args | grep -q -- --sandbox-developer-mode || fail "the daemon starts in developer mode with no file"
 
+# The action that gives the daemon an engine login is bound to "garam-bot engine-login" alone, and the
+# start script names the folder it writes (ADR 0089).
+login_action=sh.garam.bot.engine-login
+pkaction --action-id "$login_action" --verbose >/tmp/login-action || fail "polkit does not list $login_action"
+grep -q "exec.path -> /usr/bin/garam-bot$" /tmp/login-action || fail "$login_action names another program"
+grep -q "exec.argv1 -> engine-login$" /tmp/login-action || fail "$login_action is not bound to the engine-login subcommand"
+grep -q "implicit active: *auth_admin$" /tmp/login-action || fail "$login_action does not ask for an administrator"
+daemon_args | grep -q -- --engine-login-dir=/var/lib/garam-bot-daemon/engines || fail "the daemon is not given the packaged engine login folder"
+
 # A process of person's, running before the admission, reaches the socket once admitted, with no
 # restart of it or of the daemon.
 pid=$(systemctl show -p MainPID --value "$unit")
@@ -110,7 +119,7 @@ answered 000
 # action, so its success shows that pkexec picks that action for "garam-bot admit".
 cat >/etc/polkit-1/rules.d/10-install-test.rules <<RULES
 polkit.addRule(function(action, subject) {
-	if ((action.id == "$action" || action.id == "$mode_action") && subject.user == "outsider") return polkit.Result.YES;
+	if ((action.id == "$action" || action.id == "$mode_action" || action.id == "$login_action") && subject.user == "outsider") return polkit.Result.YES;
 });
 RULES
 sleep 2
@@ -121,6 +130,21 @@ runuser -u outsider -- pkexec garam-bot developer-mode on || fail "pkexec garam-
 [ -e /etc/garam-bot/developer-mode ] || fail "no developer mode file after turning it on"
 systemctl is-active --quiet "$unit" || fail "$unit is not active after turning developer mode on"
 daemon_args | grep -q -- --sandbox-developer-mode || fail "the restarted daemon is not in developer mode"
+# Run by pkexec, the import takes a Codex login on its standard input, gives the copy to the daemon's
+# account and prints nothing of it; it refuses a flag, which could name another folder.
+b64url() { printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_'; }
+id_token="$(b64url '{"alg":"none"}').$(b64url '{"iss":"https://auth.example","sub":"person"}').$(b64url sig)"
+printf '{"tokens":{"id_token":"%s","refresh_token":"secret-refresh"}}' "$id_token" |
+	runuser -u outsider -- pkexec garam-bot engine-login import codex >/tmp/import 2>&1 ||
+	{ cat /tmp/import; fail "pkexec garam-bot engine-login import codex failed"; }
+! grep -q secret-refresh /tmp/import || fail "the import printed the login"
+engines=/var/lib/garam-bot-daemon/engines
+mode "$engines" "700 garam-bot:garam-bot-users"
+mode "$engines/codex" "700 garam-bot:garam-bot-users"
+mode "$engines/codex/auth.json" "600 garam-bot:garam-bot-users"
+! printf '{}' | runuser -u outsider -- pkexec garam-bot engine-login import codex --dir /tmp/elsewhere >/dev/null 2>&1 ||
+	fail "run by pkexec, the import took a folder of the caller's"
+[ ! -e /tmp/elsewhere ] || fail "run by pkexec, the import wrote a folder of the caller's"
 ! versions outsider >/dev/null 2>&1 || fail "admitting person let outsider reach the socket"
 ! runuser -u outsider -- pkexec garam-bot daemon --help >/dev/null 2>&1 ||
 	fail "the action lets pkexec run another subcommand"

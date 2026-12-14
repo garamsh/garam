@@ -102,6 +102,17 @@ export const ko: Record<Word, string> = {
     "앱에서 로그인하지 않습니다. 이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”를 실행하세요.",
   "newBot.engineLogin":
     "이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”로 데몬에 그 로그인을 넘기세요. 이 엔진을 쓰는 모든 봇이 같은 로그인을 사용합니다.",
+  "newBot.engineImport": "이 PC의 {engine} 로그인을 데몬에 넘기기",
+  "newBot.engineImporting": "비밀번호를 기다리는 중…",
+  "newBot.engineImported":
+    "데몬이 이 PC의 {engine} 로그인을 받았습니다. {engine}을 쓰는 모든 봇이 이 로그인을 사용합니다.",
+  "newBot.engineImportNone":
+    "이 계정에는 아직 {engine} 로그인이 없습니다. 먼저 “{command}”로 로그인한 뒤 다시 시도하세요.",
+  "newBot.engineImportNoPkexec":
+    "이 PC에는 비밀번호를 물을 pkexec가 없습니다. 위 명령을 터미널에서 실행하세요.",
+  "newBot.engineImportRefused":
+    "비밀번호를 입력하지 않아 데몬이 로그인을 받지 못했습니다.",
+  "newBot.engineImportFailed": "데몬에 로그인을 넘기지 못했습니다: {reason}",
   "settings.notifications": "알림",
   "settings.look": "화면과 언어",
   "settings.join": "참여 / 만들기",

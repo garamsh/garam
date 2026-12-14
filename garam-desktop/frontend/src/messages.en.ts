@@ -102,6 +102,18 @@ export const en = {
     "Not signed in with the app: sign in on this PC with “{command}”, then run “garam-bot engine-login import {engine}”.",
   "newBot.engineLogin":
     "Sign in on this PC with “{command}”, then give the daemon that login with “garam-bot engine-login import {engine}”. Every bot on this engine uses it.",
+  "newBot.engineImport": "Give the daemon this PC’s {engine} login",
+  "newBot.engineImporting": "Waiting for the password…",
+  "newBot.engineImported":
+    "The daemon has this PC’s {engine} login. Every bot on {engine} uses it.",
+  "newBot.engineImportNone":
+    "This account has no {engine} login yet: sign in with “{command}” first, then try again.",
+  "newBot.engineImportNoPkexec":
+    "This PC has no pkexec to ask for the password: run the command above in a terminal.",
+  "newBot.engineImportRefused":
+    "The password was not given, so the daemon did not get the login.",
+  "newBot.engineImportFailed":
+    "The login was not given to the daemon: {reason}",
   "settings.notifications": "Notifications",
   "settings.look": "Look and language",
   "settings.join": "Join / Create",

@@ -4,7 +4,9 @@
 # group is for scripts: its members are read once, so a change takes effect at the service's next
 # start. A person is admitted live by "garam-bot admit" instead (ADR 0057). The file
 # /etc/garam-bot/developer-mode, which "garam-bot developer-mode on" writes as root, starts it in
-# developer mode (ADR 0078).
+# developer mode (ADR 0078). The engine login folder is in the unit's state directory, where
+# "garam-bot engine-login import" run by pkexec writes; an --engine-login-dir in daemon.env comes after
+# it and replaces it (ADR 0089).
 set -eu
 
 entry=$(getent group garam-bot-users)
@@ -23,4 +25,4 @@ if [ -e /etc/garam-bot/developer-mode ]; then
 fi
 
 # shellcheck disable=SC2086 # each admitted uid is a word of its own, and no flag is a word of none
-exec /usr/bin/garam-bot daemon --socket-group="$gid" $admit $developer "$@"
+exec /usr/bin/garam-bot daemon --socket-group="$gid" --engine-login-dir=/var/lib/garam-bot-daemon/engines $admit $developer "$@"

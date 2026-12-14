@@ -18,6 +18,7 @@ import { App } from "./App";
 import {
   AdmitOutcome,
   DeveloperOutcome,
+  EngineLoginOutcome,
   type Bot,
   type Core,
   Fault,
@@ -105,6 +106,10 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+  importEngineLogin: async () => ({
+    outcome: EngineLoginOutcome.EngineLoginImported,
+    detail: "",
+  }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",

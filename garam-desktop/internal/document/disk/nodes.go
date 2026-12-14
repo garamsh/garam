@@ -79,7 +79,11 @@ func (s *Store) create(author string, d document.NodeDraft) (document.Node, erro
 	if err != nil {
 		return document.Node{}, err
 	}
-	if d, err = d.Prepare(in); err != nil {
+	at := s.now().UTC()
+	if d, err = d.Prepare(in, author, at); err != nil {
+		return document.Node{}, err
+	}
+	if err := s.roomAt(d.Schedule); err != nil {
 		return document.Node{}, err
 	}
 	p := document.Join(parent, d.Name)
@@ -93,10 +97,9 @@ func (s *Store) create(author string, d document.NodeDraft) (document.Node, erro
 	} else if taken {
 		return document.Node{}, document.ErrTaken
 	}
-	at := s.now().UTC()
 	n := document.Node{
 		ID: uuid.NewString(), Path: p, Parent: parent, Name: d.Name, Type: d.Type, Body: *d.Body,
-		Properties: d.Properties, Drawer: d.Drawer, Author: author, Editor: author, Version: 1, CreatedAt: at, ChangedAt: at,
+		Properties: d.Properties, Drawer: d.Drawer, Schedule: d.Schedule, Todo: d.Todo, Author: author, Editor: author, Version: 1, CreatedAt: at, ChangedAt: at,
 	}
 	if err := s.write(n); err != nil {
 		return document.Node{}, err
@@ -138,6 +141,11 @@ func (s *Store) change(editor string, cur document.Node, c document.NodeChange) 
 	if err != nil {
 		return document.Node{}, err
 	}
+	if c.Schedule != nil {
+		if err := s.roomAt(next.Schedule); err != nil {
+			return document.Node{}, err
+		}
+	}
 	next.ChangedAt = s.now().UTC()
 	if err := s.write(next); err != nil {
 		return document.Node{}, err
@@ -151,6 +159,25 @@ func (s *Store) change(editor string, cur document.Node, c document.NodeChange) 
 		}
 	}
 	return next, nil
+}
+
+// roomAt refuses a schedule whose room is not a chat room of the Cowork
+// outside the trash and the bots' memory.
+func (s *Store) roomAt(sc *document.Schedule) error {
+	if sc == nil || sc.Room == "" {
+		return nil
+	}
+	room, err := s.find(sc.Room)
+	if errors.Is(err, document.ErrUnknownNode) {
+		return document.ErrRoom
+	}
+	if err != nil {
+		return err
+	}
+	if room.Type != document.NodeChatRoom || document.InTrash(room.Path) || document.InMemory(room.Path) {
+		return document.ErrRoom
+	}
+	return nil
 }
 
 // refit keeps, in each child of the drawer at p, the values the
@@ -390,7 +417,8 @@ func (s *Store) version(id string, v int) (document.NodeVersion, error) {
 		return document.NodeVersion{}, err
 	}
 	out := document.NodeVersion{
-		Version: h.Version, Kind: h.Kind, Body: body, Properties: h.Properties, Drawer: h.Drawer, Editor: h.Editor,
+		Version: h.Version, Kind: h.Kind, Body: body, Properties: h.Properties, Drawer: h.Drawer,
+		Schedule: h.Schedule, Todo: h.Todo, Editor: h.Editor,
 	}
 	if h.Path != nil {
 		out.Path = *h.Path
@@ -557,4 +585,92 @@ func (s *Store) Tree(_ context.Context) ([]document.Node, error) {
 		return nil
 	})
 	return out, err
+}
+
+// items answers every node of type t outside the trash and the bots'
+// memory that keep holds, without their bodies.
+func (s *Store) items(t document.NodeType, keep func(document.Node) bool) ([]document.Node, error) {
+	out := []document.Node{}
+	err := s.walk("", func(n document.Node) error {
+		if n.Type != t || document.InTrash(n.Path) || document.InMemory(n.Path) || !keep(n) {
+			return nil
+		}
+		n.Body = ""
+		out = append(out, n)
+		return nil
+	})
+	return out, err
+}
+
+// MySchedule implements document.NodeStore.
+func (s *Store) MySchedule(_ context.Context) ([]document.Node, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	out, err := s.items(document.NodeSchedule, func(n document.Node) bool {
+		if n.Schedule == nil {
+			return false
+		}
+		end := n.Schedule.Start
+		if n.Schedule.End != nil {
+			end = *n.Schedule.End
+		}
+		return !end.Before(now)
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(out, func(a, b document.Node) int {
+		return cmp.Or(a.Schedule.Start.Compare(b.Schedule.Start), strings.Compare(a.ID, b.ID))
+	})
+	return out[:min(len(out), document.MyItems)], nil
+}
+
+// MyTodos implements document.NodeStore.
+func (s *Store) MyTodos(_ context.Context) ([]document.Node, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out, err := s.items(document.NodeTodo, func(n document.Node) bool {
+		return n.Todo != nil && n.Todo.Status != document.TodoDone
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(out, func(a, b document.Node) int {
+		x, y := a.Todo.Due, b.Todo.Due
+		switch {
+		case x == y:
+			return cmp.Or(b.ChangedAt.Compare(a.ChangedAt), strings.Compare(a.ID, b.ID))
+		case x == "":
+			return 1
+		case y == "":
+			return -1
+		}
+		return strings.Compare(x, y)
+	})
+	return out[:min(len(out), document.MyItems)], nil
+}
+
+// RecordRun implements document.NodeStore.
+func (s *Store) RecordRun(_ context.Context, bot, id string, r document.TodoRun) (document.Node, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur, err := s.find(id)
+	if err != nil {
+		return document.Node{}, err
+	}
+	at := s.now().UTC()
+	r.At = at
+	next, err := document.ApplyRun(cur, bot, r)
+	if err != nil {
+		return document.Node{}, err
+	}
+	next.ChangedAt = at
+	if err := s.write(next); err != nil {
+		return document.Node{}, err
+	}
+	if err := s.keepVersion(next, document.VersionRun); err != nil {
+		return document.Node{}, err
+	}
+	return next, nil
 }

@@ -429,6 +429,13 @@ export interface Node {
      * File is set on a file node that holds a file.
      */
     "file"?: FileInfo | null;
+
+    /**
+     * Schedule is set on a schedule and Todo on a to-do, and neither on
+     * anything else (ADR-0294).
+     */
+    "schedule"?: Schedule | null;
+    "todo"?: Todo | null;
     "author": string;
     "editor": string;
     "version": number;
@@ -446,6 +453,13 @@ export interface NodeChange {
     "version": number;
     "properties": Properties;
     "drawer": Drawer | null;
+
+    /**
+     * Schedule and Todo replace a schedule's or a to-do's own fields
+     * whole; a to-do's runs are kept.
+     */
+    "schedule": Schedule | null;
+    "todo": Todo | null;
 }
 
 /**
@@ -471,6 +485,13 @@ export interface NodeDraft {
      * drawer where nil.
      */
     "drawer": Drawer | null;
+
+    /**
+     * Schedule is a new schedule's, from the next whole hour where nil;
+     * Todo a new to-do's, planned and the owner's where nil.
+     */
+    "schedule": Schedule | null;
+    "todo": Todo | null;
 }
 
 /**
@@ -513,8 +534,30 @@ export interface NodeVersion {
     "body": string;
     "properties": Properties;
     "drawer"?: Drawer | null;
+    "schedule"?: Schedule | null;
+    "todo"?: Todo | null;
     "editor": string;
     "at": string;
+}
+
+/**
+ * Person is one who can attend a schedule or be assigned a to-do: a
+ * person or a bot of the space, by the ID its nodes name them by.
+ */
+export interface Person {
+    "id": string;
+    "name": string;
+
+    /**
+     * Bot says the one is a bot, which a to-do keeps a person
+     * accountable for.
+     */
+    "bot": boolean;
+
+    /**
+     * You says the one is the person reading.
+     */
+    "you": boolean;
 }
 
 /**
@@ -604,6 +647,40 @@ export interface Rule {
     "folder": string;
     "participant": string;
     "level": Level;
+}
+
+/**
+ * RunOutcome is how a bot's run on a to-do ended.
+ */
+export enum RunOutcome {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The outcomes of a run.
+     */
+    RunDone = "done",
+    RunFailed = "failed",
+};
+
+/**
+ * Schedule is what a schedule node says of itself.
+ */
+export interface Schedule {
+    "start": string;
+    "end"?: string | null;
+
+    /**
+     * Attendees are the participants it is for, by ID.
+     */
+    "attendees": string[] | null;
+
+    /**
+     * Room is the ID of the chat room node it is held in, if any.
+     */
+    "room"?: string;
 }
 
 /**
@@ -735,6 +812,62 @@ export interface Summary {
     "createdAt": string;
     "changedAt": string;
 }
+
+/**
+ * Todo is what a to-do node says of itself.
+ */
+export interface Todo {
+    /**
+     * Assignee is the participant doing it, by ID, if anyone.
+     */
+    "assignee"?: string;
+
+    /**
+     * Accountable is the person who answers for it, which a bot never
+     * is: the owner.
+     */
+    "accountable": string;
+    "status": TodoStatus;
+
+    /**
+     * Due is a YYYY-MM-DD date, if it has one.
+     */
+    "due"?: string;
+
+    /**
+     * Runs are the assignee bots' runs, the oldest first. A person's
+     * write keeps them as they are.
+     */
+    "runs": TodoRun[] | null;
+}
+
+/**
+ * TodoRun is one run of a bot on the to-do assigned to it.
+ */
+export interface TodoRun {
+    "bot": string;
+    "at": string;
+    "outcome": RunOutcome;
+    "note"?: string;
+}
+
+/**
+ * TodoStatus is where a to-do stands.
+ */
+export enum TodoStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The statuses of a to-do.
+     */
+    TodoPlanned = "planned",
+    TodoDoing = "doing",
+    TodoWaiting = "waiting",
+    TodoDone = "done",
+};
 
 /**
  * Version is one step of a document's history. Every change to it is

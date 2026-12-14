@@ -729,6 +729,7 @@ const (
 	CoworkVersionFile    CoworkNodeVersionKind = "file"
 	CoworkVersionMove    CoworkNodeVersionKind = "move"
 	CoworkVersionRestore CoworkNodeVersionKind = "restore"
+	CoworkVersionRun     CoworkNodeVersionKind = "run"
 	CoworkVersionTrash   CoworkNodeVersionKind = "trash"
 )
 
@@ -745,7 +746,51 @@ func (e CoworkNodeVersionKind) Valid() bool {
 		return true
 	case CoworkVersionRestore:
 		return true
+	case CoworkVersionRun:
+		return true
 	case CoworkVersionTrash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkRunOutcome.
+const (
+	CoworkRunDone   CoworkRunOutcome = "done"
+	CoworkRunFailed CoworkRunOutcome = "failed"
+)
+
+// Valid indicates whether the value is a known member of the CoworkRunOutcome enum.
+func (e CoworkRunOutcome) Valid() bool {
+	switch e {
+	case CoworkRunDone:
+		return true
+	case CoworkRunFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkTodoStatus.
+const (
+	CoworkTodoDoing   CoworkTodoStatus = "doing"
+	CoworkTodoDone    CoworkTodoStatus = "done"
+	CoworkTodoPlanned CoworkTodoStatus = "planned"
+	CoworkTodoWaiting CoworkTodoStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the CoworkTodoStatus enum.
+func (e CoworkTodoStatus) Valid() bool {
+	switch e {
+	case CoworkTodoDoing:
+		return true
+	case CoworkTodoDone:
+		return true
+	case CoworkTodoPlanned:
+		return true
+	case CoworkTodoWaiting:
 		return true
 	default:
 		return false
@@ -2797,8 +2842,14 @@ type CoworkNode struct {
 	// Reserved Set on the two drawers garam keeps.
 	Reserved *CoworkNodeReserved `json:"reserved,omitempty"`
 
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
 	// Size The bytes it keeps, its file included, its versions not.
 	Size int64 `json:"size"`
+
+	// Todo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+	Todo *CoworkTodo `json:"todo,omitempty"`
 
 	// TrashedFrom Set on a node moved to the trash, the path of the drawer it was in, empty for the top.
 	TrashedFrom *string        `json:"trashedFrom,omitempty"`
@@ -2819,6 +2870,12 @@ type CoworkNodeChange struct {
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
 	Properties *CoworkProperties `json:"properties,omitempty"`
 
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
+	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+	Todo *CoworkTodoDraft `json:"todo,omitempty"`
+
 	// Version The version the body was written over.
 	Version *int `json:"version,omitempty"`
 }
@@ -2836,7 +2893,13 @@ type CoworkNodeDraft struct {
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
 	Properties *CoworkProperties `json:"properties,omitempty"`
-	Type       *CoworkNodeType   `json:"type,omitempty"`
+
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
+	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+	Todo *CoworkTodoDraft `json:"todo,omitempty"`
+	Type *CoworkNodeType  `json:"type,omitempty"`
 }
 
 // CoworkNodeList defines model for CoworkNodeList.
@@ -2873,7 +2936,13 @@ type CoworkNodeVersion struct {
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
 	Properties CoworkProperties `json:"properties"`
-	Version    int              `json:"version"`
+
+	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+	Schedule *CoworkSchedule `json:"schedule,omitempty"`
+
+	// Todo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+	Todo    *CoworkTodo `json:"todo,omitempty"`
+	Version int         `json:"version"`
 }
 
 // CoworkNodeVersionKind defines model for CoworkNodeVersion.Kind.
@@ -2934,6 +3003,70 @@ type CoworkRoomMessageList struct {
 	// Next The `before` of the page of older messages, absent on the first.
 	Next *string `json:"next,omitempty"`
 }
+
+// CoworkRunOutcome defines model for CoworkRunOutcome.
+type CoworkRunOutcome string
+
+// CoworkSchedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+type CoworkSchedule struct {
+	// Attendees The members and bots it is for, each by GRN and once.
+	Attendees []string `json:"attendees"`
+
+	// End Not before `start`.
+	End *time.Time `json:"end,omitempty"`
+
+	// Room The ID of the chat room node of the same Cowork it is held in.
+	Room  *string   `json:"room,omitempty"`
+	Start time.Time `json:"start"`
+}
+
+// CoworkTodo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+type CoworkTodo struct {
+	// Accountable The GRN of the member who answers for it, never a bot.
+	Accountable string `json:"accountable"`
+
+	// Assignee The GRN of the member or bot doing it.
+	Assignee *string `json:"assignee,omitempty"`
+
+	// Due The day it is due, `YYYY-MM-DD`.
+	Due *string `json:"due,omitempty"`
+
+	// Runs The assignee bots' runs, the oldest first.
+	Runs   []CoworkTodoRun  `json:"runs"`
+	Status CoworkTodoStatus `json:"status"`
+}
+
+// CoworkTodoDraft A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+type CoworkTodoDraft struct {
+	// Accountable The GRN of the member who answers for it, never a bot.
+	Accountable *string `json:"accountable,omitempty"`
+
+	// Assignee The GRN of the member or bot doing it.
+	Assignee *string `json:"assignee,omitempty"`
+
+	// Due The day it is due, `YYYY-MM-DD`.
+	Due    *string           `json:"due,omitempty"`
+	Status *CoworkTodoStatus `json:"status,omitempty"`
+}
+
+// CoworkTodoRun defines model for CoworkTodoRun.
+type CoworkTodoRun struct {
+	At time.Time `json:"at"`
+
+	// Bot The GRN of the bot that ran.
+	Bot     string           `json:"bot"`
+	Note    *string          `json:"note,omitempty"`
+	Outcome CoworkRunOutcome `json:"outcome"`
+}
+
+// CoworkTodoRunReport defines model for CoworkTodoRunReport.
+type CoworkTodoRunReport struct {
+	Note    *string          `json:"note,omitempty"`
+	Outcome CoworkRunOutcome `json:"outcome"`
+}
+
+// CoworkTodoStatus defines model for CoworkTodoStatus.
+type CoworkTodoStatus string
 
 // CoworkUsage defines model for CoworkUsage.
 type CoworkUsage struct {
@@ -5572,6 +5705,9 @@ type PostBotChatMessageJSONRequestBody = ChatDraft
 // PostBotCoworkRoomMessageJSONRequestBody defines body for PostBotCoworkRoomMessage for application/json ContentType.
 type PostBotCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
 
+// RecordCoworkTodoRunJSONRequestBody defines body for RecordCoworkTodoRun for application/json ContentType.
+type RecordCoworkTodoRunJSONRequestBody = CoworkTodoRunReport
+
 // SetBotIsolationJSONRequestBody defines body for SetBotIsolation for application/json ContentType.
 type SetBotIsolationJSONRequestBody = BotIsolationBody
 
@@ -6612,6 +6748,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyCoworkSchedule The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+	ListMyCoworkSchedule(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyCoworkTodos The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+	ListMyCoworkTodos(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
@@ -8198,6 +8348,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
 	PostBotCoworkRoomMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	RecordCoworkTodoRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	RecordCoworkTodoRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IssueRegisteredBotCredential Issue the credential a registered bot acts with. Requires the registration's owner.
 	//
@@ -10611,6 +10779,40 @@ func (c *Client) WithdrawOrgConsent(ctx context.Context, org Org, otherSlug Othe
 // Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 func (c *Client) GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGrantOrgConsentRequest(c.Server, org, otherSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyCoworkSchedule The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+//
+// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+//
+// Corresponds with GET /orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+func (c *Client) ListMyCoworkSchedule(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyCoworkScheduleRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyCoworkTodos The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+//
+// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+//
+// Corresponds with GET /orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+func (c *Client) ListMyCoworkTodos(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyCoworkTodosRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -14147,6 +14349,44 @@ func (c *Client) PostBotCoworkRoomMessageWithBody(ctx context.Context, org Org, 
 // Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
 func (c *Client) PostBotCoworkRoomMessage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostBotCoworkRoomMessageRequest(c.Server, org, registeredBotSlug, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+//
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+func (c *Client) RecordCoworkTodoRunWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordCoworkTodoRunRequestWithBody(c.Server, org, registeredBotSlug, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+//
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+func (c *Client) RecordCoworkTodoRun(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordCoworkTodoRunRequest(c.Server, org, registeredBotSlug, coworkNodeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18694,6 +18934,74 @@ func NewGrantOrgConsentRequest(server string, org Org, otherSlug OtherSlug) (*ht
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyCoworkScheduleRequest constructs an http.Request for the ListMyCoworkSchedule method
+func NewListMyCoworkScheduleRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/my-schedule"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyCoworkTodosRequest constructs an http.Request for the ListMyCoworkTodos method
+func NewListMyCoworkTodosRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/my-todos"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -25786,6 +26094,67 @@ func NewPostBotCoworkRoomMessageRequestWithBody(server string, org Org, register
 	return req, nil
 }
 
+// NewRecordCoworkTodoRunRequest calls the generic RecordCoworkTodoRun builder with application/json body
+func NewRecordCoworkTodoRunRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRecordCoworkTodoRunRequestWithBody(server, org, registeredBotSlug, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewRecordCoworkTodoRunRequestWithBody constructs an http.Request for the RecordCoworkTodoRun method, with any body, and a specified content type
+func NewRecordCoworkTodoRunRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/cowork/nodes/" + pathParam2 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewIssueRegisteredBotCredentialRequest constructs an http.Request for the IssueRegisteredBotCredential method
 func NewIssueRegisteredBotCredentialRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
 	var err error
@@ -28225,6 +28594,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
 	GrantOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*GrantOrgConsentResponse, error)
 
+	// ListMyCoworkScheduleWithResponse The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+	ListMyCoworkScheduleWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkScheduleResponse, error)
+
+	// ListMyCoworkTodosWithResponse The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+	ListMyCoworkTodosWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkTodosResponse, error)
+
 	// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
 	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
@@ -29980,6 +30367,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages (the `PostBotCoworkRoomMessage` operationId).
 	PostBotCoworkRoomMessageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body PostBotCoworkRoomMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostBotCoworkRoomMessageResponse, error)
+
+	// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	RecordCoworkTodoRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error)
+
+	// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+	//
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+	RecordCoworkTodoRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error)
 
 	// IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
 	//
@@ -35884,6 +36289,130 @@ func (r GrantOrgConsentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GrantOrgConsentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyCoworkScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyCoworkScheduleResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyCoworkScheduleResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListMyCoworkScheduleResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyCoworkScheduleResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyCoworkScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyCoworkScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyCoworkScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyCoworkScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyCoworkTodosResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyCoworkTodosResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyCoworkTodosResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListMyCoworkTodosResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListMyCoworkTodosResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyCoworkTodosResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyCoworkTodosResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyCoworkTodosResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyCoworkTodosResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -46235,6 +46764,89 @@ func (r PostBotCoworkRoomMessageResponse) ContentType() string {
 	return ""
 }
 
+type RecordCoworkTodoRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNode
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RecordCoworkTodoRunResponse) GetJSON200() *CoworkNode {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RecordCoworkTodoRunResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RecordCoworkTodoRunResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RecordCoworkTodoRunResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RecordCoworkTodoRunResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RecordCoworkTodoRunResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RecordCoworkTodoRunResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RecordCoworkTodoRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RecordCoworkTodoRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RecordCoworkTodoRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RecordCoworkTodoRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type IssueRegisteredBotCredentialResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49910,6 +50522,36 @@ func (c *ClientWithResponses) GrantOrgConsentWithResponse(ctx context.Context, o
 	return ParseGrantOrgConsentResponse(rsp)
 }
 
+// ListMyCoworkScheduleWithResponse The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+//
+// The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/my-schedule (the `ListMyCoworkSchedule` operationId).
+func (c *ClientWithResponses) ListMyCoworkScheduleWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkScheduleResponse, error) {
+	rsp, err := c.ListMyCoworkSchedule(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyCoworkScheduleResponse(rsp)
+}
+
+// ListMyCoworkTodosWithResponse The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+//
+// The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/my-todos (the `ListMyCoworkTodos` operationId).
+func (c *ClientWithResponses) ListMyCoworkTodosWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListMyCoworkTodosResponse, error) {
+	rsp, err := c.ListMyCoworkTodos(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyCoworkTodosResponse(rsp)
+}
+
 // ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 //
 // The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
@@ -52834,6 +53476,36 @@ func (c *ClientWithResponses) PostBotCoworkRoomMessageWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParsePostBotCoworkRoomMessageResponse(rsp)
+}
+
+// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+//
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+func (c *ClientWithResponses) RecordCoworkTodoRunWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error) {
+	rsp, err := c.RecordCoworkTodoRunWithBody(ctx, org, registeredBotSlug, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordCoworkTodoRunResponse(rsp)
+}
+
+// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+//
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs (the `RecordCoworkTodoRun` operationId).
+func (c *ClientWithResponses) RecordCoworkTodoRunWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, coworkNodeID CoworkNodeID, body RecordCoworkTodoRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordCoworkTodoRunResponse, error) {
+	rsp, err := c.RecordCoworkTodoRun(ctx, org, registeredBotSlug, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordCoworkTodoRunResponse(rsp)
 }
 
 // IssueRegisteredBotCredentialWithResponse Issue the credential a registered bot acts with. Requires the registration's owner.
@@ -57793,6 +58465,100 @@ func ParseGrantOrgConsentResponse(rsp *http.Response) (*GrantOrgConsentResponse,
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyCoworkScheduleResponse parses an HTTP response from a ListMyCoworkScheduleWithResponse call
+func ParseListMyCoworkScheduleResponse(rsp *http.Response) (*ListMyCoworkScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyCoworkScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyCoworkTodosResponse parses an HTTP response from a ListMyCoworkTodosWithResponse call
+func ParseListMyCoworkTodosResponse(rsp *http.Response) (*ListMyCoworkTodosResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyCoworkTodosResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -66203,6 +66969,74 @@ func ParsePostBotCoworkRoomMessageResponse(rsp *http.Response) (*PostBotCoworkRo
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRecordCoworkTodoRunResponse parses an HTTP response from a RecordCoworkTodoRunWithResponse call
+func ParseRecordCoworkTodoRunResponse(rsp *http.Response) (*RecordCoworkTodoRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RecordCoworkTodoRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNode
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error

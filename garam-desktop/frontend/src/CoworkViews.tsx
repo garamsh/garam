@@ -6,6 +6,14 @@ import {
   SquareCheckBigIcon,
 } from "lucide-react";
 
+import {
+  STATUSES,
+  dayOfItem,
+  statusWord,
+  useDue,
+  usePersonName,
+  useScheduleTime,
+} from "./CoworkItem";
 import { typeWord } from "./CoworkPicker";
 import { TYPE_ICONS } from "./CoworkTree";
 import {
@@ -16,6 +24,8 @@ import {
   FieldKind,
   MAX_DEPTH,
   NodeType,
+  type Person,
+  TodoStatus,
   depthOf,
 } from "./cowork";
 import { useFormat, useT } from "./i18n";
@@ -86,6 +96,13 @@ function ViewSwitch({
   );
 }
 
+// The person's schedules and to-dos from the whole space, which the
+// home shows above what it holds (ADR-0294).
+export interface Agenda {
+  schedule: CoworkNode[];
+  todos: CoworkNode[];
+}
+
 // A drawer's screen, the top's being the space's home: its name, what
 // it holds in the view chosen, or the empty drawer's first +. The home
 // shows the person's schedule and to-dos above.
@@ -94,6 +111,8 @@ export function DrawerScreen({
   subtitle,
   path,
   drawer,
+  agenda,
+  people,
   nodes,
   children,
   view,
@@ -108,7 +127,11 @@ export function DrawerScreen({
   path: string;
   // What the drawer says of what it holds; absent at the top.
   drawer?: Drawer | null;
-  // Every node of the space, for the home's schedule and to-dos.
+  // The home's schedule and to-dos; absent while they are read.
+  agenda?: Agenda;
+  // Who the space's schedules and to-dos name.
+  people: Person[];
+  // Every node of the space, which names a schedule's room.
   nodes: CoworkNode[];
   children: CoworkNode[];
   view: DrawerView;
@@ -143,7 +166,9 @@ export function DrawerScreen({
         </div>
         <ViewSwitch view={view} choose={choose} />
       </div>
-      {home && <Agenda nodes={nodes} open={open} />}
+      {home && agenda && (
+        <AgendaCards agenda={agenda} people={people} open={open} />
+      )}
       {children.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-12 text-center">
           <span className="flex size-10 items-center justify-center rounded-lg bg-muted">
@@ -163,102 +188,114 @@ export function DrawerScreen({
           </p>
         </div>
       ) : view === DrawerView.ViewTable ? (
-        <Table drawer={drawer} nodes={children} open={open} />
+        <Table
+          drawer={drawer}
+          nodes={children}
+          people={people}
+          rooms={nodes}
+          open={open}
+        />
       ) : view === DrawerView.ViewBoard ? (
-        <Board drawer={drawer} nodes={children} open={open} />
+        <Board drawer={drawer} nodes={children} people={people} open={open} />
       ) : view === DrawerView.ViewCalendar ? (
-        <Calendar drawer={drawer} nodes={children} open={open} />
+        <Calendar
+          drawer={drawer}
+          nodes={children}
+          people={people}
+          open={open}
+        />
       ) : (
-        <Cards nodes={children} open={open} />
+        <Cards nodes={children} people={people} open={open} />
       )}
     </div>
   );
 }
 
-// The home's two cards: the space's schedules and to-dos, by their
-// first date where they have one.
-function Agenda({
-  nodes,
+// The home's two cards: the person's schedules by their start, and
+// their to-dos by their due date, from the whole space, three of each.
+function AgendaCards({
+  agenda,
+  people,
   open,
 }: {
-  nodes: CoworkNode[];
+  agenda: Agenda;
+  people: Person[];
   open: (n: CoworkNode) => void;
 }) {
   const t = useT();
   const format = useFormat();
-  const dated = (type: NodeType) =>
-    nodes
-      .filter((n) => n.type === type)
-      .map((n) => ({
-        n,
-        at: Object.values(n.properties ?? {}).find(
-          (v): v is string =>
-            typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v),
-        ),
-      }))
-      .sort(
-        (a, b) =>
-          (a.at ?? "9999").localeCompare(b.at ?? "9999") ||
-          a.n.name.localeCompare(b.n.name),
-      )
-      .slice(0, 3);
+  const due = useDue();
+  const nameOf = usePersonName(people);
   const card = (
-    type: NodeType,
+    rows: CoworkNode[],
     Icon: typeof CalendarIcon,
     title: Word,
     none: Word,
-  ) => {
-    const rows = dated(type);
-    return (
-      <section className="flex flex-col gap-2 rounded-xl border p-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Icon aria-hidden className="size-4" />
-          {t(title)}
-        </h2>
-        {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t(none)}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {rows.map(({ n, at }) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  onClick={() => open(n)}
-                  className="flex w-full items-baseline gap-3 text-left text-sm hover:underline"
-                >
-                  <span className="w-24 shrink-0 text-muted-foreground">
-                    {at
-                      ? format.date(at, {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                        })
-                      : ""}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-semibold">
-                    {n.name}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    );
-  };
+    when: (n: CoworkNode) => string,
+    aside: (n: CoworkNode) => string,
+  ) => (
+    <section className="flex flex-col gap-2 rounded-xl border p-4">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <Icon aria-hidden className="size-4" />
+        {t(title)}
+      </h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t(none)}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {rows.slice(0, 3).map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
+                onClick={() => open(n)}
+                className="flex w-full items-baseline gap-3 text-left text-sm hover:underline"
+              >
+                <span className="w-28 shrink-0 text-muted-foreground">
+                  {when(n)}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {n.name}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {aside(n)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
   return (
     <div className="grid grid-cols-2 gap-3">
       {card(
-        NodeType.NodeSchedule,
+        agenda.schedule,
         CalendarIcon,
         "cowork.mySchedule",
         "cowork.noSchedule",
+        (n) =>
+          n.schedule
+            ? format.dateTime(n.schedule.start, {
+                weekday: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : "",
+        (n) => (n.parent ? n.parent.slice(n.parent.lastIndexOf("/") + 1) : ""),
       )}
       {card(
-        NodeType.NodeTodo,
+        agenda.todos,
         SquareCheckBigIcon,
         "cowork.myTodos",
         "cowork.noTodos",
+        (n) => due(n.todo?.due),
+        (n) =>
+          n.todo?.status === TodoStatus.TodoWaiting ||
+          n.todo?.status === TodoStatus.TodoDoing
+            ? t(statusWord(n.todo.status))
+            : n.todo?.assignee
+              ? nameOf(n.todo.assignee)
+              : "",
       )}
     </div>
   );
@@ -276,13 +313,37 @@ function NodeName({ n }: { n: CoworkNode }) {
 
 const byName = (a: CoworkNode, b: CoworkNode) => a.name.localeCompare(b.name);
 
+// What a card or a board's card says under a schedule's or a to-do's
+// name: its time, or its status, assignee and due date.
+function useSubline(people: Person[]) {
+  const t = useT();
+  const time = useScheduleTime();
+  const due = useDue();
+  const nameOf = usePersonName(people);
+  return (n: CoworkNode) => {
+    if (n.type === NodeType.NodeSchedule && n.schedule) return time(n.schedule);
+    if (n.type === NodeType.NodeTodo && n.todo)
+      return [
+        t(statusWord(n.todo.status)),
+        n.todo.assignee ? nameOf(n.todo.assignee) : "",
+        due(n.todo.due),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    return "";
+  };
+}
+
 function Cards({
   nodes,
+  people,
   open,
 }: {
   nodes: CoworkNode[];
+  people: Person[];
   open: (n: CoworkNode) => void;
 }) {
+  const subline = useSubline(people);
   return (
     <ul className="grid grid-cols-3 gap-3">
       {[...nodes].sort(byName).map((n) => {
@@ -301,7 +362,12 @@ function Cards({
               >
                 <Icon aria-hidden className="size-4.5" />
               </span>
-              <span className="w-full truncate font-semibold">{n.name}</span>
+              <span className="flex w-full flex-col">
+                <span className="truncate font-semibold">{n.name}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {subline(n)}
+                </span>
+              </span>
             </button>
           </li>
         );
@@ -310,25 +376,93 @@ function Cards({
   );
 }
 
+// The columns a schedule's or a to-do's own fields add to a table that
+// holds one (mockup 06).
+function useItemColumns(
+  nodes: CoworkNode[],
+  people: Person[],
+  rooms: CoworkNode[],
+) {
+  const t = useT();
+  const time = useScheduleTime();
+  const due = useDue();
+  const nameOf = usePersonName(people);
+  const columns: {
+    key: string;
+    label: string;
+    cell: (n: CoworkNode) => string;
+  }[] = [];
+  if (nodes.some((n) => n.type === NodeType.NodeSchedule))
+    columns.push(
+      {
+        key: "time",
+        label: t("cowork.column.time"),
+        cell: (n) => (n.schedule ? time(n.schedule) : ""),
+      },
+      {
+        key: "attendees",
+        label: t("cowork.column.attendees"),
+        cell: (n) => (n.schedule?.attendees ?? []).map(nameOf).join(", "),
+      },
+      {
+        key: "room",
+        label: t("cowork.column.room"),
+        cell: (n) =>
+          n.schedule?.room
+            ? (rooms.find((r) => r.id === n.schedule?.room)?.name ?? "")
+            : "",
+      },
+    );
+  if (nodes.some((n) => n.type === NodeType.NodeTodo))
+    columns.push(
+      {
+        key: "assignee",
+        label: t("cowork.column.assignee"),
+        cell: (n) => (n.todo?.assignee ? nameOf(n.todo.assignee) : ""),
+      },
+      {
+        key: "status",
+        label: t("cowork.column.status"),
+        cell: (n) => (n.todo ? t(statusWord(n.todo.status)) : ""),
+      },
+      {
+        key: "due",
+        label: t("cowork.column.due"),
+        cell: (n) => due(n.todo?.due),
+      },
+    );
+  return columns;
+}
+
 function Table({
   drawer,
   nodes,
+  people,
+  rooms,
   open,
 }: {
   drawer?: Drawer | null;
   nodes: CoworkNode[];
+  people: Person[];
+  rooms: CoworkNode[];
   open: (n: CoworkNode) => void;
 }) {
   const t = useT();
   const format = useFormat();
   const value = useValue();
   const fields = drawer?.fields ?? [];
+  const items = useItemColumns(nodes, people, rooms);
   return (
     <div className="overflow-x-auto rounded-xl border">
       <table className="w-full text-left text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
           <tr>
             <th className="px-4 py-2 font-medium">{t("cowork.column.name")}</th>
+            {items.map((c) => (
+              <th key={c.key} className="px-4 py-2 font-medium">
+                {c.label}
+              </th>
+            ))}
             {fields.map((f) => (
               <th key={f.name} className="px-4 py-2 font-medium">
                 {f.name}
@@ -351,6 +485,11 @@ function Table({
                   <NodeName n={n} />
                 </button>
               </td>
+              {items.map((c) => (
+                <td key={c.key} className="px-4 py-2">
+                  {c.cell(n)}
+                </td>
+              ))}
               {fields.map((f) => (
                 <td key={f.name} className="px-4 py-2">
                   {value(n, f)}
@@ -371,18 +510,24 @@ function Table({
 }
 
 // A column for each option of the drawer's first select field, and one
-// for what holds none; a drawer without one is laid out by type.
+// for what holds none; a drawer without one lays its to-dos out by
+// status and the rest by type.
 function Board({
   drawer,
   nodes,
+  people,
   open,
 }: {
   drawer?: Drawer | null;
   nodes: CoworkNode[];
+  people: Person[];
   open: (n: CoworkNode) => void;
 }) {
   const t = useT();
+  const subline = useSubline(people);
   const select = fieldOf(drawer, FieldKind.FieldSelect);
+  const todos = nodes.filter((n) => n.type === NodeType.NodeTodo && n.todo);
+  const rest = nodes.filter((n) => !todos.includes(n));
   const columns: { key: string; label: string; nodes: CoworkNode[] }[] = select
     ? [
         ...(select.options ?? []).map((option) => ({
@@ -399,11 +544,20 @@ function Board({
           ),
         },
       ]
-    : [...new Set(nodes.map((n) => n.type))].map((type) => ({
-        key: type,
-        label: t(typeWord(type)),
-        nodes: nodes.filter((n) => n.type === type),
-      }));
+    : [
+        ...(todos.length > 0
+          ? STATUSES.map((status) => ({
+              key: `status-${status}`,
+              label: t(statusWord(status)),
+              nodes: todos.filter((n) => n.todo?.status === status),
+            }))
+          : []),
+        ...[...new Set(rest.map((n) => n.type))].map((type) => ({
+          key: type,
+          label: t(typeWord(type)),
+          nodes: rest.filter((n) => n.type === type),
+        })),
+      ];
   return (
     <div className="flex gap-3 overflow-x-auto">
       {columns
@@ -422,9 +576,16 @@ function Board({
                 key={n.id}
                 type="button"
                 onClick={() => open(n)}
-                className="rounded-lg border bg-background p-3 text-left text-sm font-semibold hover:bg-muted/40"
+                className="flex flex-col gap-1 rounded-lg border bg-background p-3 text-left text-sm hover:bg-muted/40"
               >
-                <NodeName n={n} />
+                <span className="font-semibold">
+                  <NodeName n={n} />
+                </span>
+                {subline(n) && (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {subline(n)}
+                  </span>
+                )}
               </button>
             ))}
           </section>
@@ -433,27 +594,34 @@ function Board({
   );
 }
 
-// The drawer's nodes by the day of its first date field, the earliest
-// first, then the ones with no date.
+// The drawer's nodes by their day, the earliest first, then the ones
+// with no date: a schedule's start, a to-do's due date, else the
+// drawer's first date field.
 function Calendar({
   drawer,
   nodes,
+  people,
   open,
 }: {
   drawer?: Drawer | null;
   nodes: CoworkNode[];
+  people: Person[];
   open: (n: CoworkNode) => void;
 }) {
   const t = useT();
   const format = useFormat();
+  const subline = useSubline(people);
   const date = fieldOf(drawer, FieldKind.FieldDate);
   const dayOf = (n: CoworkNode) => {
+    const own = dayOfItem(n);
+    if (own) return own;
     const v = date ? n.properties?.[date.name] : undefined;
     return typeof v === "string" ? v.slice(0, 10) : "";
   };
   const days = [...new Set(nodes.map(dayOf))].sort((a, b) =>
     a === "" ? 1 : b === "" ? -1 : a.localeCompare(b),
   );
+  const startOf = (n: CoworkNode) => n.schedule?.start ?? "";
   return (
     <ol aria-label={t("cowork.view.calendar")} className="flex flex-col gap-4">
       {days.map((day) => (
@@ -466,15 +634,20 @@ function Calendar({
           <ul className="flex min-w-0 flex-1 flex-col gap-1">
             {nodes
               .filter((n) => dayOf(n) === day)
-              .sort(byName)
+              .sort(
+                (a, b) => startOf(a).localeCompare(startOf(b)) || byName(a, b),
+              )
               .map((n) => (
                 <li key={n.id}>
                   <button
                     type="button"
                     onClick={() => open(n)}
-                    className="w-full rounded-lg border p-2 text-left text-sm hover:bg-muted/40"
+                    className="flex w-full items-baseline justify-between gap-3 rounded-lg border p-2 text-left text-sm hover:bg-muted/40"
                   >
                     <NodeName n={n} />
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {subline(n)}
+                    </span>
                   </button>
                 </li>
               ))}

@@ -1696,7 +1696,7 @@ var apiOperations = []apiOperation{
 			{Name: "parent", In: "query", Kind: "string", Required: false, Help: "The path of a drawer, names joined by `/`."},
 			{Name: "after", In: "query", Kind: "string", Required: false, Help: "The name the page before ended at."},
 		},
-		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "nodes",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListCoworkNodesRequest(server, path[0], nil)
@@ -1713,9 +1713,11 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
 			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
 			{Name: "drawer", In: "body", Kind: "json", Required: false, Help: "What a drawer says of its children."},
+			{Name: "schedule", In: "body", Kind: "json", Required: false, Help: "What a schedule node says of itself, beside its drawer's properties (ADR-0294)."},
+			{Name: "todo", In: "body", Kind: "json", Required: false, Help: "A to-do's own fields as a member writes them, replacing them whole; its runs are kept."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateCoworkNodeRequestWithBody(server, path[0], contentType, body)
 		},
@@ -1724,7 +1726,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkNode", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}",
 		Words: []string{"cowork", "nodes"}, Verb: "get", Short: "Read a node of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
-		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkNodeRequest(server, path[0], path[1])
 		},
@@ -1738,9 +1740,11 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "The version the body was written over."},
 			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
 			{Name: "drawer", In: "body", Kind: "json", Required: false, Help: "What a drawer says of its children."},
+			{Name: "schedule", In: "body", Kind: "json", Required: false, Help: "What a schedule node says of itself, beside its drawer's properties (ADR-0294)."},
+			{Name: "todo", In: "body", Kind: "json", Required: false, Help: "A to-do's own fields as a member writes them, replacing them whole; its runs are kept."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkNodeRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -1749,7 +1753,7 @@ var apiOperations = []apiOperation{
 		ID: "trashCoworkNode", Method: "DELETE", Path: "/orgs/{org}/cowork/nodes/{node}",
 		Words: []string{"cowork", "nodes"}, Verb: "trash", Short: "Move a node and what it holds to the trash. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
-		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewTrashCoworkNodeRequest(server, path[0], path[1])
 		},
@@ -1763,7 +1767,7 @@ var apiOperations = []apiOperation{
 			{Name: "name", In: "body", Kind: "string", Required: false, Help: "The name it takes there, its own where absent."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewMoveCoworkNodeRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -1772,7 +1776,7 @@ var apiOperations = []apiOperation{
 		ID: "restoreCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/restore",
 		Words: []string{"cowork", "nodes"}, Verb: "restore", Short: "Bring a node back from the trash. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
-		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRestoreCoworkNodeRequest(server, path[0], path[1])
 		},
@@ -1789,7 +1793,7 @@ var apiOperations = []apiOperation{
 		ID: "listCoworkNodeVersions", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/versions",
 		Words: []string{"cowork", "nodes", "versions"}, Verb: "list", Short: "List a node's versions. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
-		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "editor", "at"},
+		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "editor", "at"},
 		Rows:    "versions",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListCoworkNodeVersionsRequest(server, path[0], path[1])
@@ -1799,7 +1803,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkNodeVersion", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/versions/{version}",
 		Words: []string{"cowork", "nodes", "versions"}, Verb: "get", Short: "Read one version of a node. Requires `iam:document.read`.",
 		Args: []string{"node", "version"}, FromOrg: true,
-		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "editor", "at"},
+		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "editor", "at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			p2, err := strconv.Atoi(path[2])
 			if err != nil {
@@ -1821,7 +1825,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"cowork", "nodes", "file"}, Verb: "put", Short: "Keep a file in a file node. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		BodyType: "application/octet-stream",
-		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutCoworkFileRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -1834,7 +1838,7 @@ var apiOperations = []apiOperation{
 			{Name: "q", In: "query", Kind: "string", Required: true, Help: ""},
 			{Name: "under", In: "query", Kind: "string", Required: false, Help: "The path of the drawer or subtree to search."},
 		},
-		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "nodes",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSearchCoworkRequest(server, path[0], nil)
@@ -1853,7 +1857,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkTree", Method: "GET", Path: "/orgs/{org}/cowork/tree",
 		Words: []string{"cowork", "tree"}, Verb: "get", Short: "Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "nodes",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkTreeRequest(server, path[0])
@@ -1863,7 +1867,7 @@ var apiOperations = []apiOperation{
 		ID: "listCoworkPins", Method: "GET", Path: "/orgs/{org}/cowork/pins",
 		Words: []string{"cowork", "pins"}, Verb: "list", Short: "The organization's pinned nodes. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "nodes",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListCoworkPinsRequest(server, path[0])
@@ -1970,7 +1974,7 @@ var apiOperations = []apiOperation{
 			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAddCoworkMeetingTodoRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -1999,6 +2003,40 @@ var apiOperations = []apiOperation{
 		Columns:  []string{"id", "sender", "body", "sentAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPostBotCoworkRoomMessageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "listMyCoworkSchedule", Method: "GET", Path: "/orgs/{org}/cowork/my-schedule",
+		Words: []string{"cowork", "my-schedule"}, Verb: "list", Short: "The caller's schedules of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyCoworkScheduleRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listMyCoworkTodos", Method: "GET", Path: "/orgs/{org}/cowork/my-todos",
+		Words: []string{"cowork", "my-todos"}, Verb: "list", Short: "The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyCoworkTodosRequest(server, path[0])
+		},
+	},
+	{
+		ID: "recordCoworkTodoRun", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs",
+		Words: []string{"registered-bots", "cowork", "nodes", "runs"}, Verb: "record", Short: "Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.",
+		Args: []string{"bot", "node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "outcome", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "note", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRecordCoworkTodoRunRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
 	},
 	{

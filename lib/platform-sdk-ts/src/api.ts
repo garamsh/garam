@@ -1856,6 +1856,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/registered-bot-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
+         * @description The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+         */
+        get: operations["listOrgRegisteredBotAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what happened in an organization beyond its audit records. Requires the `admin` role.
+         * @description A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+         */
+        get: operations["listOrgEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one mail to every member of an organization. Requires the `admin` role.
+         * @description Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
+         */
+        post: operations["sendOrgMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/org-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the mail organizations sent to every member that reached the caller.
+         * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+         */
+        get: operations["listMyOrgMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
@@ -5696,6 +5776,64 @@ export interface components {
         BotAccessList: {
             entries: components["schemas"]["BotAccess"][];
         };
+        OrgBotAccess: {
+            id: string;
+            bot: string;
+            /** @description The registered bot's name. */
+            botName: string;
+            /** @enum {string} */
+            actor: "owner" | "personal_bot";
+            /** @enum {string} */
+            target: "mailbox" | "chat" | "credential";
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        OrgBotAccessList: {
+            entries: components["schemas"]["OrgBotAccess"][];
+        };
+        OrgEvent: {
+            id: string;
+            /** @enum {string} */
+            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent";
+            /** @description The GRN of the principal it concerns. */
+            who: string;
+            whoName: string;
+            /** @description The role a member came in with, the bot's name, or the mail's subject. */
+            detail: string;
+            /** Format: date-time */
+            at: string;
+        };
+        OrgEventList: {
+            events: components["schemas"]["OrgEvent"][];
+        };
+        OrgMailBody: {
+            subject: string;
+            body: string;
+        };
+        OrgMailSent: {
+            id: string;
+            subject: string;
+            /** Format: date-time */
+            sentAt: string;
+            /** @description How many members it reached. */
+            recipients: number;
+        };
+        OrgMail: {
+            id: string;
+            org: string;
+            orgName: string;
+            sender: string;
+            senderName: string;
+            subject: string;
+            body: string;
+            /** Format: date-time */
+            sentAt: string;
+        };
+        OrgMailList: {
+            mail: components["schemas"]["OrgMail"][];
+        };
         BotMailList: {
             mail: components["schemas"]["BotMail"][];
         };
@@ -6765,6 +6903,12 @@ export interface components {
         permissionResourceType: components["schemas"]["PermissionResourceType"];
         /** @description The last segment of the resource's identifier, given with `resourceType`. */
         permissionResourceId: string;
+        /** @description Only what happened before this time. */
+        pageBefore: string;
+        /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+        pageBeforeId: string;
+        /** @description At most this many, 1 to 100. */
+        pageLimit: number;
         /** @description Maximum entries to return; 0 means no limit. */
         limit: number;
         /** @description Maximum records to return; 0 and anything above the policy service's bound mean the bound. */
@@ -10329,6 +10473,138 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOrgRegisteredBotAccess: {
+        parameters: {
+            query?: {
+                /** @description Only what happened before this time. */
+                before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
+                /** @description At most this many, 1 to 100. */
+                limit?: components["parameters"]["pageLimit"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgBotAccessList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOrgEvents: {
+        parameters: {
+            query?: {
+                /** @description Only what happened before this time. */
+                before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
+                /** @description At most this many, 1 to 100. */
+                limit?: components["parameters"]["pageLimit"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgEventList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sendOrgMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgMailBody"];
+            };
+        };
+        responses: {
+            /** @description The mail, kept, and how many members it reached. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMailSent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyOrgMail: {
+        parameters: {
+            query?: {
+                /** @description Only what happened before this time. */
+                before?: components["parameters"]["pageBefore"];
+                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
+                beforeId?: components["parameters"]["pageBeforeId"];
+                /** @description At most this many, 1 to 100. */
+                limit?: components["parameters"]["pageLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMailList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

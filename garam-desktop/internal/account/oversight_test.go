@@ -23,6 +23,7 @@ func answer(w http.ResponseWriter, status int, body any) bool {
 func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	f := newFake()
 	var sent []string
+	var limit string
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
 		sent = append(sent, r.Method+" "+path)
 		person := map[string]string{"grn": "grn:root/iam/user/mina", "name": "Mina"}
@@ -53,9 +54,10 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 		case "POST /orgs/acme/registered-bots/painter/approval":
 			registered["state"] = "active"
 			return answer(w, 200, registered)
-		case "GET /orgs/acme/registered-bots/painter/access":
+		case "GET /orgs/acme/registered-bot-access":
+			limit = r.URL.Query().Get("limit")
 			return answer(w, 200, map[string]any{"entries": []any{map[string]any{
-				"id": "a1", "bot": "painter", "actor": "owner", "target": "mailbox",
+				"id": "a1", "bot": "grn:acme/iam/bot/painter", "botName": "Painter", "actor": "owner", "target": "mailbox",
 				"openedAt": "2026-12-13T09:12:00Z", "recordedAt": "2026-12-13T09:12:01Z",
 			}}})
 		case "GET /orgs/acme/audit-records":
@@ -109,11 +111,13 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	assert.Equal(t, "active", approved.State)
 	require.NoError(t, c.EndOrgRegistration(ctx, "acme", "painter"))
 
-	access, err := c.BotAccess(ctx, "acme", "painter")
+	access, err := c.BotAccess(ctx, "acme", 100)
 	require.NoError(t, err)
 	require.Len(t, access, 1)
 	assert.Equal(t, "mailbox", access[0].Target)
 	assert.Equal(t, "painter", access[0].Bot)
+	assert.Equal(t, "Painter", access[0].BotName)
+	assert.Equal(t, "100", limit, "the limit goes to the organization")
 	page, err := c.AuditRecords(ctx, "acme", "")
 	require.NoError(t, err)
 	assert.Equal(t, "next", page.Next)

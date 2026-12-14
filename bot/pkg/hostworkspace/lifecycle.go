@@ -86,8 +86,24 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	switch {
 	case err == nil && v1alpha1.SameSpec(rec.Spec, spec):
 		return p.workspaceLocked(name, rec), false, nil
+	case err == nil && !v1alpha1.SameData(rec.Spec, spec):
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: workspace %s holds another data volume: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(rec.Spec, spec))
 	case err == nil:
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: workspace %s holds another spec", v1alpha1.ErrConflict, name)
+		// The workload is replaced and the workspace's folder kept (LIFE-7): its sandbox ends, and one
+		// of the new spec starts where the workspace is meant to run.
+		if proc := p.live[name]; proc != nil {
+			proc.kill()
+			delete(p.live, name)
+		}
+		rec.Spec = spec
+		if err := p.cfg.save(name, rec); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
+		if rec.Running {
+			p.launchLocked(name, rec.Spec)
+		}
+
+		return p.workspaceLocked(name, rec), false, nil
 	case !errors.Is(err, v1alpha1.ErrNotFound):
 		return v1alpha1.Workspace{}, false, err
 	}

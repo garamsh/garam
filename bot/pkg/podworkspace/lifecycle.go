@@ -143,7 +143,9 @@ func rootImageReason(pod *corev1.Pod) string {
 }
 
 // createAgain answers a Create of a name that has a claim: the same spec is the same workspace,
-// whose missing Pod or policy a failed earlier Create left behind and this one makes.
+// whose missing Pod or policy a failed earlier Create left behind and this one makes. A spec that
+// differs in the workload alone replaces it and keeps the claim (LIFE-7), and one that asks another
+// data volume is a conflict.
 func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, claim *corev1.PersistentVolumeClaim) (v1alpha1.Workspace, bool, error) {
 	claim, err := p.adopt(ctx, name, claim)
 	if err != nil {
@@ -162,8 +164,14 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
+	if difference := v1alpha1.DataDifference(held, spec); difference != "" {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
+	}
 	if !v1alpha1.SameSpec(held, spec) {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
+		if err := p.replace(ctx, name, spec, claim); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
+		held = spec
 	}
 	if err := p.ensureChildren(ctx, name, held, claim.Annotations[annotationDesired] == desiredRunning); err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -171,6 +179,32 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	ws, err := p.Get(ctx, name)
 
 	return ws, false, err
+}
+
+// replace records spec on the workspace's claim, its network policy and its labels, and ends its Pod,
+// which ensureChildren then makes of spec where the workspace is meant to run (LIFE-7). The claim, and
+// the data volume it binds, stay.
+func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, claim *corev1.PersistentVolumeClaim) error {
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		return fmt.Errorf("encode spec: %w", err)
+	}
+	claim = claim.DeepCopy()
+	claim.Labels = objectLabels(name, spec)
+	claim.Annotations[annotationSpec] = string(raw)
+	if _, err := p.kube.CoreV1().PersistentVolumeClaims(p.cfg.Namespace).Update(ctx, claim, metav1.UpdateOptions{}); err != nil {
+		return fmt.Errorf("record the new spec of %s: %w", name, err)
+	}
+	policies := p.kube.NetworkingV1().NetworkPolicies(p.cfg.Namespace)
+	if err := policies.Delete(ctx, string(name), metav1.DeleteOptions{}); err != nil && !isNotFound(err) {
+		return fmt.Errorf("delete network policy %s: %w", name, err)
+	}
+	if err := p.kube.CoreV1().Pods(p.cfg.Namespace).Delete(ctx, string(name), metav1.DeleteOptions{}); err != nil && !isNotFound(err) {
+		return fmt.Errorf("delete pod %s: %w", name, err)
+	}
+	slog.InfoContext(ctx, "a workspace's workload is replaced under its new spec, and its data volume kept", "workspace", name)
+
+	return nil
 }
 
 // ensureChildren makes the workspace's network policy and, when pod is set, its Pod, each unless

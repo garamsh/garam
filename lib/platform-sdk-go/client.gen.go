@@ -4662,6 +4662,26 @@ type ProductItemText struct {
 // ProductKind What the Store files a product under.
 type ProductKind string
 
+// ProductLimits defines model for ProductLimits.
+type ProductLimits struct {
+	// OrdersPerMonth The most orders the products receive in the period; absent when the organization set none.
+	OrdersPerMonth *int `json:"ordersPerMonth,omitempty"`
+
+	// OrdersPerPersonPerDay The most orders one person places against the products in 24 hours; absent when the organization set none.
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+
+	// Received The orders the products received in the period.
+	Received int       `json:"received"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+}
+
+// ProductLimitsInput defines model for ProductLimitsInput.
+type ProductLimitsInput struct {
+	OrdersPerMonth        *int `json:"ordersPerMonth,omitempty"`
+	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
+}
+
 // ProductList defines model for ProductList.
 type ProductList struct {
 	Products []Product `json:"products"`
@@ -5784,6 +5804,9 @@ type ChangeProductItemJSONRequestBody = ProductItemText
 
 // HandOnProductItemJSONRequestBody defines body for HandOnProductItem for application/json ContentType.
 type HandOnProductItemJSONRequestBody = ProductHandOn
+
+// SetProductLimitsJSONRequestBody defines body for SetProductLimits for application/json ContentType.
+type SetProductLimitsJSONRequestBody = ProductLimitsInput
 
 // SayToOrdererJSONRequestBody defines body for SayToOrderer for application/json ContentType.
 type SayToOrdererJSONRequestBody = OrderMessageDraft
@@ -8239,6 +8262,31 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
 	HandOnProductItem(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+	//
+	// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+	//
+	// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+	GetProductLimits(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProductLimitsWithBody Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimitsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimits(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
 	//
 	// Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
@@ -9044,7 +9092,7 @@ type ClientInterface interface {
 
 	// PlaceOrderWithBody Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9053,7 +9101,7 @@ type ClientInterface interface {
 
 	// PlaceOrder Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14158,6 +14206,61 @@ func (c *Client) HandOnProductItem(ctx context.Context, org Org, productItemID P
 	return c.Client.Do(req)
 }
 
+// GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+//
+// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+//
+// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+func (c *Client) GetProductLimits(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProductLimitsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProductLimitsWithBody Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *Client) SetProductLimitsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProductLimitsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *Client) SetProductLimits(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProductLimitsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetReceivedOrder Read an order the organization received. Requires `iam:product.read`.
 //
 // Corresponds with GET /orgs/{org}/product-orders/{order} (the `GetReceivedOrder` operationId).
@@ -15993,7 +16096,7 @@ func (c *Client) GetStoreProductImage(ctx context.Context, productID ProductID, 
 
 // PlaceOrderWithBody Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16012,7 +16115,7 @@ func (c *Client) PlaceOrderWithBody(ctx context.Context, productID ProductID, co
 
 // PlaceOrder Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -25778,6 +25881,87 @@ func NewHandOnProductItemRequestWithBody(server string, org Org, productItemID P
 	return req, nil
 }
 
+// NewGetProductLimitsRequest constructs an http.Request for the GetProductLimits method
+func NewGetProductLimitsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-limits"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetProductLimitsRequest calls the generic SetProductLimits builder with application/json body
+func NewSetProductLimitsRequest(server string, org Org, body SetProductLimitsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetProductLimitsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewSetProductLimitsRequestWithBody constructs an http.Request for the SetProductLimits method, with any body, and a specified content type
+func NewSetProductLimitsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/product-limits"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetReceivedOrderRequest constructs an http.Request for the GetReceivedOrder method
 func NewGetReceivedOrderRequest(server string, org Org, orderID OrderID) (*http.Request, error) {
 	var err error
@@ -32087,6 +32271,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/product-items/{item}/hand-on (the `HandOnProductItem` operationId).
 	HandOnProductItemWithResponse(ctx context.Context, org Org, productItemID ProductItemID, body HandOnProductItemJSONRequestBody, reqEditors ...RequestEditorFn) (*HandOnProductItemResponse, error)
 
+	// GetProductLimitsWithResponse Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+	//
+	// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+	GetProductLimitsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetProductLimitsResponse, error)
+
+	// SetProductLimitsWithBodyWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimitsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error)
+
+	// SetProductLimitsWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+	//
+	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+	SetProductLimitsWithResponse(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error)
+
 	// GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -32974,7 +33185,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32983,7 +33194,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47489,6 +47700,151 @@ func (r HandOnProductItemResponse) ContentType() string {
 	return ""
 }
 
+type GetProductLimitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductLimits
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProductLimitsResponse) GetJSON200() *ProductLimits {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProductLimitsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetProductLimitsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProductLimitsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetProductLimitsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProductLimitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProductLimitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProductLimitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProductLimitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetProductLimitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductLimits
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetProductLimitsResponse) GetJSON200() *ProductLimits {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetProductLimitsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetProductLimitsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetProductLimitsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetProductLimitsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetProductLimitsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetProductLimitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetProductLimitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetProductLimitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetProductLimitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetReceivedOrderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -52630,6 +52986,8 @@ type PlaceOrderResponse struct {
 	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
 }
@@ -52657,6 +53015,11 @@ func (r PlaceOrderResponse) GetJSON403() *Error {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r PlaceOrderResponse) GetJSON404() *Error {
 	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PlaceOrderResponse) GetJSON429() *Error {
+	return r.JSON429
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -56938,6 +57301,51 @@ func (c *ClientWithResponses) HandOnProductItemWithResponse(ctx context.Context,
 	return ParseHandOnProductItemResponse(rsp)
 }
 
+// GetProductLimitsWithResponse Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
+//
+// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
+func (c *ClientWithResponses) GetProductLimitsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetProductLimitsResponse, error) {
+	rsp, err := c.GetProductLimits(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProductLimitsResponse(rsp)
+}
+
+// SetProductLimitsWithBodyWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *ClientWithResponses) SetProductLimitsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error) {
+	rsp, err := c.SetProductLimitsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProductLimitsResponse(rsp)
+}
+
+// SetProductLimitsWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
+//
+// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/product-limits (the `SetProductLimits` operationId).
+func (c *ClientWithResponses) SetProductLimitsWithResponse(ctx context.Context, org Org, body SetProductLimitsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProductLimitsResponse, error) {
+	rsp, err := c.SetProductLimits(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProductLimitsResponse(rsp)
+}
+
 // GetReceivedOrderWithResponse Read an order the organization received. Requires `iam:product.read`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -58443,7 +58851,7 @@ func (c *ClientWithResponses) GetStoreProductImageWithResponse(ctx context.Conte
 
 // PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58458,7 +58866,7 @@ func (c *ClientWithResponses) PlaceOrderWithBodyWithResponse(ctx context.Context
 
 // PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -70161,6 +70569,121 @@ func ParseHandOnProductItemResponse(rsp *http.Response) (*HandOnProductItemRespo
 	return response, nil
 }
 
+// ParseGetProductLimitsResponse parses an HTTP response from a GetProductLimitsWithResponse call
+func ParseGetProductLimitsResponse(rsp *http.Response) (*GetProductLimitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProductLimitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductLimits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetProductLimitsResponse parses an HTTP response from a SetProductLimitsWithResponse call
+func ParseSetProductLimitsResponse(rsp *http.Response) (*SetProductLimitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetProductLimitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductLimits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetReceivedOrderResponse parses an HTTP response from a GetReceivedOrderWithResponse call
 func ParseGetReceivedOrderResponse(rsp *http.Response) (*GetReceivedOrderResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -74275,6 +74798,13 @@ func ParsePlaceOrderResponse(rsp *http.Response) (*PlaceOrderResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

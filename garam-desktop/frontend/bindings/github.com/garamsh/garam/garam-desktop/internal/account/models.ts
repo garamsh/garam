@@ -246,7 +246,6 @@ export enum NotificationKind {
      * The kinds of notification.
      */
     KindChats = "chats",
-    KindHandOffs = "handOffs",
     KindFaults = "faults",
 };
 
@@ -260,11 +259,6 @@ export interface Notifications {
      * Chats is a bot writing to them or replying.
      */
     "chats": boolean;
-
-    /**
-     * HandOffs is an item handed to them.
-     */
-    "handOffs": boolean;
 
     /**
      * Faults is a bot that stopped responding or failed to start.

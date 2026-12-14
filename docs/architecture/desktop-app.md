@@ -202,8 +202,7 @@ read from the platform. The shop window filters by kind and says how long a
 product takes, a product shows its chain and the maker's counts, an order
 form attaches documents, and an order says whose turn it is and offers its
 files to save; the maker side states a product's kind and duration and
-hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). A clicked notification of an item
-opens the organization's Products, and the count beside Store is the open
+hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The count beside Store is the open
 items on its products' boards, read from the platform; the hub's own
 product and order screens are gone.
 
@@ -292,7 +291,7 @@ service, over D-Bus on Linux; where that service does not start, the
 app runs without notifications and logs why. A notification server
 without actions can report a dismissal as a click.
 
-Which kinds are raised (chats, hand-offs, bot faults) is the person's
+Which kinds are raised (chats, bot faults) is the person's
 setting, kept with the account (`preferences` of the user,
 [users.md](./users.md)) so it follows them to any computer. The core
 reads it before it tells anything, again every minute so a change made
@@ -772,7 +771,7 @@ account's places and bots are is the platform's.
   needs decide which releases the `.deb`, the `.rpm` and the Arch
   package can name.
 - **That a notification appears on a desktop and its click opens what
-  it tells of:** the Bot, the chat at its message or the item. The
+  it tells of:** the Bot, or the chat at its message. The
   tests stop at the core's sender and at the event the page takes.
 - **That `pkexec` starts the unit, admits the account or imports an
   engine login from the app on an installed PC.** The tests put a fake

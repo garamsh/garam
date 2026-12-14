@@ -142,8 +142,6 @@ export const ko: Record<Word, string> = {
   "notifications.tellMe": "알림을 받을 때",
   "notifications.chats": "채팅",
   "notifications.chatsHint": "봇이 나에게 글을 쓰거나 답할 때.",
-  "notifications.handOffs": "넘겨받은 일",
-  "notifications.handOffsHint": "나에게 항목이 넘어올 때.",
   "notifications.faults": "봇 문제",
   "notifications.faultsHint": "봇이 응답하지 않거나 시작하지 못할 때.",
   "notifications.kept": "계정에 저장되어 어느 컴퓨터에서나 따라옵니다.",

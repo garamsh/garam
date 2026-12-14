@@ -95,8 +95,6 @@ export function App({ core }: { core: Core }) {
   // The offer form of the organization's Bots is shown.
   const [offering, setOffering] = useState(false);
   const [adminSection, setAdminSection] = useState<AdminSection>("overview");
-  // The item a clicked notification opened, a new object each click.
-  const [wantsProducts, setWantsProducts] = useState(false);
   // The chat a clicked notification opened, a new object each click.
   const [openedChat, setOpenedChat] = useState<OpenedChat>();
   // Whether the column beside the rail shows a menu's list, and not the
@@ -410,30 +408,10 @@ export function App({ core }: { core: Core }) {
       }),
     [onOpenChat],
   );
-  const { onOpenItem } = core;
-  useEffect(
-    () =>
-      onOpenItem(() => {
-        setSigningIn(false);
-        setView("store");
-        setWantsProducts(true);
-      }),
-    [onOpenItem],
-  );
-  // A notified item opens the organization's Products, where its work
-  // board and received orders are (ADR-0275). This PC only has none, so
-  // it goes to the first organization joined.
-  useEffect(() => {
-    if (wantsProducts && overview && !overview.current && overview.joined?.[0])
-      void core
-        .chooseOrganization(overview.joined[0].id)
-        .then(readOrganizations, readOrganizations);
-  }, [wantsProducts, overview, core, readOrganizations]);
 
   // Leaving for another screen forgets what a click had opened.
   const go = (to: View) => {
     setSigningIn(false);
-    setWantsProducts(false);
     setOpenedChat(undefined);
     setInStore(false);
     setView(to);

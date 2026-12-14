@@ -24,6 +24,7 @@ const BLOCKERS = [
   "HarnessMismatch",
   "AdapterUnavailable",
   "AuthExhausted",
+  "EgressLimit",
 ] as const;
 
 function isBlocker(reason: string): reason is (typeof BLOCKERS)[number] {

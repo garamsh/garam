@@ -85,6 +85,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
 - **How a manager reads it.** A Bot's `Running` condition (interface 1 STA-1) is `True` while the container is ready and `False` otherwise. While the container is not ready, the condition's reason is the termination message's reason where the container last terminated, and `Starting` otherwise. Writing the condition is the manager's. garam-bot#1352 changes this at a cluster: `Running` from the container running, and interface 1's `Available` (STA-2) from the host's interface 9 reports (ADR 0046 decision 3, ADR 0047 decision 4).
 - **Availability (ADR 0046 decision 2).** `reason` is one of interface 1's STA-2 reasons the process can know, the first that holds in this order:
   - `Stopped`, once SIGTERM has stopped the bot;
+  - `EgressLimit`, while interface 7's acquire answers the workspace `stopped` with interface 3's reason `egress-limit`: its place stopped it for its egress and keeps it stopped until someone answerable for it starts it, and the runtime keeps acquiring with its back-off until then (interface 1 release 0.11.0, garam#2902);
   - `NoWorkspace`, for a bot the process runs with no workspace;
   - `NoMessageSource`, for one with neither a mailbox nor an inbox;
   - `WaitingForGateway`, where the session's reason is `waitingForWorkspace` and the workspace waits for the place's gateway, otherwise `WaitingForWorkspace`, `HarnessMismatch`, `AdapterUnavailable` or `MessageSourceUnavailable` for the session's reason of that name;

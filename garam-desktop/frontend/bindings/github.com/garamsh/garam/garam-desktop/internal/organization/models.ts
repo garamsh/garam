@@ -125,8 +125,16 @@ export interface Overview {
  */
 export interface UsageNotice {
     /**
-     * Kind is warning, limit or stopped.
+     * Kind is warning, limit, stopped or egress-limit: a bot's
+     * workspace its place stopped for its egress, told once for each
+     * stop (garam#2902).
      */
     "kind": string;
     "at": string;
+
+    /**
+     * Bot is the identifier of the bot whose workspace was stopped, on
+     * an egress-limit notice alone.
+     */
+    "bot"?: string;
 }

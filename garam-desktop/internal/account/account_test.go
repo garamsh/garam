@@ -208,7 +208,8 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(w, members)
 	case len(parts) == 3 && parts[2] == "bot-usage":
 		send(w, map[string]any{"period": "2026-12-01", "hours": 85, "limit": 100, "state": "warning",
-			"notices": []map[string]any{{"kind": "warning", "at": time.Unix(0, 0).UTC()}}})
+			"notices": []map[string]any{{"kind": "warning", "at": time.Unix(0, 0).UTC()},
+				{"kind": "egress-limit", "at": time.Unix(60, 0).UTC(), "bot": "grn:acme/iam/bot/rev"}}})
 	case len(parts) == 3 && parts[2] == "iam-policies":
 		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3}})
 	case len(parts) == 3 && parts[2] == "permission-checks" && r.Method == http.MethodPost:
@@ -492,8 +493,9 @@ func TestBotUsage_IsTheMonthsHoursAgainstTheLimit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, account.BotUsage{
 		Period: "2026-12-01", Hours: 85, Limit: 100, State: "warning",
-		Notices: []account.Notice{{Kind: "warning", At: time.Unix(0, 0).UTC()}},
-	}, got)
+		Notices: []account.Notice{{Kind: "warning", At: time.Unix(0, 0).UTC()},
+			{Kind: "egress-limit", At: time.Unix(60, 0).UTC(), Bot: "rev"}},
+	}, got, "an egress-limit notice names its bot by the identifier its GRN carries")
 }
 
 func TestBotUsage_AnswersARefusalAndNeverNumbers(t *testing.T) {

@@ -25,6 +25,7 @@ export const botsEn = {
   "usage.warning": "Warning",
   "usage.limit": "Limit reached",
   "usage.stopped": "Bots stopped: the month’s run time was used up",
+  "usage.egressLimit": "{bot}’s workspace stopped: it went past the network use its place allows",
   "usage.readFailed": "Couldn’t read the bot usage: {reason}",
 
   "botConnectors.title": "Connectors",
@@ -167,6 +168,7 @@ export const botsEn = {
   "blocker.HarnessMismatch": "Its agent does not match its setup",
   "blocker.AdapterUnavailable": "Its agent is not available",
   "blocker.AuthExhausted": "No AI account is ready",
+  "blocker.EgressLimit": "Its workspace was stopped for going past the network use its place allows",
 
   "botScreen.dontPause": "Don’t pause",
   "botScreen.gone": "This bot is no longer on this PC.",

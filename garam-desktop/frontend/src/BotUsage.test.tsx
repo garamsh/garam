@@ -66,6 +66,25 @@ test("says the bots are stopped at the limit", async () => {
   ).toBeDefined();
 });
 
+test("names the bot of each stop of a workspace for its egress", async () => {
+  show(async () =>
+    usage({
+      notices: [
+        { kind: "egress-limit", at: "2026-12-09T10:00:00Z", bot: "rev" },
+        { kind: "egress-limit", at: "2026-12-10T10:00:00Z", bot: "mira" },
+      ],
+    }),
+  );
+
+  const notices = await screen.findByRole("list", { name: "Notices" });
+  expect(
+    within(notices).getByText(
+      /^rev’s workspace stopped: it went past the network use its place allows · /,
+    ),
+  ).toBeDefined();
+  expect(within(notices).getByText(/^mira’s workspace stopped/)).toBeDefined();
+});
+
 test("says why the usage could not be read and shows no numbers", async () => {
   show(async () => {
     throw new Error("forbidden");

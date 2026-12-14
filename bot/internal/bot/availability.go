@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // AvailabilityReason is why a bot cannot take a message, or Available where it can: one of interface
@@ -31,6 +33,10 @@ const (
 	AvailabilityNoMessageSource AvailabilityReason = "NoMessageSource"
 	// AvailabilityStopped: the process has stopped running its Bot.
 	AvailabilityStopped AvailabilityReason = "Stopped"
+	// AvailabilityEgressLimit: the place stopped the Bot's workspace on its own for its egress, and it
+	// stays stopped until someone answerable for it starts it (interface 3's LIFE-6, interface 7's
+	// WS-1). Interface 1's release 0.11.0 names it.
+	AvailabilityEgressLimit AvailabilityReason = "EgressLimit"
 )
 
 // Availability is whether the bot can take a message now, working on one included, and why not.
@@ -56,6 +62,9 @@ func availabilityReason(status Status, hasSource bool) AvailabilityReason {
 	switch {
 	case status.State == StateStopped:
 		return AvailabilityStopped
+	case status.Workspace != nil && status.Workspace.Phase == workspace.PhaseStopped &&
+		status.Workspace.Reason == workspace.StopEgressLimit:
+		return AvailabilityEgressLimit
 	case status.Workspace == nil || status.Session == nil:
 		return AvailabilityNoWorkspace
 	case !hasSource:

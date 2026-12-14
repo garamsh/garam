@@ -453,7 +453,9 @@ func (s *server) acquire(w http.ResponseWriter, r *http.Request, c caller) {
 	case !ok:
 		sp = &space{phase: workspace.PhaseRunning, files: map[string]entry{}}
 		p.spaces[key] = sp
-	case sp.phase == workspace.PhaseStopped || sp.phase == workspace.PhaseFailed:
+	case sp.phase == workspace.PhaseStopped && sp.reason == "", sp.phase == workspace.PhaseFailed:
+		// A workspace its place stopped on its own stays stopped and is answered with the place's
+		// reason (WS-1, interface 3's LIFE-6).
 		sp.phase, sp.reason = workspace.PhaseRunning, ""
 	}
 	answer := s.answer(c, sp)

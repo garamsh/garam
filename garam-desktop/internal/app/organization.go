@@ -170,7 +170,7 @@ func (a AccountOrganizations) BotUsage(ctx context.Context, id string) (organiza
 	}
 	notices := make([]organization.UsageNotice, 0, len(usage.Notices))
 	for _, n := range usage.Notices {
-		notices = append(notices, organization.UsageNotice{Kind: n.Kind, At: n.At})
+		notices = append(notices, organization.UsageNotice{Kind: n.Kind, At: n.At, Bot: n.Bot})
 	}
 	return organization.BotUsage{
 		Period: usage.Period, Hours: usage.Hours, Limit: usage.Limit, State: usage.State, Notices: notices,

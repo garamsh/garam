@@ -450,6 +450,6 @@ func TestLive(t *testing.T) {
 	p := run(t, s.config())
 	t.Run("criterion7", func(t *testing.T) { liveLifecycle(t, s, p) })
 	t.Run("interface3", func(t *testing.T) {
-		conformance.Run(t, conformance.Subject{Provider: p, Image: s.image, Resources: s.resources()})
+		conformance.Run(t, conformance.Subject{Provider: p, Image: s.image, Resources: s.resources(), NoReplace: noReplace})
 	})
 }

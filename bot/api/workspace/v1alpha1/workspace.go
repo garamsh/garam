@@ -318,7 +318,8 @@ func (r EgressRule) check() error {
 }
 
 // SameSpec reports whether a and b ask for the same workspace, the comparison Create's
-// idempotency makes (LIFE-1). The order of Ports, of Egress, of SocketDirs, of GatewayHosts and of SecretBindings counts, as written. Every field it
+// idempotency makes (LIFE-1). Where it does not and SameData does, a Create replaces the workload
+// (LIFE-7). The order of Ports, of Egress, of SocketDirs, of GatewayHosts and of SecretBindings counts, as written. Every field it
 // compares reaches the backend unchanged, so a backend that compares what it was given, as naru's
 // Machine API does, makes the same comparison.
 func SameSpec(a, b Spec) bool {
@@ -334,6 +335,26 @@ func SameSpec(a, b Spec) bool {
 		slices.Equal(a.SocketDirs, b.SocketDirs) &&
 		slices.Equal(a.GatewayHosts, b.GatewayHosts) &&
 		slices.Equal(a.SecretBindings, b.SecretBindings)
+}
+
+// SameData reports whether a and b ask for the same data volume: its size and the snapshot it was
+// made from. A workspace that holds a spec SameData takes as b's, and SameSpec does not, has its
+// workload replaced by a Create of b, keeping its data volume (LIFE-7); any other is ErrConflict.
+func SameData(a, b Spec) bool {
+	return a.Resources.DiskBytes == b.Resources.DiskBytes && a.FromSnapshot == b.FromSnapshot
+}
+
+// DataDifference names what of the data volume b asks for differs from a's, for a refusal's words,
+// or "" where SameData takes them as one.
+func DataDifference(a, b Spec) string {
+	switch {
+	case a.Resources.DiskBytes != b.Resources.DiskBytes:
+		return fmt.Sprintf("its data volume is %d bytes and the spec asks %d", a.Resources.DiskBytes, b.Resources.DiskBytes)
+	case a.FromSnapshot != b.FromSnapshot:
+		return fmt.Sprintf("its data volume was made from snapshot %q and the spec names %q", a.FromSnapshot, b.FromSnapshot)
+	}
+
+	return ""
 }
 
 // Phase is where a workspace is in its life. A caller reads a phase it does not know as

@@ -33,6 +33,9 @@ type Subject struct {
 	// which a binding of the suite names (GATE-2). An implementation that reports
 	// Capabilities.SecretBindings gives one.
 	BoundSecret string
+	// NoReplace, when set, says why the implementation's backend cannot replace a workspace's
+	// workload and keep its data volume, and LIFE-7's case then wants ErrConflict.
+	NoReplace string
 }
 
 // EchoPort is the port on which the conformance image echoes every byte it is sent.

@@ -59,7 +59,7 @@ func (m *MeetingWakes) Sweep(ctx context.Context) error {
 			continue
 		}
 		var wakes []document.Wake
-		for _, who := range document.Named(n.Properties) {
+		for _, who := range document.CalledOn(n) {
 			wakes = append(wakes, document.Wake{Who: who, Reason: document.WakeStarts})
 		}
 		bottool.WakePersonal(ctx, m.chats, m.participants, participant.OwnerID, "", n, wakes)

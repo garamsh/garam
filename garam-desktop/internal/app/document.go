@@ -467,6 +467,19 @@ func (s *CoworkService) SearchCowork(ctx context.Context, under, query string) (
 	return s.nodes.Search(ctx, under, query)
 }
 
+// CoworkMySchedule answers the owner's schedules from the whole
+// personal Cowork that are not over yet, the earliest first: every
+// schedule there is the owner's (ADR-0294).
+func (s *CoworkService) CoworkMySchedule(ctx context.Context) ([]document.Node, error) {
+	return s.nodes.MySchedule(ctx)
+}
+
+// CoworkMyTodos answers the owner's to-dos from the whole personal
+// Cowork that are not done, the nearest due first.
+func (s *CoworkService) CoworkMyTodos(ctx context.Context) ([]document.Node, error) {
+	return s.nodes.MyTodos(ctx)
+}
+
 // PutCoworkFile keeps the file of a file node, as the owner.
 func (s *CoworkService) PutCoworkFile(ctx context.Context, id string, data []byte) (document.Node, error) {
 	n, err := s.nodes.PutFile(ctx, participant.OwnerID, id, data)

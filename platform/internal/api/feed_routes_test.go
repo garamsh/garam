@@ -80,6 +80,7 @@ var feedClassification = map[string]string{
 	"rememberCowork":               "writes the cowork tables, which no trigger watches (ADR-0295)",
 	"changeCoworkMemory":           "writes the cowork tables, which no trigger watches (ADR-0295)",
 	"forgetCoworkMemory":           "writes the cowork tables, which no trigger watches (ADR-0295)",
+	"recordCoworkTodoRun":          "writes the cowork tables, which no trigger watches (ADR-0294)",
 	"setCoworkRoomMembers":         "writes the cowork tables, which no trigger watches (ADR-0293)",
 	"postCoworkRoomMessage":        "writes the cowork tables, which no trigger watches (ADR-0293)",
 	"startCoworkMeeting":           "writes the cowork tables, which no trigger watches (ADR-0293)",

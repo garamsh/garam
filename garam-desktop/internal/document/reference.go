@@ -111,8 +111,8 @@ func Wakes(before *Node, after Node) []Wake {
 		}
 	}
 	if after.Type == NodeTodo || after.Type == NodeSchedule {
-		had := Named(was.Properties)
-		for _, who := range Named(after.Properties) {
+		had := CalledOn(was)
+		for _, who := range CalledOn(after) {
 			if !slices.Contains(had, who) {
 				add(who, WakeAssigned)
 			}
@@ -121,12 +121,38 @@ func Wakes(before *Node, after Node) []Wake {
 	return out
 }
 
-// Starts answers when a meeting begins: the earliest of its properties
-// that holds a time of day (a date alone is none), and false for a
-// node that is no meeting or holds none.
+// CalledOn answers whom a schedule or a to-do calls on: what its
+// properties name, a schedule's attendees and a to-do's assignee
+// (ADR-0294), each once and sorted.
+func CalledOn(n Node) []string {
+	out := Named(n.Properties)
+	add := func(who string) {
+		if who != "" && !slices.Contains(out, who) {
+			out = append(out, who)
+		}
+	}
+	if n.Schedule != nil {
+		for _, who := range n.Schedule.Attendees {
+			add(who)
+		}
+	}
+	if n.Todo != nil {
+		add(n.Todo.Assignee)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Starts answers when a meeting begins: its schedule's start where it
+// keeps one (ADR-0294), otherwise the earliest of its properties that
+// holds a time of day (a date alone is none), and false for a node that
+// is no meeting or holds none.
 func Starts(n Node) (time.Time, bool) {
 	if n.Type != NodeSchedule {
 		return time.Time{}, false
+	}
+	if n.Schedule != nil && !n.Schedule.Start.IsZero() {
+		return n.Schedule.Start, true
 	}
 	var first time.Time
 	for _, v := range Named(n.Properties) {

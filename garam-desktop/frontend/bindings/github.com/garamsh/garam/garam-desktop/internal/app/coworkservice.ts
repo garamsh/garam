@@ -51,6 +51,23 @@ export function CoworkLocation(): $CancellablePromise<string> {
 }
 
 /**
+ * CoworkMySchedule answers the owner's schedules from the whole
+ * personal Cowork that are not over yet, the earliest first: every
+ * schedule there is the owner's (ADR-0294).
+ */
+export function CoworkMySchedule(): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(939616206);
+}
+
+/**
+ * CoworkMyTodos answers the owner's to-dos from the whole personal
+ * Cowork that are not done, the nearest due first.
+ */
+export function CoworkMyTodos(): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(4216706052);
+}
+
+/**
  * CoworkNode answers a node with its body.
  */
 export function CoworkNode(id: string): $CancellablePromise<document$0.Node> {

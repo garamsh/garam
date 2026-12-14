@@ -583,7 +583,10 @@ platform's, in [organizations.md](./organizations.md) and
   `hub.db`, each node a markdown file with its properties on top, in
   the node format `internal/document/node.go` copies from the
   platform's, its versions under `.history/`; `CoworkService` binds it
-  to the page as the owner (ADR 0290). The Cowork's pins, the personal
+  to the page as the owner (ADR 0290); a schedule's and a to-do's
+  fixed fields are `schedule:` and `todo:` lines of a node file's head,
+  and every schedule and to-do there is the owner's (ADR 0294). The
+  Cowork's pins, the personal
   space's and each organization's, are this PC's, in
   `cowork-pins.json` beside `hub.db` (ADR 0291).
 - Every bot is served the Cowork's tools in its own Cowork
@@ -746,6 +749,9 @@ platform's, in [organizations.md](./organizations.md) and
   — documents edited live through Yjs in `hub.db`, bots' changes merged
   over the version they read, versions, folders' rules, suggestions and
   draft copies; supersedes 0219 decision 18 in part
+- [ADR 0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
+  — a schedule's and a to-do's fixed fields kept in the node file's
+  head, and a bot's runs on its to-do
 - [ADR 0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
   — a bot finds, acts, wakes and remembers in its Cowork through the
   hub's fifteen Cowork tools, with its own memory drawer

@@ -9,7 +9,14 @@ import {
 import { afterEach, expect, test } from "vitest";
 
 import { Cowork } from "./Cowork";
-import { type CoworkSpace, DrawerView, FieldKind, NodeType } from "./cowork";
+import {
+  type CoworkSpace,
+  DrawerView,
+  FieldKind,
+  NodeType,
+  RunOutcome,
+  TodoStatus,
+} from "./cowork";
 import { LanguageProvider } from "./i18n";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
@@ -287,4 +294,150 @@ test("the Cowork is in Korean", async () => {
   expect(screen.getByRole("button", { name: "새로 만들기" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "카드" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "휴지통" })).toBeTruthy();
+});
+
+const agendaSample = () =>
+  fakeCowork([
+    coworkNode("Work", NodeType.NodeDrawer, {
+      drawer: {
+        fields: [],
+        defaultType: NodeType.NodeTodo,
+        template: "",
+        view: DrawerView.ViewTable,
+      },
+    }),
+    coworkNode("Work/Weekly sync", NodeType.NodeSchedule, {
+      schedule: {
+        start: "2026-12-14T10:00:00Z",
+        attendees: ["owner", "loa"],
+      },
+    }),
+    coworkNode("Work/Ship", NodeType.NodeTodo, {
+      todo: {
+        accountable: "owner",
+        assignee: "owner",
+        status: TodoStatus.TodoPlanned,
+        due: "2026-12-17",
+        runs: [],
+      },
+    }),
+    coworkNode("Work/Review", NodeType.NodeTodo, {
+      todo: {
+        accountable: "owner",
+        assignee: "loa",
+        status: TodoStatus.TodoWaiting,
+        due: "2026-12-15",
+        runs: [
+          {
+            bot: "loa",
+            at: "2026-12-13T09:00:00Z",
+            outcome: RunOutcome.RunFailed,
+            note: "The build broke",
+          },
+        ],
+      },
+    }),
+  ]);
+
+test("the home lists the person's schedules and to-dos with their fields", async () => {
+  show(agendaSample());
+
+  const todos = within(
+    (await screen.findByRole("heading", { name: "My to-dos" })).closest(
+      "section",
+    )!,
+  );
+  const rows = todos.getAllByRole("button");
+  expect(rows[0].textContent).toContain("Review");
+  expect(rows[0].textContent).toContain("Waiting");
+  expect(rows[1].textContent).toContain("Ship");
+  expect(rows[1].textContent).toContain("You");
+  const schedule = within(
+    screen.getByRole("heading", { name: "My schedule" }).closest("section")!,
+  );
+  expect(schedule.getByText("Weekly sync")).toBeTruthy();
+  expect(schedule.getByText("Work")).toBeTruthy();
+});
+
+test("a drawer's table, board and calendar show the fixed fields", async () => {
+  show(agendaSample());
+
+  fireEvent.click(await tree().findByRole("button", { name: "Work" }));
+  for (const column of ["Time", "Attendees", "Assignee", "Status", "Due"])
+    expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "You, Loa" })).toBeTruthy();
+
+  button("Board");
+  const waiting = within(
+    await screen.findByRole("region", { name: "Waiting" }),
+  );
+  expect(waiting.getByText("Review")).toBeTruthy();
+  expect(
+    within(screen.getByRole("region", { name: "Planned" })).getByText("Ship"),
+  ).toBeTruthy();
+
+  button("Calendar");
+  const calendar = within(
+    await screen.findByRole("list", { name: "Calendar" }),
+  );
+  expect(calendar.getAllByRole("heading")).toHaveLength(3);
+});
+
+test("a to-do given to a bot keeps the person accountable, shows its runs and is marked done", async () => {
+  const space = agendaSample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Open Work" }));
+  fireEvent.click(tree().getByRole("button", { name: "Ship" }));
+  expect(await screen.findByText("No bot has run it yet")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Assignee"), {
+    target: { value: "loa" },
+  });
+  expect(screen.getByText("Accountable").nextSibling?.textContent).toBe("You");
+  button("Save");
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.assignee).toBe(
+      "loa",
+    ),
+  );
+  expect(space.nodes.find((n) => n.name === "Ship")?.todo?.accountable).toBe(
+    "owner",
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.status).toBe(
+      TodoStatus.TodoDone,
+    ),
+  );
+
+  fireEvent.click(tree().getByRole("button", { name: "Review" }));
+  const runs = within(await screen.findByRole("list", { name: "Bot runs" }));
+  expect(runs.getByText("The build broke")).toBeTruthy();
+  expect(runs.getByText("Failed")).toBeTruthy();
+});
+
+test("a schedule's attendees and room are changed on its screen", async () => {
+  const space = fakeCowork([
+    coworkNode("Lobby", NodeType.NodeChatRoom),
+    coworkNode("Sync", NodeType.NodeSchedule),
+  ]);
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Sync" }));
+  fireEvent.change(await screen.findByLabelText("Add an attendee"), {
+    target: { value: "loa" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Remove You" }));
+  fireEvent.change(screen.getByLabelText("Room"), {
+    target: { value: "n-Lobby" },
+  });
+  button("Save");
+
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Sync")?.schedule).toMatchObject({
+      attendees: ["loa"],
+      room: "n-Lobby",
+    }),
+  );
 });

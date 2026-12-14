@@ -172,6 +172,15 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "서랍은 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
   "error.cowork.field":
     "서랍의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
+  "error.cowork.schedule":
+    "일정에는 시작, 그보다 이르지 않은 끝, 많아야 {max}명의 참석자가 한 번씩 있어야 합니다.",
+  "error.cowork.room":
+    "일정의 회의실은 휴지통 밖에 있는 이 Cowork의 채팅방이어야 합니다.",
+  "error.cowork.todo":
+    "할 일은 예정, 진행 중, 대기, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
+  "error.cowork.accountable": "할 일의 책임은 봇이 아닌 사람이 집니다.",
+  "error.cowork.not_assignee": "할 일을 맡은 봇만 그 실행 기록을 남깁니다.",
+  "error.cowork.run": "실행은 마침이나 실패이고, 짧은 메모를 남길 수 있습니다.",
   "error.cowork.view": "표, 보드, 캘린더, 목록 중에서 고르세요.",
   "error.cowork.property":
     "값은 서랍의 필드 하나에 속하고 그 필드가 받는 값이어야 합니다.",

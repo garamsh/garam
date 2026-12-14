@@ -71,7 +71,8 @@ func TestCreateNode_WritesAMarkdownFileWithItsPropertiesOnTop(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(root, "Meetings", "Kickoff.md"))
 	require.NoError(t, err)
 	assert.Equal(t, "---\nid: \""+page.ID+"\"\ntype: \"todo\"\nauthor: \"owner\"\neditor: \"owner\"\nversion: 1\n"+
-		"created: \"2026-12-13T09:00:04Z\"\nchanged: \"2026-12-13T09:00:04Z\"\nproperties: {\"Date\":\"2026-12-14\"}\n---\n- [ ] ",
+		"created: \"2026-12-13T09:00:04Z\"\nchanged: \"2026-12-13T09:00:04Z\"\nproperties: {\"Date\":\"2026-12-14\"}\n"+
+		"todo: {\"accountable\":\"owner\",\"status\":\"planned\",\"runs\":[]}\n---\n- [ ] ",
 		string(data))
 	info, err := os.Stat(filepath.Join(root, "Meetings"))
 	require.NoError(t, err)

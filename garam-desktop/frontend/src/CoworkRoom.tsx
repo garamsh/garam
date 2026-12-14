@@ -705,6 +705,8 @@ function MeetingPanel({
                   version: n.version,
                   properties: null,
                   drawer: null,
+                  schedule: null,
+                  todo: null,
                 }),
               ).then(
                 () => setEditing(undefined),

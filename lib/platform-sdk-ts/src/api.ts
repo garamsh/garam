@@ -3310,6 +3310,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/cowork/my-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
+         * @description The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+         */
+        get: operations["listMyCoworkSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/my-todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
+         * @description The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+         */
+        get: operations["listMyCoworkTodos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
+         * @description Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+         */
+        post: operations["recordCoworkTodoRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/presence": {
         parameters: {
             query?: never;
@@ -5782,6 +5842,58 @@ export interface components {
             mediaType: string;
             bytes: number;
         };
+        /** @description What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour. */
+        CoworkSchedule: {
+            /** Format: date-time */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Not before `start`.
+             */
+            end?: string;
+            /** @description The members and bots it is for, each by GRN and once. */
+            attendees: string[];
+            /** @description The ID of the chat room node of the same Cowork it is held in. */
+            room?: string;
+        };
+        /** @enum {string} */
+        CoworkTodoStatus: "planned" | "doing" | "waiting" | "done";
+        /** @enum {string} */
+        CoworkRunOutcome: "done" | "failed";
+        CoworkTodoRun: {
+            /** @description The GRN of the bot that ran. */
+            bot: string;
+            /** Format: date-time */
+            at: string;
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
+        /** @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294). */
+        CoworkTodoDraft: {
+            /** @description The GRN of the member or bot doing it. */
+            assignee?: string;
+            /** @description The GRN of the member who answers for it, never a bot. */
+            accountable?: string;
+            status?: components["schemas"]["CoworkTodoStatus"];
+            /** @description The day it is due, `YYYY-MM-DD`. */
+            due?: string;
+        };
+        /** @description What a to-do node says of itself, beside its drawer's properties (ADR-0294). */
+        CoworkTodo: {
+            /** @description The GRN of the member or bot doing it. */
+            assignee?: string;
+            /** @description The GRN of the member who answers for it, never a bot. */
+            accountable: string;
+            status: components["schemas"]["CoworkTodoStatus"];
+            /** @description The day it is due, `YYYY-MM-DD`. */
+            due?: string;
+            /** @description The assignee bots' runs, the oldest first. */
+            runs: components["schemas"]["CoworkTodoRun"][];
+        };
+        CoworkTodoRunReport: {
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
         CoworkNode: {
             id: string;
             /** @description The node's names from the top joined by `/`, its key in the space. */
@@ -5802,6 +5914,8 @@ export interface components {
             /** @description Set on a node moved to the trash, the path of the drawer it was in, empty for the top. */
             trashedFrom?: string;
             file?: components["schemas"]["CoworkFile"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodo"];
             /** @description The GRN of whoever made it. */
             author: string;
             /** @description The GRN of whoever last changed it. */
@@ -5830,6 +5944,8 @@ export interface components {
             body?: string;
             properties?: components["schemas"]["CoworkProperties"];
             drawer?: components["schemas"]["CoworkDrawer"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodoDraft"];
         };
         CoworkNodeChange: {
             body?: string;
@@ -5837,6 +5953,8 @@ export interface components {
             version?: number;
             properties?: components["schemas"]["CoworkProperties"];
             drawer?: components["schemas"]["CoworkDrawer"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodoDraft"];
         };
         CoworkNodeMove: {
             /** @description The path of the drawer it goes to, the top where absent. */
@@ -5919,12 +6037,14 @@ export interface components {
         CoworkNodeVersion: {
             version: number;
             /** @enum {string} */
-            kind: "create" | "edit" | "move" | "trash" | "restore" | "file";
+            kind: "create" | "edit" | "move" | "trash" | "restore" | "file" | "run";
             path: string;
             /** @description Absent in a list. */
             body?: string;
             properties: components["schemas"]["CoworkProperties"];
             drawer?: components["schemas"]["CoworkDrawer"];
+            schedule?: components["schemas"]["CoworkSchedule"];
+            todo?: components["schemas"]["CoworkTodo"];
             editor: string;
             /** Format: date-time */
             at: string;
@@ -13015,6 +13135,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoworkRoomMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkTodos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The to-dos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNodeList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recordCoworkTodoRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTodoRunReport"];
+            };
+        };
+        responses: {
+            /** @description The to-do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNode"];
                 };
             };
             400: components["responses"]["Error"];

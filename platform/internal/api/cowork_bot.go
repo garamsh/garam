@@ -231,7 +231,7 @@ func (s *Server) wakeMeetings(ctx context.Context) {
 			continue
 		}
 		at, ok := document.Starts(n)
-		if !ok || !at.Equal(w.At) || !slices.Contains(document.Named(n.Properties), w.Who) {
+		if !ok || !at.Equal(w.At) || !slices.Contains(document.CalledOn(n), w.Who) {
 			continue
 		}
 		from, err := grn.Parse(n.Editor)
@@ -244,7 +244,10 @@ func (s *Server) wakeMeetings(ctx context.Context) {
 
 // draftFromAPI reads a node draft.
 func draftFromAPI(body apigen.CoworkNodeDraft) document.NodeDraft {
-	d := document.NodeDraft{Parent: chatQuery(body.Parent), Name: body.Name, Body: body.Body, Drawer: drawerFromAPI(body.Drawer)}
+	d := document.NodeDraft{
+		Parent: chatQuery(body.Parent), Name: body.Name, Body: body.Body, Drawer: drawerFromAPI(body.Drawer),
+		Schedule: scheduleFromAPI(body.Schedule), Todo: todoFromAPI(body.Todo),
+	}
 	if body.Type != nil {
 		d.Type = document.NodeType(*body.Type)
 	}
@@ -257,7 +260,9 @@ func draftFromAPI(body apigen.CoworkNodeDraft) document.NodeDraft {
 // changeFromAPI reads a node change; properties present and empty are
 // none.
 func changeFromAPI(body apigen.CoworkNodeChange) document.NodeChange {
-	ch := document.NodeChange{Body: body.Body, Drawer: drawerFromAPI(body.Drawer)}
+	ch := document.NodeChange{
+		Body: body.Body, Drawer: drawerFromAPI(body.Drawer), Schedule: scheduleFromAPI(body.Schedule), Todo: todoFromAPI(body.Todo),
+	}
 	if body.Version != nil {
 		ch.Version = *body.Version
 	}

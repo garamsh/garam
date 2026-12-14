@@ -72,9 +72,11 @@ no more than the cap.
    reported as one: the pass fails and is tried again.
 7. **Status shows where the Bot is.** A Bot in the queue reports
    `Available=False`, reason `WaitingForWorkspace`, with the message
-   "Queued: position N of M" and the same on `Running`; a refused Bot
-   reports `Refused` with its cause; a Bot with a Machine reports
-   `Starting` until the process runs. The platform already shows the
+   "Waiting for a machine: position N of M in the queue", the cap after
+   it, and the same message on `Running` with reason `Queued`; a refused
+   Bot reports `Running` reason `Refused` with its cause and `Available`
+   reason `Failed` with "Refused: " and the cause; a Bot with a Machine
+   reports `Starting` until the process runs. The platform already shows the
    message, so its page shows the position with no change to the
    interface.
 8. **The bot process runs in a streamed exec session.** After the

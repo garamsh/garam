@@ -150,7 +150,9 @@ func TestPlace_RunsEachBotInAMachineOfItsOwnWithItsBotFile(t *testing.T) {
 
 func TestPlace_HoldsTheCapAndQueuesTheBotsPastItInTheOrderTheyCame(t *testing.T) {
 	p := newProvider()
-	h := host(t, p, config())
+	cfg := config()
+	cfg.MemoryBytes = 64 * gib // memory for more than the cap, so the cap alone holds the seventh back
+	h := host(t, p, cfg)
 	all := bots(h, 9)
 
 	// The bots ask newest first, so the order they are admitted in is the order they came.

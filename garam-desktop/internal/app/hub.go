@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -26,6 +27,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
+	mvmdsqlite "github.com/garamsh/garam/garam-desktop/internal/mvmd/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -55,6 +58,12 @@ type Hub struct {
 	// moves the organization's products and orders (ADR-0275).
 	Board   bottool.Board
 	Secrets secret.Service
+	// Mvmd is whether this PC runs mvmd for garam, whose egress gateway
+	// the secrets keep their HTTP values in.
+	Mvmd *mvmd.Service
+	// MvmdLink hands the daemon's mvmd provider garam's caller and each
+	// bot's bindings (bot ADR 0086), nil without a daemon.
+	MvmdLink *MvmdLink
 	// Organizations are the organizations this PC joined (ADR-0225).
 	Organizations organization.Service
 	// Decisions are what the organizations decide about the bots shown
@@ -109,6 +118,11 @@ type HubParts struct {
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
 	DecisionMaxAge time.Duration
+	// Setup runs mvmd's setup through pkexec, and mvmd.ExecRunner where
+	// it is nil; Login is the user garam runs as, whose the caller files
+	// become.
+	Setup mvmd.Runner
+	Login string
 }
 
 // DecisionMaxAgeVariable names the environment variable that sets
@@ -196,8 +210,31 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
+	hostRepository := mvmdsqlite.New(db)
+	setupRunner, now := parts.Setup, parts.Now
+	if setupRunner == nil {
+		setupRunner = mvmd.ExecRunner{}
+	}
+	if now == nil {
+		now = time.Now
+	}
 	secrets = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
-		agent.ReservedEnvironmentName)
+		agent.ReservedEnvironmentName, secret.WithGateway(mvmd.NewGateway(hostRepository)),
+		// A bot's copy in mvmd's egress gateway follows the permission
+		// check, its organization's decision included, and a bot on mvmd
+		// is given stand-ins (ADR-0296).
+		secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
+			answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
+			return answer == permission.AnswerAllow, err
+		}),
+		secret.WithStandIns(func(ctx context.Context, bot string) (bool, error) {
+			return onMvmd(ctx, parts.Daemon, bot)
+		}))
+	host := mvmd.NewService(hostRepository, setupRunner, mvmd.Mvmctl, parts.Login, now)
+	var mvmdLink *MvmdLink
+	if parts.Daemon != nil {
+		mvmdLink = NewMvmdLink(host, secrets, parts.Daemon, slog.Default().With("component", "mvmd-link"))
+	}
 	board := boardOf(platform2, registered)
 	return Hub{
 		Board:         board,
@@ -213,6 +250,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Documents:     documents,
 		Connectors:    connected,
 		Secrets:       secrets,
+		Mvmd:          host,
+		MvmdLink:      mvmdLink,
 		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, connected, secrets,
 			registeredBots{registered}.Registered)},
 			participants, parts.Daemon, parts.Sleep),

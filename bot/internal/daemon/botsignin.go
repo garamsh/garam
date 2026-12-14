@@ -91,12 +91,12 @@ func (w *workspaceSigner) Prepare(ctx context.Context, bot string) (func(context
 	return func(ctx context.Context) (LoginSignIn, error) {
 		sign, err := workspacelogin.Start(ctx, provider, name, w.config)
 		if err != nil {
-			return nil, errors.New("Claude Code's sign-in could not be started in the Bot's workspace")
+			return nil, errors.New("the sign-in of Claude Code could not be started in the Bot's workspace")
 		}
 		address, err := sign.Address(ctx, botAddressWait)
 		if err != nil {
 			_ = sign.Cancel(context.WithoutCancel(ctx))
-			return nil, errors.New("Claude Code printed no sign-in address in the Bot's workspace")
+			return nil, errors.New("no sign-in address was printed by Claude Code in the Bot's workspace")
 		}
 
 		return newWorkspaceRun(sign, address, w.wait), nil
@@ -143,7 +143,7 @@ func (r *workspaceRun) Code(code string) (string, error) {
 		}
 		if time.Now().After(deadline) {
 			r.End()
-			return "", errors.New("Claude Code did not report the workspace signed in after the code; start a new sign-in")
+			return "", errors.New("the workspace was not reported signed in by Claude Code after the code; start a new sign-in")
 		}
 		select {
 		case <-ctx.Done():

@@ -51,7 +51,7 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 			}
 			return Secret{}, err
 		}
-		return added, nil
+		return added, s.SyncGateway(ctx)
 	}
 	return Secret{}, ErrTaken
 }
@@ -137,14 +137,16 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if changed.Uses, err = s.uses(ctx, id); err != nil {
 		return Secret{}, err
 	}
-	return changed, nil
+	return changed, s.SyncGateway(ctx)
 }
 
 // Remove deletes the keyring entry, then the grant requests and the
 // grants, then the secret, so a removal that stops part way is finished
-// by removing again.
+// by removing again. The gateway forgets it last: one it did not forget
+// is forgotten when the hub next brings it in step.
 func (s *service) Remove(ctx context.Context, id string) error {
-	if _, err := s.repository.Get(ctx, id); err != nil {
+	was, err := s.repository.Get(ctx, id)
+	if err != nil {
 		return err
 	}
 	if err := s.keyring.Delete(ctx, ref(id)); err != nil {
@@ -153,7 +155,13 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err := s.forget(ctx, id); err != nil {
 		return err
 	}
-	return s.repository.Remove(ctx, id)
+	if err := s.repository.Remove(ctx, id); err != nil {
+		return err
+	}
+	if was.Kind != KindHTTP {
+		return nil
+	}
+	return s.SyncGateway(ctx)
 }
 
 // checkName answers name trimmed, or ErrNoName.

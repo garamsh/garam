@@ -31,7 +31,8 @@ func translate(op string, err error) error {
 
 func sentinelOf(e *machineapi.Error) error {
 	switch e.Code {
-	case machineapi.CodeInvalid, machineapi.CodeSnapshotMismatch:
+	case machineapi.CodeInvalid, machineapi.CodeSnapshotMismatch, machineapi.CodeSecretNotFound:
+		// A binding to a secret the caller does not hold is a spec the caller got wrong (GATE-2).
 		return v1alpha1.ErrInvalid
 	case machineapi.CodeNotFound, machineapi.CodeMachineNotFound:
 		return v1alpha1.ErrNotFound

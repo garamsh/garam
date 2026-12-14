@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.17.0"
+const SpecRelease = "0.18.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -82,7 +82,13 @@ const (
 	ErrMemoryTooLarge         = "memory_too_large"
 	ErrMemoryForbidden        = "memory_forbidden"
 	ErrMemoryChanged          = "memory_changed"
+	// ErrLinkForbidden is a provider link from a peer that is not the place owner (LINK-1). Since
+	// 0.18.0.
+	ErrLinkForbidden = "link_forbidden"
 )
+
+// MvmdLinkPath is the mvmd provider's link (LINK-1). Since 0.18.0.
+const MvmdLinkPath = "/providers/mvmd/link"
 
 // ConditionAvailable is a Bot's condition that STA-2 of interface 1 sets, and ReasonStopped the reason
 // a stopped Bot carries (STOP-3).

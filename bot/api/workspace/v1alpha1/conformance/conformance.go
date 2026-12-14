@@ -29,6 +29,10 @@ type Subject struct {
 	// beside the suite's own: listeners on the provider's host, so that a refusal is of a port that
 	// is there.
 	Unreachable []string
+	// BoundSecret is the name of a secret the implementation's caller holds for its egress gateway,
+	// which a binding of the suite names (GATE-2). An implementation that reports
+	// Capabilities.SecretBindings gives one.
+	BoundSecret string
 }
 
 // EchoPort is the port on which the conformance image echoes every byte it is sent.

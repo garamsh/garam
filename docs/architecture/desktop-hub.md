@@ -348,6 +348,47 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a minute at most, and answers the status, the headers and at most
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
+- `internal/mvmd/` sets the PC up to run mvmd for garam (ADR-0263).
+  At the app's first start with `/usr/bin/mvmctl` installed it runs
+  `pkexec /usr/bin/mvmctl setup single-host --user <login>` once,
+  after the window is up, and keeps in `hub.db` (`mvmd_host`, `sqlite/`)
+  what it came to: `ready` with the Machine API's URL and the paths of
+  the caller files, `noKvm`, `hostUnfit`, `failed`, `refused` or
+  `noPkexec`, with mvm-proxy's address and authority where the setup
+  names them (migration 0046); a PC without mvmd is `notInstalled` and
+  keeps nothing.
+  No state is asked again at a start; `MvmdService.Enable`, which the
+  owner turns protection on with, runs setup again. A caller
+  certificate in its last 30 days renews at the start. On a PC set up,
+  `Gateway` keeps a copy of each HTTP secret for each bot given and
+  allowed it, as a caller-owned secret of the Machine API named by
+  `secret.GatewayName`, its sites as the hosts, the value substituted
+  in headers only (ADR-0296); `internal/secret/` brings the gateway in
+  step after an add, a change, a removal, a give and a take-back, so a
+  take-back deletes that bot's copy at once, answers a step the
+  gateway did not take as `gatewayRefused` with the hub's step kept,
+  and `SyncGateway` brings the gateway in step at every start. A bot on
+  mvmd is given `secret.StandIn` in its variable in place of the
+  value. A site
+  that is an address is refused before anything is sent; a model key
+  and a secret of another kind are not put (#2796). On a PC not set
+  up, the hub asks nothing of the gateway. To a Machine API of spec
+  release 7 or later each value is sealed to the gateway key the setup
+  names (`gatewayKey`, kept as `mvmd_host.gateway_key`): the hub reads
+  its public half at each put and seals only where the Machine API
+  lists that key with the same bytes, else it sends nothing and answers
+  `gatewayRefused`; a setup run again rotates the key, and the next
+  start or Enable seals every secret to it (ADR-0297). To an earlier
+  release a value goes in plaintext over mutual TLS to the PC.
+  Interface 3's release 0.12.0 lets a Machine bind a stand-in to such
+  a secret by name, so its value stays in the gateway
+  (garam-bot ADR 0085). `app.MvmdLink` hands the daemon, over
+  interface 12's `PUT .../providers/mvmd/link`, the Machine API, the
+  loopback mvm-proxy, the caller's certificate and key read from their
+  files, and each bot's bindings from `secret.Service.Bindings`, at the
+  app's start and each minute where the link changed or the daemon's
+  mvmd provider is not ready; it alone renews (ADR-0296, garam-bot ADR
+  0086).
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside
@@ -753,3 +794,12 @@ platform's, in [organizations.md](./organizations.md) and
   — a canvas's images are kept in `hub.db` and drawn as data images
 - [ADR 0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
   — a bot's own workspace alone by path, and the isolation value
+- [ADR 0263](./adr/0263-the-desktop-sets-mvmd-up-once-with-one-admin-prompt-and-keeps-each-http-secret-in-its-egress-gateway-as-a-caller-owned-secret.md)
+  — mvmd set up once with one admin prompt, and each HTTP secret kept
+  in its egress gateway as a caller-owned secret
+- [ADR 0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
+  — a gateway copy of each HTTP secret for each bot given it, stand-ins
+  for bots on mvmd, and the link handed to the daemon
+- [ADR 0297](./adr/0297-the-desktop-seals-each-http-secret-to-the-gateway-key-mvmds-setup-gave-it-and-puts-nothing-where-the-machine-api-does-not-list-that-key-as-the-setup-gave-it.md)
+  — each HTTP secret sealed to the gateway key mvmd's setup gave the
+  hub, from spec release 7

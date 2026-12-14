@@ -27,6 +27,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if err := spec.Check(); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
+	if len(spec.SecretBindings) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: secret bindings: the container provider has no egress gateway (GATE-2)", v1alpha1.ErrUnsupported)
+	}
 	if err := checkLabels(spec); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
@@ -40,6 +43,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	}
 	if spec.FromSnapshot != "" {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: this provider takes no snapshot", v1alpha1.ErrUnsupported)
+	}
+	if len(spec.GatewayHosts) > 0 {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the container provider does not forward them", v1alpha1.ErrUnsupported)
 	}
 	if err := p.checkSocketDirs(spec.SocketDirs); err != nil {
 		return v1alpha1.Workspace{}, false, err

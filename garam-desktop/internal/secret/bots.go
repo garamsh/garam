@@ -20,22 +20,45 @@ func (s *service) Give(ctx context.Context, id, bot, env string) error {
 	if err := s.repository.SetVariable(ctx, id, bot, env); err != nil {
 		return err
 	}
-	return s.grants.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionSecretUse, Resource: id})
+	if err := s.grants.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionSecretUse, Resource: id}); err != nil {
+		return err
+	}
+	return s.SyncGateway(ctx)
 }
 
 func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 	if err := s.grants.Revoke(ctx, permission.Grant{Principal: bot, Action: permission.ActionSecretUse, Resource: id}); err != nil {
 		return err
 	}
-	return s.repository.SetVariable(ctx, id, bot, "")
+	if err := s.repository.SetVariable(ctx, id, bot, ""); err != nil {
+		return err
+	}
+	// The bot's copy goes from the gateway at once: a Machine made with
+	// its binding cannot be changed, and the gateway then refuses a
+	// request that needs it (mvmd MA-53).
+	return s.SyncGateway(ctx)
 }
 
 // Environment reads each secret given to the bot with a variable from
 // the keyring now, so a secret taken back, or removed, is in no answer
 // after. A secret whose value the keyring no longer holds is left out,
 // and where two secrets name one variable the first in identifier
-// order is given it.
+// order is given it. A bot whose requests go through the gateway is
+// given an HTTP secret's stand-in in place of its value, which the
+// gateway puts in (ADR-0296).
 func (s *service) Environment(ctx context.Context, bot string) (map[string]Value, error) {
+	standIns := false
+	if s.standIns != nil {
+		ready, err := s.gateway.Ready(ctx)
+		if err != nil {
+			return nil, gatewayFailed(err)
+		}
+		if ready {
+			if standIns, err = s.standIns(ctx, bot); err != nil {
+				return nil, err
+			}
+		}
+	}
 	kept, err := s.repository.List(ctx)
 	if err != nil {
 		return nil, err
@@ -63,6 +86,9 @@ func (s *service) Environment(ctx context.Context, bot string) (map[string]Value
 		}
 		if err != nil {
 			return nil, err
+		}
+		if standIns && k.Kind == KindHTTP {
+			value = Value(StandIn(k.ID, bot))
 		}
 		env[name] = value
 	}

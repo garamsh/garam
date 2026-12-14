@@ -2203,6 +2203,13 @@ ADRs:
   document a bot handles in `bot_material`, so the mixed-organization
   notice counts them beside delivered orders; amends 0253; accepted
   (#2786)
+- [0263](./adr/0263-the-desktop-sets-mvmd-up-once-with-one-admin-prompt-and-keeps-each-http-secret-in-its-egress-gateway-as-a-caller-owned-secret.md)
+  — the desktop runs `mvmctl setup single-host` once through pkexec at
+  its first start with mvmd installed, keeps the outcome in `hub.db`,
+  asks no more after a refusal or no KVM unless the owner turns
+  protection on, renews the caller certificate, and keeps each HTTP
+  secret as a caller-owned secret of the Machine API, its sites as the
+  hosts; narrows 0227; accepted, built in part (#2485)
 - [0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
   — the You space's Chat is one chat for each bot or person with files
   on a message, Inbox is a column of mailboxes and filters with what
@@ -2327,6 +2334,17 @@ ADRs:
   node store apart from Chat and the Inbox; a meeting started in it is a
   page whose body is the notes, a bot may take them, and an action item
   is a to-do linked from them; extends 0287 and 0290; accepted (#2885)
+- [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
+  — the gateway keeps a copy of an HTTP secret for each bot given and
+  allowed it, taken back by deleting that copy; a bot on mvmd sends a
+  stand-in; the hub hands the daemon mvmd's caller, mvm-proxy and each
+  bot's bindings over interface 12; amends 0263; accepted (#2485)
+- [0297](./adr/0297-the-desktop-seals-each-http-secret-to-the-gateway-key-mvmds-setup-gave-it-and-puts-nothing-where-the-machine-api-does-not-list-that-key-as-the-setup-gave-it.md)
+  — the desktop keeps the path of the gateway key's public half that
+  `mvmctl setup single-host` names, and from spec release 7 seals each
+  HTTP secret to it with HPKE, only where the Machine API lists that
+  key with the same bytes; it reads the file at each put, so a setup
+  run again rotates it; amends 0263; accepted (#2795)
 - [0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
   — a schedule (start, end, attendees, room) and a to-do (assignee, a
   person accountable, status, due day) are nodes with fixed fields; the

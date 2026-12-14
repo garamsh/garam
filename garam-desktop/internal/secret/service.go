@@ -17,16 +17,22 @@ type Service interface {
 	// that no other holds, its value in the keyring. It answers
 	// ErrNoKeyring where no keyring answers, and keeps nothing. No
 	// grant, and no grant request, left on its identifier by an earlier
-	// secret passes to it.
+	// secret passes to it. An HTTP secret is kept in the gateway too;
+	// where the gateway does not take it, Add answers the secret it kept
+	// with ErrGateway.
 	Add(ctx context.Context, s NewSecret) (Secret, error)
 	// List answers every secret, in identifier order, with its sites and
 	// the bots given it, and never a value.
 	List(ctx context.Context) ([]Secret, error)
 	// Change renames the secret id, sets its sites, and puts a value
-	// that is not empty in the keyring in place of the one it held.
+	// that is not empty in the keyring in place of the one it held. An
+	// HTTP secret's sites and value are then put in the gateway; where
+	// the gateway does not take them, Change answers the secret it
+	// changed with ErrGateway.
 	Change(ctx context.Context, id string, c Change) (Secret, error)
 	// Remove forgets a secret, its value in the keyring, every grant of
-	// it and every open grant request for it.
+	// it and every open grant request for it, and then has the gateway
+	// forget it, answering ErrGateway where the gateway did not.
 	Remove(ctx context.Context, id string) error
 	// Give gives a bot the secret id. env is the environment variable
 	// its code is given the value as, empty for a bot that uses the
@@ -39,6 +45,10 @@ type Service interface {
 	// secret taken back or removed is in no answer after. It is held
 	// only to give one message, and never kept.
 	Environment(ctx context.Context, bot string) (map[string]Value, error)
+	// Bindings answers, by bot, what each bot's workspace binds where
+	// the gateway puts its secrets in: a binding of every HTTP secret it
+	// is granted and allowed, whose copy the gateway keeps (ADR-0296).
+	Bindings(ctx context.Context) (map[string][]Binding, error)
 
 	// Send sends r as bot. It asks the hub's permission check whether
 	// the bot may use the secret, asking the owner for the grant it
@@ -46,6 +56,11 @@ type Service interface {
 	// where r holds Placeholder, and answers what the site answered with
 	// the value cut out. No error it answers holds the value.
 	Send(ctx context.Context, bot string, r Request) (Response, error)
+
+	// SyncGateway brings the gateway in step with the hub: every HTTP
+	// secret in it with its sites and the value the keyring holds, and
+	// no other.
+	SyncGateway(ctx context.Context) error
 }
 
 type service struct {
@@ -53,7 +68,14 @@ type service struct {
 	keyring    Keyring
 	grants     Grants
 	requests   Requests
-	client     *http.Client
+	gateway    Gateway
+	// allowed says whether a bot granted a secret may use it now, the
+	// organization's decision included; nil allows every bot granted it.
+	allowed func(ctx context.Context, bot, id string) (bool, error)
+	// standIns says whether a bot works where the gateway puts its
+	// secrets in, so its variables carry stand-ins; nil says none does.
+	standIns func(ctx context.Context, bot string) (bool, error)
+	client   *http.Client
 	// reserved says whether the bot's harness reserves a variable's name.
 	reserved func(name string) bool
 }
@@ -67,10 +89,11 @@ type service struct {
 // the wiring gives the harness's own list.
 func NewService(
 	repository Repository, keyring Keyring, grants Grants, requests Requests, transport http.RoundTripper,
-	reserved func(name string) bool,
+	reserved func(name string) bool, opts ...Option,
 ) Service {
-	return &service{
+	s := &service{
 		repository: repository, keyring: keyring, grants: grants, requests: requests, reserved: reserved,
+		gateway: noGateway{},
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   sendTimeout,
@@ -79,4 +102,8 @@ func NewService(
 			},
 		},
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }

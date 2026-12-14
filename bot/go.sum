@@ -31,8 +31,6 @@ github.com/fsnotify/fsnotify v1.9.0 h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S
 github.com/fsnotify/fsnotify v1.9.0/go.mod h1:8jBTzvmWwFyi3Pb8djgCCO5IBqzKJ/Jwo8TRcHyHii0=
 github.com/fxamacker/cbor/v2 v2.9.1 h1:2rWm8B193Ll4VdjsJY28jxs70IdDsHRWgQYAI80+rMQ=
 github.com/fxamacker/cbor/v2 v2.9.1/go.mod h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ=
-github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261211053433-440481049cb7 h1:TOelTlNGDKC/SoiilnyazEcNjUvsWKsH1oPhCgsYKXQ=
-github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261211053433-440481049cb7/go.mod h1:d3jEI9mbQAuYUWmQKd5a68FEHB05wio5NfB3ZbGbZXk=
 github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261212112156-11342c2d6d5e h1:LIzk7L0OqbCRiADMvtkVf+xFtZyul2fsL6NXNN7GlXs=
 github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261212112156-11342c2d6d5e/go.mod h1:d3jEI9mbQAuYUWmQKd5a68FEHB05wio5NfB3ZbGbZXk=
 github.com/garamsh/mvmd/lib/runtimeapi v0.1.0-dev.2 h1:x0g2SVZbxcipZKIxJS0cUkc+Li7EEWkRkYsuZSto0fs=

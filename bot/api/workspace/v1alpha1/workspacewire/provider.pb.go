@@ -39,9 +39,12 @@ type Spec struct {
 	// Release 0.9.0: directories of the caller's host the workspace sees read-only (SOCK-1).
 	SocketDirs []*SocketDir `protobuf:"bytes,8,rep,name=socket_dirs,json=socketDirs,proto3" json:"socket_dirs,omitempty"`
 	// Release 0.11.0: host:port destinations the workspace's egress gateway forwards to (GATE-1).
-	GatewayHosts  []string `protobuf:"bytes,9,rep,name=gateway_hosts,json=gatewayHosts,proto3" json:"gateway_hosts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GatewayHosts []string `protobuf:"bytes,9,rep,name=gateway_hosts,json=gatewayHosts,proto3" json:"gateway_hosts,omitempty"`
+	// Release 0.12.0: the stand-in values the egress gateway puts the caller's secrets in place of
+	// (GATE-2).
+	SecretBindings []*SecretBinding `protobuf:"bytes,10,rep,name=secret_bindings,json=secretBindings,proto3" json:"secret_bindings,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Spec) Reset() {
@@ -137,6 +140,67 @@ func (x *Spec) GetGatewayHosts() []string {
 	return nil
 }
 
+func (x *Spec) GetSecretBindings() []*SecretBinding {
+	if x != nil {
+		return x.SecretBindings
+	}
+	return nil
+}
+
+// A stand-in value the workspace sends and the name of the caller's secret the gateway puts in its
+// place (GATE-2).
+type SecretBinding struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Placeholder   string                 `protobuf:"bytes,1,opt,name=placeholder,proto3" json:"placeholder,omitempty"`
+	Secret        string                 `protobuf:"bytes,2,opt,name=secret,proto3" json:"secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretBinding) Reset() {
+	*x = SecretBinding{}
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretBinding) ProtoMessage() {}
+
+func (x *SecretBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretBinding.ProtoReflect.Descriptor instead.
+func (*SecretBinding) Descriptor() ([]byte, []int) {
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SecretBinding) GetPlaceholder() string {
+	if x != nil {
+		return x.Placeholder
+	}
+	return ""
+}
+
+func (x *SecretBinding) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
 // A directory of the caller's host and the path the workspace sees it at (SOCK-1).
 type SocketDir struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -148,7 +212,7 @@ type SocketDir struct {
 
 func (x *SocketDir) Reset() {
 	*x = SocketDir{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[1]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -160,7 +224,7 @@ func (x *SocketDir) String() string {
 func (*SocketDir) ProtoMessage() {}
 
 func (x *SocketDir) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[1]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -173,7 +237,7 @@ func (x *SocketDir) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SocketDir.ProtoReflect.Descriptor instead.
 func (*SocketDir) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{1}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SocketDir) GetHost() string {
@@ -201,7 +265,7 @@ type Resources struct {
 
 func (x *Resources) Reset() {
 	*x = Resources{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[2]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -213,7 +277,7 @@ func (x *Resources) String() string {
 func (*Resources) ProtoMessage() {}
 
 func (x *Resources) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[2]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -226,7 +290,7 @@ func (x *Resources) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Resources.ProtoReflect.Descriptor instead.
 func (*Resources) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{2}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Resources) GetCpu() uint32 {
@@ -262,7 +326,7 @@ type EgressRule struct {
 
 func (x *EgressRule) Reset() {
 	*x = EgressRule{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[3]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +338,7 @@ func (x *EgressRule) String() string {
 func (*EgressRule) ProtoMessage() {}
 
 func (x *EgressRule) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[3]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +351,7 @@ func (x *EgressRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EgressRule.ProtoReflect.Descriptor instead.
 func (*EgressRule) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{3}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *EgressRule) GetPrefix() string {
@@ -321,7 +385,7 @@ type PortRange struct {
 
 func (x *PortRange) Reset() {
 	*x = PortRange{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[4]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -333,7 +397,7 @@ func (x *PortRange) String() string {
 func (*PortRange) ProtoMessage() {}
 
 func (x *PortRange) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[4]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -346,7 +410,7 @@ func (x *PortRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortRange.ProtoReflect.Descriptor instead.
 func (*PortRange) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{4}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PortRange) GetFirst() uint32 {
@@ -374,7 +438,7 @@ type Workspace struct {
 
 func (x *Workspace) Reset() {
 	*x = Workspace{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[5]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -386,7 +450,7 @@ func (x *Workspace) String() string {
 func (*Workspace) ProtoMessage() {}
 
 func (x *Workspace) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[5]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -399,7 +463,7 @@ func (x *Workspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Workspace.ProtoReflect.Descriptor instead.
 func (*Workspace) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{5}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Workspace) GetName() string {
@@ -433,7 +497,7 @@ type Status struct {
 
 func (x *Status) Reset() {
 	*x = Status{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[6]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -445,7 +509,7 @@ func (x *Status) String() string {
 func (*Status) ProtoMessage() {}
 
 func (x *Status) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[6]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -458,7 +522,7 @@ func (x *Status) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Status.ProtoReflect.Descriptor instead.
 func (*Status) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{6}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Status) GetPhase() string {
@@ -488,7 +552,7 @@ type VolumeSnapshot struct {
 
 func (x *VolumeSnapshot) Reset() {
 	*x = VolumeSnapshot{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[7]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -500,7 +564,7 @@ func (x *VolumeSnapshot) String() string {
 func (*VolumeSnapshot) ProtoMessage() {}
 
 func (x *VolumeSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[7]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -513,7 +577,7 @@ func (x *VolumeSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeSnapshot.ProtoReflect.Descriptor instead.
 func (*VolumeSnapshot) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{7}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *VolumeSnapshot) GetName() string {
@@ -559,7 +623,7 @@ type InfoRequest struct {
 
 func (x *InfoRequest) Reset() {
 	*x = InfoRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[8]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -571,7 +635,7 @@ func (x *InfoRequest) String() string {
 func (*InfoRequest) ProtoMessage() {}
 
 func (x *InfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[8]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -584,7 +648,7 @@ func (x *InfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InfoRequest.ProtoReflect.Descriptor instead.
 func (*InfoRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{8}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{9}
 }
 
 type InfoResponse struct {
@@ -601,7 +665,7 @@ type InfoResponse struct {
 
 func (x *InfoResponse) Reset() {
 	*x = InfoResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[9]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +677,7 @@ func (x *InfoResponse) String() string {
 func (*InfoResponse) ProtoMessage() {}
 
 func (x *InfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[9]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +690,7 @@ func (x *InfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InfoResponse.ProtoReflect.Descriptor instead.
 func (*InfoResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{9}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *InfoResponse) GetName() string {
@@ -658,7 +722,7 @@ type CapabilitiesRequest struct {
 
 func (x *CapabilitiesRequest) Reset() {
 	*x = CapabilitiesRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[10]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +734,7 @@ func (x *CapabilitiesRequest) String() string {
 func (*CapabilitiesRequest) ProtoMessage() {}
 
 func (x *CapabilitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[10]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +747,7 @@ func (x *CapabilitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilitiesRequest.ProtoReflect.Descriptor instead.
 func (*CapabilitiesRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{10}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{11}
 }
 
 type CapabilitiesResponse struct {
@@ -700,14 +764,16 @@ type CapabilitiesResponse struct {
 	// Release 0.10.0: ReadFile with a limit serves READ-1.
 	BoundedRead bool `protobuf:"varint,8,opt,name=bounded_read,json=boundedRead,proto3" json:"bounded_read,omitempty"`
 	// Release 0.11.0: a spec's gateway_hosts are served (GATE-1).
-	GatewayHosts  bool `protobuf:"varint,9,opt,name=gateway_hosts,json=gatewayHosts,proto3" json:"gateway_hosts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GatewayHosts bool `protobuf:"varint,9,opt,name=gateway_hosts,json=gatewayHosts,proto3" json:"gateway_hosts,omitempty"`
+	// Release 0.12.0: a spec's secret_bindings are served (GATE-2).
+	SecretBindings bool `protobuf:"varint,10,opt,name=secret_bindings,json=secretBindings,proto3" json:"secret_bindings,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CapabilitiesResponse) Reset() {
 	*x = CapabilitiesResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[11]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -719,7 +785,7 @@ func (x *CapabilitiesResponse) String() string {
 func (*CapabilitiesResponse) ProtoMessage() {}
 
 func (x *CapabilitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[11]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -732,7 +798,7 @@ func (x *CapabilitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilitiesResponse.ProtoReflect.Descriptor instead.
 func (*CapabilitiesResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{11}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CapabilitiesResponse) GetSnapshot() bool {
@@ -798,6 +864,13 @@ func (x *CapabilitiesResponse) GetGatewayHosts() bool {
 	return false
 }
 
+func (x *CapabilitiesResponse) GetSecretBindings() bool {
+	if x != nil {
+		return x.SecretBindings
+	}
+	return false
+}
+
 type CreateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -808,7 +881,7 @@ type CreateRequest struct {
 
 func (x *CreateRequest) Reset() {
 	*x = CreateRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[12]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -820,7 +893,7 @@ func (x *CreateRequest) String() string {
 func (*CreateRequest) ProtoMessage() {}
 
 func (x *CreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[12]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -833,7 +906,7 @@ func (x *CreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRequest.ProtoReflect.Descriptor instead.
 func (*CreateRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{12}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateRequest) GetName() string {
@@ -860,7 +933,7 @@ type CreateResponse struct {
 
 func (x *CreateResponse) Reset() {
 	*x = CreateResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[13]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +945,7 @@ func (x *CreateResponse) String() string {
 func (*CreateResponse) ProtoMessage() {}
 
 func (x *CreateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[13]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +958,7 @@ func (x *CreateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateResponse.ProtoReflect.Descriptor instead.
 func (*CreateResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{13}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateResponse) GetWorkspace() *Workspace {
@@ -911,7 +984,7 @@ type GetRequest struct {
 
 func (x *GetRequest) Reset() {
 	*x = GetRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[14]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -923,7 +996,7 @@ func (x *GetRequest) String() string {
 func (*GetRequest) ProtoMessage() {}
 
 func (x *GetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[14]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -936,7 +1009,7 @@ func (x *GetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
 func (*GetRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{14}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetRequest) GetName() string {
@@ -955,7 +1028,7 @@ type GetResponse struct {
 
 func (x *GetResponse) Reset() {
 	*x = GetResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[15]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +1040,7 @@ func (x *GetResponse) String() string {
 func (*GetResponse) ProtoMessage() {}
 
 func (x *GetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[15]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +1053,7 @@ func (x *GetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
 func (*GetResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{15}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetResponse) GetWorkspace() *Workspace {
@@ -998,7 +1071,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[16]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1010,7 +1083,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[16]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1023,7 +1096,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{16}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{17}
 }
 
 type ListResponse struct {
@@ -1035,7 +1108,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[17]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +1120,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[17]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +1133,7 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{17}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListResponse) GetWorkspace() *Workspace {
@@ -1079,7 +1152,7 @@ type StartRequest struct {
 
 func (x *StartRequest) Reset() {
 	*x = StartRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[18]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1091,7 +1164,7 @@ func (x *StartRequest) String() string {
 func (*StartRequest) ProtoMessage() {}
 
 func (x *StartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[18]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1104,7 +1177,7 @@ func (x *StartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRequest.ProtoReflect.Descriptor instead.
 func (*StartRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{18}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StartRequest) GetName() string {
@@ -1123,7 +1196,7 @@ type StartResponse struct {
 
 func (x *StartResponse) Reset() {
 	*x = StartResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[19]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1135,7 +1208,7 @@ func (x *StartResponse) String() string {
 func (*StartResponse) ProtoMessage() {}
 
 func (x *StartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[19]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1148,7 +1221,7 @@ func (x *StartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartResponse.ProtoReflect.Descriptor instead.
 func (*StartResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{19}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *StartResponse) GetWorkspace() *Workspace {
@@ -1168,7 +1241,7 @@ type StopRequest struct {
 
 func (x *StopRequest) Reset() {
 	*x = StopRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[20]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1180,7 +1253,7 @@ func (x *StopRequest) String() string {
 func (*StopRequest) ProtoMessage() {}
 
 func (x *StopRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[20]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1193,7 +1266,7 @@ func (x *StopRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopRequest.ProtoReflect.Descriptor instead.
 func (*StopRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{20}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StopRequest) GetName() string {
@@ -1219,7 +1292,7 @@ type StopResponse struct {
 
 func (x *StopResponse) Reset() {
 	*x = StopResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[21]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1231,7 +1304,7 @@ func (x *StopResponse) String() string {
 func (*StopResponse) ProtoMessage() {}
 
 func (x *StopResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[21]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1244,7 +1317,7 @@ func (x *StopResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopResponse.ProtoReflect.Descriptor instead.
 func (*StopResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{21}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *StopResponse) GetWorkspace() *Workspace {
@@ -1263,7 +1336,7 @@ type DeleteRequest struct {
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[22]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1275,7 +1348,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[22]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1288,7 +1361,7 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{22}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeleteRequest) GetName() string {
@@ -1306,7 +1379,7 @@ type DeleteResponse struct {
 
 func (x *DeleteResponse) Reset() {
 	*x = DeleteResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[23]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1391,7 @@ func (x *DeleteResponse) String() string {
 func (*DeleteResponse) ProtoMessage() {}
 
 func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[23]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1404,7 @@ func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{23}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{24}
 }
 
 // The first message carries the name, the command and the timeout. Every message may carry a chunk
@@ -1348,7 +1421,7 @@ type ExecRequest struct {
 
 func (x *ExecRequest) Reset() {
 	*x = ExecRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[24]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1433,7 @@ func (x *ExecRequest) String() string {
 func (*ExecRequest) ProtoMessage() {}
 
 func (x *ExecRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[24]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1446,7 @@ func (x *ExecRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecRequest.ProtoReflect.Descriptor instead.
 func (*ExecRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{24}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ExecRequest) GetName() string {
@@ -1417,7 +1490,7 @@ type ExecResponse struct {
 
 func (x *ExecResponse) Reset() {
 	*x = ExecResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[25]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1429,7 +1502,7 @@ func (x *ExecResponse) String() string {
 func (*ExecResponse) ProtoMessage() {}
 
 func (x *ExecResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[25]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1442,7 +1515,7 @@ func (x *ExecResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecResponse.ProtoReflect.Descriptor instead.
 func (*ExecResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{25}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ExecResponse) GetStdout() []byte {
@@ -1479,7 +1552,7 @@ type ReadFileRequest struct {
 
 func (x *ReadFileRequest) Reset() {
 	*x = ReadFileRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[26]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1491,7 +1564,7 @@ func (x *ReadFileRequest) String() string {
 func (*ReadFileRequest) ProtoMessage() {}
 
 func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[26]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1504,7 +1577,7 @@ func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileRequest.ProtoReflect.Descriptor instead.
 func (*ReadFileRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{26}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ReadFileRequest) GetName() string {
@@ -1538,7 +1611,7 @@ type ReadFileResponse struct {
 
 func (x *ReadFileResponse) Reset() {
 	*x = ReadFileResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[27]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1550,7 +1623,7 @@ func (x *ReadFileResponse) String() string {
 func (*ReadFileResponse) ProtoMessage() {}
 
 func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[27]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1563,7 +1636,7 @@ func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileResponse.ProtoReflect.Descriptor instead.
 func (*ReadFileResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{27}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ReadFileResponse) GetContent() []byte {
@@ -1586,7 +1659,7 @@ type WriteFileRequest struct {
 
 func (x *WriteFileRequest) Reset() {
 	*x = WriteFileRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[28]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1598,7 +1671,7 @@ func (x *WriteFileRequest) String() string {
 func (*WriteFileRequest) ProtoMessage() {}
 
 func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[28]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1611,7 +1684,7 @@ func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileRequest.ProtoReflect.Descriptor instead.
 func (*WriteFileRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{28}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *WriteFileRequest) GetName() string {
@@ -1643,7 +1716,7 @@ type WriteFileResponse struct {
 
 func (x *WriteFileResponse) Reset() {
 	*x = WriteFileResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[29]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1655,7 +1728,7 @@ func (x *WriteFileResponse) String() string {
 func (*WriteFileResponse) ProtoMessage() {}
 
 func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[29]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1668,7 +1741,7 @@ func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileResponse.ProtoReflect.Descriptor instead.
 func (*WriteFileResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{29}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{30}
 }
 
 // The first message carries the name and the port, and no data. Each later one carries a chunk of
@@ -1684,7 +1757,7 @@ type DialRequest struct {
 
 func (x *DialRequest) Reset() {
 	*x = DialRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[30]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +1769,7 @@ func (x *DialRequest) String() string {
 func (*DialRequest) ProtoMessage() {}
 
 func (x *DialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[30]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1709,7 +1782,7 @@ func (x *DialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DialRequest.ProtoReflect.Descriptor instead.
 func (*DialRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{30}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DialRequest) GetName() string {
@@ -1744,7 +1817,7 @@ type DialResponse struct {
 
 func (x *DialResponse) Reset() {
 	*x = DialResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[31]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1756,7 +1829,7 @@ func (x *DialResponse) String() string {
 func (*DialResponse) ProtoMessage() {}
 
 func (x *DialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[31]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1769,7 +1842,7 @@ func (x *DialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DialResponse.ProtoReflect.Descriptor instead.
 func (*DialResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{31}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DialResponse) GetData() []byte {
@@ -1790,7 +1863,7 @@ type SnapshotRequest struct {
 
 func (x *SnapshotRequest) Reset() {
 	*x = SnapshotRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[32]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1802,7 +1875,7 @@ func (x *SnapshotRequest) String() string {
 func (*SnapshotRequest) ProtoMessage() {}
 
 func (x *SnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[32]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1815,7 +1888,7 @@ func (x *SnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotRequest.ProtoReflect.Descriptor instead.
 func (*SnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{32}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SnapshotRequest) GetName() string {
@@ -1842,7 +1915,7 @@ type SnapshotResponse struct {
 
 func (x *SnapshotResponse) Reset() {
 	*x = SnapshotResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[33]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1854,7 +1927,7 @@ func (x *SnapshotResponse) String() string {
 func (*SnapshotResponse) ProtoMessage() {}
 
 func (x *SnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[33]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1867,7 +1940,7 @@ func (x *SnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotResponse.ProtoReflect.Descriptor instead.
 func (*SnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{33}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SnapshotResponse) GetSnapshot() *VolumeSnapshot {
@@ -1893,7 +1966,7 @@ type GetSnapshotRequest struct {
 
 func (x *GetSnapshotRequest) Reset() {
 	*x = GetSnapshotRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[34]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1905,7 +1978,7 @@ func (x *GetSnapshotRequest) String() string {
 func (*GetSnapshotRequest) ProtoMessage() {}
 
 func (x *GetSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[34]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1918,7 +1991,7 @@ func (x *GetSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*GetSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{34}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetSnapshotRequest) GetName() string {
@@ -1937,7 +2010,7 @@ type GetSnapshotResponse struct {
 
 func (x *GetSnapshotResponse) Reset() {
 	*x = GetSnapshotResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[35]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1949,7 +2022,7 @@ func (x *GetSnapshotResponse) String() string {
 func (*GetSnapshotResponse) ProtoMessage() {}
 
 func (x *GetSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[35]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1962,7 +2035,7 @@ func (x *GetSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*GetSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{35}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetSnapshotResponse) GetSnapshot() *VolumeSnapshot {
@@ -1981,7 +2054,7 @@ type DeleteSnapshotRequest struct {
 
 func (x *DeleteSnapshotRequest) Reset() {
 	*x = DeleteSnapshotRequest{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[36]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +2066,7 @@ func (x *DeleteSnapshotRequest) String() string {
 func (*DeleteSnapshotRequest) ProtoMessage() {}
 
 func (x *DeleteSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[36]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2079,7 @@ func (x *DeleteSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{36}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *DeleteSnapshotRequest) GetName() string {
@@ -2024,7 +2097,7 @@ type DeleteSnapshotResponse struct {
 
 func (x *DeleteSnapshotResponse) Reset() {
 	*x = DeleteSnapshotResponse{}
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[37]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2036,7 +2109,7 @@ func (x *DeleteSnapshotResponse) String() string {
 func (*DeleteSnapshotResponse) ProtoMessage() {}
 
 func (x *DeleteSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[37]
+	mi := &file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2049,14 +2122,14 @@ func (x *DeleteSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{37}
+	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP(), []int{38}
 }
 
 var File_api_workspace_v1alpha1_workspacewire_provider_proto protoreflect.FileDescriptor
 
 const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\n" +
-	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\"\xb5\x04\n" +
+	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\"\x87\x05\n" +
 	"\x04Spec\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12A\n" +
 	"\tresources\x18\x02 \x01(\v2#.garam.workspace.v1alpha1.ResourcesR\tresources\x129\n" +
@@ -2067,13 +2140,18 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x06labels\x18\a \x03(\v2*.garam.workspace.v1alpha1.Spec.LabelsEntryR\x06labels\x12D\n" +
 	"\vsocket_dirs\x18\b \x03(\v2#.garam.workspace.v1alpha1.SocketDirR\n" +
 	"socketDirs\x12#\n" +
-	"\rgateway_hosts\x18\t \x03(\tR\fgatewayHosts\x1a6\n" +
+	"\rgateway_hosts\x18\t \x03(\tR\fgatewayHosts\x12P\n" +
+	"\x0fsecret_bindings\x18\n" +
+	" \x03(\v2'.garam.workspace.v1alpha1.SecretBindingR\x0esecretBindings\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"3\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"I\n" +
+	"\rSecretBinding\x12 \n" +
+	"\vplaceholder\x18\x01 \x01(\tR\vplaceholder\x12\x16\n" +
+	"\x06secret\x18\x02 \x01(\tR\x06secret\"3\n" +
 	"\tSocketDir\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"_\n" +
@@ -2109,7 +2187,7 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fspec_release\x18\x02 \x01(\tR\vspecRelease\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\"\x15\n" +
-	"\x13CapabilitiesRequest\"\xa0\x02\n" +
+	"\x13CapabilitiesRequest\"\xc9\x02\n" +
 	"\x14CapabilitiesResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x12\x16\n" +
 	"\x06egress\x18\x02 \x01(\bR\x06egress\x12\x14\n" +
@@ -2120,7 +2198,9 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"host_tools\x18\x06 \x01(\bR\thostTools\x12\x18\n" +
 	"\asockets\x18\a \x01(\bR\asockets\x12!\n" +
 	"\fbounded_read\x18\b \x01(\bR\vboundedRead\x12#\n" +
-	"\rgateway_hosts\x18\t \x01(\bR\fgatewayHosts\"W\n" +
+	"\rgateway_hosts\x18\t \x01(\bR\fgatewayHosts\x12'\n" +
+	"\x0fsecret_bindings\x18\n" +
+	" \x01(\bR\x0esecretBindings\"W\n" +
 	"\rCreateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1e.garam.workspace.v1alpha1.SpecR\x04spec\"m\n" +
@@ -2217,104 +2297,106 @@ func file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescGZIP() []by
 	return file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDescData
 }
 
-var file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_api_workspace_v1alpha1_workspacewire_provider_proto_goTypes = []any{
 	(*Spec)(nil),                   // 0: garam.workspace.v1alpha1.Spec
-	(*SocketDir)(nil),              // 1: garam.workspace.v1alpha1.SocketDir
-	(*Resources)(nil),              // 2: garam.workspace.v1alpha1.Resources
-	(*EgressRule)(nil),             // 3: garam.workspace.v1alpha1.EgressRule
-	(*PortRange)(nil),              // 4: garam.workspace.v1alpha1.PortRange
-	(*Workspace)(nil),              // 5: garam.workspace.v1alpha1.Workspace
-	(*Status)(nil),                 // 6: garam.workspace.v1alpha1.Status
-	(*VolumeSnapshot)(nil),         // 7: garam.workspace.v1alpha1.VolumeSnapshot
-	(*InfoRequest)(nil),            // 8: garam.workspace.v1alpha1.InfoRequest
-	(*InfoResponse)(nil),           // 9: garam.workspace.v1alpha1.InfoResponse
-	(*CapabilitiesRequest)(nil),    // 10: garam.workspace.v1alpha1.CapabilitiesRequest
-	(*CapabilitiesResponse)(nil),   // 11: garam.workspace.v1alpha1.CapabilitiesResponse
-	(*CreateRequest)(nil),          // 12: garam.workspace.v1alpha1.CreateRequest
-	(*CreateResponse)(nil),         // 13: garam.workspace.v1alpha1.CreateResponse
-	(*GetRequest)(nil),             // 14: garam.workspace.v1alpha1.GetRequest
-	(*GetResponse)(nil),            // 15: garam.workspace.v1alpha1.GetResponse
-	(*ListRequest)(nil),            // 16: garam.workspace.v1alpha1.ListRequest
-	(*ListResponse)(nil),           // 17: garam.workspace.v1alpha1.ListResponse
-	(*StartRequest)(nil),           // 18: garam.workspace.v1alpha1.StartRequest
-	(*StartResponse)(nil),          // 19: garam.workspace.v1alpha1.StartResponse
-	(*StopRequest)(nil),            // 20: garam.workspace.v1alpha1.StopRequest
-	(*StopResponse)(nil),           // 21: garam.workspace.v1alpha1.StopResponse
-	(*DeleteRequest)(nil),          // 22: garam.workspace.v1alpha1.DeleteRequest
-	(*DeleteResponse)(nil),         // 23: garam.workspace.v1alpha1.DeleteResponse
-	(*ExecRequest)(nil),            // 24: garam.workspace.v1alpha1.ExecRequest
-	(*ExecResponse)(nil),           // 25: garam.workspace.v1alpha1.ExecResponse
-	(*ReadFileRequest)(nil),        // 26: garam.workspace.v1alpha1.ReadFileRequest
-	(*ReadFileResponse)(nil),       // 27: garam.workspace.v1alpha1.ReadFileResponse
-	(*WriteFileRequest)(nil),       // 28: garam.workspace.v1alpha1.WriteFileRequest
-	(*WriteFileResponse)(nil),      // 29: garam.workspace.v1alpha1.WriteFileResponse
-	(*DialRequest)(nil),            // 30: garam.workspace.v1alpha1.DialRequest
-	(*DialResponse)(nil),           // 31: garam.workspace.v1alpha1.DialResponse
-	(*SnapshotRequest)(nil),        // 32: garam.workspace.v1alpha1.SnapshotRequest
-	(*SnapshotResponse)(nil),       // 33: garam.workspace.v1alpha1.SnapshotResponse
-	(*GetSnapshotRequest)(nil),     // 34: garam.workspace.v1alpha1.GetSnapshotRequest
-	(*GetSnapshotResponse)(nil),    // 35: garam.workspace.v1alpha1.GetSnapshotResponse
-	(*DeleteSnapshotRequest)(nil),  // 36: garam.workspace.v1alpha1.DeleteSnapshotRequest
-	(*DeleteSnapshotResponse)(nil), // 37: garam.workspace.v1alpha1.DeleteSnapshotResponse
-	nil,                            // 38: garam.workspace.v1alpha1.Spec.EnvEntry
-	nil,                            // 39: garam.workspace.v1alpha1.Spec.LabelsEntry
-	(*durationpb.Duration)(nil),    // 40: google.protobuf.Duration
+	(*SecretBinding)(nil),          // 1: garam.workspace.v1alpha1.SecretBinding
+	(*SocketDir)(nil),              // 2: garam.workspace.v1alpha1.SocketDir
+	(*Resources)(nil),              // 3: garam.workspace.v1alpha1.Resources
+	(*EgressRule)(nil),             // 4: garam.workspace.v1alpha1.EgressRule
+	(*PortRange)(nil),              // 5: garam.workspace.v1alpha1.PortRange
+	(*Workspace)(nil),              // 6: garam.workspace.v1alpha1.Workspace
+	(*Status)(nil),                 // 7: garam.workspace.v1alpha1.Status
+	(*VolumeSnapshot)(nil),         // 8: garam.workspace.v1alpha1.VolumeSnapshot
+	(*InfoRequest)(nil),            // 9: garam.workspace.v1alpha1.InfoRequest
+	(*InfoResponse)(nil),           // 10: garam.workspace.v1alpha1.InfoResponse
+	(*CapabilitiesRequest)(nil),    // 11: garam.workspace.v1alpha1.CapabilitiesRequest
+	(*CapabilitiesResponse)(nil),   // 12: garam.workspace.v1alpha1.CapabilitiesResponse
+	(*CreateRequest)(nil),          // 13: garam.workspace.v1alpha1.CreateRequest
+	(*CreateResponse)(nil),         // 14: garam.workspace.v1alpha1.CreateResponse
+	(*GetRequest)(nil),             // 15: garam.workspace.v1alpha1.GetRequest
+	(*GetResponse)(nil),            // 16: garam.workspace.v1alpha1.GetResponse
+	(*ListRequest)(nil),            // 17: garam.workspace.v1alpha1.ListRequest
+	(*ListResponse)(nil),           // 18: garam.workspace.v1alpha1.ListResponse
+	(*StartRequest)(nil),           // 19: garam.workspace.v1alpha1.StartRequest
+	(*StartResponse)(nil),          // 20: garam.workspace.v1alpha1.StartResponse
+	(*StopRequest)(nil),            // 21: garam.workspace.v1alpha1.StopRequest
+	(*StopResponse)(nil),           // 22: garam.workspace.v1alpha1.StopResponse
+	(*DeleteRequest)(nil),          // 23: garam.workspace.v1alpha1.DeleteRequest
+	(*DeleteResponse)(nil),         // 24: garam.workspace.v1alpha1.DeleteResponse
+	(*ExecRequest)(nil),            // 25: garam.workspace.v1alpha1.ExecRequest
+	(*ExecResponse)(nil),           // 26: garam.workspace.v1alpha1.ExecResponse
+	(*ReadFileRequest)(nil),        // 27: garam.workspace.v1alpha1.ReadFileRequest
+	(*ReadFileResponse)(nil),       // 28: garam.workspace.v1alpha1.ReadFileResponse
+	(*WriteFileRequest)(nil),       // 29: garam.workspace.v1alpha1.WriteFileRequest
+	(*WriteFileResponse)(nil),      // 30: garam.workspace.v1alpha1.WriteFileResponse
+	(*DialRequest)(nil),            // 31: garam.workspace.v1alpha1.DialRequest
+	(*DialResponse)(nil),           // 32: garam.workspace.v1alpha1.DialResponse
+	(*SnapshotRequest)(nil),        // 33: garam.workspace.v1alpha1.SnapshotRequest
+	(*SnapshotResponse)(nil),       // 34: garam.workspace.v1alpha1.SnapshotResponse
+	(*GetSnapshotRequest)(nil),     // 35: garam.workspace.v1alpha1.GetSnapshotRequest
+	(*GetSnapshotResponse)(nil),    // 36: garam.workspace.v1alpha1.GetSnapshotResponse
+	(*DeleteSnapshotRequest)(nil),  // 37: garam.workspace.v1alpha1.DeleteSnapshotRequest
+	(*DeleteSnapshotResponse)(nil), // 38: garam.workspace.v1alpha1.DeleteSnapshotResponse
+	nil,                            // 39: garam.workspace.v1alpha1.Spec.EnvEntry
+	nil,                            // 40: garam.workspace.v1alpha1.Spec.LabelsEntry
+	(*durationpb.Duration)(nil),    // 41: google.protobuf.Duration
 }
 var file_api_workspace_v1alpha1_workspacewire_provider_proto_depIdxs = []int32{
-	2,  // 0: garam.workspace.v1alpha1.Spec.resources:type_name -> garam.workspace.v1alpha1.Resources
-	38, // 1: garam.workspace.v1alpha1.Spec.env:type_name -> garam.workspace.v1alpha1.Spec.EnvEntry
-	3,  // 2: garam.workspace.v1alpha1.Spec.egress:type_name -> garam.workspace.v1alpha1.EgressRule
-	39, // 3: garam.workspace.v1alpha1.Spec.labels:type_name -> garam.workspace.v1alpha1.Spec.LabelsEntry
-	1,  // 4: garam.workspace.v1alpha1.Spec.socket_dirs:type_name -> garam.workspace.v1alpha1.SocketDir
-	4,  // 5: garam.workspace.v1alpha1.EgressRule.ports:type_name -> garam.workspace.v1alpha1.PortRange
-	0,  // 6: garam.workspace.v1alpha1.Workspace.spec:type_name -> garam.workspace.v1alpha1.Spec
-	6,  // 7: garam.workspace.v1alpha1.Workspace.status:type_name -> garam.workspace.v1alpha1.Status
-	0,  // 8: garam.workspace.v1alpha1.CreateRequest.spec:type_name -> garam.workspace.v1alpha1.Spec
-	5,  // 9: garam.workspace.v1alpha1.CreateResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	5,  // 10: garam.workspace.v1alpha1.GetResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	5,  // 11: garam.workspace.v1alpha1.ListResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	5,  // 12: garam.workspace.v1alpha1.StartResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	40, // 13: garam.workspace.v1alpha1.StopRequest.grace:type_name -> google.protobuf.Duration
-	5,  // 14: garam.workspace.v1alpha1.StopResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	40, // 15: garam.workspace.v1alpha1.ExecRequest.timeout:type_name -> google.protobuf.Duration
-	7,  // 16: garam.workspace.v1alpha1.SnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
-	7,  // 17: garam.workspace.v1alpha1.GetSnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
-	8,  // 18: garam.workspace.v1alpha1.Provider.Info:input_type -> garam.workspace.v1alpha1.InfoRequest
-	10, // 19: garam.workspace.v1alpha1.Provider.Capabilities:input_type -> garam.workspace.v1alpha1.CapabilitiesRequest
-	12, // 20: garam.workspace.v1alpha1.Provider.Create:input_type -> garam.workspace.v1alpha1.CreateRequest
-	14, // 21: garam.workspace.v1alpha1.Provider.Get:input_type -> garam.workspace.v1alpha1.GetRequest
-	16, // 22: garam.workspace.v1alpha1.Provider.List:input_type -> garam.workspace.v1alpha1.ListRequest
-	18, // 23: garam.workspace.v1alpha1.Provider.Start:input_type -> garam.workspace.v1alpha1.StartRequest
-	20, // 24: garam.workspace.v1alpha1.Provider.Stop:input_type -> garam.workspace.v1alpha1.StopRequest
-	22, // 25: garam.workspace.v1alpha1.Provider.Delete:input_type -> garam.workspace.v1alpha1.DeleteRequest
-	24, // 26: garam.workspace.v1alpha1.Provider.Exec:input_type -> garam.workspace.v1alpha1.ExecRequest
-	26, // 27: garam.workspace.v1alpha1.Provider.ReadFile:input_type -> garam.workspace.v1alpha1.ReadFileRequest
-	28, // 28: garam.workspace.v1alpha1.Provider.WriteFile:input_type -> garam.workspace.v1alpha1.WriteFileRequest
-	30, // 29: garam.workspace.v1alpha1.Provider.Dial:input_type -> garam.workspace.v1alpha1.DialRequest
-	32, // 30: garam.workspace.v1alpha1.Provider.Snapshot:input_type -> garam.workspace.v1alpha1.SnapshotRequest
-	34, // 31: garam.workspace.v1alpha1.Provider.GetSnapshot:input_type -> garam.workspace.v1alpha1.GetSnapshotRequest
-	36, // 32: garam.workspace.v1alpha1.Provider.DeleteSnapshot:input_type -> garam.workspace.v1alpha1.DeleteSnapshotRequest
-	9,  // 33: garam.workspace.v1alpha1.Provider.Info:output_type -> garam.workspace.v1alpha1.InfoResponse
-	11, // 34: garam.workspace.v1alpha1.Provider.Capabilities:output_type -> garam.workspace.v1alpha1.CapabilitiesResponse
-	13, // 35: garam.workspace.v1alpha1.Provider.Create:output_type -> garam.workspace.v1alpha1.CreateResponse
-	15, // 36: garam.workspace.v1alpha1.Provider.Get:output_type -> garam.workspace.v1alpha1.GetResponse
-	17, // 37: garam.workspace.v1alpha1.Provider.List:output_type -> garam.workspace.v1alpha1.ListResponse
-	19, // 38: garam.workspace.v1alpha1.Provider.Start:output_type -> garam.workspace.v1alpha1.StartResponse
-	21, // 39: garam.workspace.v1alpha1.Provider.Stop:output_type -> garam.workspace.v1alpha1.StopResponse
-	23, // 40: garam.workspace.v1alpha1.Provider.Delete:output_type -> garam.workspace.v1alpha1.DeleteResponse
-	25, // 41: garam.workspace.v1alpha1.Provider.Exec:output_type -> garam.workspace.v1alpha1.ExecResponse
-	27, // 42: garam.workspace.v1alpha1.Provider.ReadFile:output_type -> garam.workspace.v1alpha1.ReadFileResponse
-	29, // 43: garam.workspace.v1alpha1.Provider.WriteFile:output_type -> garam.workspace.v1alpha1.WriteFileResponse
-	31, // 44: garam.workspace.v1alpha1.Provider.Dial:output_type -> garam.workspace.v1alpha1.DialResponse
-	33, // 45: garam.workspace.v1alpha1.Provider.Snapshot:output_type -> garam.workspace.v1alpha1.SnapshotResponse
-	35, // 46: garam.workspace.v1alpha1.Provider.GetSnapshot:output_type -> garam.workspace.v1alpha1.GetSnapshotResponse
-	37, // 47: garam.workspace.v1alpha1.Provider.DeleteSnapshot:output_type -> garam.workspace.v1alpha1.DeleteSnapshotResponse
-	33, // [33:48] is the sub-list for method output_type
-	18, // [18:33] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	3,  // 0: garam.workspace.v1alpha1.Spec.resources:type_name -> garam.workspace.v1alpha1.Resources
+	39, // 1: garam.workspace.v1alpha1.Spec.env:type_name -> garam.workspace.v1alpha1.Spec.EnvEntry
+	4,  // 2: garam.workspace.v1alpha1.Spec.egress:type_name -> garam.workspace.v1alpha1.EgressRule
+	40, // 3: garam.workspace.v1alpha1.Spec.labels:type_name -> garam.workspace.v1alpha1.Spec.LabelsEntry
+	2,  // 4: garam.workspace.v1alpha1.Spec.socket_dirs:type_name -> garam.workspace.v1alpha1.SocketDir
+	1,  // 5: garam.workspace.v1alpha1.Spec.secret_bindings:type_name -> garam.workspace.v1alpha1.SecretBinding
+	5,  // 6: garam.workspace.v1alpha1.EgressRule.ports:type_name -> garam.workspace.v1alpha1.PortRange
+	0,  // 7: garam.workspace.v1alpha1.Workspace.spec:type_name -> garam.workspace.v1alpha1.Spec
+	7,  // 8: garam.workspace.v1alpha1.Workspace.status:type_name -> garam.workspace.v1alpha1.Status
+	0,  // 9: garam.workspace.v1alpha1.CreateRequest.spec:type_name -> garam.workspace.v1alpha1.Spec
+	6,  // 10: garam.workspace.v1alpha1.CreateResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	6,  // 11: garam.workspace.v1alpha1.GetResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	6,  // 12: garam.workspace.v1alpha1.ListResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	6,  // 13: garam.workspace.v1alpha1.StartResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	41, // 14: garam.workspace.v1alpha1.StopRequest.grace:type_name -> google.protobuf.Duration
+	6,  // 15: garam.workspace.v1alpha1.StopResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	41, // 16: garam.workspace.v1alpha1.ExecRequest.timeout:type_name -> google.protobuf.Duration
+	8,  // 17: garam.workspace.v1alpha1.SnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
+	8,  // 18: garam.workspace.v1alpha1.GetSnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
+	9,  // 19: garam.workspace.v1alpha1.Provider.Info:input_type -> garam.workspace.v1alpha1.InfoRequest
+	11, // 20: garam.workspace.v1alpha1.Provider.Capabilities:input_type -> garam.workspace.v1alpha1.CapabilitiesRequest
+	13, // 21: garam.workspace.v1alpha1.Provider.Create:input_type -> garam.workspace.v1alpha1.CreateRequest
+	15, // 22: garam.workspace.v1alpha1.Provider.Get:input_type -> garam.workspace.v1alpha1.GetRequest
+	17, // 23: garam.workspace.v1alpha1.Provider.List:input_type -> garam.workspace.v1alpha1.ListRequest
+	19, // 24: garam.workspace.v1alpha1.Provider.Start:input_type -> garam.workspace.v1alpha1.StartRequest
+	21, // 25: garam.workspace.v1alpha1.Provider.Stop:input_type -> garam.workspace.v1alpha1.StopRequest
+	23, // 26: garam.workspace.v1alpha1.Provider.Delete:input_type -> garam.workspace.v1alpha1.DeleteRequest
+	25, // 27: garam.workspace.v1alpha1.Provider.Exec:input_type -> garam.workspace.v1alpha1.ExecRequest
+	27, // 28: garam.workspace.v1alpha1.Provider.ReadFile:input_type -> garam.workspace.v1alpha1.ReadFileRequest
+	29, // 29: garam.workspace.v1alpha1.Provider.WriteFile:input_type -> garam.workspace.v1alpha1.WriteFileRequest
+	31, // 30: garam.workspace.v1alpha1.Provider.Dial:input_type -> garam.workspace.v1alpha1.DialRequest
+	33, // 31: garam.workspace.v1alpha1.Provider.Snapshot:input_type -> garam.workspace.v1alpha1.SnapshotRequest
+	35, // 32: garam.workspace.v1alpha1.Provider.GetSnapshot:input_type -> garam.workspace.v1alpha1.GetSnapshotRequest
+	37, // 33: garam.workspace.v1alpha1.Provider.DeleteSnapshot:input_type -> garam.workspace.v1alpha1.DeleteSnapshotRequest
+	10, // 34: garam.workspace.v1alpha1.Provider.Info:output_type -> garam.workspace.v1alpha1.InfoResponse
+	12, // 35: garam.workspace.v1alpha1.Provider.Capabilities:output_type -> garam.workspace.v1alpha1.CapabilitiesResponse
+	14, // 36: garam.workspace.v1alpha1.Provider.Create:output_type -> garam.workspace.v1alpha1.CreateResponse
+	16, // 37: garam.workspace.v1alpha1.Provider.Get:output_type -> garam.workspace.v1alpha1.GetResponse
+	18, // 38: garam.workspace.v1alpha1.Provider.List:output_type -> garam.workspace.v1alpha1.ListResponse
+	20, // 39: garam.workspace.v1alpha1.Provider.Start:output_type -> garam.workspace.v1alpha1.StartResponse
+	22, // 40: garam.workspace.v1alpha1.Provider.Stop:output_type -> garam.workspace.v1alpha1.StopResponse
+	24, // 41: garam.workspace.v1alpha1.Provider.Delete:output_type -> garam.workspace.v1alpha1.DeleteResponse
+	26, // 42: garam.workspace.v1alpha1.Provider.Exec:output_type -> garam.workspace.v1alpha1.ExecResponse
+	28, // 43: garam.workspace.v1alpha1.Provider.ReadFile:output_type -> garam.workspace.v1alpha1.ReadFileResponse
+	30, // 44: garam.workspace.v1alpha1.Provider.WriteFile:output_type -> garam.workspace.v1alpha1.WriteFileResponse
+	32, // 45: garam.workspace.v1alpha1.Provider.Dial:output_type -> garam.workspace.v1alpha1.DialResponse
+	34, // 46: garam.workspace.v1alpha1.Provider.Snapshot:output_type -> garam.workspace.v1alpha1.SnapshotResponse
+	36, // 47: garam.workspace.v1alpha1.Provider.GetSnapshot:output_type -> garam.workspace.v1alpha1.GetSnapshotResponse
+	38, // 48: garam.workspace.v1alpha1.Provider.DeleteSnapshot:output_type -> garam.workspace.v1alpha1.DeleteSnapshotResponse
+	34, // [34:49] is the sub-list for method output_type
+	19, // [19:34] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1alpha1_workspacewire_provider_proto_init() }
@@ -2322,14 +2404,14 @@ func file_api_workspace_v1alpha1_workspacewire_provider_proto_init() {
 	if File_api_workspace_v1alpha1_workspacewire_provider_proto != nil {
 		return
 	}
-	file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[25].OneofWrappers = []any{}
+	file_api_workspace_v1alpha1_workspacewire_provider_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc), len(file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

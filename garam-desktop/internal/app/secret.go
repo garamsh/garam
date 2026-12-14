@@ -33,13 +33,18 @@ const (
 	// SecretKeyringRefused is a keyring that refused to keep or delete
 	// a value.
 	SecretKeyringRefused SecretState = "keyringRefused"
+	// SecretGatewayRefused is a step the keyring took and mvmd's egress
+	// gateway did not: the hub tries the gateway again at its next
+	// start.
+	SecretGatewayRefused SecretState = "gatewayRefused"
 )
 
 // SecretAnswer is what a step on a secret came to, where the owner acts
 // on why it was not taken.
 type SecretAnswer struct {
 	State SecretState `json:"state"`
-	// Secret is set where Add or Change is done.
+	// Secret is set where Add or Change is done, or done in the keyring
+	// alone (SecretGatewayRefused).
 	Secret *secret.Secret `json:"secret,omitempty"`
 	// Detail is the core's error, where State is not done. It holds no
 	// value.
@@ -50,7 +55,7 @@ type SecretAnswer struct {
 func (s *SecretService) Add(ctx context.Context, n secret.NewSecret) (SecretAnswer, error) {
 	added, err := s.secrets.Add(ctx, n)
 	if err != nil {
-		return secretKeyringAnswer(err)
+		return secretAnswer(added, err)
 	}
 	return SecretAnswer{State: SecretDone, Secret: &added}, nil
 }
@@ -66,7 +71,7 @@ func (s *SecretService) Secrets(ctx context.Context) ([]secret.Secret, error) {
 func (s *SecretService) Change(ctx context.Context, id string, c secret.Change) (SecretAnswer, error) {
 	changed, err := s.secrets.Change(ctx, id, c)
 	if err != nil {
-		return secretKeyringAnswer(err)
+		return secretAnswer(changed, err)
 	}
 	return SecretAnswer{State: SecretDone, Secret: &changed}, nil
 }
@@ -74,7 +79,7 @@ func (s *SecretService) Change(ctx context.Context, id string, c secret.Change) 
 // Remove forgets a secret, its value and every grant of it.
 func (s *SecretService) Remove(ctx context.Context, id string) (SecretAnswer, error) {
 	if err := s.secrets.Remove(ctx, id); err != nil {
-		return secretKeyringAnswer(err)
+		return secretAnswer(secret.Secret{}, err)
 	}
 	return SecretAnswer{State: SecretDone}, nil
 }
@@ -91,11 +96,17 @@ func (s *SecretService) TakeBack(ctx context.Context, id, bot string) error {
 	return s.secrets.TakeBack(ctx, id, bot)
 }
 
-// secretKeyringAnswer reads a keyring's failure, which the owner acts
-// on, as an answer; any other failure is an error.
-func secretKeyringAnswer(err error) (SecretAnswer, error) {
+// secretAnswer reads a keyring's failure, which the owner acts on, and
+// the gateway's, after which the hub holds kept where it is set, as an
+// answer; any other failure is an error.
+func secretAnswer(kept secret.Secret, err error) (SecretAnswer, error) {
 	answer := SecretAnswer{Detail: err.Error()}
 	switch {
+	case errors.Is(err, secret.ErrGateway):
+		answer.State = SecretGatewayRefused
+		if kept.ID != "" {
+			answer.Secret = &kept
+		}
 	case errors.Is(err, secret.ErrNoKeyring):
 		answer.State = SecretNoKeyring
 	case errors.Is(err, secret.ErrKeyringLocked):

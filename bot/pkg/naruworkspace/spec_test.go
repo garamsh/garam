@@ -89,3 +89,17 @@ func TestMachineSpec_ACallerGatewayHostsReachTheMachineWithNoSecretBound(t *test
 	m = machineSpec(v1alpha1.Spec{Image: spec.Image, Resources: spec.Resources}, 1<<30)
 	assert.Empty(t, m.GatewayHosts, "control: a spec with none writes none")
 }
+
+// TestMachineSpec_BindsEachStandInToTheCallersSecret holds GATE-2 at naru's Machine spec: each
+// binding is written as the Machine's, in order, and a read maps it back.
+func TestMachineSpec_BindsEachStandInToTheCallersSecret(t *testing.T) {
+	bindings := []v1alpha1.SecretBinding{{Placeholder: "garam-stand-in-a", Secret: "s-github"}, {Placeholder: "garam-stand-in-b", Secret: "s-linear"}}
+	spec := v1alpha1.Spec{
+		Image: "example.test/img@sha256:" + strings.Repeat("a", 64), Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30},
+		GatewayHosts: []string{"api.github.com:443"}, SecretBindings: bindings,
+	}
+	m := machineSpec(spec, 1<<30)
+	assert.Equal(t, []machineapi.SecretBinding{{Placeholder: "garam-stand-in-a", Secret: "s-github"}, {Placeholder: "garam-stand-in-b", Secret: "s-linear"}}, m.SecretBindings)
+	assert.NoError(t, m.Check(), "naru takes it")
+	assert.Equal(t, bindings, workspaceSpec(m).SecretBindings)
+}

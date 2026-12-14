@@ -31,6 +31,11 @@ const (
 	// quotaName is the one ResourceQuota the connector keeps in each
 	// namespace.
 	quotaName = "garam-bots"
+	// claimName is the Lease that claims a namespace for one release of
+	// the connector chart, whose manager hosts the namespace's bots only
+	// while its holder names that release (garam-bot operator CLAIM-1,
+	// CLAIM-2; ADR-0312).
+	claimName = "garam-connector-claim"
 	// organizationAnnotation names the organization a namespace is
 	// made for.
 	organizationAnnotation = "garam.sh/organization"
@@ -185,6 +190,55 @@ func (c *Client) EnsureNamespace(ctx context.Context, namespace, org string) err
 		}
 	}
 	return errorx.New(errorx.KindAborted, "the namespace "+namespace+" kept changing")
+}
+
+func claimsPath(namespace string) string {
+	return "/apis/coordination.k8s.io/v1/namespaces/" + url.PathEscape(namespace) + "/leases"
+}
+
+// EnsureClaim implements defaultcluster.Cluster. A claim is created
+// and never changed: one naming another release is left as it is, so
+// two releases never take turns over a namespace.
+func (c *Client) EnsureClaim(ctx context.Context, namespace, holder string) error {
+	for range 2 {
+		code, body, err := c.do(ctx, http.MethodGet, claimsPath(namespace)+"/"+claimName, "", nil)
+		if err != nil {
+			return err
+		}
+		switch code {
+		case http.StatusOK:
+			var held struct {
+				Spec struct {
+					HolderIdentity *string `json:"holderIdentity"`
+				} `json:"spec"`
+			}
+			if err := json.Unmarshal(body, &held); err != nil {
+				return errorx.Wrap(err, "read a namespace's claim", errorx.KindUnavailable)
+			}
+			if held.Spec.HolderIdentity == nil || *held.Spec.HolderIdentity != holder {
+				return errorx.Wrap(defaultcluster.ErrNamespaceHeld,
+					"the namespace "+namespace+" is not claimed for "+holder)
+			}
+			return nil
+		case http.StatusNotFound:
+		default:
+			return fail("get the namespace's claim", code, body)
+		}
+		create, _ := json.Marshal(map[string]any{"apiVersion": "coordination.k8s.io/v1", "kind": "Lease",
+			"metadata": map[string]any{"name": claimName, "namespace": namespace},
+			"spec":     map[string]any{"holderIdentity": holder}})
+		code, body, err = c.do(ctx, http.MethodPost, claimsPath(namespace), "application/json", create)
+		if err != nil {
+			return err
+		}
+		if code == http.StatusCreated || code == http.StatusOK {
+			return nil
+		}
+		if code != http.StatusConflict {
+			return fail("claim the namespace", code, body)
+		}
+	}
+	return errorx.New(errorx.KindAborted, "the claim of "+namespace+" kept changing")
 }
 
 // apply writes the object by server-side apply.

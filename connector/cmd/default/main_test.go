@@ -117,6 +117,7 @@ func TestRun_RegistersTheInstanceAndAppliesItsDeclarationInItsOrganizationsNames
 		"defaultPlan": "free", "plans": {"free": {"concurrentBots": 1,
 		"cpu": "1", "memory": "2Gi", "disk": "10Gi"}}}`), 0o600))
 	t.Setenv(connector.EnvLimitsFile, limits)
+	t.Setenv(connector.EnvManagerRelease, "garam-system/garam")
 	kube := clustertest.New()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
@@ -143,6 +144,7 @@ func TestRun_RegistersTheInstanceAndAppliesItsDeclarationInItsOrganizationsNames
 	assert.Equal(t, "apply", got.Connector.Mode)
 	assert.Equal(t, []string{"org-acme"}, got.Connector.Namespaces)
 	assert.Equal(t, 1, kube.Count("org-acme", "Bot"))
+	assert.Equal(t, "garam-system/garam", kube.Claim("org-acme"), "the namespace is claimed for the manager's release")
 	info, err := os.Stat(filepath.Join(state, "default-cluster.json"))
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())

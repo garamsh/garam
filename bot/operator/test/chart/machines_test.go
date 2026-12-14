@@ -3,11 +3,13 @@
 package chart
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 )
 
 const managerCallerSecret = "garam-manager-mvmd-caller"
@@ -83,6 +85,64 @@ func TestChart_RefusesTheManagersMachinesWithoutWhatTheyNeed(t *testing.T) {
 			if _, err := template(t, append(slices.Clone(machinesValues), unset)...); err == nil ||
 				!strings.Contains(err.Error(), "manager.machines.") {
 				t.Errorf("a render without the %s = %v, want refused naming it", name, err)
+			}
+		})
+	}
+}
+
+// organizationValues are the default cluster's manager: Machines for the Bots of every namespace claimed
+// for the release, with no watched namespace and no chart connector (garam ADR-0312).
+var organizationValues = append(slices.Clone(machinesValues), "--set=manager.machines.organizationNamespaces=true",
+	releaseNamespaceAlone, "--set=connector.enabled=false")
+
+func TestChart_GivesTheDefaultClustersManagerTheBotsAndClaimsOfEveryNamespaceAndNothingElse(t *testing.T) {
+	objects := render(t, organizationValues...)
+
+	if found := forbidden(objects); !slices.Equal(found, []string{
+		"ClusterRole " + releaseName + "-manager-organizations",
+		"ClusterRoleBinding " + releaseName + "-manager-organizations",
+	}) {
+		t.Fatalf("the cluster rights rendered = %q, want the manager's organizations ClusterRole and its binding", found)
+	}
+	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", releaseName+"-manager-organizations")
+	want := []rbacv1.PolicyRule{
+		{APIGroups: []string{"bot.garam.sh"}, Resources: []string{"bots"}, Verbs: []string{"get", "list", "watch"}},
+		{APIGroups: []string{"bot.garam.sh"}, Resources: []string{"bots/status"}, Verbs: []string{"update"}},
+		{APIGroups: []string{"coordination.k8s.io"}, Resources: []string{"leases"}, ResourceNames: []string{claimName},
+			Verbs: []string{"get", "list", "watch"}},
+	}
+	if !reflect.DeepEqual(role.Rules, want) {
+		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
+	}
+	binding := named[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding", "", releaseName+"-manager-organizations")
+	if len(binding.Subjects) != 1 || binding.Subjects[0].Name != releaseName+"-manager" ||
+		binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the ClusterRoleBinding's subjects = %+v, want the manager's ServiceAccount alone", binding.Subjects)
+	}
+	for _, object := range objects {
+		if object.GetKind() == leaseKind || strings.HasSuffix(object.GetName(), "-watched") {
+			t.Errorf("%s %s/%s is rendered: the default cluster's connector claims each namespace",
+				object.GetKind(), object.GetNamespace(), object.GetName())
+		}
+	}
+	manager := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-manager")
+	for _, arg := range manager.Spec.Template.Spec.Containers[0].Args {
+		if strings.HasPrefix(arg, "--watch-namespaces") {
+			t.Errorf("the manager is given %s, want every namespace cached", arg)
+		}
+	}
+}
+
+func TestChart_RefusesTheOrganizationNamespacesBesideWhatTheyReplace(t *testing.T) {
+	for name, args := range map[string][]string{
+		"machines off": {"--set=manager.machines.organizationNamespaces=true", releaseNamespaceAlone, "--set=connector.enabled=false"},
+		"watched":      append(slices.Clone(machinesValues), "--set=manager.machines.organizationNamespaces=true", "--set=connector.enabled=false"),
+		"connector on": append(slices.Clone(machinesValues), "--set=manager.machines.organizationNamespaces=true", releaseNamespaceAlone),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := template(t, args...); err == nil ||
+				!strings.Contains(err.Error(), "manager.machines.organizationNamespaces") {
+				t.Errorf("a render with %s = %v, want refused naming manager.machines.organizationNamespaces", name, err)
 			}
 		})
 	}

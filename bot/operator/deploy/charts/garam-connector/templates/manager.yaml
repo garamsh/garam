@@ -58,7 +58,9 @@ spec:
             {{- else }}
             - --metrics-bind-address=0
             {{- end }}
+            {{- if not (include "garam-connector.organizationNamespacesOn" .) }}
             - --watch-namespaces={{ join "," $watched }}
+            {{- end }}
             - --release-namespace={{ .Release.Namespace }}
             - --release-name={{ .Release.Name }}
             - --bot-image={{ include "garam-connector.image" (dict "name" "runtime" "ref" .Values.images.runtime) }}

@@ -37,7 +37,7 @@ func annotationsOf(kube *clustertest.Memory, namespace string) map[string]any {
 // placeholder token, never the key.
 func TestContained_ABotIsBoundToItsOwnOrganizationsModelKeyAlone(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	theirs, err := grn.ModelKeyBinding(b.Org, "claude")
 	require.NoError(t, err)
 
@@ -64,7 +64,7 @@ func TestContained_ABotIsBoundToItsOwnOrganizationsModelKeyAlone(t *testing.T) {
 // refused rather than run without its model.
 func TestContained_OnlyABotThatUsesAKeyIsBound(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	require.Equal(t, declaration.Applied, apply(t, applier, a, "id-a",
 		object(t, "Bot", "org-a", "bot", nil)).Result)
 	assert.NotContains(t, annotationsOf(kube, "org-a"), defaultcluster.AnnotationLLMBinding)

@@ -149,6 +149,12 @@ manager:
     egress: []
     # orchEgress are the address ranges and ports the manager reaches orch at: a list of {cidr, port}.
     orchEgress: []
+    # organizationNamespaces has the manager host the Bots of every namespace claimed for this release,
+    # the default cluster's organization namespaces, which its own connector makes and claims after
+    # install, with no restart (garam ADR-0312). A ClusterRole then gives the manager the Bots, their
+    # status and the claims cluster-wide, and nothing else; the chart renders no watched namespace and no
+    # claim, and refuses watchNamespaces and the chart's connector beside it.
+    organizationNamespaces: false
   resources:
     requests:
       cpu: 50m

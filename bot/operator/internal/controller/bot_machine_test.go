@@ -233,6 +233,25 @@ func TestReconcileMachine_HostsNothingForANamespaceClaimedForAnotherRelease(t *t
 	assert.Empty(t, c.provider.machines)
 }
 
+// A namespace the default cluster's connector makes and claims after the manager started has its Bots
+// hosted once the claim is written: the claim wakes them, with no restart (ADR-0312).
+func TestReconcileMachine_HostsTheBotsOfANamespaceOnceItIsClaimed(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	bot := c.bot("org-new", "triage", nil)
+	got, _ := c.reconcile(bot)
+	require.Nil(t, condition(got, botv1.ConditionRunning), "control: an unclaimed namespace hosts nothing")
+
+	c.claim("org-new", "garam-system/garam")
+	lease := &coordinationv1.Lease{}
+	require.NoError(t, c.client.Get(t.Context(), client.ObjectKey{Namespace: "org-new", Name: ClaimLeaseName}, lease))
+	woken := c.r.botsOfClaim(t.Context(), lease)
+	require.Equal(t, []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(bot)}}, woken)
+	got, _ = c.reconcile(bot)
+
+	assert.Equal(t, reasonBotRunning, condition(got, botv1.ConditionRunning).Reason)
+	assert.Contains(t, c.provider.machines, machinehost.NameOf(bot.UID))
+}
+
 func TestReconcileMachine_DeletesTheMachineOfABotThatIsGone(t *testing.T) {
 	c := newMachineCluster(t, 6, true)
 	c.claim("org-a", "garam-system/garam")

@@ -13,9 +13,10 @@ var (
 	// ErrQuota is a write the namespace's ResourceQuota refuses.
 	ErrQuota = errorx.New(errorx.KindResourceExhausted,
 		"defaultcluster: the namespace's quota refuses the object")
-	// ErrNamespaceHeld is a namespace another organization holds.
+	// ErrNamespaceHeld is a namespace another organization holds, or
+	// one claimed for another release of the connector chart.
 	ErrNamespaceHeld = errorx.New(errorx.KindAlreadyExists,
-		"defaultcluster: another organization holds the namespace")
+		"defaultcluster: another organization or release holds the namespace")
 )
 
 // Cluster is the Kubernetes API the applier writes through. Every call
@@ -25,6 +26,11 @@ type Cluster interface {
 	// already made; where another organization holds it the error
 	// wraps ErrNamespaceHeld.
 	EnsureNamespace(ctx context.Context, namespace, org string) error
+	// EnsureClaim claims the namespace for the release holder, whose
+	// manager hosts the namespace's bots only while the claim names it
+	// (garam-bot operator CLAIM-2), or answers the claim already made;
+	// where it names another release the error wraps ErrNamespaceHeld.
+	EnsureClaim(ctx context.Context, namespace, holder string) error
 	// EnsureQuota makes the namespace's ResourceQuota hold hard, and
 	// no more.
 	EnsureQuota(ctx context.Context, namespace string,

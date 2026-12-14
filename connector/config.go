@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"k8s.io/apimachinery/pkg/util/validation"
+
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -26,6 +28,11 @@ const (
 	// EnvOperatorTokenURL is where the operator exchanges its client
 	// assertion; it defaults to the server's /oauth/token.
 	EnvOperatorTokenURL = "GARAM_CONNECTOR_OPERATOR_TOKEN_URL"
+	// EnvManagerRelease is the release of the connector chart whose
+	// manager hosts the default cluster's bots, as
+	// <release-namespace>/<release-name>: each organization's namespace
+	// is claimed for it (garam ADR-0312).
+	EnvManagerRelease = "GARAM_CONNECTOR_MANAGER_RELEASE"
 
 	// envSystemdStateDir is set by systemd's StateDirectory=.
 	envSystemdStateDir = "STATE_DIRECTORY"
@@ -144,6 +151,9 @@ type DefaultConfig struct {
 	OperatorTokenURL string
 	// LimitsFile holds the plans (LoadLimits reads it).
 	LimitsFile string
+	// ManagerRelease is the release each organization's namespace is
+	// claimed for, <release-namespace>/<release-name>.
+	ManagerRelease string
 }
 
 // LoadDefault reads the default cluster connector's configuration from
@@ -183,6 +193,13 @@ func LoadDefault(getenv func(string) string) (DefaultConfig, error) {
 	if !filepath.IsAbs(cfg.LimitsFile) {
 		return DefaultConfig{}, invalid(EnvLimitsFile +
 			" must be an absolute path")
+	}
+	cfg.ManagerRelease = getenv(EnvManagerRelease)
+	namespace, name, found := strings.Cut(cfg.ManagerRelease, "/")
+	if !found || len(validation.IsDNS1123Label(namespace)) > 0 ||
+		len(validation.IsDNS1123Subdomain(name)) > 0 {
+		return DefaultConfig{}, invalid(EnvManagerRelease +
+			" must name the manager's release as <namespace>/<name>")
 	}
 	return cfg, nil
 }

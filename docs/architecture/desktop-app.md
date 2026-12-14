@@ -624,6 +624,11 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+- A page's body, a room's composer and a meeting's notes are edited in
+  one textarea where `#` links a node and `@` mentions the person or a
+  bot, written as `[name](node:<id>)` and `[@name](person:<id>)` and
+  drawn as chips; each node's screen lists the nodes whose body links
+  it ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
 - A page, a schedule or a to-do has Share and, in an organization,
   Publish in its header, and Export (Markdown, PDF, HTML) in its `⋯`;
   a PDF is the HTML export printed. Sharing a personal page puts a
@@ -780,6 +785,9 @@ account's places and bots are is the platform's.
 - [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
   — a schedule's and a to-do's fixed fields, a bot's runs on its
   to-do, and the homes' 내 일정 · 내 할 일 read as the person's own
+- [ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
+  — `#` links and `@` mentions as markdown links to an ID, drawn as
+  chips, and every node's list of what links it
 - [ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)
   — a page's Share, Publish and Export, and the copy of a shared
   personal page the app keeps in step

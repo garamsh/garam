@@ -7308,7 +7308,7 @@ type ClientInterface interface {
 
 	// ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 	//
 	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
 	ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11993,7 +11993,7 @@ func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID Cow
 
 // ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 //
 // Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
 func (c *Client) ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -31611,7 +31611,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -56223,7 +56223,7 @@ func (c *ClientWithResponses) ChangeCoworkNodeWithResponse(ctx context.Context, 
 
 // ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
 //
 // Returns a wrapper object for the known response body format(s).
 //

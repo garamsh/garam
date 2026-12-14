@@ -28,6 +28,14 @@ export function ChangeCoworkNode(id: string, change: document$0.NodeChange): $Ca
 }
 
 /**
+ * CoworkBacklinks answers the nodes whose body links the node id, by
+ * path (ADR-0298).
+ */
+export function CoworkBacklinks(id: string): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(3573260215, id);
+}
+
+/**
  * CoworkChildren answers the nodes in the drawer at parent, empty for the
  * top, by name and without their bodies.
  */

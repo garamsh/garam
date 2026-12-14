@@ -1,3 +1,5 @@
+import { linkTo } from "@garam/design/lib/references";
+
 import {
   type CoworkCore,
   type CoworkNode,
@@ -24,7 +26,8 @@ export const coworkNode = (
   type: NodeType = NodeType.NodePage,
   over: Partial<CoworkNode> = {},
 ): CoworkNode => ({
-  id: `n-${path}`,
+  // An id holds no space, as a node's never does.
+  id: `n-${path.replace(/\s/g, "_")}`,
   path,
   parent: parentOf(path),
   name: path.slice(path.lastIndexOf("/") + 1),
@@ -285,6 +288,16 @@ export function fakeCowork(
     purge: async (id: string) => {
       space.nodes = space.nodes.filter((one) => one.id !== id);
     },
+    backlinks: async (id: string) =>
+      space.nodes
+        .filter(
+          (n) =>
+            n.id !== id &&
+            !n.path.startsWith(".trash") &&
+            n.body?.includes(`(node:${id})`),
+        )
+        .map((n) => ({ ...n, body: "" }))
+        .sort((a, b) => a.path.localeCompare(b.path)),
     pins: async () => [...space.pinned],
     pin: async (id: string) => {
       if (!space.pinned.includes(id)) space.pinned.push(id);
@@ -366,7 +379,7 @@ export function fakeCowork(
         todo: null,
       });
       await space.change(page.id, {
-        body: `${page.body}- [ ] [[${todo.path}]]\n`,
+        body: `${page.body}- [ ] ${linkTo(todo.name, todo.id)}\n`,
         version: page.version,
         properties: null,
         drawer: null,

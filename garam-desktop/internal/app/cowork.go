@@ -21,6 +21,7 @@ type OrgCowork interface {
 	PurgeOrgCoworkNode(ctx context.Context, org, id string) error
 	OrgCoworkMySchedule(ctx context.Context, org string) ([]document.Node, error)
 	OrgCoworkMyTodos(ctx context.Context, org string) ([]document.Node, error)
+	OrgCoworkBacklinks(ctx context.Context, org, id string) ([]document.Node, error)
 	OrgCoworkPeople(ctx context.Context, org string) ([]document.Person, error)
 	OrgCoworkRooms
 	OrgCoworkSharing
@@ -97,6 +98,12 @@ func (s *OrgCoworkService) MySchedule(ctx context.Context, org string) ([]docume
 // due first.
 func (s *OrgCoworkService) MyTodos(ctx context.Context, org string) ([]document.Node, error) {
 	return s.cowork.OrgCoworkMyTodos(ctx, org)
+}
+
+// Backlinks answers the nodes whose body links the node id, by path
+// (ADR-0298).
+func (s *OrgCoworkService) Backlinks(ctx context.Context, org, id string) ([]document.Node, error) {
+	return s.cowork.OrgCoworkBacklinks(ctx, org, id)
 }
 
 // People answers who a schedule's attendees and a to-do's assignee are

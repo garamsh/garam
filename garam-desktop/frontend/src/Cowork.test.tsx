@@ -278,6 +278,38 @@ test("a page shows its body", async () => {
   expect(screen.getByText("There.")).toBeTruthy();
 });
 
+test("a page's body links a page with # and mentions with @, and the page linked lists it", async () => {
+  const space = sample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const box = await screen.findByRole("combobox", { name: "Body" });
+  fireEvent.change(box, { target: { value: "# Hi\nSee #Sta" } });
+  const pages = within(
+    screen.getByRole("listbox", { name: "Link a page · #" }),
+  );
+  fireEvent.click(pages.getByRole("option", { name: /Standup/ }));
+  const linked = (box as HTMLTextAreaElement).value;
+  expect(linked).toMatch(/^# Hi\nSee \[Standup\]\(node:[^)]+\) $/);
+  fireEvent.change(box, { target: { value: `${linked}@Lo` } });
+  const named = within(screen.getByRole("listbox", { name: "Mention · @" }));
+  fireEvent.click(named.getByRole("option", { name: /Loa/ }));
+  button("Save");
+
+  expect(await screen.findByRole("button", { name: "# Standup" })).toBeTruthy();
+  expect(screen.getByText("@Loa")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Hi" })).toBeTruthy();
+
+  button("# Standup");
+  const referenced = await screen.findByRole("region", {
+    name: "Referenced in",
+  });
+  expect(
+    await within(referenced).findByRole("button", { name: "# Readme" }),
+  ).toBeTruthy();
+});
+
 test("the Cowork is in Korean", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   render(

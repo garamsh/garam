@@ -3035,7 +3035,7 @@ export interface paths {
         };
         /**
          * The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0295).
+         * @description The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
          */
         get: operations["listCoworkBacklinks"];
         put?: never;

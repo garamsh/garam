@@ -405,7 +405,7 @@ func (s *Store) AddActionItem(_ context.Context, editor, roomID, meetingID strin
 	if err != nil {
 		return document.Node{}, err
 	}
-	body := document.AppendLine(page.Body, document.ActionItemLine(todo.Path))
+	body := document.AppendLine(page.Body, document.ActionItemLine(todo))
 	if _, err := s.changeNode(editor, page, document.NodeChange{Body: &body}, ""); err != nil {
 		return document.Node{}, err
 	}

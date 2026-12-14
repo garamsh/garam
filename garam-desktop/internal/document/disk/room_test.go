@@ -88,7 +88,7 @@ func TestRoom_HoldsOneMeetingWhosePageKeepsTheNotesAndActionItems(t *testing.T) 
 	assert.Equal(t, "Meetings/Check the copy", todo.Path)
 	notesPage, err := s.Node(ctx, m.Page)
 	require.NoError(t, err)
-	assert.Equal(t, "## Notes\n- [ ] [[Meetings/Check the copy]]\n", notesPage.Body)
+	assert.Equal(t, "## Notes\n- [ ] [Check the copy](node:"+todo.ID+")\n", notesPage.Body)
 
 	ended, err := s.EndMeeting(ctx, room.ID, m.ID)
 	require.NoError(t, err)

@@ -35,7 +35,7 @@ func (s *Store) plain(ctx context.Context, what string, fn func(q *db.Queries) e
 // shareable locks an organization's page that is shared, published or
 // exported.
 func shareable(ctx context.Context, q *db.Queries, org grn.GRN, id string) (document.Node, pgtype.UUID, error) {
-	n, err := lock(ctx, q, org, id)
+	n, err := lock(ctx, q, org, id, "")
 	if err != nil {
 		return document.Node{}, pgtype.UUID{}, err
 	}
@@ -253,7 +253,7 @@ func (s *Store) Publish(ctx context.Context, org grn.GRN, by, id string) (docume
 // Unpublish implements document.ShareStore.
 func (s *Store) Unpublish(ctx context.Context, org grn.GRN, id string) error {
 	return s.tx(ctx, org, "unpublish page", func(q *db.Queries) error {
-		n, err := lock(ctx, q, org, id)
+		n, err := lock(ctx, q, org, id, "")
 		if err != nil {
 			return err
 		}
@@ -675,11 +675,11 @@ func (s *Store) ChangeShared(ctx context.Context, recipient, share, body string,
 			if err := ensureReserved(ctx, q, org); err != nil {
 				return err
 			}
-			cur, err := lock(ctx, q, org, uuidString(row.NodeID))
+			cur, err := lock(ctx, q, org, uuidString(row.NodeID), "")
 			if err != nil {
 				return err
 			}
-			if _, err := change(ctx, q, org, recipient, cur, document.NodeChange{Body: &body, Version: version}); err != nil {
+			if _, err := change(ctx, q, org, recipient, cur, document.NodeChange{Body: &body, Version: version}, ""); err != nil {
 				return err
 			}
 		} else {

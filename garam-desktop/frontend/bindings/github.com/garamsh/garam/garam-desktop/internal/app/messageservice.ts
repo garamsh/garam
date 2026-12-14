@@ -20,6 +20,14 @@ import * as account$0 from "../account/models.js";
 import * as message$0 from "../message/models.js";
 
 /**
+ * AnswerOwnerAsk answers the ask with one of its choices. Retry gives
+ * the bot its task again; reply is the page's to open the chat for.
+ */
+export function AnswerOwnerAsk(id: string, choice: message$0.Choice): $CancellablePromise<message$0.Ask> {
+    return $Call.ByID(2253251836, id, choice);
+}
+
+/**
  * ApproveGrantRequest grants what the request asks for.
  */
 export function ApproveGrantRequest(id: string): $CancellablePromise<void> {
@@ -111,6 +119,14 @@ export function MarkRead(id: string): $CancellablePromise<void> {
  */
 export function MessageFile(id: string, index: number): $CancellablePromise<message$0.Upload> {
     return $Call.ByID(2027950671, id, index);
+}
+
+/**
+ * OwnerAsks answers the choices bots asked the owner that wait for an
+ * answer, the oldest first.
+ */
+export function OwnerAsks(): $CancellablePromise<message$0.Ask[] | null> {
+    return $Call.ByID(1160675259);
 }
 
 /**

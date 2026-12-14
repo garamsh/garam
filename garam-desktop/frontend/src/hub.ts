@@ -33,6 +33,7 @@ export {
 export { Every } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 export { SignInState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 export {
+  Choice as AskChoice,
   EventKind,
   TaskState,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
@@ -50,6 +51,8 @@ export type Conversation = message.Conversation;
 export type Mail = message.Mail;
 // What a bot asks the owner to grant it.
 export type GrantRequest = message.Request;
+// A choice a bot asks the owner.
+export type OwnerAsk = message.Ask;
 export type Settings = permission.Settings;
 // Who may reach one bot, and the PC-wide limits over them.
 export type { Sender } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -149,6 +152,12 @@ export const hubCore = {
   },
   refuseGrantRequest: async (id: string) => {
     await MessageService.RefuseGrantRequest(id);
+  },
+  ownerAsks: async () => (await MessageService.OwnerAsks()) ?? [],
+  // Takes one of the ask's choices; a retry gives the bot its task
+  // again.
+  answerOwnerAsk: async (id: string, choice: message.Choice) => {
+    await MessageService.AnswerOwnerAsk(id, choice);
   },
   botPermissions: async (bot: string) => {
     const read = await BotPermissionService.Permissions(bot);

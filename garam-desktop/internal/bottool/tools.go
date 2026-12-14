@@ -22,6 +22,7 @@ const (
 	ListParticipants = "list_participants"
 	ListConnectors   = "list_connectors"
 	AskForConnector  = "ask_for_connector"
+	AskOwner         = "ask_owner"
 	ListSecrets      = "list_secrets"
 	SendWithSecret   = "send_with_secret"
 	ListDocuments    = "list_documents"
@@ -112,6 +113,7 @@ var tools = append([]Tool{
 			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
 			`"required":["connector"],"additionalProperties":false}`),
 	},
+	askOwnerTool,
 }, slices.Concat(secretTools[:], documentTools[:], coworkTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
@@ -199,6 +201,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.list(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
+	case AskOwner:
+		value, err = s.askOwner(ctx, c)
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
 	case ListSecrets:

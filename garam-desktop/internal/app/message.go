@@ -288,6 +288,18 @@ func (s *MessageService) RefuseGrantRequest(ctx context.Context, id string) erro
 	return s.messages.Decline(ctx, id)
 }
 
+// OwnerAsks answers the choices bots asked the owner that wait for an
+// answer, the oldest first.
+func (s *MessageService) OwnerAsks(ctx context.Context) ([]message.Ask, error) {
+	return s.messages.Asks(ctx)
+}
+
+// AnswerOwnerAsk answers the ask with one of its choices. Retry gives
+// the bot its task again; reply is the page's to open the chat for.
+func (s *MessageService) AnswerOwnerAsk(ctx context.Context, id string, choice message.Choice) (message.Ask, error) {
+	return s.messages.AnswerAsk(ctx, id, choice)
+}
+
 // deliverEvery is how often the tasks are moved on, and deliverWait how
 // long one pass may take.
 const (

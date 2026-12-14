@@ -116,7 +116,8 @@ is doing, and a menu to its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
 choice. Inbox is a column of a mailbox choice (the owner's own, or one
 bot's, read only: opening it marks nothing read and offers no reply),
-the filters All, Needs you and Mail, and the rows of the grant requests,
+the filters All, Needs you and Mail, and the rows of the choices a bot
+asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
 held mails and mails; the screen shows the one opened. A held mail is
 allowed once, allowed for good between its two, denied, or left.
 Cowork, in every space

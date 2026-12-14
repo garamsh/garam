@@ -70,6 +70,7 @@ type Messages interface {
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
+	AskOwner(ctx context.Context, bot, question string, choices []message.Choice) (message.Ask, error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
 }
 

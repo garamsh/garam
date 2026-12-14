@@ -1002,6 +1002,91 @@ func (q *Queries) ListMyTodos(ctx context.Context, arg ListMyTodosParams) ([]Lis
 	return items, nil
 }
 
+const listNodeBacklinks = `-- name: ListNodeBacklinks :many
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
+       n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
+       coalesce(f.media_type, '')::text AS media_type, coalesce(octet_length(f.data), 0)::integer AS file_bytes
+FROM cowork_nodes n LEFT JOIN cowork_files f ON f.node_id = n.id
+WHERE n.org_grn = $1 AND n.reserved IS NULL
+  AND cowork_node_links(n.body) @> ARRAY[$2::text]
+  AND NOT starts_with(n.path, '.trash/') AND NOT starts_with(n.path, '.memory/')
+ORDER BY n.path COLLATE "C"
+LIMIT $3
+`
+
+type ListNodeBacklinksParams struct {
+	OrgGrn string
+	Target string
+	Max    int32
+}
+
+type ListNodeBacklinksRow struct {
+	ID          pgtype.UUID
+	Path        string
+	Parent      string
+	Name        string
+	Type        string
+	Reserved    pgtype.Text
+	Body        string
+	Properties  []byte
+	Drawer      []byte
+	Schedule    []byte
+	Todo        []byte
+	TrashedFrom pgtype.Text
+	AuthorGrn   string
+	EditorGrn   string
+	Version     int32
+	Size        int64
+	CreatedAt   pgtype.Timestamptz
+	ChangedAt   pgtype.Timestamptz
+	MediaType   string
+	FileBytes   int32
+}
+
+// The nodes outside the trash and the bots' memory whose body links the
+// node target, by path, read by the index of the nodes a body links
+// (ADR-0298).
+func (q *Queries) ListNodeBacklinks(ctx context.Context, arg ListNodeBacklinksParams) ([]ListNodeBacklinksRow, error) {
+	rows, err := q.db.Query(ctx, listNodeBacklinks, arg.OrgGrn, arg.Target, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNodeBacklinksRow
+	for rows.Next() {
+		var i ListNodeBacklinksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.Parent,
+			&i.Name,
+			&i.Type,
+			&i.Reserved,
+			&i.Body,
+			&i.Properties,
+			&i.Drawer,
+			&i.Schedule,
+			&i.Todo,
+			&i.TrashedFrom,
+			&i.AuthorGrn,
+			&i.EditorGrn,
+			&i.Version,
+			&i.Size,
+			&i.CreatedAt,
+			&i.ChangedAt,
+			&i.MediaType,
+			&i.FileBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNodeChildren = `-- name: ListNodeChildren :many
 SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
        n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,

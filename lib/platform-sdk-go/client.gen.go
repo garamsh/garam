@@ -6820,6 +6820,13 @@ type ClientInterface interface {
 	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
 	ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0298).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+	ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 	//
 	// The file is sent as an attachment and never rendered (ADR-0287).
@@ -10940,6 +10947,23 @@ func (c *Client) ChangeCoworkNodeWithBody(ctx context.Context, org Org, coworkNo
 // Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
 func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeCoworkNodeRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkBacklinks The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0298).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+func (c *Client) ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkBacklinksRequest(c.Server, org, coworkNodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -19261,6 +19285,47 @@ func NewChangeCoworkNodeRequestWithBody(server string, org Org, coworkNodeID Cow
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkBacklinksRequest constructs an http.Request for the ListCoworkBacklinks method
+func NewListCoworkBacklinksRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/backlinks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -28675,6 +28740,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /orgs/{org}/cowork/nodes/{node} (the `ChangeCoworkNode` operationId).
 	ChangeCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body ChangeCoworkNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeCoworkNodeResponse, error)
 
+	// ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+	//
+	// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0298).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+	ListCoworkBacklinksWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkBacklinksResponse, error)
+
 	// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 	//
 	// The file is sent as an attachment and never rendered (ADR-0287).
@@ -36807,6 +36881,75 @@ func (r ChangeCoworkNodeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeCoworkNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkBacklinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkNodeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON200() *CoworkNodeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListCoworkBacklinksResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkBacklinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkBacklinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkBacklinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkBacklinksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -50657,6 +50800,21 @@ func (c *ClientWithResponses) ChangeCoworkNodeWithResponse(ctx context.Context, 
 	return ParseChangeCoworkNodeResponse(rsp)
 }
 
+// ListCoworkBacklinksWithResponse The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+//
+// The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200 (ADR-0298).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
+func (c *ClientWithResponses) ListCoworkBacklinksWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkBacklinksResponse, error) {
+	rsp, err := c.ListCoworkBacklinks(ctx, org, coworkNodeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkBacklinksResponse(rsp)
+}
+
 // GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 //
 // The file is sent as an attachment and never rendered (ADR-0287).
@@ -58871,6 +59029,60 @@ func ParseChangeCoworkNodeResponse(rsp *http.Response) (*ChangeCoworkNodeRespons
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkBacklinksResponse parses an HTTP response from a ListCoworkBacklinksWithResponse call
+func ParseListCoworkBacklinksResponse(rsp *http.Response) (*ListCoworkBacklinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkBacklinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkNodeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

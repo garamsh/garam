@@ -2351,3 +2351,10 @@ ADRs:
   bot assigned a to-do records its runs on it; each Cowork home lists
   the person's own schedule and to-dos, and the views read the fixed
   fields first; extends 0287 and 0290, amends 0291; accepted (#2886)
+- [0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
+  — a Cowork body links a node as `[name](node:<id>)` and mentions a
+  person or a bot as `[@name](person:<id>)`, typed with `#` and `@` in
+  every editor and drawn as chips, `# ` at a line's start staying a
+  heading; every node lists the nodes whose body links it, by an index
+  on the platform (migration 000128); extends 0287 and 0290, amends
+  0293; accepted (#2887)

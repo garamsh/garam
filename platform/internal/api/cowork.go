@@ -451,6 +451,21 @@ func (s *Server) SearchCowork(w http.ResponseWriter, r *http.Request, orgSlug ap
 	writeJSON(w, http.StatusOK, apigen.CoworkNodeList{Nodes: nodesToAPI(nodes)})
 }
 
+// ListCoworkBacklinks answers the nodes that link a node.
+func (s *Server) ListCoworkBacklinks(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org, id apigen.CoworkNodeID) {
+	c, err := s.coworkCall(r, orgSlug, org.ActionDocumentRead)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	nodes, err := s.cowork.Backlinks(r.Context(), c.org, id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apigen.CoworkNodeList{Nodes: nodesToAPI(nodes)})
+}
+
 // GetCoworkUsage answers how much the organization's Cowork holds.
 func (s *Server) GetCoworkUsage(w http.ResponseWriter, r *http.Request, orgSlug apigen.Org) {
 	c, err := s.coworkCall(r, orgSlug, org.ActionDocumentRead)

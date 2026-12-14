@@ -23,6 +23,14 @@ export function AddActionItem(org: string, room: string, meeting: string, item: 
 }
 
 /**
+ * Backlinks answers the nodes whose body links the node id, by path
+ * (ADR-0298).
+ */
+export function Backlinks(org: string, id: string): $CancellablePromise<document$0.Node[] | null> {
+    return $Call.ByID(3623238320, org, id);
+}
+
+/**
  * Change changes a node.
  */
 export function Change(org: string, id: string, change: document$0.NodeChange): $CancellablePromise<document$0.Node> {

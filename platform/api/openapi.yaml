@@ -6644,6 +6644,33 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /orgs/{org}/cowork/nodes/{node}/backlinks:
+    get:
+      operationId: listCoworkBacklinks
+      tags: [cowork]
+      summary: The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The nodes outside `.trash` and `.memory` whose body links the node as
+        `[name](node:<id>)`, by path and without their bodies, at most 200
+        (ADR-0298).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      responses:
+        '200':
+          description: The nodes that link it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkNodeList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /orgs/{org}/cowork/usage:
     get:
       operationId: getCoworkUsage

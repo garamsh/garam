@@ -283,6 +283,20 @@ WHERE n.org_grn = @org_grn AND n.type = 'todo'
 ORDER BY n.todo ->> 'due' NULLS LAST, n.changed_at DESC, n.id
 LIMIT @max;
 
+-- name: ListNodeBacklinks :many
+-- The nodes outside the trash and the bots' memory whose body links the
+-- node target, by path, read by the index of the nodes a body links
+-- (ADR-0298).
+SELECT n.id, n.path, n.parent, n.name, n.type, n.reserved, ''::text AS body, n.properties, n.drawer, n.schedule, n.todo, n.trashed_from,
+       n.author_grn, n.editor_grn, n.version, n.size, n.created_at, n.changed_at,
+       coalesce(f.media_type, '')::text AS media_type, coalesce(octet_length(f.data), 0)::integer AS file_bytes
+FROM cowork_nodes n LEFT JOIN cowork_files f ON f.node_id = n.id
+WHERE n.org_grn = @org_grn AND n.reserved IS NULL
+  AND cowork_node_links(n.body) @> ARRAY[@target::text]
+  AND NOT starts_with(n.path, '.trash/') AND NOT starts_with(n.path, '.memory/')
+ORDER BY n.path COLLATE "C"
+LIMIT @max;
+
 -- name: RoomParticipants :many
 -- Who of ids is a member or an active registered bot of the
 -- organization, with their name; an agent is not one (ADR-0293).

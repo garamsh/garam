@@ -1845,6 +1845,16 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listCoworkBacklinks", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/backlinks",
+		Words: []string{"cowork", "nodes", "backlinks"}, Verb: "list", Short: "The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListCoworkBacklinksRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "getCoworkUsage", Method: "GET", Path: "/orgs/{org}/cowork/usage",
 		Words: []string{"cowork", "usage"}, Verb: "get", Short: "How much the organization's Cowork holds. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,

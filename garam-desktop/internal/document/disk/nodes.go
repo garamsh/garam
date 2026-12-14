@@ -507,6 +507,32 @@ func (s *Store) Search(_ context.Context, under, query string) ([]document.Node,
 	return found[:min(len(found), document.SearchResults)], nil
 }
 
+// Backlinks implements document.NodeStore by a walk of the tree.
+func (s *Store) Backlinks(_ context.Context, id string) ([]document.Node, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.find(id); err != nil {
+		return nil, err
+	}
+	target := document.LinkTarget(id)
+	out := []document.Node{}
+	err := s.walk("", func(n document.Node) error {
+		if n.Reserved != "" || n.ID == id || document.InTrash(n.Path) || document.InMemory(n.Path) {
+			return nil
+		}
+		if strings.Contains(n.Body, target) {
+			n.Body = ""
+			out = append(out, n)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(out, func(a, b document.Node) int { return strings.Compare(a.Path, b.Path) })
+	return out, nil
+}
+
 // PutFile implements document.NodeStore. The file's media type is read
 // from the node's name.
 func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (document.Node, error) {

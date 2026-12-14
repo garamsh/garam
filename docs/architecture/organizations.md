@@ -326,6 +326,13 @@ beside its documents until #2890.
   drawer, and a drawer shows as cards, a table, a board or a calendar
   ([ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md),
   `platform/migrations/000126_cowork_schedule_todo.up.sql`).
+- A body links a node as `[name](node:<id>)` and mentions a member or a
+  bot as `[@name](person:<GRN>)`, which the web console's body editor
+  writes from `#` and `@` and its node screen draws as chips; each node
+  lists the nodes whose body links it, read through an index of the
+  IDs a body links
+  ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md),
+  `platform/migrations/000128_cowork_backlinks.up.sql`).
 
 ### Presence and work
 

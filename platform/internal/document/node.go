@@ -320,6 +320,9 @@ type NodeStore interface {
 	MyTodos(ctx context.Context, org grn.GRN, me string) ([]Node, error)
 	// RecordRun records a run of bot on the to-do id assigned to it.
 	RecordRun(ctx context.Context, org grn.GRN, bot, id string, r TodoRun) (Node, error)
+	// Backlinks answers the nodes outside the trash and the memory whose
+	// body links the node id, by path (ADR-0298).
+	Backlinks(ctx context.Context, org grn.GRN, id string) ([]Node, error)
 }
 
 // NodeName checks a name a member gives a node.

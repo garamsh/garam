@@ -459,6 +459,12 @@ func (s *CoworkService) PutCoworkFile(ctx context.Context, id string, data []byt
 	return n, err
 }
 
+// CoworkBacklinks answers the nodes whose body links the node id, by
+// path (ADR-0298).
+func (s *CoworkService) CoworkBacklinks(ctx context.Context, id string) ([]document.Node, error) {
+	return s.nodes.Backlinks(ctx, id)
+}
+
 // CoworkFileOf answers a file node with its file.
 func (s *CoworkService) CoworkFileOf(ctx context.Context, id string) (CoworkFile, error) {
 	n, data, err := s.nodes.File(ctx, id)

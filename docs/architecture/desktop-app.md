@@ -67,9 +67,10 @@ A space has a menu the column shows
 You has Chat, Inbox, Cowork and Bots; an organization has Cowork,
 Products, Bots and People for every member, and an owner or admin also
 sees Admin, apart at the bottom (`menuOf` in `shellMenu.ts`). The rail
-opens You on Chat and an organization on Cowork. Documents is no menu:
-a row at the foot of Cowork's column opens it until #2890 moves its
-documents into Cowork; an organization's Chat, the bots the person runs
+opens You on Chat and an organization on Cowork. Documents is no menu
+and no screen: the hub's documents moved into the personal Cowork
+([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md));
+an organization's Chat, the bots the person runs
 that it registered, is opened from the dock. Every icon is Lucide's, as
 mockup 14's icon board names it (ADR-0292 decision 5). People
 lists who is in the organization with the person's own membership, and
@@ -84,7 +85,7 @@ answers such a refusal as `permission denied`, not as a role,
 A menu picked drills down: the column shows that
 screen's list under a top row, as tall as the tab bar, with a back
 arrow to the menu. The screens whose list lives in the column (Chat,
-Cowork, Bots, Documents and Inbox, ADR-0264 amending ADR-0261) place it there
+Cowork, Bots and Inbox, ADR-0264 amending ADR-0261) place it there
 through a slot of the shell; the others keep their list in the screen. Each screen opened keeps a tab in the tab bar, named
 by its space and menu, and closing the one shown opens its neighbour.
 The dock, at the bottom right, starts collapsed, lists the bots the Chat
@@ -103,8 +104,7 @@ the current organization of the core, so choosing a space chooses it.
 
 The You space's screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
-fill the content column to its edges. In an organization's space Chat lists its registered bots alone and
-Documents is a table of the documents they made
+fill the content column to its edges. In an organization's space Chat lists its registered bots alone
 ([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, in the column, those
 the owner has a conversation with, as a row of the name, when the last
 message went and what it said, with a green dot on a bot at work; the +
@@ -119,11 +119,7 @@ bot's, read only: opening it marks nothing read and offers no reply),
 the filters All, Needs you and Mail, and the rows of the grant requests,
 held mails and mails; the screen shows the one opened. A held mail is
 allowed once, allowed for good between its two, denied, or left.
-Documents puts a search and the tree of folders and documents in the
-column; the + of its header makes a document or a folder in the folder
-selected, and the screen shows a document with its folder, its editors,
-its Share button (the folder's access pane) and a menu of its details
-and removal. Cowork, in every space
+Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md), #2883),
 puts in the column the label of where the space keeps it (this PC, or
 the organization's server), the nodes pinned on this PC, the tree with
@@ -779,6 +775,10 @@ account's places and bots are is the platform's.
 - [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
   — the space menus, Documents opened from Cowork's column, and the one
   Lucide icon set
+- [ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
+  — the hub's documents move into the personal Cowork at the app's
+  start, once; the Documents screens go; a canvas node is drawn and
+  edited in Cowork, its images read from the hub
 - [ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)
   — a chat room of people and bots, its meetings' notes in a page and
   their action items as to-dos

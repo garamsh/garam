@@ -170,16 +170,13 @@ test("opens a space on its first menu: Chat for the person, Cowork for an organi
   expect(tabs().at(-1)?.[0]).toMatch(/^.Chat$/);
 });
 
-test("opens Documents from the foot of Cowork's column, as the menu no longer lists it", async () => {
+test("Cowork's column opens no Documents: its documents are pages there", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   toMenu("Cowork");
-  click("Documents");
 
-  expect(
-    await screen.findByRole("heading", { level: 2, name: "Documents" }),
-  ).toBeDefined();
-  expect(tabs().at(-1)).toEqual(["AAcme · Documents", "true"]);
+  await screen.findByRole("heading", { level: 2, name: "Cowork" });
+  expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
 });
 
 test("opens Products, People and Admin on their screens", async () => {

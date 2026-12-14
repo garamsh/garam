@@ -329,14 +329,6 @@ export enum DeveloperOutcome {
 };
 
 /**
- * FolderList is the folders with their rules, and the rules at the top.
- */
-export interface FolderList {
-    "folders": document$0.Folder[] | null;
-    "top": document$0.Rule[] | null;
-}
-
-/**
  * IsolationState is how a bot's isolation reads on its status. It is
  * shown and never refuses anything (garam#2481, comment 7654545498,
  * points 2 and 6).

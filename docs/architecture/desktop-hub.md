@@ -619,6 +619,14 @@ platform's, in [organizations.md](./organizations.md) and
   through Yjs kept in the hub; a bot writes through the hub's tools
   over the version it read, and a folder's rules say who edits and who
   only suggests (ADR 0228).
+- The hub's documents and folders move into the personal Cowork once,
+  at the app's start (`app.MoveDocuments`, ADR 0300): a folder becomes
+  a drawer, a document a page and a canvas a canvas node, each with its
+  ID, authors, times and versions, kept by `disk.Store.Keep`; a
+  `.documents-moved` file in the Cowork's folder marks the move done.
+  The page has no Documents screen; it reads only a canvas's images
+  from the hub, which keeps them under the canvas's ID. The bots'
+  document tools still read and write the hub's documents.
 - A personal space's Cowork is files on this PC, not rows of `hub.db`:
   `internal/document/disk/` keeps the tree under `cowork/` beside
   `hub.db`, each node a markdown file with its properties on top, in
@@ -825,3 +833,6 @@ platform's, in [organizations.md](./organizations.md) and
 - [ADR 0297](./adr/0297-the-desktop-seals-each-http-secret-to-the-gateway-key-mvmds-setup-gave-it-and-puts-nothing-where-the-machine-api-does-not-list-that-key-as-the-setup-gave-it.md)
   — each HTTP secret sealed to the gateway key mvmd's setup gave the
   hub, from spec release 7
+- [ADR 0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
+  — the hub's documents move into the personal Cowork once, keeping
+  their IDs and history; the bots' document tools stay

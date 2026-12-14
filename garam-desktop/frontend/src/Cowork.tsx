@@ -10,6 +10,10 @@ import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
+import { CanvasEditor } from "./CanvasEditor";
+import { CanvasRead } from "./CanvasUnreadable";
+import { canvasOf, emptyCanvas, encodeCanvas } from "./canvasDocument";
+import type { CanvasImages } from "./canvasImages";
 import { ItemFields } from "./CoworkItem";
 import { RenameDialog, TypePicker, typeWord } from "./CoworkPicker";
 import { Backlinks, pagesOf, useReferences } from "./CoworkReferences";
@@ -47,7 +51,7 @@ export function Cowork({
   space,
   title,
   subtitle,
-  documents,
+  canvasImages,
 }: {
   core: CoworkCore;
   // The organization's id, empty for the person's own space.
@@ -55,8 +59,9 @@ export function Cowork({
   // The space's name.
   title: string;
   subtitle?: string;
-  // Opens the Documents screen from the column's foot.
-  documents?: () => void;
+  // The images of a canvas node, which the hub keeps for a canvas that
+  // was a document of this PC (ADR-0300); absent where none is kept.
+  canvasImages?: (id: string) => CanvasImages;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
@@ -189,7 +194,6 @@ export function Cowork({
           unpin={(n) => void write(cowork.unpin(n.id)).catch(() => undefined)}
           rename={setRenaming}
           remove={(n) => void remove(n)}
-          documents={documents}
         />
       </InColumn>
       {roomNode ? (
@@ -253,6 +257,7 @@ export function Cowork({
                 nodes={nodes}
                 open={(n) => select(placeOf(n))}
                 write={write}
+                canvasImages={canvasImages}
               />
             ) : (
               tree.data && (
@@ -561,7 +566,8 @@ function Memory({
 
 // A node that is not a drawer: its properties, a schedule's or a
 // to-do's own fields, what links it, and its body, which the person
-// edits with `#` and `@` references (ADR-0298).
+// edits with `#` and `@` references (ADR-0298). A canvas is drawn page
+// by page, and drawn on where it is edited.
 function NodeScreen({
   cowork,
   id,
@@ -570,6 +576,7 @@ function NodeScreen({
   nodes,
   open,
   write,
+  canvasImages,
 }: {
   cowork: CoworkSpace;
   id: string;
@@ -578,9 +585,11 @@ function NodeScreen({
   nodes: CoworkNode[];
   open: (n: CoworkNode) => void;
   write: <T>(work: Promise<T>) => Promise<T>;
+  canvasImages?: (id: string) => CanvasImages;
 }) {
   const t = useT();
   const format = useFormat();
+  const images = useMemo(() => canvasImages?.(id), [canvasImages, id]);
   const read = useCallback(() => cowork.node(id), [cowork, id]);
   const node = useRead(read);
   // Who the node is shared with and what is said about it (ADR-0299);
@@ -684,7 +693,12 @@ function NodeScreen({
         </p>
       )}
       {editing === undefined ? (
-        n.body && <Markdown text={n.body} chip={refs.chip} />
+        n.body &&
+        (n.type === NodeType.NodeCanvas ? (
+          <CanvasRead content={n.body} images={images} />
+        ) : (
+          <Markdown text={n.body} chip={refs.chip} />
+        ))
       ) : (
         <form
           className="flex flex-col gap-2 border-t pt-4"
@@ -708,19 +722,25 @@ function NodeScreen({
               .finally(() => setSaving(false));
           }}
         >
-          <ReferenceTextarea
-            aria-label={t("cowork.body")}
-            value={editing}
-            onChange={setEditing}
-            pages={pagesOf(nodes, n.id)}
-            people={refs.people}
-            labels={refs.labels}
-            rows={16}
-            className="w-full rounded-lg border bg-transparent p-3 font-mono text-sm"
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("cowork.ref.hint")}
-          </p>
+          {n.type === NodeType.NodeCanvas ? (
+            <CanvasEdit content={editing} change={setEditing} images={images} />
+          ) : (
+            <>
+              <ReferenceTextarea
+                aria-label={t("cowork.body")}
+                value={editing}
+                onChange={setEditing}
+                pages={pagesOf(nodes, n.id)}
+                people={refs.people}
+                labels={refs.labels}
+                rows={16}
+                className="w-full rounded-lg border bg-transparent p-3 font-mono text-sm"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("cowork.ref.hint")}
+              </p>
+            </>
+          )}
           <div className="flex justify-end gap-2">
             <Button
               type="button"
@@ -745,5 +765,26 @@ function NodeScreen({
         />
       )}
     </article>
+  );
+}
+
+// A canvas being edited: its pages drawn on, kept as the body they
+// encode. A body that does not read as a canvas starts a new one.
+function CanvasEdit({
+  content,
+  change,
+  images,
+}: {
+  content: string;
+  change: (content: string) => void;
+  images?: CanvasImages;
+}) {
+  const pages = useMemo(() => canvasOf(content) ?? emptyCanvas(), [content]);
+  return (
+    <CanvasEditor
+      pages={pages}
+      change={(next) => change(encodeCanvas(next))}
+      images={images}
+    />
   );
 }

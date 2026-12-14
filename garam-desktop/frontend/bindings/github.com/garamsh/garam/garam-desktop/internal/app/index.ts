@@ -91,7 +91,6 @@ export type {
     DaemonStart,
     DaemonStatus,
     DeleteAnswer,
-    FolderList,
     Listing,
     LoginAnswer,
     MemoryLine,

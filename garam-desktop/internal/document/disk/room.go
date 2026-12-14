@@ -314,7 +314,7 @@ func (s *Store) StartMeeting(_ context.Context, editor, id string, d document.Me
 	}
 	page, err := s.create(editor, document.NodeDraft{
 		Parent: parent, Name: d.Name, Type: document.NodePage, Body: d.Body, Properties: d.Properties,
-	})
+	}, "")
 	if err != nil {
 		return document.Meeting{}, err
 	}
@@ -392,7 +392,7 @@ func (s *Store) AddActionItem(_ context.Context, editor, roomID, meetingID strin
 	if err != nil {
 		return document.Node{}, err
 	}
-	if err := writable(page); err != nil {
+	if err := writable(page, ""); err != nil {
 		return document.Node{}, err
 	}
 	parent := page.Parent
@@ -401,12 +401,12 @@ func (s *Store) AddActionItem(_ context.Context, editor, roomID, meetingID strin
 	}
 	todo, err := s.create(editor, document.NodeDraft{
 		Parent: parent, Name: a.Name, Type: document.NodeTodo, Body: a.Body, Properties: a.Properties,
-	})
+	}, "")
 	if err != nil {
 		return document.Node{}, err
 	}
 	body := document.AppendLine(page.Body, document.ActionItemLine(todo))
-	if _, err := s.change(editor, page, document.NodeChange{Body: &body}); err != nil {
+	if _, err := s.changeNode(editor, page, document.NodeChange{Body: &body}, ""); err != nil {
 		return document.Node{}, err
 	}
 	return todo, nil

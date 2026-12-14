@@ -166,7 +166,7 @@ func (b *board) Order(_ context.Context, bot, id string) (bottool.OrderDetail, e
 func always(context.Context, string) (bool, error) { return true, nil }
 
 func newBoardTools(b *board) bottool.Service {
-	return bottool.NewService(&messages{}, participants{}, newDocuments(), b, &servers{}, nil, always)
+	return bottool.NewService(&messages{}, participants{}, newDocuments(), b, bottool.Coworks{}, &servers{}, nil, always)
 }
 
 func TestCall_ListsProductsWithTheirManagers(t *testing.T) {
@@ -321,7 +321,7 @@ func TestCall_TellsTheBotWhyTheBoardRefusesIt(t *testing.T) {
 }
 
 func TestCall_AnUnregisteredBotIsRefusedWhatTheBoardServes(t *testing.T) {
-	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), &servers{}, nil, never)
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, never)
 
 	for _, name := range []string{bottool.ListProducts, bottool.CreateItem, bottool.PlaceOrder, bottool.ListOrders} {
 		answer := s.Call(t.Context(), call(name, `{}`))

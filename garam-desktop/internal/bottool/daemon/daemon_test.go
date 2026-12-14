@@ -131,7 +131,7 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	tools := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, h.connectors, h.secrets, never),
+		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never),
 		h.participants,
 		place.New(nil), place.ClockSleep)
 	if republish > 0 {
@@ -569,7 +569,7 @@ func TestServer_WaitsQuietlyForADaemonWithoutTools(t *testing.T) {
 	waited := make(chan time.Duration, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	server := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, h.connectors, h.secrets, never),
+		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never),
 		h.participants,
 		client,
 		func(_ context.Context, d time.Duration) error {

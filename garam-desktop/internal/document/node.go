@@ -312,8 +312,28 @@ type NodeStore interface {
 	RecordRun(ctx context.Context, bot, id string, r TodoRun) (Node, error)
 	// Backlinks answers the nodes outside the trash and the bots' memory
 	// whose body links the node id, by path, without their bodies
-	// (ADR-0298).
+	// (ADR-0295).
 	Backlinks(ctx context.Context, id string) ([]Node, error)
+	MemoryStore
+}
+
+// MemoryStore keeps each bot's own drawer in the bots' memory, at
+// MemoryOf its participant identifier, made the first time it is
+// reached. A path it is given is in that drawer, empty for the drawer
+// itself, and a node outside it answers as unknown (ADR-0295).
+type MemoryStore interface {
+	// Memory answers the nodes in the drawer at parent of the bot's
+	// memory, by name and without their bodies, or those under it whose
+	// name or body holds query where query is not empty.
+	Memory(ctx context.Context, bot, parent, query string) ([]Node, error)
+	MemoryNode(ctx context.Context, bot, id string) (Node, error)
+	// Remember makes a node in the bot's memory, of which the bot is the
+	// author.
+	Remember(ctx context.Context, bot string, d NodeDraft) (Node, error)
+	ChangeMemory(ctx context.Context, bot, id string, c NodeChange) (Node, error)
+	// Forget deletes a node of the bot's memory and what it holds for
+	// good: the memory has no trash.
+	Forget(ctx context.Context, bot, id string) error
 }
 
 // NodeName checks a name the person gives a node.
@@ -373,6 +393,16 @@ func InTrash(p string) bool { return Within(p, TrashPath) }
 
 // InMemory says whether a path is the bots' memory or under it.
 func InMemory(p string) bool { return Within(p, MemoryPath) }
+
+// MemoryOf is the path of a bot's own drawer in the bots' memory.
+func MemoryOf(bot string) string { return Join(MemoryPath, bot) }
+
+// Reaches says whether a call that reaches the memory drawer reach,
+// empty for none, reaches the path p: anything outside the bots'
+// memory, and in it reach and what reach holds.
+func Reaches(p, reach string) bool {
+	return !InMemory(p) || reach != "" && Within(p, reach)
+}
 
 // CheckDrawerDepth refuses a drawer at path p whose own drawers reach
 // height more below it (0 for a drawer holding none). The trash counts

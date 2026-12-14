@@ -1845,6 +1845,15 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getCoworkUsage", Method: "GET", Path: "/orgs/{org}/cowork/usage",
+		Words: []string{"cowork", "usage"}, Verb: "get", Short: "How much the organization's Cowork holds. Requires `iam:document.read`.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"bytes", "limit"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkUsageRequest(server, path[0])
+		},
+	},
+	{
 		ID: "listCoworkBacklinks", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/backlinks",
 		Words: []string{"cowork", "nodes", "backlinks"}, Verb: "list", Short: "The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
@@ -1855,12 +1864,72 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkUsage", Method: "GET", Path: "/orgs/{org}/cowork/usage",
-		Words: []string{"cowork", "usage"}, Verb: "get", Short: "How much the organization's Cowork holds. Requires `iam:document.read`.",
-		Args: []string(nil), FromOrg: true,
-		Columns: []string{"bytes", "limit"},
+		ID: "listCoworkMemory", Method: "GET", Path: "/orgs/{org}/cowork/memory/{bot}",
+		Words: []string{"cowork", "memory"}, Verb: "list", Short: "List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "query", Kind: "string", Required: false, Help: "The path of a drawer in the bot's memory, names joined by `/`."},
+			{Name: "q", In: "query", Kind: "string", Required: false, Help: ""},
+		},
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		Rows:    "nodes",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewGetCoworkUsageRequest(server, path[0])
+			return sdk.NewListCoworkMemoryRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "rememberCowork", Method: "POST", Path: "/orgs/{org}/cowork/memory/{bot}",
+		Words: []string{"cowork", "memory"}, Verb: "remember", Short: "Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The path of the drawer it goes in, the top where absent."},
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "type", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
+			{Name: "drawer", In: "body", Kind: "json", Required: false, Help: "What a drawer says of its children."},
+			{Name: "schedule", In: "body", Kind: "json", Required: false, Help: "What a schedule node says of itself, beside its drawer's properties (ADR-0294)."},
+			{Name: "todo", In: "body", Kind: "json", Required: false, Help: "A to-do's own fields as a member writes them, replacing them whole; its runs are kept."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRememberCoworkRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "getCoworkMemory", Method: "GET", Path: "/orgs/{org}/cowork/memory/{bot}/{node}",
+		Words: []string{"cowork", "memory"}, Verb: "get", Short: "Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.",
+		Args: []string{"bot", "node"}, FromOrg: true,
+		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkMemoryRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "changeCoworkMemory", Method: "PATCH", Path: "/orgs/{org}/cowork/memory/{bot}/{node}",
+		Words: []string{"cowork", "memory"}, Verb: "change", Short: "Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.",
+		Args: []string{"bot", "node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "The version the body was written over."},
+			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox."},
+			{Name: "drawer", In: "body", Kind: "json", Required: false, Help: "What a drawer says of its children."},
+			{Name: "schedule", In: "body", Kind: "json", Required: false, Help: "What a schedule node says of itself, beside its drawer's properties (ADR-0294)."},
+			{Name: "todo", In: "body", Kind: "json", Required: false, Help: "A to-do's own fields as a member writes them, replacing them whole; its runs are kept."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeCoworkMemoryRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "forgetCoworkMemory", Method: "DELETE", Path: "/orgs/{org}/cowork/memory/{bot}/{node}",
+		Words: []string{"cowork", "memory"}, Verb: "forget", Short: "Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.",
+		Args: []string{"bot", "node"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewForgetCoworkMemoryRequest(server, path[0], path[1], path[2])
 		},
 	},
 	{

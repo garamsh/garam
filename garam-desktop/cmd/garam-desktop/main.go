@@ -107,9 +107,9 @@ func main() {
 			application.NewService(app.NewAccessedDocumentService(hub.Documents, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			}, app.DocumentOpens{Opens: opens, Documents: hub.Documents})),
-			application.NewService(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
+			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
-			})),
+			}), hub.Messages, hub.Participants)),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
@@ -121,6 +121,7 @@ func main() {
 			application.NewService(app.NewShopService(signedIn)),
 			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
+			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{})),
 			application.NewService(botNotes),
 		},
@@ -179,18 +180,18 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err != nil {
 		return nil, app.Hub{}, nil, err
 	}
+	cowork, err := disk.Open(disk.Root(path), time.Now)
+	if err != nil {
+		return nil, app.Hub{}, nil, errors.Join(err, db.Close())
+	}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge, Login: current.Username,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local,
+		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, err
-	}
-	cowork, err := disk.Open(disk.Root(path), time.Now)
-	if err != nil {
-		return nil, app.Hub{}, nil, errors.Join(err, db.Close())
 	}
 	return db, hub, cowork, nil
 }

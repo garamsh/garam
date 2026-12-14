@@ -321,6 +321,12 @@ func (h *host) task(t *testing.T, name, id string, body any) answered {
 	return h.call(t, http.MethodPut, v1alpha1.BotsPath+name+v1alpha1.TasksSegment+id, body)
 }
 
+// item reports one item of the bot's task (ITEM-1).
+func (h *host) item(t *testing.T, name, task, id string, body any) answered {
+	t.Helper()
+	return h.call(t, http.MethodPut, v1alpha1.BotsPath+name+v1alpha1.TasksSegment+task+v1alpha1.ItemsSegment+id, body)
+}
+
 // activity is the bot's activity as the place keeps it (TASK-4).
 func (h *host) activity(t *testing.T, name string) daemon.Activity {
 	t.Helper()

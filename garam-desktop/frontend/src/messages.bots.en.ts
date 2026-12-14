@@ -49,7 +49,7 @@ export const botsEn = {
   "botCluster.removed":
     "Taken off the default cluster. The bot stays on this PC.",
   "botCluster.keeps":
-    "The bot on this PC stays as it is and keeps its memory, mail and files. The cluster gets who it is, its agent and the sites it may reach.",
+    "The bot on this PC stays as it is and keeps its memory, Inbox and files. The cluster gets who it is, its agent and the sites it may reach.",
   "botCluster.stayed": "Stayed on this PC, which a cluster cannot host:",
   "botCluster.hub": "the hub’s tools",
   "botCluster.tools": "tools served from this PC",
@@ -77,14 +77,14 @@ export const botsEn = {
   "botPermissions.title": "Permissions",
   "botPermissions.senders": "Allowed to reach {name}",
   "botPermissions.noSenders": "Nobody has a standing allow yet.",
-  "botPermissions.covers": "Chat, mail and wake",
+  "botPermissions.covers": "Chat, messages and wake",
   "botPermissions.takeBackNamed": "Take back {name}",
   "botPermissions.pick": "Who to allow",
   "botPermissions.allow": "Allow",
   "botPermissions.botToBotOff":
     "Not in effect: bots can’t reach each other on this PC.",
   "botPermissions.limits":
-    "These limits apply to everyone, allowed or not: {mails} mails an hour, wake chains {depth} deep, {wakes} wakes a chain.",
+    "These limits apply to everyone, allowed or not: {mails} messages an hour, wake chains {depth} deep, {wakes} wakes a chain.",
   "botPermissions.hosts": "Sites it may reach",
   "botPermissions.noHosts": "No sites yet.",
   "botPermissions.host": "Site",

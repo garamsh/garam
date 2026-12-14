@@ -60,6 +60,10 @@ type Service interface {
 	Waiting(ctx context.Context, bot string) ([]Entry, error)
 	// Inbox answers the mail the participant received, read and unread.
 	Inbox(ctx context.Context, participant string) ([]Mail, error)
+	// Exchanged answers the mail the participant sent or received, in
+	// order: its threads, one for each participant on the other end.
+	// What it sent reads as read.
+	Exchanged(ctx context.Context, participant string) ([]Mail, error)
 	// MarkRead marks one mail of the participant's inbox read.
 	MarkRead(ctx context.Context, participant, id string) error
 
@@ -91,6 +95,17 @@ type Service interface {
 	// without a grant.
 	DeclineAll(ctx context.Context, action permission.Action, resource string) error
 
+	// AskOwner keeps a choice bot asks the owner: the question and the
+	// choices it offers, leave and reply where none are named. A retry is
+	// offered only to a bot with a task in hand, which it runs again.
+	AskOwner(ctx context.Context, bot, question string, choices []Choice) (Ask, error)
+	// Asks answers the asks the owner has not answered, oldest first.
+	Asks(ctx context.Context) ([]Ask, error)
+	// AnswerAsk closes the open ask id with a choice it offers; a retry
+	// gives the bot its task again as the owner's chat. An ask answered
+	// before is ErrUnknown.
+	AnswerAsk(ctx context.Context, id string, choice Choice) (Ask, error)
+
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
@@ -107,6 +122,8 @@ type service struct {
 	// permission.Check reserves neither the one reply nor a place under a
 	// limit, so two sends at once could both pass.
 	deciding sync.Mutex
+	// answering holds the answer to an ask, which may send a message.
+	answering sync.Mutex
 
 	repository   Repository
 	participants Participants
@@ -295,6 +312,10 @@ func (s *service) Conversations(ctx context.Context, participant string) ([]Conv
 
 func (s *service) Inbox(ctx context.Context, participant string) ([]Mail, error) {
 	return s.repository.Inbox(ctx, participant)
+}
+
+func (s *service) Exchanged(ctx context.Context, participant string) ([]Mail, error) {
+	return s.repository.Exchanged(ctx, participant)
 }
 
 func (s *service) MarkRead(ctx context.Context, participant, id string) error {

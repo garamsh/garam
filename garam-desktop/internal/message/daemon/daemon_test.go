@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -155,7 +156,18 @@ func TestGive_GivesNothingWhereTheEnvironmentIsNotRead(t *testing.T) {
 
 	err := bots.Give(t.Context(), "bob", "m1", "hello", nil)
 	require.Error(t, err)
+	assert.NotErrorIs(t, err, message.ErrRefused, "a keyring that does not answer is tried again")
 	assert.Empty(t, d.given(), "a message is not given without the variables its bot was given")
+
+	// A grant kept under a name the harness now reserves, as the hub's
+	// wiring answers it: the message ends refused, naming the variable.
+	bots = daemon.New(place.New(nil), func(context.Context, string) (map[string]string, error) {
+		return nil, fmt.Errorf("%w: %w", message.ErrRefused, errors.New("reserved variable LD_AUDIT"))
+	})
+	err = bots.Give(t.Context(), "bob", "m1", "hello", nil)
+	require.ErrorIs(t, err, message.ErrRefused)
+	assert.Contains(t, err.Error(), "LD_AUDIT")
+	assert.Empty(t, d.given())
 
 	bots = daemon.New(place.New(nil), func(context.Context, string) (map[string]string, error) {
 		return map[string]string{"API-KEY": envValue}, nil

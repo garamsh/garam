@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShellListSheet } from "@/app/console/_components/shell-list";
 import { ReportOrgShell } from "@/app/console/_components/org-shell";
-import { ReportShellFolders } from "@/app/console/_components/shell-folders";
 import { ShellList } from "@/app/console/_components/shell-list";
 import { ShellRail } from "@/app/console/_components/shell-rail";
 import { LocaleProvider } from "@/lib/messages/locale-context";
@@ -112,7 +111,7 @@ describe("the list column", () => {
       within(menu)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Chat", "Documents", "Bots", "People", "Products", "Admin"]);
+    ).toEqual(["Cowork", "Products", "Bots", "People", "Admin"]);
     expect(within(menu).getByRole("link", { name: "Bots" })).toHaveAttribute(
       "href",
       "/console/orgs/acme/agents",
@@ -242,15 +241,13 @@ describe("the list column", () => {
     renderList("admin");
 
     await user.tab();
-    expect(screen.getByRole("link", { name: "Chat" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Cowork" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("link", { name: "Documents" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Products" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("link", { name: "Bots" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("link", { name: "People" })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("link", { name: "Products" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("link", { name: "Admin" })).toHaveFocus();
   });
@@ -267,8 +264,12 @@ describe("the list column", () => {
   it("is worded in Korean", () => {
     renderList("admin", [], "ko");
 
-    expect(screen.getByRole("link", { name: "봇" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "관리" })).toBeInTheDocument();
+    const menu = screen.getByRole("list", { name: "메뉴" });
+    expect(
+      within(menu)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Cowork", "제품", "봇", "사람", "관리"]);
   });
 
   it("is absent outside an organization", () => {
@@ -276,82 +277,6 @@ describe("the list column", () => {
     renderList("owner");
 
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  });
-});
-
-describe("the Documents folders in the list column", () => {
-  function renderDocuments(org = "acme") {
-    return render(
-      <LocaleProvider locale="en">
-        <ReportOrgShell
-          org="acme"
-          name="Acme"
-          user={null}
-          role="owner"
-          hidden={[]}
-        />
-        <ReportShellFolders
-          org={org}
-          folders={[
-            { id: "f1", name: "garam", documents: 3 },
-            { id: "f2", name: "mvmd", documents: 1 },
-          ]}
-          top={2}
-        />
-        <ShellList orgs={orgs} />
-      </LocaleProvider>,
-    );
-  }
-
-  it("lists each folder with its count under Documents, and the documents in none", () => {
-    path.current = "/console/orgs/acme/documents";
-    renderDocuments();
-
-    const folders = screen.getByRole("list", { name: "Folders" });
-    expect(
-      within(folders)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["garam3", "mvmd1", "No folder2"]);
-    expect(
-      within(folders).getByRole("link", { name: /garam/ }),
-    ).toHaveAttribute("href", "/console/orgs/acme/documents?folder=f1");
-    expect(screen.getByRole("link", { name: "Documents" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-  });
-
-  it("marks the open folder, and no longer Documents", () => {
-    path.current = "/console/orgs/acme/documents";
-    path.search = "folder=f2";
-    renderDocuments();
-
-    expect(screen.getByRole("link", { name: /mvmd/ })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(screen.getByRole("link", { name: "Documents" })).not.toHaveAttribute(
-      "aria-current",
-    );
-  });
-
-  it("draws none that another organization reported", () => {
-    path.current = "/console/orgs/acme/documents";
-    renderDocuments("beta");
-
-    expect(
-      screen.queryByRole("list", { name: "Folders" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("draws none under another entry", () => {
-    path.current = "/console/orgs/acme/chat";
-    renderDocuments();
-
-    expect(
-      screen.queryByRole("list", { name: "Folders" }),
-    ).not.toBeInTheDocument();
   });
 });
 

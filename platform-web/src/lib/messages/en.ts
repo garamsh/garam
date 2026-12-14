@@ -3,9 +3,10 @@ import { botRequestsEn } from "./bot-requests.en";
 import { consoleEn } from "./console.en";
 import { controlEn } from "./control.en";
 import { navigationEn } from "./navigation.en";
+import { orgMailEn } from "./org-mail.en";
 import { peopleEn } from "./people.en";
 import { chatEn } from "./chat.en";
-import { documentsEn } from "./documents.en";
+import { coworkEn } from "./cowork.en";
 import { productsEn } from "./products.en";
 import { storeEn } from "./store.en";
 import { registeredBotsEn } from "./registered-bots.en";
@@ -22,11 +23,12 @@ export const en = {
   ...sharedEn,
   ...botRequestsEn,
   ...chatEn,
-  ...documentsEn,
+  ...coworkEn,
   ...productsEn,
   ...storeEn,
   ...shellEn,
   ...navigationEn,
+  ...orgMailEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -207,16 +207,29 @@ func (t TaskRequest) Same(other TaskRequest) bool {
 }
 
 // reservedEnvironmentNames are the variables a task's environment never names (ENV-1): they
-// load code into the harness's processes, change what they run or where they look, or are the
-// harness's own account.
+// load code into the harness's processes or the interpreters and tools they run, change what those
+// run, where they look or whom they trust, or are the harness's own account (ADR 0066, ADR 0087).
 var reservedEnvironmentNames = []string{
-	"LD_PRELOAD", "LD_LIBRARY_PATH", "NODE_OPTIONS", "BASH_ENV", "ENV",
-	"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR",
+	// The shell, the loader and the account.
+	"NODE_OPTIONS", "NODE_PATH", "BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS", "PS4", "PROMPT_COMMAND", "IFS",
+	"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "GCONV_PATH", "GLIBC_TUNABLES",
+	// Interpreters' own hooks.
+	"PERL5OPT", "PERL5LIB", "PERLLIB", "PERL5DB", "RUBYOPT", "RUBYLIB",
+	"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "CLASSPATH",
+	// What a tool runs, reads its configuration from or signs in through.
+	"EDITOR", "VISUAL", "PAGER", "XDG_CONFIG_HOME", "SSH_AUTH_SOCK",
+	// Whom a tool trusts.
+	"SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
 }
 
-// reservedEnvironmentPrefixes start the names that are the adapter's for MODEL-1 and SVC-1, and
-// those of garam itself.
-var reservedEnvironmentPrefixes = []string{"ANTHROPIC_", "CLAUDE_", "GARAM_", "CH_"}
+// reservedEnvironmentPrefixes start the names that are the adapter's for MODEL-1 and SVC-1, those
+// of garam itself, and families of hooks: the dynamic loader's (LD_, DYLD_), git's, whose
+// GIT_SSH_COMMAND, GIT_CONFIG_* and GIT_EXEC_PATH run commands (GIT_), Python's (PYTHON) and npm's
+// configuration (npm_config_, NPM_CONFIG_).
+var reservedEnvironmentPrefixes = []string{
+	"ANTHROPIC_", "CLAUDE_", "GARAM_", "CH_",
+	"LD_", "DYLD_", "GIT_", "PYTHON", "npm_config_", "NPM_CONFIG_",
+}
 
 // ReservedEnvironmentName says whether name is one ENV-1 reserves: the names of
 // reservedEnvironmentNames, any with a prefix of reservedEnvironmentPrefixes, and any that ends in

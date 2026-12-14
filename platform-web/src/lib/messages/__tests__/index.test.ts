@@ -10,6 +10,20 @@ const SAME = new Set([
   "locale.en",
   "shared.size.kib",
   "shared.size.mib",
+  // Mockup 14 keeps these names in English in the Korean screens.
+  "cowork.title",
+  "cowork.pageTitle",
+  "cowork.cards",
+  "cowork.table",
+  "cowork.addTo",
+  "cowork.type.canvas",
+  "shell.menu.cowork",
+  "shell.cowork.cowork",
+  "nav.cowork",
+  // File formats are named as their files are.
+  "cowork.export.markdown",
+  "cowork.export.pdf",
+  "cowork.export.html",
 ]);
 
 describe("the message catalogue", () => {

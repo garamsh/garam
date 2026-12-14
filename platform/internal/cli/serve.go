@@ -30,6 +30,7 @@ import (
 	"github.com/garamsh/garam/platform/internal/operator"
 	operatorpg "github.com/garamsh/garam/platform/internal/operator/postgres"
 	orgpg "github.com/garamsh/garam/platform/internal/org/postgres"
+	orgeventpg "github.com/garamsh/garam/platform/internal/orgevent/postgres"
 	presencepg "github.com/garamsh/garam/platform/internal/presence/postgres"
 	productpg "github.com/garamsh/garam/platform/internal/product/postgres"
 	registrationpg "github.com/garamsh/garam/platform/internal/registration/postgres"
@@ -150,6 +151,7 @@ func serveAPI(cmd *cobra.Command) error {
 	go botpg.ListenAvailability(ctx, bots, availabilityWakes, func(err error, in time.Duration) {
 		obs.logger.Warn("availability listener reconnecting", slog.String("error", err.Error()), slog.Duration("in", in))
 	})
+	documents := documentpg.New(pool)
 	srv := api.NewServer(
 		userpg.New(pool),
 		orgpg.New(pool),
@@ -182,9 +184,13 @@ func serveAPI(cmd *cobra.Command) error {
 		WithBotRequests(botrequestpg.New(pool)).
 		WithProducts(productpg.New(pool)).
 		WithChat(chatpg.New(pool)).
+		WithOrgEvents(orgeventpg.New(pool)).
 		WithPresence(presencepg.New(pool)).
-		WithDocuments(documentpg.New(pool)).
+		WithCowork(documents).
 		WithMarket(productpg.New(pool))
+
+	// A meeting's start wakes the registered bots it names (ADR-0295).
+	go srv.WakeMeetings(ctx, meetingWakeEvery)
 
 	gate, stopDelivery, err := startPolicyDelivery(ctx, pool, obs.logger, obs.registry)
 	if err != nil {
@@ -198,6 +204,11 @@ func serveAPI(cmd *cobra.Command) error {
 	obs.logger.Info("serving api", slog.String("addr", addr))
 	return obs.serveHTTP(ctx, shutdownGrace, httpSrv, httpSrv.ListenAndServe)
 }
+
+// meetingWakeEvery is how often `serve api` takes the meetings' wakes
+// whose time came, so a bot is woken at most this long after its
+// meeting starts (ADR-0295).
+const meetingWakeEvery = 30 * time.Second
 
 // apiServer is the listener `serve api` answers on. It closes each
 // connection after one response rather than keeping it alive. The

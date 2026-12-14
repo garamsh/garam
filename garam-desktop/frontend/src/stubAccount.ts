@@ -29,10 +29,9 @@ export const stubAccount: Pick<
   rename: async (name) => name.trim(),
   language: async () => "system",
   setLanguage: async (language) => language,
-  notifications: async () => ({ chats: true, handOffs: true, faults: true }),
+  notifications: async () => ({ chats: true, faults: true }),
   setNotification: async (kind, on) => ({
     chats: true,
-    handOffs: true,
     faults: true,
     [kind]: on,
   }),

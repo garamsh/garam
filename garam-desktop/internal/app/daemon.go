@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -14,7 +15,8 @@ import (
 const daemonUnit = "garam-bot-daemon.service"
 
 // daemonCommand is the daemon's own program, which the package's
-// polkit action lets pkexec run to admit a person (garam-bot ADR 0057).
+// polkit actions let pkexec run to admit a person (garam-bot ADR 0057),
+// set developer mode (ADR 0078) and import an engine login (ADR 0089).
 const daemonCommand = "garam-bot"
 
 // pkexec's exit codes for a dialog the person dismissed and for an
@@ -27,6 +29,8 @@ const (
 // Runner runs a program and answers its combined output.
 type Runner interface {
 	Run(ctx context.Context, name string, args ...string) ([]byte, error)
+	// RunInput is Run with input on the program's standard input.
+	RunInput(ctx context.Context, input []byte, name string, args ...string) ([]byte, error)
 }
 
 // ExecRunner is the Runner of the system's programs.
@@ -35,6 +39,13 @@ type ExecRunner struct{}
 // Run implements Runner.
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}
+
+// RunInput implements Runner.
+func (ExecRunner) RunInput(ctx context.Context, input []byte, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Stdin = bytes.NewReader(input)
+	return cmd.CombinedOutput()
 }
 
 // ask is what one pkexec run came to, before a caller names it for its
@@ -137,15 +148,18 @@ type DaemonDeveloperMode struct {
 }
 
 // DaemonService starts the PC's daemon, which its client cannot reach
-// while it is down, admits this account to it, and sets whether it runs
-// the host sandbox's workspaces in developer mode.
+// while it is down, admits this account to it, sets whether it runs
+// the host sandbox's workspaces in developer mode, and gives it this
+// account's own login of an engine.
 type DaemonService struct {
 	runner Runner
+	logins EngineLogins
 }
 
-// NewDaemonService returns the service over runner.
-func NewDaemonService(runner Runner) *DaemonService {
-	return &DaemonService{runner: runner}
+// NewDaemonService returns the service over runner, which reads this
+// account's engine logins from logins.
+func NewDaemonService(runner Runner, logins EngineLogins) *DaemonService {
+	return &DaemonService{runner: runner, logins: logins}
 }
 
 // Start asks the system to start the daemon's unit, through pkexec,

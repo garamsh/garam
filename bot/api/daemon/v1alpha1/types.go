@@ -260,6 +260,23 @@ type Change struct {
 type Activity struct {
 	Current  *CurrentTask   `json:"current,omitempty"`
 	Finished []FinishedTask `json:"finished"`
+	// Items are what the Bot's workers and subagents work on, newest first (ACT-9). Absent where the
+	// Bot has none. Since 0.19.0.
+	Items []WorkItem `json:"items,omitempty"`
+}
+
+// WorkItem is one item a worker or subagent of a Bot's task works on (ACT-9). Since 0.19.0.
+type WorkItem struct {
+	// ID is the item's identifier, the host's, unique among the Bot's items.
+	ID string `json:"id"`
+	// Summary is one line that names the item, of ACT-3's form.
+	Summary string `json:"summary"`
+	// State is ItemRunning, or the item's outcome once it ended: done, failed or cancelled. Open.
+	State     string     `json:"state"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt,omitempty"`
+	// Steps are the item's steps so far, oldest first, the newest MaxItemSteps alone (ACT-10).
+	Steps []string `json:"steps,omitempty"`
 }
 
 // CurrentTask is the task in hand.
@@ -383,4 +400,32 @@ type MemoryEdit struct {
 	Was string `json:"was"`
 	// Text is the line's new text, one line and not empty; absent, the line is dropped.
 	Text string `json:"text,omitempty"`
+}
+
+// MvmdLink is what the place owner's client hands the daemon so that its mvmd provider calls a
+// single host's Machine API as the owner's caller (LINK-1 to LINK-5, ADR 0086). Since 0.18.0. The
+// daemon keeps it in memory alone.
+type MvmdLink struct {
+	// MachineAPI is the Machine API's https URL, setup's machineApi.
+	MachineAPI string `json:"machineApi"`
+	// CA is the PEM of the one authority the Machine API's certificate chains to.
+	CA string `json:"ca"`
+	// Proxy is mvm-proxy's host:port on the host's loopback, setup's proxy.
+	Proxy string `json:"proxy"`
+	// ProxyCA is the PEM of the one authority mvm-proxy's certificate chains to.
+	ProxyCA string `json:"proxyCa"`
+	// Certificate is the PEM of the caller certificate, and Key that of its private key.
+	Certificate string `json:"certificate"`
+	Key         string `json:"key"`
+	// Bindings are the secret bindings each Bot's mvmd workspace is made with, by the Bot's name
+	// (LINK-4). A Bot it does not name binds none.
+	Bindings map[string][]SecretBinding `json:"bindings,omitempty"`
+}
+
+// SecretBinding binds a placeholder a Bot's workspace sends to one of the caller's secrets that the
+// egress gateway puts in its place, in a request to one of hosts (interface 3's GATE-2).
+type SecretBinding struct {
+	Placeholder string   `json:"placeholder"`
+	Secret      string   `json:"secret"`
+	Hosts       []string `json:"hosts"`
 }

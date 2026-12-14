@@ -74,3 +74,40 @@ func TestSecretService_AnswersAnyOtherFailureAsAnError(t *testing.T) {
 	_, err = s.Remove(t.Context(), "key")
 	require.ErrorIs(t, err, secret.ErrSite)
 }
+
+// secretsKeptAlone is the owner's secrets on a PC whose gateway refuses
+// every change the keyring took.
+type secretsKeptAlone struct{ secret.Service }
+
+func (secretsKeptAlone) Add(_ context.Context, n secret.NewSecret) (secret.Secret, error) {
+	return secret.Secret{ID: "key", Name: n.Name, Sites: n.Sites, Uses: []secret.Use{}}, errorx.Wrap(secret.ErrGateway, "mvmd refused")
+}
+
+func (secretsKeptAlone) Change(_ context.Context, id string, c secret.Change) (secret.Secret, error) {
+	return secret.Secret{ID: id, Name: c.Name, Sites: c.Sites, Uses: []secret.Use{}}, errorx.Wrap(secret.ErrGateway, "mvmd refused")
+}
+
+func (secretsKeptAlone) Remove(context.Context, string) error {
+	return errorx.Wrap(secret.ErrGateway, "mvmd did not answer")
+}
+
+func TestSecretService_AnswersTheSecretTheKeyringKeptWhereTheGatewayRefusedIt(t *testing.T) {
+	s := app.NewSecretService(secretsKeptAlone{})
+
+	added, err := s.Add(t.Context(), secret.NewSecret{Name: "key", Value: "v", Sites: []string{"api.example.com"}})
+	require.NoError(t, err)
+	changed, err := s.Change(t.Context(), "key", secret.Change{Name: "key", Sites: []string{"api.example.com"}})
+	require.NoError(t, err)
+	removed, err := s.Remove(t.Context(), "key")
+	require.NoError(t, err)
+
+	for _, answer := range []app.SecretAnswer{added, changed, removed} {
+		assert.Equal(t, app.SecretGatewayRefused, answer.State)
+	}
+	require.NotNil(t, added.Secret)
+	assert.Equal(t, "key", added.Secret.ID)
+	require.NotNil(t, changed.Secret)
+	assert.Equal(t, "key", changed.Secret.ID)
+	assert.Nil(t, removed.Secret)
+	assert.Contains(t, removed.Detail, "mvmd did not answer")
+}

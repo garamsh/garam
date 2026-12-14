@@ -1,12 +1,13 @@
 import type { Word } from "./messages.en";
 
-// What a space's menu names, in the order it lists them.
+// The screens a space's tabs open: what its menu names, and an
+// organization's Chat, which its menu no longer lists.
 export type MenuKey =
-  "chat" | "documents" | "products" | "bots" | "people" | "inbox" | "admin";
+  "chat" | "cowork" | "products" | "bots" | "people" | "inbox" | "admin";
 
 export const MENU_WORDS: Record<MenuKey, Word> = {
   chat: "menu.chat",
-  documents: "menu.documents",
+  cowork: "menu.cowork",
   products: "menu.products",
   bots: "menu.bots",
   people: "menu.people",
@@ -18,11 +19,14 @@ export const MENU_WORDS: Record<MenuKey, Word> = {
 // organizations' are their ids.
 export const YOU = "";
 
-// The menu of a space. Inbox is the person's alone; People is every
-// member's, and Admin is listed where the person administers the
-// organization.
+// The menu of a space (mockup 14): the person's own is Chat, Inbox,
+// Cowork and Bots; an organization's is Cowork, Products, Bots and
+// People, with Admin where the person administers it. Documents is no
+// screen: its documents are pages and drawers in Cowork (ADR-0300).
+// An organization's Chat, the bots the person runs that it registered,
+// is no menu either: the dock opens it.
 export function menuOf(space: string, admin: boolean): MenuKey[] {
-  if (space === YOU) return ["chat", "documents", "bots", "inbox"];
-  const own: MenuKey[] = ["chat", "documents", "products", "bots", "people"];
+  if (space === YOU) return ["chat", "inbox", "cowork", "bots"];
+  const own: MenuKey[] = ["cowork", "products", "bots", "people"];
   return admin ? [...own, "admin"] : own;
 }

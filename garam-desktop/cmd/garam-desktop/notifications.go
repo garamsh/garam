@@ -16,24 +16,19 @@ import (
 )
 
 // openBotEvent asks the page to open the screen of the Bot it names.
-// frontend/src/place.ts spells it and the two below too.
+// frontend/src/place.ts spells it and the one below too.
 const openBotEvent = "open-bot"
 
 // openChatEvent asks the page to open the chat and the message a
 // chatOpened names.
 const openChatEvent = "open-chat"
 
-// openItemEvent asks the page to open the item whose identifier it
-// carries.
-const openItemEvent = "open-item"
-
-// The notification's data: the Bot's name, the chat's participant and
-// message, or the item handed on.
+// The notification's data: the Bot's name or the chat's participant
+// and message.
 const (
 	botKey     = "bot"
 	chatKey    = "chat"
 	messageKey = "message"
-	itemKey    = "item"
 )
 
 // chatOpened is what openChatEvent carries: the participant whose chat
@@ -118,12 +113,9 @@ func (b *botNotifications) ServiceShutdown() error {
 	return b.system.ServiceShutdown()
 }
 
-// data is what a click on n carries back: the item it tells of, the
-// chat and message it tells of, or else its Bot.
+// data is what a click on n carries back: the chat and message it
+// tells of, or else its Bot.
 func data(n app.Notification) map[string]interface{} {
-	if n.Item != "" {
-		return map[string]interface{}{itemKey: n.Item}
-	}
 	if n.Chat != "" {
 		return map[string]interface{}{chatKey: n.Chat, messageKey: n.ID}
 	}
@@ -131,12 +123,9 @@ func data(n app.Notification) map[string]interface{} {
 }
 
 // opened is the event a click on a notification carrying data emits,
-// and what the event carries: the item it tells of, the chat and
-// message it tells of, or else its Bot.
+// and what the event carries: the chat and message it tells of, or
+// else its Bot.
 func opened(data map[string]interface{}) (event string, carried any, ok bool) {
-	if item, ok := data[itemKey].(string); ok {
-		return openItemEvent, item, true
-	}
 	chat, isChat := data[chatKey].(string)
 	id, hasID := data[messageKey].(string)
 	if isChat && hasID {

@@ -3,10 +3,11 @@ import {
   Bot,
   FolderGit2,
   Handshake,
-  FileText,
   House,
   Inbox,
+  Mail,
   LayoutDashboard,
+  LayoutGrid,
   MessagesSquare,
   Package,
   Server,
@@ -111,6 +112,15 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     reads: ["iam:bot.request"],
   },
   {
+    // The mail an administrator sent to every member (ADR-0282). Reading
+    // one's own mail asks for no permission of its own; the section is
+    // listed to whoever may read the organization, which every member may.
+    segment: "mail",
+    label: "nav.mail",
+    icon: Mail,
+    reads: ["iam:org.read"],
+  },
+  {
     // What the organization's members and bots say to each other (ADR-0274).
     segment: "chat",
     label: "nav.chat",
@@ -119,10 +129,10 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
     items: {},
   },
   {
-    // What the organization's members and bots write together (ADR-0277).
-    segment: "documents",
-    label: "nav.documents",
-    icon: FileText,
+    // The organization's tree of drawers and pages (ADR-0287, ADR-0288).
+    segment: "cowork",
+    label: "nav.cowork",
+    icon: LayoutGrid,
     reads: ["iam:document.read"],
     items: {},
   },

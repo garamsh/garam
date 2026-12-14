@@ -4,7 +4,7 @@ import { StarIcon } from "lucide-react";
 import { useT } from "./i18n";
 import { type Star, useStars } from "./stars";
 
-// The star toggle on a chat's, a document's or a bot's header.
+// The star toggle on a chat's or a bot's header.
 export function StarButton(star: Star) {
   const t = useT();
   const stars = useStars();

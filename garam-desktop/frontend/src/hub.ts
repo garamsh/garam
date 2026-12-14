@@ -10,6 +10,7 @@ import {
   SettingsService,
   UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as account from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
@@ -32,12 +33,7 @@ export {
 export { Every } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 export { SignInState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 export {
-  Format as DocumentFormat,
-  Kind as VersionKind,
-  Level as DocumentLevel,
-  State as ReviewState,
-} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-export {
+  Choice as AskChoice,
   EventKind,
   TaskState,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
@@ -55,32 +51,17 @@ export type Conversation = message.Conversation;
 export type Mail = message.Mail;
 // What a bot asks the owner to grant it.
 export type GrantRequest = message.Request;
+// A choice a bot asks the owner.
+export type OwnerAsk = message.Ask;
 export type Settings = permission.Settings;
 // Who may reach one bot, and the PC-wide limits over them.
 export type { Sender } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export type Schedule = automation.Schedule;
 export type AutomationDraft = automation.Draft;
 export type Automation = automation.Automation;
-export type DocumentSummary = document.Summary;
-export type HubDocument = document.Document;
-export type DocumentDraft = document.Draft;
-export type DocumentFolder = document.Folder;
-export type FolderRule = document.Rule;
-export type FolderRules = Awaited<
-  ReturnType<typeof DocumentService.DocumentFolders>
->;
-export type DocumentEditor = document.Editor;
-// A document being edited now and its editors.
-export type DocumentEditing = document.Editing;
-// The organization one mail or document belongs to, as the bots that
-// handled it recorded it.
+// The organization one mail belongs to, as the bots that handled it
+// recorded it.
 export type OrganizationTag = material.Tag;
-export type DocumentVersion = document.Version;
-export type Suggestion = document.Suggestion;
-export type NewSuggestion = document.NewSuggestion;
-export type DraftCopy = document.Copy;
-export type DraftCopyView = document.CopyView;
-export type NewDraftCopy = document.NewCopy;
 export type Connector = connectors.Connector;
 export type NewConnector = connectors.NewConnector;
 export type SignIn = connectors.SignIn;
@@ -93,6 +74,11 @@ export {
 export type Secret = secret.Secret;
 export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
+export type ModelUsage = secret.ModelUsage;
+export type SecretUse = secret.Use;
+// A bot an organization placed on a cluster that the person may chat
+// with, and where it runs (ADR-0303). Its grn is what a chat names.
+export type ChatBot = account.ChatBot;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
 
@@ -101,8 +87,6 @@ export const OWNER = "owner";
 
 // What the page asks of the hub, through the bindings generated from
 // the core's bound services. A list the core answers as null is empty.
-const fromBase64 = (s: string) =>
-  Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 export const hubCore = {
   participants: async () => (await ParticipantService.Participants()) ?? [],
@@ -125,9 +109,14 @@ export const hubCore = {
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
+  // bot is a bot of this PC, or the grn of a bot placed on a cluster of
+  // an organization, which the platform keeps the chat with.
   send: async (bot: string, body: string) => {
     await MessageService.SendMessage(bot, body);
   },
+  // The bots org placed on its clusters that the person may chat with,
+  // each with where it runs. This PC's bots are participants instead.
+  chatBots: async (org: string) => (await MessageService.ChatBots(org)) ?? [],
   // Sends the chat with files attached; the core keeps each file's bytes
   // and lists its name, type and size on the entry.
   sendWithFiles: async (bot: string, body: string, files: Upload[]) => {
@@ -140,9 +129,11 @@ export const hubCore = {
   sendMail: async (recipient: string, body: string, repliedTo: string) => {
     await MessageService.SendMail(recipient, body, repliedTo);
   },
-  // The participant's mail, oldest first.
-  inbox: async (participant: string) =>
-    (await MessageService.Inbox(participant)) ?? [],
+  // The mail the participant sent or received, oldest first: its
+  // threads with each participant on the other end. What it sent reads
+  // as read.
+  exchanged: async (participant: string) =>
+    (await MessageService.Exchanged(participant)) ?? [],
   // Marks one of the owner's mails read.
   markRead: async (mail: string) => {
     await MessageService.MarkRead(mail);
@@ -161,6 +152,12 @@ export const hubCore = {
   },
   refuseGrantRequest: async (id: string) => {
     await MessageService.RefuseGrantRequest(id);
+  },
+  ownerAsks: async () => (await MessageService.OwnerAsks()) ?? [],
+  // Takes one of the ask's choices; a retry gives the bot its task
+  // again.
+  answerOwnerAsk: async (id: string, choice: message.Choice) => {
+    await MessageService.AnswerOwnerAsk(id, choice);
   },
   botPermissions: async (bot: string) => {
     const read = await BotPermissionService.Permissions(bot);
@@ -201,86 +198,17 @@ export const hubCore = {
   removeAutomation: async (id: string) => {
     await AutomationService.RemoveAutomation(id);
   },
-  // The documents without their content, the one changed last first.
-  documents: async () => (await DocumentService.Documents()) ?? [],
-  document: async (id: string) => await DocumentService.Document(id),
-  // A document's content as the HTML the core kept for the sandboxed
-  // frame.
-  documentHtml: async (id: string) => await DocumentService.DocumentHTML(id),
-  // The images of a canvas document, and one put in it (ADR-0238).
+  // The images of a canvas, kept by the hub under the ID of the canvas
+  // node a canvas document became (ADR-0238, ADR-0300), and one put in
+  // it.
   canvasImages: async (id: string) =>
     (await DocumentService.CanvasImages(id)) ?? [],
   putCanvasImage: async (id: string, image: document.Image) => {
     await DocumentService.PutCanvasImage(id, image);
   },
-  createDocument: async (draft: DocumentDraft) =>
-    await DocumentService.CreateDocument(draft),
-  changeDocument: async (id: string, draft: DocumentDraft) =>
-    await DocumentService.ChangeDocument(id, draft),
-  removeDocument: async (id: string) => {
-    await DocumentService.RemoveDocument(id);
-  },
-  // The folders, each with its rules, and the rules at the top.
-  documentFolders: async () => await DocumentService.DocumentFolders(),
-  createDocumentFolder: async (name: string, parent: string) =>
-    await DocumentService.CreateDocumentFolder({ name, parent }),
-  changeDocumentFolder: async (id: string, name: string, parent: string) =>
-    await DocumentService.ChangeDocumentFolder(id, { name, parent }),
-  removeDocumentFolder: async (id: string) => {
-    await DocumentService.RemoveDocumentFolder(id);
-  },
-  moveDocument: async (id: string, folder: string) =>
-    await DocumentService.MoveDocument(id, folder),
-  // Sets what a participant may do in a folder, "" for the top; no
-  // level takes the rule away.
-  setDocumentRule: async (rule: FolderRule) => {
-    await DocumentService.SetDocumentRule(rule);
-  },
-  // What the owner may do in a document: edit directly, or suggest.
-  documentAccess: async (id: string) =>
-    await DocumentService.DocumentAccess(id),
-  // Who has the document open or changed it a moment ago.
-  documentEditors: async (id: string) =>
-    (await DocumentService.DocumentEditors(id)) ?? [],
-  // Every document being edited now with its editors, in one read.
-  documentsEditing: async () =>
-    (await DocumentService.DocumentsEditing()) ?? [],
-  // The organization of each document a bot handled: a document no bot
-  // handled has none.
-  documentOrganizations: async () =>
-    (await MaterialService.DocumentOrganizations()) ?? [],
   // The organization of each mail a bot handled.
   mailOrganizations: async () =>
     (await MaterialService.MailOrganizations()) ?? [],
-  // Every version, the latest first.
-  documentHistory: async (id: string) =>
-    (await DocumentService.DocumentHistory(id)) ?? [],
-  undoDocumentVersion: async (id: string, number: number) =>
-    await DocumentService.UndoDocumentVersion(id, number),
-  documentSuggestions: async (id: string) =>
-    (await DocumentService.DocumentSuggestions(id))?.suggestions ?? [],
-  // The open suggestions with the encoded Yjs snapshot of the text their
-  // places refer to; the snapshot is none where the hub sent none. Read
-  // this where the suggestions are drawn in the text, and
-  // documentSuggestions where the list alone is shown.
-  documentSuggestionSet: async (id: string) => {
-    const set = await DocumentService.DocumentSuggestions(id);
-    return {
-      snapshot: set?.snapshot ? fromBase64(set.snapshot) : undefined,
-      suggestions: set?.suggestions ?? [],
-    };
-  },
-  suggestDocumentChange: async (suggestion: NewSuggestion) =>
-    await DocumentService.SuggestDocumentChange(suggestion),
-  decideDocumentSuggestion: async (id: string, accept: boolean) =>
-    await DocumentService.DecideDocumentSuggestion(id, accept),
-  documentCopies: async (id: string) =>
-    (await DocumentService.DocumentCopies(id)) ?? [],
-  documentCopy: async (id: string) => await DocumentService.DocumentCopy(id),
-  writeDocumentCopy: async (copy: NewDraftCopy) =>
-    await DocumentService.WriteDocumentCopy(copy),
-  decideDocumentCopy: async (id: string, apply: boolean) =>
-    await DocumentService.DecideDocumentCopy(id, apply),
   connectors: async () => (await ConnectorService.Connectors()) ?? [],
   addConnector: async (connector: NewConnector) =>
     await ConnectorService.Add(connector),
@@ -307,6 +235,15 @@ export const hubCore = {
   changeSecret: async (id: string, change: SecretChange) =>
     await SecretService.Change(id, change),
   removeSecret: async (id: string) => await SecretService.Remove(id),
+  // Gives a bot a secret under env, the variable its code reads; empty,
+  // the bot uses it through the hub alone. Given again, env replaces the
+  // bot's variable.
+  giveSecret: async (id: string, bot: string, env: string) => {
+    await SecretService.Give(id, bot, env);
+  },
+  takeBackSecret: async (id: string, bot: string) => {
+    await SecretService.TakeBack(id, bot);
+  },
   // The groups, ordered by id.
   groups: async () => (await ParticipantService.Groups()) ?? [],
   createGroup: async (group: NewGroup) =>

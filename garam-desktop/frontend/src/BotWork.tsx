@@ -9,14 +9,15 @@ import { useCallback, useState } from "react";
 import { Dot } from "./Dot";
 import { EventKind, type HubCore } from "./hub";
 import { useFormat, useT } from "./i18n";
-import type { Bot } from "./place";
+import type { Bot, FinishedTask, WorkItem } from "./place";
 import { clock, stateOf } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import { usePolled } from "./usePolled";
 
 // What a bot works on, as its workers and subagents carry it: the task
-// in hand with the steps taken so far, what its automations will do
-// next, and what it finished. An item can be quoted into the chat.
+// in hand with the steps taken so far and the items its workers and
+// subagents work on, each with its own steps, what its automations will
+// do next, and what it finished. An item can be quoted into the chat.
 export function BotWork({
   core,
   bot,
@@ -46,6 +47,29 @@ export function BotWork({
   const { data: automations, failure: automationsFailure } =
     usePolled(readAutomations);
   const { current, finished } = bot.activity;
+  // The items of the bot's workers and subagents, as the daemon reports
+  // them (release 0.19.0): those that run are in progress beside the task
+  // in hand, and those that ended are done with the finished tasks.
+  const items = bot.activity.items ?? [];
+  const running = items.filter((item) => item.state === RUNNING);
+  const done: Done[] = [
+    ...(finished ?? []).map((task) => ({
+      key: `${task.finishedAt} ${task.summary}`,
+      summary: task.summary,
+      at: task.finishedAt,
+      failed: task.outcome === "failed",
+      links: task.links,
+    })),
+    ...items
+      .filter((item) => item.state !== RUNNING && item.endedAt)
+      .map((item) => ({
+        key: item.id,
+        summary: item.summary,
+        at: item.endedAt ?? "",
+        failed: item.state === "failed",
+        links: undefined,
+      })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const state = stateOf(bot, t, (at) => clock(at, format.time));
   // The steps of the task in hand: what happened since it started.
   const steps = (events ?? [])
@@ -150,6 +174,9 @@ export function BotWork({
             )}
           </>
         ) : null}
+        {running.map((item) => (
+          <ItemRow key={item.id} item={item} quote={quote} />
+        ))}
       </section>
       {next.length > 0 && (
         <section
@@ -184,46 +211,121 @@ export function BotWork({
           </ul>
         </section>
       )}
-      {finished && finished.length > 0 && (
+      {done.length > 0 && (
         <section aria-label={t("work.done")} className="flex flex-col gap-0.5">
           <h3 className="px-4 pb-1 text-[13px] font-semibold text-muted-foreground">
             {t("work.done")}
           </h3>
           <ul>
-            {finished.map((task) => (
+            {done.map((one) => (
               <li
-                key={`${task.finishedAt} ${task.summary}`}
+                key={one.key}
                 className="group flex items-center gap-2.5 px-4 py-1.5 text-sm hover:bg-muted/50"
               >
                 <CheckIcon
                   aria-hidden
-                  className={`size-3.5 shrink-0 ${task.outcome === "failed" ? "text-danger" : "text-ok"}`}
+                  className={`size-3.5 shrink-0 ${one.failed ? "text-danger" : "text-ok"}`}
                 />
                 <span className="min-w-0 flex-1 truncate">
                   <TaskSummary
-                    summary={task.summary}
-                    links={task.links}
+                    summary={one.summary}
+                    links={one.links}
                     openLink={openLink}
                   />
                 </span>
-                {task.outcome === "failed" && (
+                {one.failed && (
                   <span className="text-xs text-danger">
                     {t("botScreen.failed")}
                   </span>
                 )}
                 <time
-                  dateTime={task.finishedAt}
+                  dateTime={one.at}
                   className="text-xs text-muted-foreground tabular-nums"
                 >
-                  {clock(task.finishedAt, format.time)}
+                  {clock(one.at, format.time)}
                 </time>
-                <QuoteButton words={task.summary} quote={quote} />
+                <QuoteButton words={one.summary} quote={quote} />
               </li>
             ))}
           </ul>
         </section>
       )}
     </div>
+  );
+}
+
+// The state of an item that has not ended (interface 12's ACT-9).
+const RUNNING = "running";
+
+// One line of Done: a finished task or an ended item.
+interface Done {
+  key: string;
+  summary: string;
+  at: string;
+  failed: boolean;
+  links: FinishedTask["links"];
+}
+
+// An item a worker or subagent of the bot works on, which unfolds the
+// tools it called so far.
+function ItemRow({
+  item,
+  quote,
+}: {
+  item: WorkItem;
+  quote: (words: string) => void;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const steps = item.steps ?? [];
+  return (
+    <>
+      <div className="group mx-2 flex items-center gap-1 rounded-lg hover:bg-muted/50">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex min-w-0 flex-1 items-center gap-2.5 p-2 pl-6 text-left text-sm"
+        >
+          <Dot kind="working" />
+          <span className="min-w-0 flex-1 truncate">{item.summary}</span>
+          {open ? (
+            <ChevronDownIcon
+              aria-hidden
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+          ) : (
+            <ChevronRightIcon
+              aria-hidden
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+          )}
+        </button>
+        <QuoteButton words={item.summary} quote={quote} />
+      </div>
+      {open && steps.length > 0 && (
+        <ol
+          aria-label={t("work.steps", { count: steps.length })}
+          className="flex flex-col gap-2 py-1 pr-4 pl-13"
+        >
+          {steps.map((tool, i) => (
+            <li
+              // A tool may be called more than once, so its place keys it.
+              key={i}
+              className="flex items-start gap-2 text-[13px]"
+            >
+              <CheckIcon
+                aria-hidden
+                className="mt-0.5 size-3.5 shrink-0 text-ok"
+              />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {t("work.stepTool", { tool })}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
   );
 }
 

@@ -22,6 +22,7 @@ const (
 	ListParticipants = "list_participants"
 	ListConnectors   = "list_connectors"
 	AskForConnector  = "ask_for_connector"
+	AskOwner         = "ask_owner"
 	ListSecrets      = "list_secrets"
 	SendWithSecret   = "send_with_secret"
 	ListDocuments    = "list_documents"
@@ -112,7 +113,8 @@ var tools = append([]Tool{
 			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
 			`"required":["connector"],"additionalProperties":false}`),
 	},
-}, slices.Concat(secretTools[:], documentTools[:])...)
+	askOwnerTool,
+}, slices.Concat(secretTools[:], documentTools[:], coworkTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	answer := s.call(ctx, c)
@@ -142,10 +144,13 @@ func isBoardTool(name string) bool {
 }
 
 // restrictedTools answers the tools a restricted bot is served: the
-// messaging tools and the board's. It is not served ListParticipants:
-// the names and roles are the owner's.
+// messaging tools, the board's and the Cowork's, which reach its
+// organization's Cowork. It is not served ListParticipants: the names
+// and roles are the owner's.
 func restrictedTools() []Tool {
-	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool { return !slices.Contains(messaging, t.Name) })
+	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
+		return !slices.Contains(messaging, t.Name) && !isCoworkTool(t.Name)
+	})
 	return append(list, boardTools...)
 }
 
@@ -173,6 +178,10 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 			return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
 		}
 		switch {
+		case isCoworkTool(c.Name):
+			// Either bot is served the Cowork's tools, each in its own
+			// Cowork.
+			return coworkAnswer(s.callCowork(ctx, c, limited))
 		case limited && !isBoardTool(c.Name):
 			return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 		case !limited && isBoardTool(c.Name):
@@ -192,6 +201,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.list(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
+	case AskOwner:
+		value, err = s.askOwner(ctx, c)
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
 	case ListSecrets:
@@ -427,6 +438,18 @@ func answered(value any) Answer {
 	}
 	written := bytes.TrimSuffix(data.Bytes(), []byte("\n"))
 	return Answer{Text: string(written), Structured: written}
+}
+
+// coworkAnswer is what a Cowork tool's value is answered: markdown as
+// text alone, carried once, and anything else as JSON.
+func coworkAnswer(value any, err error) Answer {
+	if err != nil {
+		return failed(err.Error())
+	}
+	if text, ok := value.(markdown); ok {
+		return Answer{Text: string(text)}
+	}
+	return answered(value)
 }
 
 func failed(text string) Answer {

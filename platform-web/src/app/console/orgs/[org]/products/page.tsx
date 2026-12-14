@@ -2,7 +2,12 @@ import { Package } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { lookupOrgMembers, lookupProducts, slugFromGrn } from "@/features/orgs";
+import {
+  lookupOrgMembers,
+  lookupProductLimits,
+  lookupProducts,
+  slugFromGrn,
+} from "@/features/orgs";
 import { readLocale } from "@/lib/locale-server";
 import { translator } from "@/lib/messages";
 import { checkPermissions } from "@/lib/permission-check";
@@ -13,6 +18,7 @@ import { EmptyState } from "../../../_components/empty-state";
 import { RefusedRead } from "../../../_components/refused-read";
 import { ListPage } from "../../../_components/templates/list-page";
 import { NewProduct } from "./_components/new-product";
+import { OrderLimits } from "./_components/order-limits";
 
 /** Head metadata for the products route, in the request's language. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,8 +36,9 @@ export default async function ProductsPage({ params }: Params) {
   const { org } = await params;
   const locale = await readLocale();
   const t = translator(locale);
-  const [products, members, permissions] = await Promise.all([
+  const [products, limits, members, permissions] = await Promise.all([
     lookupProducts(org),
+    lookupProductLimits(org),
     lookupOrgMembers(org),
     checkPermissions(org, { make: { action: "iam:product.manage" } }),
   ]);
@@ -43,6 +50,15 @@ export default async function ProductsPage({ params }: Params) {
       </ListPage>
     );
   }
+
+  const ordersFull =
+    limits.status === "ok" &&
+    limits.data.ordersPerMonth !== undefined &&
+    limits.data.received >= limits.data.ordersPerMonth;
+  const botFull =
+    limits.status === "ok" &&
+    limits.data.botHoursPerMonth !== undefined &&
+    limits.data.botMinutes >= limits.data.botHoursPerMonth * 60;
 
   const make =
     permissions.get("make") === "denied" ||
@@ -63,6 +79,67 @@ export default async function ProductsPage({ params }: Params) {
       count={products.status === "ok" ? products.data.length : undefined}
       primaryAction={make}
     >
+      {limits.status === "ok" && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-1">
+            <p
+              className={
+                ordersFull
+                  ? "text-sm font-medium text-destructive"
+                  : "text-sm text-muted-foreground"
+              }
+            >
+              {limits.data.ordersPerMonth === undefined
+                ? t("products.limits.usage", {
+                    received: limits.data.received,
+                  })
+                : t("products.limits.usageOf", {
+                    received: limits.data.received,
+                    limit: limits.data.ordersPerMonth,
+                  })}
+              {ordersFull && ` ${t("products.limits.full")}`}
+            </p>
+            {(limits.data.botHoursPerMonth !== undefined ||
+              limits.data.botMinutes > 0) && (
+              <p
+                className={
+                  botFull
+                    ? "text-sm font-medium text-destructive"
+                    : "text-sm text-muted-foreground"
+                }
+              >
+                {limits.data.botHoursPerMonth === undefined
+                  ? t("products.limits.bot", {
+                      hours: Math.floor(limits.data.botMinutes / 60),
+                      minutes: limits.data.botMinutes % 60,
+                    })
+                  : t("products.limits.botOf", {
+                      hours: Math.floor(limits.data.botMinutes / 60),
+                      minutes: limits.data.botMinutes % 60,
+                      limit: limits.data.botHoursPerMonth,
+                    })}
+                {botFull && ` ${t("products.limits.botFull")}`}
+              </p>
+            )}
+            {limits.data.ordersPerPersonPerDay !== undefined && (
+              <p className="text-sm text-muted-foreground">
+                {t("products.limits.perPerson", {
+                  limit: limits.data.ordersPerPersonPerDay,
+                })}
+              </p>
+            )}
+          </div>
+          {permissions.get("make") !== "denied" && (
+            <OrderLimits
+              org={org}
+              locale={locale}
+              perMonth={limits.data.ordersPerMonth}
+              perPersonPerDay={limits.data.ordersPerPersonPerDay}
+              botHoursPerMonth={limits.data.botHoursPerMonth}
+            />
+          )}
+        </div>
+      )}
       {products.status === "forbidden" ? (
         <RefusedRead subject={t("products.subject")} />
       ) : products.data.length === 0 ? (

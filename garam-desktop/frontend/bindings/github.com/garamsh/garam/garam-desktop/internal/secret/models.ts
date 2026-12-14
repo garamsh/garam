@@ -56,6 +56,32 @@ export interface Limits {
 }
 
 /**
+ * ModelUsage is what a bot used of one model through one model key, as
+ * the LLM gateway reported it. It is information only and no part of a
+ * plan limit (ADR-0247).
+ */
+export interface ModelUsage {
+    "model": string;
+    "requests": number;
+    "inputTokens": number;
+    "outputTokens": number;
+    "refused": number;
+
+    /**
+     * Since is the time of the oldest event counted.
+     */
+    "since": string;
+
+    /**
+     * LimitAt is when the gateway last said the bot reached a limit with
+     * the model, and Limit which, as the gateway names it; LimitAt is nil
+     * where it never said so.
+     */
+    "limit": string;
+    "limitAt": string | null;
+}
+
+/**
  * NewSecret is what the owner gives to add a secret. Value goes only to
  * the keyring.
  */
@@ -148,4 +174,19 @@ export interface Use {
      * with no Env.
      */
     "protected": boolean;
+
+    /**
+     * Refused is a use whose Env the bot's harness reserves, kept from
+     * before the name was reserved: no message reaches the bot until
+     * the owner gives it another name or takes the secret back.
+     */
+    "refused": boolean;
+
+    /**
+     * Usage is, for a model key, what the bot used of each model through
+     * it as mvmd's LLM gateway reported it, none where no report came,
+     * and nil for a secret of another kind. It is information only and
+     * never counted in a plan limit.
+     */
+    "usage": ModelUsage[] | null;
 }

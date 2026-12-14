@@ -31,6 +31,9 @@ type Repository interface {
 	Conversations(ctx context.Context, participant string) ([]Conversation, error)
 	// Inbox answers the mail recipient received, in order.
 	Inbox(ctx context.Context, recipient string) ([]Mail, error)
+	// Exchanged answers the mail participant sent or received, in
+	// order. What it sent reads as read: only its recipient marks one.
+	Exchanged(ctx context.Context, participant string) ([]Mail, error)
 	// Unread counts the mail recipient has not read.
 	Unread(ctx context.Context, recipient string) (int, error)
 	// Read marks the mail id read. It reports false for none of
@@ -62,6 +65,20 @@ type Repository interface {
 	// AnswerAll closes every open grant request for action on resource
 	// in state.
 	AnswerAll(ctx context.Context, action permission.Action, resource string, state RequestState) error
+
+	// AddAsk keeps the open ask a and withdraws the bot's other open
+	// asks, so a bot has one.
+	AddAsk(ctx context.Context, a Ask) error
+	// Asks answers the open asks, oldest first.
+	Asks(ctx context.Context) ([]Ask, error)
+	// OpenAsk answers the open ask id, or ErrUnknown.
+	OpenAsk(ctx context.Context, id string) (Ask, error)
+	// AnswerAsk keeps the answer of a, which names the ask that was
+	// open. It reports false for one that is not.
+	AnswerAsk(ctx context.Context, a Ask) (bool, error)
+	// ReopenAsk opens the answered ask id again, false where it is not
+	// answered or the bot has another open ask.
+	ReopenAsk(ctx context.Context, id string) (bool, error)
 
 	// Heads answers each bot's one task that has not ended: the given
 	// one, or else the oldest pending one.

@@ -1,0 +1,109 @@
+package account
+
+import (
+	"context"
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+)
+
+// ChatBot is a bot an organization placed on a cluster that the
+// signed-in person may chat with, and where it runs (ADR-0303).
+type ChatBot struct {
+	// GRN is `grn:<org>/iam/bot/<declaration id>`, which a chat to it
+	// names.
+	GRN       string `json:"grn"`
+	Org       string `json:"org"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	// Instance is the GRN of the instance it runs on, and InstanceName
+	// what the organization calls it.
+	Instance     string `json:"instance"`
+	InstanceName string `json:"instanceName"`
+	// DefaultCluster says it runs on the organization's default cluster,
+	// which garam runs.
+	DefaultCluster bool `json:"defaultCluster"`
+}
+
+// ChatMessage is one message of an organization's chat.
+type ChatMessage struct {
+	ID string
+	// Sender and Recipient are the GRNs of a member or a bot.
+	Sender    string
+	Recipient string
+	Body      string
+	// RepliedTo is the message this one answers, empty for none.
+	RepliedTo string
+	SentAt    time.Time
+}
+
+func chatMessage(m platformsdk.ChatMessage) ChatMessage {
+	out := ChatMessage{ID: m.Id, Sender: m.Sender, Recipient: m.Recipient, Body: m.Body, SentAt: m.SentAt}
+	if m.RepliedTo != nil {
+		out.RepliedTo = *m.RepliedTo
+	}
+	return out
+}
+
+// ChatBots lists the bots org placed on its clusters that the signed-in
+// person may chat with, in the order the platform sorts them.
+func (c *Client) ChatBots(ctx context.Context, org string) ([]ChatBot, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListChatBotsWithResponse(ctx, org)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the bots to chat with", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	bots := make([]ChatBot, 0, len(resp.JSON200.Bots))
+	for _, b := range resp.JSON200.Bots {
+		bots = append(bots, ChatBot{
+			GRN: b.Grn, Org: org, Name: b.Name, Namespace: b.Namespace,
+			Instance: b.Instance, InstanceName: b.InstanceName, DefaultCluster: b.DefaultCluster,
+		})
+	}
+	return bots, nil
+}
+
+// PostChat says body to the member or bot to in org's chat, as the
+// signed-in person.
+func (c *Client) PostChat(ctx context.Context, org, to, body string) (ChatMessage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return ChatMessage{}, err
+	}
+	resp, err := api.PostChatMessageWithResponse(ctx, org, platformsdk.ChatDraft{To: to, Body: body})
+	if err != nil {
+		return ChatMessage{}, errorx.Wrap(err, "send the chat", errorx.KindUnavailable)
+	}
+	if resp.JSON201 == nil {
+		return ChatMessage{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return chatMessage(*resp.JSON201), nil
+}
+
+// ChatMessages answers the latest page of the signed-in person's chat
+// with the member or bot with in org, oldest first.
+func (c *Client) ChatMessages(ctx context.Context, org, with string) ([]ChatMessage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListChatMessagesWithResponse(ctx, org, &platformsdk.ListChatMessagesParams{With: with})
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the chat", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	messages := make([]ChatMessage, 0, len(resp.JSON200.Messages))
+	for _, m := range resp.JSON200.Messages {
+		messages = append(messages, chatMessage(m))
+	}
+	return messages, nil
+}

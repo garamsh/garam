@@ -18,6 +18,7 @@ import { App } from "./App";
 import {
   AdmitOutcome,
   DeveloperOutcome,
+  EngineLoginOutcome,
   type Bot,
   type Core,
   Fault,
@@ -32,6 +33,7 @@ import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
 import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
+import { stubCowork } from "./stubCowork";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import { PROGRESS_MS } from "./useConnection";
 
@@ -79,6 +81,7 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   ...stubHub,
   ...stubWorkspace,
   ...stubOrganization,
+  ...stubCowork,
   ...stubRegisteredBots,
   ...stubCluster,
   listBots: async () => ({
@@ -103,6 +106,10 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+  importEngineLogin: async () => ({
+    outcome: EngineLoginOutcome.EngineLoginImported,
+    detail: "",
+  }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",
@@ -112,7 +119,6 @@ const coreOf = (over: Partial<Core> = {}, bots: Bot[] = []): Core => ({
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
   onOpenChat: () => () => {},
-  onOpenItem: () => () => {},
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},

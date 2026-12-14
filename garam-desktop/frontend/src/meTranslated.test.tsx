@@ -130,12 +130,10 @@ test("Notifications is in Korean", async () => {
       core={{
         notifications: async () => ({
           chats: true,
-          handOffs: false,
           faults: true,
         }),
         setNotification: async () => ({
           chats: true,
-          handOffs: false,
           faults: true,
         }),
       }}
@@ -143,7 +141,6 @@ test("Notifications is in Korean", async () => {
   );
 
   expect(await screen.findByRole("checkbox", { name: /채팅/ })).toBeTruthy();
-  expect(screen.getByRole("checkbox", { name: /넘겨받은 일/ })).toBeTruthy();
   expect(screen.getByRole("checkbox", { name: /봇 문제/ })).toBeTruthy();
   expect(screen.getByText("알림을 받을 때")).toBeTruthy();
 });

@@ -94,6 +94,34 @@ export interface ChainLink {
 }
 
 /**
+ * ChatBot is a bot an organization placed on a cluster that the
+ * signed-in person may chat with, and where it runs (ADR-0303).
+ */
+export interface ChatBot {
+    /**
+     * GRN is `grn:<org>/iam/bot/<declaration id>`, which a chat to it
+     * names.
+     */
+    "grn": string;
+    "org": string;
+    "name": string;
+    "namespace": string;
+
+    /**
+     * Instance is the GRN of the instance it runs on, and InstanceName
+     * what the organization calls it.
+     */
+    "instance": string;
+    "instanceName": string;
+
+    /**
+     * DefaultCluster says it runs on the organization's default cluster,
+     * which garam runs.
+     */
+    "defaultCluster": boolean;
+}
+
+/**
  * Cluster names a place the person's bots are placed: the default
  * cluster, which is the zero value, or a cluster the person registered
  * as an installation of their own (ADR-0254).
@@ -218,7 +246,6 @@ export enum NotificationKind {
      * The kinds of notification.
      */
     KindChats = "chats",
-    KindHandOffs = "handOffs",
     KindFaults = "faults",
 };
 
@@ -232,11 +259,6 @@ export interface Notifications {
      * Chats is a bot writing to them or replying.
      */
     "chats": boolean;
-
-    /**
-     * HandOffs is an item handed to them.
-     */
-    "handOffs": boolean;
 
     /**
      * Faults is a bot that stopped responding or failed to start.
@@ -376,6 +398,28 @@ export interface Org {
      */
     "id": string;
     "name": string;
+}
+
+/**
+ * OrgMail is one mail an organization's administrator sent to every
+ * member, as the member who was sent it reads it (ADR-0282).
+ */
+export interface OrgMail {
+    "id": string;
+
+    /**
+     * Organization is the organization's slug.
+     */
+    "organization": string;
+    "organizationName": string;
+
+    /**
+     * SenderName is the name of the administrator who sent it.
+     */
+    "senderName": string;
+    "subject": string;
+    "body": string;
+    "sentAt": string;
 }
 
 /**

@@ -150,15 +150,16 @@ func (c *Client) EndOrgRegistration(ctx context.Context, org, slug string) error
 	return nil
 }
 
-// BotAccess lists who opened the registered bot, newest first.
-func (c *Client) BotAccess(ctx context.Context, org, slug string) ([]administration.BotAccess, error) {
+// BotAccess lists who opened any of org's registered bots, newest
+// first, at most limit, in one call.
+func (c *Client) BotAccess(ctx context.Context, org string, limit int) ([]administration.BotAccess, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := api.ListRegisteredBotAccessWithResponse(ctx, org, slug, &platformsdk.ListRegisteredBotAccessParams{})
+	resp, err := api.ListOrgRegisteredBotAccessWithResponse(ctx, org, &platformsdk.ListOrgRegisteredBotAccessParams{Limit: &limit})
 	if err != nil {
-		return nil, errorx.Wrap(err, "read who opened the bot", errorx.KindUnavailable)
+		return nil, errorx.Wrap(err, "read who opened the bots", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
 		return nil, refusal(resp.HTTPResponse, resp.Body)
@@ -166,7 +167,7 @@ func (c *Client) BotAccess(ctx context.Context, org, slug string) ([]administrat
 	all := make([]administration.BotAccess, 0, len(resp.JSON200.Entries))
 	for _, e := range resp.JSON200.Entries {
 		all = append(all, administration.BotAccess{
-			ID: e.Id, Bot: slug, Actor: string(e.Actor), Target: string(e.Target), OpenedAt: e.OpenedAt,
+			ID: e.Id, Bot: lastSegment(e.Bot), BotName: e.BotName, Actor: string(e.Actor), Target: string(e.Target), OpenedAt: e.OpenedAt,
 		})
 	}
 	return all, nil

@@ -62,7 +62,7 @@ func TestConformance(t *testing.T) {
 		capabilities string
 		want         v1alpha1.Capabilities
 	}{
-		{"every capability", "snapshot,egress,stdin,labels,public-network,host-tools,sockets,bounded-read", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true, Sockets: true, BoundedRead: true}},
+		{"every capability", "snapshot,egress,stdin,labels,public-network,host-tools,sockets,bounded-read,gateway-hosts,secret-bindings", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true, Sockets: true, BoundedRead: true, GatewayHosts: true, SecretBindings: true}},
 		{"no capability", "", v1alpha1.Capabilities{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestConformance(t *testing.T) {
 
 func run(t *testing.T, endpoint, image string, sized v1alpha1.Resources) {
 	t.Helper()
-	conformance.Run(t, conformance.Subject{Provider: connect(t, endpoint), Image: image, Resources: sized})
+	conformance.Run(t, conformance.Subject{Provider: connect(t, endpoint), Image: image, Resources: sized, BoundSecret: "conformance"})
 }
 
 func number(t *testing.T, env string, unset uint64, bits int) uint64 {

@@ -137,6 +137,9 @@ type Driver struct {
 	attempt  int
 	acted    map[string]bool
 	reported bool
+	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
+	// ITEM-2).
+	items []*runItem
 
 	mu     sync.Mutex
 	status SessionStatus
@@ -459,8 +462,12 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	}
 	for _, event := range events {
 		d.cfg.Logger.Info("event", "task", event.Task, "type", event.Type)
-		if event.Type == agent.EventMessage && d.cfg.Records != nil {
+		// A subagent's words are its own, not the task's answer (interface 2's SUB-1).
+		if event.Type == agent.EventMessage && d.cfg.Records != nil && event.Parent == "" {
 			d.said[event.Task] = append(d.said[event.Task], event.Text)
+		}
+		if event.Task == d.run {
+			d.trackItem(event)
 		}
 		if event.Type == agent.EventToolCall || event.Type == agent.EventToolResult {
 			d.acted[event.Task] = true
@@ -508,6 +515,7 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		}
 		return false, err
 	}
+	d.endItems()
 	d.cfg.Tasks.TaskEnded(TaskFailed, nil)
 	d.reported = true
 	deadline := d.cfg.Now().Add(d.cfg.RetryWait)
@@ -691,6 +699,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
 	if !d.reported {
+		d.endItems()
 		d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
 	}
 	delete(d.said, d.run)

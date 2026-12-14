@@ -6,14 +6,16 @@ import { useEffect, useState } from "react";
 import {
   type HubCore,
   Kind,
+  type ModelUsage,
   type Participant,
   type Secret,
   type SecretAnswer,
+  type SecretUse,
   SecretKind,
   SecretProvider,
   SecretState,
 } from "./hub";
-import { useT } from "./i18n";
+import { useFormat, useLanguage, useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
@@ -38,6 +40,8 @@ const unanswered = (t: ReturnType<typeof useT>, answer: SecretAnswer) => {
       return t("secrets.locked");
     case SecretState.SecretKeyringRefused:
       return t("secrets.refused", { detail: answer.detail });
+    case SecretState.SecretGatewayRefused:
+      return t("secrets.gatewayRefused", { detail: answer.detail });
     case SecretState.SecretDone:
       return "";
     default:
@@ -269,7 +273,14 @@ function NewSecretForm({
       })
       .then(
         (answer) => {
-          if (answer.state === SecretState.SecretDone) return added();
+          // A secret the gateway did not take is kept in the keyring all
+          // the same, and the core tries the gateway again at its next
+          // start, so it is added.
+          if (
+            answer.state === SecretState.SecretDone ||
+            answer.state === SecretState.SecretGatewayRefused
+          )
+            return added();
           setFailure(unanswered(t, answer));
           setBusy(false);
         },
@@ -414,6 +425,13 @@ function SecretCard({
     call()
       .then(
         (answer) => {
+          if (answer.state === SecretState.SecretGatewayRefused) {
+            // The keyring took the step and the gateway did not.
+            done();
+            changed();
+            setFailure(unanswered(t, answer));
+            return;
+          }
           if (answer.state !== SecretState.SecretDone) {
             setFailure(unanswered(t, answer));
             return;
@@ -586,18 +604,39 @@ function SecretCard({
       )}
       {uses.length > 0 && (
         <ul aria-label={t("secrets.givenTo")} className="flex flex-col gap-1">
-          {uses.map((use) => (
-            <li key={use.bot} className="flex items-center gap-2 text-sm">
-              {names(use.bot)}
-              <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
-              {!use.protected && (
-                <span className="font-mono text-xs text-muted-foreground">
-                  {use.env}
-                </span>
-              )}
-            </li>
-          ))}
+          {uses.map((use) =>
+            use.refused ? (
+              <RefusedUse
+                key={use.bot}
+                core={core}
+                secret={secret}
+                use={use}
+                name={names(use.bot)}
+                changed={changed}
+              />
+            ) : (
+              <li key={use.bot} className="flex flex-col gap-1 text-sm">
+                <div className="flex items-center gap-2">
+                  {names(use.bot)}
+                  <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
+                  {!use.protected && (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {use.env}
+                    </span>
+                  )}
+                </div>
+                {model && (
+                  <UsageList bot={names(use.bot)} usage={use.usage ?? []} />
+                )}
+              </li>
+            ),
+          )}
         </ul>
+      )}
+      {model && uses.some((use) => (use.usage ?? []).length > 0) && (
+        <p className="text-xs text-muted-foreground">
+          {t("secrets.usageNote")}
+        </p>
       )}
       {failure && (
         <p role="alert" className="text-xs text-danger">
@@ -666,6 +705,178 @@ function SecretCard({
         </div>
       )}
     </article>
+  );
+}
+
+// A limit the LLM gateway names, in the words of the owner's own limits
+// where it is one of them.
+const limitName = (t: ReturnType<typeof useT>, limit: string) => {
+  switch (limit) {
+    case "requestsPerMinute":
+      return t("secrets.limitName.requests");
+    case "tokensPerDay":
+      return t("secrets.limitName.tokens");
+    default:
+      return limit;
+  }
+};
+
+// What a bot used of each model through a model key, as mvmd's LLM
+// gateway reported it: information only, never part of a plan. Nothing
+// shows where no report came.
+function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
+  const t = useT();
+  const format = useFormat();
+  const { spoken } = useLanguage();
+  if (usage.length === 0) return null;
+  const n = (count: number) => count.toLocaleString(spoken);
+  return (
+    <ul
+      aria-label={t("secrets.usage", { bot })}
+      className="flex flex-col gap-0.5 pl-2 text-xs text-muted-foreground"
+    >
+      {usage.map((u) => (
+        <li key={u.model}>
+          <span className="font-mono">{u.model}</span>{" "}
+          {t("secrets.usageLine", {
+            requests: n(u.requests),
+            input: n(u.inputTokens),
+            output: n(u.outputTokens),
+            refused: n(u.refused),
+            since: format.date(u.since),
+          })}
+          {u.limitAt &&
+            ` · ${
+              u.limit
+                ? t("secrets.limitReachedNamed", {
+                    limit: limitName(t, u.limit),
+                    at: format.dateTime(u.limitAt),
+                  })
+                : t("secrets.limitReached", { at: format.dateTime(u.limitAt) })
+            }`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// A bot given the secret under a variable its harness reserves, kept
+// from before the name was reserved: the core gives the bot no message
+// until the owner renames the variable or takes the secret back
+// (garam#2601).
+function RefusedUse({
+  core,
+  secret,
+  use,
+  name,
+  changed,
+}: {
+  core: HubCore;
+  secret: Secret;
+  use: SecretUse;
+  name: string;
+  changed: () => void;
+}) {
+  const t = useT();
+  // The new name while it is being typed.
+  const [renaming, setRenaming] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const run = (failed: Word, call: () => Promise<void>) => {
+    setBusy(true);
+    setFailure(undefined);
+    call()
+      .then(
+        () => {
+          setRenaming(undefined);
+          changed();
+        },
+        (error) => setFailure(t(failed, { reason: message(error) })),
+      )
+      .finally(() => setBusy(false));
+  };
+  const rename = (event: React.FormEvent) => {
+    event.preventDefault();
+    const env = renaming?.trim();
+    if (!env) return;
+    run("secrets.renameFailed", () => core.giveSecret(secret.id, use.bot, env));
+  };
+
+  return (
+    <li className="flex flex-col gap-1.5 rounded-lg border border-danger/40 px-3 py-2 text-sm">
+      <div className="flex items-center gap-2">
+        {name}
+        <span className="font-mono text-xs text-danger">{use.env}</span>
+      </div>
+      <p role="status" className="text-xs text-danger">
+        {t("secrets.useRefused", { env: use.env })}
+      </p>
+      {renaming === undefined ? (
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            aria-label={t("secrets.renameNamed", { env: use.env, bot: name })}
+            onClick={() => setRenaming("")}
+          >
+            {t("secrets.rename")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            aria-label={t("secrets.takeBackNamed", {
+              name: secret.name,
+              bot: name,
+            })}
+            onClick={() =>
+              run("secrets.takeBackFailed", () =>
+                core.takeBackSecret(secret.id, use.bot),
+              )
+            }
+          >
+            {t("secrets.takeBack")}
+          </Button>
+        </div>
+      ) : (
+        <form
+          onSubmit={rename}
+          aria-label={t("secrets.renameNamed", { env: use.env, bot: name })}
+        >
+          <fieldset disabled={busy} className="flex items-end gap-2">
+            <label className="flex flex-1 flex-col gap-1.5 text-xs font-medium">
+              {t("secrets.newEnv")}
+              <Input
+                value={renaming}
+                onChange={(event) => setRenaming(event.target.value)}
+                spellCheck={false}
+                className="font-mono font-normal"
+              />
+            </label>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setRenaming(undefined);
+                setFailure(undefined);
+              }}
+            >
+              {t("secrets.cancel")}
+            </Button>
+            <Button type="submit" size="sm" disabled={!renaming.trim()}>
+              {t("secrets.save")}
+            </Button>
+          </fieldset>
+        </form>
+      )}
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+    </li>
   );
 }
 

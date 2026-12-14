@@ -30,6 +30,46 @@ func (q *Queries) AttachStagedFile(ctx context.Context, arg AttachStagedFilePara
 	return result.RowsAffected(), nil
 }
 
+const botSecondsBetween = `-- name: BotSecondsBetween :one
+SELECT COALESCE(sum(GREATEST(0, EXTRACT(EPOCH FROM
+         LEAST(COALESCE(l.left_at, CASE WHEN l.state = 'done' THEN l.changed_at ELSE now() END), $1::timestamptz)
+         - GREATEST(l.entered, $2::timestamptz)))), 0)::bigint AS seconds
+FROM (
+  SELECT mv.moved_at AS entered, i.state, i.changed_at,
+         (SELECT min(x.moved_at) FROM product_moves x
+           WHERE x.item_id = mv.item_id AND x.from_process = t.pid AND x.moved_at >= mv.moved_at AND x.id <> mv.id) AS left_at
+  FROM store_orders o
+  JOIN product_items i ON i.id = o.item_id
+  JOIN product_moves mv ON mv.item_id = o.item_id
+  CROSS JOIN LATERAL unnest(mv.to_processes) AS t(pid)
+  JOIN product_processes p ON p.id = t.pid
+  WHERE o.maker_org_grn = $3
+    AND (p.owner_grn IN (SELECT b.grn FROM registered_bots b WHERE b.org_grn = $3)
+      OR p.owner_grn IN (SELECT a.grn FROM agents a WHERE a.org_grn = $3))
+) l
+`
+
+type BotSecondsBetweenParams struct {
+	Until  pgtype.Timestamptz
+	Since  pgtype.Timestamptz
+	OrgGrn string
+}
+
+// The seconds the maker's items spent at a process a bot of the maker
+// owns, inside [since, until). An item is at a process from the move that
+// reached it to the move that left it; one not yet left is there until
+// now, or until it was last changed once it is done. A move at the same
+// instant as the one that reached the process leaves it, a stay of no
+// time, and the move that reached it never leaves it; a move that leaves
+// another process does not leave this one. product_moves_item_idx
+// (item_id, moved_at) serves the subquery.
+func (q *Queries) BotSecondsBetween(ctx context.Context, arg BotSecondsBetweenParams) (int64, error) {
+	row := q.db.QueryRow(ctx, botSecondsBetween, arg.Until, arg.Since, arg.OrgGrn)
+	var seconds int64
+	err := row.Scan(&seconds)
+	return seconds, err
+}
+
 const catalogue = `-- name: Catalogue :many
 SELECT p.id, p.org_grn, o.name AS org_name, p.name, p.manager_grn, p.promotion_title, p.promotion_summary, p.promotion_intro,
        p.image_type, p.kind, p.duration_hours, (p.image IS NOT NULL)::boolean AS has_image, p.published, p.created_at,
@@ -133,6 +173,23 @@ func (q *Queries) CountOrderFiles(ctx context.Context, arg CountOrderFilesParams
 	return column_1, err
 }
 
+const countPlacedSince = `-- name: CountPlacedSince :one
+SELECT count(*)::int FROM store_orders WHERE placed_by_grn = $1 AND maker_org_grn = $2 AND placed_at >= $3
+`
+
+type CountPlacedSinceParams struct {
+	PlacedBy string
+	MakerOrg string
+	Since    pgtype.Timestamptz
+}
+
+func (q *Queries) CountPlacedSince(ctx context.Context, arg CountPlacedSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countPlacedSince, arg.PlacedBy, arg.MakerOrg, arg.Since)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countProcessesOf = `-- name: CountProcessesOf :one
 SELECT count(*)::int FROM product_processes WHERE product_id = $1 AND id = ANY($2::uuid[])
 `
@@ -144,6 +201,22 @@ type CountProcessesOfParams struct {
 
 func (q *Queries) CountProcessesOf(ctx context.Context, arg CountProcessesOfParams) (int32, error) {
 	row := q.db.QueryRow(ctx, countProcessesOf, arg.ProductID, arg.Ids)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countReceivedSince = `-- name: CountReceivedSince :one
+SELECT count(*)::int FROM store_orders WHERE maker_org_grn = $1 AND placed_at >= $2
+`
+
+type CountReceivedSinceParams struct {
+	OrgGrn string
+	Since  pgtype.Timestamptz
+}
+
+func (q *Queries) CountReceivedSince(ctx context.Context, arg CountReceivedSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countReceivedSince, arg.OrgGrn, arg.Since)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -821,6 +894,19 @@ func (q *Queries) LockOrder(ctx context.Context, id pgtype.UUID) (StoreOrder, er
 	return i, err
 }
 
+const lockOrderPlacing = `-- name: LockOrderPlacing :exec
+SELECT pg_advisory_xact_lock(hashtextextended('store_orders/' || $1::text, 0))
+`
+
+// Placements by one person against one maker wait on each other under the
+// key "maker/person", and placements against one maker under the key
+// "maker", so the counts below are the counts the insert follows and two
+// placements cannot both pass a limit.
+func (q *Queries) LockOrderPlacing(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockOrderPlacing, key)
+	return err
+}
+
 const lockProduct = `-- name: LockProduct :one
 SELECT published FROM products WHERE org_grn = $1 AND id = $2 FOR UPDATE
 `
@@ -1071,6 +1157,23 @@ func (q *Queries) OrderFiles(ctx context.Context, orderID pgtype.UUID) ([]OrderF
 		return nil, err
 	}
 	return items, nil
+}
+
+const orderLimits = `-- name: OrderLimits :one
+SELECT orders_per_month, orders_per_person_day, bot_hours_per_month FROM orgs WHERE grn = $1
+`
+
+type OrderLimitsRow struct {
+	OrdersPerMonth     pgtype.Int4
+	OrdersPerPersonDay pgtype.Int4
+	BotHoursPerMonth   pgtype.Int4
+}
+
+func (q *Queries) OrderLimits(ctx context.Context, orgGrn string) (OrderLimitsRow, error) {
+	row := q.db.QueryRow(ctx, orderLimits, orgGrn)
+	var i OrderLimitsRow
+	err := row.Scan(&i.OrdersPerMonth, &i.OrdersPerPersonDay, &i.BotHoursPerMonth)
+	return i, err
 }
 
 const orderMessages = `-- name: OrderMessages :many
@@ -1469,6 +1572,30 @@ func (q *Queries) ResolvesParticipant(ctx context.Context, arg ResolvesParticipa
 	var found bool
 	err := row.Scan(&found)
 	return found, err
+}
+
+const setOrderLimits = `-- name: SetOrderLimits :execrows
+UPDATE orgs SET orders_per_month = $1, orders_per_person_day = $2, bot_hours_per_month = $3 WHERE grn = $4
+`
+
+type SetOrderLimitsParams struct {
+	OrdersPerMonth     pgtype.Int4
+	OrdersPerPersonDay pgtype.Int4
+	BotHoursPerMonth   pgtype.Int4
+	OrgGrn             string
+}
+
+func (q *Queries) SetOrderLimits(ctx context.Context, arg SetOrderLimitsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setOrderLimits,
+		arg.OrdersPerMonth,
+		arg.OrdersPerPersonDay,
+		arg.BotHoursPerMonth,
+		arg.OrgGrn,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setPublished = `-- name: SetPublished :exec

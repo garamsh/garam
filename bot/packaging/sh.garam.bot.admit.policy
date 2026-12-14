@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- The actions under which pkexec runs "garam-bot admit" (ADR 0057) and "garam-bot developer-mode" (ADR 0078). -->
+<!-- The actions under which pkexec runs "garam-bot admit" (ADR 0057), "garam-bot developer-mode" (ADR 0078) and
+     "garam-bot engine-login" (ADR 0089). -->
 <policyconfig>
   <vendor>garam</vendor>
   <vendor_url>https://github.com/garamsh/garam/bot</vendor_url>
@@ -26,5 +27,19 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/garam-bot</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">developer-mode</annotate>
+  </action>
+  <!-- pkexec binds no argument past the first: run by pkexec, "garam-bot engine-login import" takes only the
+       harness, codex or opencode, and no flag, reads the login from its standard input and writes it to the
+       packaged daemon's engine login folder alone. -->
+  <action id="sh.garam.bot.engine-login">
+    <description>Give the garam bot daemon your own Codex or opencode login</description>
+    <message>Authentication is required to give the bots on this computer your Codex or opencode login</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/garam-bot</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">engine-login</annotate>
   </action>
 </policyconfig>

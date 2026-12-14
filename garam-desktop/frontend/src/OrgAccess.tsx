@@ -30,22 +30,6 @@ export function accessLine(t: ReturnType<typeof useT>, e: BotAccess): string {
   });
 }
 
-// The registrations whose log the organization did not answer, each
-// with its own note; the rest of the log stands.
-export function AccessUnread({ log }: { log?: AccessLog }) {
-  const t = useT();
-  if (!log?.unread.length) return null;
-  return (
-    <ul className="flex flex-col gap-1">
-      {log.unread.map((u) => (
-        <li key={u.bot} role="alert" className="text-xs text-danger">
-          {t("access.unread", { bot: u.botName || u.bot, reason: u.reason })}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 // Every time the owner of a computer opened a bot running on it, and
 // the organization's audit records under it. Both are the
 // organization's to answer, and its refusal stands (#2838).
@@ -74,7 +58,6 @@ export function OrgAccess({
           {t("access.readFailed", { reason: opened.failure })}
         </p>
       )}
-      <AccessUnread log={opened.data} />
       {opened.data && !opened.data.entries.length && (
         <p className="text-sm text-muted-foreground">{t("access.none")}</p>
       )}

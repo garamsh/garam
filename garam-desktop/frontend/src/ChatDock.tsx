@@ -1,9 +1,9 @@
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import {
+  BotMessageSquareIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
-  MessageCircleIcon,
   Maximize2Icon,
   SendIcon,
 } from "lucide-react";
@@ -74,7 +74,7 @@ export function ChatDock({
         onClick={() => setOpen(true)}
         className="fixed right-4 bottom-4 z-20 flex h-12 items-center gap-2.5 rounded-full border bg-popover px-4 text-sm font-semibold text-popover-foreground shadow-lg hover:bg-muted"
       >
-        <MessageCircleIcon aria-hidden className="size-4" />
+        <BotMessageSquareIcon aria-hidden className="size-4" />
         {t("dock.chats")}
       </button>
     );

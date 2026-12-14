@@ -1,6 +1,7 @@
 import { botsKo } from "./messages.bots.ko";
 import { chatKo } from "./messages.chat.ko";
-import { docsKo } from "./messages.docs.ko";
+import { canvasKo } from "./messages.canvas.ko";
+import { coworkKo } from "./messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./messages.inbox.ko";
 import { settingsKo } from "./messages.settings.ko";
@@ -12,7 +13,6 @@ import { storeKo } from "./messages.store.ko";
 // the type checks.
 export const ko: Record<Word, string> = {
   "menu.chat": "채팅",
-  "menu.documents": "문서",
   "menu.products": "제품",
   "menu.bots": "봇",
   "menu.people": "사람",
@@ -102,6 +102,17 @@ export const ko: Record<Word, string> = {
     "앱에서 로그인하지 않습니다. 이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”를 실행하세요.",
   "newBot.engineLogin":
     "이 PC에서 “{command}”로 로그인한 뒤 “garam-bot engine-login import {engine}”로 데몬에 그 로그인을 넘기세요. 이 엔진을 쓰는 모든 봇이 같은 로그인을 사용합니다.",
+  "newBot.engineImport": "이 PC의 {engine} 로그인을 데몬에 넘기기",
+  "newBot.engineImporting": "비밀번호를 기다리는 중…",
+  "newBot.engineImported":
+    "데몬이 이 PC의 {engine} 로그인을 받았습니다. {engine}을 쓰는 모든 봇이 이 로그인을 사용합니다.",
+  "newBot.engineImportNone":
+    "이 계정에는 아직 {engine} 로그인이 없습니다. 먼저 “{command}”로 로그인한 뒤 다시 시도하세요.",
+  "newBot.engineImportNoPkexec":
+    "이 PC에는 비밀번호를 물을 pkexec가 없습니다. 위 명령을 터미널에서 실행하세요.",
+  "newBot.engineImportRefused":
+    "비밀번호를 입력하지 않아 데몬이 로그인을 받지 못했습니다.",
+  "newBot.engineImportFailed": "데몬에 로그인을 넘기지 못했습니다: {reason}",
   "settings.notifications": "알림",
   "settings.look": "화면과 언어",
   "settings.join": "참여 / 만들기",
@@ -131,8 +142,6 @@ export const ko: Record<Word, string> = {
   "notifications.tellMe": "알림을 받을 때",
   "notifications.chats": "채팅",
   "notifications.chatsHint": "봇이 나에게 글을 쓰거나 답할 때.",
-  "notifications.handOffs": "넘겨받은 일",
-  "notifications.handOffsHint": "나에게 항목이 넘어올 때.",
   "notifications.faults": "봇 문제",
   "notifications.faultsHint": "봇이 응답하지 않거나 시작하지 못할 때.",
   "notifications.kept": "계정에 저장되어 어느 컴퓨터에서나 따라옵니다.",
@@ -325,9 +334,10 @@ export const ko: Record<Word, string> = {
     "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...chatKo,
   ...botsKo,
-  ...docsKo,
+  ...canvasKo,
   ...storeKo,
   ...inboxKo,
   ...shellKo,
   ...orgKo,
+  ...coworkKo,
 };

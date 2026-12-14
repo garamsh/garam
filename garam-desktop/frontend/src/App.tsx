@@ -1,24 +1,18 @@
+import { orgMailCore } from "./orgMail";
 import { Button } from "@garam/design/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@garam/design/ui/dropdown-menu";
-import { PlusIcon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { BotScreen } from "./BotScreen";
+import { Cowork } from "./Cowork";
 import { Chat } from "./Chat";
 import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
-import { OrgDocuments } from "./OrgDocuments";
-import { Documents, type DocumentsAsk } from "./Documents";
 import { Inbox } from "./Inbox";
 import { OrgAdmin, type AdminSection } from "./OrgAdmin";
 import { OrgBots } from "./OrgBots";
@@ -38,6 +32,7 @@ import { ChatDock } from "./ChatDock";
 import { ColumnHeader } from "./ListColumn";
 import { Rail } from "./Rail";
 import { MENU_WORDS, type MenuKey, menuOf, YOU } from "./shellMenu";
+import { canvasImagesOf } from "./canvasImages";
 import { SpaceMenu } from "./SpaceMenu";
 import { type Command, Commands } from "./Commands";
 import { useShortcuts } from "./shortcuts";
@@ -73,7 +68,7 @@ interface State {
 // A screen of the window: one a menu names, Settings, or the card a
 // bot is made with, "first" where it is the PC's first.
 type Screen =
-  "chat" | "documents" | "bots" | "inbox" | "store" | "people" | "admin";
+  "chat" | "cowork" | "bots" | "inbox" | "store" | "people" | "admin";
 type View = Screen | "settings" | "new" | "first";
 
 // A screen kept open in the tab bar: a menu of a space, or Settings.
@@ -101,20 +96,16 @@ export function App({ core }: { core: Core }) {
   // The offer form of the organization's Bots is shown.
   const [offering, setOffering] = useState(false);
   const [adminSection, setAdminSection] = useState<AdminSection>("overview");
-  // The item a clicked notification opened, a new object each click.
-  const [wantsProducts, setWantsProducts] = useState(false);
   // The chat a clicked notification opened, a new object each click.
   const [openedChat, setOpenedChat] = useState<OpenedChat>();
-  // The document a star opened, a new object each click.
-  const [openedDocument, setOpenedDocument] = useState<{ id: string }>();
   // Whether the column beside the rail shows a menu's list, and not the
   // space's menu.
   // The Store, as the rail opens it, is the screen of the products.
   const [inStore, setInStore] = useState(false);
   // Whether the Chat list is finding someone to start a chat with.
   const [finding, setFinding] = useState(false);
-  // What the + of Documents asked for, a new object each click.
-  const [documentsAsk, setDocumentsAsk] = useState<DocumentsAsk>();
+  // Whether the Inbox shows a new message being written.
+  const [composing, setComposing] = useState(false);
   const [column, setColumn] = useState<"menu" | "list">("list");
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
@@ -276,15 +267,16 @@ export function App({ core }: { core: Core }) {
       ),
     [hub],
   );
-  // The app opens on the chats where there is a bot, and on making the
-  // first one where there is none. Until the daemon answers, its own
+  // The app opens on the chats where there is a bot, or on an
+  // organization's Cowork, the first of its menu, and on making the
+  // first bot where there is none. Until the daemon answers, its own
   // screen says why.
   useEffect(() => {
     if (view !== undefined || !state.read || hub === undefined) return;
-    if (state.read.bots.length || looks.size) setView("chat");
+    if (state.read.bots.length || looks.size) setView(org ? "cowork" : "chat");
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, hub, looks]);
+  }, [view, state.read, hub, looks, org]);
 
   useEffect(() => {
     core.signedIn().then(setSignedIn, (error: unknown) => {
@@ -417,32 +409,11 @@ export function App({ core }: { core: Core }) {
       }),
     [onOpenChat],
   );
-  const { onOpenItem } = core;
-  useEffect(
-    () =>
-      onOpenItem(() => {
-        setSigningIn(false);
-        setView("store");
-        setWantsProducts(true);
-      }),
-    [onOpenItem],
-  );
-  // A notified item opens the organization's Products, where its work
-  // board and received orders are (ADR-0275). This PC only has none, so
-  // it goes to the first organization joined.
-  useEffect(() => {
-    if (wantsProducts && overview && !overview.current && overview.joined?.[0])
-      void core
-        .chooseOrganization(overview.joined[0].id)
-        .then(readOrganizations, readOrganizations);
-  }, [wantsProducts, overview, core, readOrganizations]);
 
   // Leaving for another screen forgets what a click had opened.
   const go = (to: View) => {
     setSigningIn(false);
-    setWantsProducts(false);
     setOpenedChat(undefined);
-    setOpenedDocument(undefined);
     setInStore(false);
     setView(to);
   };
@@ -605,7 +576,7 @@ export function App({ core }: { core: Core }) {
                 shown === "people" ||
                 shown === "admin" ||
                 shown === "inbox" ||
-                shown === "documents") &&
+                shown === "cowork") &&
                 !signingIn) ||
               // Bots fills the room once it has a bot to show.
               (shown === "bots" &&
@@ -622,7 +593,10 @@ export function App({ core }: { core: Core }) {
                 orgs={orgs}
                 space={space}
                 choose={(id) =>
-                  enter({ space: id, menu: "chat" }, { drill: false })
+                  enter(
+                    { space: id, menu: id === YOU ? "chat" : "cowork" },
+                    { drill: false },
+                  )
                 }
                 join={() =>
                   enter(
@@ -684,30 +658,17 @@ export function App({ core }: { core: Core }) {
                       >
                         <PlusIcon aria-hidden />
                       </Button>
-                    ) : active === "documents" && !org ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          aria-label={t("docs.new")}
-                          title={t("docs.new")}
-                          className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent"
-                        >
-                          <PlusIcon aria-hidden className="size-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              setDocumentsAsk({ what: "document" })
-                            }
-                          >
-                            {t("docs.newDocument")}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() => setDocumentsAsk({ what: "folder" })}
-                          >
-                            {t("docs.newFolder")}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                    ) : active === "inbox" ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("inbox.newMessage")}
+                        title={t("inbox.newMessage")}
+                        aria-pressed={composing}
+                        onClick={() => setComposing(!composing)}
+                      >
+                        <PencilIcon aria-hidden />
+                      </Button>
                     ) : (
                       active === "bots" && (
                         <Button
@@ -855,20 +816,34 @@ export function App({ core }: { core: Core }) {
                 }}
               />
             ) : shown === "inbox" ? (
-              <Inbox core={core} organizations={orgNames} />
-            ) : shown === "documents" && org ? (
-              <OrgDocuments
+              <Inbox
                 core={core}
-                organization={org.id}
-                name={org.name}
-                opened={openedDocument}
-              />
-            ) : shown === "documents" ? (
-              <Documents
-                core={core}
-                opened={openedDocument}
-                ask={documentsAsk}
+                orgMail={orgMailCore.list}
+                olderOrgMail={orgMailCore.older}
                 organizations={orgNames}
+                composing={composing}
+                setComposing={setComposing}
+                openChat={(participant, message) => {
+                  go("chat");
+                  setOpenedChat({ participant, message });
+                }}
+              />
+            ) : shown === "cowork" ? (
+              <Cowork
+                key={space}
+                core={core}
+                space={space}
+                title={spaceName(space)}
+                subtitle={
+                  space === YOU
+                    ? t("cowork.youSubtitle", {
+                        name: person?.name ?? t("shell.you"),
+                      })
+                    : undefined
+                }
+                canvasImages={
+                  space === YOU ? (id) => canvasImagesOf(core, id) : undefined
+                }
               />
             ) : shown === "bots" && org ? (
               <OrgBots

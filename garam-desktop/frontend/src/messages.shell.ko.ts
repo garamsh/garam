@@ -6,7 +6,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.readPersonFailed": "로그인한 사용자를 읽지 못했습니다: {reason}",
   "shell.signOutFailed": "로그아웃하지 못했습니다: {reason}",
   "shell.accessNotice":
-    "내 봇이 {organization}에 등록된 봇의 우편함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
+    "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
   "shell.accessNoticeDismiss": "닫기",
   "shell.registrationEnded":
     "{organization}에서 {name}의 등록을 끝냈습니다. 이 봇은 이 PC에서 제거되었고, 봇이 만든 것은 {organization}의 것입니다.",
@@ -111,15 +111,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.attach": "파일 붙이기",
   "conversation.files": "보낼 파일",
   "conversation.detach": "{name} 빼기",
-  "conversation.mailNoFiles":
-    "메일에는 파일을 담을 수 없습니다. 파일을 빼거나 채팅으로 보내세요.",
   "conversation.you": "나",
-  "conversation.mailSent": "메일을 보냈습니다",
-  "conversation.mailTo": "{name}에게 메일",
   "conversation.messageTo": "{name}에게 메시지",
-  "conversation.sendAs": "보내는 방식",
-  "conversation.asChat": "채팅",
-  "conversation.asMail": "메일",
   "conversation.send": "보내기",
   "star.star": "별표",
   "markdown.copyCode": "코드 복사",
@@ -127,10 +120,12 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.message.body_invalid":
     "메시지에는 데몬이 받을 수 있는 길이의 내용이 있어야 합니다.",
   "error.message.denied":
-    "보내지 못했습니다. 메일 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
+    "보내지 못했습니다. 메시지 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
   "error.message.daemon_unreachable":
     "지금은 이 PC의 데몬에 물어볼 수 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
   "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",
+  "error.message.ask_task_gone":
+    "그 작업은 더 이상 진행 중이 아니어서 다시 시도할 수 없습니다. 물음은 그대로 남습니다.",
   "error.message.refused": "데몬이 메시지를 거부했습니다.",
   "error.workspace.kind_unknown": "작업 공간의 종류가 아닙니다.",
   "error.workspace.kind_not_ready":
@@ -167,6 +162,58 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.document.too_large": "문서 내용은 {kib} KiB 이하여야 합니다.",
   "error.document.encoding":
     "문서는 UTF-8 텍스트여야 하며, 탭과 줄바꿈 외의 제어 문자는 넣을 수 없습니다.",
+  "error.cowork.name":
+    "이름은 한 줄에 1~{max}자이며 빗금을 담지 않고 점으로 시작하지 않습니다.",
+  "error.cowork.type":
+    "서랍, 페이지, 채팅방, 일정, 할 일, 파일, 캔버스 중에서 고르세요.",
+  "error.cowork.body": "이 종류의 항목은 본문을 두지 않습니다.",
+  "error.cowork.path": "Cowork 안의 자리가 아닙니다.",
+  "error.cowork.not_drawer": "서랍만 다른 항목을 담습니다.",
+  "error.cowork.depth": "서랍은 {max}단계까지만 겹칩니다.",
+  "error.cowork.into_itself":
+    "서랍은 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
+  "error.cowork.field":
+    "서랍의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
+  "error.cowork.schedule":
+    "일정에는 시작, 그보다 이르지 않은 끝, 많아야 {max}명의 참석자가 한 번씩 있어야 합니다.",
+  "error.cowork.room":
+    "일정의 회의실은 휴지통 밖에 있는 이 Cowork의 채팅방이어야 합니다.",
+  "error.cowork.todo":
+    "할 일은 예정, 진행 중, 대기, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
+  "error.cowork.accountable": "할 일의 책임은 봇이 아닌 사람이 집니다.",
+  "error.cowork.not_assignee": "할 일을 맡은 봇만 그 실행 기록을 남깁니다.",
+  "error.cowork.run": "실행은 마침이나 실패이고, 짧은 메모를 남길 수 있습니다.",
+  "error.cowork.view": "표, 보드, 캘린더, 목록 중에서 고르세요.",
+  "error.cowork.property":
+    "값은 서랍의 필드 하나에 속하고 그 필드가 받는 값이어야 합니다.",
+  "error.cowork.query": "1~200자로 검색하세요.",
+  "error.cowork.reserved":
+    "휴지통과 봇 메모리는 garam이 관리합니다. 휴지통의 항목은 복원한 뒤에 바꾸세요.",
+  "error.cowork.unknown": "그런 항목이 없습니다.",
+  "error.cowork.unknown_parent": "그 자리에 서랍이 없습니다.",
+  "error.cowork.taken":
+    "이 서랍에 같은 이름의 항목이 이미 있습니다. 다른 이름을 고르세요.",
+  "error.cowork.not_trashed":
+    "휴지통에 있는 항목만 복원하거나 영구히 지웁니다.",
+  "error.cowork.export_format": "페이지는 Markdown, PDF, HTML로 내보냅니다.",
+  "error.cowork.not_shareable":
+    "휴지통과 봇 메모리 밖의 페이지, 일정, 할 일만 공유합니다.",
+  "error.cowork.copy_version":
+    "그사이 누군가 이 페이지의 공유 사본을 바꿨습니다. 곧 다시 맞춥니다.",
+  "error.cowork.not_file": "파일 항목만 파일을 둡니다.",
+  "error.cowork.file_size": "파일은 {mib} MiB까지입니다.",
+  "error.cowork.no_file": "이 파일 항목에는 아직 파일이 없습니다.",
+  "error.cowork.not_room": "채팅방에서만 이야기하고 회의할 수 있습니다.",
+  "error.cowork.room_message":
+    "메시지는 비어 있지 않고 32 KiB 이하여야 합니다.",
+  "error.cowork.room_member": "이 공간의 사람과 봇만 방에 들어올 수 있습니다.",
+  "error.cowork.room_members": "한 방에는 사람과 봇이 {max}명까지 있습니다.",
+  "error.cowork.not_in_room": "그 봇은 이 방에 없습니다.",
+  "error.cowork.room_cursor": "방의 메시지가 바뀌었습니다. 다시 읽어 주세요.",
+  "error.cowork.meeting_live":
+    "이 방에서 이미 회의 중입니다. 그 회의를 끝낸 뒤 시작하세요.",
+  "error.cowork.meeting_ended": "이미 끝난 회의입니다.",
+  "error.cowork.unknown_meeting": "이 방에 그런 회의가 없습니다.",
   "error.document.author":
     "이 PC의 참여자만 문서를 쓸 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
   "error.document.unknown": "그런 문서가 없습니다.",

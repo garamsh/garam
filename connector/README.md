@@ -109,7 +109,8 @@ declarations in a namespace of its own, `org-<organization id>`
 (`grn:acme` is `org-acme`), under a plan's quota, through the cluster's
 API with the service account of the pod it runs in. It must run in the
 cluster it applies to; its account may write the declared kinds, list
-them, and make namespaces and `ResourceQuota` objects.
+them, and make namespaces, `ResourceQuota` objects and each namespace's
+claim, the Lease `garam-connector-claim` (get and create).
 
 Settings, read from the environment:
 
@@ -124,6 +125,12 @@ Settings, read from the environment:
   operator's own key and the connector never rotates it.
 - `GARAM_CONNECTOR_OPERATOR_TOKEN_URL`: where the operator exchanges
   its client assertion; `<server URL>/oauth/token` where absent.
+
+- `GARAM_CONNECTOR_MANAGER_RELEASE`: the release of the connector chart
+  whose manager hosts the default cluster's bots, as
+  `<release-namespace>/<release-name>`, installed with
+  `manager.machines.organizationNamespaces=true`. Each organization's
+  namespace is claimed for it (ADR-0313). Required.
 
 - `GARAM_CONNECTOR_LIMITS_FILE`: the absolute path of the plans file,
   JSON. No plan number is in code (ADR-0247 decision 1):
@@ -177,7 +184,12 @@ Applying, for each declaration of an instance:
   plan's `concurrentBots` and `requests.storage` at that number times the
   plan's `disk`. The namespace carries the organization's GRN in the
   annotation `garam.sh/organization`; a namespace of that name another
-  organization holds is reported `conflict`.
+  organization holds is reported `conflict`. Before its quota and any
+  object, the namespace is claimed for the manager's release with the
+  Lease `garam-connector-claim`, so the manager hosts its bots with no
+  restart (ADR-0313); a claim already naming that release is kept, and
+  one naming another release is never changed and the declaration is
+  reported `conflict`.
 - Each applied Bot carries its plan's machine size in the annotations
   `bot.garam.sh/machine-cpu`, `bot.garam.sh/machine-memory` and
   `bot.garam.sh/machine-disk`, written after the declaration so it cannot

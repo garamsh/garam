@@ -37,6 +37,25 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- toJson $watched -}}
 {{- end -}}
 
+{{/*
+Whether the manager hosts the Bots of every namespace claimed for this release, the default cluster's
+organization namespaces, which its connector makes and claims after install (garam ADR-0313). The
+manager then watches the Bots and the claims cluster-wide, and the chart renders no watched namespace,
+no claim and no connector: watchNamespaces and the connector are refused beside it.
+*/}}
+{{- define "garam-connector.organizationNamespacesOn" -}}
+{{- if .Values.manager.machines.organizationNamespaces -}}
+{{- if not .Values.manager.machines.enabled -}}
+{{- fail "manager.machines.organizationNamespaces needs manager.machines.enabled: the mode is the default cluster's" -}}
+{{- else if .Values.watchNamespaces -}}
+{{- fail "manager.machines.organizationNamespaces leaves watchNamespaces empty: the manager hosts each namespace claimed for this release" -}}
+{{- else if .Values.connector.enabled -}}
+{{- fail "manager.machines.organizationNamespaces needs connector.enabled=false: the default cluster's own connector applies and claims each organization's namespace" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{- define "garam-connector.labels" -}}
 app.kubernetes.io/part-of: garam-connector
 app.kubernetes.io/instance: {{ .Release.Name }}

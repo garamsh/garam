@@ -214,7 +214,14 @@ instance, first met here.
   machine of the new size once the cluster's memory holds it, and runs on
   in its machine until then; a naru machine is deleted and made again for it
   ([ADR-0311](./adr/0311-a-default-cluster-bot-whose-plan-size-changed-is-moved-to-a-machine-of-the-new-size-once-the-clusters-memory-holds-it.md),
-  #2870). A bot, its engine and its tools run in one mvmd machine, and a
+  #2870). The connector claims each organization's namespace it makes for
+  the manager's release, and the manager watches the Bots and claims of
+  every namespace, so a namespace made after install is hosted with no
+  restart
+  ([ADR-0313](./adr/0313-the-default-clusters-connector-claims-each-organizations-namespace-for-the-managers-release-and-the-manager-watches-the-bots-and-claims-of-every-namespace.md),
+  #2871). The cap counts the machines the manager made; machines other
+  callers of the same orchestrator made are not counted yet (#2869). A
+  bot, its engine and its tools run in one mvmd machine, and a
   machine's egress reaches the internet and garam alone.
 - **Decided, not built: the default cluster runs on plan settings, keeps
   the home IP and the hosts clean, and holds an organization's AI key
@@ -294,12 +301,20 @@ instance, first met here.
     Bot uses a key with `agent.auth: apiKey` and the key's name first in
     `agent.accounts`; placing one that names another organization's
     key, or a model the key does not allow, is refused, and the
-    default-cluster connector writes `llm.garam.sh/binding` and
+    default-cluster connector writes `llm.garam.sh/binding`,
+    `llm.garam.sh/host` (the model API's `host:port`) and
     `llm.garam.sh/env` (the engine's base URL through
     `$(MACHINE_GATEWAY)` and its key `$(MACHINE_LLM_TOKEN)`) from the
-    instance's organization alone. Not built: the manager reading those
-    annotations (#2701), and the platform recording `machine.llm-usage`
-    and `machine.llm-limit` (#2715). On a PC, the desktop reads the two
+    instance's organization alone. The manager binds the Bot's machine
+    to the binding's secret under a token it draws once for that
+    machine, puts the host on its gateway hosts and the variables, with
+    the token put in, in its environment, and refuses a Bot carrying
+    part of the three
+    ([ADR-0312](./adr/0312-the-default-cluster-manager-binds-a-bots-machine-to-its-organizations-model-key-under-a-token-it-draws-for-that-machine-and-leaves-the-gateway-address-to-the-runtime-inside.md),
+    #2701). Not built: the runtime inside the machine putting in its
+    gateway's address and handing the variables to the engine (#2701),
+    and the platform recording `machine.llm-usage` and
+    `machine.llm-limit` (#2715). On a PC, the desktop reads the two
     events from the Machine API's event log and shows each bot's usage
     of a model key on the Secrets screen
     ([ADR-0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)).

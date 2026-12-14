@@ -47,6 +47,10 @@ func NamespaceOf(org string) (string, error) {
 type Contained struct {
 	cluster Cluster
 	limits  connector.Limits
+	// release is the connector chart's release each namespace is
+	// claimed for, so that its manager hosts the namespace's bots once
+	// the namespace is made, with no restart (ADR-0313).
+	release string
 	// noCountCheck turns off the connector's own check of the plan's
 	// cap, so that a test shows the quota refuses alone.
 	noCountCheck bool
@@ -59,9 +63,9 @@ type Contained struct {
 var _ Applier = (*Contained)(nil)
 
 // NewContained answers an applier writing through cluster under
-// limits.
-func NewContained(cluster Cluster, limits connector.Limits) *Contained {
-	return &Contained{cluster: cluster, limits: limits,
+// limits, claiming each namespace it makes for release.
+func NewContained(cluster Cluster, limits connector.Limits, release string) *Contained {
+	return &Contained{cluster: cluster, limits: limits, release: release,
 		ensured: map[string]string{}}
 }
 
@@ -228,8 +232,9 @@ func capReached(stored []Stored, name string, limit int64) string {
 	return ""
 }
 
-// ensure makes the organization's namespace and its quota, once for
-// each plan the organization holds.
+// ensure makes the organization's namespace, its claim for the
+// manager's release and its quota, once for each plan the organization
+// holds.
 func (c *Contained) ensure(ctx context.Context, namespace, org string,
 	plan connector.Plan) error {
 	bots := *resource.NewQuantity(plan.ConcurrentBots, resource.DecimalSI)
@@ -245,6 +250,9 @@ func (c *Contained) ensure(ctx context.Context, namespace, org string,
 		return nil
 	}
 	if err := c.cluster.EnsureNamespace(ctx, namespace, org); err != nil {
+		return err
+	}
+	if err := c.cluster.EnsureClaim(ctx, namespace, c.release); err != nil {
 		return err
 	}
 	if err := c.cluster.EnsureQuota(ctx, namespace, hard); err != nil {

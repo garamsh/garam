@@ -79,7 +79,7 @@ func run(ctx context.Context, log *slog.Logger,
 	service, err := defaultcluster.NewService(ctx, defaultcluster.Config{
 		Store: defaultfile.New(files), Operator: garam, Token: operator,
 		Garam: garam, Version: version, Log: log,
-		Applier: defaultcluster.NewContained(kube, limits)})
+		Applier: defaultcluster.NewContained(kube, limits, cfg.ManagerRelease)})
 	if err != nil {
 		return err
 	}

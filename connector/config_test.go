@@ -195,6 +195,7 @@ func defaultEnv(overrides map[string]string) func(string) string {
 		connector.EnvOperator:        "grn:garam/iam/operator/default",
 		connector.EnvOperatorKeyFile: "/etc/garam/operator.pem",
 		connector.EnvLimitsFile:      "/etc/garam/limits.json",
+		connector.EnvManagerRelease:  "garam-system/garam",
 	}
 	for k, v := range overrides {
 		env[k] = v
@@ -213,6 +214,7 @@ func TestLoadDefault_TakesTheOperatorsTokenEndpointFromTheServer(t *testing.T) {
 		OperatorKeyFile:  "/etc/garam/operator.pem",
 		OperatorTokenURL: "https://machine.garam.example:8443/oauth/token",
 		LimitsFile:       "/etc/garam/limits.json",
+		ManagerRelease:   "garam-system/garam",
 	}, cfg)
 }
 
@@ -226,13 +228,16 @@ func TestLoadDefault_TheTokenEndpointOverrideWins(t *testing.T) {
 
 func TestLoadDefault_Refuses(t *testing.T) {
 	cases := map[string]map[string]string{
-		"no operator":               {connector.EnvOperator: ""},
-		"no key file":               {connector.EnvOperatorKeyFile: ""},
-		"a relative key file":       {connector.EnvOperatorKeyFile: "operator.pem"},
-		"a plain http token url":    {connector.EnvOperatorTokenURL: "http://issuer.example/t"},
-		"a relative limits file":    {connector.EnvLimitsFile: "limits.json"},
-		"a relative state dir":      {connector.EnvStateDir: "state"},
-		"a server url with a slash": {connector.EnvServerURL: "https://machine.garam.example/"},
+		"no operator":                     {connector.EnvOperator: ""},
+		"no key file":                     {connector.EnvOperatorKeyFile: ""},
+		"a relative key file":             {connector.EnvOperatorKeyFile: "operator.pem"},
+		"a plain http token url":          {connector.EnvOperatorTokenURL: "http://issuer.example/t"},
+		"a relative limits file":          {connector.EnvLimitsFile: "limits.json"},
+		"a relative state dir":            {connector.EnvStateDir: "state"},
+		"a server url with a slash":       {connector.EnvServerURL: "https://machine.garam.example/"},
+		"no manager release":              {connector.EnvManagerRelease: ""},
+		"a release with no name":          {connector.EnvManagerRelease: "garam-system"},
+		"a release namespace not a label": {connector.EnvManagerRelease: "Garam_System/garam"},
 	}
 	for name, overrides := range cases {
 		t.Run(name, func(t *testing.T) {

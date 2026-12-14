@@ -1,0 +1,108 @@
+package integration_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/lib/grn"
+	"github.com/garamsh/garam/platform/internal/org"
+)
+
+// registeredBotTeams gives w's organization a group and a project the
+// registered bot b and the member w.sender join, and answers their
+// GRNs.
+func registeredBotTeams(t *testing.T, w registrationWorld, b grn.GRN) (group, project grn.GRN) {
+	t.Helper()
+	ctx := context.Background()
+	group = grn.New(w.org.Identifier, org.ServiceTypeGroup, "reviewers")
+	project = grn.New(w.org.Identifier, org.ServiceTypeProject, "launch")
+	require.NoError(t, w.orgs.CreateGroup(ctx, org.NewGroup(group, "Reviewers", w.org, string(org.RoleAdmin))))
+	require.NoError(t, w.orgs.CreateProject(ctx, org.NewProject(project, "Launch", w.org)))
+	for _, m := range []grn.GRN{b, w.sender} {
+		require.NoError(t, w.orgs.AddGroupMember(ctx, group, m))
+		require.NoError(t, w.orgs.AddProjectMember(ctx, project, m))
+	}
+	return group, project
+}
+
+// TestPolicyOutbox_AnActiveRegisteredBotIsFedAsAPrincipalOfItsOrganization
+// holds ADR-0309 decisions 1 and 2 against the feed: a registered bot
+// has a state only while its registration is active, and that state is
+// an org bot's, a member of its organization under the teams and
+// projects it joined, so the roles they carry reach it. A request has
+// none, an approval marks it, and a start of the feed marks each active
+// one alone.
+func TestPolicyOutbox_AnActiveRegisteredBotIsFedAsAPrincipalOfItsOrganization(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "acme")
+	startFeed(t, w.pool)
+	orgID := w.org.String()
+
+	b, err := w.store.Request(ctx, w.org, w.owner, offer)
+	require.NoError(t, err)
+	group, project := registeredBotTeams(t, w, b.GRN)
+	assert.Nil(t, readEntityState(t, w.pool, "Iam::Bot", b.GRN.String()), "a requested bot is no principal yet")
+
+	before := outboxMarks(t, w.pool)["Iam::Bot "+b.GRN.String()]
+	_, err = w.store.Approve(ctx, b.GRN, b.SoulVersion)
+	require.NoError(t, err)
+	assert.Greater(t, outboxMarks(t, w.pool)["Iam::Bot "+b.GRN.String()], before, "the approval marks the bot")
+	assert.Equal(t, &entityState{
+		org: &orgID,
+		parents: []string{
+			"Iam::Org " + orgID, "Iam::OrgMembers " + orgID,
+			"Iam::Project " + project.String(), "Iam::Team " + group.String(),
+		},
+	}, readEntityState(t, w.pool, "Iam::Bot", b.GRN.String()))
+	assert.NotNil(t, readEntityState(t, w.pool, "Iam::User", w.owner.String()), "the owner stays a principal of their own")
+
+	_, err = w.pool.Exec(ctx, `DELETE FROM policy_outbox`)
+	require.NoError(t, err)
+	requested, err := w.store.Request(ctx, w.org, w.owner, offer)
+	require.NoError(t, err)
+	startFeed(t, w.pool)
+	marks := outboxMarks(t, w.pool)
+	assert.Contains(t, marks, "Iam::Bot "+b.GRN.String())
+	assert.NotContains(t, marks, "Iam::Bot "+requested.GRN.String())
+}
+
+// TestRegistrationStore_EndingTakesTheBotsMembershipsInOneTransaction
+// holds ADR-0309 decision 2: ending a registration, and a member's
+// leaving, which takes their registrations, remove the bot's group and
+// project memberships, so the bot holds no state and the roles go with
+// it. A person in the same group and project keeps their place, which
+// shows the delete is the bot's alone.
+func TestRegistrationStore_EndingTakesTheBotsMembershipsInOneTransaction(t *testing.T) {
+	ctx := context.Background()
+	w := newRegistrationWorld(t, "acme")
+	startFeed(t, w.pool)
+
+	ended := activeRegistration(t, w, w.owner)
+	group, project := registeredBotTeams(t, w, ended.GRN)
+	require.ElementsMatch(t, []grn.GRN{ended.GRN, w.sender}, groupMembers(t, w, group))
+
+	require.NoError(t, w.store.End(ctx, ended.GRN))
+	assert.Equal(t, []grn.GRN{w.sender}, groupMembers(t, w, group))
+	members, err := w.orgs.ListProjectMembers(ctx, project)
+	require.NoError(t, err)
+	assert.Equal(t, []grn.GRN{w.sender}, members)
+	assert.Nil(t, readEntityState(t, w.pool, "Iam::Bot", ended.GRN.String()), "an ended bot is no principal")
+	assert.Contains(t, outboxMarks(t, w.pool), "Iam::Bot "+ended.GRN.String())
+
+	left := activeRegistration(t, w, w.owner)
+	require.NoError(t, w.orgs.AddGroupMember(ctx, group, left.GRN))
+	require.ElementsMatch(t, []grn.GRN{left.GRN, w.sender}, groupMembers(t, w, group))
+	require.NoError(t, w.orgs.RemoveMember(ctx, w.org, w.owner, ""))
+	assert.Equal(t, []grn.GRN{w.sender}, groupMembers(t, w, group), "the owner's leaving takes the bot's memberships")
+	assert.Nil(t, readEntityState(t, w.pool, "Iam::Bot", left.GRN.String()))
+}
+
+func groupMembers(t *testing.T, w registrationWorld, group grn.GRN) []grn.GRN {
+	t.Helper()
+	members, err := w.orgs.ListGroupMembers(context.Background(), group)
+	require.NoError(t, err)
+	return members
+}

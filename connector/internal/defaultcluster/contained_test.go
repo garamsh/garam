@@ -26,6 +26,9 @@ const plans = `{
   "organizations": {"grn:b": "team"}
 }`
 
+// managerRelease is the connector chart's release whose manager hosts the default cluster's bots.
+const managerRelease = "garam-system/garam"
+
 func limits(t *testing.T) connector.Limits {
 	t.Helper()
 	l, err := connector.ParseLimits(strings.NewReader(plans))
@@ -61,7 +64,7 @@ func apply(t *testing.T, applier defaultcluster.Applier, instance defaultcluster
 
 func TestContained_EachOrganizationAppliesOnlyInItsNamespaceAndReportsOnlyItsObjects(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 
 	assert.Equal(t, declaration.Applied,
 		apply(t, applier, a, "id-a", object(t, "Bot", "org-a", "bot", nil)).Result)
@@ -85,7 +88,7 @@ func TestContained_EachOrganizationAppliesOnlyInItsNamespaceAndReportsOnlyItsObj
 
 func TestContained_APersonAppliesOnlyInTheirOwnNamespaceUnderThePersonalPlan(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	ada := defaultcluster.Instance{GRN: "grn:user-ada/iam/instance/1", Org: "grn:root/iam/user/ada"}
 
 	assert.Equal(t, declaration.Applied,
@@ -103,7 +106,7 @@ func TestContained_APersonAppliesOnlyInTheirOwnNamespaceUnderThePersonalPlan(t *
 
 func TestContained_NeitherOrganizationTouchesTheOthersNamespace(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	apply(t, applier, b, "id-b", object(t, "Bot", "org-b", "bot", nil))
 	before := len(kube.Calls())
 
@@ -119,7 +122,7 @@ func TestContained_NeitherOrganizationTouchesTheOthersNamespace(t *testing.T) {
 
 func TestContained_TheQuotaHoldsThePlansCapAndItsStorage(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 
 	apply(t, applier, a, "id-a", object(t, "Bot", "org-a", "bot", nil))
 	apply(t, applier, b, "id-b", object(t, "Bot", "org-b", "bot", nil))
@@ -136,7 +139,7 @@ func TestContained_TheQuotaHoldsThePlansCapAndItsStorage(t *testing.T) {
 
 func TestContained_EachBotCarriesTheMachineSizeOfItsOrganizationsPlanWhateverItsDeclarationAsks(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	asked := object(t, "Bot", "org-b", "bot", nil)
 	var parsed map[string]any
 	require.NoError(t, json.Unmarshal(asked, &parsed))
@@ -160,7 +163,7 @@ func TestContained_EachBotCarriesTheMachineSizeOfItsOrganizationsPlanWhateverIts
 
 func TestContained_ABotPastTheCapIsRefusedAndTheOthersKeepRunning(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	require.Equal(t, declaration.Applied,
 		apply(t, applier, a, "id-1", object(t, "Bot", "org-a", "first", nil)).Result)
 
@@ -176,7 +179,7 @@ func TestContained_ABotPastTheCapIsRefusedAndTheOthersKeepRunning(t *testing.T) 
 
 func TestContained_TheQuotaRefusesAlongWhereTheConnectorsCheckIsOff(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t)).WithoutCountCheck()
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease).WithoutCountCheck()
 	require.Equal(t, declaration.Applied,
 		apply(t, applier, a, "id-1", object(t, "Bot", "org-a", "first", nil)).Result)
 
@@ -202,7 +205,7 @@ func TestContained_RefusesWhereNoMachineCanHostTheBot(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			kube := clustertest.New()
-			applier := defaultcluster.NewContained(kube, limits(t))
+			applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 
 			outcome := apply(t, applier, a, "id", declared)
 
@@ -216,7 +219,7 @@ func TestContained_RefusesWhereNoMachineCanHostTheBot(t *testing.T) {
 func TestContained_InvalidAndHeldNamespacesAreReportedNotApplied(t *testing.T) {
 	kube := clustertest.New()
 	kube.Seed("org-a", "grn:someone-else", "Bot", "theirs")
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 
 	held := apply(t, applier, a, "id", object(t, "Bot", "org-a", "bot", nil))
 	odd := apply(t, applier, defaultcluster.Instance{GRN: "grn:X/iam/instance/1", Org: "grn:X"},
@@ -231,7 +234,7 @@ func TestContained_InvalidAndHeldNamespacesAreReportedNotApplied(t *testing.T) {
 
 func TestContained_DeleteTakesBackWhatTheDeclarationMade(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	for i := range 2 {
 		apply(t, applier, b, "id-"+strconv.Itoa(i), object(t, "Bot", "org-b", "bot-"+strconv.Itoa(i), nil))
 	}
@@ -260,7 +263,7 @@ func TestNamespaceOf(t *testing.T) {
 // the namespace, and the plan the limits file keys by either form.
 func TestContained_TheOrganizationAsThePlatformNamesItIsTheSameOrganization(t *testing.T) {
 	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t))
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	platform := defaultcluster.Instance{GRN: instanceB, Org: grn.Org("b").String()}
 
 	assert.Equal(t, declaration.Applied,
@@ -272,4 +275,27 @@ func TestContained_TheOrganizationAsThePlatformNamesItIsTheSameOrganization(t *t
 	outcome := apply(t, applier, platform, "id-x", object(t, "Bot", "team-a", "other", nil))
 	assert.Equal(t, declaration.Conflict, outcome.Result)
 	assert.Contains(t, outcome.Message, `"org-b"`)
+}
+
+func TestContained_ClaimsEachNamespaceItMakesForTheManagersRelease(t *testing.T) {
+	kube := clustertest.New()
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
+
+	assert.Equal(t, declaration.Applied, apply(t, applier, a, "id", object(t, "Bot", "org-a", "bot", nil)).Result)
+
+	assert.Equal(t, managerRelease, kube.Claim("org-a"))
+	assert.Equal(t, []string{"namespace org-a", "claim org-a", "quota org-a"}, kube.Calls()[:3],
+		"the namespace is claimed before anything is written in it")
+}
+
+func TestContained_ReportsANamespaceClaimedForAnotherReleaseAsAConflictAndWritesNothing(t *testing.T) {
+	kube := clustertest.New()
+	kube.SeedClaim("org-a", "grn:a", "other-system/garam")
+	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
+
+	outcome := apply(t, applier, a, "id", object(t, "Bot", "org-a", "bot", nil))
+
+	assert.Equal(t, declaration.Conflict, outcome.Result)
+	assert.Equal(t, "other-system/garam", kube.Claim("org-a"), "another release's claim is left as it is")
+	assert.Zero(t, kube.Count("org-a", "Bot"))
 }

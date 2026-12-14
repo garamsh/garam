@@ -26,6 +26,7 @@ type Memory struct {
 
 type namespace struct {
 	org     string
+	claim   string
 	quota   map[string]resource.Quantity
 	objects map[string]map[string]any // kind/name -> object
 }
@@ -96,6 +97,29 @@ func (m *Memory) Annotations(name, kind, objectName string) map[string]string {
 	return out
 }
 
+// Claim answers the release the namespace is claimed for, empty where
+// it is claimed for none.
+func (m *Memory) Claim(name string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if n := m.namespaces[name]; n != nil {
+		return n.claim
+	}
+	return ""
+}
+
+// SeedClaim claims the namespace for release, as another writer would.
+func (m *Memory) SeedClaim(name, org, release string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := m.namespaces[name]
+	if n == nil {
+		n = &namespace{org: org, objects: map[string]map[string]any{}}
+		m.namespaces[name] = n
+	}
+	n.claim = release
+}
+
 // Seed puts an object into the namespace as written by another owner,
 // past the quota's check.
 func (m *Memory) Seed(name, org, kind, objectName string) {
@@ -124,6 +148,22 @@ func (m *Memory) EnsureNamespace(_ context.Context, name, org string) error {
 		return nil
 	}
 	m.namespaces[name] = &namespace{org: org, objects: map[string]map[string]any{}}
+	return nil
+}
+
+// EnsureClaim implements defaultcluster.Cluster.
+func (m *Memory) EnsureClaim(_ context.Context, name, holder string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.record("claim " + name)
+	n := m.namespaces[name]
+	switch n.claim {
+	case "":
+		n.claim = holder
+	case holder:
+	default:
+		return defaultcluster.ErrNamespaceHeld
+	}
 	return nil
 }
 

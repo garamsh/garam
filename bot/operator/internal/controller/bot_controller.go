@@ -338,27 +338,29 @@ func (r *BotReconciler) writeBotStatus(ctx context.Context, bot *botv1.Bot) erro
 	return nil
 }
 
-// SetupWithManager sets the reconciler up with mgr. A Bot is woken by what it owns, by its Pod, by its
-// namespace's claim, and by the connector's trust bundle and garam's root, whose every change is copied
-// out. Where Bots run in Machines, a queued Bot is also woken when a Machine frees a place.
+// SetupWithManager sets the reconciler up with mgr. A Bot is woken by its namespace's claim, and where
+// it runs as a Pod by what it owns, by its Pod, and by the connector's trust bundle and garam's root,
+// whose every change is copied out. Where Bots run in Machines nothing of a Pod is built or read, so
+// the manager watches the Bots and the claims alone, which is all the default cluster's ClusterRole
+// names (ADR-0313), and a queued Bot is also woken when a Machine frees a place.
 func (r *BotReconciler) SetupWithManager(mgr ctrl.Manager) error {
-	builder := ctrl.NewControllerManagedBy(mgr)
+	builder := ctrl.NewControllerManagedBy(mgr).
+		For(&botv1.Bot{}).
+		Watches(&coordinationv1.Lease{}, handler.EnqueueRequestsFromMapFunc(r.botsOfClaim)).
+		Named("bot")
+	if r.Machines != nil {
+		return builder.WatchesRawSource(r.machineQueueSource()).Complete(r)
+	}
 	if r.RootCache != nil {
 		builder = builder.WatchesRawSource(source.Kind(r.RootCache, client.Object(&corev1.ConfigMap{}),
 			handler.EnqueueRequestsFromMapFunc(r.botsOfTrust)))
 	}
-	if r.Machines != nil {
-		builder = builder.WatchesRawSource(r.machineQueueSource())
-	}
 	return builder.
-		For(&botv1.Bot{}).
 		Owns(&appsv1.StatefulSet{}).
 		Owns(&corev1.ServiceAccount{}).
 		Owns(&corev1.ConfigMap{}).
 		Watches(&corev1.Pod{}, handler.EnqueueRequestsFromMapFunc(botOfPod)).
-		Watches(&coordinationv1.Lease{}, handler.EnqueueRequestsFromMapFunc(r.botsOfClaim)).
 		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.botsOfTrust)).
-		Named("bot").
 		Complete(r)
 }
 

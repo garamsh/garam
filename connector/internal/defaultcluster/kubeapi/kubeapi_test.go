@@ -158,3 +158,44 @@ func mustJSON(t *testing.T, v any) string {
 	require.NoError(t, err)
 	return string(b)
 }
+
+const claimPath = "/apis/coordination.k8s.io/v1/namespaces/org-a/leases"
+
+func TestClient_ClaimsTheNamespaceForTheRelease(t *testing.T) {
+	fake := newAPI()
+	fake.status["GET "+claimPath+"/garam-connector-claim"] = http.StatusNotFound
+	fake.status["POST "+claimPath] = http.StatusCreated
+	c := client(t, fake)
+
+	require.NoError(t, c.EnsureClaim(t.Context(), "org-a", "garam-system/garam"))
+
+	var lease struct {
+		Kind     string
+		Metadata struct{ Name, Namespace string }
+		Spec     struct{ HolderIdentity string }
+	}
+	require.NoError(t, json.Unmarshal([]byte(fake.bodies["POST "+claimPath]), &lease))
+	assert.Equal(t, "Lease", lease.Kind)
+	assert.Equal(t, "garam-connector-claim", lease.Metadata.Name)
+	assert.Equal(t, "org-a", lease.Metadata.Namespace)
+	assert.Equal(t, "garam-system/garam", lease.Spec.HolderIdentity)
+}
+
+func TestClient_KeepsTheClaimItMadeAndRefusesAnotherReleases(t *testing.T) {
+	for holder, held := range map[string]bool{"garam-system/garam": false, "other-system/garam": true} {
+		t.Run(holder, func(t *testing.T) {
+			fake := newAPI()
+			fake.answers["GET "+claimPath+"/garam-connector-claim"] = `{"spec":{"holderIdentity":"` + holder + `"}}`
+			c := client(t, fake)
+
+			err := c.EnsureClaim(t.Context(), "org-a", "garam-system/garam")
+
+			if held {
+				assert.ErrorIs(t, err, defaultcluster.ErrNamespaceHeld)
+			} else {
+				assert.NoError(t, err)
+			}
+			assert.Len(t, fake.requests, 1, "a claim already made is never written")
+		})
+	}
+}

@@ -38,3 +38,30 @@ func (s *scheduler) ServiceShutdown() error {
 	}
 	return nil
 }
+
+// meetings wakes the bots the personal Cowork's meetings name when each
+// starts, while the app runs (ADR-0295). It binds nothing to the page.
+type meetings struct {
+	wakes *app.MeetingWakes
+	// done closes when the sweeps have stopped.
+	done chan struct{}
+}
+
+// ServiceStartup starts the sweeps, which ctx ends with the app.
+func (m *meetings) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	m.done = make(chan struct{})
+	go func() {
+		defer close(m.done)
+		m.wakes.Run(ctx, func(err error) { log.Print(err) })
+	}()
+	return nil
+}
+
+// ServiceShutdown waits for the sweeps to stop, so that no wake writes
+// to the hub's database once main closes it.
+func (m *meetings) ServiceShutdown() error {
+	if m.done != nil {
+		<-m.done
+	}
+	return nil
+}

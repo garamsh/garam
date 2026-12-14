@@ -12,7 +12,7 @@ import (
 )
 
 func toolsOver(m *messages) bottool.Service {
-	return bottool.NewService(m, participants{}, newDocuments(), newBoard(), owned(), nil, never)
+	return bottool.NewService(m, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, never)
 }
 
 func TestCall_KeepsTheToolUseOfATask(t *testing.T) {

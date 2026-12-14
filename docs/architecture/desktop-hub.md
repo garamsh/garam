@@ -409,7 +409,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
   `list_versions`, `undo_version`, `read_canvas`, `export_canvas_page`,
   `list_products`, `read_product`, `list_items`, `read_item`,
-  `create_item`, `change_item`, `hand_on_item` and `finish_item`. The sender is the Bot the call came
+  `create_item`, `change_item`, `hand_on_item` and `finish_item`, and
+  the Cowork's fifteen (`find_in_cowork`, `read_node`, `create_page`,
+  `edit_node`, `schedule_meeting`, `add_todo`, `assign_todo`,
+  `finish_todo`, `write_meeting_notes`, `post_in_room`, `recall`,
+  `read_memory`, `remember`, `revise_memory` and `forget`; the list is
+  [bots.md](./bots.md)'s). The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one
   was refused or that it is held for the owner. A document a bot
@@ -625,6 +630,20 @@ platform's, in [organizations.md](./organizations.md) and
   Cowork's pins, the personal
   space's and each organization's, are this PC's, in
   `cowork-pins.json` beside `hub.db` (ADR 0291).
+- Every bot is served the Cowork's tools in its own Cowork
+  (`bottool.Coworks`): a personal bot the personal Cowork through
+  `bottool.PersonalCowork` over the disk store, as its participant, on
+  every node but the trash's and another bot's memory; a registered bot
+  its organization's through `account.BotCowork`, with its own
+  credential, as the board is. A to-do a bot writes naming no one
+  accountable is the owner's to answer for. Each bot keeps its own drawer
+  `.memory/<participant id>` on this PC (`.memory/<slug>` on the
+  platform), which only it writes and the owner reads. A write in the
+  personal Cowork that newly mentions or names a bot of this PC wakes
+  it by a chat from the writer, a bot's in its task, the owner's from
+  `CoworkService`; `MeetingWakes` sweeps the tree every 30 seconds and
+  wakes the bots a meeting names when it starts, by the owner's chat as
+  an automation fires; the platform wakes its own (ADR 0295).
 
 ## Organizations
 
@@ -706,7 +725,7 @@ platform's, in [organizations.md](./organizations.md) and
   Ending a registration, by either side, removes the bot from this PC
   and tells the owner on screen (`registeredbot:ended`); it never
   becomes a personal bot, and what it built belongs to the organization.
-  A registered bot is served the messaging tools alone
+  A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - `internal/botaccess/` is the one rule table for who opens whose chat
   or mailbox: the owner and a personal bot open another bot's, a
@@ -775,6 +794,9 @@ platform's, in [organizations.md](./organizations.md) and
 - [ADR 0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
   — a schedule's and a to-do's fixed fields kept in the node file's
   head, and a bot's runs on its to-do
+- [ADR 0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
+  — a bot finds, acts, wakes and remembers in its Cowork through the
+  hub's fifteen Cowork tools, with its own memory drawer
 - [ADR 0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens, with pins kept on this PC for every space
 - [ADR 0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)

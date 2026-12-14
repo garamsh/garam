@@ -5,6 +5,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
@@ -61,3 +62,65 @@ func (signedOutBoard) Orders(context.Context, string) ([]bottool.Order, error) {
 func (signedOutBoard) Order(context.Context, string, string) (bottool.OrderDetail, error) {
 	return bottool.OrderDetail{}, errSignedOut
 }
+
+// coworkOf answers the organization's Cowork the registered bots act
+// in: the platform as each bot itself where the PC has an account, else
+// one that asks to sign in.
+func coworkOf(platform registeredbot.Platform, acting account.Acting) bottool.Cowork {
+	if p, ok := platform.(interface {
+		Cowork(account.Acting) bottool.Cowork
+	}); ok {
+		return p.Cowork(acting)
+	}
+	return signedOutCowork{}
+}
+
+// signedOutCowork is the bottool.Cowork of a PC with no account: every
+// call says to sign in.
+type signedOutCowork struct{}
+
+var _ bottool.Cowork = signedOutCowork{}
+
+func (signedOutCowork) Self(context.Context, string) (string, error) { return "", errSignedOut }
+
+func (signedOutCowork) Children(context.Context, string, string) ([]document.Node, error) {
+	return nil, errSignedOut
+}
+
+func (signedOutCowork) Node(context.Context, string, string) (document.Node, error) {
+	return document.Node{}, errSignedOut
+}
+
+func (signedOutCowork) Search(context.Context, string, string, string) ([]document.Node, error) {
+	return nil, errSignedOut
+}
+
+func (signedOutCowork) Backlinks(context.Context, string, string) ([]document.Node, error) {
+	return nil, errSignedOut
+}
+
+func (signedOutCowork) Create(context.Context, string, document.NodeDraft) (document.Node, error) {
+	return document.Node{}, errSignedOut
+}
+
+func (signedOutCowork) Change(context.Context, string, string, document.NodeChange) (document.Node, error) {
+	return document.Node{}, errSignedOut
+}
+
+func (signedOutCowork) Memory(context.Context, string, string, string) ([]document.Node, error) {
+	return nil, errSignedOut
+}
+
+func (signedOutCowork) MemoryNode(context.Context, string, string) (document.Node, error) {
+	return document.Node{}, errSignedOut
+}
+
+func (signedOutCowork) Remember(context.Context, string, document.NodeDraft) (document.Node, error) {
+	return document.Node{}, errSignedOut
+}
+
+func (signedOutCowork) ChangeMemory(context.Context, string, string, document.NodeChange) (document.Node, error) {
+	return document.Node{}, errSignedOut
+}
+
+func (signedOutCowork) Forget(context.Context, string, string) error { return errSignedOut }

@@ -51,6 +51,8 @@ func TestContained_ABotIsBoundToItsOwnOrganizationsModelKeyAlone(t *testing.T) {
 	assert.Equal(t, ours, annotations[defaultcluster.AnnotationLLMBinding])
 	assert.NotContains(t, annotations, "llm.garam.sh/other")
 	assert.Equal(t, "y", annotations["kept"])
+	assert.Equal(t, "api.anthropic.com:443", annotations[defaultcluster.AnnotationLLMHost],
+		"the machine's gateway carries the model API's host for the key")
 	var env map[string]string
 	require.NoError(t, json.Unmarshal([]byte(annotations[defaultcluster.AnnotationLLMEnv].(string)), &env))
 	assert.Equal(t, map[string]string{
@@ -68,6 +70,7 @@ func TestContained_OnlyABotThatUsesAKeyIsBound(t *testing.T) {
 	require.Equal(t, declaration.Applied, apply(t, applier, a, "id-a",
 		object(t, "Bot", "org-a", "bot", nil)).Result)
 	assert.NotContains(t, annotationsOf(kube, "org-a"), defaultcluster.AnnotationLLMBinding)
+	assert.NotContains(t, annotationsOf(kube, "org-a"), defaultcluster.AnnotationLLMHost)
 
 	refused := apply(t, applier, b, "id-b", keyed(t, "org-b", "acp", nil))
 	assert.Equal(t, declaration.Refused, refused.Result)

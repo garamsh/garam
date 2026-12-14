@@ -189,7 +189,9 @@ Applying, for each declaration of an instance:
 - `refused`, with the reason in the message, is a declaration the place
   will not carry: a `BotPool` or a Bot naming a pool (a pod does not run a
   user's code), a `WorkspaceClass` of another provider than
-  `workspaceProvider`, and a Bot past the plan's cap. The connector counts
+  `workspaceProvider`, and a Bot past the plan's cap, which also carries
+  interface 4's `reason` `concurrentBotCap` (release 0.7.0) so garam tells
+  the organization (garam#2744). The connector counts
   the namespace's Bots first, and the quota refuses the object alone where
   that count is wrong.
 - The connector does not make a machine: the manager's Workspace

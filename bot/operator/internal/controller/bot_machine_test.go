@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -18,9 +19,12 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/machinehost"
+	"github.com/garamsh/garam/bot/pkg/diskusage"
 	"github.com/garamsh/garam/bot/pkg/naruworkspace"
 )
 
@@ -31,6 +35,8 @@ const machineGiB = 1 << 30
 type machineProvider struct {
 	egress   bool
 	machines map[v1alpha1.Name]v1alpha1.Spec
+	status   map[v1alpha1.Name]v1alpha1.Status
+	full     map[v1alpha1.Name]bool
 }
 
 func (p *machineProvider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
@@ -49,9 +55,24 @@ func (p *machineProvider) Create(_ context.Context, name v1alpha1.Name, spec v1a
 func (p *machineProvider) List(context.Context) ([]v1alpha1.Workspace, error) {
 	var out []v1alpha1.Workspace
 	for name, spec := range p.machines {
-		out = append(out, v1alpha1.Workspace{Name: name, Spec: spec})
+		out = append(out, v1alpha1.Workspace{Name: name, Spec: spec, Status: p.status[name]})
 	}
 	return out, nil
+}
+
+func (p *machineProvider) Stop(_ context.Context, name v1alpha1.Name, _ time.Duration) (v1alpha1.Workspace, error) {
+	p.status[name] = v1alpha1.Status{Phase: v1alpha1.PhaseStopped}
+	return v1alpha1.Workspace{Name: name, Spec: p.machines[name], Status: p.status[name]}, nil
+}
+
+// Exec answers the runtime's disk verb: the data volume is full where full says so.
+func (p *machineProvider) Exec(_ context.Context, name v1alpha1.Name, _ v1alpha1.ExecRequest) (v1alpha1.ExecResult, error) {
+	usage := diskusage.Usage{SizeBytes: 10 * machineGiB, AvailableBytes: machineGiB}
+	if p.full[name] {
+		usage.AvailableBytes = 0
+	}
+	out, err := json.Marshal(usage)
+	return v1alpha1.ExecResult{Stdout: out}, err
 }
 
 func (p *machineProvider) Delete(_ context.Context, name v1alpha1.Name) error {
@@ -83,7 +104,10 @@ func newMachineCluster(t *testing.T, capacity int, egress bool) *machineCluster 
 	require.NoError(t, botv1.AddToScheme(scheme))
 	require.NoError(t, coordinationv1.AddToScheme(scheme))
 	kube := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&botv1.Bot{}).Build()
-	provider := &machineProvider{egress: egress, machines: map[v1alpha1.Name]v1alpha1.Spec{}}
+	provider := &machineProvider{
+		egress: egress, machines: map[v1alpha1.Name]v1alpha1.Spec{},
+		status: map[v1alpha1.Name]v1alpha1.Status{}, full: map[v1alpha1.Name]bool{},
+	}
 	host, err := machinehost.New(provider, machinehost.Config{
 		Image: "registry.example/garam-bot@sha256:" + fmt.Sprintf("%064d", 1), Command: []string{"/garam-bot", "run"},
 		Cap: capacity, MemoryBytes: 12 * machineGiB,
@@ -92,6 +116,7 @@ func newMachineCluster(t *testing.T, capacity int, egress bool) *machineCluster 
 	require.NoError(t, err)
 	return &machineCluster{t: t, client: kube, provider: provider, r: &BotReconciler{
 		Client: kube, Scheme: scheme, Release: "garam-system/garam", Machines: host, MachineCap: capacity,
+		machineWake: make(chan event.GenericEvent, 1),
 	}}
 }
 
@@ -166,7 +191,7 @@ func TestReconcileMachine_QueuesTheBotPastTheClusterCapAndSaysWhereItWaits(t *te
 	assert.Contains(t, running.Message, "position 1 of 2")
 	assert.Contains(t, condition(got4, botv1.ConditionRunning).Message, "position 2 of 2")
 	available := condition(got3, botv1.ConditionAvailable)
-	assert.Equal(t, reasonWaitingForWorkspace, available.Reason, "a reason STA-2 names, so the platform reads it")
+	assert.Equal(t, reasonQueued, available.Reason, "STA-2's Queued (release 0.12.0), so the platform reads it")
 	assert.Equal(t, running.Message, available.Message)
 }
 
@@ -221,6 +246,69 @@ func TestReconcileMachine_DeletesTheMachineOfABotThatIsGone(t *testing.T) {
 
 	assert.Contains(t, c.provider.machines, machinehost.NameOf(kept.UID))
 	assert.NotContains(t, c.provider.machines, machinehost.NameOf(gone.UID))
+}
+
+func TestReconcileMachine_WakesTheQueuedBotsWhenAMachineIsFreed(t *testing.T) {
+	c := newMachineCluster(t, 2, true)
+	c.claim("org-a", "garam-system/garam")
+	kept, running, queued := c.bot("org-a", "kept", nil), c.bot("org-a", "running", nil), c.bot("org-a", "queued", nil)
+	c.reconcile(kept)
+	c.reconcile(running)
+	got, _ := c.reconcile(queued)
+	require.Equal(t, reasonQueued, condition(got, botv1.ConditionRunning).Reason)
+	require.Empty(t, c.r.machineWake, "nothing was freed yet")
+
+	require.NoError(t, c.client.Delete(t.Context(), running))
+	_, err := c.r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(running)})
+	require.NoError(t, err)
+
+	require.Len(t, c.r.machineWake, 1, "the sweep that freed the Machine wakes the queue")
+	assert.Equal(t, []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(queued)}},
+		c.r.queuedBots(t.Context(), (<-c.r.machineWake).Object), "a wake reaches the queued Bots alone")
+	got, _ = c.reconcile(queued)
+	assert.Equal(t, reasonBotRunning, condition(got, botv1.ConditionRunning).Reason, "it takes the freed place")
+}
+
+func TestReconcileMachine_StopsABotThatFillsItsDiskSaysSoAndWakesTheQueue(t *testing.T) {
+	c := newMachineCluster(t, 1, true)
+	c.claim("org-a", "garam-system/garam")
+	full, queued := c.bot("org-a", "full", nil), c.bot("org-a", "queued", nil)
+	c.reconcile(full)
+	got, _ := c.reconcile(queued)
+	require.Equal(t, reasonQueued, condition(got, botv1.ConditionRunning).Reason)
+
+	c.provider.full["bot-uid-01"] = true
+	got, _ = c.reconcile(full)
+
+	assert.Equal(t, reasonDiskFull, condition(got, botv1.ConditionRunning).Reason)
+	assert.Equal(t, metav1.ConditionFalse, condition(got, botv1.ConditionAvailable).Status)
+	assert.Equal(t, reasonDiskFull, condition(got, botv1.ConditionAvailable).Reason)
+	assert.Equal(t, v1alpha1.PhaseStopped, c.provider.status["bot-uid-01"].Phase)
+	require.Len(t, c.r.machineWake, 1, "the stop freed a place, which wakes the queue")
+	<-c.r.machineWake
+	got, _ = c.reconcile(queued)
+	assert.Equal(t, reasonBotRunning, condition(got, botv1.ConditionRunning).Reason, "it takes the freed place")
+
+	got, _ = c.reconcile(full)
+	assert.Equal(t, reasonDiskFull, condition(got, botv1.ConditionAvailable).Reason, "the bot stays stopped")
+	assert.Empty(t, c.r.machineWake, "a stop already made frees nothing again")
+}
+
+func TestReconcileMachine_SaysWhyTheClusterStoppedABotsMachine(t *testing.T) {
+	for stop, reason := range map[string]string{v1alpha1.StopEgressLimit: reasonEgressLimit, "maintenance": reasonStopped} {
+		t.Run(stop, func(t *testing.T) {
+			c := newMachineCluster(t, 6, true)
+			c.claim("org-a", "garam-system/garam")
+			bot := c.bot("org-a", "triage", nil)
+			c.reconcile(bot)
+			c.provider.status["bot-uid-01"] = v1alpha1.Status{Phase: v1alpha1.PhaseStopped, Reason: stop}
+
+			got, _ := c.reconcile(bot)
+
+			assert.Equal(t, metav1.ConditionFalse, condition(got, botv1.ConditionRunning).Status)
+			assert.Equal(t, reason, condition(got, botv1.ConditionAvailable).Reason)
+		})
+	}
 }
 
 func TestReconcileMachine_GivesABotWhosePlanSizeChangedAMachineOfTheNewSize(t *testing.T) {

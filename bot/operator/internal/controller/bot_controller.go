@@ -18,6 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -67,6 +68,9 @@ type BotReconciler struct {
 	// the cluster's cap of Machines, which a queued Bot's status names.
 	Machines   *machinehost.Host
 	MachineCap int
+	// machineWake carries a wake of the queued Bots when a Machine frees a place, and is nil where
+	// Machines is.
+	machineWake chan event.GenericEvent
 
 	// Tools is where each Bot's tools are copied for the chart's tool proxy, and nil where the proxy is
 	// off. Where it is set, every claimed Bot is reconciled again each toolRefresh.
@@ -336,12 +340,15 @@ func (r *BotReconciler) writeBotStatus(ctx context.Context, bot *botv1.Bot) erro
 
 // SetupWithManager sets the reconciler up with mgr. A Bot is woken by what it owns, by its Pod, by its
 // namespace's claim, and by the connector's trust bundle and garam's root, whose every change is copied
-// out.
+// out. Where Bots run in Machines, a queued Bot is also woken when a Machine frees a place.
 func (r *BotReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	builder := ctrl.NewControllerManagedBy(mgr)
 	if r.RootCache != nil {
 		builder = builder.WatchesRawSource(source.Kind(r.RootCache, client.Object(&corev1.ConfigMap{}),
 			handler.EnqueueRequestsFromMapFunc(r.botsOfTrust)))
+	}
+	if r.Machines != nil {
+		builder = builder.WatchesRawSource(r.machineQueueSource())
 	}
 	return builder.
 		For(&botv1.Bot{}).

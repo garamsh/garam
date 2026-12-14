@@ -39,6 +39,9 @@ type Outcome struct {
 	Generation int64  `json:"generation"`
 	Outcome    string `json:"outcome"`
 	Message    string `json:"message,omitempty"`
+	// Reason is why a refused outcome was refused (DECL-12, release
+	// 0.7.0).
+	Reason string `json:"reason,omitempty"`
 }
 
 // ReportedObject is one own object of the report (REP-2).

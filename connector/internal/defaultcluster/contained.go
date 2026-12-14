@@ -108,7 +108,7 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 			return declaration.Outcome{}, err
 		}
 		if reason := capReached(stored, name, plan.ConcurrentBots); reason != "" {
-			return outcome(declaration.Refused, "%s", reason)
+			return pastCap(outcome(declaration.Refused, "%s", reason))
 		}
 	}
 	object := change.Object
@@ -133,14 +133,21 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 	}
 	switch err := c.cluster.Put(ctx, namespace, kind, name, marked); {
 	case errors.Is(err, ErrQuota):
-		return outcome(declaration.Refused, "the organization's plan admits "+
+		return pastCap(outcome(declaration.Refused, "the organization's plan admits "+
 			"%d concurrent bots and the namespace's quota refuses another",
-			plan.ConcurrentBots)
+			plan.ConcurrentBots))
 	case err != nil:
 		c.forget(namespace)
 		return declaration.Outcome{}, err
 	}
 	return outcome(declaration.Applied, "")
+}
+
+// pastCap marks a refusal as one of the plan's cap of concurrent bots,
+// which garam keeps as a notice to the organization (garam#2744).
+func pastCap(refused declaration.Outcome, err error) (declaration.Outcome, error) {
+	refused.Reason = declaration.ReasonConcurrentBotCap
+	return refused, err
 }
 
 // The annotations a Bot carries for the size of the machine the organization's plan gives it, which

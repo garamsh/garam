@@ -53,11 +53,19 @@ const (
 	Refused Result = "refused"
 )
 
+// ReasonConcurrentBotCap is the reason of a Refused outcome for a Bot
+// past the cap of concurrent bots its organization's plan admits,
+// which garam acts on (interface 4 DECL-12, release 0.7.0).
+const ReasonConcurrentBotCap = "concurrentBotCap"
+
 // Outcome is one declaration's result at a generation.
 type Outcome struct {
 	Generation int64
 	Result     Result
 	Message    string
+	// Reason is why a Refused outcome was refused, for garam to act on,
+	// and empty for any other outcome or a refusal garam does not act on.
+	Reason string
 }
 
 // Outcomes is every declaration's outcome, by identifier, under the

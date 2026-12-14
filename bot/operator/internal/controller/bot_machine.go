@@ -13,8 +13,13 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+	"sigs.k8s.io/controller-runtime/pkg/source"
 
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/machinehost"
 )
 
@@ -28,18 +33,28 @@ const (
 
 // Reasons of a Bot's conditions where its Machine, and not a Pod, runs it.
 const (
-	// reasonQueued is a Bot that waits for the cluster's cap of Machines or its memory: the Running
-	// condition's reason, and the Available condition says WaitingForWorkspace (STA-2).
+	// reasonQueued is a Bot that waits for the cluster's cap of Machines or its memory: the reason of
+	// its Running condition, and of its Available condition, STA-2's Queued from interface 1's release
+	// 0.12.0, whose message carries its place as "position N of M".
 	reasonQueued = "Queued"
 	// reasonRefused is a Bot the workspace provider cannot host, whose Available condition is Failed.
 	reasonRefused = "Refused"
-	// reasonWaitingForWorkspace is the STA-2 reason of the Available condition of a queued Bot; its
-	// refused Bot's is reasonFailed.
-	reasonWaitingForWorkspace = "WaitingForWorkspace"
+	// reasonDiskFull is a Bot whose Machine the host stopped because its data volume, the size the
+	// organization's plan gives it, was full: the reason of its Running condition, and of its Available
+	// condition, STA-2's DiskFull from interface 1's release 0.12.0.
+	reasonDiskFull = "DiskFull"
+	// reasonEgressLimit is a Bot whose Machine its place stopped for its egress: STA-2's EgressLimit
+	// from interface 1's release 0.11.0.
+	reasonEgressLimit = "EgressLimit"
+	// reasonStoppedByPlace is a Bot whose Machine its place stopped for a reason this release does not
+	// name, whose Available condition is reasonStopped.
+	reasonStoppedByPlace = "StoppedByPlace"
+	// reasonStopped is STA-2's Stopped: nothing runs the Bot.
+	reasonStopped = "Stopped"
 )
 
-// machinePoll is how soon a Bot hosted in a Machine is looked at again: a Machine that frees a place
-// wakes no Bot of the queue, and a process that ended wakes none either.
+// machinePoll is how soon a Bot hosted in a Machine is looked at again, for a process that ended. A
+// Machine that frees a place wakes the queued Bots at once (wakeQueue).
 const machinePoll = 15 * time.Second
 
 // +kubebuilder:rbac:groups=bot.garam.sh,resources=bots,verbs=get;list;watch
@@ -65,8 +80,12 @@ func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) 
 			self = bot
 		}
 	}
-	if err := r.Machines.Sweep(ctx, live); err != nil {
+	freed, err := r.Machines.Sweep(ctx, live)
+	if err != nil {
 		return ctrl.Result{}, err
+	}
+	if freed {
+		r.wakeQueue()
 	}
 	if self == nil {
 		return ctrl.Result{}, nil
@@ -97,6 +116,9 @@ func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) 
 	placement, err := r.Machines.Place(ctx, request, waiting)
 	if err != nil {
 		return ctrl.Result{}, err
+	}
+	if placement.Freed {
+		r.wakeQueue()
 	}
 	setPlacement(self, placement, r.MachineCap)
 	return ctrl.Result{RequeueAfter: machinePoll}, r.writeBotStatus(ctx, self)
@@ -182,10 +204,12 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 		message := fmt.Sprintf("Waiting for a machine: position %d of %d in the queue. The cluster runs at most %d machines at once.",
 			placement.Position, placement.Waiting, capacity)
 		setBotCondition(bot, metav1.ConditionFalse, reasonQueued, message)
-		setAvailable(bot, reasonWaitingForWorkspace, message)
+		setAvailable(bot, reasonQueued, message)
 	case machinehost.Refused:
 		setBotCondition(bot, metav1.ConditionFalse, reasonRefused, placement.Reason)
 		setAvailable(bot, reasonFailed, "Refused: "+placement.Reason)
+	case machinehost.Stopped:
+		setStopped(bot, placement.StopReason)
 	case machinehost.Starting:
 		message := "The bot's machine is starting."
 		if placement.Reason != "" {
@@ -203,10 +227,66 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 	}
 }
 
+// setStopped writes why the Bot's Machine is stopped into its Running and Available conditions.
+func setStopped(bot *botv1.Bot, stopReason string) {
+	const stays = " It stays stopped until someone answerable for the bot starts it."
+	switch stopReason {
+	case machinehost.StopDiskFull:
+		message := "The bot's machine was stopped: its data volume, the disk the organization's plan gives it, is full." + stays
+		setBotCondition(bot, metav1.ConditionFalse, reasonDiskFull, message)
+		setAvailable(bot, reasonDiskFull, message)
+	case workspace.StopEgressLimit:
+		message := "The cluster stopped the bot's machine for its egress: more tries at a mail port, or more new " +
+			"connections, than it allows." + stays
+		setBotCondition(bot, metav1.ConditionFalse, reasonEgressLimit, message)
+		setAvailable(bot, reasonEgressLimit, message)
+	default:
+		message := "The cluster stopped the bot's machine: " + stopReason + "." + stays
+		setBotCondition(bot, metav1.ConditionFalse, reasonStoppedByPlace, message)
+		setAvailable(bot, reasonStopped, message)
+	}
+}
+
 // setAvailable writes bot's Available condition (STA-2), for the generation it was built from.
 func setAvailable(bot *botv1.Bot, reason, message string) {
 	meta.SetStatusCondition(&bot.Status.Conditions, metav1.Condition{
 		Type: botv1.ConditionAvailable, Status: metav1.ConditionFalse, Reason: reason, Message: message,
 		ObservedGeneration: bot.Generation,
 	})
+}
+
+// machineQueueSource is the source of the wakes of the queued Bots, which wakeQueue sends.
+func (r *BotReconciler) machineQueueSource() source.Source {
+	r.machineWake = make(chan event.GenericEvent, 1)
+	return source.Channel(r.machineWake, handler.EnqueueRequestsFromMapFunc(r.queuedBots))
+}
+
+// wakeQueue asks for every queued Bot to be reconciled now, after a Machine freed a place, so the
+// first Bot of the queue takes it without waiting for its next poll. A wake already pending covers
+// this one: queuedBots lists the queue when it is taken.
+func (r *BotReconciler) wakeQueue() {
+	if r.machineWake == nil {
+		return
+	}
+	select {
+	case r.machineWake <- event.GenericEvent{Object: &botv1.Bot{}}:
+	default:
+	}
+}
+
+// queuedBots maps a wake to every Bot whose Running condition says it waits in the queue.
+func (r *BotReconciler) queuedBots(ctx context.Context, _ client.Object) []reconcile.Request {
+	bots := &botv1.BotList{}
+	if err := r.List(ctx, bots); err != nil {
+		logf.FromContext(ctx).Error(err, "Listing the Bots to wake the queue")
+		return nil
+	}
+	var out []reconcile.Request
+	for i := range bots.Items {
+		running := meta.FindStatusCondition(bots.Items[i].Status.Conditions, botv1.ConditionRunning)
+		if running != nil && running.Reason == reasonQueued {
+			out = append(out, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&bots.Items[i])})
+		}
+	}
+	return out
 }

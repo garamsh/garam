@@ -168,6 +168,7 @@ func TestContained_ABotPastTheCapIsRefusedAndTheOthersKeepRunning(t *testing.T) 
 
 	assert.Equal(t, declaration.Refused, outcome.Result)
 	assert.Contains(t, outcome.Message, "1 concurrent bots")
+	assert.Equal(t, declaration.ReasonConcurrentBotCap, outcome.Reason, "garam acts on the reason, not the message")
 	assert.Equal(t, 1, kube.Count("org-a", "Bot"))
 	again := apply(t, applier, a, "id-1", object(t, "Bot", "org-a", "first", nil))
 	assert.Equal(t, declaration.Applied, again.Result, "the bot already held is changed, not counted twice")
@@ -183,6 +184,7 @@ func TestContained_TheQuotaRefusesAlongWhereTheConnectorsCheckIsOff(t *testing.T
 
 	assert.Equal(t, declaration.Refused, outcome.Result)
 	assert.Contains(t, outcome.Message, "quota refuses")
+	assert.Equal(t, declaration.ReasonConcurrentBotCap, outcome.Reason)
 	assert.Equal(t, 1, kube.Count("org-a", "Bot"))
 	assert.Equal(t, declaration.Applied,
 		apply(t, applier, b, "id-3", object(t, "Bot", "org-b", "bot", nil)).Result,

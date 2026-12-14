@@ -382,11 +382,12 @@ func (c *Client) LeaveOrg(ctx context.Context, org string) error {
 
 // Notice is one thing an organization was told about its bot usage.
 type Notice struct {
-	// Kind is warning, limit, stopped or egress-limit.
+	// Kind is warning, limit, stopped, egress-limit, concurrent-bot-cap
+	// or disk-full.
 	Kind string
 	At   time.Time
-	// Bot is the identifier of the bot whose workspace was stopped, on
-	// an egress-limit notice alone.
+	// Bot is the identifier of the bot the notice names, on an
+	// egress-limit, concurrent-bot-cap or disk-full notice alone.
 	Bot string
 }
 

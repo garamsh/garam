@@ -138,6 +138,27 @@ func egressStopWords(t Tongue, org, bot string) (title, body string) {
 	return bot + "'s workspace stopped in " + org, "Its workspace went past the network use its place allows (tries at mail ports or new connections) and was stopped. Check it on the bot page."
 }
 
+// diskFullWords words the stop of bot's workspace in org, which its
+// place made because the workspace filled the disk the organization's
+// plan gives it, and keeps until an administrator starts it again
+// (garam#2747).
+func diskFullWords(t Tongue, org, bot string) (title, body string) {
+	if t == Korean {
+		return org + "의 " + bot + " 작업 공간 중지됨", "작업 공간이 요금제가 주는 디스크를 가득 채워 중지되었습니다. 봇 페이지에서 확인하세요."
+	}
+	return bot + "'s workspace stopped in " + org, "Its workspace filled the disk the organization's plan gives it and was stopped. Check it on the bot page."
+}
+
+// concurrentBotCapWords words the refusal of bot in org past the cap of
+// concurrent bots the organization's plan admits on the default bot
+// cluster (garam#2744).
+func concurrentBotCapWords(t Tongue, org, bot string) (title, body string) {
+	if t == Korean {
+		return org + "의 " + bot + " 실행 거부됨", "조직의 요금제가 허용하는 동시 실행 봇 수를 넘어 기본 봇 클러스터가 이 봇을 실행하지 않았습니다. 다른 봇을 지우거나 요금제를 올리세요."
+	}
+	return bot + " refused in " + org, "The organization's plan admits no more concurrent bots on the default bot cluster, so this bot was not run. Delete another bot or raise the plan."
+}
+
 // chatWords words a chat from sender, a reply when replied.
 func chatWords(t Tongue, sender string, replied bool) (title, body string) {
 	switch {

@@ -25,6 +25,7 @@ const BLOCKERS = [
   "AdapterUnavailable",
   "AuthExhausted",
   "EgressLimit",
+  "DiskFull",
 ] as const;
 
 function isBlocker(reason: string): reason is (typeof BLOCKERS)[number] {
@@ -121,6 +122,18 @@ export function stateOf(
   // resumes 15:04").
   if (reason === "AuthExhausted" && available.message) {
     return { kind: "notReady", sentence: available.message };
+  }
+  // A queued Bot's place says where it waits as "position N of M"
+  // (interface 1 STA-2, release 0.12.0).
+  if (reason === "Queued") {
+    const place = /position (\d+) of (\d+)/.exec(available.message ?? "");
+    return {
+      kind: "notReady",
+      sentence: place
+        ? t("blocker.QueuedAt", { position: place[1], waiting: place[2] })
+        : t("blocker.Queued"),
+      since: available.since,
+    };
   }
   return {
     kind: "notReady",

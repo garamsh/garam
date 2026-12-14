@@ -275,3 +275,51 @@ func TestUsageNotifier_WordsAStopForEgressInKorean(t *testing.T) {
 	assert.Equal(t, "Acme의 rev 작업 공간 중지됨", sent[0].Title)
 	assert.Contains(t, sent[0].Body, "네트워크 사용량")
 }
+
+func TestUsageNotifier_TellsEachRefusalPastThePlansCapOnceAndInKorean(t *testing.T) {
+	refused := organization.UsageNotice{Kind: "concurrent-bot-cap", At: stoppedAt, Bot: "rev"}
+	orgs := &usageOrgs{
+		joined: []organization.Joined{{ID: "acme", Name: "Acme"}},
+		roles:  map[string]string{"acme": "admin"},
+		reads: []map[string]usageRead{
+			{"acme": {notices: []organization.UsageNotice{refused}}},
+			{"acme": {notices: []organization.UsageNotice{refused}}},
+		},
+	}
+	told := toldStore{"acme": stoppedAt.Add(-time.Hour)}
+
+	sent, failed := usageRun(t, orgs, told, nil)
+
+	assert.Empty(t, failed)
+	require.Len(t, sent, 1, "one refusal is told once")
+	assert.Equal(t, "rev refused in Acme", sent[0].Title)
+	assert.Contains(t, sent[0].Body, "no more concurrent bots")
+	assert.Contains(t, sent[0].ID, "concurrent-bot-cap")
+	title, body := app.ConcurrentBotCapWords(app.Korean, "Acme", "rev")
+	assert.Equal(t, "Acme의 rev 실행 거부됨", title)
+	assert.Contains(t, body, "동시 실행 봇 수")
+}
+
+func TestUsageNotifier_TellsEachStopForAFullDiskOnceAndInKorean(t *testing.T) {
+	full := organization.UsageNotice{Kind: "disk-full", At: stoppedAt, Bot: "rev"}
+	orgs := &usageOrgs{
+		joined: []organization.Joined{{ID: "acme", Name: "Acme"}},
+		roles:  map[string]string{"acme": "owner"},
+		reads: []map[string]usageRead{
+			{"acme": {notices: []organization.UsageNotice{full}}},
+			{"acme": {notices: []organization.UsageNotice{full}}},
+		},
+	}
+	told := toldStore{"acme": stoppedAt.Add(-time.Hour)}
+
+	sent, failed := usageRun(t, orgs, told, nil)
+
+	assert.Empty(t, failed)
+	require.Len(t, sent, 1, "one stop is told once")
+	assert.Equal(t, "rev's workspace stopped in Acme", sent[0].Title)
+	assert.Contains(t, sent[0].Body, "filled the disk")
+	assert.Contains(t, sent[0].ID, "disk-full")
+	title, body := app.DiskFullWords(app.Korean, "Acme", "rev")
+	assert.Equal(t, "Acme의 rev 작업 공간 중지됨", title)
+	assert.Contains(t, body, "디스크")
+}

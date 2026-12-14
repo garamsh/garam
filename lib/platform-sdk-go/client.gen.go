@@ -2674,6 +2674,34 @@ type ChangeEvent struct {
 // ChangeEventChange defines model for ChangeEvent.Change.
 type ChangeEventChange string
 
+// ChatBot defines model for ChatBot.
+type ChatBot struct {
+	// DefaultCluster True where the instance is the organization's default cluster, which garam runs.
+	DefaultCluster bool `json:"defaultCluster"`
+
+	// Grn The bot's GRN, `grn:<org>/iam/bot/<declaration id>`, which a chat names as `to` or `with`.
+	//
+	// Example: grn:acme/iam/bot/decl-0123456789abcdef
+	Grn string `json:"grn"`
+
+	// Instance The GRN of the instance it runs on.
+	Instance string `json:"instance"`
+
+	// InstanceName What the organization calls the instance.
+	InstanceName string `json:"instanceName"`
+
+	// Name The name its declaration gives it.
+	Name string `json:"name"`
+
+	// Namespace The namespace its declaration places it in.
+	Namespace string `json:"namespace"`
+}
+
+// ChatBotList defines model for ChatBotList.
+type ChatBotList struct {
+	Bots []ChatBot `json:"bots"`
+}
+
 // ChatDraft defines model for ChatDraft.
 type ChatDraft struct {
 	Body string `json:"body"`
@@ -6931,6 +6959,13 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
 	ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListChatBots List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
+	//
+	// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name. A bot placed on a person's own cluster is that person's and is not listed.
+	//
+	// Corresponds with GET /orgs/{org}/chat/bots (the `ListChatBots` operationId).
+	ListChatBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListChatMessages Read one conversation. Requires `iam:chat.read`.
 	//
 	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
@@ -6940,7 +6975,7 @@ type ClientInterface interface {
 
 	// PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6949,7 +6984,7 @@ type ClientInterface interface {
 
 	// PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11293,6 +11328,23 @@ func (c *Client) ListChats(ctx context.Context, org Org, params *ListChatsParams
 	return c.Client.Do(req)
 }
 
+// ListChatBots List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
+//
+// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name. A bot placed on a person's own cluster is that person's and is not listed.
+//
+// Corresponds with GET /orgs/{org}/chat/bots (the `ListChatBots` operationId).
+func (c *Client) ListChatBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChatBotsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListChatMessages Read one conversation. Requires `iam:chat.read`.
 //
 // A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
@@ -11312,7 +11364,7 @@ func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChat
 
 // PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes any type of body and a specified content type.
 //
@@ -11331,7 +11383,7 @@ func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentTy
 
 // PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19959,6 +20011,40 @@ func NewListChatsRequest(server string, org Org, params *ListChatsParams) (*http
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListChatBotsRequest constructs an http.Request for the ListChatBots method
+func NewListChatBotsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/chat/bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -30569,6 +30655,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/chat (the `ListChats` operationId).
 	ListChatsWithResponse(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*ListChatsResponse, error)
 
+	// ListChatBotsWithResponse List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
+	//
+	// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name. A bot placed on a person's own cluster is that person's and is not listed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/chat/bots (the `ListChatBots` operationId).
+	ListChatBotsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListChatBotsResponse, error)
+
 	// ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
 	//
 	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
@@ -30580,7 +30675,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -30589,7 +30684,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38831,6 +38926,75 @@ func (r ListChatsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListChatBotsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatBotList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChatBotsResponse) GetJSON200() *ChatBotList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListChatBotsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListChatBotsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListChatBotsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListChatBotsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChatBotsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChatBotsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChatBotsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChatBotsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54412,6 +54576,21 @@ func (c *ClientWithResponses) ListChatsWithResponse(ctx context.Context, org Org
 	return ParseListChatsResponse(rsp)
 }
 
+// ListChatBotsWithResponse List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
+//
+// Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name. A bot placed on a person's own cluster is that person's and is not listed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/chat/bots (the `ListChatBots` operationId).
+func (c *ClientWithResponses) ListChatBotsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListChatBotsResponse, error) {
+	rsp, err := c.ListChatBots(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChatBotsResponse(rsp)
+}
+
 // ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
 //
 // A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
@@ -54429,7 +54608,7 @@ func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, 
 
 // PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -54444,7 +54623,7 @@ func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Co
 
 // PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -62917,6 +63096,60 @@ func ParseListChatsResponse(rsp *http.Response) (*ListChatsResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ChatList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListChatBotsResponse parses an HTTP response from a ListChatBotsWithResponse call
+func ParseListChatBotsResponse(rsp *http.Response) (*ListChatBotsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChatBotsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatBotList
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

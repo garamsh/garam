@@ -2689,7 +2689,7 @@ export interface paths {
         put?: never;
         /**
          * Say something to a member, a bot or a group. Requires `iam:chat.post`.
-         * @description `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274).
+         * @description `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
          */
         post: operations["postChatMessage"];
         delete?: never;
@@ -2712,6 +2712,26 @@ export interface paths {
          * @description Marks the conversation read by the caller up to the message `upTo`, the last one the caller was shown, which is the state `listChats` counts unread messages against. A message after it stays unread. It never moves a mark back, and a message that is not of the conversation is refused.
          */
         post: operations["readChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/chat/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
+         * @description Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name. A bot placed on a person's own cluster is that person's and is not listed.
+         */
+        get: operations["listChatBots"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5997,6 +6017,26 @@ export interface components {
             next?: string;
             /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
+        };
+        ChatBot: {
+            /**
+             * @description The bot's GRN, `grn:<org>/iam/bot/<declaration id>`, which a chat names as `to` or `with`.
+             * @example grn:acme/iam/bot/decl-0123456789abcdef
+             */
+            grn: string;
+            /** @description The name its declaration gives it. */
+            name: string;
+            /** @description The namespace its declaration places it in. */
+            namespace: string;
+            /** @description The GRN of the instance it runs on. */
+            instance: string;
+            /** @description What the organization calls the instance. */
+            instanceName: string;
+            /** @description True where the instance is the organization's default cluster, which garam runs. */
+            defaultCluster: boolean;
+        };
+        ChatBotList: {
+            bots: components["schemas"]["ChatBot"][];
         };
         /** @enum {string} */
         CoworkNodeType: "drawer" | "page" | "chat_room" | "schedule" | "todo" | "file" | "canvas";
@@ -12198,6 +12238,33 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listChatBots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatBotList"];
+                };
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

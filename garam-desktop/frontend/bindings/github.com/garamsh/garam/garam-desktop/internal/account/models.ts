@@ -94,6 +94,34 @@ export interface ChainLink {
 }
 
 /**
+ * ChatBot is a bot an organization placed on a cluster that the
+ * signed-in person may chat with, and where it runs (ADR-0303).
+ */
+export interface ChatBot {
+    /**
+     * GRN is `grn:<org>/iam/bot/<declaration id>`, which a chat to it
+     * names.
+     */
+    "grn": string;
+    "org": string;
+    "name": string;
+    "namespace": string;
+
+    /**
+     * Instance is the GRN of the instance it runs on, and InstanceName
+     * what the organization calls it.
+     */
+    "instance": string;
+    "instanceName": string;
+
+    /**
+     * DefaultCluster says it runs on the organization's default cluster,
+     * which garam runs.
+     */
+    "defaultCluster": boolean;
+}
+
+/**
  * Cluster names a place the person's bots are placed: the default
  * cluster, which is the zero value, or a cluster the person registered
  * as an installation of their own (ADR-0254).

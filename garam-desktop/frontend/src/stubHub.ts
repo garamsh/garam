@@ -8,6 +8,7 @@ export const stubHub: HubCore = {
   },
   setLook: async () => {},
   conversation: async () => [],
+  chatBots: async () => [],
   conversationEvents: async () => [],
   conversations: async () => [],
   waiting: async () => [],

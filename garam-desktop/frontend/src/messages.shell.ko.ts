@@ -193,6 +193,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 서랍에 같은 이름의 항목이 이미 있습니다. 다른 이름을 고르세요.",
   "error.cowork.not_trashed":
     "휴지통에 있는 항목만 복원하거나 영구히 지웁니다.",
+  "error.cowork.export_format": "페이지는 Markdown, PDF, HTML로 내보냅니다.",
+  "error.cowork.not_shareable":
+    "휴지통과 봇 메모리 밖의 페이지, 일정, 할 일만 공유합니다.",
+  "error.cowork.copy_version":
+    "그사이 누군가 이 페이지의 공유 사본을 바꿨습니다. 곧 다시 맞춥니다.",
   "error.cowork.not_file": "파일 항목만 파일을 둡니다.",
   "error.cowork.file_size": "파일은 {mib} MiB까지입니다.",
   "error.cowork.no_file": "이 파일 항목에는 아직 파일이 없습니다.",

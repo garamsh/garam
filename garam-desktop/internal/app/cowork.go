@@ -23,6 +23,7 @@ type OrgCowork interface {
 	OrgCoworkMyTodos(ctx context.Context, org string) ([]document.Node, error)
 	OrgCoworkPeople(ctx context.Context, org string) ([]document.Person, error)
 	OrgCoworkRooms
+	OrgCoworkSharing
 }
 
 var _ OrgCowork = (*account.Client)(nil)

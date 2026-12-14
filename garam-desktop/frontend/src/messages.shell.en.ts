@@ -195,6 +195,11 @@ export const shellEn = {
     "This drawer already holds an item with that name. Choose another name.",
   "error.cowork.not_trashed":
     "Only an item in the trash is restored or deleted for good.",
+  "error.cowork.export_format": "A page is exported to Markdown, PDF or HTML.",
+  "error.cowork.not_shareable":
+    "Only a page, a schedule or a to-do outside the trash and the bots' memory is shared.",
+  "error.cowork.copy_version":
+    "Someone changed the shared copy of this page meanwhile. It is brought in step again shortly.",
   "error.cowork.not_file": "Only a file item keeps a file.",
   "error.cowork.file_size": "A file is at most {mib} MiB.",
   "error.cowork.no_file": "This file item has no file yet.",

@@ -12,6 +12,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ItemFields } from "./CoworkItem";
 import { RenameDialog, TypePicker, typeWord } from "./CoworkPicker";
 import { CoworkRoom } from "./CoworkRoom";
+import { PageActions, PageComments, shareable } from "./CoworkShare";
 import { CoworkTree, type Place, TYPE_ICONS, placeOf } from "./CoworkTree";
 import { DrawerScreen } from "./CoworkViews";
 import {
@@ -21,6 +22,7 @@ import {
   DrawerView,
   MEMORY,
   NodeType,
+  type PageSharing,
   type Person,
   TRASH,
   depthOf,
@@ -571,6 +573,13 @@ function NodeScreen({
   const format = useFormat();
   const read = useCallback(() => cowork.node(id), [cowork, id]);
   const node = useRead(read);
+  // Who the node is shared with and what is said about it (ADR-0299);
+  // where it cannot be read, as when the person is signed out, the
+  // node still shows and exports.
+  const readSharing = useCallback(() => cowork.sharing(id), [cowork, id]);
+  const sharing = useRead(readSharing);
+  const [shared, setShared] = useState<PageSharing>();
+  const pageSharing = shared ?? sharing.data;
   if (node.failure)
     return (
       <p role="alert" className="text-xs text-danger">
@@ -585,19 +594,27 @@ function NodeScreen({
   );
   return (
     <article className="flex max-w-3xl flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Icon aria-hidden className="size-4" />
-          {t(typeWord(n.type))}
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
-        <p className="text-xs text-muted-foreground">
-          {t("cowork.column.changed")}{" "}
-          {format.dateTime(n.changedAt, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Icon aria-hidden className="size-4" />
+            {t(typeWord(n.type))}
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
+          <p className="text-xs text-muted-foreground">
+            {t("cowork.column.changed")}{" "}
+            {format.dateTime(n.changedAt, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </p>
+        </div>
+        <PageActions
+          cowork={cowork}
+          node={n}
+          sharing={shareable(n) ? pageSharing : undefined}
+          changed={setShared}
+        />
       </div>
       <ItemFields
         node={n}
@@ -643,6 +660,14 @@ function NodeScreen({
         </p>
       )}
       {n.body && <Markdown text={n.body} />}
+      {shareable(n) && pageSharing && (
+        <PageComments
+          cowork={cowork}
+          node={n}
+          sharing={pageSharing}
+          changed={setShared}
+        />
+      )}
     </article>
   );
 }

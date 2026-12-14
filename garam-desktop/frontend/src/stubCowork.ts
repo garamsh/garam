@@ -3,10 +3,13 @@ import {
   type CoworkNode,
   type CoworkSpace,
   DrawerView,
+  ExportFormat,
   type Meeting,
   NodeType,
+  type PageSharing,
   type Person,
   parentOf,
+  ShareRole,
   TodoStatus,
   type RoomMember,
   type RoomMessage,
@@ -75,6 +78,7 @@ export function fakeCowork(
     string,
     { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
   >;
+  sharings: Map<string, PageSharing>;
 } {
   const roomOf = (id: string) => {
     let r = space.rooms.get(id);
@@ -97,6 +101,23 @@ export function fakeCowork(
     };
   };
   const me = people[0].id;
+  const sharingOf = (id: string) => {
+    let s = space.sharings.get(id);
+    if (!s) {
+      s = {
+        shares: [],
+        recipients: [
+          { id: "grn:acme/iam/user/bob", name: "Bob", bot: false, org: "acme" },
+        ],
+        comments: [],
+        shared: false,
+        bytes: 0,
+        limit: 100 << 20,
+      };
+      space.sharings.set(id, s);
+    }
+    return s;
+  };
   const live = () =>
     space.nodes.filter(
       (n) => !n.path.startsWith(".trash") && !n.path.startsWith(".memory"),
@@ -122,6 +143,69 @@ export function fakeCowork(
       string,
       { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
     >(),
+    sharings: new Map<string, PageSharing>(),
+    sharing: async (id: string) => ({ ...sharingOf(id) }),
+    setShares: async (
+      id: string,
+      shares: Parameters<CoworkSpace["setShares"]>[1],
+    ) => {
+      const s = sharingOf(id);
+      s.shares = shares.map((d, i) => ({
+        id: `share-${i + 1}`,
+        recipient: d.recipient,
+        name:
+          s.recipients?.find((r) => r.id === d.recipient)?.name ?? d.recipient,
+        bot: false,
+        role: d.role || ShareRole.RoleComment,
+        by: me,
+        at: "2026-12-14T09:00:00Z",
+      }));
+      s.shared = storage === "pc" && shares.length > 0;
+      return { ...s };
+    },
+    comment: async (id: string, body: string) => {
+      const s = sharingOf(id);
+      s.comments = [
+        ...(s.comments ?? []),
+        {
+          id: `c-${(s.comments ?? []).length + 1}`,
+          author: me,
+          name: named(me).name,
+          bot: false,
+          body,
+          at: "2026-12-14T09:05:00Z",
+        },
+      ];
+      return { ...s };
+    },
+    ...(storage === "server"
+      ? {
+          publish: async (id: string) => {
+            const s = sharingOf(id);
+            s.publicLink = `https://garam.example/p/token-${id}`;
+            return { ...s };
+          },
+          unpublish: async (id: string) => {
+            const s = sharingOf(id);
+            s.publicLink = undefined;
+            return { ...s };
+          },
+        }
+      : {}),
+    exportPage: async (id: string, format: ExportFormat) => {
+      const n = await space.node(id);
+      return format === ExportFormat.ExportHTML
+        ? {
+            name: `${n.name}.html`,
+            mediaType: "text/html; charset=utf-8",
+            content: `<!doctype html><title>${n.name}</title><h1>${n.name}</h1>`,
+          }
+        : {
+            name: `${n.name}.md`,
+            mediaType: "text/markdown; charset=utf-8",
+            content: `# ${n.name}\n\n${n.body}`,
+          };
+    },
     tree: async () =>
       space.nodes.filter(
         (n) => !n.path.startsWith(".trash") && !n.path.startsWith(".memory"),

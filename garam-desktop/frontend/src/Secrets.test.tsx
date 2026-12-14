@@ -427,11 +427,7 @@ test("adds a model key with its provider, allowed models and limits", async () =
   fireEvent.change(within(form).getByLabelText("Provider"), {
     target: { value: SecretProvider.ProviderOpenAI },
   });
-  type(
-    form,
-    "Allowed models (one per line; none allows every model)",
-    "a\n\n b \n",
-  );
+  type(form, "Allowed models (one per line, at least one)", "a\n\n b \n");
   type(form, "Requests per minute (none for no limit)", "30");
   expect(within(form).queryByLabelText("Allowed sites")).toBeNull();
   press(form, "Add secret");
@@ -514,7 +510,7 @@ test("changes a model key's models and limits and keeps its value", async () => 
   const form = within(card).getByRole("form", {
     name: "Change models and limits",
   });
-  type(form, "Allowed models (one per line; none allows every model)", "");
+  type(form, "Allowed models (one per line, at least one)", "claude-opus-5-5");
   type(form, "Tokens per day (none for no limit)", "5000");
   press(form, "Save");
 
@@ -523,7 +519,7 @@ test("changes a model key's models and limits and keeps its value", async () => 
     name: "Claude key",
     value: "",
     sites: ["api.anthropic.com"],
-    allowedModels: [],
+    allowedModels: ["claude-opus-5-5"],
     limits: { requestsPerMinute: 30, tokensPerDay: 5000 },
   });
 });

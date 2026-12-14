@@ -24,10 +24,12 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// kept is what a gateway holds of one secret.
+// kept is what a gateway holds of one secret: a model key's with its
+// LLM settings.
 type kept struct {
 	value string
 	sites []string
+	llm   *secret.LLM
 }
 
 // gateway is mvmd's egress gateway as a map. refuse fails every Put and
@@ -41,11 +43,11 @@ type gateway struct {
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
 
-func (g *gateway) Put(_ context.Context, id string, v secret.Value, sites []string) error {
+func (g *gateway) Put(_ context.Context, id string, v secret.Value, sites []string, llm *secret.LLM) error {
 	if g.refuse {
 		return errorx.New(errorx.KindInvalidArgument, "the gateway takes no site of "+id)
 	}
-	g.held[id] = kept{value: string(v), sites: slices.Clone(sites)}
+	g.held[id] = kept{value: string(v), sites: slices.Clone(sites), llm: llm}
 	return nil
 }
 
@@ -66,6 +68,14 @@ func (g *gateway) Held(context.Context) ([]string, error) {
 // their HTTP values in g too.
 func withGateway(t *testing.T, g *gateway, opts ...secret.Option) (secret.Service, *keyring) {
 	t.Helper()
+	secrets, k, _ := withGatewayRepository(t, g, opts...)
+	return secrets, k
+}
+
+// withGatewayRepository is withGateway with the repository the hub
+// keeps its secrets in.
+func withGatewayRepository(t *testing.T, g *gateway, opts ...secret.Option) (secret.Service, *keyring, secret.Repository) {
+	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
@@ -79,9 +89,25 @@ func withGateway(t *testing.T, g *gateway, opts ...secret.Option) (secret.Servic
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	k := &keyring{values: map[string]string{}}
 	opts = append([]secret.Option{secret.WithGateway(g)}, opts...)
-	secrets, err := secret.NewService(sqlite.New(db), k, permissions, messages, nil, reservedName, opts...)
+	repository := sqlite.New(db)
+	secrets, err := secret.NewService(repository, k, permissions, messages, nil, reservedName, opts...)
 	require.NoError(t, err)
-	return secrets, k
+	return secrets, k, repository
+}
+
+// claude adds a model key of Anthropic's for two models and gives it to
+// bots in CLAUDE_KEY.
+func claude(t *testing.T, secrets secret.Service, bots ...string) secret.Secret {
+	t.Helper()
+	added, err := secrets.Add(t.Context(), secret.NewSecret{
+		Name: "Claude", Kind: secret.KindModel, Provider: secret.ProviderAnthropic, Value: value,
+		AllowedModels: []string{"claude-sonnet-5-5", "claude-opus-5-5"}, Limits: secret.Limits{TokensPerDay: 1000},
+	})
+	require.NoError(t, err)
+	for _, bot := range bots {
+		require.NoError(t, secrets.Give(t.Context(), added.ID, bot, "CLAUDE_KEY"))
+	}
+	return added
 }
 
 // github adds an HTTP secret for api.github.com and gives it to bots.
@@ -113,18 +139,43 @@ func TestGive_KeepsACopyOfAnHTTPSecretForEachBotGivenIt(t *testing.T) {
 	assert.NotEqual(t, secret.GatewayName(added.ID, "ann"), secret.GatewayName(added.ID, "bob"))
 }
 
-func TestGive_KeepsNoModelKeyOrOtherSecretInTheGateway(t *testing.T) {
+// A model key given to a bot has a copy of its own for the LLM gateway,
+// with the key's LLM settings, and a secret of another kind has none
+// (ADR-0314).
+func TestGive_KeepsAModelKeyWithItsLLMSettingsAndNoOtherSecret(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	secrets, _ := withGateway(t, g)
 
-	model, err := secrets.Add(t.Context(), secret.NewSecret{Name: "Claude", Kind: secret.KindModel, Provider: secret.ProviderAnthropic, Value: value})
-	require.NoError(t, err)
+	model := claude(t, secrets, "ann")
 	other, err := secrets.Add(t.Context(), secret.NewSecret{Name: "Database", Kind: secret.KindOther, Value: value})
 	require.NoError(t, err)
-	require.NoError(t, secrets.Give(t.Context(), model.ID, "ann", ""))
 	require.NoError(t, secrets.Give(t.Context(), other.ID, "ann", ""))
 
-	assert.Empty(t, g.held)
+	assert.Equal(t, map[string]kept{secret.GatewayName(model.ID, "ann"): {
+		value: value, sites: []string{"api.anthropic.com"},
+		llm: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-sonnet-5-5", "claude-opus-5-5"},
+			Limits: secret.Limits{TokensPerDay: 1000}},
+	}}, g.held)
+}
+
+// A model key kept from before a key had to name its models has no copy
+// the LLM gateway would refuse, and bringing the gateway in step says
+// so, past the copies it does put (ADR-0314).
+func TestSyncGateway_KeepsNoCopyOfAModelKeyThatNamesNoModel(t *testing.T) {
+	g := &gateway{held: map[string]kept{}}
+	secrets, _, repository := withGatewayRepository(t, g)
+	model := claude(t, secrets, "ann")
+	http := github(t, secrets, "ann")
+	before, err := repository.Get(t.Context(), model.ID)
+	require.NoError(t, err)
+	before.AllowedModels = nil
+	require.NoError(t, repository.Change(t.Context(), before))
+
+	err = secrets.SyncGateway(t.Context())
+
+	require.ErrorIs(t, err, secret.ErrNoModels)
+	assert.ErrorContains(t, err, model.ID)
+	assert.Equal(t, []string{secret.GatewayName(http.ID, "ann")}, slices.Sorted(maps.Keys(g.held)))
 }
 
 // Taking a secret back from a bot deletes that bot's copy alone, which
@@ -241,6 +292,39 @@ func TestBindings_AreEachAllowedBotsCopiesWithTheirStandIns(t *testing.T) {
 	}}}, bound)
 	assert.Equal(t, []string{secret.GatewayName(added.ID, "ann")}, slices.Sorted(maps.Keys(g.held)), "bob's copy is not kept")
 	assert.Len(t, secret.StandIn(added.ID, "ann"), len(secret.StandIn("x", "y")), "every stand-in is of one length")
+}
+
+// A model key's binding names its model API and no stand-in, which the
+// daemon draws for each Machine (bot ADR 0092).
+func TestBindings_OfAModelKeyNameItsModelAPIAndNoStandIn(t *testing.T) {
+	g := &gateway{held: map[string]kept{}}
+	secrets, _ := withGateway(t, g)
+	added := claude(t, secrets, "ann")
+
+	bound, err := secrets.Bindings(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string][]secret.Binding{"ann": {{
+		Secret: added.ID, Gateway: secret.GatewayName(added.ID, "ann"), Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic,
+	}}}, bound)
+}
+
+// A bot on mvmd is given no model key, which its engine reaches through
+// the LLM gateway, and any other bot the key (ADR-0314).
+func TestEnvironment_GivesABotOnMvmdNoModelKey(t *testing.T) {
+	g := &gateway{held: map[string]kept{}}
+	secrets, _ := withGateway(t, g, secret.WithStandIns(func(_ context.Context, bot string) (bool, error) {
+		return bot == "bob", nil
+	}))
+	claude(t, secrets, "ann", "bob")
+
+	ann, err := secrets.Environment(t.Context(), "ann")
+	require.NoError(t, err)
+	bob, err := secrets.Environment(t.Context(), "bob")
+	require.NoError(t, err)
+
+	assert.Equal(t, secret.Value(value), ann["CLAUDE_KEY"])
+	assert.NotContains(t, bob, "CLAUDE_KEY")
 }
 
 // A bot whose requests go through the gateway is given the stand-in in

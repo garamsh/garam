@@ -23,6 +23,8 @@ func TestLink_CarriesTheCallersFilesAndEachBotsBindings(t *testing.T) {
 
 	link, err := mvmd.Link(host, map[string][]secret.Binding{"ann": {{
 		Secret: "github", Gateway: "gabc", Placeholder: "garam-secret-1", Sites: []string{"api.github.com", "Uploads.github.com:8443", "api.github.com"},
+	}, {
+		Secret: "claude", Gateway: "gdef", Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic,
 	}}})
 	require.NoError(t, err)
 
@@ -39,7 +41,9 @@ func TestLink_CarriesTheCallersFilesAndEachBotsBindings(t *testing.T) {
 	assert.Equal(t, read(host.Key), link.Key)
 	assert.Equal(t, map[string][]v1alpha1.SecretBinding{"ann": {{
 		Placeholder: "garam-secret-1", Secret: "gabc", Hosts: []string{"api.github.com:443", "uploads.github.com:8443"},
-	}}}, link.Bindings)
+	}, {
+		Secret: "gdef", Hosts: []string{"api.anthropic.com:443"}, Model: v1alpha1.ModelAnthropic,
+	}}}, link.Bindings, "a model key's binding names its model API and no placeholder, which the daemon draws")
 }
 
 func TestLink_NeedsAHostSetUpWithItsProxy(t *testing.T) {

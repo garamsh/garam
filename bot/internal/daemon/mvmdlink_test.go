@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -285,4 +286,137 @@ func TestAccessServer_LINK4_MakesAWorkspaceWithItsBindingsAndKeepsThem(t *testin
 	content, err := fake.ReadFile(t.Context(), again[0].Name, "/workspace/notes.txt")
 	require.NoError(t, err)
 	assert.Equal(t, "kept", string(content))
+}
+
+// A binding of an llm secret names a model API, one host and no placeholder, and a Bot binds at most
+// one of each model API (LINK-6).
+func TestMvmdLink_LINK6_RefusesAModelBindingOfAnotherShape(t *testing.T) {
+	f := newLinkFleet(t)
+	var r reports
+	l := newTestLink(t, f, &r)
+	model := v1alpha1.SecretBinding{Secret: "llm-1", Hosts: []string{"api.anthropic.com:443"}, Model: v1alpha1.ModelAnthropic}
+
+	for name, bindings := range map[string][]v1alpha1.SecretBinding{
+		"a placeholder":            {func() v1alpha1.SecretBinding { b := model; b.Placeholder = "p"; return b }()},
+		"two hosts":                {func() v1alpha1.SecretBinding { b := model; b.Hosts = append(b.Hosts, "x.example:443"); return b }()},
+		"another model API":        {func() v1alpha1.SecretBinding { b := model; b.Model = "gemini"; return b }()},
+		"two of one API":           {model, func() v1alpha1.SecretBinding { b := model; b.Secret = "llm-2"; return b }()},
+		"HTTP with no placeholder": {{Secret: "s", Hosts: []string{"api.example.com:443"}}},
+	} {
+		link := f.link
+		link.Bindings = map[string][]v1alpha1.SecretBinding{"ada": bindings}
+		require.ErrorIs(t, l.Link(t.Context(), link), ErrInvalidRequest, name)
+	}
+	link := f.link
+	link.Bindings = map[string][]v1alpha1.SecretBinding{"ada": {model,
+		{Secret: "llm-2", Hosts: []string{"api.openai.com:443"}, Model: v1alpha1.ModelOpenAI}}}
+	require.NoError(t, l.Link(t.Context(), link), "control: one binding of each model API is taken")
+}
+
+// Each workspace made with an llm secret's binding binds it with a placeholder of its own, drawn at
+// random, and the Bot's harness that speaks its model API reaches it with the placeholder its
+// workspace was made with (LINK-6).
+func TestMvmdLink_LINK6_DrawsAPlaceholderForEachWorkspace(t *testing.T) {
+	f := newLinkFleet(t)
+	var r reports
+	l := newTestLink(t, f, &r)
+	link := f.link
+	link.Bindings = map[string][]v1alpha1.SecretBinding{"ada": {
+		{Placeholder: "garam-stand-in-1", Secret: "s1", Hosts: []string{"api.example.com:443"}},
+		{Secret: "llm-1", Hosts: []string{"api.anthropic.com:443"}, Model: v1alpha1.ModelAnthropic},
+	}}
+	require.NoError(t, l.Link(t.Context(), link))
+
+	hosts, first := l.BindingsOf("ada", nil)
+	_, second := l.BindingsOf("ada", nil)
+	assert.Equal(t, []string{"api.example.com:443", "api.anthropic.com:443"}, hosts, "the gateway forwards to the model API's host")
+	require.Len(t, first, 2)
+	assert.Equal(t, workspace.SecretBinding{Placeholder: "garam-stand-in-1", Secret: "s1"}, first[0])
+	assert.Equal(t, "llm-1", first[1].Secret)
+	assert.GreaterOrEqual(t, len(first[1].Placeholder), 26, "at least 128 random bits")
+	assert.NotEqual(t, first[1].Placeholder, second[1].Placeholder, "drawn for each workspace")
+
+	ws := workspace.Workspace{Spec: workspace.Spec{SecretBindings: first}}
+	secret, placeholder, ok := l.ModelOf("ada", "claude-code", ws)
+	require.True(t, ok)
+	assert.Equal(t, "llm-1", secret)
+	assert.Equal(t, first[1].Placeholder, placeholder, "the placeholder the workspace was made with")
+	_, _, ok = l.ModelOf("ada", "codex", ws)
+	assert.False(t, ok, "codex speaks the OpenAI API, which ada binds no key of")
+	_, _, ok = l.ModelOf("ada", "claude-code", workspace.Workspace{Spec: workspace.Spec{SecretBindings: first[:1]}})
+	assert.False(t, ok, "a workspace made before the binding binds none of it")
+	_, _, ok = l.ModelOf("grace", "claude-code", ws)
+	assert.False(t, ok, "the binding is ada's")
+}
+
+// The LLM gateway is at a workspace's default IPv4 gateway, read from its routes as procfs writes them.
+func TestDefaultGateway(t *testing.T) {
+	table := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
+		"eth0\t0000FEA9\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n" +
+		"eth0\t00000000\t0100FEA9\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+	gateway, err := defaultGateway([]byte(table))
+	require.NoError(t, err)
+	assert.Equal(t, "169.254.0.1", gateway.String())
+
+	_, err = defaultGateway([]byte("Iface\tDestination\tGateway\tFlags\neth0\t0000FEA9\t00000000\t0001\n"))
+	assert.Error(t, err, "a table with no default route")
+}
+
+// modelBinding is a provider whose workspaces bind an llm secret, ada's, with a placeholder drawn
+// for each workspace, as the mvmd provider's do, and whose LLM gateway is at gateway.
+type modelBinding struct {
+	workspace.Provider
+	gateway string
+}
+
+func (m *modelBinding) BindingsOf(_ string, hosts []string) ([]string, []workspace.SecretBinding) {
+	return append(hosts, "api.anthropic.com:443"), []workspace.SecretBinding{{Placeholder: rand.Text(), Secret: "llm-1"}}
+}
+
+func (m *modelBinding) ModelOf(bot, harness string, ws workspace.Workspace) (string, string, bool) {
+	for _, b := range ws.Spec.SecretBindings {
+		if bot == "ada" && harness == "claude-code" && b.Secret == "llm-1" {
+			return b.Secret, b.Placeholder, true
+		}
+	}
+	return "", "", false
+}
+
+func (m *modelBinding) ModelURL(_ context.Context, _ workspace.Workspace, secret string) (string, error) {
+	if m.gateway == "" {
+		return "", errors.New("no route")
+	}
+	return "http://" + m.gateway + ":8090/llm/" + secret + "/", nil
+}
+
+// A PC's Bot whose workspace binds an llm secret reaches its model at the LLM gateway with the
+// placeholder its workspace was made with as its model token, and waits while the daemon cannot find
+// the gateway (LINK-6, WS-1, TOK-1).
+func TestAccessServer_LINK6_NamesTheModelAtTheLLMGateway(t *testing.T) {
+	s, place, _, _ := socketAccess(t, v1alpha1.PlacePC, "")
+	s.tools = nil
+	fake := workspacefake.New(workspace.Capabilities{Labels: true, GatewayHosts: true, SecretBindings: true})
+	m := &modelBinding{Provider: fake, gateway: "169.254.0.1"}
+	s.providers["container"].Provider = m
+	key := newKey(t)
+
+	ws := acquired(t, s, place, key)
+	assert.Equal(t, "http://169.254.0.1:8090/llm/llm-1/", ws.Model.BaseURL)
+	made, err := fake.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, made, 1)
+	held := made[0].Spec.SecretBindings[0].Placeholder
+
+	acquired(t, s, place, key)
+	status, body := sessionTokens(t, s, place, key)
+	require.Equal(t, http.StatusOK, status, "tokens: %s", body)
+	var tokens access.SessionTokens
+	require.NoError(t, json.Unmarshal(body, &tokens))
+	assert.Equal(t, held, tokens.Model.Token, "the placeholder the workspace was made with, not one drawn again")
+	assert.Positive(t, tokens.Model.ExpiresIn)
+
+	m.gateway = ""
+	response := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+	assert.Equal(t, http.StatusServiceUnavailable, response.Code, "no answer that would start the harness on the owner's login")
+	assert.Contains(t, response.Body.String(), access.CodeWaitingForGateway)
 }

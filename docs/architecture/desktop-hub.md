@@ -385,8 +385,18 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and `SyncGateway` brings the gateway in step at every start. A bot on
   mvmd is given `secret.StandIn` in its variable in place of the
   value. A site
-  that is an address is refused before anything is sent; a model key
-  and a secret of another kind are not put (#2796). On a PC not set
+  that is an address is refused before anything is sent; a secret of
+  another kind is not put. A model key, which names 1 to 64 models, is
+  kept for each bot given and allowed it as an llm secret of the
+  Machine API, `provider: llm` with its model API, models and limits
+  bound into the seal, for mvmd's LLM gateway alone, from spec release
+  12 (`mvmd.ErrRelease` before it); a model key kept from before a key
+  had to name its models has no copy, and `SyncGateway` answers
+  `secret.ErrNoModels` naming it. A bot on mvmd is given no model key
+  in its variable: its binding names the model API and no stand-in,
+  the daemon draws one for each Machine and hands the bot's engine the
+  gateway's URL with it as its model token, and the key never enters
+  the Machine (ADR-0314, garam-bot ADR 0092). On a PC not set
   up, the hub asks nothing of the gateway. To a Machine API of spec
   release 7 or later each value is sealed to the gateway key the setup
   names (`gatewayKey`, kept as `mvmd_host.gateway_key`): the hub reads
@@ -403,7 +413,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   files, and each bot's bindings from `secret.Service.Bindings`, at the
   app's start and each minute where the link changed or the daemon's
   mvmd provider is not ready; it alone renews (ADR-0296, garam-bot ADR
-  0086).
+  0086). A link with a model key's binding goes to a daemon of
+  interface 12's 0.20.0 or later alone (LINK-6).
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside
@@ -871,3 +882,7 @@ platform's, in [organizations.md](./organizations.md) and
 - [ADR 0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)
   — the LLM gateway's usage and limit events read from mvmd's event
   log, each bot's model usage of a model key shown as information
+- [ADR 0314](./adr/0314-the-desktop-keeps-a-model-key-for-each-bot-given-it-as-an-llm-secret-of-mvmds-machine-api-and-the-daemon-hands-the-bots-engine-the-llm-gateway-and-a-placeholder-drawn-for-its-machine.md)
+  — a model key kept for each bot given it as an llm secret for mvmd's
+  LLM gateway, and the engine of a bot on mvmd given the gateway's URL
+  and a placeholder drawn for its Machine in place of the key

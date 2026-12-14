@@ -423,9 +423,19 @@ type MvmdLink struct {
 }
 
 // SecretBinding binds a placeholder a Bot's workspace sends to one of the caller's secrets that the
-// egress gateway puts in its place, in a request to one of hosts (interface 3's GATE-2).
+// egress gateway puts in its place, in a request to one of hosts (interface 3's GATE-2). A binding
+// with Model binds an llm secret, a model API's key that mvmd's LLM gateway puts in (mvmd ADR 0111):
+// it names no placeholder, which the daemon draws for each workspace, and one host (LINK-6). Model
+// since 0.20.0.
 type SecretBinding struct {
-	Placeholder string   `json:"placeholder"`
+	Placeholder string   `json:"placeholder,omitempty"`
 	Secret      string   `json:"secret"`
 	Hosts       []string `json:"hosts"`
+	Model       string   `json:"model,omitempty"`
 }
+
+// The model APIs of an llm secret's binding (LINK-6).
+const (
+	ModelAnthropic = "anthropic"
+	ModelOpenAI    = "openai"
+)

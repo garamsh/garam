@@ -18,7 +18,9 @@ var ErrNoProxy = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.no_prox
 
 // Link is the link the hub hands the daemon so that its mvmd provider
 // makes the bots' Machines as garam's caller, with each bot's bindings
-// (bot ADR 0086, interface 12 LINK-1). It reads the caller's files,
+// (bot ADR 0086, interface 12 LINK-1): a model key's binding names its
+// model API and no placeholder, which the daemon draws for each Machine
+// (bot ADR 0092, LINK-6). It reads the caller's files,
 // which the daemon's account cannot, and holds the key: the hub hands
 // it over the daemon's socket alone and keeps it nowhere.
 func Link(host Host, bindings map[string][]secret.Binding) (v1alpha1.MvmdLink, error) {
@@ -43,7 +45,7 @@ func Link(host Host, bindings map[string][]secret.Binding) (v1alpha1.MvmdLink, e
 	for bot, bound := range bindings {
 		for _, b := range bound {
 			link.Bindings[bot] = append(link.Bindings[bot], v1alpha1.SecretBinding{
-				Placeholder: b.Placeholder, Secret: b.Gateway, Hosts: gatewayHosts(b.Sites),
+				Placeholder: b.Placeholder, Secret: b.Gateway, Hosts: gatewayHosts(b.Sites), Model: string(b.Model),
 			})
 		}
 	}

@@ -95,10 +95,11 @@ var (
 	// none for garam.
 	ErrNotReady = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.not_ready",
 		"this PC does not run mvmd for garam", nil)
-	// ErrRelease is a Machine API older than the release that keeps a
-	// caller's secrets.
+	// ErrRelease is a Machine API older than the release a step needs:
+	// 4, which keeps a caller's secrets, or 12 for a model key, which
+	// mvmd's LLM gateway takes. What wraps it names the release.
 	ErrRelease = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.release",
-		"this PC's mvmd is older than spec release 4, which keeps a caller's secrets; update mvmd", nil)
+		"this PC's mvmd is older than the Machine API release this needs; update mvmd", nil)
 	// ErrSite is a secret's site the egress gateway does not take: an
 	// address rather than a host name.
 	ErrSite = errorx.NewWithCode(errorx.KindInvalidArgument, "mvmd.site",

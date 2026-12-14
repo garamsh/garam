@@ -146,7 +146,7 @@ Interface 3's errors reach the client so:
   - `attachment`: the attachment's name;
   - `phase`: one of interface 3's phases;
   - `reason`: why it is pending, failed or unknown, and empty otherwise, but on a workspace its place stopped on its own, which is answered `stopped` with the place's reason (interface 3's LIFE-6, `egress-limit` for a Machine its host stopped for its egress). Release 0.8.0;
-  - `model`: `{"baseUrl": <url>, "trust": <PEM>}`, the model gateway this workspace reaches, and the roots its certificate chains to where TRUST-1 asks for them;
+  - `model`: `{"baseUrl": <url>, "trust": <PEM>}`, the model gateway this workspace reaches, and the roots its certificate chains to where TRUST-1 asks for them. It is absent where the bot's harness reaches its model by the place owner's own login, whose token TOK-1 does not answer (release 0.9.0);
   - `tools`: an array, one per tool the bot may use, each `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}` at the tool proxy this workspace reaches, or `{"name": <tool>, "socket": <path>}` at a socket.
     - `trust` is the roots the tool proxy's certificate chains to, where TRUST-1 asks for them.
     - `socket` is the absolute, clean path in the workspace of the Unix socket a `garam` tool is served at, its MCP endpoint at the socket's root, as interface 8's garam mode serves it (GARAM-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0.
@@ -195,7 +195,7 @@ Interface 3's errors reach the client so:
 ## Session tokens
 
 - **TOK-1.** `POST .../session-tokens` answers `SessionTokens`:
-  - `model`: `{"token": <token>, "expiresIn": <seconds>}`, absent where the bot's harness reaches its model by the place owner's own login (interface 2's MODEL-1 `userLogin`), as each harness at a PC does (release 0.7.0);
+  - `model`: `{"token": <token>, "expiresIn": <seconds>}`, absent where the bot's harness reaches its model by the place owner's own login (interface 2's MODEL-1 `userLogin`), as a harness at a PC does (release 0.7.0) unless its workspace binds a model API's key that mvmd's LLM gateway puts in, where WS-1 names the gateway and the token is the workspace's placeholder for the key (interface 12's LINK-6, release 0.9.0);
   - `tools`: an object keyed by each tool name of WS-1's answer, each `{"token": <token>, "expiresIn": <seconds>}`.
 
   Each token lives at most an hour, and grants nothing outside its own service and this bot's workspace.
@@ -269,6 +269,7 @@ Interface 3's errors reach the client so:
 - **CRED-2's single audience** is a tightening of release 0.4.0: a credential whose `aud` names the server's own audience with another is refused. A Kubernetes TokenRequest asked for the server's audience alone gives exactly that, so no conforming client relies on a credential of several.
 - **The wait for a view of the bot's tools** of WS-1, WS-2 and TOK-1 is a tightening of release 0.5.0: a server that answered such a bot no tools and its model token alone answers 503 `waiting_for_gateway` with `Retry-After`, which every client of an earlier release already waits on (REN-1).
 - **A new requirement of the server** that no conforming client relies on, a tightening, is a release, as FILE-1's refusal of a link at any component is (release 0.2.0). One a client must act on is a new version.
+- **A model at a PC** is release 0.9.0: WS-1 names a model only where TOK-1 answers its token, and a client that reaches its model by the place owner's login uses the model WS-1 names where it names one, with TOK-1's token. At a PC the daemon names one only for a workspace that binds a model API's key at mvmd's LLM gateway (interface 12's LINK-6). A client of an earlier release ignores the model at a PC and runs on the owner's login, as it did; its client is the daemon's host child of the daemon's own build.
 - **A stop by the place** of WS-1 is release 0.8.0: a server answers a workspace its place stopped on its own `stopped` with the place's reason, and starts it no longer. A client of an earlier release reads it as any stopped workspace and acquires it again, which a server of this release answers the same, so it waits as it does for a pending one; a client of this release learns why it waits from `reason`.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.

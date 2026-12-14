@@ -34,7 +34,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.provider": "제공자",
   "secrets.provider.anthropic": "Anthropic",
   "secrets.provider.openai": "OpenAI",
-  "secrets.modelsField": "허용할 모델 (한 줄에 하나, 비우면 모든 모델)",
+  "secrets.modelsField": "허용할 모델 (한 줄에 하나, 하나 이상)",
   "secrets.requestsField": "분당 요청 수 (비우면 제한 없음)",
   "secrets.tokensField": "하루 토큰 수 (비우면 제한 없음)",
   "secrets.allowedModels": "허용된 모델",

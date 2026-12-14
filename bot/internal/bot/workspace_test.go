@@ -369,7 +369,7 @@ func TestWorkspace_WritesTheAdapterTokenAndWaitsForThePlacesGateway(t *testing.T
 func TestWorkspace_OfAUserLoginWithNoToolWritesTheAdapterTokenAloneAndAsksForNoSessionTokens(t *testing.T) {
 	p := startPlace(t)
 	var placed reference.BotAnswer
-	p.fixture(&placed, "bot", team, "mira", "--attachment", attachment)
+	p.fixture(&placed, "bot", team, "mira", "--attachment", attachment, "--user-login")
 	var started reference.InstanceAnswer
 	p.fixture(&started, "instance", team, "mira")
 	credential := filepath.Join(t.TempDir(), "credential")
@@ -398,6 +398,40 @@ func TestWorkspace_OfAUserLoginWithNoToolWritesTheAdapterTokenAloneAndAsksForNoS
 	assert.True(t, p.file(placed.UID, agent.TokenPath).Exists)
 	assert.False(t, p.file(placed.UID, bot.ModelTokenPath).Exists)
 	assert.False(t, w.Status().WaitingForGateway)
+}
+
+// At a PC, a workspace that names a model, as one that binds an llm secret does, is reached with
+// the model token its session tokens answer, not the owner's login (interface 12 LINK-6).
+func TestWorkspace_OfAUserLoginWritesTheModelTokenOfAWorkspaceThatNamesAModel(t *testing.T) {
+	p := startPlace(t)
+	var placed reference.BotAnswer
+	p.fixture(&placed, "bot", team, "mira", "--attachment", attachment)
+	var started reference.InstanceAnswer
+	p.fixture(&started, "instance", team, "mira")
+	credential := filepath.Join(t.TempDir(), "credential")
+	p.credential(credential, started.Instance)
+	key, err := bot.NewKey()
+	require.NoError(t, err)
+	w, err := bot.NewWorkspace(bot.WorkspaceConfig{
+		URL: p.url, TrustFile: filepath.Join(p.dir, reference.TrustFile), CredentialFile: credential,
+		Attachment: attachment, Key: key, Sleep: (&sleeps{}).sleep, UserLogin: true,
+	})
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.Run(ctx, func(error) {})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	require.Eventually(t, func() bool { _, ready := w.Session(); return ready }, 10*time.Second, 5*time.Millisecond)
+	space, _ := w.Session()
+	assert.Equal(t, reference.ModelBaseURL, space.Model.BaseURL)
+	assert.True(t, p.file(placed.UID, bot.ModelTokenPath).Exists)
 }
 
 // miraWithAWorkspace is mira with one attachment.

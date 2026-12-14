@@ -61,7 +61,8 @@ type Workspace struct {
 	Tools  []Tool `json:"tools"`
 }
 
-// Model is the model gateway the workspace reaches.
+// Model is the model gateway the workspace reaches, zero where the bot's harness reaches its model by
+// the place owner's own login (WS-1, release 0.9.0).
 type Model struct {
 	BaseURL string `json:"baseUrl"`
 	// Trust is the PEM of the roots the gateway's certificate chains to, one or more CERTIFICATE
@@ -114,7 +115,8 @@ type File struct {
 // SessionTokens is the answer of a session tokens call (TOK-1).
 type SessionTokens struct {
 	// Model is absent where the bot's harness reaches its model by the place owner's own login, at a
-	// PC (TOK-1). Absent there since release 0.7.0.
+	// PC (TOK-1). Absent there since release 0.7.0, but where the workspace binds a model API's key
+	// at mvmd's LLM gateway, whose placeholder it is, since release 0.9.0.
 	Model Token `json:"model,omitzero"`
 	// Tools is keyed by each tool's name of the Workspace answer.
 	Tools map[string]Token `json:"tools"`

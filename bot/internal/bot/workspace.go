@@ -70,7 +70,8 @@ type WorkspaceConfig struct {
 	SubjectDir string
 	// Bot is the name a host's requests carry in Garam-Bot (BOT-2), empty for a host of one.
 	Bot string
-	// UserLogin has the session use the user's own login for the model, so it needs no model token.
+	// UserLogin has the session use the user's own login for the model, so it needs no model token,
+	// unless the workspace names a model it reaches through a gateway (interface 12 LINK-6).
 	UserLogin bool
 	// Attachment is the Bot's attachment whose workspace is driven.
 	Attachment string
@@ -425,8 +426,11 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	w.mu.Lock()
 	w.answer = space
 	w.mu.Unlock()
+	// A workspace that names a model reaches it with a model token, also at a PC, where an llm
+	// secret its Machine binds stands in for the owner's login (interface 12 LINK-6).
+	model := !w.cfg.UserLogin || space.Model.BaseURL != ""
 	var tokens *access.SessionTokens
-	if !w.cfg.UserLogin || len(space.Tools) > 0 {
+	if model || len(space.Tools) > 0 {
 		if tokens, err = w.sessionTokens(ctx, space.Tools); err != nil {
 			return 0, err
 		}
@@ -435,7 +439,7 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 		w.status.WaitingForGateway = false
 		w.mu.Unlock()
 	}
-	adapter, files, stand, err := tokenFiles(tokens, space, !w.cfg.UserLogin)
+	adapter, files, stand, err := tokenFiles(tokens, space, model)
 	if err != nil {
 		return 0, err
 	}

@@ -208,7 +208,7 @@ func TestGateway_KeepsAnHTTPSecretAmongTheCallersSecrets(t *testing.T) {
 	pc := newSetUp(t)
 	gateway := mvmd.NewGateway(pc.repository)
 
-	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com", "*.githubusercontent.com"}))
+	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com", "*.githubusercontent.com"}, nil))
 
 	kept, err := pc.caller.Secret(t.Context(), "github")
 	require.NoError(t, err)
@@ -219,7 +219,7 @@ func TestGateway_KeepsAnHTTPSecretAmongTheCallersSecrets(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"github"}, held)
 
-	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_other"), []string{"api.github.com:8443"}))
+	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_other"), []string{"api.github.com:8443"}, nil))
 	kept, err = pc.caller.Secret(t.Context(), "github")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"api.github.com:8443"}, kept.Hosts, "a put replaces the sites the gateway held")
@@ -235,7 +235,7 @@ func TestGateway_RefusesASiteThatIsAnAddressAndPutsNothing(t *testing.T) {
 	pc := newSetUp(t)
 	gateway := mvmd.NewGateway(pc.repository)
 
-	err := gateway.Put(t.Context(), "local", secret.Value("value"), []string{"api.example.com", "192.0.2.10"})
+	err := gateway.Put(t.Context(), "local", secret.Value("value"), []string{"api.example.com", "192.0.2.10"}, nil)
 
 	require.ErrorIs(t, err, mvmd.ErrSite)
 	held, err := gateway.Held(t.Context())
@@ -248,7 +248,7 @@ func TestGateway_AnswersWhatTheMachineAPIRefusedWithoutTheValue(t *testing.T) {
 	gateway := mvmd.NewGateway(pc.repository)
 
 	long := strings.Repeat("v", machineapi.MaxSecretBytes) + "-past-the-limit"
-	err := gateway.Put(t.Context(), "long", secret.Value(long), []string{"api.example.com"})
+	err := gateway.Put(t.Context(), "long", secret.Value(long), []string{"api.example.com"}, nil)
 
 	require.ErrorIs(t, err, mvmd.ErrRefused)
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
@@ -267,8 +267,8 @@ func TestGateway_KeepsNothingOnAPCNotSetUp(t *testing.T) {
 			ready, err := gateway.Ready(t.Context())
 			require.NoError(t, err)
 			assert.False(t, ready)
-			require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}))
-			require.NoError(t, gateway.Put(t.Context(), "local", secret.Value("value"), []string{"192.0.2.10"}),
+			require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil))
+			require.NoError(t, gateway.Put(t.Context(), "local", secret.Value("value"), []string{"192.0.2.10"}, nil),
 				"a site mvmd does not take is no refusal on a PC that does not run mvmd")
 			require.NoError(t, gateway.Delete(t.Context(), "github"))
 			held, err := gateway.Held(t.Context())
@@ -297,7 +297,7 @@ func TestGateway_AnswersCallerFilesThatAreGone(t *testing.T) {
 	pc := newSetUp(t)
 	require.NoError(t, os.Remove(pc.host.Key))
 
-	err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"})
+	err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil)
 
 	require.ErrorIs(t, err, mvmd.ErrCredential)
 }
@@ -349,7 +349,7 @@ func TestGateway_SealsAValueToTheGatewayKeyAndSendsNoPlaintext(t *testing.T) {
 	w := newWire(t, &pc, 0)
 	gateway := mvmd.NewGateway(pc.repository)
 
-	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_sealed_value"), []string{"api.github.com"}))
+	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_sealed_value"), []string{"api.github.com"}, nil))
 
 	kept, err := pc.caller.Secret(t.Context(), "github")
 	require.NoError(t, err)
@@ -367,7 +367,7 @@ func TestGateway_PutsAValueInPlaintextToAMachineAPIBeforeSealedValues(t *testing
 	w := newWire(t, &pc, 6)
 	gateway := mvmd.NewGateway(pc.repository)
 
-	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}))
+	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil))
 
 	puts := w.bodies()
 	require.Len(t, puts, 1)
@@ -384,7 +384,7 @@ func TestGateway_RefusesToSealWithNoGatewayKeyFromTheSetup(t *testing.T) {
 	pc.host.GatewayKey = ""
 	require.NoError(t, pc.repository.Put(t.Context(), pc.host))
 
-	err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"})
+	err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil)
 
 	require.ErrorIs(t, err, mvmd.ErrGatewayKey)
 	assert.Equal(t, errorx.KindFailedPrecondition, errorx.KindOf(err))
@@ -393,7 +393,7 @@ func TestGateway_RefusesToSealWithNoGatewayKeyFromTheSetup(t *testing.T) {
 
 	pc.host.GatewayKey = given
 	require.NoError(t, pc.repository.Put(t.Context(), pc.host))
-	require.NoError(t, mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}),
+	require.NoError(t, mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil),
 		"the same put is taken with the key the setup gave")
 }
 
@@ -418,14 +418,14 @@ func TestGateway_RefusesAGatewayKeyTheMachineAPIDoesNotListAsTheSetupGaveIt(t *t
 			w := newWire(t, &pc, 0)
 			pc.fake.SetGatewayKeys(listed(pc))
 
-			err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"})
+			err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil)
 
 			require.ErrorIs(t, err, mvmd.ErrGatewayKey)
 			assert.Contains(t, err.Error(), sealed.KeyID(pc.gatewayKey.PublicKey().Bytes()), "the refusal names the key the setup gave")
 			assert.Empty(t, w.bodies(), "nothing is put")
 
 			pc.fake.SetGatewayKeys([]machineapi.GatewayKey{machineapi.NewGatewayKey(pc.gatewayKey.PublicKey().Bytes())})
-			require.NoError(t, mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}),
+			require.NoError(t, mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil),
 				"the same put is taken once the Machine API lists the key as the setup gave it")
 		})
 	}
@@ -435,7 +435,7 @@ func TestGateway_RefusesAGatewayKeyFileThatHoldsNoX25519Key(t *testing.T) {
 	pc := newSetUp(t)
 	writePEM(t, pc.host.GatewayKey, "CERTIFICATE", pc.cert.Raw)
 
-	err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"})
+	err := mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil)
 
 	require.ErrorIs(t, err, mvmd.ErrGatewayKey)
 	held, err := mvmd.NewGateway(pc.repository).Held(t.Context())
@@ -443,7 +443,7 @@ func TestGateway_RefusesAGatewayKeyFileThatHoldsNoX25519Key(t *testing.T) {
 	assert.Empty(t, held)
 
 	writeGatewayKey(t, pc.host.GatewayKey, pc.gatewayKey)
-	require.NoError(t, mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}),
+	require.NoError(t, mvmd.NewGateway(pc.repository).Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil),
 		"the same put is taken once the file holds the key")
 }
 
@@ -451,14 +451,14 @@ func TestGateway_SealsToTheNewKeyOnceTheSetupRotatesIt(t *testing.T) {
 	pc := newSetUp(t)
 	w := newWire(t, &pc, 0)
 	gateway := mvmd.NewGateway(pc.repository)
-	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}))
+	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil))
 
 	rotated := newGatewayKey(t)
 	pc.fake.SetGatewayKeys([]machineapi.GatewayKey{machineapi.NewGatewayKey(rotated.PublicKey().Bytes())})
-	err := gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"})
+	err := gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil)
 	require.ErrorIs(t, err, mvmd.ErrGatewayKey, "a key the setup did not give garam is not sealed to")
 	writeGatewayKey(t, pc.host.GatewayKey, rotated)
-	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}))
+	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil))
 
 	kept, err := pc.caller.Secret(t.Context(), "github")
 	require.NoError(t, err)
@@ -466,4 +466,45 @@ func TestGateway_SealsToTheNewKeyOnceTheSetupRotatesIt(t *testing.T) {
 	puts := w.bodies()
 	require.Len(t, puts, 2)
 	assert.Equal(t, "ghp_value", opened(t, rotated, "github", puts[1]))
+}
+
+// A model key is an llm secret with its LLM settings, its models
+// sorted as the seal binds them and its limits where it has one, sealed
+// as any value is (mvmd ADR 0111).
+func TestGateway_PutsAModelKeyAsAnLLMSecret(t *testing.T) {
+	pc := newSetUp(t)
+	w := newWire(t, &pc, 0)
+	gateway := mvmd.NewGateway(pc.repository)
+	llm := &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-sonnet-5-5", "claude-opus-5-5"},
+		Limits: secret.Limits{RequestsPerMinute: 30}}
+
+	require.NoError(t, gateway.Put(t.Context(), "claude-ann", secret.Value("sk-ant-value"), []string{"api.anthropic.com"}, llm))
+
+	kept, err := pc.caller.Secret(t.Context(), "claude-ann")
+	require.NoError(t, err)
+	assert.Equal(t, machineapi.ProviderLLM, kept.Provider)
+	require.NotNil(t, kept.LLM)
+	assert.Equal(t, machineapi.LLM{Provider: machineapi.LLMAnthropic, AllowedModels: []string{"claude-opus-5-5", "claude-sonnet-5-5"},
+		Limits: &machineapi.LLMLimits{RequestsPerMinute: 30}}, *kept.LLM)
+	puts := w.bodies()
+	require.Len(t, puts, 1)
+	assert.NotContains(t, string(puts[0]), "sk-ant-value")
+	assert.Equal(t, "sk-ant-value", opened(t, pc.gatewayKey, "claude-ann", puts[0]), "sealed with its LLM settings bound")
+}
+
+// A Machine API before release 12 takes no llm secret, so a model key
+// is refused before anything is sent.
+func TestGateway_RefusesAModelKeyToAMachineAPIBeforeRelease12(t *testing.T) {
+	pc := newSetUp(t)
+	w := newWire(t, &pc, 11)
+	gateway := mvmd.NewGateway(pc.repository)
+
+	err := gateway.Put(t.Context(), "claude-ann", secret.Value("sk-ant-value"), []string{"api.anthropic.com"},
+		&secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"}})
+
+	require.ErrorIs(t, err, mvmd.ErrRelease)
+	assert.ErrorContains(t, err, "12")
+	assert.Empty(t, w.bodies())
+	require.NoError(t, gateway.Put(t.Context(), "github", secret.Value("ghp_value"), []string{"api.github.com"}, nil),
+		"control: an HTTP secret is still taken")
 }

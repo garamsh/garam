@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
 // defaultPort is the port of an https URL that names none, which a
@@ -143,18 +142,27 @@ func shape(kind Kind, provider Provider, raw []string, models []string, limits L
 	if limits.RequestsPerMinute < 0 || limits.TokensPerDay < 0 {
 		return Secret{}, ErrLimits
 	}
-	if len(models) > MaxModels {
-		return Secret{}, ErrModels
-	}
 	for _, m := range models {
 		m = strings.TrimSpace(m)
-		if m == "" || utf8.RuneCountInString(m) > MaxModelRunes {
+		if !isModel(m) {
 			return Secret{}, ErrModels
 		}
 		if !slices.Contains(shaped.AllowedModels, m) {
 			shaped.AllowedModels = append(shaped.AllowedModels, m)
 		}
 	}
+	if len(shaped.AllowedModels) == 0 || len(shaped.AllowedModels) > MaxModels {
+		return Secret{}, ErrModels
+	}
 	shaped.Provider, shaped.Limits, shaped.Sites = provider, limits, []string{provider.host()}
 	return shaped, nil
+}
+
+// isModel reports whether m names a model as mvmd's LLM gateway reads
+// one: 1 to MaxModelRunes visible ASCII characters with no quote or
+// backslash (mvmd ADR 0111 item 1).
+func isModel(m string) bool {
+	return m != "" && len(m) <= MaxModelRunes && !strings.ContainsFunc(m, func(c rune) bool {
+		return c <= ' ' || c > '~' || c == '"' || c == '\\'
+	})
 }

@@ -37,7 +37,7 @@ type bot struct {
 	// are its own to issue (interface 8's GARAM-1).
 	sockets []string
 	// userLogin is a bot whose harness reaches its model by the place owner's own login, as at a PC:
-	// its session tokens name no model token (TOK-1).
+	// its workspace names no model, and its session tokens no model token (WS-1, TOK-1).
 	userLogin bool
 }
 

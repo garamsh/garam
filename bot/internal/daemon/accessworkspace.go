@@ -32,6 +32,10 @@ const (
 // maxFilesBody bounds a write's body: 64 KiB of content in base64, and its paths and members.
 const maxFilesBody = 4 * access.MaxContentBytes
 
+// modelTokenSeconds is how long TOK-1 answers a workspace's model token stands: its placeholder for
+// an llm secret holds while the workspace does, and an hour is the most a token is answered for.
+const modelTokenSeconds = 3600
+
 // target is the workspace a caller's attachment names, and what it is made from.
 type target struct {
 	name     workspace.Name
@@ -193,7 +197,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err != nil {
 		return providerError(err)
 	}
-	return s.writeWorkspace(w, c, t, ws)
+	return s.writeWorkspace(ctx, w, c, t, ws)
 }
 
 // remakeHeld deletes the workspace the provider holds where it is not the one spec asks for in one of
@@ -280,14 +284,15 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 	if err != nil {
 		return providerError(err)
 	}
-	return s.writeWorkspace(w, c, t, ws)
+	return s.writeWorkspace(r.Context(), w, c, t, ws)
 }
 
-// writeWorkspace records ws in the place and answers it. The daemon links no model gateway, so the
-// answer names no model URL. It answers the Bot's garam-mode tools at the sockets it serves them at.
-// It links no tool proxy, so it holds no view of a tool with a server: a Bot that declares one
-// waits (WS-1).
-func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
+// writeWorkspace records ws in the place and answers it. The answer names a model URL only where ws
+// runs binding an llm secret of the model API the Bot's harness speaks, at mvmd's LLM gateway
+// (LINK-6); otherwise the harness reaches its model by the owner's login. It answers the Bot's
+// garam-mode tools at the sockets it serves them at. It links no tool proxy, so it holds no view of
+// a tool with a server: a Bot that declares one waits (WS-1).
+func (s *accessServer) writeWorkspace(ctx context.Context, w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
 	phase := knownPhase(ws.Status.Phase)
 	if err := c.place.PutWorkspace(v1alpha1.Workspace{
 		Name: string(t.name), Provider: t.provider.Name, Class: t.class, Phase: string(phase), Reason: ws.Status.Reason,
@@ -299,14 +304,38 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 	if err != nil {
 		return err
 	}
+	model, err := modelOf(ctx, c, t, ws)
+	if err != nil {
+		return err
+	}
 	if phase == workspace.PhasePending {
 		retryAfter(w, 0)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, access.Workspace{
-		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Tools: tools,
+		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Model: model, Tools: tools,
 	})
 	return nil
+}
+
+// modelOf is the model ws's Bot reaches through mvmd's LLM gateway where ws runs binding an llm
+// secret of the model API its harness speaks, and none otherwise (LINK-6). A gateway address the
+// daemon cannot read from a running workspace waits, so that the Bot's harness does not start on
+// the owner's login while its workspace binds a key.
+func modelOf(ctx context.Context, c caller, t target, ws workspace.Workspace) (access.Model, error) {
+	binder, ok := t.provider.Provider.(modelBinder)
+	if !ok || ws.Status.Phase != workspace.PhaseRunning {
+		return access.Model{}, nil
+	}
+	secret, _, ok := binder.ModelOf(c.name, c.bot.Harness, ws)
+	if !ok {
+		return access.Model{}, nil
+	}
+	url, err := binder.ModelURL(ctx, ws, secret)
+	if err != nil {
+		return access.Model{}, waiting("the daemon cannot find the workspace's LLM gateway: " + err.Error())
+	}
+	return access.Model{BaseURL: url}, nil
 }
 
 // toolsOf is the tools the Bot reaches in ws: its garam-mode entries, each at its socket, where the
@@ -430,9 +459,10 @@ func (s *accessServer) running(ctx context.Context, t target) error {
 	return nil
 }
 
-// tokens answers the session's tokens at a PC, whose harness reaches its model by the owner's own
-// login: no model token, and a token of each garam-mode tool the workspace reaches, which the place
-// issues itself (TOK-1, interface 8's GARAM-1). Elsewhere it answers waiting_for_gateway: the daemon
+// tokens answers the session's tokens at a PC: a token of each garam-mode tool the workspace
+// reaches, which the place issues itself (TOK-1, interface 8's GARAM-1), and a model token only
+// where the workspace binds an llm secret of the model API the Bot's harness speaks, its placeholder
+// (LINK-6); otherwise the harness reaches its model by the owner's own login. Elsewhere it answers waiting_for_gateway: the daemon
 // has no model gateway to issue a model token.
 func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) error {
 	var body access.TokensRequest
@@ -469,6 +499,13 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 		return err
 	}
 	tokens := access.SessionTokens{Tools: map[string]access.Token{}}
+	if binder, ok := t.provider.Provider.(modelBinder); ok {
+		// The workspace's placeholder for the llm secret is its model token: the LLM gateway puts
+		// the key in its place, and it opens nothing outside this workspace (LINK-6).
+		if _, placeholder, ok := binder.ModelOf(c.name, c.bot.Harness, ws); ok {
+			tokens.Model = access.Token{Token: placeholder, ExpiresIn: modelTokenSeconds}
+		}
+	}
 	for _, tool := range tools {
 		token, err := s.tools.issue(r.Context(), c, tool.Name)
 		if err != nil {

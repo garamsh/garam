@@ -325,6 +325,9 @@ func availabilityPath(bot string) string {
 // newTaskID is a DNS label new for each task (TASK-1).
 func newTaskID() string { return "t-" + strings.ToLower(rand.Text()) }
 
+// newItemID is a new identifier of an item, a DNS label (interface 9's ITEM-1).
+func newItemID() string { return "i-" + strings.ToLower(rand.Text()) }
+
 func links(from []TaskLink) []daemon.Link {
 	var to []daemon.Link
 	for _, link := range from {

@@ -183,8 +183,11 @@ it is not listed.
 A bot of this PC has one screen
 ([ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md),
 #2807): its one chat in the centre, and at the right, always open, a
-Work tab (the task in hand with its steps, the automations that run
-next, the tasks done, each quotable into the chat) and a Settings tab
+Work tab (the task in hand with its steps and, beside it, the items
+its workers and subagents work on, each unfolding the tools it called
+([ADR-0302](./adr/0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md),
+#2832); the automations that run next; the tasks and items done; each
+quotable into the chat) and a Settings tab
 (instructions, memory, model, workspace, connectors, who may reach it,
 restart and delete). Pause or Resume is in the header.
 
@@ -642,7 +645,8 @@ keyring, and calls the connectors' servers itself.
   major 0. Stopping a Bot after its current task requires 0.2 or
   later: an earlier daemon ignores the mode and stops at once, so the
   app reports it as unsupported and sends no stop. A 0.1 daemon is read
-  as holding no activity. Signing the bots in to Claude requires 0.4
+  as holding no activity, and a daemon before 0.19 as holding no item
+  of a worker or subagent. Signing the bots in to Claude requires 0.4
   or later: an earlier daemon serves no login, and the app asks it
   nothing. Admitting the person needs the daemon's
   `garam-bot admit` command; a daemon without it answers the command

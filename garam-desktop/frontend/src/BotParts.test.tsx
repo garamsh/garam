@@ -97,6 +97,84 @@ test("unfolds the steps of the task in hand, only those since it began", async (
   expect(steps[1]).toContain("Looks fine");
 });
 
+test("lists a running subagent beside the task in hand and unfolds the tools it called", async () => {
+  work(
+    {},
+    {
+      ...bot,
+      activity: {
+        ...bot.activity,
+        items: [
+          {
+            id: "i-1",
+            summary: "Subagent Explore",
+            state: "running",
+            startedAt: AT,
+            steps: ["Grep", "Read", "Grep"],
+          },
+        ],
+      },
+    },
+  );
+
+  const progress = await screen.findByRole("region", { name: "In progress" });
+  const item = within(progress).getByRole("button", {
+    name: /^Subagent Explore/,
+  });
+  // Control: the task in hand is still listed beside it.
+  expect(
+    within(progress).getByRole("button", { name: /^Reviewing PR #412/ }),
+  ).toBeDefined();
+  expect(screen.queryByRole("list", { name: "3 steps" })).toBeNull();
+  fireEvent.click(item);
+
+  const steps = within(screen.getByRole("list", { name: "3 steps" }))
+    .getAllByRole("listitem")
+    .map((step) => step.textContent);
+  expect(steps).toEqual(["Used Grep", "Used Read", "Used Grep"]);
+  expect(screen.queryByRole("region", { name: "Done" })).toBeNull();
+});
+
+test("lists an ended subagent in Done with the finished tasks, newest first", async () => {
+  work(
+    {},
+    {
+      ...bot,
+      activity: {
+        finished: [
+          {
+            summary: "Reviewed PR #411",
+            finishedAt: "2026-12-05T13:00:00",
+            outcome: "done",
+          },
+        ],
+        items: [
+          {
+            id: "i-1",
+            summary: "Subagent Explore",
+            state: "failed",
+            startedAt: "2026-12-05T13:10:00",
+            endedAt: "2026-12-05T13:20:00",
+          },
+        ],
+      },
+    },
+  );
+
+  const done = await screen.findByRole("region", { name: "Done" });
+  const lines = within(done)
+    .getAllByRole("listitem")
+    .map((line) => line.textContent);
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toContain("Subagent Explore");
+  expect(lines[0]).toContain("Failed");
+  expect(lines[1]).toContain("Reviewed PR #411");
+  const progress = screen.getByRole("region", { name: "In progress" });
+  expect(
+    within(progress).queryByRole("button", { name: /Subagent/ }),
+  ).toBeNull();
+});
+
 test("lists what an automation does next, and quotes an item", async () => {
   const quote = work({
     automations: async () => [

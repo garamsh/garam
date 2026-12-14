@@ -260,6 +260,23 @@ type Change struct {
 type Activity struct {
 	Current  *CurrentTask   `json:"current,omitempty"`
 	Finished []FinishedTask `json:"finished"`
+	// Items are what the Bot's workers and subagents work on, newest first (ACT-9). Absent where the
+	// Bot has none. Since 0.19.0.
+	Items []WorkItem `json:"items,omitempty"`
+}
+
+// WorkItem is one item a worker or subagent of a Bot's task works on (ACT-9). Since 0.19.0.
+type WorkItem struct {
+	// ID is the item's identifier, the host's, unique among the Bot's items.
+	ID string `json:"id"`
+	// Summary is one line that names the item, of ACT-3's form.
+	Summary string `json:"summary"`
+	// State is ItemRunning, or the item's outcome once it ended: done, failed or cancelled. Open.
+	State     string     `json:"state"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt,omitempty"`
+	// Steps are the item's steps so far, oldest first, the newest MaxItemSteps alone (ACT-10).
+	Steps []string `json:"steps,omitempty"`
 }
 
 // CurrentTask is the task in hand.

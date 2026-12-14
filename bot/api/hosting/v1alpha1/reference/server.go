@@ -59,6 +59,8 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET "+v1alpha1.AssignmentPath, s.authenticated(s.assignment))
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.AvailabilitySuffix, s.authenticated(s.report))
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}", s.authenticated(s.task))
+	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}"+v1alpha1.ItemsSegment+"{item}",
+		s.authenticated(s.item))
 	mux.HandleFunc("GET "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.EnvironmentSuffix,
 		s.authenticated(s.environment))
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.FilesSuffix,
@@ -353,6 +355,30 @@ func (s *server) task(w http.ResponseWriter, r *http.Request, inst *instance) {
 		inst.take(name, id, body, p.clock())
 	}
 	p.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// item takes one report of an item of a bot's task (ITEM-1). The reference keeps no item: its activity
+// models the task reports alone, and a place that keeps no items answers 204 (ITEM-4).
+func (s *server) item(w http.ResponseWriter, r *http.Request, inst *instance) {
+	name, task, id := r.PathValue("name"), r.PathValue("task"), r.PathValue("item")
+	p := s.place
+	p.mu.Lock()
+	_, assigned := inst.bots[name]
+	p.mu.Unlock()
+	if !assigned {
+		refuse(w, http.StatusForbidden, v1alpha1.CodeUnknownBot, "the place assigned the instance no such bot")
+		return
+	}
+	var body v1alpha1.Item
+	err := decodeWhole(http.MaxBytesReader(w, r.Body, maxTaskBytes), &body)
+	if err == nil {
+		err = v1alpha1.CheckItem(task, id, body)
+	}
+	if err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "the body is not an item: "+err.Error())
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

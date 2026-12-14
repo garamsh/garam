@@ -105,31 +105,32 @@ type service struct {
 	participants Participants
 	documents    Documents
 	board        Board
+	coworks      Coworks
 	connectors   Connectors
 	secrets      Secrets
 	// restricted says whether a bot is served the messaging tools alone.
 	restricted Restricted
 }
 
-// Restricted says whether a bot is served the messaging tools and the
-// board's alone, the ones that reach its own chat and mail and the
-// organization's products and orders. A bot registered with an
-// organization is: it is made from a SOUL and holds nothing of the
-// owner's, so the owner's documents, connectors and secrets are neither
-// listed to it nor served it (ADR-0258), and the board's tools reach
-// the platform as the bot itself (ADR-0275). A nil
-// Restricted restricts every bot, and an answer it cannot read restricts
-// the bot it was asked of.
+// Restricted says whether a bot is served the messaging tools, the
+// board's and the Cowork's alone, the ones that reach its own chat and
+// mail and the organization's products, orders and Cowork. A bot
+// registered with an organization is: it is made from a SOUL and holds
+// nothing of the owner's, so the owner's documents, connectors and
+// secrets are neither listed to it nor served it (ADR-0258), and the
+// board's and the Cowork's tools reach the platform as the bot itself
+// (ADR-0275, ADR-0295). A nil Restricted restricts every bot, and an
+// answer it cannot read restricts the bot it was asked of.
 type Restricted func(ctx context.Context, bot string) (bool, error)
 
 // NewService returns the tools over messages, participants, documents,
-// the platform's board, connectors and secrets.
+// the platform's board, the Coworks, connectors and secrets.
 func NewService(
-	messages Messages, participants Participants, documents Documents, board Board,
+	messages Messages, participants Participants, documents Documents, board Board, coworks Coworks,
 	connectors Connectors, secrets Secrets, restricted Restricted,
 ) Service {
 	return &service{
-		messages: messages, participants: participants, documents: documents, board: board,
+		messages: messages, participants: participants, documents: documents, board: board, coworks: coworks,
 		connectors: connectors, secrets: secrets, restricted: restricted,
 	}
 }

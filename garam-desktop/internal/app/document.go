@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -328,12 +329,32 @@ type CoworkService struct {
 	nodes CoworkStore
 	pins  CoworkPins
 	emit  func(event string, data any)
+	// chats and participants wake the bots a node the owner writes calls
+	// on; nil wakes none.
+	chats        bottool.Chatter
+	participants bottool.Participants
 }
 
 // NewCoworkService returns the service over the personal Cowork and the
 // pins, which sends the page each change it makes through emit.
 func NewCoworkService(nodes CoworkStore, pins CoworkPins, emit func(event string, data any)) *CoworkService {
 	return &CoworkService{nodes: nodes, pins: pins, emit: emit}
+}
+
+// WakingBots has s wake, by a chat from the owner, each bot of this PC
+// that a node the owner writes newly mentions or names (ADR-0295). It is
+// a function, not a method, so the page is not bound to it.
+func WakingBots(s *CoworkService, chats bottool.Chatter, participants bottool.Participants) *CoworkService {
+	s.chats, s.participants = chats, participants
+	return s
+}
+
+// wake wakes the bots n, written over before (nil for a new node),
+// newly calls on.
+func (s *CoworkService) wake(ctx context.Context, before *document.Node, n document.Node) {
+	if s.chats != nil {
+		bottool.WakePersonal(ctx, s.chats, s.participants, participant.OwnerID, "", n, document.Wakes(before, n))
+	}
 }
 
 // CoworkTree answers every node outside the trash and the bots' memory,
@@ -384,13 +405,20 @@ func (s *CoworkService) CoworkNode(ctx context.Context, id string) (document.Nod
 func (s *CoworkService) CreateCoworkNode(ctx context.Context, draft document.NodeDraft) (document.Node, error) {
 	n, err := s.nodes.CreateNode(ctx, participant.OwnerID, draft)
 	s.changed(n.ID, err)
+	if err == nil {
+		s.wake(ctx, nil, n)
+	}
 	return n, err
 }
 
 // ChangeCoworkNode changes a node as the owner.
 func (s *CoworkService) ChangeCoworkNode(ctx context.Context, id string, change document.NodeChange) (document.Node, error) {
+	before, readErr := s.nodes.Node(ctx, id)
 	n, err := s.nodes.ChangeNode(ctx, participant.OwnerID, id, change)
 	s.changed(id, err)
+	if err == nil && readErr == nil {
+		s.wake(ctx, &before, n)
+	}
 	return n, err
 }
 

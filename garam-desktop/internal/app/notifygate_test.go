@@ -15,9 +15,8 @@ import (
 )
 
 var (
-	chat    = app.Notification{ID: "m1", Chat: "tester", Title: "tester wrote to you"}
-	handOff = app.Notification{ID: "m2", Item: "i1", Title: "tester handed you a task"}
-	fault   = app.Notification{Bot: "tester", Title: "tester stopped responding"}
+	chat  = app.Notification{ID: "m1", Chat: "tester", Title: "tester wrote to you"}
+	fault = app.Notification{Bot: "tester", Title: "tester stopped responding"}
 )
 
 // kept is an account's store of the settings.
@@ -35,8 +34,6 @@ func (k *kept) save(_ context.Context, kind account.NotificationKind, on bool) (
 	switch kind {
 	case account.KindChats:
 		k.value.Chats = on
-	case account.KindHandOffs:
-		k.value.HandOffs = on
 	case account.KindFaults:
 		k.value.Faults = on
 	}
@@ -51,31 +48,29 @@ func TestNotifyGate_RaisesEveryKindUntilTheAccountAnswers(t *testing.T) {
 	assert.Error(t, g.Refresh(t.Context()))
 
 	assert.True(t, g.Allows(chat))
-	assert.True(t, g.Allows(handOff))
 	assert.True(t, g.Allows(fault))
 }
 
 func TestNotifyGate_RaisesOnlyWhatTheAccountSays(t *testing.T) {
-	g := gateOver(&kept{value: account.Notifications{Chats: false, HandOffs: true, Faults: false}})
+	g := gateOver(&kept{value: account.Notifications{Chats: true, Faults: false}})
 
 	require.NoError(t, g.Refresh(t.Context()))
 
-	assert.False(t, g.Allows(chat))
-	assert.True(t, g.Allows(handOff))
+	assert.True(t, g.Allows(chat))
 	assert.False(t, g.Allows(fault))
 }
 
 func TestNotifyGate_HonoursASettingFromTheMomentItIsKept(t *testing.T) {
-	k := &kept{value: account.Notifications{HandOffs: true}}
+	k := &kept{value: account.Notifications{Faults: true}}
 	g := gateOver(k)
 
 	got, err := g.Set(t.Context(), account.KindChats, false)
 
 	require.NoError(t, err)
-	assert.Equal(t, account.Notifications{HandOffs: true}, got)
+	assert.Equal(t, account.Notifications{Faults: true}, got)
 	assert.Equal(t, got, k.value, "kept with the account")
 	assert.False(t, g.Allows(chat))
-	assert.True(t, g.Allows(handOff))
+	assert.True(t, g.Allows(fault))
 }
 
 func TestNotifyGate_KeepsWhatItHeldWhenTheAccountRefuses(t *testing.T) {
@@ -91,7 +86,7 @@ func TestNotifyGate_KeepsWhatItHeldWhenTheAccountRefuses(t *testing.T) {
 }
 
 func TestNotifyGate_FollowsAChangeMadeOnAnotherComputer(t *testing.T) {
-	k := &kept{value: account.Notifications{Chats: true, HandOffs: true, Faults: true}}
+	k := &kept{value: account.Notifications{Chats: true, Faults: true}}
 	g := gateOver(k)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -152,7 +147,7 @@ func TestNotifyGate_ForgetsWhatTheSessionNoLongerReaches(t *testing.T) {
 func TestNotifyGate_RaisesAStopOfAnOrganizationsBotsAsAFault(t *testing.T) {
 	stopped := app.Notification{ID: "usage-stopped-acme", Title: "Acme bots stopped"}
 	on := gateOver(&kept{value: account.Notifications{Faults: true}})
-	off := gateOver(&kept{value: account.Notifications{Chats: true, HandOffs: true}})
+	off := gateOver(&kept{value: account.Notifications{Chats: true}})
 	require.NoError(t, on.Refresh(t.Context()))
 	require.NoError(t, off.Refresh(t.Context()))
 

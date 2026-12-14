@@ -125,8 +125,6 @@ func (c *Client) Rename(ctx context.Context, name string) (string, error) {
 type Notifications struct {
 	// Chats is a bot writing to them or replying.
 	Chats bool `json:"chats"`
-	// HandOffs is an item handed to them.
-	HandOffs bool `json:"handOffs"`
 	// Faults is a bot that stopped responding or failed to start.
 	Faults bool `json:"faults"`
 }
@@ -152,13 +150,12 @@ type NotificationKind string
 
 // The kinds of notification.
 const (
-	KindChats    NotificationKind = "chats"
-	KindHandOffs NotificationKind = "handOffs"
-	KindFaults   NotificationKind = "faults"
+	KindChats  NotificationKind = "chats"
+	KindFaults NotificationKind = "faults"
 )
 
 // SetNotification turns one kind of notification on or off for the
-// signed-in person and answers all three as the platform kept them. It
+// signed-in person and answers both as the platform kept them. It
 // sends that kind alone, so a change made at the same time to another
 // kind, here or on another computer, is not undone.
 func (c *Client) SetNotification(ctx context.Context, kind NotificationKind, on bool) (Notifications, error) {
@@ -166,8 +163,6 @@ func (c *Client) SetNotification(ctx context.Context, kind NotificationKind, on 
 	switch kind {
 	case KindChats:
 		patch.Chats = &on
-	case KindHandOffs:
-		patch.HandOffs = &on
 	case KindFaults:
 		patch.Faults = &on
 	default:
@@ -188,7 +183,7 @@ func (c *Client) SetNotification(ctx context.Context, kind NotificationKind, on 
 }
 
 func notificationsOf(n platformsdk.Notifications) Notifications {
-	return Notifications{Chats: n.Chats, HandOffs: n.HandOffs, Faults: n.Faults}
+	return Notifications{Chats: n.Chats, Faults: n.Faults}
 }
 
 // Language is the language of the app's words the person chose: "en",

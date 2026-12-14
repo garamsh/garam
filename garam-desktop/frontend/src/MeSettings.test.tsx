@@ -168,8 +168,7 @@ test("an empty name cannot be saved", () => {
 test("the notifications show what the account keeps and keep each change", async () => {
   const setNotification = vi.fn(async (kind: keyof Kinds, on: boolean) => ({
     chats: true,
-    handOffs: false,
-    faults: true,
+    faults: false,
     [kind]: on,
   }));
   render(
@@ -177,28 +176,27 @@ test("the notifications show what the account keeps and keep each change", async
       core={{
         notifications: async () => ({
           chats: true,
-          handOffs: false,
-          faults: true,
+          faults: false,
         }),
         setNotification,
       }}
     />,
   );
 
-  const handOffs = (await screen.findByRole("checkbox", {
-    name: /Hand-offs/,
+  const faults = (await screen.findByRole("checkbox", {
+    name: /Bot problems/,
   })) as HTMLInputElement;
-  await waitFor(() => expect(handOffs.matches(":disabled")).toBe(false));
-  expect(handOffs.checked).toBe(false);
+  await waitFor(() => expect(faults.matches(":disabled")).toBe(false));
+  expect(faults.checked).toBe(false);
   expect(
     (screen.getByRole("checkbox", { name: /Chats/ }) as HTMLInputElement)
       .checked,
   ).toBe(true);
 
-  fireEvent.click(handOffs);
+  fireEvent.click(faults);
 
-  await waitFor(() => expect(handOffs.checked).toBe(true));
-  expect(setNotification).toHaveBeenCalledWith("handOffs", true);
+  await waitFor(() => expect(faults.checked).toBe(true));
+  expect(setNotification).toHaveBeenCalledWith("faults", true);
   expect(setNotification).toHaveBeenCalledTimes(1);
 });
 
@@ -212,7 +210,6 @@ test("the notifications take no second change while one is on its way", async ()
       core={{
         notifications: async () => ({
           chats: true,
-          handOffs: true,
           faults: true,
         }),
         setNotification,
@@ -223,10 +220,10 @@ test("the notifications take no second change while one is on its way", async ()
   await waitFor(() => expect(chats.matches(":disabled")).toBe(false));
 
   fireEvent.click(chats);
-  fireEvent.click(screen.getByRole("checkbox", { name: /Hand-offs/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Bot problems/ }));
 
   expect(setNotification).toHaveBeenCalledTimes(1);
-  answer({ chats: false, handOffs: true, faults: true });
+  answer({ chats: false, faults: true });
   await waitFor(() => expect(chats.matches(":disabled")).toBe(false));
 });
 
@@ -236,7 +233,6 @@ test("the notifications say so, and stay as they were, when the change is refuse
       core={{
         notifications: async () => ({
           chats: true,
-          handOffs: true,
           faults: true,
         }),
         setNotification: async () => {
@@ -265,7 +261,6 @@ test("the notifications say so when the account cannot be read", async () => {
         },
         setNotification: async (kind, on) => ({
           chats: true,
-          handOffs: true,
           faults: true,
           [kind]: on,
         }),

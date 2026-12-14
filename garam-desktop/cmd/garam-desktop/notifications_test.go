@@ -8,14 +8,13 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 )
 
-func TestOpened_AClickOpensTheItemTheChatAndMessageOrElseTheBotItTellsOf(t *testing.T) {
+func TestOpened_AClickOpensTheChatAndMessageOrElseTheBotItTellsOf(t *testing.T) {
 	tests := []struct {
 		name    string
 		told    app.Notification
 		event   string
 		carried any
 	}{
-		{"a hand-off", app.Notification{ID: "w1", Item: "draft", Title: "mira handed you Draft"}, openItemEvent, "draft"},
 		{"a reply", app.Notification{ID: "m1", Chat: "mira", Title: "mira replied"}, openChatEvent,
 			chatOpened{Participant: "mira", Message: "m1"}},
 		{"a bot's chat answering nothing", app.Notification{ID: "c1", Chat: "mira", Title: "mira wrote to you"}, openChatEvent,

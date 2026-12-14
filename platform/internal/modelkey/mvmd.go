@@ -18,23 +18,6 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// LLM is what the LLM gateway is told with a model key
-// (`garamsh/mvmd#1029`): its provider, the models it may be used for,
-// none being every model, and the organization's own limits.
-type LLM struct {
-	Provider      Provider `json:"provider"`
-	AllowedModels []string `json:"allowedModels"`
-	Limits        Limits   `json:"limits"`
-}
-
-// SecretRequest is the body of the Machine API's PUT .../secrets/{name}
-// for a model key: the sealed value, its gateway key and its hosts, as
-// machineapi.SecretRequest holds them, and the llm field beside them.
-type SecretRequest struct {
-	machineapi.SecretRequest
-	LLM LLM `json:"llm"`
-}
-
 // Gateway is one cluster's Machine API as garam's caller: what a model
 // key is sealed to and put in.
 type Gateway interface {
@@ -43,8 +26,9 @@ type Gateway interface {
 	Caller() string
 	// GatewayKeys answers the gateway keys the Machine API lists.
 	GatewayKeys(ctx context.Context) ([]machineapi.GatewayKey, error)
-	// PutSecret sets the caller's secret name to r.
-	PutSecret(ctx context.Context, name string, r SecretRequest) error
+	// PutSecret sets the caller's secret name to r, an llm secret
+	// (mvmd ADR 0111).
+	PutSecret(ctx context.Context, name string, r machineapi.SecretRequest) error
 	// DeleteSecret removes the caller's secret name; one the Machine
 	// API does not hold is no error.
 	DeleteSecret(ctx context.Context, name string) error
@@ -171,7 +155,7 @@ func (m *machineAPI) GatewayKeys(ctx context.Context) ([]machineapi.GatewayKey, 
 }
 
 // PutSecret implements Gateway.
-func (m *machineAPI) PutSecret(ctx context.Context, name string, r SecretRequest) error {
+func (m *machineAPI) PutSecret(ctx context.Context, name string, r machineapi.SecretRequest) error {
 	_, err := m.call(ctx, http.MethodPut, "secrets/"+url.PathEscape(name), r, nil)
 	return err
 }

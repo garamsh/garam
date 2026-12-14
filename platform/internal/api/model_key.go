@@ -61,12 +61,10 @@ func (s *Server) PutModelKey(w http.ResponseWriter, r *http.Request, orgSlug api
 		writeError(w, err)
 		return
 	}
-	write := modelkey.Write{Cluster: body.Cluster, Provider: modelkey.Provider(body.Provider)}
+	write := modelkey.Write{Cluster: body.Cluster, Provider: modelkey.Provider(body.Provider),
+		AllowedModels: body.AllowedModels}
 	if body.Value != nil {
 		write.Value = *body.Value
-	}
-	if body.AllowedModels != nil {
-		write.AllowedModels = *body.AllowedModels
 	}
 	if body.Limits != nil {
 		write.Limits = modelkey.Limits{RequestsPerMinute: body.Limits.RequestsPerMinute,

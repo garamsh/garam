@@ -9,8 +9,8 @@ require (
 	github.com/garamsh/garam/lib/errorx v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/policy-sdk-go v0.0.0-00010101000000-000000000000
-	github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261213170536-c54c54c77ab4
-	github.com/garamsh/mvmd/lib/sealed v0.0.0-20261213170126-8c1716a62481
+	github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261214142538-a83ba902577c
+	github.com/garamsh/mvmd/lib/sealed v0.0.0-20261214142538-a83ba902577c
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/google/uuid v1.6.0

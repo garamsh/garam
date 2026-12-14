@@ -5899,8 +5899,8 @@ export interface components {
             value: string;
             /** @enum {string} */
             provider: "anthropic" | "openai";
-            /** @description The models the key may be used for; none is every model. */
-            allowedModels?: string[];
+            /** @description The models the key may be used for, each named once. The gateway refuses a request for any other model, and one that names none (mvmd ADR 0111). */
+            allowedModels: string[];
             limits?: components["schemas"]["ModelKeyLimits"];
         };
         /** @description A model key of the organization, without its value, sealed or not (ADR-0307). */

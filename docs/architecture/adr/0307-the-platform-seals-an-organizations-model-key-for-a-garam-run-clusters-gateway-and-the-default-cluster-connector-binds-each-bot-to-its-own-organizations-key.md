@@ -25,12 +25,18 @@ bot names the key it uses.
   Machine API. The default cluster's connector applies each
   organization's declarations in `org-<id>` (ADR-0246, #2723), and the
   manager's Workspace controller makes the machine of each Bot.
-- **What garam can see of mvmd.** The `lib/machineapi` release garam
-  builds against takes `sealed`, `keyId` and `hosts` (the issue's
-  `allowedHosts`), refuses a plaintext value, and has no `llm` field;
-  `garamsh/mvmd#1029` adds it and is not readable from garam. A Bot
-  names the place's AI accounts it uses in `agent.accounts`, and says
-  it reaches its model by a key with `agent.auth: apiKey`.
+- **What mvmd built.** `garamsh/mvmd#1029` merged as mvmd ADR 0111
+  (Machine API spec release 11): a secret of `provider: llm` holds a
+  model API's key with `llm: {provider, allowedModels, limits}`, names
+  exactly one host, and is sealed with the `llm` field bound into the
+  seal beside every other field but the value (mvmd ADR 0104 item 5).
+  `allowedModels` holds 1 to 64 names of visible ASCII with no quote or
+  backslash; a request for any other model, or naming none, is
+  refused. A limit absent or 0 is none. The key goes in only at the
+  gateway's LLM listener, port 8090, for a request carrying the
+  binding's placeholder from its Machine. A Bot names the place's AI
+  accounts it uses in `agent.accounts`, and says it reaches its model
+  by a key with `agent.auth: apiKey`.
 
 ## Decision
 
@@ -48,9 +54,13 @@ bot names the key it uses.
    the key whose id is the configured one only where its id is the
    SHA-256 of its bytes and its algorithm the seal's, refuses any other
    (`model_key.gateway_key`, 409), seals with `machineapi.SealSecret`
-   for the provider's one host, and puts `sealed`, `keyId`, `hosts` and
-   `llm` in the Machine API. Only then is the row written in
-   `model_keys` (migration 000131): the sealed value, the key id, the
+   for the provider's one host with `provider: llm` and the `llm` field
+   whole before it is sealed, checks the request as the Machine API
+   does, and puts it in the Machine API. A key allows 1 to 64 named
+   models; its limits are sent only where one is set. A change of the
+   models or the limits is a new seal, so it is a PUT with the value
+   again. Only then is the row written in `model_keys` (migration
+   000136): the sealed value, the key id, the
    binding, the provider, the allowed models and the limits, never the
    key. No answer carries the value or the sealed value. A PUT of the
    same name replaces it; `DELETE` takes the secret out of the Machine
@@ -67,9 +77,11 @@ bot names the key it uses.
    `agent.accounts`; the first is the one its engine is bound to. The
    platform refuses a declaration on the default-cluster instance
    (`model_key.bot`, 400) that names an account its organization holds
-   no key of for the default cluster, or a model, or a worker model, the
-   first key does not allow; a key that allows named models alone needs
-   a named model. The gateway keeps the allowed models too.
+   no key of for the default cluster, a first key of another model API
+   than its harness calls (`claude-code` calls `anthropic`, `codex`
+   `openai`, and no other harness takes a key through the gateway), no
+   model, or a model or a worker model the first key does not allow. The
+   gateway keeps the allowed models too.
 5. **The connector binds the bot, and the manager puts in what only the
    machine knows.** Applying a Bot that uses a key, the default-cluster
    connector writes the annotation `llm.garam.sh/binding`, the binding
@@ -109,9 +121,8 @@ Rejected:
   platform's caller certificate can put and delete secrets of every
   organization in the cluster, which is the same reach the manager's
   credential has (ADR-0246 decision 5).
-- Until `garamsh/mvmd#1029` merges, a Machine API refuses the `llm`
-  field and a key cannot be entered; until the manager reads the two
-  annotations, a bound bot has no engine key on the default cluster.
+- Until the manager reads the two annotations (#2701), a bound bot has
+  no engine key on the default cluster.
 - Deleting an organization drops its rows and leaves its secrets in the
   Machine API, which no machine binds once its bots are gone.
 - The CLI writes a key with `garam api model-keys put <name> --body

@@ -267,7 +267,8 @@ instance, first met here.
     gateway key id it trusts; `PUT /orgs/{org}/model-keys/{name}`
     (`iam:org.update`) seals the key to that key alone, puts `sealed`,
     `keyId`, `hosts` and `llm` under the binding `grn.ModelKeyBinding`
-    gives, and keeps only the sealed value in `model_keys`; the list
+    gives, as an llm secret of 1 to 64 allowed models (mvmd ADR 0111),
+    and keeps only the sealed value in `model_keys`; the list
     and the answers never carry it, and `DELETE` takes it out of the
     Machine API first. The Settings screen of the console enters,
     lists and deletes keys, and `garam api model-keys` is its CLI. A
@@ -278,8 +279,8 @@ instance, first met here.
     `llm.garam.sh/env` (the engine's base URL through
     `$(MACHINE_GATEWAY)` and its key `$(MACHINE_LLM_TOKEN)`) from the
     instance's organization alone. Not built: the manager reading those
-    annotations, which waits for `garamsh/mvmd#1026` and `#1029`, and
-    the platform recording `machine.llm-usage` and `machine.llm-limit`. On a PC, the desktop reads the two
+    annotations (#2701), and the platform recording `machine.llm-usage`
+    and `machine.llm-limit` (#2715). On a PC, the desktop reads the two
     events from the Machine API's event log and shows each bot's usage
     of a model key on the Secrets screen
     ([ADR-0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)).

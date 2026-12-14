@@ -22,14 +22,14 @@ import (
 type keyGateway struct {
 	mu      sync.Mutex
 	keys    []machineapi.GatewayKey
-	secrets map[string]modelkey.SecretRequest
+	secrets map[string]machineapi.SecretRequest
 }
 
 func (g *keyGateway) Caller() string { return "garam" }
 func (g *keyGateway) GatewayKeys(context.Context) ([]machineapi.GatewayKey, error) {
 	return g.keys, nil
 }
-func (g *keyGateway) PutSecret(_ context.Context, name string, r modelkey.SecretRequest) error {
+func (g *keyGateway) PutSecret(_ context.Context, name string, r machineapi.SecretRequest) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.secrets[name] = r
@@ -103,7 +103,7 @@ func TestModelKeys_AreEnteredByAnAdministratorAndNeverAnswered(t *testing.T) {
 	priv, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	key := machineapi.NewGatewayKey(priv.PublicKey().Bytes())
-	g := &keyGateway{keys: []machineapi.GatewayKey{key}, secrets: map[string]modelkey.SecretRequest{}}
+	g := &keyGateway{keys: []machineapi.GatewayKey{key}, secrets: map[string]machineapi.SecretRequest{}}
 	f.server.WithModelKeys(modelkey.NewService(&keyStore{keys: map[string]modelkey.Stored{}},
 		[]modelkey.Cluster{{Name: modelkey.DefaultCluster, GatewayKeyID: key.ID, Gateway: g}}))
 

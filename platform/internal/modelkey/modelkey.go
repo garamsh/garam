@@ -10,7 +10,8 @@ import (
 	"context"
 	"slices"
 	"time"
-	"unicode/utf8"
+
+	"github.com/garamsh/mvmd/lib/machineapi"
 
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -20,24 +21,18 @@ import (
 // default-cluster instance runs on (ADR-0246), in the clusters file.
 const DefaultCluster = "default"
 
-// The bounds of a key's value and of what the gateway is told with it.
-const (
-	// MaxValueBytes is the most bytes a key holds, as the Machine API
-	// takes a secret's value (machineapi.MaxSecretBytes).
-	MaxValueBytes = 8192
-	// MaxModels is the most models a key may be allowed for.
-	MaxModels = 64
-	// MaxModelRunes is the longest a model's name may be.
-	MaxModelRunes = 128
-)
+// MaxValueBytes is the most bytes a key holds, as the Machine API takes
+// a secret's value.
+const MaxValueBytes = machineapi.MaxSecretBytes
 
 // Provider is the provider of a model key.
 type Provider string
 
-// The providers of a model key, each with the one host its key goes to.
+// The providers of a model key, each with the one host its key goes to,
+// the model APIs of an llm secret (mvmd ADR 0111).
 const (
-	ProviderAnthropic Provider = "anthropic"
-	ProviderOpenAI    Provider = "openai"
+	ProviderAnthropic Provider = machineapi.LLMAnthropic
+	ProviderOpenAI    Provider = machineapi.LLMOpenAI
 )
 
 // Host is the one host the provider's key is put in a request to.
@@ -66,8 +61,9 @@ type Key struct {
 	// Cluster is the garam-run cluster the key is sealed for.
 	Cluster  string
 	Provider Provider
-	// AllowedModels are the models the key may be used for; none is
-	// every model.
+	// AllowedModels are the 1 to machineapi.MaxAllowedModels models the
+	// key may be used for: the gateway refuses a request for any other,
+	// and one that names none (mvmd ADR 0111 item 5).
 	AllowedModels []string
 	Limits        Limits
 	// Binding is the name of the caller's secret in the cluster, and
@@ -118,7 +114,7 @@ var (
 	ErrProvider = errorx.NewWithCode(errorx.KindInvalidArgument, "model_key.provider",
 		"a model key's provider is anthropic or openai", nil)
 	ErrModels = errorx.NewWithCode(errorx.KindInvalidArgument, "model_key.models",
-		"a model key allows at most 64 models, each named by 1 to 128 characters", nil)
+		"a model key allows 1 to 64 models, each named once by 1 to 128 visible ASCII characters with no quote or backslash", nil)
 	ErrLimits = errorx.NewWithCode(errorx.KindInvalidArgument, "model_key.limits",
 		"a limit is zero for none, or above", nil)
 	ErrCluster = errorx.NewWithCode(errorx.KindInvalidArgument, "model_key.cluster",
@@ -152,12 +148,11 @@ func (w Write) check() error {
 	if !w.Provider.valid() {
 		return ErrProvider
 	}
-	if len(w.AllowedModels) > MaxModels {
+	if len(w.AllowedModels) == 0 || len(w.AllowedModels) > machineapi.MaxAllowedModels {
 		return ErrModels
 	}
 	for i, m := range w.AllowedModels {
-		n := utf8.RuneCountInString(m)
-		if n == 0 || n > MaxModelRunes || !utf8.ValidString(m) || slices.Contains(w.AllowedModels[:i], m) {
+		if !machineapi.IsModel(m) || slices.Contains(w.AllowedModels[:i], m) {
 			return ErrModels
 		}
 	}
@@ -167,8 +162,7 @@ func (w Write) check() error {
 	return nil
 }
 
-// Allows reports whether the key may be used for model: any model
-// where it names none.
+// Allows reports whether the key may be used for model.
 func (k Key) Allows(model string) bool {
-	return len(k.AllowedModels) == 0 || slices.Contains(k.AllowedModels, model)
+	return slices.Contains(k.AllowedModels, model)
 }

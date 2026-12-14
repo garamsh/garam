@@ -12368,7 +12368,7 @@ components:
       description: >-
         A model key as the organization enters it. `value` is read once,
         sealed and never answered.
-      required: [cluster, value, provider]
+      required: [cluster, value, provider, allowedModels]
       properties:
         cluster:
           type: string
@@ -12386,12 +12386,17 @@ components:
           enum: [anthropic, openai]
         allowedModels:
           type: array
+          minItems: 1
           maxItems: 64
-          description: The models the key may be used for; none is every model.
+          description: >-
+            The models the key may be used for, each named once. The
+            gateway refuses a request for any other model, and one that
+            names none (mvmd ADR 0111).
           items:
             type: string
             minLength: 1
             maxLength: 128
+            pattern: '^[!#-\[\]-~]+$'
         limits:
           $ref: '#/components/schemas/ModelKeyLimits'
     ModelKey:

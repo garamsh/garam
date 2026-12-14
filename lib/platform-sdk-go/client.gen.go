@@ -4153,8 +4153,8 @@ type ModelKeyList struct {
 
 // ModelKeyWrite A model key as the organization enters it. `value` is read once, sealed and never answered.
 type ModelKeyWrite struct {
-	// AllowedModels The models the key may be used for; none is every model.
-	AllowedModels *[]string `json:"allowedModels,omitempty"`
+	// AllowedModels The models the key may be used for, each named once. The gateway refuses a request for any other model, and one that names none (mvmd ADR 0111).
+	AllowedModels []string `json:"allowedModels"`
 
 	// Cluster The garam-run cluster the key is for; `default` is the default cluster.
 	//

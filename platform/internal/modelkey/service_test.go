@@ -5,6 +5,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -28,7 +29,7 @@ const caller = "garam"
 type gateway struct {
 	mu      sync.Mutex
 	keys    []machineapi.GatewayKey
-	secrets map[string]SecretRequest
+	secrets map[string]machineapi.SecretRequest
 	deleted []string
 }
 
@@ -38,7 +39,7 @@ func (g *gateway) GatewayKeys(context.Context) ([]machineapi.GatewayKey, error) 
 	return g.keys, nil
 }
 
-func (g *gateway) PutSecret(_ context.Context, name string, r SecretRequest) error {
+func (g *gateway) PutSecret(_ context.Context, name string, r machineapi.SecretRequest) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.secrets[name] = r
@@ -111,7 +112,7 @@ func fixture(t *testing.T) (*Service, *memory, *gateway, *ecdh.PrivateKey) {
 	key := machineapi.NewGatewayKey(priv.PublicKey().Bytes())
 	other, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	g := &gateway{secrets: map[string]SecretRequest{},
+	g := &gateway{secrets: map[string]machineapi.SecretRequest{},
 		keys: []machineapi.GatewayKey{machineapi.NewGatewayKey(other.PublicKey().Bytes()), key}}
 	store := &memory{keys: map[string]Stored{}}
 	return NewService(store, []Cluster{{Name: DefaultCluster, GatewayKeyID: key.ID, Gateway: g}}), store, g, priv
@@ -120,7 +121,7 @@ func fixture(t *testing.T) (*Service, *memory, *gateway, *ecdh.PrivateKey) {
 // open is what the gateway holding priv opens of the caller's secret
 // name: it opens only for the caller, the name and the fields it was
 // sealed with.
-func open(priv *ecdh.PrivateKey, name string, r SecretRequest) ([]byte, error) {
+func open(priv *ecdh.PrivateKey, name string, r machineapi.SecretRequest) ([]byte, error) {
 	info, err := r.Fields(caller, name).Info(sealed.ValueLabel)
 	if err != nil {
 		return nil, err
@@ -150,11 +151,24 @@ func TestPut_SealsForTheTrustedGatewayKeyAndKeepsNothingThatOpensIt(t *testing.T
 	assert.Empty(t, sent.Value, "no plaintext value is sent")
 	assert.Equal(t, g.keys[1].ID, sent.KeyID)
 	assert.Equal(t, []string{"api.anthropic.com"}, sent.Hosts)
-	assert.Equal(t, LLM{Provider: ProviderAnthropic, AllowedModels: []string{"claude-sonnet-4-5"},
-		Limits: Limits{RequestsPerMinute: 30}}, sent.LLM)
+	assert.Equal(t, machineapi.ProviderLLM, sent.Provider)
+	assert.Equal(t, &machineapi.LLM{Provider: machineapi.LLMAnthropic, AllowedModels: []string{"claude-sonnet-4-5"},
+		Limits: &machineapi.LLMLimits{RequestsPerMinute: 30}}, sent.LLM)
+	require.NoError(t, sent.Check(), "the Machine API takes the secret as sent")
 	opened, err := open(priv, binding, sent)
 	require.NoError(t, err)
 	assert.Equal(t, value, string(opened))
+
+	// The seal binds the llm field: the same value under other models
+	// or limits does not open, so no one widens a key without a new seal.
+	widened := sent.Clone()
+	widened.LLM.AllowedModels = append(widened.LLM.AllowedModels, "claude-opus-4-1")
+	_, err = open(priv, binding, widened)
+	assert.Error(t, err, "the seal opens under models it was not sealed with")
+	unlimited := sent.Clone()
+	unlimited.LLM.Limits = nil
+	_, err = open(priv, binding, unlimited)
+	assert.Error(t, err, "the seal opens without the limits it was sealed with")
 
 	held := store.keys[store.id(acme, "claude")]
 	assert.Equal(t, sent.Sealed, held.Sealed)
@@ -175,9 +189,9 @@ func TestPut_SealsForTheTrustedGatewayKeyAndKeepsNothingThatOpensIt(t *testing.T
 // nothing of it.
 func TestPut_AnotherOrganizationsMachineOpensNothingOfIt(t *testing.T) {
 	s, _, g, priv := fixture(t)
-	a, _, err := s.Put(t.Context(), acme, "claude", Write{Cluster: DefaultCluster, Value: value, Provider: ProviderAnthropic})
+	a, _, err := s.Put(t.Context(), acme, "claude", Write{Cluster: DefaultCluster, Value: value, Provider: ProviderAnthropic, AllowedModels: sonnet})
 	require.NoError(t, err)
-	b, _, err := s.Put(t.Context(), globex, "claude", Write{Cluster: DefaultCluster, Value: "sk-globex", Provider: ProviderAnthropic})
+	b, _, err := s.Put(t.Context(), globex, "claude", Write{Cluster: DefaultCluster, Value: "sk-globex", Provider: ProviderAnthropic, AllowedModels: sonnet})
 	require.NoError(t, err)
 	require.NotEqual(t, a.Binding, b.Binding)
 
@@ -193,7 +207,7 @@ func TestPut_AnotherOrganizationsMachineOpensNothingOfIt(t *testing.T) {
 // before anything is sent.
 func TestPut_RefusesAClusterOrAGatewayKeyGaramDoesNotTrust(t *testing.T) {
 	s, _, g, _ := fixture(t)
-	w := Write{Cluster: "elsewhere", Value: value, Provider: ProviderAnthropic}
+	w := Write{Cluster: "elsewhere", Value: value, Provider: ProviderAnthropic, AllowedModels: sonnet}
 	_, _, err := s.Put(t.Context(), acme, "claude", w)
 	require.ErrorIs(t, err, ErrCluster)
 
@@ -214,18 +228,24 @@ func TestPut_RefusesAClusterOrAGatewayKeyGaramDoesNotTrust(t *testing.T) {
 func TestPut_RefusesWhatTheGatewayWouldNotTake(t *testing.T) {
 	s, _, g, _ := fixture(t)
 	for name, w := range map[string]Write{
-		"value":    {Provider: ProviderAnthropic},
-		"long":     {Value: strings.Repeat("k", MaxValueBytes+1), Provider: ProviderAnthropic},
-		"provider": {Value: value, Provider: "gemini"},
-		"models":   {Value: value, Provider: ProviderOpenAI, AllowedModels: []string{"gpt", "gpt"}},
-		"limits":   {Value: value, Provider: ProviderOpenAI, Limits: Limits{TokensPerDay: -1}},
+		"value":     {Provider: ProviderAnthropic, AllowedModels: sonnet},
+		"long":      {Value: strings.Repeat("k", MaxValueBytes+1), Provider: ProviderAnthropic, AllowedModels: sonnet},
+		"provider":  {Value: value, Provider: "gemini", AllowedModels: sonnet},
+		"no models": {Value: value, Provider: ProviderOpenAI},
+		"twice":     {Value: value, Provider: ProviderOpenAI, AllowedModels: []string{"gpt", "gpt"}},
+		"quote":     {Value: value, Provider: ProviderOpenAI, AllowedModels: []string{`gpt"5`}},
+		"too many":  {Value: value, Provider: ProviderOpenAI, AllowedModels: manyModels(machineapi.MaxAllowedModels + 1)},
+		"limits":    {Value: value, Provider: ProviderOpenAI, AllowedModels: sonnet, Limits: Limits{TokensPerDay: -1}},
 	} {
 		w.Cluster = DefaultCluster
 		_, _, err := s.Put(t.Context(), acme, "claude", w)
 		assert.Error(t, err, name)
 		assert.NotContains(t, err.Error(), value, name)
+		if len(w.AllowedModels) != 1 {
+			assert.ErrorIs(t, err, ErrModels, "%s is refused before anything is sealed", name)
+		}
 	}
-	_, _, err := s.Put(t.Context(), acme, "Not A Label", Write{Cluster: DefaultCluster, Value: value, Provider: ProviderOpenAI})
+	_, _, err := s.Put(t.Context(), acme, "Not A Label", Write{Cluster: DefaultCluster, Value: value, Provider: ProviderOpenAI, AllowedModels: sonnet})
 	assert.ErrorIs(t, err, ErrName)
 	assert.Empty(t, g.secrets)
 }
@@ -234,7 +254,7 @@ func TestPut_RefusesWhatTheGatewayWouldNotTake(t *testing.T) {
 // garam.
 func TestDelete_TakesTheSecretOutOfTheClusterFirst(t *testing.T) {
 	s, store, g, _ := fixture(t)
-	k, _, err := s.Put(t.Context(), acme, "claude", Write{Cluster: DefaultCluster, Value: value, Provider: ProviderAnthropic})
+	k, _, err := s.Put(t.Context(), acme, "claude", Write{Cluster: DefaultCluster, Value: value, Provider: ProviderAnthropic, AllowedModels: sonnet})
 	require.NoError(t, err)
 	require.ErrorIs(t, s.Delete(t.Context(), globex, "claude"), ErrNotFound)
 	require.NoError(t, s.Delete(t.Context(), acme, "claude"))
@@ -242,9 +262,24 @@ func TestDelete_TakesTheSecretOutOfTheClusterFirst(t *testing.T) {
 	assert.Empty(t, store.keys)
 }
 
+var sonnet = []string{"claude-sonnet-4-5"}
+
+// manyModels is n distinct model names.
+func manyModels(n int) []string {
+	models := make([]string, n)
+	for i := range models {
+		models[i] = fmt.Sprintf("model-%d", i)
+	}
+	return models
+}
+
 func bot(auth string, accounts []string, model string) json.RawMessage {
+	return botOf("claude-code", auth, accounts, model)
+}
+
+func botOf(harness, auth string, accounts []string, model string) json.RawMessage {
 	b, _ := json.Marshal(map[string]any{"kind": "Bot", "spec": map[string]any{"agent": map[string]any{
-		"harness": "claude-code", "auth": auth, "accounts": accounts, "model": model}}})
+		"harness": harness, "auth": auth, "accounts": accounts, "model": model}}})
 	return b
 }
 
@@ -261,6 +296,10 @@ func TestCheckBot_RefusesAnotherOrganizationsKeyAndAModelOutsideAllowedModels(t 
 	assert.ErrorIs(t, s.CheckBot(t.Context(), globex, bot("apiKey", []string{"claude"}, "claude-sonnet-4-5")), ErrBotKey)
 	assert.ErrorIs(t, s.CheckBot(t.Context(), acme, bot("apiKey", []string{"claude"}, "claude-opus-4-1")), ErrBotKey)
 	assert.ErrorIs(t, s.CheckBot(t.Context(), acme, bot("apiKey", []string{"claude"}, "")), ErrBotKey)
+	assert.ErrorIs(t, s.CheckBot(t.Context(), acme, botOf("codex", "apiKey", []string{"claude"}, "claude-sonnet-4-5")),
+		ErrBotKey, "an anthropic key is no key of the harness that calls openai")
+	assert.ErrorIs(t, s.CheckBot(t.Context(), acme, botOf("opencode", "apiKey", []string{"claude"}, "claude-sonnet-4-5")),
+		ErrBotKey, "a harness that takes no key through the gateway")
 	assert.NoError(t, s.CheckBot(t.Context(), acme, bot("subscription", []string{"claude"}, "x")),
 		"a bot that reaches its model by a login uses no key")
 	assert.NoError(t, s.CheckBot(t.Context(), globex, json.RawMessage(`{"kind":"WorkspaceClass"}`)))
@@ -288,15 +327,17 @@ func TestMachineAPI_PutsTheSealedSecretWithItsLLMField(t *testing.T) {
 	require.NoError(t, err)
 	m := &machineAPI{base: base, http: srv.Client(), caller: caller}
 
-	r := SecretRequest{SecretRequest: machineapi.SecretRequest{Sealed: "c2VhbGVk", KeyID: "k", Hosts: []string{"api.openai.com"}},
-		LLM: LLM{Provider: ProviderOpenAI, AllowedModels: []string{}, Limits: Limits{TokensPerDay: 9}}}
+	r := machineapi.SecretRequest{Sealed: "c2VhbGVk", KeyID: "k", Hosts: []string{"api.openai.com"},
+		Provider: machineapi.ProviderLLM, LLM: &machineapi.LLM{Provider: machineapi.LLMOpenAI,
+			AllowedModels: []string{"gpt-5"}, Limits: &machineapi.LLMLimits{TokensPerDay: 9}}}
 	require.NoError(t, m.PutSecret(t.Context(), "mk-1", r))
 	assert.Equal(t, "PUT /machines/v1alpha1/secrets/mk-1", path)
 	assert.Equal(t, "c2VhbGVk", body["sealed"])
 	assert.Equal(t, "k", body["keyId"])
 	assert.NotContains(t, body, "value")
-	assert.Equal(t, map[string]any{"provider": "openai", "allowedModels": []any{},
-		"limits": map[string]any{"requestsPerMinute": float64(0), "tokensPerDay": float64(9)}}, body["llm"])
+	assert.Equal(t, "llm", body["provider"])
+	assert.Equal(t, map[string]any{"provider": "openai", "allowedModels": []any{"gpt-5"},
+		"limits": map[string]any{"tokensPerDay": float64(9)}}, body["llm"])
 
 	err = m.PutSecret(t.Context(), "refused", r)
 	require.ErrorIs(t, err, ErrRefused)

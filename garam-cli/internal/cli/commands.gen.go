@@ -1085,7 +1085,7 @@ var apiOperations = []apiOperation{
 			{Name: "cluster", In: "body", Kind: "string", Required: true, Help: "The garam-run cluster the key is for; `default` is the default cluster."},
 			{Name: "value", In: "body", Kind: "string", Required: true, Help: "The provider's API key."},
 			{Name: "provider", In: "body", Kind: "string", Required: true, Help: ""},
-			{Name: "allowedModels", In: "body", Kind: "strings", Required: false, Help: "The models the key may be used for; none is every model."},
+			{Name: "allowedModels", In: "body", Kind: "strings", Required: true, Help: "The models the key may be used for, each named once."},
 			{Name: "limits", In: "body", Kind: "json", Required: false, Help: "What the organization lets its bots use of a model key, which the gateway keeps."},
 		},
 		BodyType: "application/json",

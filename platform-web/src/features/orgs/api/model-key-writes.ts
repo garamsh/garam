@@ -59,6 +59,12 @@ export async function putModelKey(
     .split(/[\s,]+/)
     .map((model) => model.trim())
     .filter((model) => model !== "");
+  if (allowedModels.length === 0) {
+    return {
+      status: "error",
+      message: "Name at least one model the key may be used for.",
+    };
+  }
   let saved: string;
   try {
     ({ name: saved } = await garamFetchAuthenticated(

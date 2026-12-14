@@ -55,16 +55,26 @@ func (s *Service) Put(ctx context.Context, org grn.GRN, name string, w Write) (K
 		return Key{}, false, err
 	}
 	models := slices.Clone(w.AllowedModels)
-	if models == nil {
-		models = []string{}
+	request := machineapi.SecretRequest{
+		Hosts:    []string{w.Provider.Host()},
+		Provider: machineapi.ProviderLLM,
+		LLM:      &machineapi.LLM{Provider: string(w.Provider), AllowedModels: models},
 	}
-	r, err := machineapi.SealSecret(key, cluster.Gateway.Caller(), binding,
-		machineapi.SecretRequest{Hosts: []string{w.Provider.Host()}}, []byte(w.Value), nil)
+	if w.Limits != (Limits{}) {
+		request.LLM.Limits = &machineapi.LLMLimits{
+			RequestsPerMinute: w.Limits.RequestsPerMinute, TokensPerDay: w.Limits.TokensPerDay}
+	}
+	// The seal binds every field but the value, the llm field with it
+	// (mvmd ADR 0104 item 5, ADR 0111 item 1), so the request is whole
+	// before it is sealed, and checked as the Machine API checks it.
+	r, err := machineapi.SealSecret(key, cluster.Gateway.Caller(), binding, request, []byte(w.Value), nil)
 	if err != nil {
 		return Key{}, false, errorx.Wrap(ErrRefused, err.Error())
 	}
-	if err := cluster.Gateway.PutSecret(ctx, binding, SecretRequest{SecretRequest: r,
-		LLM: LLM{Provider: w.Provider, AllowedModels: models, Limits: w.Limits}}); err != nil {
+	if err := r.Check(); err != nil {
+		return Key{}, false, errorx.Wrap(ErrRefused, err.Error())
+	}
+	if err := cluster.Gateway.PutSecret(ctx, binding, r); err != nil {
 		return Key{}, false, err
 	}
 	return s.store.Put(ctx, Stored{Key: Key{
@@ -119,17 +129,29 @@ func (s *Service) Delete(ctx context.Context, org grn.GRN, name string) error {
 	return s.store.Delete(ctx, org, name)
 }
 
+// harnessProviders is the model API of each harness that takes a model
+// key through the LLM gateway, whose base URL and key variables the
+// default cluster's connector sets (connector defaultcluster).
+var harnessProviders = map[string]Provider{
+	"claude-code": ProviderAnthropic,
+	"codex":       ProviderOpenAI,
+}
+
 // CheckBot refuses a declaration placed on org's default-cluster
 // instance whose Bot reaches its model by a key (`agent.auth: apiKey`)
 // and names an account that is no model key of org sealed for the
-// default cluster, or a model the first of them, the one its engine is
-// bound to, does not allow. Any other object, and a Bot that names no
-// account, is no concern of a model key's.
+// default cluster; or whose first account, the one its engine is bound
+// to, is the key of another model API than its harness calls, or does
+// not allow its model or worker model. A key allows named models alone
+// (mvmd ADR 0111 item 5), so such a Bot names its model. Any other
+// object, and a Bot that names no account, is no concern of a model
+// key's.
 func (s *Service) CheckBot(ctx context.Context, org grn.GRN, object json.RawMessage) error {
 	var bot struct {
 		Kind string `json:"kind"`
 		Spec struct {
 			Agent struct {
+				Harness     string   `json:"harness"`
 				Auth        string   `json:"auth"`
 				Accounts    []string `json:"accounts"`
 				Model       string   `json:"model"`
@@ -156,10 +178,14 @@ func (s *Service) CheckBot(ctx context.Context, org grn.GRN, object json.RawMess
 		case i > 0:
 			continue
 		}
-		// The harness's own default is a model no one named, so a key
-		// that allows named models alone needs one; an empty worker
-		// model runs on the bot's model.
-		if len(k.AllowedModels) > 0 && agent.Model == "" {
+		// The harness's own default is a model no one named, and the
+		// gateway refuses a request for a model the key does not name;
+		// an empty worker model runs on the bot's model.
+		if provider, ok := harnessProviders[agent.Harness]; !ok || provider != k.Provider {
+			return errorx.Wrap(ErrBotKey, "the model key "+account+" is for "+string(k.Provider)+
+				", which the harness "+agent.Harness+" does not call through the gateway")
+		}
+		if agent.Model == "" {
 			return errorx.Wrap(ErrBotKey, "the model key "+account+" allows named models only")
 		}
 		for _, model := range []string{agent.Model, agent.WorkerModel} {

@@ -56,10 +56,7 @@ export function ModelKeys({
               <div className="flex flex-col">
                 <span className="font-medium">{key.name}</span>
                 <span className="text-muted-foreground">
-                  {key.provider} ·{" "}
-                  {key.allowedModels.length === 0
-                    ? "every model"
-                    : key.allowedModels.join(", ")}
+                  {key.provider} · {key.allowedModels.join(", ")}
                   {key.limits.requestsPerMinute > 0 &&
                     ` · ${key.limits.requestsPerMinute} requests a minute`}
                   {key.limits.tokensPerDay > 0 &&
@@ -148,10 +145,15 @@ function PutModelKeyForm({ org }: { org: string }) {
       </FormField>
       <FormField
         label="Allowed models"
-        hint="Separated by commas; empty allows every model."
+        hint="Separated by commas. Bots may use these models alone."
       >
         {(control) => (
-          <Input {...control} name="allowedModels" disabled={!hydrated} />
+          <Input
+            {...control}
+            name="allowedModels"
+            required
+            disabled={!hydrated}
+          />
         )}
       </FormField>
       <div className="flex flex-wrap gap-3">

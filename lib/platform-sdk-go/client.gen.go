@@ -4664,6 +4664,12 @@ type ProductKind string
 
 // ProductLimits defines model for ProductLimits.
 type ProductLimits struct {
+	// BotHoursPerMonth The most hours the organization's bots spend on orders in the period; absent when the organization set none.
+	BotHoursPerMonth *int `json:"botHoursPerMonth,omitempty"`
+
+	// BotMinutes The whole minutes the organization's bots spent on orders in the period
+	BotMinutes int `json:"botMinutes"`
+
 	// OrdersPerMonth The most orders the products receive in the period; absent when the organization set none.
 	OrdersPerMonth *int `json:"ordersPerMonth,omitempty"`
 
@@ -4678,6 +4684,7 @@ type ProductLimits struct {
 
 // ProductLimitsInput defines model for ProductLimitsInput.
 type ProductLimitsInput struct {
+	BotHoursPerMonth      *int `json:"botHoursPerMonth,omitempty"`
 	OrdersPerMonth        *int `json:"ordersPerMonth,omitempty"`
 	OrdersPerPersonPerDay *int `json:"ordersPerPersonPerDay,omitempty"`
 }
@@ -8264,14 +8271,14 @@ type ClientInterface interface {
 
 	// GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
 	//
-	// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+	// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
 	//
 	// Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
 	GetProductLimits(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetProductLimitsWithBody Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 	//
-	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8280,7 +8287,7 @@ type ClientInterface interface {
 
 	// SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 	//
-	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9092,7 +9099,7 @@ type ClientInterface interface {
 
 	// PlaceOrderWithBody Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9101,7 +9108,7 @@ type ClientInterface interface {
 
 	// PlaceOrder Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14208,7 +14215,7 @@ func (c *Client) HandOnProductItem(ctx context.Context, org Org, productItemID P
 
 // GetProductLimits Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
 //
-// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
 //
 // Corresponds with GET /orgs/{org}/product-limits (the `GetProductLimits` operationId).
 func (c *Client) GetProductLimits(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14225,7 +14232,7 @@ func (c *Client) GetProductLimits(ctx context.Context, org Org, reqEditors ...Re
 
 // SetProductLimitsWithBody Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 //
-// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14244,7 +14251,7 @@ func (c *Client) SetProductLimitsWithBody(ctx context.Context, org Org, contentT
 
 // SetProductLimits Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 //
-// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16096,7 +16103,7 @@ func (c *Client) GetStoreProductImage(ctx context.Context, productID ProductID, 
 
 // PlaceOrderWithBody Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16115,7 +16122,7 @@ func (c *Client) PlaceOrderWithBody(ctx context.Context, productID ProductID, co
 
 // PlaceOrder Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -32273,7 +32280,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetProductLimitsWithResponse Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
 	//
-	// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+	// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32282,7 +32289,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetProductLimitsWithBodyWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 	//
-	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32291,7 +32298,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetProductLimitsWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 	//
-	// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+	// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33185,7 +33192,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33194,7 +33201,7 @@ type ClientWithResponsesInterface interface {
 
 	// PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 	//
-	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+	// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57303,7 +57310,7 @@ func (c *ClientWithResponses) HandOnProductItemWithResponse(ctx context.Context,
 
 // GetProductLimitsWithResponse Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.
 //
-// The limits the organization set, and the orders its products received in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
+// The limits the organization set, the orders its products received and the minutes its bots spent on orders in the current calendar month (UTC), withdrawn orders included. A limit that is not set is no limit: the platform sets none.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57318,7 +57325,7 @@ func (c *ClientWithResponses) GetProductLimitsWithResponse(ctx context.Context, 
 
 // SetProductLimitsWithBodyWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 //
-// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57333,7 +57340,7 @@ func (c *ClientWithResponses) SetProductLimitsWithBodyWithResponse(ctx context.C
 
 // SetProductLimitsWithResponse Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.
 //
-// Replaces both limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
+// Replaces all the limits. A limit that is omitted is removed, and an organization with none takes every order. A limit is a whole number from 1 to 1000000.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58851,7 +58858,7 @@ func (c *ClientWithResponses) GetStoreProductImageWithResponse(ctx context.Conte
 
 // PlaceOrderWithBodyWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58866,7 +58873,7 @@ func (c *ClientWithResponses) PlaceOrderWithBodyWithResponse(ctx context.Context
 
 // PlaceOrderWithResponse Order a published product. Requires a signed-in person.
 //
-// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, or the orders it takes in the calendar month (UTC). An organization that set none takes every order.
+// The order is placed for the person, for an organization they belong to and hold `iam:product.order` in, or for an active registered bot of theirs. There is no payment. The work enters the product's first process as an item, and the order records the maker organization. It is refused with 429 when the maker organization set a limit and it is reached: the orders it takes from one person in 24 hours, the orders it takes in the calendar month (UTC), or the hours its bots may spend on orders in it. An organization that set none takes every order.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

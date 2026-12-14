@@ -2629,7 +2629,7 @@ var apiOperations = []apiOperation{
 		ID: "getProductLimits", Method: "GET", Path: "/orgs/{org}/product-limits",
 		Words: []string{"product-limits"}, Verb: "get", Short: "Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"ordersPerMonth", "ordersPerPersonPerDay", "received", "since", "until"},
+		Columns: []string{"ordersPerMonth", "ordersPerPersonPerDay", "botHoursPerMonth", "received", "botMinutes", "since", "until"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetProductLimitsRequest(server, path[0])
 		},
@@ -2641,9 +2641,10 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "ordersPerMonth", In: "body", Kind: "integer", Required: false, Help: ""},
 			{Name: "ordersPerPersonPerDay", In: "body", Kind: "integer", Required: false, Help: ""},
+			{Name: "botHoursPerMonth", In: "body", Kind: "integer", Required: false, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"ordersPerMonth", "ordersPerPersonPerDay", "received", "since", "until"},
+		Columns:  []string{"ordersPerMonth", "ordersPerPersonPerDay", "botHoursPerMonth", "received", "botMinutes", "since", "until"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetProductLimitsRequestWithBody(server, path[0], contentType, body)
 		},

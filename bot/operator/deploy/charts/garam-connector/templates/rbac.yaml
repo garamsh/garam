@@ -51,6 +51,39 @@ subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}-manager
     namespace: {{ .Release.Namespace }}
+{{- if .Values.manager.machines.enabled }}
+---
+# The manager's mvmd caller Secret, by name: the manager writes its key and certificate there, and the
+# chart creates the Secret empty because RBAC cannot narrow create by name.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-manager-machines
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [{{ include "garam-connector.managerMvmdCallerSecret" . }}]
+    verbs: [get, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-manager-machines
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-manager-machines
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-manager
+    namespace: {{ .Release.Namespace }}
+{{- end }}
 {{- if .Values.connector.enabled }}
 ---
 # The connector, in the release namespace: its identity Secret where garam is on, its trust

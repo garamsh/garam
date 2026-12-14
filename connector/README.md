@@ -178,6 +178,11 @@ Applying, for each declaration of an instance:
   plan's `disk`. The namespace carries the organization's GRN in the
   annotation `garam.sh/organization`; a namespace of that name another
   organization holds is reported `conflict`.
+- Each applied Bot carries its plan's machine size in the annotations
+  `bot.garam.sh/machine-cpu`, `bot.garam.sh/machine-memory` and
+  `bot.garam.sh/machine-disk`, written after the declaration so it cannot
+  ask for more; the manager's machine-hosting mode reads them
+  (ADR-0283).
 - A declaration naming another namespace than the instance's is
   `conflict`, and nothing is read or written for it. One that breaks
   interface 1 is `invalid`.

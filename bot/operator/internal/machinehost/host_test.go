@@ -1,0 +1,309 @@
+package machinehost_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/machinehost"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace"
+)
+
+const gib = 1 << 30
+
+// provider is the workspace provider in memory: Machines that run at once, and a process each.
+type provider struct {
+	mu           sync.Mutex
+	capabilities v1alpha1.Capabilities
+	machines     map[v1alpha1.Name]v1alpha1.Spec
+	files        map[v1alpha1.Name][]byte
+	sessions     map[string]naruworkspace.Process
+	created      []v1alpha1.Name
+	deleted      []v1alpha1.Name
+	createErr    error
+}
+
+func newProvider() *provider {
+	return &provider{
+		capabilities: v1alpha1.Capabilities{Egress: true},
+		machines:     map[v1alpha1.Name]v1alpha1.Spec{},
+		files:        map[v1alpha1.Name][]byte{},
+		sessions:     map[string]naruworkspace.Process{},
+	}
+}
+
+func (p *provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
+	return p.capabilities, nil
+}
+
+func (p *provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.createErr != nil {
+		return v1alpha1.Workspace{}, false, p.createErr
+	}
+	_, had := p.machines[name]
+	if !had {
+		p.machines[name] = spec
+		p.created = append(p.created, name)
+	}
+	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: v1alpha1.PhaseRunning}}, !had, nil
+}
+
+func (p *provider) List(context.Context) ([]v1alpha1.Workspace, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := []v1alpha1.Workspace{{Name: "workspace-of-someone", Spec: v1alpha1.Spec{
+		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 64 * gib, DiskBytes: gib}}}}
+	for name, spec := range p.machines {
+		out = append(out, v1alpha1.Workspace{Name: name, Spec: spec})
+	}
+	return out, nil
+}
+
+func (p *provider) Delete(_ context.Context, name v1alpha1.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.machines, name)
+	p.deleted = append(p.deleted, name)
+	return nil
+}
+
+func (p *provider) WriteFile(_ context.Context, name v1alpha1.Name, _ string, content []byte) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.files[name] = content
+	return nil
+}
+
+func (p *provider) StartProcess(
+	_ context.Context, name v1alpha1.Name, id string, _ []string, _ time.Duration,
+) (naruworkspace.Process, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	key := string(name) + "/" + id
+	if process, ok := p.sessions[key]; ok {
+		return process, nil
+	}
+	process := naruworkspace.Process{Running: true}
+	p.sessions[key] = process
+	return process, nil
+}
+
+func (p *provider) end(name v1alpha1.Name, id string, exit int32) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.sessions[string(name)+"/"+id] = naruworkspace.Process{ExitCode: exit}
+}
+
+func config() machinehost.Config {
+	return machinehost.Config{
+		Image: "registry.example/garam-bot@sha256:" + fmt.Sprintf("%064d", 1), Command: []string{"/garam-bot", "run"},
+		Cap: 6, MemoryBytes: 12 * gib, Size: machinehost.Size{CPU: 1, MemoryBytes: 2 * gib, DiskBytes: 10 * gib},
+	}
+}
+
+func host(t *testing.T, p *provider, cfg machinehost.Config) *machinehost.Host {
+	t.Helper()
+	h, err := machinehost.New(p, cfg)
+	require.NoError(t, err)
+	return h
+}
+
+var epoch = time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+
+// bots is n requests that came a second apart, the first uid-0.
+func bots(h *machinehost.Host, n int) []machinehost.Request {
+	out := make([]machinehost.Request, n)
+	for i := range out {
+		out[i] = machinehost.Request{
+			UID: types.UID(fmt.Sprintf("uid-%02d", i)), Created: epoch.Add(time.Duration(i) * time.Second),
+			Size: h.SizeOf(nil), BotFile: []byte("bot"),
+		}
+	}
+	return out
+}
+
+func TestPlace_RunsEachBotInAMachineOfItsOwnWithItsBotFile(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 2)
+
+	for _, req := range all {
+		placement, err := h.Place(t.Context(), req, all)
+		require.NoError(t, err)
+		assert.Equal(t, machinehost.Running, placement.State)
+	}
+
+	assert.ElementsMatch(t, []v1alpha1.Name{"bot-uid-00", "bot-uid-01"}, p.created, "one Machine for each Bot, none shared")
+	assert.Equal(t, []byte("bot"), p.files["bot-uid-00"])
+	assert.Equal(t, v1alpha1.Resources{CPU: 1, MemoryBytes: 2 * gib, DiskBytes: 10 * gib}, p.machines["bot-uid-01"].Resources)
+}
+
+func TestPlace_HoldsTheCapAndQueuesTheBotsPastItInTheOrderTheyCame(t *testing.T) {
+	p := newProvider()
+	cfg := config()
+	cfg.MemoryBytes = 64 * gib // memory for more than the cap, so the cap alone holds the seventh back
+	h := host(t, p, cfg)
+	all := bots(h, 9)
+
+	// The bots ask newest first, so the order they are admitted in is the order they came.
+	for i := len(all) - 1; i >= 0; i-- {
+		placement, err := h.Place(t.Context(), all[i], all)
+		require.NoError(t, err)
+		if i < 6 {
+			continue
+		}
+		assert.Equal(t, machinehost.Queued, placement.State, "uid-%02d", i)
+		assert.Equal(t, i-5, placement.Position, "uid-%02d", i)
+		assert.Equal(t, 3, placement.Waiting)
+	}
+	for i := range 6 {
+		placement, err := h.Place(t.Context(), all[i], all)
+		require.NoError(t, err)
+		assert.Equal(t, machinehost.Running, placement.State, "uid-%02d", i)
+	}
+
+	assert.Len(t, p.machines, 6, "the cluster holds 6 Machines at once")
+}
+
+func TestPlace_AdmitsTheNextBotWhenAMachineIsFreed(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 7)
+	for _, req := range all {
+		_, err := h.Place(t.Context(), req, all)
+		require.NoError(t, err)
+	}
+	queued, err := h.Place(t.Context(), all[6], all)
+	require.NoError(t, err)
+	require.Equal(t, machinehost.Queued, queued.State)
+	require.Equal(t, 1, queued.Position)
+
+	require.NoError(t, h.Sweep(t.Context(), map[types.UID]bool{"uid-01": true, "uid-02": true, "uid-03": true,
+		"uid-04": true, "uid-05": true, "uid-06": true}))
+	placement, err := h.Place(t.Context(), all[6], all[1:])
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted, "the Machine of a Bot that is gone is deleted, and no other")
+}
+
+func TestPlace_DoesNotOvercommitMemoryAndDoesNotLetALaterBotPassOneThatWaits(t *testing.T) {
+	p := newProvider()
+	cfg := config()
+	cfg.MemoryBytes = 6 * gib
+	h := host(t, p, cfg)
+	all := bots(h, 3)
+	all[0].Size.MemoryBytes = 4 * gib
+	all[1].Size.MemoryBytes = 4 * gib
+	all[2].Size.MemoryBytes = 2 * gib // would fit in the 2 GiB left, but the second waits before it
+
+	states := map[string]machinehost.Placement{}
+	for _, req := range all {
+		placement, err := h.Place(t.Context(), req, all)
+		require.NoError(t, err)
+		states[string(req.UID)] = placement
+	}
+
+	assert.Equal(t, machinehost.Running, states["uid-00"].State)
+	assert.Equal(t, machinehost.Queued, states["uid-01"].State)
+	assert.Equal(t, machinehost.Queued, states["uid-02"].State, "no Bot jumps one that came before it")
+	assert.Equal(t, 2, states["uid-02"].Position)
+	assert.Len(t, p.machines, 1)
+}
+
+func TestPlace_RefusesWhereTheProviderCannotHostTheBotAndMakesNoMachine(t *testing.T) {
+	for name, change := range map[string]func(*provider, *machinehost.Request){
+		"no egress rules enforced": func(p *provider, _ *machinehost.Request) { p.capabilities.Egress = false },
+		"runs the host's tools": func(p *provider, _ *machinehost.Request) {
+			p.capabilities = v1alpha1.Capabilities{Egress: true, HostTools: true}
+		},
+		"a Machine bigger than the hosts": func(_ *provider, r *machinehost.Request) {
+			r.Size.MemoryBytes = 64 * gib
+		},
+		"the provider answers invalid": func(p *provider, _ *machinehost.Request) {
+			p.createErr = fmt.Errorf("%w: cpu", v1alpha1.ErrInvalid)
+		},
+		"the provider answers unsupported": func(p *provider, _ *machinehost.Request) {
+			p.createErr = fmt.Errorf("%w: egress", v1alpha1.ErrUnsupported)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProvider()
+			h := host(t, p, config())
+			all := bots(h, 1)
+			change(p, &all[0])
+
+			placement, err := h.Place(t.Context(), all[0], all)
+
+			require.NoError(t, err)
+			assert.Equal(t, machinehost.Refused, placement.State)
+			assert.NotEmpty(t, placement.Reason)
+			assert.Empty(t, p.machines, "no Machine, and no Pod, runs the Bot")
+		})
+	}
+}
+
+func TestPlace_ABotTooBigForTheHostsHoldsNoPlaceInTheQueue(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 2)
+	all[0].Size.MemoryBytes = 64 * gib
+
+	placement, err := h.Place(t.Context(), all[1], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+}
+
+func TestPlace_AnErrorOfTheProviderIsNotARefusal(t *testing.T) {
+	p := newProvider()
+	p.createErr = errors.New("connection refused")
+	h := host(t, p, config())
+	all := bots(h, 1)
+
+	_, err := h.Place(t.Context(), all[0], all)
+
+	require.Error(t, err)
+}
+
+func TestPlace_StartsTheRuntimeAgainOnceItsSessionEnded(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+	first, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	require.Equal(t, machinehost.Running, first.State)
+
+	p.end("bot-uid-00", "run-0", 3)
+	second, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, second.State, "the next session runs the runtime again")
+	assert.Contains(t, p.sessions, "bot-uid-00/run-1")
+}
+
+func TestNew_RefusesWhatItIsNotGiven(t *testing.T) {
+	for name, change := range map[string]func(*machinehost.Config){
+		"no image":  func(c *machinehost.Config) { c.Image = "" },
+		"no cap":    func(c *machinehost.Config) { c.Cap = 0 },
+		"no memory": func(c *machinehost.Config) { c.MemoryBytes = 0 },
+		"no size":   func(c *machinehost.Config) { c.Size = machinehost.Size{} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := config()
+			change(&cfg)
+			_, err := machinehost.New(newProvider(), cfg)
+			assert.Error(t, err)
+		})
+	}
+}

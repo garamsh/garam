@@ -1556,7 +1556,7 @@ export interface paths {
         post?: never;
         /**
          * End a registration. Requires being its owner or holding `iam:bot.register`.
-         * @description Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+         * @description Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
          */
         delete: operations["endBotRegistration"];
         options?: never;
@@ -1595,7 +1595,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a member's offer. Requires `iam:bot.register`.
-         * @description Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+         * @description Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
          */
         post: operations["approveBotRegistration"];
         delete?: never;
@@ -1989,7 +1989,7 @@ export interface paths {
         };
         /**
          * Read the organization's use of the default bot cluster this month. Requires the `member` role.
-         * @description The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+         * @description The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902) and each bot refused past the plan's cap of concurrent bots (garam#2744). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
          */
         get: operations["getBotUsage"];
         put?: never;
@@ -5940,12 +5940,14 @@ export interface components {
              * @enum {string}
              */
             state: "ok" | "warning" | "limit";
-            /** @description What the organization was told this month, once each. */
+            /** @description What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), `concurrent-bot-cap` once for each bot its place refused past the cap of concurrent bots the plan admits (garam#2744), and `disk-full` once for each stop of a bot's workspace that its place made because the workspace filled the disk the plan gives it (garam#2747). */
             notices: {
                 /** @enum {string} */
-                kind: "warning" | "limit" | "stopped";
+                kind: "warning" | "limit" | "stopped" | "egress-limit" | "concurrent-bot-cap" | "disk-full";
                 /** Format: date-time */
                 at: string;
+                /** @description The GRN of the bot the notice names, on an `egress-limit`, `concurrent-bot-cap` or `disk-full` notice alone. */
+                bot?: string;
             }[];
         };
         /** @description Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197). */

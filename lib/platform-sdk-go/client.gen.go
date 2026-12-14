@@ -8953,7 +8953,7 @@ type ClientInterface interface {
 
 	// EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
 	//
-	// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+	// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 	//
 	// Corresponds with DELETE /orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
 	EndBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9010,7 +9010,7 @@ type ClientInterface interface {
 
 	// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9019,7 +9019,7 @@ type ClientInterface interface {
 
 	// ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15478,7 +15478,7 @@ func (c *Client) RequestBotRegistration(ctx context.Context, org Org, body Reque
 
 // EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
 //
-// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 //
 // Corresponds with DELETE /orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
 func (c *Client) EndBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15605,7 +15605,7 @@ func (c *Client) AnswerBotInvitation(ctx context.Context, org Org, registeredBot
 
 // ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 //
-// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes any type of body and a specified content type.
 //
@@ -15624,7 +15624,7 @@ func (c *Client) ApproveBotRegistrationWithBody(ctx context.Context, org Org, re
 
 // ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
 //
-// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -33662,7 +33662,7 @@ type ClientWithResponsesInterface interface {
 
 	// EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
 	//
-	// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+	// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33725,7 +33725,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33734,7 +33734,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59583,7 +59583,7 @@ func (c *ClientWithResponses) RequestBotRegistrationWithResponse(ctx context.Con
 
 // EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
 //
-// Sets the state to `ended` and keeps the record and its mail with the organization. Ending an ended registration changes nothing. The bot itself stays where it runs.
+// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -59688,7 +59688,7 @@ func (c *ClientWithResponses) AnswerBotInvitationWithResponse(ctx context.Contex
 
 // ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 //
-// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -59703,7 +59703,7 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithBodyWithResponse(ctx con
 
 // ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
 //
-// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read.
+// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

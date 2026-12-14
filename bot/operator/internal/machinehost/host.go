@@ -118,7 +118,9 @@ type Placement struct {
 	// Position and Waiting are the Bot's place in the queue and how many wait, while it is Queued.
 	Position int
 	Waiting  int
-	// Reason is why the Bot is Refused, or what the Machine's process last said when it ended.
+	// Reason is why the Bot is Refused, what the Machine's process last said when it ended, why a
+	// Starting Bot's Machine is being made again, or, for a Running Bot, that its Machine is of the size
+	// its plan gave before and the new size waits.
 	Reason string
 	// StopReason is why the Machine is Stopped.
 	StopReason string
@@ -187,16 +189,31 @@ func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Place
 		return Placement{State: Stopped, StopReason: stopReasonOf(machine)}, nil
 	}
 	held := heldBy(machines)
-	if _, has := held[name]; !has {
+	size, has := held[name]
+	switch {
+	case has && size != req.Size:
+		return h.resize(ctx, name, req, held)
+	case !has:
 		position, queue, admitted := h.admission(req, waiting, held, stoppedIn(machines))
 		if !admitted {
 			return Placement{State: Queued, Position: position, Waiting: queue}, nil
 		}
 	}
 	workspace, _, err := h.provider.Create(ctx, name, h.specOf(req.Size))
+
+	return h.made(ctx, name, req, workspace, err)
+}
+
+// made answers where the Bot of req is once its Machine was asked for: refused where the provider
+// refuses the Machine, starting until it runs, and otherwise supervised.
+func (h *Host) made(ctx context.Context, name v1alpha1.Name, req Request, workspace v1alpha1.Workspace, err error,
+) (Placement, error) {
 	switch {
 	case errors.Is(err, v1alpha1.ErrInvalid), errors.Is(err, v1alpha1.ErrUnsupported):
 		return Placement{State: Refused, Reason: "the workspace provider refused the Machine: " + err.Error()}, nil
+	case errors.Is(err, v1alpha1.ErrDeleting):
+		// The Machine of the earlier size is still being let go of; a later pass makes the new one.
+		return Placement{State: Starting, Reason: "The bot's machine is being made again at its plan's new size."}, nil
 	case err != nil:
 		return Placement{}, fmt.Errorf("create the Machine %s: %w", name, err)
 	}
@@ -205,6 +222,40 @@ func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Place
 	}
 
 	return h.supervise(ctx, name, req)
+}
+
+// resize moves the Bot of req from its Machine of another size to one of req.Size, the size its plan
+// now gives it (garam ADR-0311). The Bot keeps its place among the Machines, so only the memory counts:
+// until the memory the hosts give the Machines holds the new size beside every other Machine, the Bot
+// runs on in the Machine it has. The provider is asked first to replace the Machine's workload under the
+// new size, which keeps its data volume (interface 3 LIFE-7); where it cannot, as a naru Machine cannot,
+// or where the disk is what changed, the Machine is deleted with its data volume and made again.
+func (h *Host) resize(ctx context.Context, name v1alpha1.Name, req Request, held map[v1alpha1.Name]Size,
+) (Placement, error) {
+	var others uint64
+	for other, size := range held {
+		if other != name {
+			others += size.MemoryBytes
+		}
+	}
+	if others > h.cfg.MemoryBytes || req.Size.MemoryBytes > h.cfg.MemoryBytes-others {
+		placement, err := h.supervise(ctx, name, req)
+		if err == nil && placement.State == Running {
+			placement.Reason = fmt.Sprintf("The runtime runs in the bot's machine of its earlier size. A machine of its "+
+				"plan's new size, %d MiB of memory, waits for the cluster's memory.", req.Size.MemoryBytes>>20)
+		}
+		return placement, err
+	}
+	workspace, _, err := h.provider.Create(ctx, name, h.specOf(req.Size))
+	if errors.Is(err, v1alpha1.ErrConflict) {
+		if err := h.provider.Delete(ctx, name); err != nil {
+			return Placement{}, fmt.Errorf("delete the Machine %s of the earlier size: %w", name, err)
+		}
+		delete(h.next, name)
+		workspace, _, err = h.provider.Create(ctx, name, h.specOf(req.Size))
+	}
+
+	return h.made(ctx, name, req, workspace, err)
 }
 
 // cannotHost says why the provider cannot host a Machine of size at all, and answers empty where it

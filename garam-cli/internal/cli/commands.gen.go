@@ -1068,6 +1068,41 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listModelKeys", Method: "GET", Path: "/orgs/{org}/model-keys",
+		Words: []string{"model-keys"}, Verb: "list", Short: "List the organization's model keys. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"name", "cluster", "provider", "limits.requestsPerMinute", "limits.tokensPerDay", "binding", "keyId", "createdAt", "updatedAt"},
+		Rows:    "keys",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListModelKeysRequest(server, path[0])
+		},
+	},
+	{
+		ID: "putModelKey", Method: "PUT", Path: "/orgs/{org}/model-keys/{modelKey}",
+		Words: []string{"model-keys"}, Verb: "put", Short: "Enter or replace a model key. Requires the `owner` or `admin` role.",
+		Args: []string{"modelKey"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "cluster", In: "body", Kind: "string", Required: true, Help: "The garam-run cluster the key is for; `default` is the default cluster."},
+			{Name: "value", In: "body", Kind: "string", Required: true, Help: "The provider's API key."},
+			{Name: "provider", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "allowedModels", In: "body", Kind: "strings", Required: true, Help: "The models the key may be used for, each named once."},
+			{Name: "limits", In: "body", Kind: "json", Required: false, Help: "What the organization lets its bots use of a model key, which the gateway keeps."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"name", "cluster", "provider", "limits.requestsPerMinute", "limits.tokensPerDay", "binding", "keyId", "createdAt", "updatedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutModelKeyRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteModelKey", Method: "DELETE", Path: "/orgs/{org}/model-keys/{modelKey}",
+		Words: []string{"model-keys"}, Verb: "delete", Short: "Delete a model key. Requires the `owner` or `admin` role.",
+		Args: []string{"modelKey"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteModelKeyRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "getBotUsage", Method: "GET", Path: "/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

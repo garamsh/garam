@@ -1349,6 +1349,42 @@ func (e LoginReturnPathApp) Valid() bool {
 	}
 }
 
+// Defines values for ModelKeyProvider.
+const (
+	ModelKeyProviderAnthropic ModelKeyProvider = "anthropic"
+	ModelKeyProviderOpenai    ModelKeyProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the ModelKeyProvider enum.
+func (e ModelKeyProvider) Valid() bool {
+	switch e {
+	case ModelKeyProviderAnthropic:
+		return true
+	case ModelKeyProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelKeyWriteProvider.
+const (
+	ModelKeyWriteProviderAnthropic ModelKeyWriteProvider = "anthropic"
+	ModelKeyWriteProviderOpenai    ModelKeyWriteProvider = "openai"
+)
+
+// Valid indicates whether the value is a known member of the ModelKeyWriteProvider enum.
+func (e ModelKeyWriteProvider) Valid() bool {
+	switch e {
+	case ModelKeyWriteProviderAnthropic:
+		return true
+	case ModelKeyWriteProviderOpenai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OAuthErrorError.
 const (
 	AccessDenied         OAuthErrorError = "access_denied"
@@ -4086,6 +4122,62 @@ type MemberUpdate struct {
 	Role Role `json:"role"`
 }
 
+// ModelKey A model key of the organization, without its value, sealed or not (ADR-0307).
+type ModelKey struct {
+	AllowedModels []string `json:"allowedModels"`
+
+	// Binding The name of the sealed secret in the cluster, and of the LLM gateway's path `/llm/<binding>/`.
+	Binding   string    `json:"binding"`
+	Cluster   string    `json:"cluster"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// KeyId The ID of the gateway key the value is sealed to.
+	KeyId string `json:"keyId"`
+
+	// Limits What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit.
+	Limits ModelKeyLimits `json:"limits"`
+
+	// Name The key's name, which a Bot's `agent.accounts` names.
+	Name      string           `json:"name"`
+	Provider  ModelKeyProvider `json:"provider"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+}
+
+// ModelKeyProvider defines model for ModelKey.Provider.
+type ModelKeyProvider string
+
+// ModelKeyLimits What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit.
+type ModelKeyLimits struct {
+	RequestsPerMinute int64 `json:"requestsPerMinute"`
+	TokensPerDay      int64 `json:"tokensPerDay"`
+}
+
+// ModelKeyList defines model for ModelKeyList.
+type ModelKeyList struct {
+	Keys []ModelKey `json:"keys"`
+}
+
+// ModelKeyWrite A model key as the organization enters it. `value` is read once, sealed and never answered.
+type ModelKeyWrite struct {
+	// AllowedModels The models the key may be used for, each named once. The gateway refuses a request for any other model, and one that names none (mvmd ADR 0111).
+	AllowedModels []string `json:"allowedModels"`
+
+	// Cluster The garam-run cluster the key is for; `default` is the default cluster.
+	//
+	// Example: default
+	Cluster string `json:"cluster"`
+
+	// Limits What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit.
+	Limits   *ModelKeyLimits       `json:"limits,omitempty"`
+	Provider ModelKeyWriteProvider `json:"provider"`
+
+	// Value The provider's API key.
+	Value *string `json:"value,omitempty"`
+}
+
+// ModelKeyWriteProvider defines model for ModelKeyWrite.Provider.
+type ModelKeyWriteProvider string
+
 // MyInstallationCreation What a person says to install an app for themselves (ADR-0254): the app's slug, and nothing of projects, which a person has none of.
 type MyInstallationCreation struct {
 	// App The slug of the app to install.
@@ -5376,6 +5468,9 @@ type Limit = int
 // MemberGrn defines model for member.
 type MemberGrn = string
 
+// ModelKeyName defines model for modelKey.
+type ModelKeyName = string
+
 // Offset defines model for offset.
 type Offset = int
 
@@ -5977,6 +6072,9 @@ type SendOrgMailJSONRequestBody = OrgMailBody
 
 // UpdateOrgMemberJSONRequestBody defines body for UpdateOrgMember for application/json ContentType.
 type UpdateOrgMemberJSONRequestBody = MemberUpdate
+
+// PutModelKeyJSONRequestBody defines body for PutModelKey for application/json ContentType.
+type PutModelKeyJSONRequestBody = ModelKeyWrite
 
 // MintOperationAuthorityJSONRequestBody defines body for MintOperationAuthority for application/json ContentType.
 type MintOperationAuthorityJSONRequestBody = OperationAuthorityRequest
@@ -8143,6 +8241,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListModelKeys List the organization's model keys. Requires the `member` role.
+	//
+	// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+	//
+	// Corresponds with GET /orgs/{org}/model-keys (the `ListModelKeys` operationId).
+	ListModelKeys(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteModelKey Delete a model key. Requires the `owner` or `admin` role.
+	//
+	// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
+	//
+	// Corresponds with DELETE /orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
+	DeleteModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutModelKeyWithBody Enter or replace a model key. Requires the `owner` or `admin` role.
+	//
+	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+	PutModelKeyWithBody(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutModelKey Enter or replace a model key. Requires the `owner` or `admin` role.
+	//
+	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+	PutModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MintOperationAuthorityWithBody Hand a delegated operator one operation. Requires the operation's action, decided now.
 	//
@@ -13787,6 +13917,78 @@ func (c *Client) UpdateOrgMemberWithBody(ctx context.Context, org Org, memberGrn
 // Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 func (c *Client) UpdateOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateOrgMemberRequest(c.Server, org, memberGrn, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListModelKeys List the organization's model keys. Requires the `member` role.
+//
+// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+//
+// Corresponds with GET /orgs/{org}/model-keys (the `ListModelKeys` operationId).
+func (c *Client) ListModelKeys(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListModelKeysRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteModelKey Delete a model key. Requires the `owner` or `admin` role.
+//
+// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
+//
+// Corresponds with DELETE /orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
+func (c *Client) DeleteModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteModelKeyRequest(c.Server, org, modelKeyName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutModelKeyWithBody Enter or replace a model key. Requires the `owner` or `admin` role.
+//
+// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+func (c *Client) PutModelKeyWithBody(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutModelKeyRequestWithBody(c.Server, org, modelKeyName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutModelKey Enter or replace a model key. Requires the `owner` or `admin` role.
+//
+// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+func (c *Client) PutModelKey(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutModelKeyRequest(c.Server, org, modelKeyName, body)
 	if err != nil {
 		return nil, err
 	}
@@ -25138,6 +25340,135 @@ func NewUpdateOrgMemberRequestWithBody(server string, org Org, memberGrn MemberG
 	return req, nil
 }
 
+// NewListModelKeysRequest constructs an http.Request for the ListModelKeys method
+func NewListModelKeysRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/model-keys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteModelKeyRequest constructs an http.Request for the DeleteModelKey method
+func NewDeleteModelKeyRequest(server string, org Org, modelKeyName ModelKeyName) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "modelKey", modelKeyName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/model-keys/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutModelKeyRequest calls the generic PutModelKey builder with application/json body
+func NewPutModelKeyRequest(server string, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutModelKeyRequestWithBody(server, org, modelKeyName, "application/json", bodyReader)
+}
+
+// NewPutModelKeyRequestWithBody constructs an http.Request for the PutModelKey method, with any body, and a specified content type
+func NewPutModelKeyRequestWithBody(server string, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "modelKey", modelKeyName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/model-keys/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewMintOperationAuthorityRequest calls the generic MintOperationAuthority builder with application/json body
 func NewMintOperationAuthorityRequest(server string, org Org, params *MintOperationAuthorityParams, body MintOperationAuthorityJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -32557,6 +32888,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, body UpdateOrgMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error)
+
+	// ListModelKeysWithResponse List the organization's model keys. Requires the `member` role.
+	//
+	// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/model-keys (the `ListModelKeys` operationId).
+	ListModelKeysWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListModelKeysResponse, error)
+
+	// DeleteModelKeyWithResponse Delete a model key. Requires the `owner` or `admin` role.
+	//
+	// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
+	DeleteModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*DeleteModelKeyResponse, error)
+
+	// PutModelKeyWithBodyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
+	//
+	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+	PutModelKeyWithBodyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error)
+
+	// PutModelKeyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
+	//
+	// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+	PutModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error)
 
 	// MintOperationAuthorityWithBodyWithResponse Hand a delegated operator one operation. Requires the operation's action, decided now.
 	//
@@ -46665,6 +47032,220 @@ func (r UpdateOrgMemberResponse) ContentType() string {
 	return ""
 }
 
+type ListModelKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelKeyList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListModelKeysResponse) GetJSON200() *ModelKeyList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListModelKeysResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListModelKeysResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListModelKeysResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListModelKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListModelKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListModelKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListModelKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteModelKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteModelKeyResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteModelKeyResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteModelKeyResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteModelKeyResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteModelKeyResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteModelKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteModelKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteModelKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteModelKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutModelKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelKey
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ModelKey
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutModelKeyResponse) GetJSON200() *ModelKey {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PutModelKeyResponse) GetJSON201() *ModelKey {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutModelKeyResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutModelKeyResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutModelKeyResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutModelKeyResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PutModelKeyResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutModelKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutModelKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutModelKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutModelKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // MintOperationAuthorityResponse201Headers the declared response headers of an HTTP 201 response for MintOperationAuthority
 type MintOperationAuthorityResponse201Headers struct {
 	GaramContractVersion *string
@@ -57723,6 +58304,66 @@ func (c *ClientWithResponses) UpdateOrgMemberWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseUpdateOrgMemberResponse(rsp)
+}
+
+// ListModelKeysWithResponse List the organization's model keys. Requires the `member` role.
+//
+// The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/model-keys (the `ListModelKeys` operationId).
+func (c *ClientWithResponses) ListModelKeysWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListModelKeysResponse, error) {
+	rsp, err := c.ListModelKeys(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListModelKeysResponse(rsp)
+}
+
+// DeleteModelKeyWithResponse Delete a model key. Requires the `owner` or `admin` role.
+//
+// Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /orgs/{org}/model-keys/{modelKey} (the `DeleteModelKey` operationId).
+func (c *ClientWithResponses) DeleteModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, reqEditors ...RequestEditorFn) (*DeleteModelKeyResponse, error) {
+	rsp, err := c.DeleteModelKey(ctx, org, modelKeyName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteModelKeyResponse(rsp)
+}
+
+// PutModelKeyWithBodyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
+//
+// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+func (c *ClientWithResponses) PutModelKeyWithBodyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error) {
+	rsp, err := c.PutModelKeyWithBody(ctx, org, modelKeyName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutModelKeyResponse(rsp)
+}
+
+// PutModelKeyWithResponse Enter or replace a model key. Requires the `owner` or `admin` role.
+//
+// garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/model-keys/{modelKey} (the `PutModelKey` operationId).
+func (c *ClientWithResponses) PutModelKeyWithResponse(ctx context.Context, org Org, modelKeyName ModelKeyName, body PutModelKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutModelKeyResponse, error) {
+	rsp, err := c.PutModelKey(ctx, org, modelKeyName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutModelKeyResponse(rsp)
 }
 
 // MintOperationAuthorityWithBodyWithResponse Hand a delegated operator one operation. Requires the operation's action, decided now.
@@ -70073,6 +70714,178 @@ func ParseUpdateOrgMemberResponse(rsp *http.Response) (*UpdateOrgMemberResponse,
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListModelKeysResponse parses an HTTP response from a ListModelKeysWithResponse call
+func ParseListModelKeysResponse(rsp *http.Response) (*ListModelKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListModelKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelKeyList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteModelKeyResponse parses an HTTP response from a DeleteModelKeyWithResponse call
+func ParseDeleteModelKeyResponse(rsp *http.Response) (*DeleteModelKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteModelKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutModelKeyResponse parses an HTTP response from a PutModelKeyWithResponse call
+func ParsePutModelKeyResponse(rsp *http.Response) (*PutModelKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutModelKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelKey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ModelKey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

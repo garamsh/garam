@@ -111,7 +111,17 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 			return pastCap(outcome(declaration.Refused, "%s", reason))
 		}
 	}
-	marked, err := declaration.Mark(change.Object, declaration.Marker{
+	object := change.Object
+	if kind == kindBot {
+		var reason string
+		if object, reason, err = bindModelKey(object, instance.Org); err != nil {
+			return outcome(declaration.Invalid, "%s", err.Error())
+		}
+		if reason != "" {
+			return outcome(declaration.Refused, "%s", reason)
+		}
+	}
+	marked, err := declaration.Mark(object, declaration.Marker{
 		Record: instance.GRN, ID: change.ID, Generation: change.Generation})
 	if err != nil {
 		return outcome(declaration.Invalid, "%s", err.Error())

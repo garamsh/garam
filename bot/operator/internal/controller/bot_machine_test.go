@@ -43,7 +43,11 @@ func (p *machineProvider) Capabilities(context.Context) (v1alpha1.Capabilities, 
 	return v1alpha1.Capabilities{Egress: p.egress}, nil
 }
 
+// Create holds a name to its spec as a naru Machine does: a name under another spec is a conflict.
 func (p *machineProvider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error) {
+	if held, had := p.machines[name]; had && !v1alpha1.SameSpec(held, spec) {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
+	}
 	p.machines[name] = spec
 	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: v1alpha1.PhaseRunning}}, true, nil
 }
@@ -305,4 +309,37 @@ func TestReconcileMachine_SaysWhyTheClusterStoppedABotsMachine(t *testing.T) {
 			assert.Equal(t, reason, condition(got, botv1.ConditionAvailable).Reason)
 		})
 	}
+}
+
+func TestReconcileMachine_GivesABotWhosePlanSizeChangedAMachineOfTheNewSize(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.claim("org-a", "garam-system/garam")
+	bot := c.bot("org-a", "triage", map[string]string{annotationMachineCPU: "1", annotationMachineMemory: "2Gi", annotationMachineDisk: "10Gi"})
+	got, _ := c.reconcile(bot)
+
+	got.Annotations = map[string]string{annotationMachineCPU: "2", annotationMachineMemory: "4Gi", annotationMachineDisk: "20Gi"}
+	require.NoError(t, c.client.Update(t.Context(), got))
+	got, _ = c.reconcile(got)
+
+	assert.Equal(t, v1alpha1.Resources{CPU: 2, MemoryBytes: 4 * machineGiB, DiskBytes: 20 * machineGiB},
+		c.provider.machines[machinehost.NameOf(bot.UID)].Resources, "the Machine is of the plan's new size")
+	assert.Equal(t, metav1.ConditionTrue, condition(got, botv1.ConditionRunning).Status)
+}
+
+func TestReconcileMachine_SaysABotRunsInItsEarlierSizeWhileTheNewOneWaitsForMemory(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.claim("org-a", "garam-system/garam")
+	bot := c.bot("org-a", "triage", map[string]string{annotationMachineMemory: "4Gi"})
+	other := c.bot("org-a", "other", map[string]string{annotationMachineMemory: "6Gi"})
+	got, _ := c.reconcile(bot)
+	c.reconcile(other)
+
+	got.Annotations = map[string]string{annotationMachineMemory: "8Gi"} // 6 GiB held by the other leaves 6
+	require.NoError(t, c.client.Update(t.Context(), got))
+	got, _ = c.reconcile(got)
+
+	running := condition(got, botv1.ConditionRunning)
+	assert.Equal(t, metav1.ConditionTrue, running.Status)
+	assert.Contains(t, running.Message, "earlier size")
+	assert.Equal(t, uint64(4*machineGiB), c.provider.machines[machinehost.NameOf(bot.UID)].Resources.MemoryBytes)
 }

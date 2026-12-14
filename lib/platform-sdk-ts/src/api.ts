@@ -1936,6 +1936,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/model-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's model keys. Requires the `member` role.
+         * @description The model API keys the organization entered for a cluster garam runs, by name (ADR-0247 decision 4, ADR-0307). No answer holds a key, sealed or not. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["listModelKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/model-keys/{modelKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enter or replace a model key. Requires the `owner` or `admin` role.
+         * @description garam seals the value at once with the public key of the cluster's gateway, the one key garam is configured to trust for that cluster as the cluster's Machine API lists it, puts it in the cluster's Machine API with its provider, allowed models and limits, and keeps only the sealed value: nothing garam holds opens it, and no answer carries it (ADR-0247 decision 4, ADR-0307). A bot on the default cluster uses it by naming it in `agent.accounts` with `agent.auth: apiKey`. A new value reaches running bots on the gateway's next cycle. Authorized as `iam:org.update` on the organization.
+         */
+        put: operations["putModelKey"];
+        post?: never;
+        /**
+         * Delete a model key. Requires the `owner` or `admin` role.
+         * @description Takes the key out of its cluster's Machine API and then out of garam; the gateway refuses a bot's request that needs it from then on. Authorized as `iam:org.update` on the organization.
+         */
+        delete: operations["deleteModelKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
@@ -5837,6 +5881,49 @@ export interface components {
         BotMailList: {
             mail: components["schemas"]["BotMail"][];
         };
+        /** @description What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit. */
+        ModelKeyLimits: {
+            /** Format: int64 */
+            requestsPerMinute: number;
+            /** Format: int64 */
+            tokensPerDay: number;
+        };
+        /** @description A model key as the organization enters it. `value` is read once, sealed and never answered. */
+        ModelKeyWrite: {
+            /**
+             * @description The garam-run cluster the key is for; `default` is the default cluster.
+             * @example default
+             */
+            cluster: string;
+            /** @description The provider's API key. */
+            value: string;
+            /** @enum {string} */
+            provider: "anthropic" | "openai";
+            /** @description The models the key may be used for, each named once. The gateway refuses a request for any other model, and one that names none (mvmd ADR 0111). */
+            allowedModels: string[];
+            limits?: components["schemas"]["ModelKeyLimits"];
+        };
+        /** @description A model key of the organization, without its value, sealed or not (ADR-0307). */
+        ModelKey: {
+            /** @description The key's name, which a Bot's `agent.accounts` names. */
+            name: string;
+            cluster: string;
+            /** @enum {string} */
+            provider: "anthropic" | "openai";
+            allowedModels: string[];
+            limits: components["schemas"]["ModelKeyLimits"];
+            /** @description The name of the sealed secret in the cluster, and of the LLM gateway's path `/llm/<binding>/`. */
+            binding: string;
+            /** @description The ID of the gateway key the value is sealed to. */
+            keyId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ModelKeyList: {
+            keys: components["schemas"]["ModelKey"][];
+        };
         /** @description An organization's month of the default bot cluster (ADR-0237). */
         BotUsage: {
             /**
@@ -6881,6 +6968,8 @@ export interface components {
         agent: string;
         /** @description A key's fingerprint, its base64url SHA-256 RFC 7638 thumbprint. */
         kid: string;
+        /** @description A model key's name, a DNS label of at most 63 characters. */
+        modelKey: string;
         /** @description An app's slug, the last segment of its GRN. */
         app: string;
         /** @description An installation's identifier, its app's slug. */
@@ -10605,6 +10694,103 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listModelKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelKeyList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putModelKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A model key's name, a DNS label of at most 63 characters. */
+                modelKey: components["parameters"]["modelKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelKeyWrite"];
+            };
+        };
+        responses: {
+            /** @description The key replaced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelKey"];
+                };
+            };
+            /** @description The key entered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelKey"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteModelKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A model key's name, a DNS label of at most 63 characters. */
+                modelKey: components["parameters"]["modelKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

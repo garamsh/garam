@@ -58,7 +58,7 @@ plan's cap of concurrent bots and the plan's disk for each bot.
    `ConcurrentBotCap`, ahead of `NotReported`, for the place said why it
    does not run it. The platform keeps a `concurrent-bot-cap` notice
    naming the bot once for each change into that verdict on a metered
-   instance, as it keeps `egress-limit` (migration 000136); the desktop
+   instance, as it keeps `egress-limit` (migration 000137); the desktop
    tells the organization's owners and administrators and words it on
    the usage page in English and Korean, and the console words it on
    the bot as not placed.
@@ -76,7 +76,7 @@ plan's cap of concurrent bots and the plan's disk for each bot.
    past its egress limit, is reported the same way with the place's
    reason (`EgressLimit`), and a reason this release does not name as
    `Stopped`. The platform keeps a `disk-full` notice naming the bot as
-   it keeps `egress-limit` (migration 000137); the desktop tells the
+   it keeps `egress-limit` (migration 000138); the desktop tells the
    organization's owners and administrators and words it on the usage
    and bot pages in English and Korean, and the console words it on the
    bot as stopped. A start on an administrator's word follows the

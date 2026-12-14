@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -36,6 +37,13 @@ type provider struct {
 	stopped      []v1alpha1.Name
 	createErr    error
 	execErr      error
+	// replaces is a provider that replaces a workload under a spec whose data volume is the same
+	// (interface 3 LIFE-7); without it, as a naru Machine, a name under another spec is a conflict.
+	replaces bool
+	// lingers makes the Create after a Delete answer ErrDeleting once, as the backend lets go of the
+	// deleted Machine (LIFE-4).
+	lingers  bool
+	deleting map[v1alpha1.Name]bool
 }
 
 func newProvider() *provider {
@@ -59,8 +67,17 @@ func (p *provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	if p.createErr != nil {
 		return v1alpha1.Workspace{}, false, p.createErr
 	}
-	_, had := p.machines[name]
-	if !had {
+	if p.deleting[name] {
+		delete(p.deleting, name)
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s", v1alpha1.ErrDeleting, name)
+	}
+	held, had := p.machines[name]
+	switch {
+	case had && !v1alpha1.SameSpec(held, spec) && (!p.replaces || !v1alpha1.SameData(held, spec)):
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
+	case had:
+		p.machines[name] = spec
+	default:
 		p.machines[name] = spec
 		p.created = append(p.created, name)
 	}
@@ -111,6 +128,17 @@ func (p *provider) Delete(_ context.Context, name v1alpha1.Name) error {
 	defer p.mu.Unlock()
 	delete(p.machines, name)
 	p.deleted = append(p.deleted, name)
+	for key := range p.sessions {
+		if strings.HasPrefix(key, string(name)+"/") {
+			delete(p.sessions, key)
+		}
+	}
+	if p.lingers {
+		if p.deleting == nil {
+			p.deleting = map[v1alpha1.Name]bool{}
+		}
+		p.deleting[name] = true
+	}
 	return nil
 }
 
@@ -333,6 +361,117 @@ func TestPlace_StartsTheRuntimeAgainOnceItsSessionEnded(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, machinehost.Running, second.State, "the next session runs the runtime again")
 	assert.Contains(t, p.sessions, "bot-uid-00/run-1")
+}
+
+// placed places each of all once, and fails the test where one is not Running.
+func placed(t *testing.T, h *machinehost.Host, all []machinehost.Request) {
+	t.Helper()
+	for _, req := range all {
+		placement, err := h.Place(t.Context(), req, all)
+		require.NoError(t, err)
+		require.Equal(t, machinehost.Running, placement.State, string(req.UID))
+	}
+}
+
+func TestPlace_MovesABotWhosePlanSizeChangedToAMachineOfTheNewSize(t *testing.T) {
+	for name, change := range map[string]func(*machinehost.Size){
+		"more CPU and memory": func(s *machinehost.Size) { s.CPU, s.MemoryBytes = 2, 4*gib },
+		"less memory":         func(s *machinehost.Size) { s.MemoryBytes = gib },
+		"a larger disk":       func(s *machinehost.Size) { s.DiskBytes = 20 * gib },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProvider()
+			h := host(t, p, config())
+			all := bots(h, 1)
+			placed(t, h, all)
+
+			change(&all[0].Size)
+			placement, err := h.Place(t.Context(), all[0], all)
+
+			require.NoError(t, err)
+			assert.Equal(t, machinehost.Running, placement.State)
+			assert.Empty(t, placement.Reason)
+			size := all[0].Size
+			assert.Equal(t, v1alpha1.Resources{CPU: size.CPU, MemoryBytes: size.MemoryBytes, DiskBytes: size.DiskBytes},
+				p.machines["bot-uid-00"].Resources, "the Machine is of the new size")
+			assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted,
+				"a naru Machine cannot be replaced, so the one of the earlier size is deleted")
+			assert.Contains(t, p.sessions, "bot-uid-00/run-0", "the runtime runs in the new Machine")
+		})
+	}
+}
+
+func TestPlace_ReplacesTheWorkloadOfAMachineWhoseDiskStaysAndKeepsIt(t *testing.T) {
+	p := newProvider()
+	p.replaces = true
+	h := host(t, p, config())
+	all := bots(h, 1)
+	placed(t, h, all)
+
+	all[0].Size.CPU, all[0].Size.MemoryBytes = 2, 4*gib
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Equal(t, uint64(4*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
+	assert.Empty(t, p.deleted, "a provider that replaces a workload keeps the Machine and its data volume")
+
+	all[0].Size.DiskBytes = 20 * gib
+	_, err = h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted, "another disk is made again, as no provider resizes one")
+	assert.Equal(t, uint64(20*gib), p.machines["bot-uid-00"].Resources.DiskBytes)
+}
+
+func TestPlace_ABotWhoseNewSizeDoesNotFitRunsOnInItsMachineUntilItDoes(t *testing.T) {
+	p := newProvider()
+	cfg := config()
+	cfg.MemoryBytes = 6 * gib
+	h := host(t, p, cfg)
+	all := bots(h, 2)
+	placed(t, h, all)
+
+	all[0].Size.MemoryBytes = 5 * gib // 2 GiB held by the other Bot leaves 4 GiB
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Contains(t, placement.Reason, "earlier size")
+	assert.Contains(t, placement.Reason, "5120 MiB")
+	assert.Empty(t, p.deleted, "the Bot keeps its Machine while the new size does not fit")
+	assert.Equal(t, uint64(2*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
+
+	_, err = h.Sweep(t.Context(), map[types.UID]bool{"uid-00": true})
+	require.NoError(t, err)
+	placement, err = h.Place(t.Context(), all[0], all[:1])
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Empty(t, placement.Reason)
+	assert.Equal(t, uint64(5*gib), p.machines["bot-uid-00"].Resources.MemoryBytes, "the freed memory holds the new size")
+}
+
+func TestPlace_ABotWhoseMachineIsStillBeingDeletedStartsAndIsMadeOnALaterPass(t *testing.T) {
+	p := newProvider()
+	p.lingers = true
+	h := host(t, p, config())
+	all := bots(h, 1)
+	placed(t, h, all)
+
+	all[0].Size.MemoryBytes = 4 * gib
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Starting, placement.State)
+	assert.Contains(t, placement.Reason, "new size")
+	assert.NotContains(t, p.machines, v1alpha1.Name("bot-uid-00"))
+
+	placement, err = h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Equal(t, uint64(4*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
 }
 
 func TestNew_RefusesWhatItIsNotGiven(t *testing.T) {

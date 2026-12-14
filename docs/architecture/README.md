@@ -2104,6 +2104,16 @@ ADRs:
   supersedes 0246 decision 8 and in part decisions 5 and 6; accepted,
   not built (#2502, #2595, #2715); its "not protected" label is
   amended by bot ADR 0077 to three where-it-lives labels
+- [0307](./adr/0307-the-platform-seals-an-organizations-model-key-for-a-garam-run-clusters-gateway-and-the-default-cluster-connector-binds-each-bot-to-its-own-organizations-key.md)
+  — `serve api` seals an organization's model key with the one gateway
+  key it trusts for a garam-run cluster and puts it in that cluster's
+  Machine API as garam's caller, with its `llm` field, under a binding
+  digested from the organization and the name, keeping only the sealed
+  value; a Bot names its key in `agent.accounts`, the platform refuses
+  another organization's key or a model it does not allow, and the
+  default-cluster connector annotates the Bot with its own
+  organization's binding and the engine's gateway variables; extends
+  0247; accepted, built in part (#2715)
 - [0248](./adr/0248-the-policy-service-decides-what-a-bot-does-on-its-pc-with-the-bot-as-principal-and-the-thing-it-does-it-on-as-context.md)
   — the policy service decides `bot.tool-call`, `bot.site-reach` and
   `bot.secret-use` with the bot as principal and resource and the tool,
@@ -2312,6 +2322,11 @@ ADRs:
   its own under a cap of six, with a queue shown on the Bot's status and
   a refusal that creates nothing; builds 0246 decision 4 and 0247
   decisions 1 and 3; accepted (#2759)
+- [0311](./adr/0311-a-default-cluster-bot-whose-plan-size-changed-is-moved-to-a-machine-of-the-new-size-once-the-clusters-memory-holds-it.md)
+  — a default-cluster Bot whose plan size changed is moved to a machine
+  of the new size once the cluster's memory holds it: the workload is
+  replaced where the provider can, and the machine is deleted and made
+  again where it cannot; builds what 0283 left; accepted (#2870)
 - [0284](./adr/0284-an-organization-sets-the-limits-on-the-orders-its-products-receive-and-the-platform-sets-none.md)
   — an organization sets the limits on the orders its products receive,
   a month's, one person's day's and its bots' hours on them, refused

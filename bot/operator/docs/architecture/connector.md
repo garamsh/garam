@@ -157,6 +157,7 @@ These follow garam ADR-0283. It is the default cluster's mode; without `--machin
 - **The size is the Bot's annotations**, `bot.garam.sh/machine-cpu`, `-memory` and `-disk`, which the connector stamps from the plan; the flags are the size of a Bot without them.
 - **Admission is a cap and a memory total.** A Bot without a Machine is admitted where the Machines count is below `--machines-cap` and the sizes sum within `--machines-memory-bytes`. The rest wait in creation order across organizations; admission stops at the first that does not fit.
 - **Status.** A queued Bot is `Available=False`, reason `WaitingForWorkspace`, message "Waiting for a machine: position N of M in the queue" and the cluster's cap, and `Running` reason `Queued` with the same message. A Bot the provider cannot host has `Running` reason `Refused` with its cause and `Available` reason `Failed` with "Refused: " and the cause, and no Machine is made.
+- **A Bot whose size changed is moved to a Machine of the new size** (garam ADR-0311). It keeps its place, and only the memory decides when: until `--machines-memory-bytes` holds the new size beside every other Machine, it runs on in its Machine and `Running` says the new size waits. The Machine is created under the new spec first, which a provider that replaces a workload does in place (interface 3 LIFE-7); a conflict, as a naru Machine always answers, deletes the Machine with its data volume and creates it again in the same pass.
 - **A Machine whose Bot is gone is deleted** on the next pass.
 
 ### Bots' workspaces

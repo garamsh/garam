@@ -194,7 +194,11 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 		setBotCondition(bot, metav1.ConditionFalse, reasonStarting, message)
 		setAvailable(bot, reasonStarting, message)
 	default:
-		setBotCondition(bot, metav1.ConditionTrue, reasonBotRunning, "The runtime runs in the bot's machine.")
+		message := "The runtime runs in the bot's machine."
+		if placement.Reason != "" {
+			message = placement.Reason
+		}
+		setBotCondition(bot, metav1.ConditionTrue, reasonBotRunning, message)
 		meta.RemoveStatusCondition(&bot.Status.Conditions, botv1.ConditionAvailable)
 	}
 }

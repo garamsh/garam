@@ -2462,7 +2462,7 @@ ADRs:
   under the package's action `sh.garam.bot.engine-login` (garam-bot ADR
   0089), answering done, no login, refused, no pkexec or failed, and
   never logging it; accepted (#2702)
-- [0312](./adr/0312-the-desktop-keeps-a-model-key-for-each-bot-given-it-as-an-llm-secret-of-mvmds-machine-api-and-the-daemon-hands-the-bots-engine-the-llm-gateway-and-a-placeholder-drawn-for-its-machine.md)
+- [0314](./adr/0314-the-desktop-keeps-a-model-key-for-each-bot-given-it-as-an-llm-secret-of-mvmds-machine-api-and-the-daemon-hands-the-bots-engine-the-llm-gateway-and-a-placeholder-drawn-for-its-machine.md)
   — a model key names 1 to 64 models; the hub keeps a copy of it for
   each bot given it as an llm secret of the Machine API, from spec
   release 12, gives a bot on mvmd no key, and hands its binding with no

@@ -1,4 +1,4 @@
-# ADR 0312: The desktop keeps a model key for each bot given it as an llm secret of mvmd's Machine API, and the daemon hands the bot's engine the LLM gateway and a placeholder drawn for its Machine
+# ADR 0314: The desktop keeps a model key for each bot given it as an llm secret of mvmd's Machine API, and the daemon hands the bot's engine the LLM gateway and a placeholder drawn for its Machine
 
 > Status: accepted
 > Date: 2026-12-14
@@ -71,6 +71,11 @@ takes a key only for the models it names.
   the Machine, which #2715 decided against.
 - **One copy of a key for every bot.** A take-back would then reach
   every bot; a copy per bot is taken back alone, as an HTTP secret's is.
+- **The runtime inside the Machine puts in the gateway's address**, as
+  [ADR-0312](./0312-the-default-cluster-manager-binds-a-bots-machine-to-its-organizations-model-key-under-a-token-it-draws-for-that-machine-and-leaves-the-gateway-address-to-the-runtime-inside.md)
+  decides for the default cluster. That runtime is not built yet, and a
+  PC's daemon can read the address itself (garam-bot ADR 0092); once it
+  is, a PC could use it too.
 
 ## Signs the decision was wrong
 

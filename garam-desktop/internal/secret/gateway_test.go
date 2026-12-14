@@ -141,7 +141,7 @@ func TestGive_KeepsACopyOfAnHTTPSecretForEachBotGivenIt(t *testing.T) {
 
 // A model key given to a bot has a copy of its own for the LLM gateway,
 // with the key's LLM settings, and a secret of another kind has none
-// (ADR-0312).
+// (ADR-0314).
 func TestGive_KeepsAModelKeyWithItsLLMSettingsAndNoOtherSecret(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	secrets, _ := withGateway(t, g)
@@ -160,7 +160,7 @@ func TestGive_KeepsAModelKeyWithItsLLMSettingsAndNoOtherSecret(t *testing.T) {
 
 // A model key kept from before a key had to name its models has no copy
 // the LLM gateway would refuse, and bringing the gateway in step says
-// so, past the copies it does put (ADR-0312).
+// so, past the copies it does put (ADR-0314).
 func TestSyncGateway_KeepsNoCopyOfAModelKeyThatNamesNoModel(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	secrets, _, repository := withGatewayRepository(t, g)
@@ -310,7 +310,7 @@ func TestBindings_OfAModelKeyNameItsModelAPIAndNoStandIn(t *testing.T) {
 }
 
 // A bot on mvmd is given no model key, which its engine reaches through
-// the LLM gateway, and any other bot the key (ADR-0312).
+// the LLM gateway, and any other bot the key (ADR-0314).
 func TestEnvironment_GivesABotOnMvmdNoModelKey(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	secrets, _ := withGateway(t, g, secret.WithStandIns(func(_ context.Context, bot string) (bool, error) {

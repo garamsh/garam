@@ -14,7 +14,7 @@ import (
 
 // Gateway is where the hub keeps, beside the keyring, a copy of the
 // value of each HTTP secret and model key given to a bot on a PC that
-// runs mvmd for garam (#2467, ADR-0263, ADR-0312): an HTTP secret with
+// runs mvmd for garam (#2467, ADR-0263, ADR-0314): an HTTP secret with
 // its sites, which mvmd's egress gateway puts in a bot's requests, and
 // a model key with its LLM settings, which mvmd's LLM gateway puts in a
 // bot's model requests. A secret of another kind never reaches it, as

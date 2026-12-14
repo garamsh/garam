@@ -396,7 +396,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   in its variable: its binding names the model API and no stand-in,
   the daemon draws one for each Machine and hands the bot's engine the
   gateway's URL with it as its model token, and the key never enters
-  the Machine (ADR-0312, garam-bot ADR 0092). On a PC not set
+  the Machine (ADR-0314, garam-bot ADR 0092). On a PC not set
   up, the hub asks nothing of the gateway. To a Machine API of spec
   release 7 or later each value is sealed to the gateway key the setup
   names (`gatewayKey`, kept as `mvmd_host.gateway_key`): the hub reads
@@ -882,7 +882,7 @@ platform's, in [organizations.md](./organizations.md) and
 - [ADR 0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)
   — the LLM gateway's usage and limit events read from mvmd's event
   log, each bot's model usage of a model key shown as information
-- [ADR 0312](./adr/0312-the-desktop-keeps-a-model-key-for-each-bot-given-it-as-an-llm-secret-of-mvmds-machine-api-and-the-daemon-hands-the-bots-engine-the-llm-gateway-and-a-placeholder-drawn-for-its-machine.md)
+- [ADR 0314](./adr/0314-the-desktop-keeps-a-model-key-for-each-bot-given-it-as-an-llm-secret-of-mvmds-machine-api-and-the-daemon-hands-the-bots-engine-the-llm-gateway-and-a-placeholder-drawn-for-its-machine.md)
   — a model key kept for each bot given it as an llm secret for mvmd's
   LLM gateway, and the engine of a bot on mvmd given the gateway's URL
   and a placeholder drawn for its Machine in place of the key

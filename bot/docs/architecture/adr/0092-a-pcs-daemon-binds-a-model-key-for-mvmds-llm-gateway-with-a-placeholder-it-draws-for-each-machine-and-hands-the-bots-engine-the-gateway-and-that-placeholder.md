@@ -3,12 +3,12 @@
 > Status: accepted
 > Date: 2026-12-14
 
-Decided for garamsh/garam#2796, the daemon's part, on the decision on garamsh/garam#2715 (2026-12-12 11:04 and 11:12) and mvmd ADR 0111, with garam ADR-0312.
+Decided for garamsh/garam#2796, the daemon's part, on the decision on garamsh/garam#2715 (2026-12-12 11:04 and 11:12) and mvmd ADR 0111, with garam ADR-0314.
 
 ## Context
 
 - mvmd's egress gateway has a second listener, the LLM gateway, on port 8090 at a Machine's gateway address (mvmd ADR 0111, garamsh/mvmd#1029). A secret of the provider `llm` is a model API's key; a Machine that binds it sends `/llm/<secret>/<path>` with the binding's placeholder as its key, and the gateway puts the key in for a model the secret allows, within its limits. The placeholder is the caller's to draw, at random for each Machine (item 4), and the model API's host must be on the Machine's `gatewayHosts` (item 3).
-- The desktop hub keeps each model key given to a Bot as such a secret of garam's caller (garam ADR-0312) and hands the daemon the Bots' bindings with the link (ADR 0086, LINK-1 to LINK-5). A binding there names a placeholder the hub chose for an HTTP secret.
+- The desktop hub keeps each model key given to a Bot as such a secret of garam's caller (garam ADR-0314) and hands the daemon the Bots' bindings with the link (ADR 0086, LINK-1 to LINK-5). A binding there names a placeholder the hub chose for an HTTP secret.
 - At a PC each harness reaches its model by the owner's login: interface 7's acquire names no model and its session tokens no model token (release 0.7.0), and the host child gives the adapter `model.userLogin`. A claude-code adapter passes no environment of its own to its harness (interface 2's MODEL-1): the model's URL and token reach it only as the session's `model.baseUrl` and token file.
 - The gateway's address is the Machine's default IPv4 gateway, its host's machine gateway address (mvmd ADR 0081), which hostd also writes as the guest's `NO_PROXY`. The Machine API answers neither, and no file the setup writes names it.
 
@@ -29,7 +29,7 @@ Decided for garamsh/garam#2796, the daemon's part, on the decision on garamsh/ga
 ## Rejected
 
 - **The hub draws the placeholder.** It would be one per Bot, not per Machine (mvmd ADR 0111 item 4), and would cross the daemon's socket for no gain.
-- **The adapter builds the URL from its own `NO_PROXY`.** It needs a change to interface 2 and every adapter image, where the daemon can read the address itself.
+- **The adapter builds the URL from its own `NO_PROXY`.** It needs a change to interface 2 and every adapter image, where the daemon can read the address itself. garam ADR-0312 takes this route for the default cluster, whose manager cannot read the machine; once that runtime exists, a PC could use it too and drop the daemon's read.
 - **The guest's environment through an exec.** The Machine API's exec runs a command with only the environment its request names, so it does not see `NO_PROXY`.
 
 ## Signs the decision was wrong

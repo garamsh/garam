@@ -54,7 +54,11 @@ it once the platform could say where that time is read from.
    returns to counts again, and only the part inside the calendar month
    (UTC) counts. The owner a process has when the time is counted decides
    whether it is a bot's, and an item waiting at a bot's process is still
-   there. Nothing is reported by the desktop and nothing new is stored.
+   there. An item at several bot processes at once, after a split into
+   parallel processes, spends time at each, and the times add up: the
+   count is the hours the bots spent, not the hours the item waited. A
+   move at the same instant as the one that reached a process leaves it,
+   so a stay of no time counts nothing. Nothing is reported by the desktop and nothing new is stored.
    The time is counted in whole minutes and limited in hours. Placing is
    refused once the month's minutes reach the hours set; time that accrues
    after a placement is not cut off, so the limit stops new orders and

@@ -37,7 +37,7 @@ SELECT COALESCE(sum(GREATEST(0, EXTRACT(EPOCH FROM
 FROM (
   SELECT mv.moved_at AS entered, i.state, i.changed_at,
          (SELECT min(x.moved_at) FROM product_moves x
-           WHERE x.item_id = mv.item_id AND x.from_process = t.pid AND x.moved_at > mv.moved_at) AS left_at
+           WHERE x.item_id = mv.item_id AND x.from_process = t.pid AND x.moved_at >= mv.moved_at AND x.id <> mv.id) AS left_at
   FROM store_orders o
   JOIN product_items i ON i.id = o.item_id
   JOIN product_moves mv ON mv.item_id = o.item_id
@@ -58,7 +58,11 @@ type BotSecondsBetweenParams struct {
 // The seconds the maker's items spent at a process a bot of the maker
 // owns, inside [since, until). An item is at a process from the move that
 // reached it to the move that left it; one not yet left is there until
-// now, or until it was last changed once it is done.
+// now, or until it was last changed once it is done. A move at the same
+// instant as the one that reached the process leaves it, a stay of no
+// time, and the move that reached it never leaves it; a move that leaves
+// another process does not leave this one. product_moves_item_idx
+// (item_id, moved_at) serves the subquery.
 func (q *Queries) BotSecondsBetween(ctx context.Context, arg BotSecondsBetweenParams) (int64, error) {
 	row := q.db.QueryRow(ctx, botSecondsBetween, arg.Until, arg.Since, arg.OrgGrn)
 	var seconds int64

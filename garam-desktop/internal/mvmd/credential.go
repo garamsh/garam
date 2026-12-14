@@ -51,6 +51,20 @@ func readPair(host Host) (pair, error) {
 // certificate and trusting host's authority alone. It goes through no
 // proxy: the Machine API is on this PC.
 func dial(host Host) (*machineapi.Client, pair, error) {
+	hc, p, err := httpClient(host)
+	if err != nil {
+		return nil, pair{}, err
+	}
+	client, err := machineapi.New(host.MachineAPI, hc)
+	if err != nil {
+		return nil, pair{}, errorx.Wrap(ErrCredential, err.Error())
+	}
+	return client, p, nil
+}
+
+// httpClient is the HTTP client dial's Machine API client sends
+// through, with the caller pair it presents.
+func httpClient(host Host) (*http.Client, pair, error) {
 	if !host.Ready() {
 		return nil, pair{}, ErrNotReady
 	}
@@ -66,18 +80,13 @@ func dial(host Host) (*machineapi.Client, pair, error) {
 	if !pool.AppendCertsFromPEM(roots) {
 		return nil, pair{}, errorx.Wrap(ErrCredential, host.CA+" holds no certificate")
 	}
-	hc := &http.Client{
+	return &http.Client{
 		Timeout: callTimeout,
 		Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool, Certificates: []tls.Certificate{p.tls}},
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-	client, err := machineapi.New(host.MachineAPI, hc)
-	if err != nil {
-		return nil, pair{}, errorx.Wrap(ErrCredential, err.Error())
-	}
-	return client, p, nil
+	}, p, nil
 }
 
 // renew renews host's caller certificate for a new key where it is in

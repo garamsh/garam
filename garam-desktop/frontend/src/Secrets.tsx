@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   type HubCore,
   Kind,
+  type ModelUsage,
   type Participant,
   type Secret,
   type SecretAnswer,
@@ -13,7 +14,7 @@ import {
   SecretProvider,
   SecretState,
 } from "./hub";
-import { useT } from "./i18n";
+import { useFormat, useLanguage, useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
@@ -603,17 +604,27 @@ function SecretCard({
       {uses.length > 0 && (
         <ul aria-label={t("secrets.givenTo")} className="flex flex-col gap-1">
           {uses.map((use) => (
-            <li key={use.bot} className="flex items-center gap-2 text-sm">
-              {names(use.bot)}
-              <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
-              {!use.protected && (
-                <span className="font-mono text-xs text-muted-foreground">
-                  {use.env}
-                </span>
+            <li key={use.bot} className="flex flex-col gap-1 text-sm">
+              <div className="flex items-center gap-2">
+                {names(use.bot)}
+                <PlaceLabel place={placeOf(secret.kind, onMvmd(use.bot))} />
+                {!use.protected && (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {use.env}
+                  </span>
+                )}
+              </div>
+              {model && (
+                <UsageList bot={names(use.bot)} usage={use.usage ?? []} />
               )}
             </li>
           ))}
         </ul>
+      )}
+      {model && uses.some((use) => (use.usage ?? []).length > 0) && (
+        <p className="text-xs text-muted-foreground">
+          {t("secrets.usageNote")}
+        </p>
       )}
       {failure && (
         <p role="alert" className="text-xs text-danger">
@@ -682,6 +693,58 @@ function SecretCard({
         </div>
       )}
     </article>
+  );
+}
+
+// A limit the LLM gateway names, in the words of the owner's own limits
+// where it is one of them.
+const limitName = (t: ReturnType<typeof useT>, limit: string) => {
+  switch (limit) {
+    case "requestsPerMinute":
+      return t("secrets.limitName.requests");
+    case "tokensPerDay":
+      return t("secrets.limitName.tokens");
+    default:
+      return limit;
+  }
+};
+
+// What a bot used of each model through a model key, as mvmd's LLM
+// gateway reported it: information only, never part of a plan. Nothing
+// shows where no report came.
+function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
+  const t = useT();
+  const format = useFormat();
+  const { spoken } = useLanguage();
+  if (usage.length === 0) return null;
+  const n = (count: number) => count.toLocaleString(spoken);
+  return (
+    <ul
+      aria-label={t("secrets.usage", { bot })}
+      className="flex flex-col gap-0.5 pl-2 text-xs text-muted-foreground"
+    >
+      {usage.map((u) => (
+        <li key={u.model}>
+          <span className="font-mono">{u.model}</span>{" "}
+          {t("secrets.usageLine", {
+            requests: n(u.requests),
+            input: n(u.inputTokens),
+            output: n(u.outputTokens),
+            refused: n(u.refused),
+            since: format.date(u.since),
+          })}
+          {u.limitAt &&
+            ` · ${
+              u.limit
+                ? t("secrets.limitReachedNamed", {
+                    limit: limitName(t, u.limit),
+                    at: format.dateTime(u.limitAt),
+                  })
+                : t("secrets.limitReached", { at: format.dateTime(u.limitAt) })
+            }`}
+        </li>
+      ))}
+    </ul>
   );
 }
 

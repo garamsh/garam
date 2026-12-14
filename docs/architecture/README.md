@@ -2385,3 +2385,10 @@ ADRs:
   Documents screens, routes, words and the operations only they called
   go; the bots' document tools stay; amends 0228, 0270, 0277 and 0292;
   accepted (#2890)
+- [0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)
+  — the hub reads `machine.llm-usage` and `machine.llm-limit` from the
+  Machine API's event log as the caller it is, sums each binding's
+  usage by model in memory, rebuilt from the log at every start, and
+  the Secrets screen shows each bot's usage of a model key as
+  information, never in a plan limit; extends 0247 and 0296; accepted
+  (#2740)

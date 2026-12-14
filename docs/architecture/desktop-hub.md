@@ -399,8 +399,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   never a value. It asks the kind when it adds a secret, changes a
   secret's sites, or a model key's models and limits, and removes it
   once the owner confirms; it changes no name and no value, and gives
-  and takes back none. It shows no model usage: the hub receives no
-  `machine.llm-usage` event yet.
+  and takes back none. Under each bot given a model key it shows, by
+  model, the requests, the tokens in and out and the requests refused
+  that mvmd's LLM gateway reported for that bot's binding, since when,
+  and the last limit it reached, as information that never counts
+  toward a plan; a bot with no report shows nothing (ADR-0304).
+- `mvmd.Events` reads the `machine.llm-usage` and `machine.llm-limit`
+  events from the Machine API's event log (`GET .../events`) as
+  garam's caller, reading the log's JSON itself since the client
+  library skips the gateway's fields; a binding is the copy name
+  `secret.GatewayName` of one bot's model key. `app.LLMUsage` reads
+  the whole log at the app's start and each minute after, beside the
+  daemon's link, into `secret.Ledger`, which sums each binding's usage
+  by model in memory and keeps the last limit reached; a cursor the log
+  no longer keeps starts it again from the log's start, so nothing is
+  counted twice. `secret.Service.List` puts each bot's usage on its use
+  of a model key. Nothing of it reaches `hub.db` or a plan limit
+  (ADR-0304).
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
   `list_secrets`, `send_with_secret`,
@@ -836,3 +851,6 @@ platform's, in [organizations.md](./organizations.md) and
 - [ADR 0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)
   — the hub's documents move into the personal Cowork once, keeping
   their IDs and history; the bots' document tools stay
+- [ADR 0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)
+  — the LLM gateway's usage and limit events read from mvmd's event
+  log, each bot's model usage of a model key shown as information

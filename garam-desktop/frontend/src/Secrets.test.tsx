@@ -39,8 +39,8 @@ const STRIPE: Secret = {
   limits: { requestsPerMinute: 0, tokensPerDay: 0 },
   sites: ["api.stripe.com", "*.stripe.com"],
   uses: [
-    { bot: "ada", env: "", protected: true },
-    { bot: "bo", env: "STRIPE_KEY", protected: false },
+    { bot: "ada", env: "", protected: true, usage: null },
+    { bot: "bo", env: "STRIPE_KEY", protected: false, usage: null },
   ],
 };
 
@@ -299,7 +299,7 @@ const CLAUDE_KEY: Secret = {
   allowedModels: ["claude-sonnet-5-5"],
   limits: { requestsPerMinute: 30, tokensPerDay: 0 },
   sites: ["api.anthropic.com"],
-  uses: [{ bot: "ada", env: "", protected: true }],
+  uses: [{ bot: "ada", env: "", protected: true, usage: [] }],
 };
 
 test("chooses where a secret lives from its kind and whether the bot is on mvmd", () => {
@@ -559,4 +559,70 @@ test("shows no label where the PC's default cannot be read", async () => {
   const card = await screen.findByRole("article", { name: "Claude key" });
   await within(card).findByText("Ada");
   expect(within(card).queryByRole("button", { name: LABELS })).toBeNull();
+});
+
+test("shows each bot's model usage of a model key as information, and nothing where none arrived", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => PEOPLE,
+        secrets: async () => [
+          {
+            ...CLAUDE_KEY,
+            uses: [
+              {
+                bot: "ada",
+                env: "",
+                protected: true,
+                usage: [
+                  {
+                    model: "claude-sonnet-5-5",
+                    requests: 1200,
+                    inputTokens: 34000,
+                    outputTokens: 5600,
+                    refused: 2,
+                    since: "2026-12-01T09:00:00Z",
+                    limit: "tokensPerDay",
+                    limitAt: "2026-12-14T10:00:00Z",
+                  },
+                ],
+              },
+              { bot: "bo", env: "", protected: true, usage: [] },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  const ada = await within(card).findByRole("list", {
+    name: "Ada’s model usage",
+  });
+  expect(ada.textContent).toMatch(
+    /claude-sonnet-5-5 1,200 requests, 34,000 tokens in, 5,600 tokens out, 2 refused, since .*reached its tokens per day limit at/,
+  );
+  expect(
+    within(card).queryByRole("list", { name: "Bo’s model usage" }),
+  ).toBeNull();
+  expect(within(card).getByText(/never counts toward a plan/)).toBeTruthy();
+});
+
+test("shows no usage note where no bot's usage arrived", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => PEOPLE,
+        secrets: async () => [CLAUDE_KEY],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  await within(card).findByText("Ada");
+  expect(within(card).queryByText(/never counts toward a plan/)).toBeNull();
 });

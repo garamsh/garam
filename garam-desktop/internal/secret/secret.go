@@ -109,6 +109,11 @@ type Use struct {
 	// Protected is a use in which the bot never sees the value: one
 	// with no Env.
 	Protected bool `json:"protected"`
+	// Usage is, for a model key, what the bot used of each model through
+	// it as mvmd's LLM gateway reported it, none where no report came,
+	// and nil for a secret of another kind. It is information only and
+	// never counted in a plan limit.
+	Usage []ModelUsage `json:"usage"`
 }
 
 // NewSecret is what the owner gives to add a secret. Value goes only to

@@ -70,6 +70,7 @@ export {
 export type Secret = secret.Secret;
 export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
+export type ModelUsage = secret.ModelUsage;
 export type Group = participant.Group;
 export type NewGroup = participant.NewGroup;
 

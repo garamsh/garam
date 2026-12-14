@@ -20,12 +20,21 @@ const roleEvery = 15 * time.Minute
 
 // The notices that are told: usageStopped when an organization's bots on
 // the default bot cluster were stopped because the month's run time was
-// used up, and usageEgressLimit once for each bot whose workspace its
-// place stopped for its egress (garam#2902).
+// used up, usageEgressLimit once for each bot whose workspace its place
+// stopped for its egress (garam#2902), and usageConcurrentBotCap once for
+// each bot its place refused past the plan's cap of concurrent bots
+// (garam#2744).
 const (
-	usageStopped     = "stopped"
-	usageEgressLimit = "egress-limit"
+	usageStopped          = "stopped"
+	usageEgressLimit      = "egress-limit"
+	usageConcurrentBotCap = "concurrent-bot-cap"
 )
+
+// botNoticeWords words each notice that names a bot, by its kind.
+var botNoticeWords = map[string]func(t Tongue, org, bot string) (title, body string){
+	usageEgressLimit:      egressStopWords,
+	usageConcurrentBotCap: concurrentBotCapWords,
+}
 
 // roleOwner and roleAdmin are the roles that are told of a stop.
 const (
@@ -45,8 +54,9 @@ type UsageTold interface {
 
 // UsageNotifier tells the person, where they own or administer an
 // organization, that the organization's bots on the default bot
-// cluster were stopped for the month's run time, and that a bot's
-// workspace was stopped for its egress, once for each stop. A stop that
+// cluster were stopped for the month's run time, that a bot's workspace
+// was stopped for its egress, and that a bot was refused past the plan's
+// cap of concurrent bots, once for each. A stop that
 // happened while the app was closed is told when it opens.
 type UsageNotifier struct {
 	organizations organization.Service
@@ -141,9 +151,9 @@ func (n *UsageNotifier) observeOne(ctx, readCtx context.Context, joined organiza
 		}
 		title, body := usageStopWords(n.speech.Tongue(ctx), joined.Name)
 		id := "usage-stopped-" + joined.ID + "-" + notice.At.UTC().Format(time.RFC3339Nano)
-		if notice.Kind == usageEgressLimit {
-			title, body = egressStopWords(n.speech.Tongue(ctx), joined.Name, notice.Bot)
-			id = "usage-egress-limit-" + joined.ID + "-" + notice.Bot + "-" + notice.At.UTC().Format(time.RFC3339Nano)
+		if words, names := botNoticeWords[notice.Kind]; names {
+			title, body = words(n.speech.Tongue(ctx), joined.Name, notice.Bot)
+			id = "usage-" + notice.Kind + "-" + joined.ID + "-" + notice.Bot + "-" + notice.At.UTC().Format(time.RFC3339Nano)
 		}
 		if err := n.send(Notification{ID: id, Title: title, Body: body}); err != nil {
 			return err
@@ -158,7 +168,8 @@ func (n *UsageNotifier) observeOne(ctx, readCtx context.Context, joined organiza
 
 // told reports whether a notice is one the person is told of.
 func told(notice organization.UsageNotice) bool {
-	return notice.Kind == usageStopped || notice.Kind == usageEgressLimit
+	_, names := botNoticeWords[notice.Kind]
+	return notice.Kind == usageStopped || names
 }
 
 // role answers the person's role in the organization, kept for

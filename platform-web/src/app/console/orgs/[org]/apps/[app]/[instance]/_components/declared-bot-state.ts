@@ -43,6 +43,18 @@ export function declaredBotState(
       o.generation === bot.generation &&
       o.outcome !== "applied",
   );
+  // The place refused it past its plan's cap of concurrent bots, which
+  // garam judges from that refusal (interface 4 REP-11, release 0.7.0).
+  if (
+    typeof availability === "object" &&
+    availability.status === "False" &&
+    availability.reason === "ConcurrentBotCap"
+  ) {
+    return {
+      ...BOT_STATUS.notPlaced,
+      sentence: `The organization's plan admits no more concurrent bots on ${place}.`,
+    };
+  }
   if (refused) return setupFailed;
   if (availability === "refused" || availability === "unread") {
     return {

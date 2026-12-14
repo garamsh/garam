@@ -2449,5 +2449,7 @@ ADRs:
   completes 0277; accepted (#2855)
 - [0310](./adr/0310-a-default-cluster-bot-that-waits-for-a-machine-is-past-its-plans-cap-or-fills-its-disk-says-so-with-a-reason-of-its-own-that-the-platform-keeps-and-the-pages-word.md)
   — a default-cluster bot that waits for a machine reports STA-2's
-  `Queued` with its position, and a freed place wakes the queue;
-  supersedes 0283 decision 7; accepted (#2743)
+  `Queued` with its position, and a freed place wakes the queue; one
+  refused past its plan's cap carries interface 4's `concurrentBotCap`,
+  which the platform judges and keeps as a notice the administrators are
+  told; supersedes 0283 decision 7; accepted (#2743, #2744)

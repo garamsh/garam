@@ -77,10 +77,27 @@ const ReasonQueued = "Queued"
 // NoticeEgressLimit (garam#2902).
 const ReasonEgressLimit = "EgressLimit"
 
-// StoppedForEgress reports whether v is a bot's workspace stopped by
-// its place for its egress, as the place reported it.
-func (v Verdict) StoppedForEgress() bool {
-	return v.Status == AvailabilityFalse && v.Reason == ReasonEgressLimit
+// ReasonConcurrentBotCap is the reason, from interface 4's release
+// 0.7.0 (REP-11), of a bot whose place refused its declaration past the
+// cap of concurrent bots its organization's plan admits. A change into
+// it on a metered instance is kept as a NoticeConcurrentBotCap
+// (garam#2744).
+const ReasonConcurrentBotCap = "ConcurrentBotCap"
+
+// Notice is the kind of the notice an organization is told of once for
+// each change of a bot into v, as the place reported it, and empty
+// where v is told of nothing.
+func (v Verdict) Notice() string {
+	if v.Status != AvailabilityFalse {
+		return ""
+	}
+	switch v.Reason {
+	case ReasonEgressLimit:
+		return NoticeEgressLimit
+	case ReasonConcurrentBotCap:
+		return NoticeConcurrentBotCap
+	}
+	return ""
 }
 
 // ContactInterval is a report's connector.contactInterval: how often
@@ -140,8 +157,9 @@ type Verdict struct {
 }
 
 // Judge is bot's availability on evidence at now, by garam's clock and
-// in REP-11's order: the place silent, the report stale, the bot not in
-// the report, and otherwise the reported condition. A place's own
+// in REP-11's order: the place silent, the report stale, the bot refused
+// past its plan's cap, the bot not in the report, and otherwise the
+// reported condition. A place's own
 // times are never compared with now (ADR-0197 decision 3).
 func Judge(botID string, e AvailabilityEvidence, now time.Time) Verdict {
 	if e.LastContactAt != nil {
@@ -157,6 +175,9 @@ func Judge(botID string, e AvailabilityEvidence, now time.Time) Verdict {
 		return Verdict{Status: AvailabilityUnknown, Reason: ReasonReportStale}
 	}
 	raw := e.Report.availableCondition(botID)
+	if raw == nil && e.Report.refusedPastCap(botID) {
+		return Verdict{Status: AvailabilityFalse, Reason: ReasonConcurrentBotCap}
+	}
 	if raw == nil {
 		return Verdict{Status: AvailabilityUnknown, Reason: ReasonNotReported}
 	}

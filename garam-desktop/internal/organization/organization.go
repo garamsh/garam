@@ -70,13 +70,14 @@ type BotUsage struct {
 
 // UsageNotice is one thing the organization was told about its usage.
 type UsageNotice struct {
-	// Kind is warning, limit, stopped or egress-limit: a bot's
-	// workspace its place stopped for its egress, told once for each
-	// stop (garam#2902).
+	// Kind is warning, limit, stopped, egress-limit, a bot's workspace
+	// its place stopped for its egress, told once for each stop
+	// (garam#2902), or concurrent-bot-cap, a bot refused past the plan's
+	// cap of concurrent bots, told once for each refusal (garam#2744).
 	Kind string    `json:"kind"`
 	At   time.Time `json:"at"`
-	// Bot is the identifier of the bot whose workspace was stopped, on
-	// an egress-limit notice alone.
+	// Bot is the identifier of the bot the notice names, on an
+	// egress-limit or concurrent-bot-cap notice alone.
 	Bot string `json:"bot,omitempty"`
 }
 

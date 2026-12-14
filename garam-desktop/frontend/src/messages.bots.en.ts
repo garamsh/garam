@@ -25,6 +25,8 @@ export const botsEn = {
   "usage.warning": "Warning",
   "usage.limit": "Limit reached",
   "usage.stopped": "Bots stopped: the month’s run time was used up",
+  "usage.concurrentBotCap":
+    "{bot} was not run: the plan admits no more concurrent bots",
   "usage.egressLimit": "{bot}’s workspace stopped: it went past the network use its place allows",
   "usage.readFailed": "Couldn’t read the bot usage: {reason}",
 

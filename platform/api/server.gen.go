@@ -561,15 +561,18 @@ func (e BotRunsOn) Valid() bool {
 
 // Defines values for BotUsageNoticesKind.
 const (
-	BotUsageNoticesKindEgressLimit BotUsageNoticesKind = "egress-limit"
-	BotUsageNoticesKindLimit       BotUsageNoticesKind = "limit"
-	BotUsageNoticesKindStopped     BotUsageNoticesKind = "stopped"
-	BotUsageNoticesKindWarning     BotUsageNoticesKind = "warning"
+	BotUsageNoticesKindConcurrentBotCap BotUsageNoticesKind = "concurrent-bot-cap"
+	BotUsageNoticesKindEgressLimit      BotUsageNoticesKind = "egress-limit"
+	BotUsageNoticesKindLimit            BotUsageNoticesKind = "limit"
+	BotUsageNoticesKindStopped          BotUsageNoticesKind = "stopped"
+	BotUsageNoticesKindWarning          BotUsageNoticesKind = "warning"
 )
 
 // Valid indicates whether the value is a known member of the BotUsageNoticesKind enum.
 func (e BotUsageNoticesKind) Valid() bool {
 	switch e {
+	case BotUsageNoticesKindConcurrentBotCap:
+		return true
 	case BotUsageNoticesKindEgressLimit:
 		return true
 	case BotUsageNoticesKindLimit:
@@ -2705,11 +2708,11 @@ type BotUsage struct {
 	// Limit The bot-hours the month allows: the organization's own limit, else the deployment's configured default.
 	Limit int `json:"limit"`
 
-	// Notices What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902).
+	// Notices What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), and `concurrent-bot-cap` once for each bot its place refused past the cap of concurrent bots the plan admits (garam#2744).
 	Notices []struct {
 		At time.Time `json:"at"`
 
-		// Bot The GRN of the bot whose workspace was stopped, on an `egress-limit` notice alone.
+		// Bot The GRN of the bot the notice names, on an `egress-limit` or `concurrent-bot-cap` notice alone.
 		Bot  *string             `json:"bot,omitempty"`
 		Kind BotUsageNoticesKind `json:"kind"`
 	} `json:"notices"`

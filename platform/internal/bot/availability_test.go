@@ -129,3 +129,43 @@ func TestParseReport_TakesAContactIntervalFrom30To300WholeSecondsAndNoOther(t *t
 		})
 	}
 }
+
+// refusedReport is a report whose declaration decl-a the place refused
+// for reason, and which holds no object of it.
+func refusedReport(t *testing.T, reason string) *bot.Report {
+	t.Helper()
+	raw := fmt.Sprintf(`{"observedAt":"2026-11-24T12:00:00Z",
+		"connector":{"version":"0.2.0","mode":"apply","namespaces":["team-a"]},
+		"declarations":[{"id":"decl-a","generation":1,"outcome":"refused","message":"the plan admits 1","reason":%q}],
+		"objects":[]}`, reason)
+	r, err := bot.ParseReport([]byte(raw))
+	require.NoError(t, err)
+	return &r
+}
+
+func TestJudge_ABotRefusedPastItsPlansCapIsFalseAndToldAsANotice(t *testing.T) {
+	judgedAt := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	contact := judgedAt.Add(-time.Second)
+	at := func(r *bot.Report) bot.AvailabilityEvidence {
+		return bot.AvailabilityEvidence{Report: r, ReceivedAt: judgedAt, LastContactAt: &contact}
+	}
+
+	v := bot.Judge("decl-a", at(refusedReport(t, "concurrentBotCap")), judgedAt)
+	assert.Equal(t, bot.AvailabilityFalse, v.Status, "the place said why it does not run the bot (REP-11, release 0.7.0)")
+	assert.Equal(t, bot.ReasonConcurrentBotCap, v.Reason)
+	assert.Equal(t, bot.NoticeConcurrentBotCap, v.Notice())
+
+	other := bot.Judge("decl-a", at(refusedReport(t, "somethingLater")), judgedAt)
+	assert.Equal(t, bot.ReasonNotReported, other.Reason, "a reason garam does not know is a refusal with none")
+	assert.Empty(t, other.Notice())
+	assert.Equal(t, bot.ReasonNotReported, bot.Judge("decl-b", at(refusedReport(t, "concurrentBotCap")), judgedAt).Reason,
+		"another bot's refusal is not this one's")
+	stale := bot.AvailabilityEvidence{Report: refusedReport(t, "concurrentBotCap"), ReceivedAt: judgedAt.Add(-time.Hour), LastContactAt: &contact}
+	assert.Equal(t, bot.ReasonReportStale, bot.Judge("decl-a", stale, judgedAt).Reason, "a stale report outranks it")
+}
+
+func TestVerdict_NoticeNamesTheStopsAndRefusalsToldOnceEach(t *testing.T) {
+	assert.Equal(t, bot.NoticeEgressLimit, bot.Verdict{Status: bot.AvailabilityFalse, Reason: bot.ReasonEgressLimit}.Notice())
+	assert.Empty(t, bot.Verdict{Status: bot.AvailabilityFalse, Reason: "Stopped"}.Notice())
+	assert.Empty(t, bot.Verdict{Status: bot.AvailabilityUnknown, Reason: bot.ReasonEgressLimit}.Notice())
+}

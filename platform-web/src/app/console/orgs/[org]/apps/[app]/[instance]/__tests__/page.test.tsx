@@ -333,6 +333,28 @@ describe("instance page, declared bots", () => {
     },
   );
 
+  it("says a bot refused past its plan's cap of concurrent bots as not placed", async () => {
+    declare(declaration("decl-1", "scout"));
+    availability("False", "ConcurrentBotCap");
+    server.use(
+      http.get(`${INSTANCE}/report`, () =>
+        HttpResponse.json({
+          lastContactAt: "2026-11-10T08:00:00Z",
+          report: {
+            declarations: [{ id: "decl-1", generation: 2, outcome: "refused" }],
+          },
+        }),
+      ),
+    );
+
+    await renderPage("bots");
+
+    expect(botRow("scout")).toHaveTextContent("Not placed");
+    expect(botRow("scout")).toHaveTextContent(
+      "The organization's plan admits no more concurrent bots on Field bot.",
+    );
+  });
+
   it.each([
     [403, "You are not shown its state."],
     [404, "Its state could not be read."],

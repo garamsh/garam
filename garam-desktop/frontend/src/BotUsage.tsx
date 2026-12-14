@@ -11,6 +11,14 @@ const NOTICES: Record<string, Word> = {
   stopped: "usage.stopped",
 };
 
+// What each notice naming a bot reads as, one for each stop or refusal:
+// a workspace stopped for its egress (garam#2902), a bot refused past
+// the plan's cap of concurrent bots (garam#2744).
+const BOT_NOTICES: Record<string, Word> = {
+  "egress-limit": "usage.egressLimit",
+  "concurrent-bot-cap": "usage.concurrentBotCap",
+};
+
 // The organization's bot-hours of the month against its limit, with
 // what the organization was told. The bar turns at the warning and at
 // the limit.
@@ -23,11 +31,9 @@ export function BotUsage({
 }) {
   const t = useT();
   const { date } = useFormat();
-  // An egress-limit notice names the bot whose workspace was stopped,
-  // one for each stop (garam#2902).
   const noticeWords = (notice: NonNullable<Usage["notices"]>[number]) =>
-    notice.kind === "egress-limit"
-      ? t("usage.egressLimit", { bot: notice.bot ?? "" })
+    BOT_NOTICES[notice.kind]
+      ? t(BOT_NOTICES[notice.kind], { bot: notice.bot ?? "" })
       : NOTICES[notice.kind]
         ? t(NOTICES[notice.kind])
         : notice.kind;

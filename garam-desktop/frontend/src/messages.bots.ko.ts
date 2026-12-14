@@ -27,6 +27,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.warning": "경고",
   "usage.limit": "한도에 도달함",
   "usage.stopped": "봇 중지됨: 이번 달 실행 시간을 모두 사용함",
+  "usage.concurrentBotCap": "{bot} 실행 거부됨: 요금제의 동시 실행 봇 수를 넘음",
   "usage.egressLimit": "{bot} 작업 공간 중지됨: 허용된 네트워크 사용량을 넘음",
   "usage.readFailed": "봇 사용량을 읽지 못했습니다: {reason}",
 

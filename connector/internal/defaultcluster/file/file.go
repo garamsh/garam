@@ -44,6 +44,7 @@ type storedOutcome struct {
 	Generation int64  `json:"generation"`
 	Result     string `json:"result"`
 	Message    string `json:"message,omitempty"`
+	Reason     string `json:"reason,omitempty"`
 }
 
 // Load implements defaultcluster.Store.
@@ -73,7 +74,8 @@ func (s *Store) Load(context.Context) (defaultcluster.State, error) {
 			kept.Outcomes[key] = declaration.Outcome{
 				Generation: outcome.Generation,
 				Result:     declaration.Result(outcome.Result),
-				Message:    outcome.Message}
+				Message:    outcome.Message,
+				Reason:     outcome.Reason}
 		}
 		state.Held[grn] = kept
 	}
@@ -93,7 +95,8 @@ func (s *Store) Save(_ context.Context, state defaultcluster.State) error {
 			Outcomes: map[string]storedOutcome{}}
 		for key, outcome := range held.Outcomes {
 			kept.Outcomes[key] = storedOutcome{Generation: outcome.Generation,
-				Result: string(outcome.Result), Message: outcome.Message}
+				Result: string(outcome.Result), Message: outcome.Message,
+				Reason: outcome.Reason}
 		}
 		out.Instances[grn] = kept
 	}

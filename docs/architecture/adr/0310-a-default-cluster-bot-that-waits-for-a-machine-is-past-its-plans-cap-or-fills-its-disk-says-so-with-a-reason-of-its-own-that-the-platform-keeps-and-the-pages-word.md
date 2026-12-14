@@ -20,6 +20,13 @@ plan's cap of concurrent bots and the plan's disk for each bot.
   message display data), so neither the desktop nor the console could
   say that a bot waits in a queue, nor where. A freed place reached the
   next Bot only on its 15-second poll.
+- **The plan's cap refused and told no one.** The connector refuses a
+  Bot past its organization's plan's cap of concurrent bots, and the
+  namespace's quota refuses one the count missed, as interface 4's
+  `refused` with the reason in the message (#2723). The platform keeps
+  the message as display data and judged such a bot `Unknown`,
+  `NotReported`: no notice, nothing the organization's administrators
+  were told, nothing a page could word.
 
 ## Decision
 
@@ -38,6 +45,18 @@ plan's cap of concurrent bots and the plan's disk for each bot.
    through a channel source of the Bot controller, so the first of the
    queue takes the place at once; the order stays ADR-0283's, derived at
    each pass. The 15-second poll stays for a process that ended.
+3. **A refusal past the plan's cap carries a reason garam acts on.**
+   Interface 4's release 0.7.0 lets a `refused` outcome carry `reason`,
+   and names `concurrentBotCap`; the connector sets it on both its own
+   count's refusal and the quota's. REP-11 judges a bot with no
+   `Available` condition whose declaration is so refused `False`,
+   `ConcurrentBotCap`, ahead of `NotReported`, for the place said why it
+   does not run it. The platform keeps a `concurrent-bot-cap` notice
+   naming the bot once for each change into that verdict on a metered
+   instance, as it keeps `egress-limit` (migration 000136); the desktop
+   tells the organization's owners and administrators and words it on
+   the usage page in English and Korean, and the console words it on
+   the bot as not placed.
 
 ## Consequences
 
@@ -46,6 +65,9 @@ plan's cap of concurrent bots and the plan's disk for each bot.
   of the message stays display data.
 
 ## Declined
+
+- **Reading the refusal's message.** REP-9 makes a message display
+  data, and a server that parsed one would break on its next wording.
 
 - **A structured field for the position.** A Kubernetes condition has
   none, and a status field of the Bot would be a new member of

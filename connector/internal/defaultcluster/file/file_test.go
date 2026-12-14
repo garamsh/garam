@@ -50,7 +50,9 @@ func TestStore_KeepsEachInstancesKeyRecordCursorAndOutcomes(t *testing.T) {
 						ClientID: "client", TokenURL: "https://garam.test/token"},
 					Key: key, KeySince: since}},
 				Outcomes: map[string]declaration.Outcome{"bot": {Generation: 4,
-					Result: declaration.NamespaceNotWatched, Message: "why"}}},
+					Result: declaration.NamespaceNotWatched, Message: "why"},
+					"second": {Generation: 1, Result: declaration.Refused, Message: "past the cap",
+						Reason: declaration.ReasonConcurrentBotCap}}},
 			"grn:b/iam/instance/2": {Org: "grn:b",
 				Outcomes: map[string]declaration.Outcome{}},
 		}}

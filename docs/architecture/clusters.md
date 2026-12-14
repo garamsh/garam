@@ -196,7 +196,8 @@ instance, first met here.
   from code. A declaration naming another namespace is `conflict`; one the
   place will not carry (a pool, a workspace class of another provider, a bot
   past the cap) is `refused` with the reason, an outcome interface 4 admits from
-  its release 0.6.0. The connector counts the namespace's bots before it writes
+  its release 0.6.0, and a bot past the cap also carries the `reason`
+  `concurrentBotCap` of its release 0.7.0. The connector counts the namespace's bots before it writes
   and the quota refuses the object past the cap whatever the count says. The
   machine of each Bot is made by the manager's Workspace controller, not by the
   connector, with the garam Machine API credential and none shared
@@ -245,9 +246,14 @@ instance, first met here.
     owners and administrators and words it on the usage and bot pages in
     English and Korean (#2902). A start on an administrator's word is
     #2936. The cluster cap's
-    queue is built (ADR-0283) and reported as `Queued` (ADR-0310). The
-    stops for concurrent bots and disk have no producer yet and are
-    #2744 and #2747.
+    queue is built (ADR-0283) and reported as `Queued` (ADR-0310). A Bot
+    past the plan's cap of concurrent bots is refused by the connector
+    with interface 4's `reason` `concurrentBotCap` (release 0.7.0); the
+    platform judges it `False`, `ConcurrentBotCap`, keeps a
+    `concurrent-bot-cap` notice naming it, the desktop tells the
+    organization's owners and administrators and words it on the usage
+    page, and the console words it on the bot (ADR-0310, #2744). The
+    disk stop has no producer yet and is #2747.
   - The mvmd hosts are Proxmox VMs that run none of our services.
   - An organization's secrets are sealed by garam with the cluster
     gateway's public key (HPKE, from the gateway-keys route of the

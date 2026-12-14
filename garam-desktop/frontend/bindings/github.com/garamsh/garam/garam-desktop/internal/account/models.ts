@@ -401,6 +401,28 @@ export interface Org {
 }
 
 /**
+ * OrgMail is one mail an organization's administrator sent to every
+ * member, as the member who was sent it reads it (ADR-0282).
+ */
+export interface OrgMail {
+    "id": string;
+
+    /**
+     * Organization is the organization's slug.
+     */
+    "organization": string;
+    "organizationName": string;
+
+    /**
+     * SenderName is the name of the administrator who sent it.
+     */
+    "senderName": string;
+    "subject": string;
+    "body": string;
+    "sentAt": string;
+}
+
+/**
  * Person is who is signed in.
  */
 export interface Person {

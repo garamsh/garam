@@ -23,6 +23,7 @@ import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
 import * as MvmdService from "./mvmdservice.js";
 import * as OrgCoworkService from "./orgcoworkservice.js";
+import * as OrgMailService from "./orgmailservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PlaceService from "./placeservice.js";
@@ -55,6 +56,7 @@ export {
     MessageService,
     MvmdService,
     OrgCoworkService,
+    OrgMailService,
     OrganizationService,
     ParticipantService,
     PlaceService,

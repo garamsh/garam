@@ -27,6 +27,7 @@ import {
   TaskState,
 } from "./hub";
 import { HubSettings } from "./HubSettings";
+import type { OrgMail } from "./orgMail";
 import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
@@ -299,6 +300,122 @@ test("pins what needs the owner above a bot's answer in Chat", async () => {
   fireEvent.click(within(list).getByRole("button", { name: /answered/ }));
   fireEvent.click(screen.getByRole("button", { name: "Open the chat" }));
   expect(openChat).toHaveBeenCalledWith("bo", "c9");
+});
+
+const sentToEveryone = {
+  id: "om1",
+  organization: "acme",
+  organizationName: "Acme",
+  senderName: "Sam",
+  subject: "Office closed",
+  body: "Closed on **Friday**.",
+  sentAt: "2026-12-13T09:00:00Z",
+} as unknown as OrgMail;
+
+test("an organization's mail to every member is a notification that only informs", async () => {
+  render(<Inbox core={chatOf({})} orgMail={async () => [sentToEveryone]} />);
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("tab", { name: /Notifications/ })).queryByText(
+        "1",
+      ),
+    ).toBeNull(),
+  );
+  await toNotifications();
+
+  const list = screen.getByRole("list", { name: "Notifications" });
+  const row = await within(list).findByRole("button", {
+    name: /Office closed/,
+  });
+  expect(list.textContent).toMatch(/^Earlier.*Acme.*Organization mail/);
+  expect(row.textContent).not.toContain("Needs you");
+
+  fireEvent.click(row);
+  expect(
+    await screen.findByRole("heading", { name: "Office closed" }),
+  ).toBeDefined();
+  expect(screen.getByText("From Sam, Acme", { exact: false })).toBeDefined();
+  expect(screen.getByText("Friday")).toBeDefined();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+const mailsOf = (count: number, from = 0): OrgMail[] =>
+  Array.from({ length: count }, (_, i) => ({
+    ...sentToEveryone,
+    id: `om${from + i}`,
+    subject: `Mail ${from + i}`,
+  })) as OrgMail[];
+
+test("older mail is shown on request, from the oldest one held, until the oldest is reached", async () => {
+  const older = vi.fn(async (_than: OrgMail) => mailsOf(2, 100));
+  render(
+    <Inbox
+      core={chatOf({})}
+      orgMail={async () => mailsOf(100)}
+      olderOrgMail={older}
+    />,
+  );
+  await toNotifications();
+  const more = await screen.findByRole("button", { name: "Show older" });
+  fireEvent.click(more);
+
+  await screen.findByRole("button", { name: /Mail 101/ });
+  expect(older).toHaveBeenCalledTimes(1);
+  expect(older.mock.calls[0][0].id).toBe("om99");
+  expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
+});
+
+test("a failure to read older mail is told and the button stays", async () => {
+  render(
+    <Inbox
+      core={chatOf({})}
+      orgMail={async () => mailsOf(100)}
+      olderOrgMail={async () => {
+        throw new Error("offline");
+      }}
+    />,
+  );
+  await toNotifications();
+  fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("offline");
+  expect(screen.getByRole("button", { name: "Show older" })).toBeDefined();
+});
+
+test("a mail's HTML and script links are shown as text, never as markup", async () => {
+  render(
+    <Inbox
+      core={chatOf({})}
+      orgMail={async () => [
+        {
+          ...sentToEveryone,
+          body: '<img src=x onerror="alert(1)">\n\n[bad](javascript:alert(1))',
+        } as OrgMail,
+      ]}
+    />,
+  );
+  await toNotifications();
+  fireEvent.click(await screen.findByRole("button", { name: /Office closed/ }));
+
+  await screen.findByRole("heading", { name: "Office closed" });
+  const body = screen.getByText(/onerror/).closest("div") as HTMLElement;
+  expect(body.querySelector("img")).toBeNull();
+  expect(body.querySelector("a")).toBeNull();
+  expect(body.textContent).toContain("bad");
+  expect(body.innerHTML).not.toContain("javascript:");
+});
+
+test("a failure to read the organizations' mail is told", async () => {
+  render(
+    <Inbox
+      core={chatOf({})}
+      orgMail={async () => {
+        throw new Error("offline");
+      }}
+    />,
+  );
+  await toNotifications();
+  expect((await screen.findByRole("alert")).textContent).toContain("offline");
 });
 
 const openHeld = async () => {

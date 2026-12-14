@@ -34,6 +34,11 @@ export const inboxEn = {
   "inbox.to": "To",
   "inbox.noOneTo": "No bot on this PC yet.",
   "inbox.answered": "{name} answered in Chat",
+  "inbox.orgMail": "Organization mail",
+  "inbox.orgMailOlder": "Show older",
+  "inbox.orgMailFrom": "From {sender}, {organization}",
+  "inbox.orgMailNoReply":
+    "An organization's mail goes to every member and takes no reply.",
   "inbox.openChat": "Open the chat",
   "inbox.pointsThere": "Notifications point to where it happened. Reply there.",
   "inbox.readFailed": "Couldn’t read the Inbox: {reason}",

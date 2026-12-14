@@ -51,7 +51,8 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 // message is not given without it, and the adapter would refuse it
 // with it. A bot whose requests go through the gateway is
 // given an HTTP secret's stand-in in place of its value, which the
-// gateway puts in (ADR-0296).
+// gateway puts in (ADR-0296), and no model key, which reaches its
+// engine through the LLM gateway alone (ADR-0312).
 func (s *service) Environment(ctx context.Context, bot string) (map[string]Value, error) {
 	standIns := false
 	if s.standIns != nil {
@@ -85,6 +86,11 @@ func (s *service) Environment(ctx context.Context, bot string) (map[string]Value
 			return nil, err
 		}
 		if !slices.Contains(bots, bot) {
+			continue
+		}
+		if standIns && k.Kind == KindModel {
+			// Its engine reaches its model through the LLM gateway, with
+			// the stand-in its workspace binds (ADR-0312).
 			continue
 		}
 		if s.reserved(name) {

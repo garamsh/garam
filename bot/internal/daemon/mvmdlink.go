@@ -3,8 +3,10 @@ package daemon
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -12,6 +14,8 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -185,10 +189,8 @@ func (l *MvmdLink) parse(link v1alpha1.MvmdLink) (naruworkspace.Config, naruwork
 		return naruworkspace.Config{}, naruworkspace.Credential{}, time.Time{}, errors.New("the key is not an ECDSA key")
 	}
 	for bot, bindings := range link.Bindings {
-		for _, b := range bindings {
-			if bot == "" || b.Placeholder == "" || b.Secret == "" || len(b.Hosts) == 0 {
-				return naruworkspace.Config{}, naruworkspace.Credential{}, time.Time{}, errors.New("a binding names a Bot, a placeholder, a secret and its hosts")
-			}
+		if err := checkBindings(bot, bindings); err != nil {
+			return naruworkspace.Config{}, naruworkspace.Credential{}, time.Time{}, err
 		}
 	}
 	cfg := naruworkspace.Config{
@@ -199,6 +201,33 @@ func (l *MvmdLink) parse(link v1alpha1.MvmdLink) (naruworkspace.Config, naruwork
 	}
 
 	return cfg, naruworkspace.Credential{Key: key, Certificate: pair.Leaf.Raw}, pair.Leaf.NotAfter, nil
+}
+
+// checkBindings refuses a Bot's bindings where one lacks a member LINK-4 asks of it, or a binding of
+// an llm secret names a placeholder, a model API other than anthropic and openai, other than one
+// host, or a model API another of the Bot's bindings names (LINK-6).
+func checkBindings(bot string, bindings []v1alpha1.SecretBinding) error {
+	models := map[string]bool{}
+	for _, b := range bindings {
+		if bot == "" || b.Secret == "" || len(b.Hosts) == 0 {
+			return errors.New("a binding names a Bot, a secret and its hosts")
+		}
+		switch b.Model {
+		case "":
+			if b.Placeholder == "" {
+				return errors.New("a binding of an HTTP secret names its placeholder")
+			}
+		case v1alpha1.ModelAnthropic, v1alpha1.ModelOpenAI:
+			if b.Placeholder != "" || len(b.Hosts) != 1 || models[b.Model] {
+				return errors.New("a binding of an llm secret names no placeholder and one host, and a Bot has one of each model API")
+			}
+			models[b.Model] = true
+		default:
+			return fmt.Errorf("a binding's model is none of %s and %s", v1alpha1.ModelAnthropic, v1alpha1.ModelOpenAI)
+		}
+	}
+
+	return nil
 }
 
 // loopback reports whether host is an address of the host's loopback: a PC's single host serves its
@@ -251,14 +280,20 @@ type secretBinder interface {
 var _ secretBinder = (*MvmdLink)(nil)
 
 // BindingsOf is what the Bot bot's workspace is made with (LINK-4): hosts, the gateway hosts its
-// bindings add to those given, none repeated, and the bindings.
+// bindings add to those given, none repeated, and the bindings, a binding of an llm secret with a
+// placeholder drawn at random, 130 bits, for this workspace (LINK-6).
 func (l *MvmdLink) BindingsOf(bot string, hosts []string) ([]string, []workspace.SecretBinding) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	var bound []workspace.SecretBinding
 	hosts = slices.Clone(hosts)
 	for _, b := range l.bindings[bot] {
-		bound = append(bound, workspace.SecretBinding{Placeholder: b.Placeholder, Secret: b.Secret})
+		placeholder := b.Placeholder
+		if b.Model != "" {
+			// Drawn for each workspace made, which the binding fixes (LINK-6, mvmd ADR 0111 item 4).
+			placeholder = rand.Text()
+		}
+		bound = append(bound, workspace.SecretBinding{Placeholder: placeholder, Secret: b.Secret})
 		for _, h := range b.Hosts {
 			if !slices.Contains(hosts, h) {
 				hosts = append(hosts, h)
@@ -396,4 +431,93 @@ func (l *MvmdLink) DeleteSnapshot(ctx context.Context, name workspace.Name) erro
 		return err
 	}
 	return p.DeleteSnapshot(ctx, name)
+}
+
+// llmPort is the port of the LLM listener of mvmd's egress gateway, at a Machine's gateway address
+// (mvmd ADR 0111 item 2).
+const llmPort = "8090"
+
+// routePath is where the daemon reads a Machine's routes: its first process's, as procfs gives them,
+// by a path with no link in it, since the Machine API's read follows none (mvmd naru ADR 0147).
+const routePath = "/proc/1/net/route"
+
+// modelBinder is a provider whose workspaces may bind an llm secret, whose model a Bot's harness
+// reaches through mvmd's LLM gateway (LINK-6).
+type modelBinder interface {
+	ModelOf(bot, harness string, ws workspace.Workspace) (secret, placeholder string, ok bool)
+	ModelURL(ctx context.Context, ws workspace.Workspace, secret string) (string, error)
+}
+
+var _ modelBinder = (*MvmdLink)(nil)
+
+// harnessModels are the model APIs a harness speaks, whose key mvmd's LLM gateway puts in (LINK-6).
+var harnessModels = map[string]string{"claude-code": v1alpha1.ModelAnthropic, "codex": v1alpha1.ModelOpenAI}
+
+// ModelOf answers the llm secret of the model API the harness speaks that the Bot's link binds and
+// ws was made binding, with the placeholder ws binds it with (LINK-6). A workspace made before the
+// binding binds none of it, and ok is false.
+func (l *MvmdLink) ModelOf(bot, harness string, ws workspace.Workspace) (string, string, bool) {
+	model, speaks := harnessModels[harness]
+	if !speaks {
+		return "", "", false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, b := range l.bindings[bot] {
+		if b.Model != model {
+			continue
+		}
+		for _, held := range ws.Spec.SecretBindings {
+			if held.Secret == b.Secret {
+				return b.Secret, held.Placeholder, true
+			}
+		}
+	}
+
+	return "", "", false
+}
+
+// ModelURL is the URL at which the running workspace ws reaches its model through the LLM gateway
+// for the llm secret secret: http://<gateway>:8090/llm/<secret>/, where <gateway> is ws's default
+// IPv4 gateway, its host's machine gateway address, which is the gateway's address and the one its
+// NO_PROXY names (mvmd ADR 0081, ADR 0111 items 2 and 3).
+func (l *MvmdLink) ModelURL(ctx context.Context, ws workspace.Workspace, secret string) (string, error) {
+	routes, err := l.ReadFile(ctx, ws.Name, routePath)
+	if err != nil {
+		return "", fmt.Errorf("read the workspace's routes: %w", err)
+	}
+	gateway, err := defaultGateway(routes)
+	if err != nil {
+		return "", err
+	}
+
+	return (&url.URL{Scheme: "http", Host: net.JoinHostPort(gateway.String(), llmPort), Path: "/llm/" + secret + "/"}).String(), nil
+}
+
+// defaultGateway is the gateway of the default IPv4 route of a routing table as procfs writes it:
+// a header line, then a line per route of interface, destination, gateway and flags, each address
+// eight hex digits in the host's byte order, which is little-endian on every host mvmd runs.
+func defaultGateway(table []byte) (netip.Addr, error) {
+	const flagGateway = 0x2
+	lines := strings.Split(string(table), "\n")
+	for _, line := range lines[min(1, len(lines)):] {
+		f := strings.Fields(line)
+		if len(f) < 4 || f[1] != "00000000" {
+			continue
+		}
+		flags, err := strconv.ParseUint(f[3], 16, 16)
+		if err != nil || flags&flagGateway == 0 {
+			continue
+		}
+		raw, err := strconv.ParseUint(f[2], 16, 32)
+		if err != nil || raw == 0 {
+			continue
+		}
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], uint32(raw))
+
+		return netip.AddrFrom4(b), nil
+	}
+
+	return netip.Addr{}, errors.New("the workspace has no default IPv4 gateway")
 }

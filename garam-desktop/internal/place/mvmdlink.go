@@ -9,14 +9,28 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// linksSince is the release that takes a PC's mvmd link (LINK-1).
-const linksSince = "0.18.0"
+// linksSince is the release that takes a PC's mvmd link (LINK-1), and
+// modelsSince the one that takes a binding of a model key (LINK-6).
+const (
+	linksSince  = "0.18.0"
+	modelsSince = "0.20.0"
+)
 
 // LinkMvmd hands the daemon's mvmd provider link: garam's caller of the
 // PC's single host and each bot's bindings, which the daemon keeps in
-// memory alone (bot ADR 0086). No error it answers quotes the link.
+// memory alone (bot ADR 0086), a model key's among them from release
+// 0.20.0 (bot ADR 0092). No error it answers quotes the link.
 func (c *Client) LinkMvmd(ctx context.Context, link v1alpha1.MvmdLink) error {
-	if err := c.requires(ctx, linksSince); err != nil {
+	since := linksSince
+	for _, bindings := range link.Bindings {
+		for _, b := range bindings {
+			if b.Model != "" {
+				// An earlier daemon refuses a binding with no placeholder.
+				since = modelsSince
+			}
+		}
+	}
+	if err := c.requires(ctx, since); err != nil {
 		return err
 	}
 	body, err := json.Marshal(link)

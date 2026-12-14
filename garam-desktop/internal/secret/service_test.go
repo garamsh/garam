@@ -288,6 +288,11 @@ func TestAdd_RefusesWhatItCannotKeep(t *testing.T) {
 		{"an empty allowed model", secret.NewSecret{
 			Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 			AllowedModels: []string{" "}}, false, secret.ErrModels},
+		{"no allowed model, which the LLM gateway needs", secret.NewSecret{
+			Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic}, false, secret.ErrModels},
+		{"a model the LLM gateway cannot read", secret.NewSecret{
+			Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+			AllowedModels: []string{`claude"opus`}}, false, secret.ErrModels},
 		{"too many allowed models", secret.NewSecret{
 			Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 			AllowedModels: make([]string, 65)}, false, secret.ErrModels},

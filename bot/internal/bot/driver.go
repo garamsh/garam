@@ -348,7 +348,9 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 	if space.Model.Trust != "" && releaseAtLeast(info.SpecRelease, 0, 2) {
 		spec.Model.TrustFile = ModelTrustPath
 	}
-	if d.cfg.UserLogin {
+	// A workspace that names a model has its harness reach it there, also at a PC, where an llm
+	// secret its Machine binds stands in for the owner's login (interface 12 LINK-6).
+	if d.cfg.UserLogin && space.Model.BaseURL == "" {
 		spec.Model = agent.Model{UserLogin: true, Name: bot.Spec.Agent.Model}
 	}
 	for _, tool := range space.Tools {

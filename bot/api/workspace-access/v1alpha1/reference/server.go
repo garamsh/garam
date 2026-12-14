@@ -492,10 +492,13 @@ func (s *server) answer(c caller, sp *space) v1alpha1.Workspace {
 		}
 		tools = append(tools, tool)
 	}
-	return v1alpha1.Workspace{
-		Attachment: c.attachment, Phase: sp.phase, Reason: sp.reason, Tools: tools,
-		Model: v1alpha1.Model{BaseURL: ModelBaseURL, Trust: s.trust},
+	answer := v1alpha1.Workspace{Attachment: c.attachment, Phase: sp.phase, Reason: sp.reason, Tools: tools}
+	if !c.bot.userLogin {
+		// A bot that reaches its model by the owner's login is named no model, whose token TOK-1
+		// does not answer it (release 0.9.0).
+		answer.Model = v1alpha1.Model{BaseURL: ModelBaseURL, Trust: s.trust}
 	}
+	return answer
 }
 
 func (s *server) writeWorkspace(w http.ResponseWriter, answer v1alpha1.Workspace) {

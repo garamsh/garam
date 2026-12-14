@@ -882,15 +882,22 @@ func TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone(t *testing.
 	for name, c := range map[string]struct {
 		model     string
 		userLogin bool
-		want      string
+		// gateway is a PC's workspace that names a model, at an llm secret it binds (LINK-6).
+		gateway bool
+		want    string
 	}{
 		"through the gateway":       {model: "claude-opus-5-5", want: "claude-opus-5-5"},
 		"with the user's own login": {model: "claude-sonnet-5-5", userLogin: true, want: "claude-sonnet-5-5"},
 		"none, the harness's own":   {want: ""},
 		"none with the login":       {userLogin: true, want: ""},
+		"a PC's LLM gateway":        {model: "claude-opus-5-5", userLogin: true, gateway: true, want: "claude-opus-5-5"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := startAdapter(t)
+			if c.userLogin && !c.gateway {
+				// A PC's workspace names no model where its harness reaches it by the login.
+				p.space.Model = access.Model{}
+			}
 			b := driverBot(agentfake.Harness)
 			b.Spec.Agent.Model = c.model
 			driver, err := bot.NewDriver(bot.DriverConfig{
@@ -904,7 +911,11 @@ func TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone(t *testing.
 			require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
 			session, _ := p.session()
 			assert.Equal(t, c.want, session.Spec.Model.Name)
-			assert.Equal(t, c.userLogin, session.Spec.Model.UserLogin)
+			assert.Equal(t, c.userLogin && !c.gateway, session.Spec.Model.UserLogin)
+			if c.gateway {
+				assert.Equal(t, p.space.Model.BaseURL, session.Spec.Model.BaseURL)
+				assert.Equal(t, bot.ModelTokenPath, session.Spec.Model.TokenFile)
+			}
 		})
 	}
 }
@@ -914,7 +925,7 @@ func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T)
 		t.Run(release, func(t *testing.T) {
 			p := startAdapter(t)
 			p.release.Store(&release)
-			p.space.Model.Trust = "a root"
+			p.space.Model = access.Model{Trust: "a root"}
 			driver, err := bot.NewDriver(bot.DriverConfig{
 				Bot: driverBot(agentfake.Harness), Place: p, Messages: newFakeMailbox(), UserLogin: true, Sleep: (&sleeps{}).sleep,
 			})

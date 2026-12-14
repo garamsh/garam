@@ -133,8 +133,8 @@ export interface Secret {
     "provider"?: Provider;
 
     /**
-     * AllowedModels are the models a model key may be used for. None is
-     * every model.
+     * AllowedModels are the models a model key may be used for, 1 to
+     * MaxModels of them, and none for a secret of another kind.
      */
     "allowedModels": string[] | null;
 

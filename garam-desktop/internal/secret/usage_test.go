@@ -46,7 +46,7 @@ func TestList_ShowsEachBotsModelUsageOfAModelKey(t *testing.T) {
 	ledger := secret.NewLedger()
 	secrets, _ := withGateway(t, &gateway{held: map[string]kept{}}, secret.WithUsage(ledger))
 	key, err := secrets.Add(t.Context(), secret.NewSecret{
-		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"},
 	})
 	require.NoError(t, err)
 	require.NoError(t, secrets.Give(t.Context(), key.ID, "ann", ""))

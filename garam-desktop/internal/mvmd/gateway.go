@@ -16,21 +16,26 @@ import (
 
 // The Machine API's spec releases the hub tells apart: secretsRelease
 // added a caller's secrets and a Machine's gateway hosts and bindings,
-// and sealedRelease takes a secret's value only sealed to a gateway key
-// (mvmd ADR 0104).
+// sealedRelease takes a secret's value only sealed to a gateway key
+// (mvmd ADR 0104), and llmRelease takes a model key as an llm secret
+// (mvmd ADR 0111).
 const (
 	secretsRelease = 4
 	sealedRelease  = 7
+	llmRelease     = 12
 )
 
-// Gateway is the secret.Gateway of mvmd's egress gateway: the caller's
-// secrets of this PC's Machine API, each named by the hub's identifier
-// of the secret, a DNS label as a Machine API name is. On a PC that does
-// not run mvmd for garam it keeps nothing.
+// Gateway is the secret.Gateway of mvmd's egress and LLM gateways: the
+// caller's secrets of this PC's Machine API, each named by the hub's
+// name of the copy, a DNS label as a Machine API name is. On a PC that
+// does not run mvmd for garam it keeps nothing.
 //
-// A value is substituted in a request's headers only, mvmd's default
-// (mvmd ADR 0083 item 5). To a Machine API of release 7 or later it is
-// put sealed to the gateway key the setup gave garam, and only where
+// An HTTP secret's value is substituted in a request's headers only,
+// mvmd's default (mvmd ADR 0083 item 5). A model key is an llm secret,
+// which the LLM gateway puts in a model request alone (mvmd ADR 0111),
+// and needs a Machine API of release 12 or later. To a Machine API of
+// release 7 or later a value is put sealed to the gateway key the setup
+// gave garam, and only where
 // the Machine API lists that key as the setup's file holds it
 // (ADR-0297); to an earlier one it is put in plaintext over the
 // caller's mutual TLS to this PC, as release 6 takes it.
@@ -71,7 +76,7 @@ func (g *Gateway) session(ctx context.Context) (*session, error) {
 		return nil, called(err)
 	}
 	if info.SpecRelease < secretsRelease {
-		return nil, ErrRelease
+		return nil, errorx.Wrap(ErrRelease, "spec release 4 keeps a caller's secrets")
 	}
 	return &session{client: client, release: info.SpecRelease, caller: p.cert.Subject.CommonName, host: host}, nil
 }
@@ -87,9 +92,16 @@ func (g *Gateway) client(ctx context.Context) (*machineapi.Client, error) {
 
 // request is the PUT that keeps value as the secret id's for sites:
 // sealed to the gateway key from a release that takes sealed values
-// only, and in plaintext before it.
-func (s *session) request(ctx context.Context, id string, value secret.Value, sites []string) (machineapi.SecretRequest, error) {
+// only, and in plaintext before it. A model key's, with llm, is an llm
+// secret, which a release before 12 does not take.
+func (s *session) request(ctx context.Context, id string, value secret.Value, sites []string, llm *secret.LLM) (machineapi.SecretRequest, error) {
 	r := machineapi.SecretRequest{Hosts: slices.Clone(sites)}
+	if llm != nil {
+		if s.release < llmRelease {
+			return machineapi.SecretRequest{}, errorx.Wrap(ErrRelease, "spec release 12 keeps a model key for mvmd's LLM gateway")
+		}
+		r.Provider, r.LLM = machineapi.ProviderLLM, llmOf(*llm)
+	}
 	if s.release < sealedRelease {
 		r.Value = string(value)
 		return r, nil
@@ -103,6 +115,19 @@ func (s *session) request(ctx context.Context, id string, value secret.Value, si
 		return machineapi.SecretRequest{}, errorx.Wrap(ErrRefused, err.Error())
 	}
 	return r, nil
+}
+
+// llmOf is a model key's LLM settings as an llm secret holds them: its
+// models sorted, as the seal binds them, and its limits only where it
+// has one (mvmd ADR 0111 item 1).
+func llmOf(l secret.LLM) *machineapi.LLM {
+	models := slices.Clone(l.AllowedModels)
+	slices.Sort(models)
+	out := &machineapi.LLM{Provider: string(l.Provider), AllowedModels: models}
+	if l.Limits.RequestsPerMinute > 0 || l.Limits.TokensPerDay > 0 {
+		out.Limits = &machineapi.LLMLimits{RequestsPerMinute: int64(l.Limits.RequestsPerMinute), TokensPerDay: int64(l.Limits.TokensPerDay)}
+	}
+	return out
 }
 
 // gatewayKey is the gateway key a value is sealed to: the public half
@@ -152,7 +177,7 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 
 // Put implements secret.Gateway. A site the gateway does not take is
 // refused only on a PC that runs mvmd for garam, before anything is sent.
-func (g *Gateway) Put(ctx context.Context, id string, value secret.Value, sites []string) error {
+func (g *Gateway) Put(ctx context.Context, id string, value secret.Value, sites []string, llm *secret.LLM) error {
 	ready, err := g.Ready(ctx)
 	if err != nil || !ready {
 		return err
@@ -166,7 +191,7 @@ func (g *Gateway) Put(ctx context.Context, id string, value secret.Value, sites 
 	if err != nil || session == nil {
 		return err
 	}
-	r, err := session.request(ctx, id, value, sites)
+	r, err := session.request(ctx, id, value, sites, llm)
 	if err != nil {
 		return err
 	}

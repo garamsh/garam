@@ -169,7 +169,7 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err := s.repository.Remove(ctx, id); err != nil {
 		return err
 	}
-	if was.Kind != KindHTTP {
+	if was.Kind == KindOther {
 		return nil
 	}
 	return s.SyncGateway(ctx)

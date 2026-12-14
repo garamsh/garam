@@ -26,9 +26,12 @@ const (
 	MaxValueBytes = 16 << 10
 	// MaxSites bounds a secret's sites.
 	MaxSites = 64
-	// MaxModels bounds the models a model key allows.
+	// MaxModels bounds the models a model key allows, which name at
+	// least one: mvmd's LLM gateway takes a key for named models alone
+	// (mvmd ADR 0111 item 1).
 	MaxModels = 64
-	// MaxModelRunes bounds a model's name.
+	// MaxModelRunes bounds a model's name, which is visible ASCII with
+	// no quote or backslash, as the LLM gateway reads one.
 	MaxModelRunes = 128
 	// MaxBodyBytes bounds a request's body and the part of an answer's
 	// body a bot is given, which is carried once within the 1 MiB
@@ -86,8 +89,8 @@ type Secret struct {
 	Kind Kind `json:"kind"`
 	// Provider is the provider of a model key, and empty for any other.
 	Provider Provider `json:"provider,omitempty"`
-	// AllowedModels are the models a model key may be used for. None is
-	// every model.
+	// AllowedModels are the models a model key may be used for, 1 to
+	// MaxModels of them, and none for a secret of another kind.
 	AllowedModels []string `json:"allowedModels"`
 	// Limits are the model key's own limits.
 	Limits Limits `json:"limits"`
@@ -213,10 +216,12 @@ var (
 	// provider is neither Anthropic nor OpenAI.
 	ErrKind = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.kind",
 		"a secret is a model key of anthropic or openai, an http secret or another", nil)
-	// ErrModels is more than MaxModels allowed models, or a model name
-	// that is empty or longer than MaxModelRunes.
+	// ErrModels is a model key that allows no model or more than
+	// MaxModels, or a model name that is empty, longer than
+	// MaxModelRunes, or holds other than visible ASCII or a quote or a
+	// backslash.
 	ErrModels = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.models",
-		"a model key allows at most 64 models, each named by at most 128 characters", nil)
+		"a model key allows 1 to 64 models, each named by at most 128 visible ASCII characters with no quote or backslash", nil)
 	// ErrLimits is a limit below zero.
 	ErrLimits = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.limits", "a limit is zero for none, or above", nil)
 	// ErrNotFound is a secret the hub does not hold.

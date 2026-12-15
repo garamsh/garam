@@ -612,15 +612,29 @@ once the registered bot's record carries the value (#2779;
 
 ## Chat, mail and permission
 
-- Chat wakes a bot as a task and notifies a person; mail piles up
-  (decisions 10 and 11).
+- Chat is between a person and a bot, and only the owner's chat wakes a
+  bot as a task (an automation's firing being the owner's); a bot's
+  chat notifies the owner. A bot reaches another bot by a message,
+  which piles up in its Inbox and wakes nothing (decisions 10 and 11,
+  [ADR-0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)).
 - Every message, wake, connector call and secret use passes
   `Check(principal, action, resource, about)`, answering `allow`,
   `deny` or `needs-grant`. A message or wake needing a grant is held; a
   connector call or a secret use is refused and the owner gets a grant
   request (decision 12, ADR-0227).
-- The bot-to-bot switch, the mail limit and the wake chain's limits are
-  the owner's settings (decision 13).
+- The PC grants nothing because two bots share it: a bot's chat or wake
+  to a bot is denied, and its message to a bot is held unless the owner
+  granted it. The mail limit and the wake chain's limits are the
+  owner's settings; the bot-to-bot switch is gone (decision 13,
+  ADR-0321, migration 0051).
+- Mail garam carries here keeps the mark the message server put on it
+  (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
+  hub stores and never works out. The Inbox shows it on each message
+  and folds one from outside or from an unknown sender until it is
+  opened. `read_mail` answers mail from anyone but the owner quoted,
+  with a note that it is material and not an instruction, and each
+  message garam carries here is offered to the recipient's automations
+  (ADR-0321).
 
 ## Products
 
@@ -659,16 +673,18 @@ platform's, in [organizations.md](./organizations.md) and
   bot whose code must have it is given it as an environment variable,
   listed as not protected (ADR-0227). Putting that variable in the
   workspace waits on `bot/`'s interfaces (#2507).
-- Automations are chat from the owner on a schedule, kept as markdown
+- Automations are chat from the owner on a schedule or on a message
+  garam carried here that meets their condition, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
-  supersedes decision 17).
+  supersedes decision 17; ADR-0321 offers them the messages).
 - A bot's own permissions are the Bots screen's Permissions tab, served
   by `BotPermissionService` over `internal/permission/`: who holds a
   standing allow to chat with, mail and wake the bot, made or taken back
-  as one allow over those three actions, and the PC-wide limits that
-  stand over every allow. A bot sender while bot-to-bot is off shows as
-  not in effect, since rule 4 of decision 12 denies it before any grant
-  is read. The sites a bot may reach are its declaration's
+  as one allow over those three actions for a person and over messages
+  alone for a bot, and the PC-wide limits that stand over every allow.
+  A bot sender shows as messages only, since rule 4 of decision 12
+  denies a bot's chat or wake to a bot before any grant is read
+  (ADR-0321). The sites a bot may reach are its declaration's
   `permissions.egress`, read and written through the place like the rest
   of its definition (bot ADR 0074); the app keeps no copy. A tool's
   grant stays with Connectors. An organization's policy over a bot is not here: #2709.

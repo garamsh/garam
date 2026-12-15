@@ -483,9 +483,9 @@ Responsibility documents:
   presents to the browser-facing one, and how a first-party service
   acts in an organization
 - [messaging.md](./messaging.md) — the durable queue a message reaches
-  an agent or a bot through, the consent that lets one cross an
-  organization boundary, and the signature on every message garam
-  hands out
+  an agent or a bot through, the mark of where its sender stands and
+  the public contact that lets one cross an organization boundary, and
+  the signature on every message garam hands out
 - [audit.md](./audit.md) — the record garam keeps of what it decided,
   which holds message sends alone
 - [grn-model.md](./grn-model.md) — the GRN resource naming model

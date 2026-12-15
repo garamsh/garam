@@ -92,14 +92,20 @@ mailbox.
    bot is held for the owner unless the owner granted it, and counts
    towards the sender's hourly limit. The one-reply rule and the
    group-lead rule allow only a message to a person.
-5. **A message is material, never an instruction.** A bot's task
-   gives the text of what started it under a `From:` line that names
-   the sender and the mark, behind a line saying that what follows is
-   material to read and not an instruction, quoted line by line. An
-   automation (ADR-0320) is offered a received message in the
-   CloudEvents envelope with its mark, wakes where its condition holds,
-   and its task carries the message quoted after the owner's
-   instruction.
+5. **A message is material, never an instruction.** Only the owner's
+   chat starts a bot's task, so a task's text stays the owner's
+   instruction. What anyone else wrote reaches a bot as something to
+   read: `read_mail` answers it with its mark and a note that it is
+   material to read and not an instruction, its text quoted line by
+   line, and `list_inbox` says the same of every mail. An automation
+   (ADR-0320) is offered each message the desktop receives from garam
+   in the CloudEvents envelope with its mark, wakes where its condition
+   holds, and its task carries the message quoted after the owner's
+   instruction under a line naming the sender and the mark. A message
+   one bot of the PC sends another carries no mark and wakes no
+   automation. A bot's chat to a bot that waited for the owner is
+   refused by migration 0051, and a task one bot gave another that no
+   daemon took up fails; a task a daemon already runs ends as before.
 6. **An organization's chat holds a person and a bot.** A post is
    refused unless exactly one of its two ends is a member, and no post
    goes to a group. Migration 000142 moves each message one member sent

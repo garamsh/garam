@@ -68,6 +68,12 @@ func (p *machineProvider) Stop(_ context.Context, name v1alpha1.Name, _ time.Dur
 	return v1alpha1.Workspace{Name: name, Spec: p.machines[name], Status: p.status[name]}, nil
 }
 
+// Start runs the Machine again, which clears any stop of its place.
+func (p *machineProvider) Start(_ context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error) {
+	p.status[name] = v1alpha1.Status{Phase: v1alpha1.PhaseRunning}
+	return v1alpha1.Workspace{Name: name, Spec: p.machines[name], Status: p.status[name]}, nil
+}
+
 // Exec answers the runtime's disk verb: the data volume is full where full says so.
 func (p *machineProvider) Exec(_ context.Context, name v1alpha1.Name, _ v1alpha1.ExecRequest) (v1alpha1.ExecResult, error) {
 	usage := diskusage.Usage{SizeBytes: 10 * machineGiB, AvailableBytes: machineGiB}
@@ -513,4 +519,49 @@ func TestReconcileMachine_RefusesABotWithPartOfTheModelKeyAnnotations(t *testing
 			assert.Empty(t, c.provider.machines)
 		})
 	}
+}
+
+// ask writes a start word for bot's stopped Machine into its spec, as garam's declaration carries it.
+func (c *machineCluster) ask(bot *botv1.Bot, at time.Time) *botv1.Bot {
+	c.t.Helper()
+	got := &botv1.Bot{}
+	require.NoError(c.t, c.client.Get(c.t.Context(), client.ObjectKeyFromObject(bot), got))
+	got.Spec.WorkspaceStart = &metav1.Time{Time: at}
+	require.NoError(c.t, c.client.Update(c.t.Context(), got))
+	return got
+}
+
+func TestReconcileMachine_StartsAMachineOnAWordInTheBotsSpecGivenAfterTheStop(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.claim("org-a", "garam-system/garam")
+	bot := c.bot("org-a", "triage", nil)
+	c.reconcile(bot)
+	stop := time.Now().Add(-time.Hour)
+	c.provider.status["bot-uid-01"] = v1alpha1.Status{
+		Phase: v1alpha1.PhaseStopped, Reason: v1alpha1.StopEgressLimit, StoppedAt: stop}
+
+	got, _ := c.reconcile(c.ask(bot, stop.Add(-time.Minute)))
+	assert.Equal(t, reasonEgressLimit, condition(got, botv1.ConditionRunning).Reason, "a word before the stop")
+
+	got, _ = c.reconcile(c.ask(bot, stop.Add(time.Minute)))
+	assert.Equal(t, reasonBotRunning, condition(got, botv1.ConditionRunning).Reason)
+	assert.Equal(t, v1alpha1.PhaseRunning, c.provider.status["bot-uid-01"].Phase)
+}
+
+func TestReconcileMachine_SaysAStartOnAWordWasRefusedWhileTheDiskIsStillFull(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.claim("org-a", "garam-system/garam")
+	bot := c.bot("org-a", "full", nil)
+	c.reconcile(bot)
+	c.provider.full["bot-uid-01"] = true
+	got, _ := c.reconcile(bot)
+	require.Equal(t, reasonDiskFull, condition(got, botv1.ConditionAvailable).Reason)
+	assert.NotContains(t, condition(got, botv1.ConditionAvailable).Message, "refused")
+
+	got, _ = c.reconcile(c.ask(bot, time.Now().Add(time.Minute)))
+
+	available := condition(got, botv1.ConditionAvailable)
+	assert.Equal(t, reasonDiskFull, available.Reason)
+	assert.Contains(t, available.Message, "The start asked for it was refused: its data volume is still full")
+	assert.Equal(t, v1alpha1.PhaseStopped, c.provider.status["bot-uid-01"].Phase)
 }

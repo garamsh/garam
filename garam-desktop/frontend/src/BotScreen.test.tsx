@@ -632,3 +632,23 @@ test("says the start of a workspace where garam refuses it", async () => {
   expect(screen.getByRole("alert").textContent).not.toBe("");
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+test("starts again a workspace stopped for a full disk, as for its network use", async () => {
+  const startWorkspace = vi.fn(async () => {});
+  const core = {
+    ...fake({
+      ...overEgress,
+      available: { status: "False", reason: "DiskFull", since: AT },
+    }),
+    organizationRole: async () => "admin",
+    startWorkspace,
+  };
+  await openBot(core);
+
+  await press(
+    (await screen.findByRole("button", { name: "Start workspace again" }))
+      .textContent!,
+  );
+
+  expect(startWorkspace).toHaveBeenCalledWith("acme", "d-7");
+});

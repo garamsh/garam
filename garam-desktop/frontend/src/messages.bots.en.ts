@@ -180,6 +180,8 @@ export const botsEn = {
     "Its workspace was stopped for going past the network use its place allows",
   "blocker.DiskFull":
     "Its workspace was stopped because it filled the disk its plan gives it",
+  "blocker.DiskFullStartRefused":
+    "Its disk is still full, so the start was refused and its workspace stopped again",
 
   "botScreen.dontPause": "Don’t pause",
   "botScreen.startWorkspace": "Start workspace again",

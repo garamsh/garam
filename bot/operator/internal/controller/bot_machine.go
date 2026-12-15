@@ -168,7 +168,11 @@ func (r *BotReconciler) machineRequest(bot *botv1.Bot) (machinehost.Request, err
 	if err != nil {
 		return machinehost.Request{}, err
 	}
-	return machinehost.Request{UID: bot.UID, Created: bot.CreationTimestamp.Time, Size: size, BotFile: file, Model: model}, nil
+	request := machinehost.Request{UID: bot.UID, Created: bot.CreationTimestamp.Time, Size: size, BotFile: file, Model: model}
+	if bot.Spec.WorkspaceStart != nil {
+		request.StartAsked = bot.Spec.WorkspaceStart.Time
+	}
+	return request, nil
 }
 
 // machineModel is the model key binding the Bot's annotations give, nil where it carries none. A Bot
@@ -264,7 +268,7 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 		setBotCondition(bot, metav1.ConditionFalse, reasonRefused, placement.Reason)
 		setAvailable(bot, reasonFailed, "Refused: "+placement.Reason)
 	case machinehost.Stopped:
-		setStopped(bot, placement.StopReason)
+		setStopped(bot, placement.StopReason, placement.StartRefused)
 	case machinehost.Starting:
 		message := "The bot's machine is starting."
 		if placement.Reason != "" {
@@ -301,12 +305,16 @@ func setRuntimeAvailability(bot *botv1.Bot, availability *machinehost.Availabili
 	})
 }
 
-// setStopped writes why the Bot's Machine is stopped into its Running and Available conditions.
-func setStopped(bot *botv1.Bot, stopReason string) {
+// setStopped writes why the Bot's Machine is stopped into its Running and Available conditions, and,
+// for a Machine stopped again after a start on a word, why that start was refused.
+func setStopped(bot *botv1.Bot, stopReason, startRefused string) {
 	const stays = " It stays stopped until someone answerable for the bot starts it."
 	switch stopReason {
 	case machinehost.StopDiskFull:
 		message := "The bot's machine was stopped: its data volume, the disk the organization's plan gives it, is full." + stays
+		if startRefused != "" {
+			message += " " + startRefused
+		}
 		setBotCondition(bot, metav1.ConditionFalse, reasonDiskFull, message)
 		setAvailable(bot, reasonDiskFull, message)
 	case workspace.StopEgressLimit:

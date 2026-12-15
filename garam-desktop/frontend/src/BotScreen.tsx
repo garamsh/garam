@@ -17,10 +17,12 @@ import { RestartDialog } from "./RestartDialog";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 
-// The reasons a workspace the place stopped on its own is started again
-// on the word of one who administers the bot's organization (bot ADR
-// 0093).
-const STARTED_ON_A_WORD = ["EgressLimit"];
+// The reasons a stopped workspace is started again on the word of one
+// who administers the bot's organization (bot ADR 0093): its place's
+// stop for its network use, and a default-cluster Machine stopped for a
+// full disk, which is stopped again while the disk is still full
+// (garam#2941).
+const STARTED_ON_A_WORD = ["EgressLimit", "DiskFull"];
 
 // Whether bot is a garam Bot whose place stopped its workspace for a
 // reason a word starts it again from.

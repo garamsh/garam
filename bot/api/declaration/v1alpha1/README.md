@@ -11,6 +11,7 @@ The normative specification of garam-bot's interface 1, the declaration spec, at
 - Tools
 - Services
 - Images
+- A workspace's start
 - Status
 - File form
 - Versioning and compatibility
@@ -158,6 +159,12 @@ A service is reached by the bot's workspace directly, with the service's own cli
 
 - **IMG-1.** No field of any kind names a container image, and an implementation MUST refuse an object that carries one (SCH-3 refuses it as an unknown field). Which images run is the configuration of what runs the objects, not of the declaration (`garamsh/garam-bot-operator` ADR 0091).
 
+## A workspace's start
+
+`spec.workspaceStart` carries the word of someone answerable for a Bot that its workspace run again after its place stopped it on its own (bot ADR 0093). Release 0.13.0.
+
+- **START-1.** `workspaceStart` is a time, RFC 3339, when the word was given. A reader that holds a Bot's workspace its place stopped on its own (interface 3's LIFE-6) MUST NOT start it on its own, and MUST start it once where `workspaceStart` is after the time the place stopped it, and never where it is absent or not after: the stop stays where it came after the word, and a word is not acted on twice since the start clears the stop. What writes the Bot sets it only on the word of someone answerable for the Bot, and a writer that does not name it on a later write of the Bot keeps the value it held, so a write by another hand does not drop a word not yet acted on. A reader that holds no such workspace ignores it.
+
 ## Status
 
 Bot and Workspace have a status subresource, written by what runs them: `observedGeneration` and `conditions`.
@@ -190,7 +197,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
 
 ## Versioning and compatibility
 
-- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it. So are `persona.soul` and `persona.config` (release 0.9.0): DEF-1 and DEF-2 bind only a Bot that names them. So is STA-2's reason `EgressLimit` (release 0.11.0): a reader of an earlier release acts on its condition's `status` alone (VER-2). So are STA-2's reasons `Queued` and `DiskFull` (release 0.12.0), the same way.
+- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it. So are `persona.soul` and `persona.config` (release 0.9.0): DEF-1 and DEF-2 bind only a Bot that names them. So is STA-2's reason `EgressLimit` (release 0.11.0): a reader of an earlier release acts on its condition's `status` alone (VER-2). So are STA-2's reasons `Queued` and `DiskFull` (release 0.12.0), the same way. So is `workspaceStart` (release 0.13.0): START-1 binds only a Bot that names it, and a reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3), so a writer names it only for a cluster whose definitions carry 0.13.0.
 - **A new version is required** to remove or rename a field or a kind, make an optional field required, tighten a constraint, change a default, or change what a field means.
 - **VER-1. Releases are numbered per version and visible.** Each release of `v1alpha1` has a number, `SpecRelease` in this package, from `0.1.0`. Each CustomResourceDefinition MUST carry it under a key of this version's own, `bot.garam.sh/spec-release.v1alpha1`, so a definition that also serves a later version carries that version's release under its own key beside it. The `api/` module's tag, `api/vX.Y.Z`, is the module's own semver: every release of any version package in it moves the tag, and the tag equals no one version's release.
 - **Skew between a writer and what a cluster installed.** The group and version string is the same across releases, so it does not tell a writer which release a cluster serves:

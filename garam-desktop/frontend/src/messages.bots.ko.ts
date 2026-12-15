@@ -183,6 +183,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "요금제가 주는 디스크를 가득 채워 작업 공간이 중지되었습니다",
 
   "botScreen.dontPause": "일시 중지하지 않기",
+  "botScreen.startWorkspace": "작업 공간 다시 시작",
+  "botScreen.workspaceAsked":
+    "작업 공간을 다시 시작하라고 garam에 요청했습니다. 장소가 이 요청을 읽으면 시작됩니다.",
   "botScreen.gone": "이 봇은 더 이상 이 PC에 없습니다.",
   "botScreen.changeWaits": "봇의 변경은 이 작업이 끝나기를 기다립니다.",
   "botScreen.cancelChange": "변경 취소",

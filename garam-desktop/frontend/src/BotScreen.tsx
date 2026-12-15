@@ -10,11 +10,25 @@ import { Dot } from "./Dot";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
+import { administers } from "./organization";
 import { PauseDialog } from "./PauseDialog";
 import { type Bot, type Core, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
+
+// The reasons a workspace the place stopped on its own is started again
+// on the word of one who administers the bot's organization (bot ADR
+// 0093).
+const STARTED_ON_A_WORD = ["EgressLimit"];
+
+// Whether bot is a garam Bot whose place stopped its workspace for a
+// reason a word starts it again from.
+const startable = (bot: Bot) =>
+  !!bot.garam &&
+  !bot.stopped &&
+  bot.available?.status !== "True" &&
+  STARTED_ON_A_WORD.includes(bot.available?.reason ?? "");
 
 // One Bot of this PC: the chat with it in the middle, and at the right,
 // always open, what it works on and its settings. Pause or Resume is
@@ -55,6 +69,39 @@ export function BotScreen({
     core.cancelChange(name).then(
       () => {
         setPending(false);
+        changed();
+      },
+      (error: unknown) => setFailure(message(error, t)),
+    );
+  };
+  // Whether the person administers the organization the Bot is
+  // declared in, which a start of its workspace needs.
+  const [admin, setAdmin] = useState(false);
+  const org = bot && startable(bot) ? bot.garam!.org : undefined;
+  useEffect(() => {
+    setAdmin(false);
+    if (!org) return;
+    let live = true;
+    core.organizationRole(org).then(
+      (role) => live && setAdmin(administers(role)),
+      () => live && setAdmin(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [core, org]);
+  // The stop a start was asked for, by when the place reported it: a
+  // later stop is asked about anew.
+  const [askedFor, setAskedFor] = useState<string>();
+  const asked = !!bot?.available && askedFor === bot.available.since;
+  const startWorkspace = (
+    garam: { org: string; id: string },
+    since: string,
+  ) => {
+    setFailure(undefined);
+    core.startWorkspace(garam.org, garam.id).then(
+      () => {
+        setAskedFor(since);
         changed();
       },
       (error: unknown) => setFailure(message(error, t)),
@@ -109,6 +156,14 @@ export function BotScreen({
               {t(`state.${state.kind}`)}
             </p>
           </div>
+          {admin && startable(bot) && !asked && (
+            <Button
+              variant="outline"
+              onClick={() => startWorkspace(bot.garam!, bot.available!.since)}
+            >
+              {t("botScreen.startWorkspace")}
+            </Button>
+          )}
           {bot.stopped ? (
             <Button variant="outline" onClick={start}>
               {t("botScreen.resume")}
@@ -126,6 +181,11 @@ export function BotScreen({
         {failure && (
           <p role="alert" className="px-6 pt-3 text-xs text-danger">
             {failure}
+          </p>
+        )}
+        {asked && startable(bot) && (
+          <p role="status" className="px-6 pt-3 text-xs text-muted-foreground">
+            {t("botScreen.workspaceAsked")}
           </p>
         )}
         {state.kind === "pausing" && bot.activity.current && (

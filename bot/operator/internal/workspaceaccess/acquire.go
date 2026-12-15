@@ -45,7 +45,7 @@ func (s *service) targetOf(ctx context.Context, c caller) (target, error) {
 }
 
 // acquire creates, starts or recovers the workspace, and answers its state (WS-1). A workspace its place
-// stopped on its own stays stopped.
+// stopped on its own stays stopped, unless its Bot's word to start it came after the stop.
 func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) error {
 	if err := noBody(r); err != nil {
 		return err
@@ -76,6 +76,10 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 		return conflictError(ctx, t, spec, providerError(err))
 	}
 	switch {
+	case ws.Status.StoppedByPlace() && c.declared.WorkspaceStart.After(ws.Status.StoppedAt):
+		// Someone answerable for the Bot asked after the stop that it run again: the start clears the
+		// stop, so the word is acted on once (interface 1 START-1, WS-1).
+		ws, err = t.place.Provider.Start(ctx, t.name)
 	case ws.Status.StoppedByPlace():
 		// Its place stopped it, as a Machine over its egress tries is: it is answered stopped with the
 		// place's reason, and not started again, which would undo the stop (interface 3 LIFE-6, WS-1).

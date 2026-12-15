@@ -46,6 +46,8 @@ type onePlace struct {
 	stopped bool
 	// kind is the place's kind, none where a test names none.
 	kind string
+	// workspaceStart is the assigned Bot's word to start its workspace, zero where it gave none.
+	workspaceStart time.Time
 }
 
 func (p *onePlace) Trust() (string, jose.JSONWebKeySet) {
@@ -64,7 +66,7 @@ func (p *onePlace) AccessBot(name string) (AccessBot, bool, error) {
 		return p.Service.AccessBot(name)
 	}
 	return AccessBot{
-		UID: p.uid, Harness: "claude-code",
+		UID: p.uid, Harness: "claude-code", WorkspaceStart: p.workspaceStart,
 		Attachments: []declaration.WorkspaceAttachment{{Name: "main", Template: &declaration.WorkspaceTemplate{Class: "standard", Lifetime: declaration.LifetimeBot}}},
 	}, p.uid != "", nil
 }

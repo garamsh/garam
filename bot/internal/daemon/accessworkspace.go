@@ -183,6 +183,10 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		c.place.SetEgressRemade(c.name)
 	}
 	switch {
+	case ws.Status.StoppedByPlace() && c.bot.WorkspaceStart.After(ws.Status.StoppedAt):
+		// Someone answerable for the Bot asked after the stop that it run again: the start clears the
+		// stop, so the word is acted on once (interface 1 START-1, WS-1).
+		ws, err = provider.Start(ctx, t.name)
 	case ws.Status.StoppedByPlace():
 		// Its place stopped it on its own: answered stopped with the place's reason, never started
 		// again here, which would undo the stop (interface 3 LIFE-6, WS-1).

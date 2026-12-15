@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"slices"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -119,8 +121,28 @@ func workspaceMessage(w v1alpha1.Workspace) *Workspace {
 	return &Workspace{
 		Name:   string(w.Name),
 		Spec:   specMessage(w.Spec),
-		Status: &Status{Phase: string(w.Status.Phase), Reason: w.Status.Reason},
+		Status: statusMessage(w.Status),
 	}
+}
+
+// statusMessage is s on the wire: a zero StoppedAt is an absent stopped_at.
+func statusMessage(s v1alpha1.Status) *Status {
+	m := &Status{Phase: string(s.Phase), Reason: s.Reason}
+	if !s.StoppedAt.IsZero() {
+		m.StoppedAt = timestamppb.New(s.StoppedAt)
+	}
+
+	return m
+}
+
+// statusValue is m as the Go type has it: an absent stopped_at is a zero StoppedAt.
+func statusValue(m *Status) v1alpha1.Status {
+	s := v1alpha1.Status{Phase: v1alpha1.Phase(m.GetPhase()), Reason: m.GetReason()}
+	if m.GetStoppedAt() != nil {
+		s.StoppedAt = m.GetStoppedAt().AsTime()
+	}
+
+	return s
 }
 
 func workspaceValue(m *Workspace) (v1alpha1.Workspace, error) {
@@ -133,7 +155,7 @@ func workspaceValue(m *Workspace) (v1alpha1.Workspace, error) {
 	return v1alpha1.Workspace{
 		Name:   v1alpha1.Name(m.GetName()),
 		Spec:   spec,
-		Status: v1alpha1.Status{Phase: v1alpha1.Phase(m.GetStatus().GetPhase()), Reason: m.GetStatus().GetReason()},
+		Status: statusValue(m.GetStatus()),
 	}, nil
 }
 

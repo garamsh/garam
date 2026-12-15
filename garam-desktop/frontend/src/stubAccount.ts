@@ -15,6 +15,7 @@ export const stubAccount: Pick<
   | "notifications"
   | "setNotification"
   | "web"
+  | "startWorkspace"
   | "orgs"
   | "defaultName"
   | "connect"
@@ -36,6 +37,7 @@ export const stubAccount: Pick<
     [kind]: on,
   }),
   web: async () => "https://garam.example",
+  startWorkspace: async () => {},
   orgs: async () => ({ state: OrgsState.OrgsAllowed, orgs: [] }),
   defaultName: async () => "",
   connect: () => new Promise(() => {}),

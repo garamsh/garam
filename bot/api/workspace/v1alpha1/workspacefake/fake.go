@@ -34,9 +34,11 @@ type Provider struct {
 type workspace struct {
 	spec  v1alpha1.Spec
 	phase v1alpha1.Phase
-	// reason is why its place stopped it, set by StopByPlace and cleared by a Start.
-	reason string
-	files  map[string][]byte
+	// reason is why its place stopped it and stoppedAt when, set by StopByPlace and cleared by a
+	// Start.
+	reason    string
+	stoppedAt time.Time
+	files     map[string][]byte
 }
 
 type snapshot struct {
@@ -182,9 +184,9 @@ func (p *Provider) Stop(_ context.Context, name v1alpha1.Name, _ time.Duration) 
 	return p.setPhase(name, v1alpha1.PhaseStopped)
 }
 
-// StopByPlace stops the workspace as its place would on its own, for reason, as a Machine its host
-// stops for its egress is (LIFE-6). A Start clears the reason.
-func (p *Provider) StopByPlace(name v1alpha1.Name, reason string) (v1alpha1.Workspace, error) {
+// StopByPlace stops the workspace as its place would on its own, for reason, at the place's time at,
+// as a Machine its host stops for its egress is (LIFE-6). A Start clears the reason and the time.
+func (p *Provider) StopByPlace(name v1alpha1.Name, reason string, at time.Time) (v1alpha1.Workspace, error) {
 	if reason == "" {
 		return v1alpha1.Workspace{}, fmt.Errorf("%w: a stop by the place names its reason", v1alpha1.ErrInvalid)
 	}
@@ -198,7 +200,7 @@ func (p *Provider) StopByPlace(name v1alpha1.Name, reason string) (v1alpha1.Work
 	if err != nil {
 		return v1alpha1.Workspace{}, err
 	}
-	w.reason = reason
+	w.reason, w.stoppedAt = reason, at
 
 	return w.answer(name), nil
 }
@@ -213,7 +215,7 @@ func (p *Provider) setPhase(name v1alpha1.Name, phase v1alpha1.Phase) (v1alpha1.
 	if phase == v1alpha1.PhaseStopped {
 		maps.DeleteFunc(w.files, func(file string, _ []byte) bool { return !inData(file) })
 	}
-	w.phase, w.reason = phase, ""
+	w.phase, w.reason, w.stoppedAt = phase, "", time.Time{}
 
 	return w.answer(name), nil
 }
@@ -440,7 +442,7 @@ func (w *workspace) answer(name v1alpha1.Name) v1alpha1.Workspace {
 		spec.Env[k] = v1alpha1.Redacted
 	}
 
-	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: w.phase, Reason: w.reason}}
+	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: w.phase, Reason: w.reason, StoppedAt: w.stoppedAt}}
 }
 
 func (s *snapshot) answer(name v1alpha1.Name) v1alpha1.Snapshot {

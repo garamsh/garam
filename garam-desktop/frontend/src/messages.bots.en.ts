@@ -182,6 +182,9 @@ export const botsEn = {
     "Its workspace was stopped because it filled the disk its plan gives it",
 
   "botScreen.dontPause": "Don’t pause",
+  "botScreen.startWorkspace": "Start workspace again",
+  "botScreen.workspaceAsked":
+    "Asked garam to start the workspace again. It starts once its place reads that.",
   "botScreen.gone": "This bot is no longer on this PC.",
   "botScreen.changeWaits": "A change to the bot waits for this task to end.",
   "botScreen.cancelChange": "Cancel the change",

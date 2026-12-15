@@ -1162,6 +1162,14 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "startBotWorkspace", Method: "POST", Path: "/orgs/{org}/bots/{bot}/start",
+		Words: []string{"bots"}, Verb: "start", Short: "Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.",
+		Args: []string{"bot"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStartBotWorkspaceRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "checkBotPermissions", Method: "POST", Path: "/orgs/{org}/bots/{bot}/permission-checks",
 		Words: []string{"bots", "permission-checks"}, Verb: "check", Short: "Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.",
 		Args: []string{"bot"}, FromOrg: true,

@@ -134,6 +134,9 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 	for _, tool := range read.Spec.Permissions.Tools {
 		declared.Tools = append(declared.Tools, tool.Name)
 	}
+	if read.Spec.WorkspaceStart != nil {
+		declared.WorkspaceStart = read.Spec.WorkspaceStart.Time
+	}
 	return declared, true, nil
 }
 

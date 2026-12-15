@@ -215,7 +215,9 @@ func TestValues_WIRE4(t *testing.T) {
 		Labels:       map[string]string{"example.com/owner": "me"},
 	}
 	provider := &scripted{workspace: v1alpha1.Workspace{
-		Name: "w", Spec: spec, Status: v1alpha1.Status{Phase: "later-phase", Reason: "because"},
+		Name: "w", Spec: spec, Status: v1alpha1.Status{
+			Phase: "later-phase", Reason: "because", StoppedAt: time.Date(2026, 12, 15, 1, 2, 3, 4, time.UTC),
+		},
 	}}
 	client := workspacewire.NewClient(serveProvider(t, provider))
 

@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.12.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.13.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -52,6 +52,12 @@ type BotSpec struct {
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
 	Pool string `json:"pool,omitempty"`
+
+	// WorkspaceStart is when someone answerable for the bot last asked that a workspace its place
+	// stopped on its own run again. The place starts such a workspace only where this is after the
+	// stop, so a stop that came after the word stays (START-1). Added in release 0.13.0.
+	// +optional
+	WorkspaceStart *metav1.Time `json:"workspaceStart,omitempty"`
 }
 
 // Persona is who the bot is: its whole definition, which the place writes into its home at every

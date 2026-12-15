@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -65,4 +66,23 @@ func (c *Client) Availability(ctx context.Context, b Bot, after *int64) (Availab
 		status = StatusUnknown
 	}
 	return Availability{Status: status, Reason: a.Reason, Version: a.Version, Since: a.Since, LastContactAt: a.LastContactAt}, nil
+}
+
+// StartWorkspace asks garam to start again the workspace that the place
+// of org's declared bot id stopped on its own (bot ADR 0093). garam
+// writes the word into the bot's declaration, and the place starts the
+// workspace once on it. Only one who may place the bot is answered.
+func (c *Client) StartWorkspace(ctx context.Context, org, id string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.StartBotWorkspaceWithResponse(ctx, org, id)
+	if err != nil {
+		return errorx.Wrap(err, "start a bot's workspace", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
 }

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -22,6 +23,9 @@ type AccessBot struct {
 	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
 	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
 	AuthKind string
+	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
+	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
+	WorkspaceStart time.Time
 }
 
 func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, bool) {
@@ -54,6 +58,9 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	answer := AccessBot{
 		UID: uid, Harness: bot.Spec.Agent.Harness, Attachments: slices.Clone(bot.Spec.Workspaces),
 		Egress: len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
+	}
+	if bot.Spec.WorkspaceStart != nil {
+		answer.WorkspaceStart = bot.Spec.WorkspaceStart.Time
 	}
 	for _, t := range bot.Spec.Permissions.Tools {
 		if t.Server == "" {

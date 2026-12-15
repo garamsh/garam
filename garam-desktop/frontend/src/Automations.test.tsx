@@ -16,6 +16,7 @@ import {
   type HubCore,
   Kind,
   type Participant,
+  type Schedule,
 } from "./hub";
 import { translate } from "./i18n";
 import { scheduleWords } from "./schedule";
@@ -33,14 +34,23 @@ const who = (id: string, kind: Participant["kind"], name: string) => ({
   look: "",
 });
 
+const org = { scope: "org", senders: null, contains: null };
+
 const daily: Automation = {
   id: "a1",
-  bot: "ada",
-  schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
-  text: "Summarise yesterday's mail",
-  on: true,
-  lastFiredAt: "2026-12-11T09:00:00",
-  nextAt: "2026-12-12T09:00:00",
+  spec: {
+    bot: "ada",
+    schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
+    on: true,
+    when: org,
+    allow: { tools: ["list_inbox"], outputs: ["mail"] },
+  },
+  instruction: "Summarise yesterday's mail",
+  status: {
+    lastFiredAt: "2026-12-11T09:00:00",
+    nextAt: "2026-12-12T09:00:00",
+    error: "",
+  },
 };
 
 // A hub that keeps automations as the core does: a change or a turn
@@ -51,8 +61,11 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
   const kept = (id: string, draft: AutomationDraft): Automation => ({
     ...draft,
     id,
-    lastFiredAt: all.find((one) => one.id === id)?.lastFiredAt ?? null,
-    nextAt: draft.on ? "2026-12-14T08:30:00" : null,
+    status: {
+      lastFiredAt: all.find((one) => one.id === id)?.status.lastFiredAt ?? null,
+      nextAt: draft.spec.on ? "2026-12-14T08:30:00" : null,
+      error: "",
+    },
   });
   const core: HubCore = {
     ...stubHub,
@@ -64,6 +77,7 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
       who("bo", Kind.KindBot, "Bo"),
     ],
     automations: async () => all,
+    automationFolder: async () => "/home/sam/.local/share/garam/automations",
     createAutomation: vi.fn(async (draft: AutomationDraft) => {
       const one = kept(`new${++made}`, draft);
       all = [...all, one];
@@ -101,21 +115,33 @@ test("creates a weekly automation for the chosen bot and lists it", async () => 
   fireEvent.click(screen.getByLabelText("Monday"));
   const save = screen.getByRole("button", { name: "Create automation" });
   expect(save).toHaveProperty("disabled", true);
-  fireEvent.change(screen.getByLabelText("Text"), {
+  fireEvent.change(screen.getByLabelText("Instruction"), {
     target: { value: "Plan the week" },
+  });
+  fireEvent.click(screen.getByLabelText("Mail"));
+  fireEvent.change(screen.getByLabelText("Other tools"), {
+    target: { value: "list_inbox, read_mail ," },
   });
   fireEvent.click(save);
 
   expect(core.createAutomation).toHaveBeenCalledWith({
-    bot: "bo",
-    schedule: {
-      every: Every.EveryWeek,
-      interval: 0,
-      at: "08:30",
-      days: [5, 1],
+    spec: {
+      bot: "bo",
+      schedule: {
+        every: Every.EveryWeek,
+        interval: 0,
+        at: "08:30",
+        days: [5, 1],
+      },
+      on: true,
+      when: org,
+      allow: {
+        tools: ["list_inbox", "read_mail"],
+        outputs: ["mail"],
+        all: false,
+      },
     },
-    text: "Plan the week",
-    on: true,
+    instruction: "Plan the week",
   });
   const row = within(
     await screen.findByRole("list", { name: "Automations" }),
@@ -144,7 +170,7 @@ test("keeps the form and says why when the hub refuses the text", async () => {
   fireEvent.change(screen.getByLabelText("Minutes between"), {
     target: { value: "15" },
   });
-  fireEvent.change(screen.getByLabelText("Text"), {
+  fireEvent.change(screen.getByLabelText("Instruction"), {
     target: { value: "A very long text" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Create automation" }));
@@ -152,17 +178,60 @@ test("keeps the form and says why when the hub refuses the text", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t save the automation: the text is longer than a message to a bot takes",
   );
-  expect((screen.getByLabelText("Text") as HTMLTextAreaElement).value).toBe(
-    "A very long text",
-  );
+  expect(
+    (screen.getByLabelText("Instruction") as HTMLTextAreaElement).value,
+  ).toBe("A very long text");
 });
 
-test("shows an automation's last firing and its next one", async () => {
+test("shows an automation's last firing and its next one, and the folder of its file", async () => {
   render(<Automations core={hubWith([daily])} />);
   const row = await screen.findByRole("listitem", { name: "Ada" });
   expect(within(row).getByText("Every day at 09:00")).toBeTruthy();
   expect(within(row).getByText(/Fri, Dec 11,? 09:00/)).toBeTruthy();
   expect(within(row).getByText(/Sat, Dec 12,? 09:00/)).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "Each automation is a markdown file in /home/sam/.local/share/garam/automations.",
+    ),
+  ).toBeTruthy();
+});
+
+test("says why an automation's last firing failed", async () => {
+  const failed: Automation = {
+    ...daily,
+    status: { ...daily.status, error: "the daemon is not running" },
+  };
+  render(<Automations core={hubWith([failed])} />);
+  const row = await screen.findByRole("listitem", { name: "Ada" });
+  expect(within(row).getByRole("alert").textContent).toBe(
+    "The last firing failed: the daemon is not running",
+  );
+});
+
+test("an automation from before keeps allowing every tool until that is unticked", async () => {
+  const before: Automation = {
+    ...daily,
+    spec: { ...daily.spec, allow: { tools: null, outputs: null, all: true } },
+  };
+  const core = hubWith([before]);
+  render(<Automations core={core} />);
+  const row = await screen.findByRole("listitem", { name: "Ada" });
+  fireEvent.click(within(row).getByRole("button", { name: "Change" }));
+  const every = screen.getByLabelText(
+    "Allow every tool, as this automation did before it was a file",
+  );
+  expect(screen.queryByLabelText("Mail")).toBeNull();
+  fireEvent.click(every);
+  fireEvent.click(screen.getByLabelText("Chat"));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
+    spec: {
+      ...before.spec,
+      allow: { tools: [], outputs: ["chat"], all: false },
+    },
+    instruction: before.instruction,
+  });
 });
 
 test("changes an automation's text and keeps the rest", async () => {
@@ -170,16 +239,17 @@ test("changes an automation's text and keeps the rest", async () => {
   render(<Automations core={core} />);
   const row = await screen.findByRole("listitem", { name: "Ada" });
   fireEvent.click(within(row).getByRole("button", { name: "Change" }));
-  fireEvent.change(screen.getByLabelText("Text"), {
+  fireEvent.change(screen.getByLabelText("Instruction"), {
     target: { value: "Summarise today's mail" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
-    bot: "ada",
-    schedule: daily.schedule,
-    text: "Summarise today's mail",
-    on: true,
+    spec: {
+      ...daily.spec,
+      allow: { tools: ["list_inbox"], outputs: ["mail"], all: false },
+    },
+    instruction: "Summarise today's mail",
   });
   expect(await screen.findByText("Summarise today's mail")).toBeTruthy();
 });
@@ -190,10 +260,8 @@ test("turns an automation off and on again", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
 
   expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
-    bot: "ada",
-    schedule: daily.schedule,
-    text: daily.text,
-    on: false,
+    spec: { ...daily.spec, on: false },
+    instruction: daily.instruction,
   });
   const row = screen.getByRole("listitem", { name: "Ada" });
   expect(await within(row).findByText("Off")).toBeTruthy();
@@ -204,7 +272,12 @@ test("turns an automation off and on again", async () => {
 });
 
 test("removes an automation only once the owner confirms", async () => {
-  const kept: Automation = { ...daily, id: "a2", bot: "bo", text: "Tidy" };
+  const kept: Automation = {
+    ...daily,
+    id: "a2",
+    spec: { ...daily.spec, bot: "bo" },
+    instruction: "Tidy",
+  };
   const core = hubWith([daily, kept]);
   render(<Automations core={core} />);
   const row = await screen.findByRole("listitem", { name: "Ada" });
@@ -226,7 +299,7 @@ test("removes an automation only once the owner confirms", async () => {
 });
 
 test("says a schedule in words", () => {
-  const of = (schedule: Partial<Automation["schedule"]>) =>
+  const of = (schedule: Partial<Schedule>) =>
     scheduleWords((word, values) => translate("en", word, values), {
       every: Every.EveryDay,
       interval: 0,

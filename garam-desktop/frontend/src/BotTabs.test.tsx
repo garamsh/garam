@@ -122,12 +122,15 @@ test("gives a connector to the bot and takes one back", async () => {
 test("lists only the bot's own automations", async () => {
   const one = (id: string, who: string): Automation => ({
     id,
-    bot: who,
-    schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
-    text: `${who}'s task`,
-    on: true,
-    lastFiredAt: null,
-    nextAt: null,
+    spec: {
+      bot: who,
+      schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
+      on: true,
+      when: { scope: "org", senders: null, contains: null },
+      allow: { tools: null, outputs: null },
+    },
+    instruction: `${who}'s task`,
+    status: { lastFiredAt: null, nextAt: null, error: "" },
   });
   const core = {
     ...stubCore(),

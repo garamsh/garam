@@ -6,37 +6,36 @@
 import * as time$0 from "../../../../../../time/models.js";
 
 /**
- * Automation is one text the owner has the hub chat to a bot on a
- * schedule.
+ * Allow is what the task an automation's firing gives may call: the
+ * tools it names, by the names the bot's model reads, and the tools of
+ * each output it names. An empty list allows nothing. All allows every
+ * tool; only an automation converted from before keeps it, as what it
+ * did then (ADR-0320).
  */
-export interface Automation {
-    "id": string;
-    "bot": string;
-    "schedule": Schedule;
-    "text": string;
-    "on": boolean;
-
-    /**
-     * LastFiredAt is when it last fired, nil for one that never did.
-     */
-    "lastFiredAt": string | null;
-
-    /**
-     * NextAt is when it fires next, nil for one turned off: its first
-     * due time after Since, or the time it was read at where that has
-     * come. The hub answers it and keeps none.
-     */
-    "nextAt": string | null;
+export interface Allow {
+    "tools": string[] | null;
+    "outputs": string[] | null;
+    "all"?: boolean;
 }
 
 /**
- * Draft is what the owner says of an automation.
+ * Condition is what a message has to meet to wake an automation: from
+ * within Scope, from one of Senders where it names any, and holding
+ * every word of Contains, in any case, where it names any.
+ */
+export interface Condition {
+    "scope": string;
+    "senders": string[] | null;
+    "contains": string[] | null;
+}
+
+/**
+ * Draft is what the owner says of an automation: its spec and its
+ * instruction.
  */
 export interface Draft {
-    "bot": string;
-    "schedule": Schedule;
-    "text": string;
-    "on": boolean;
+    "spec": Spec;
+    "instruction": string;
 }
 
 /**
@@ -58,6 +57,17 @@ export enum Every {
 };
 
 /**
+ * Resource is one automation: its spec, its status, and the instruction
+ * the owner wrote in plain words, the body of its file.
+ */
+export interface Resource {
+    "id": string;
+    "spec": Spec;
+    "status": Status;
+    "instruction": string;
+}
+
+/**
  * Schedule says when an automation is due: every Interval minutes or
  * hours, daily at At, or weekly on Days at At. At is "HH:MM" in the
  * computer's local time.
@@ -67,4 +77,55 @@ export interface Schedule {
     "interval": number;
     "at": string;
     "days": time$0.Weekday[] | null;
+}
+
+/**
+ * Spec is what the owner says of an automation: the bot it chats to,
+ * when it fires, whether it is on, which signals wake it and what the
+ * task it gives may do. Each is a line of the head of its file.
+ */
+export interface Spec {
+    "bot": string;
+
+    /**
+     * Schedule is when it fires on its own; nil for none.
+     */
+    "schedule": Schedule | null;
+    "on": boolean;
+
+    /**
+     * When is the condition a message has to meet to wake it.
+     */
+    "when": Condition;
+
+    /**
+     * Allow is what the task a firing gives may call, nothing where it
+     * is empty.
+     */
+    "allow": Allow;
+}
+
+/**
+ * Status is what the hub records of an automation, kept apart from its
+ * spec.
+ */
+export interface Status {
+    /**
+     * LastFiredAt is when it last fired, nil for one that never did.
+     */
+    "lastFiredAt": string | null;
+
+    /**
+     * NextAt is when it fires next on its schedule, nil for one turned
+     * off or with none: its first due time after it last fired or was
+     * set, or the time it was read at where that has come. The hub
+     * answers it and keeps none.
+     */
+    "nextAt": string | null;
+
+    /**
+     * Error is why its last firing failed, or why its file cannot be
+     * read; empty for none.
+     */
+    "error": string;
 }

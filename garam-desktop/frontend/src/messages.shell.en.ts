@@ -149,10 +149,17 @@ export const shellEn = {
     "The server address holds a user, a password, a query or a fragment. Give a secret as the token instead.",
   "error.automation.schedule":
     "A schedule is every N minutes or hours, daily at a time, or weekly on days at a time.",
-  "error.automation.text": "An automation needs a text.",
-  "error.automation.long": "The text is longer than a message to a bot takes.",
+  "error.automation.text": "An automation needs an instruction.",
+  "error.automation.long":
+    "The instruction is longer than a message to a bot takes.",
   "error.automation.bot": "An automation is for a bot. Choose one.",
   "error.automation.unknown": "There is no such automation.",
+  "error.automation.when":
+    "A condition’s scope is the organization or anyone the message server can tell.",
+  "error.automation.allow":
+    "An allow list names tools and the outputs chat, mail, document and todo, and only an automation from before allows every tool.",
+  "error.automation.file":
+    "This file holds no automation: it opens with a head between --- lines that names its bot.",
   "error.document.canvas": "This canvas can’t be read as pages of elements.",
   "error.document.unknown_page": "The canvas has no such page.",
   "error.document.title":

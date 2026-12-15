@@ -76,19 +76,23 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
           automations: async () => [
             {
               id: "a",
-              bot: "b",
-              text: "Hi",
-              on: true,
-              schedule: {
-                every: "weekly",
-                interval: 0,
-                at: "09:00",
-                days: [1, 5],
+              spec: {
+                bot: "b",
+                on: true,
+                schedule: {
+                  every: "weekly",
+                  interval: 0,
+                  at: "09:00",
+                  days: [1, 5],
+                },
+                when: { scope: "org", senders: null, contains: null },
+                allow: { tools: null, outputs: null },
               },
-              lastFiredAt: "",
-              nextAt: "",
+              instruction: "Hi",
+              status: { lastFiredAt: "", nextAt: "", error: "" },
             },
           ],
+          automationFolder: async () => "/자동화",
         } as never
       }
     />,
@@ -98,6 +102,11 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
   expect(await screen.findByText("매주 월요일 및 금요일 09:00")).toBeTruthy();
   expect(screen.getByRole("button", { name: "끄기" })).toBeTruthy();
   expect(screen.getByText("없음")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "자동화는 하나하나 /자동화 안의 마크다운 파일입니다.",
+    ),
+  ).toBeTruthy();
 });
 
 test("Bot-to-bot limits is in Korean", async () => {
@@ -216,7 +225,9 @@ test("the automation form is in Korean", () => {
   expect(screen.getByLabelText("봇")).toBeTruthy();
   expect(screen.getByLabelText("반복")).toBeTruthy();
   expect(screen.getByLabelText("시각")).toBeTruthy();
-  expect(screen.getByLabelText("내용")).toBeTruthy();
+  expect(screen.getByLabelText("지시")).toBeTruthy();
+  expect(screen.getByLabelText("메일")).toBeTruthy();
+  expect(screen.getByLabelText("다른 도구")).toBeTruthy();
   expect(screen.getByRole("option", { name: "요일별" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "자동화 만들기" })).toBeTruthy();
 });

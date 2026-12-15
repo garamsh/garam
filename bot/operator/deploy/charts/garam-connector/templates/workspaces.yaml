@@ -57,4 +57,34 @@ subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}-connector
     namespace: {{ .Release.Namespace }}
+{{- if .Values.workspaces.pod.growDisk }}
+---
+# The Pod provider's read of the storage classes, cluster-wide, whether a claim grows in place (operator
+# ADR 0112, interface 3 LIFE-8): get and list, nothing written and no other kind.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-connector-storage-classes
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-connector-storage-classes
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-connector-storage-classes
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-connector
+    namespace: {{ .Release.Namespace }}
+{{- end }}
 {{- end }}

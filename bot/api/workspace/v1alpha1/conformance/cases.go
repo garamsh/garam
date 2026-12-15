@@ -35,6 +35,9 @@ func Cases() []Case {
 		{Requirement: "RUN-1", Name: "guest calls to a stopped workspace are refused", run: notRunning},
 		{Requirement: "DATA-1", Name: "the data volume survives a stop and a start", run: dataSurvives},
 		{Requirement: "LIFE-7", Name: "create replaces the workload and keeps the data volume", run: workloadReplaced},
+		{Requirement: "LIFE-8", Name: "a larger disk grows the data volume in place and keeps its data", run: diskGrown},
+		{Requirement: "LIFE-8", Name: "a larger disk is refused without the grow-disk capability", run: diskGrowthRefused},
+		{Requirement: "LIFE-8", Name: "a smaller disk is refused and the data kept", run: diskShrinkRefused},
 		{Requirement: "EXEC-1", Name: "exec returns the exit code and the output whole", run: execResult},
 		{Requirement: "EXEC-2", Name: "stdin reaches the command with the stdin capability", run: stdinTaken},
 		{Requirement: "EXEC-2", Name: "stdin is refused without the stdin capability", run: stdinRefused},
@@ -137,10 +140,11 @@ func createIdempotent(t *testing.T, e *env) {
 	if created {
 		t.Fatalf("Create again with the same spec reported created")
 	}
-	other := e.spec()
-	other.Resources.DiskBytes *= 2
-	_, _, err = e.Provider.Create(t.Context(), name, other)
-	wantErr(t, "Create with another disk", err, v1alpha1.ErrConflict)
+	larger := e.spec()
+	larger.Resources.DiskBytes *= 2
+	bigger := e.running(t, larger)
+	_, _, err = e.Provider.Create(t.Context(), bigger, e.spec())
+	wantErr(t, "Create with a smaller disk", err, v1alpha1.ErrConflict)
 }
 
 func workloadReplaced(t *testing.T, e *env) {
@@ -170,10 +174,79 @@ func workloadReplaced(t *testing.T, e *env) {
 	if created || again.Spec.Env["CONFORMANCE"] != v1alpha1.Redacted {
 		t.Fatalf("Create again with the new spec: created %v, env %v", created, again.Spec.Env)
 	}
-	bigger := other
-	bigger.Resources.DiskBytes *= 2
-	_, _, err = e.Provider.Create(t.Context(), name, bigger)
-	wantErr(t, "Create with another disk", err, v1alpha1.ErrConflict)
+}
+
+// diskGrown checks that a Create under a larger disk, and other env with it, grows the data volume in
+// place where the implementation reports GrowDisk: it keeps what the volume holds, answers created
+// false and the new spec, runs again, and a Create of the same spec again is idempotent (LIFE-8).
+func diskGrown(t *testing.T, e *env) {
+	if !e.caps.GrowDisk {
+		t.Skip("the implementation does not grow a data volume in place (Capabilities.GrowDisk is false)")
+	}
+	name := e.running(t, e.spec())
+	want := []byte("kept across a grown data volume\n")
+	wantNoErr(t, "WriteFile", e.Provider.WriteFile(t.Context(), name, file, want))
+	larger := e.spec()
+	larger.Resources.DiskBytes *= 2
+	larger.Env = map[string]string{"CONFORMANCE": "grown"}
+	ws, created, err := e.Provider.Create(t.Context(), name, larger)
+	wantNoErr(t, "Create with a larger disk", err)
+	if created || ws.Spec.Resources.DiskBytes != larger.Resources.DiskBytes {
+		t.Fatalf("Create with a larger disk: created %v, disk %d, want false and %d", created, ws.Spec.Resources.DiskBytes, larger.Resources.DiskBytes)
+	}
+	e.waitPhase(t, name, v1alpha1.PhaseRunning)
+	got, err := e.Provider.ReadFile(t.Context(), name, file)
+	wantNoErr(t, "ReadFile", err)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("ReadFile after the data volume grew: %q, want %q", got, want)
+	}
+	again, created, err := e.Provider.Create(t.Context(), name, larger)
+	wantNoErr(t, "Create again with the larger disk", err)
+	if created || again.Spec.Resources.DiskBytes != larger.Resources.DiskBytes {
+		t.Fatalf("Create again with the larger disk: created %v, disk %d", created, again.Spec.Resources.DiskBytes)
+	}
+}
+
+// diskGrowthRefused checks that an implementation without GrowDisk refuses a larger disk with
+// ErrConflict, as any other data difference, and keeps the data (LIFE-8).
+func diskGrowthRefused(t *testing.T, e *env) {
+	if e.caps.GrowDisk {
+		t.Skip("the implementation grows a data volume in place")
+	}
+	name := e.running(t, e.spec())
+	want := []byte("kept across a refused growth\n")
+	wantNoErr(t, "WriteFile", e.Provider.WriteFile(t.Context(), name, file, want))
+	larger := e.spec()
+	larger.Resources.DiskBytes *= 2
+	_, _, err := e.Provider.Create(t.Context(), name, larger)
+	wantErr(t, "Create with a larger disk", err, v1alpha1.ErrConflict)
+	got, err := e.Provider.ReadFile(t.Context(), name, file)
+	wantNoErr(t, "ReadFile", err)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("ReadFile after a refused growth: %q, want %q", got, want)
+	}
+}
+
+// diskShrinkRefused checks that every implementation refuses a smaller disk with ErrConflict and keeps
+// the data volume and what it holds (LIFE-8).
+func diskShrinkRefused(t *testing.T, e *env) {
+	larger := e.spec()
+	larger.Resources.DiskBytes *= 2
+	name := e.running(t, larger)
+	want := []byte("kept across a refused shrink\n")
+	wantNoErr(t, "WriteFile", e.Provider.WriteFile(t.Context(), name, file, want))
+	_, _, err := e.Provider.Create(t.Context(), name, e.spec())
+	wantErr(t, "Create with a smaller disk", err, v1alpha1.ErrConflict)
+	ws, err := e.Provider.Get(t.Context(), name)
+	wantNoErr(t, "Get", err)
+	if ws.Spec.Resources.DiskBytes != larger.Resources.DiskBytes {
+		t.Fatalf("Get after a refused shrink answered disk %d, want %d", ws.Spec.Resources.DiskBytes, larger.Resources.DiskBytes)
+	}
+	got, err := e.Provider.ReadFile(t.Context(), name, file)
+	wantNoErr(t, "ReadFile", err)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("ReadFile after a refused shrink: %q, want %q", got, want)
+	}
 }
 
 func createdRuns(t *testing.T, e *env) {

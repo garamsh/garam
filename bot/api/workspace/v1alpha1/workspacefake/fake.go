@@ -116,12 +116,14 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if w, ok := p.workspaces[name]; ok {
-		if difference := v1alpha1.DataDifference(w.spec, spec); difference != "" {
+		grows := p.caps.GrowDisk && v1alpha1.GrowsData(w.spec, spec)
+		if difference := v1alpha1.DataDifference(w.spec, spec); difference != "" && !grows {
 			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
 		}
 		if !v1alpha1.SameSpec(w.spec, spec) {
-			// The workload is replaced and the data volume kept (LIFE-7): what was outside it goes, as
-			// on a stop, and a running workspace runs again.
+			// The workload is replaced and the data volume kept (LIFE-7), grown where the spec asks a
+			// larger disk (LIFE-8): what was outside it goes, as on a stop, and a running workspace runs
+			// again. The fake's volume has no size of its own, so its files are what it keeps.
 			maps.DeleteFunc(w.files, func(file string, _ []byte) bool { return !inData(file) })
 			w.spec = clone(spec)
 		}

@@ -339,19 +339,32 @@ func SameSpec(a, b Spec) bool {
 
 // SameData reports whether a and b ask for the same data volume: its size and the snapshot it was
 // made from. A workspace that holds a spec SameData takes as b's, and SameSpec does not, has its
-// workload replaced by a Create of b, keeping its data volume (LIFE-7); any other is ErrConflict.
+// workload replaced by a Create of b, keeping its data volume (LIFE-7). One whose data volume b asks
+// grown, as GrowsData says, is grown by an implementation that reports Capabilities.GrowDisk
+// (LIFE-8); any other is ErrConflict.
 func SameData(a, b Spec) bool {
 	return a.Resources.DiskBytes == b.Resources.DiskBytes && a.FromSnapshot == b.FromSnapshot
 }
 
+// GrowsData reports whether b asks the data volume a holds, larger: the same snapshot and a disk of
+// more bytes. An implementation that reports Capabilities.GrowDisk grows such a volume in place on a
+// Create of b, and replaces the workload as LIFE-7 does for the rest of b (LIFE-8).
+func GrowsData(a, b Spec) bool {
+	return a.FromSnapshot == b.FromSnapshot && b.Resources.DiskBytes > a.Resources.DiskBytes
+}
+
 // DataDifference names what of the data volume b asks for differs from a's, for a refusal's words,
-// or "" where SameData takes them as one.
+// or "" where SameData takes them as one. A larger disk is named as one the implementation does not
+// grow in place, since one that does answers no refusal for it (LIFE-8), and a smaller one as a
+// shrink, which no implementation makes.
 func DataDifference(a, b Spec) string {
 	switch {
-	case a.Resources.DiskBytes != b.Resources.DiskBytes:
-		return fmt.Sprintf("its data volume is %d bytes and the spec asks %d", a.Resources.DiskBytes, b.Resources.DiskBytes)
 	case a.FromSnapshot != b.FromSnapshot:
 		return fmt.Sprintf("its data volume was made from snapshot %q and the spec names %q", a.FromSnapshot, b.FromSnapshot)
+	case b.Resources.DiskBytes > a.Resources.DiskBytes:
+		return fmt.Sprintf("its data volume is %d bytes and the spec asks %d, which this place does not grow in place", a.Resources.DiskBytes, b.Resources.DiskBytes)
+	case b.Resources.DiskBytes < a.Resources.DiskBytes:
+		return fmt.Sprintf("its data volume is %d bytes and the spec asks %d, and a data volume never shrinks", a.Resources.DiskBytes, b.Resources.DiskBytes)
 	}
 
 	return ""

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	storagev1 "k8s.io/api/storage/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -19,6 +20,7 @@ import (
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
+	"k8s.io/utils/ptr"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -223,6 +225,142 @@ func TestCapabilitiesFollowTheClusterAndTheConfiguration(t *testing.T) {
 			assert.Equal(t, v1alpha1.Capabilities{Egress: tc.egress, Snapshot: tc.snapshots, Stdin: true, Labels: true, BoundedRead: true}, caps)
 		})
 	}
+}
+
+// storageClass adds a storage class to the fixture's cluster, the default one where def is set.
+func (f *fixture) storageClass(t *testing.T, name string, def, expands bool) {
+	t.Helper()
+	class := &storagev1.StorageClass{ObjectMeta: metav1.ObjectMeta{Name: name}, Provisioner: "example.com/csi", AllowVolumeExpansion: ptr.To(expands)}
+	if def {
+		class.Annotations = map[string]string{"storageclass.kubernetes.io/is-default-class": "true"}
+	}
+	_, err := f.kube.StorageV1().StorageClasses().Create(t.Context(), class, metav1.CreateOptions{})
+	require.NoError(t, err)
+}
+
+// GrowDisk follows the default storage class, which a claim the provider makes gets, and a place that
+// gave the provider no right to read classes grows none (LIFE-8, bot ADR 0094).
+func TestCapabilitiesGrowDiskFollowsTheDefaultStorageClass(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		classes func(*testing.T, *fixture)
+		want    bool
+	}{
+		{"no class", func(*testing.T, *fixture) {}, false},
+		{"default expands", func(t *testing.T, f *fixture) { f.storageClass(t, "fast", true, true) }, true},
+		{"default does not expand", func(t *testing.T, f *fixture) { f.storageClass(t, "fixed", true, false) }, false},
+		{"only another class expands", func(t *testing.T, f *fixture) {
+			f.storageClass(t, "fixed", true, false)
+			f.storageClass(t, "fast", false, true)
+		}, false},
+		{"reading classes is forbidden", func(t *testing.T, f *fixture) {
+			f.storageClass(t, "fast", true, true)
+			f.kube.PrependReactor("list", "storageclasses", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, apierrors.NewForbidden(storagev1.Resource("storageclasses"), "", errors.New("no ClusterRole"))
+			})
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, false, false)
+			tc.classes(t, f)
+			caps, err := f.provider.Capabilities(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, caps.GrowDisk)
+		})
+	}
+}
+
+// A class read stands a short while, so a Create, which reads the capabilities, does not read the
+// cluster's classes each time.
+func TestCapabilitiesReadTheStorageClassesAtMostOnceAWhile(t *testing.T) {
+	f := newFixture(t, false, false)
+	now := time.Now()
+	f.provider.classes.now = func() time.Time { return now }
+	f.storageClass(t, "fast", true, false)
+	caps, err := f.provider.Capabilities(t.Context())
+	require.NoError(t, err)
+	require.False(t, caps.GrowDisk)
+
+	class, err := f.kube.StorageV1().StorageClasses().Get(t.Context(), "fast", metav1.GetOptions{})
+	require.NoError(t, err)
+	class.AllowVolumeExpansion = ptr.To(true)
+	_, err = f.kube.StorageV1().StorageClasses().Update(t.Context(), class, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	caps, err = f.provider.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.False(t, caps.GrowDisk, "the class as read a moment ago")
+
+	now = now.Add(classCacheFor)
+	caps, err = f.provider.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.True(t, caps.GrowDisk, "the class read again once its read is old")
+}
+
+// A larger disk grows the claim in place where its class allows expansion: the claim, which binds the
+// data volume, is the one the workspace had, its storage request is the larger disk, and the Pod is made
+// again on it; a smaller disk after it is refused and leaves the claim as it is (LIFE-8, garamsh/garam#2935).
+func TestCreateUnderALargerDiskGrowsTheClaimWhereItsClassAllows(t *testing.T) {
+	f := newFixture(t, false, false)
+	f.storageClass(t, "fast", true, true)
+	ctx := t.Context()
+	_, _, err := f.provider.Create(ctx, "one", testSpec())
+	require.NoError(t, err)
+	f.run(t, "one")
+	before, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+
+	larger := testSpec()
+	larger.Resources.DiskBytes = 2 << 30
+	larger.Image = "registry.example/image@sha256:" + strings.Repeat("c", 64)
+	ws, created, err := f.provider.Create(ctx, "one", larger)
+	require.NoError(t, err)
+	assert.False(t, created)
+	assert.Equal(t, larger.Resources, ws.Spec.Resources, "the read answers the larger disk")
+
+	claim, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, before.UID, claim.UID, "the claim, and the data volume it binds, is kept")
+	storage := claim.Spec.Resources.Requests[corev1.ResourceStorage]
+	assert.Equal(t, "2Gi", storage.String(), "the claim asks the larger disk")
+	pod, err := f.kube.CoreV1().Pods(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, larger.Image, pod.Spec.Containers[0].Image, "the Pod is made again under the new spec")
+	assert.Equal(t, "one", pod.Spec.Volumes[0].PersistentVolumeClaim.ClaimName, "on the same claim")
+
+	_, created, err = f.provider.Create(ctx, "one", larger)
+	require.NoError(t, err)
+	assert.False(t, created, "the larger disk is now the workspace's")
+
+	_, _, err = f.provider.Create(ctx, "one", testSpec())
+	require.ErrorIs(t, err, v1alpha1.ErrConflict, "a smaller disk")
+	assert.Contains(t, err.Error(), "never shrinks")
+	claim, err = f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	storage = claim.Spec.Resources.Requests[corev1.ResourceStorage]
+	assert.Equal(t, "2Gi", storage.String(), "a refused shrink leaves the claim")
+}
+
+// A claim whose class allows no expansion keeps refusing a larger disk, naming its class, and is left as
+// it is (LIFE-8).
+func TestCreateUnderALargerDiskIsRefusedWhereTheClassDoesNotAllow(t *testing.T) {
+	f := newFixture(t, false, false)
+	f.storageClass(t, "fixed", true, false)
+	ctx := t.Context()
+	_, _, err := f.provider.Create(ctx, "one", testSpec())
+	require.NoError(t, err)
+
+	larger := testSpec()
+	larger.Resources.DiskBytes = 2 << 30
+	_, _, err = f.provider.Create(ctx, "one", larger)
+	require.ErrorIs(t, err, v1alpha1.ErrConflict)
+	assert.Contains(t, err.Error(), `storage class "fixed" does not allow volume expansion`)
+	claim, err := f.kube.CoreV1().PersistentVolumeClaims(testNamespace).Get(ctx, "one", metav1.GetOptions{})
+	require.NoError(t, err)
+	storage := claim.Spec.Resources.Requests[corev1.ResourceStorage]
+	assert.Equal(t, "1Gi", storage.String())
+	held, err := specOf(claim)
+	require.NoError(t, err)
+	assert.Equal(t, testSpec().Resources, held.Resources, "the claim records the spec it had")
 }
 
 func TestStopEndsThePodAndKeepsTheClaim(t *testing.T) {

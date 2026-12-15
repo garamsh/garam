@@ -201,6 +201,12 @@ workspaces:
     # protocol tcp or udp, endPort optional. They name Pod or host addresses after DNAT, never a
     # Service's address. The chart refuses a list without a rule to port 53.
     egress: []
+    # growDisk gives the connector get and list on StorageClasses, cluster-wide, the one cluster right a
+    # Pod workspace's provider reads, so a workspace whose WorkspaceClass's disk grows has its claim
+    # grown in place, with its data, where its storage class allows volume expansion (operator ADR
+    # 0112, interface 3 LIFE-8). Off, the chart renders no cluster right for it and a larger disk is
+    # refused, naming why, as before.
+    growDisk: false
   # mvmd is the mvmd Machine provider's workspaces, where connector.mvmd is enabled. A Machine runs
   # outside the cluster, so its URLs and egress are ones it reaches from there. All three are required
   # there, egress as pod.egress is, and refused where connector.mvmd is off.

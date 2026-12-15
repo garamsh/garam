@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.14.0"
+const SpecRelease = "0.15.0"
 
 // DataPath is where a workspace's data volume is mounted: what survives a stop, a start and a
 // restore is under it (DATA-1, SNAP-2).
@@ -24,7 +24,9 @@ type Provider interface {
 	// false when name already holds the same spec (LIFE-1). Where name holds a spec that differs
 	// from spec only in what SameData does not compare, its workload is replaced by one of spec and
 	// its data volume kept, created false; an implementation whose backend cannot answers
-	// ErrConflict, as it does for a spec with another data volume (LIFE-7).
+	// ErrConflict, as it does for a spec with another data volume (LIFE-7). An implementation that
+	// reports Capabilities.GrowDisk grows the data volume in place, keeping what it holds, for a spec
+	// GrowsData takes as the held one's grown, created false; a smaller disk is ErrConflict (LIFE-8).
 	Create(ctx context.Context, name Name, spec Spec) (ws Workspace, created bool, err error)
 	// Get returns the workspace name.
 	Get(ctx context.Context, name Name) (Workspace, error)
@@ -96,6 +98,11 @@ type Capabilities struct {
 	// gateway puts the value of each named secret of the caller's in place of its placeholder, for the
 	// hosts the secret is allowed for (GATE-2). Without it, only a spec with none is taken.
 	SecretBindings bool
+	// GrowDisk is whether a Create under a spec whose disk is larger than the held one's, and whose data
+	// volume is otherwise the same, grows the data volume in place and keeps what it holds (release
+	// 0.15.0, LIFE-8). Without it, such a Create is ErrConflict as any other data difference is. A
+	// smaller disk is ErrConflict either way.
+	GrowDisk bool
 }
 
 // BoundedReader is the read a caller makes of a file it does not trust the workspace to have

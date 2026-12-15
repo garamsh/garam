@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -197,6 +198,32 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 		if binding.Namespace == workspaceNamespace && binding.RoleRef.Name != found[0].Name {
 			t.Errorf("RoleBinding %s binds %s in the workspace namespace", binding.Name, binding.RoleRef.Name)
 		}
+	}
+}
+
+// With workspaces.pod.growDisk the connector reads the storage classes cluster-wide, and nothing else:
+// the one cluster right is get and list on StorageClasses, bound to the connector's ServiceAccount
+// alone (operator ADR 0112). Off, the default, the chart renders none
+// (TestChart_RendersNoClusterRightAndNoInboundPathFromOutside).
+func TestChart_GrantsTheConnectorTheStorageClassesReadAloneWhereGrowDiskIsOn(t *testing.T) {
+	objects := render(t, append(slices.Clone(workspaceValues), "--set=workspaces.pod.growDisk=true")...)
+	name := releaseName + "-connector-storage-classes"
+	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+		t.Fatalf("the cluster rights rendered = %q, want the connector's storage classes ClusterRole and its binding",
+			found)
+	}
+	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
+	want := []rbacv1.PolicyRule{
+		{APIGroups: []string{"storage.k8s.io"}, Resources: []string{"storageclasses"}, Verbs: []string{"get", "list"}},
+	}
+	if !reflect.DeepEqual(role.Rules, want) {
+		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
+	}
+	binding := named[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding", "", name)
+	if binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
+			binding.RoleRef.Name, binding.Subjects, name)
 	}
 }
 

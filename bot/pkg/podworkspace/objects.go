@@ -74,7 +74,7 @@ func claimFor(name v1alpha1.Name, spec v1alpha1.Spec, ns string) (*corev1.Persis
 		Spec: corev1.PersistentVolumeClaimSpec{
 			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 			Resources: corev1.VolumeResourceRequirements{
-				Requests: corev1.ResourceList{corev1.ResourceStorage: *resource.NewQuantity(int64(spec.Resources.DiskBytes), resource.BinarySI)},
+				Requests: corev1.ResourceList{corev1.ResourceStorage: storageOf(spec)},
 			},
 		},
 	}
@@ -87,6 +87,11 @@ func claimFor(name v1alpha1.Name, spec v1alpha1.Spec, ns string) (*corev1.Persis
 	}
 
 	return claim, nil
+}
+
+// storageOf is the storage a claim requests for spec's data volume.
+func storageOf(spec v1alpha1.Spec) resource.Quantity {
+	return *resource.NewQuantity(int64(spec.Resources.DiskBytes), resource.BinarySI)
 }
 
 func specOf(claim *corev1.PersistentVolumeClaim) (v1alpha1.Spec, error) {

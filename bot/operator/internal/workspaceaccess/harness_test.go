@@ -395,6 +395,8 @@ type options struct {
 	maxDials       int
 	bindingFresh   time.Duration
 	dialTimeout    time.Duration
+	// growDisk has the place's provider grow a data volume in place (interface 3 LIFE-8).
+	growDisk bool
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -410,7 +412,7 @@ func newHarness(t *testing.T, o options) *harness {
 		api:        &apiServer{key: key, pods: map[string]heldPod{}, markers: map[string]heldPod{}},
 		namespaces: &namespaces{bots: map[workspaceaccess.Bot]workspaceaccess.Declared{}, unclaimed: map[string]bool{}},
 		provider: &provider{
-			Provider: workspacefake.New(workspace.Capabilities{Labels: true}), failWith: map[string]error{},
+			Provider: workspacefake.New(workspace.Capabilities{Labels: true, GrowDisk: o.growDisk}), failWith: map[string]error{},
 			calls: map[string]int{},
 		},
 		issuer: &issuer{catalog: []workspaceaccess.PlaceTool{{Name: "github"}}},

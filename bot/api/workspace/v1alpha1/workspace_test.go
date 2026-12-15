@@ -146,6 +146,27 @@ func TestSameSpec_LIFE1(t *testing.T) {
 	}
 }
 
+// A larger disk on the same snapshot is a growth, which an implementation with GrowDisk makes in place;
+// a smaller disk and another snapshot are not, and each refusal names which it is (LIFE-8).
+func TestGrowsData_LIFE8(t *testing.T) {
+	held := valid()
+	larger, smaller, restored := valid(), valid(), valid()
+	larger.Resources.DiskBytes *= 2
+	smaller.Resources.DiskBytes /= 2
+	restored.FromSnapshot = "snap"
+	restored.Resources.DiskBytes *= 2
+
+	assert.True(t, v1alpha1.GrowsData(held, larger))
+	assert.False(t, v1alpha1.GrowsData(held, smaller), "a smaller disk is no growth")
+	assert.False(t, v1alpha1.GrowsData(held, held), "the same disk is no growth")
+	assert.False(t, v1alpha1.GrowsData(held, restored), "a larger disk from another snapshot is another data volume")
+
+	assert.Contains(t, v1alpha1.DataDifference(held, larger), "does not grow in place")
+	assert.Contains(t, v1alpha1.DataDifference(held, smaller), "never shrinks")
+	assert.Contains(t, v1alpha1.DataDifference(held, restored), "snapshot")
+	assert.Empty(t, v1alpha1.DataDifference(held, held))
+}
+
 func TestCheckPath_FILE1(t *testing.T) {
 	for _, ok := range []string{"/workspace/a", "/run/garam-bot/agent/token", "/procfs"} {
 		assert.NoError(t, v1alpha1.CheckPath(ok), ok)

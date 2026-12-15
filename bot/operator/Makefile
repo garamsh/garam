@@ -442,14 +442,14 @@ chart-check: helm setup-envtest ## Render and install the connector chart, and c
 
 .PHONY: build
 build: manifests generate fmt vet ## Build the manager, connector, model gateway and tool proxy binaries.
-	go build -o bin/manager cmd/main.go
+	go build -o bin/manager ./cmd
 	go build -o bin/connector ./cmd/connector
 	go build -o bin/model-gateway ./cmd/model-gateway
 	go build -o bin/tool-proxy ./cmd/tool-proxy
 
 .PHONY: run
 run: manifests generate fmt vet ## Run a controller from your host.
-	go run ./cmd/main.go
+	go run ./cmd
 
 # If you wish to build the manager image targeting other platforms you can use the --platform flag.
 # (i.e. docker build --platform linux/arm64). However, you must enable docker buildKit for it.

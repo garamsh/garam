@@ -14,6 +14,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -488,9 +489,12 @@ func (x *Workspace) GetStatus() *Status {
 }
 
 type Status struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Phase         string                 `protobuf:"bytes,1,opt,name=phase,proto3" json:"phase,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Phase  string                 `protobuf:"bytes,1,opt,name=phase,proto3" json:"phase,omitempty"`
+	Reason string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// When the place stopped a workspace it stopped on its own, absent on any other (LIFE-6, release
+	// 0.16.0).
+	StoppedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=stopped_at,json=stoppedAt,proto3" json:"stopped_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -537,6 +541,13 @@ func (x *Status) GetReason() string {
 		return x.Reason
 	}
 	return ""
+}
+
+func (x *Status) GetStoppedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StoppedAt
+	}
+	return nil
 }
 
 type VolumeSnapshot struct {
@@ -2138,7 +2149,7 @@ var File_api_workspace_v1alpha1_workspacewire_provider_proto protoreflect.FileDe
 
 const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\n" +
-	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\"\x87\x05\n" +
+	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x87\x05\n" +
 	"\x04Spec\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12A\n" +
 	"\tresources\x18\x02 \x01(\v2#.garam.workspace.v1alpha1.ResourcesR\tresources\x129\n" +
@@ -2180,10 +2191,12 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\tWorkspace\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1e.garam.workspace.v1alpha1.SpecR\x04spec\x128\n" +
-	"\x06status\x18\x03 \x01(\v2 .garam.workspace.v1alpha1.StatusR\x06status\"6\n" +
+	"\x06status\x18\x03 \x01(\v2 .garam.workspace.v1alpha1.StatusR\x06status\"q\n" +
 	"\x06Status\x12\x14\n" +
 	"\x05phase\x18\x01 \x01(\tR\x05phase\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x8f\x01\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x129\n" +
+	"\n" +
+	"stopped_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\"\x8f\x01\n" +
 	"\x0eVolumeSnapshot\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
 	"\tworkspace\x18\x02 \x01(\tR\tworkspace\x12\x1d\n" +
@@ -2350,7 +2363,8 @@ var file_api_workspace_v1alpha1_workspacewire_provider_proto_goTypes = []any{
 	(*DeleteSnapshotResponse)(nil), // 38: garam.workspace.v1alpha1.DeleteSnapshotResponse
 	nil,                            // 39: garam.workspace.v1alpha1.Spec.EnvEntry
 	nil,                            // 40: garam.workspace.v1alpha1.Spec.LabelsEntry
-	(*durationpb.Duration)(nil),    // 41: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),  // 41: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),    // 42: google.protobuf.Duration
 }
 var file_api_workspace_v1alpha1_workspacewire_provider_proto_depIdxs = []int32{
 	3,  // 0: garam.workspace.v1alpha1.Spec.resources:type_name -> garam.workspace.v1alpha1.Resources
@@ -2362,51 +2376,52 @@ var file_api_workspace_v1alpha1_workspacewire_provider_proto_depIdxs = []int32{
 	5,  // 6: garam.workspace.v1alpha1.EgressRule.ports:type_name -> garam.workspace.v1alpha1.PortRange
 	0,  // 7: garam.workspace.v1alpha1.Workspace.spec:type_name -> garam.workspace.v1alpha1.Spec
 	7,  // 8: garam.workspace.v1alpha1.Workspace.status:type_name -> garam.workspace.v1alpha1.Status
-	0,  // 9: garam.workspace.v1alpha1.CreateRequest.spec:type_name -> garam.workspace.v1alpha1.Spec
-	6,  // 10: garam.workspace.v1alpha1.CreateResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	6,  // 11: garam.workspace.v1alpha1.GetResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	6,  // 12: garam.workspace.v1alpha1.ListResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	6,  // 13: garam.workspace.v1alpha1.StartResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	41, // 14: garam.workspace.v1alpha1.StopRequest.grace:type_name -> google.protobuf.Duration
-	6,  // 15: garam.workspace.v1alpha1.StopResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
-	41, // 16: garam.workspace.v1alpha1.ExecRequest.timeout:type_name -> google.protobuf.Duration
-	8,  // 17: garam.workspace.v1alpha1.SnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
-	8,  // 18: garam.workspace.v1alpha1.GetSnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
-	9,  // 19: garam.workspace.v1alpha1.Provider.Info:input_type -> garam.workspace.v1alpha1.InfoRequest
-	11, // 20: garam.workspace.v1alpha1.Provider.Capabilities:input_type -> garam.workspace.v1alpha1.CapabilitiesRequest
-	13, // 21: garam.workspace.v1alpha1.Provider.Create:input_type -> garam.workspace.v1alpha1.CreateRequest
-	15, // 22: garam.workspace.v1alpha1.Provider.Get:input_type -> garam.workspace.v1alpha1.GetRequest
-	17, // 23: garam.workspace.v1alpha1.Provider.List:input_type -> garam.workspace.v1alpha1.ListRequest
-	19, // 24: garam.workspace.v1alpha1.Provider.Start:input_type -> garam.workspace.v1alpha1.StartRequest
-	21, // 25: garam.workspace.v1alpha1.Provider.Stop:input_type -> garam.workspace.v1alpha1.StopRequest
-	23, // 26: garam.workspace.v1alpha1.Provider.Delete:input_type -> garam.workspace.v1alpha1.DeleteRequest
-	25, // 27: garam.workspace.v1alpha1.Provider.Exec:input_type -> garam.workspace.v1alpha1.ExecRequest
-	27, // 28: garam.workspace.v1alpha1.Provider.ReadFile:input_type -> garam.workspace.v1alpha1.ReadFileRequest
-	29, // 29: garam.workspace.v1alpha1.Provider.WriteFile:input_type -> garam.workspace.v1alpha1.WriteFileRequest
-	31, // 30: garam.workspace.v1alpha1.Provider.Dial:input_type -> garam.workspace.v1alpha1.DialRequest
-	33, // 31: garam.workspace.v1alpha1.Provider.Snapshot:input_type -> garam.workspace.v1alpha1.SnapshotRequest
-	35, // 32: garam.workspace.v1alpha1.Provider.GetSnapshot:input_type -> garam.workspace.v1alpha1.GetSnapshotRequest
-	37, // 33: garam.workspace.v1alpha1.Provider.DeleteSnapshot:input_type -> garam.workspace.v1alpha1.DeleteSnapshotRequest
-	10, // 34: garam.workspace.v1alpha1.Provider.Info:output_type -> garam.workspace.v1alpha1.InfoResponse
-	12, // 35: garam.workspace.v1alpha1.Provider.Capabilities:output_type -> garam.workspace.v1alpha1.CapabilitiesResponse
-	14, // 36: garam.workspace.v1alpha1.Provider.Create:output_type -> garam.workspace.v1alpha1.CreateResponse
-	16, // 37: garam.workspace.v1alpha1.Provider.Get:output_type -> garam.workspace.v1alpha1.GetResponse
-	18, // 38: garam.workspace.v1alpha1.Provider.List:output_type -> garam.workspace.v1alpha1.ListResponse
-	20, // 39: garam.workspace.v1alpha1.Provider.Start:output_type -> garam.workspace.v1alpha1.StartResponse
-	22, // 40: garam.workspace.v1alpha1.Provider.Stop:output_type -> garam.workspace.v1alpha1.StopResponse
-	24, // 41: garam.workspace.v1alpha1.Provider.Delete:output_type -> garam.workspace.v1alpha1.DeleteResponse
-	26, // 42: garam.workspace.v1alpha1.Provider.Exec:output_type -> garam.workspace.v1alpha1.ExecResponse
-	28, // 43: garam.workspace.v1alpha1.Provider.ReadFile:output_type -> garam.workspace.v1alpha1.ReadFileResponse
-	30, // 44: garam.workspace.v1alpha1.Provider.WriteFile:output_type -> garam.workspace.v1alpha1.WriteFileResponse
-	32, // 45: garam.workspace.v1alpha1.Provider.Dial:output_type -> garam.workspace.v1alpha1.DialResponse
-	34, // 46: garam.workspace.v1alpha1.Provider.Snapshot:output_type -> garam.workspace.v1alpha1.SnapshotResponse
-	36, // 47: garam.workspace.v1alpha1.Provider.GetSnapshot:output_type -> garam.workspace.v1alpha1.GetSnapshotResponse
-	38, // 48: garam.workspace.v1alpha1.Provider.DeleteSnapshot:output_type -> garam.workspace.v1alpha1.DeleteSnapshotResponse
-	34, // [34:49] is the sub-list for method output_type
-	19, // [19:34] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	41, // 9: garam.workspace.v1alpha1.Status.stopped_at:type_name -> google.protobuf.Timestamp
+	0,  // 10: garam.workspace.v1alpha1.CreateRequest.spec:type_name -> garam.workspace.v1alpha1.Spec
+	6,  // 11: garam.workspace.v1alpha1.CreateResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	6,  // 12: garam.workspace.v1alpha1.GetResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	6,  // 13: garam.workspace.v1alpha1.ListResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	6,  // 14: garam.workspace.v1alpha1.StartResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	42, // 15: garam.workspace.v1alpha1.StopRequest.grace:type_name -> google.protobuf.Duration
+	6,  // 16: garam.workspace.v1alpha1.StopResponse.workspace:type_name -> garam.workspace.v1alpha1.Workspace
+	42, // 17: garam.workspace.v1alpha1.ExecRequest.timeout:type_name -> google.protobuf.Duration
+	8,  // 18: garam.workspace.v1alpha1.SnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
+	8,  // 19: garam.workspace.v1alpha1.GetSnapshotResponse.snapshot:type_name -> garam.workspace.v1alpha1.VolumeSnapshot
+	9,  // 20: garam.workspace.v1alpha1.Provider.Info:input_type -> garam.workspace.v1alpha1.InfoRequest
+	11, // 21: garam.workspace.v1alpha1.Provider.Capabilities:input_type -> garam.workspace.v1alpha1.CapabilitiesRequest
+	13, // 22: garam.workspace.v1alpha1.Provider.Create:input_type -> garam.workspace.v1alpha1.CreateRequest
+	15, // 23: garam.workspace.v1alpha1.Provider.Get:input_type -> garam.workspace.v1alpha1.GetRequest
+	17, // 24: garam.workspace.v1alpha1.Provider.List:input_type -> garam.workspace.v1alpha1.ListRequest
+	19, // 25: garam.workspace.v1alpha1.Provider.Start:input_type -> garam.workspace.v1alpha1.StartRequest
+	21, // 26: garam.workspace.v1alpha1.Provider.Stop:input_type -> garam.workspace.v1alpha1.StopRequest
+	23, // 27: garam.workspace.v1alpha1.Provider.Delete:input_type -> garam.workspace.v1alpha1.DeleteRequest
+	25, // 28: garam.workspace.v1alpha1.Provider.Exec:input_type -> garam.workspace.v1alpha1.ExecRequest
+	27, // 29: garam.workspace.v1alpha1.Provider.ReadFile:input_type -> garam.workspace.v1alpha1.ReadFileRequest
+	29, // 30: garam.workspace.v1alpha1.Provider.WriteFile:input_type -> garam.workspace.v1alpha1.WriteFileRequest
+	31, // 31: garam.workspace.v1alpha1.Provider.Dial:input_type -> garam.workspace.v1alpha1.DialRequest
+	33, // 32: garam.workspace.v1alpha1.Provider.Snapshot:input_type -> garam.workspace.v1alpha1.SnapshotRequest
+	35, // 33: garam.workspace.v1alpha1.Provider.GetSnapshot:input_type -> garam.workspace.v1alpha1.GetSnapshotRequest
+	37, // 34: garam.workspace.v1alpha1.Provider.DeleteSnapshot:input_type -> garam.workspace.v1alpha1.DeleteSnapshotRequest
+	10, // 35: garam.workspace.v1alpha1.Provider.Info:output_type -> garam.workspace.v1alpha1.InfoResponse
+	12, // 36: garam.workspace.v1alpha1.Provider.Capabilities:output_type -> garam.workspace.v1alpha1.CapabilitiesResponse
+	14, // 37: garam.workspace.v1alpha1.Provider.Create:output_type -> garam.workspace.v1alpha1.CreateResponse
+	16, // 38: garam.workspace.v1alpha1.Provider.Get:output_type -> garam.workspace.v1alpha1.GetResponse
+	18, // 39: garam.workspace.v1alpha1.Provider.List:output_type -> garam.workspace.v1alpha1.ListResponse
+	20, // 40: garam.workspace.v1alpha1.Provider.Start:output_type -> garam.workspace.v1alpha1.StartResponse
+	22, // 41: garam.workspace.v1alpha1.Provider.Stop:output_type -> garam.workspace.v1alpha1.StopResponse
+	24, // 42: garam.workspace.v1alpha1.Provider.Delete:output_type -> garam.workspace.v1alpha1.DeleteResponse
+	26, // 43: garam.workspace.v1alpha1.Provider.Exec:output_type -> garam.workspace.v1alpha1.ExecResponse
+	28, // 44: garam.workspace.v1alpha1.Provider.ReadFile:output_type -> garam.workspace.v1alpha1.ReadFileResponse
+	30, // 45: garam.workspace.v1alpha1.Provider.WriteFile:output_type -> garam.workspace.v1alpha1.WriteFileResponse
+	32, // 46: garam.workspace.v1alpha1.Provider.Dial:output_type -> garam.workspace.v1alpha1.DialResponse
+	34, // 47: garam.workspace.v1alpha1.Provider.Snapshot:output_type -> garam.workspace.v1alpha1.SnapshotResponse
+	36, // 48: garam.workspace.v1alpha1.Provider.GetSnapshot:output_type -> garam.workspace.v1alpha1.GetSnapshotResponse
+	38, // 49: garam.workspace.v1alpha1.Provider.DeleteSnapshot:output_type -> garam.workspace.v1alpha1.DeleteSnapshotResponse
+	35, // [35:50] is the sub-list for method output_type
+	20, // [20:35] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_api_workspace_v1alpha1_workspacewire_provider_proto_init() }

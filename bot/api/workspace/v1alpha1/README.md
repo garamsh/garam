@@ -61,6 +61,7 @@ What this interface does not carry:
 - **LIFE-5.** A call that names a workspace or a snapshot the caller does not have MUST answer `ErrNotFound`.
 - The phases are `pending` (recorded and not yet running: being placed, started, restored or moved), `running`, `stopping`, `stopped`, `failed` and `unknown`. `Status.Reason` says why a workspace is pending, failed or unknown, and why its place stopped a stopped one (LIFE-6).
 - **LIFE-6.** A place may stop a workspace on its own, as a Machine's host stops it for its egress. Such a workspace is `stopped` with `Status.Reason` set to why, and a workspace its caller stopped is `stopped` with no reason. `StopEgressLimit`, `egress-limit`, is the reason this release names: more tries at a mail port, or more new connections, than the place allows in its window. A caller reads another reason as a stop of another kind. `Status.StoppedByPlace` reports such a workspace. A caller MUST NOT start it on its own, as on a later use, since that undoes the stop: it stays stopped until someone answerable for it starts it, and `Start` then clears the reason (release 0.13.0, ADR 0090).
+  - **When it stopped.** `Status.StoppedAt` is when the place stopped such a workspace, by the place's clock, and zero on every other. An implementation that learns of the stop from a read rather than from the place's own record of it answers the time it learned it, which is no earlier than the stop. A caller that starts such a workspace on a word of someone answerable for it starts it only where the word was given after `StoppedAt`, so a stop that came after the word is not undone by it (release 0.16.0, bot ADR 0093).
 - **DATA-1.** What is written under `DataPath` MUST read back the same after a stop and a start.
 - **LIFE-7.** A `Create` of a name that holds a spec that differs from the one given only in what `SameData` does not compare, its image, resources but the disk, env, ports, egress, labels, socket directories, gateway hosts or secret bindings, replaces the workspace's workload with one of the given spec and keeps its data volume, as a stop and a start keep it (DATA-1), and answers the workspace with `created` false (release 0.14.0, bot ADR 0091).
   - **What it is for.** Which image a workspace runs is its place's configuration (§Scope and implementations), so a place's upgrade changes the spec of every workspace it holds; refused, each would hold its old image until someone deleted it and its data.
@@ -147,6 +148,7 @@ How a caller reaches an implementation that it does not link (ADR 0052, release 
 - **WIRE-4. Values.** Each message carries the Go type's fields as written.
   - **Strings.** A phase, a snapshot phase and a protocol are their strings, so a value a later release adds passes through, and VER-2 holds for it at the caller.
   - **Durations** are `google.protobuf.Duration`.
+  - **Times** are `google.protobuf.Timestamp`, absent for a zero time.
   - **Ports** are `uint32`. A provider MUST refuse a value above 65535 with `invalid`.
   - **A prefix** is its canonical text. One that does not parse is refused with `invalid`.
   - **Names are not parsed on the way.** A name reaches the implementation as the caller sent it, so NAME-1 refuses it there.
@@ -216,7 +218,7 @@ The naru Machine provider is a client of `machines/v1alpha1` (`garamsh/naru` `li
 | `pending`, `starting`, `moving` | `pending` |
 | `running` | `running` |
 | `stopping`, `deleting` | `stopping` |
-| `stopped` | `stopped`, with `status.stopReason` as `Status.Reason` where the host stopped it on its own (mvmd MA-64, LIFE-6). The host's words for the stop go to `Config.Warn`, once a stop |
+| `stopped` | `stopped`, with `status.stopReason` as `Status.Reason` where the host stopped it on its own (mvmd MA-64, LIFE-6), and the `time` of the `status` event that first carried that reason as `Status.StoppedAt`; a stop the provider learns of from a list or a read of the Machine, which carry no time, is stamped with the time the provider learned it. The host's words for the stop go to `Config.Warn`, once a stop |
 | `failed` | `failed` |
 | `lost`: its host was abandoned, and it does not come back by itself | `failed`, with naru's reason. The caller deletes it |
 | `unknown`, and any phase the client reads as `unknown` | `unknown` |
@@ -267,6 +269,7 @@ Each mapping is its implementation issue's to build, and this section is what th
 - **A stop by the place** is LIFE-6's release 0.13.0: a reason on a `stopped` workspace and a rule for its caller, over the wire's existing `reason`, so no field is added. An implementation that never stops a workspace on its own answers a stopped one with no reason, as before, and passes the suite as before.
 - **A workload replaced** is LIFE-7's release 0.14.0: a `Create` that LIFE-1 refused with `ErrConflict` now replaces the workload where only the workload differs, so no field is added. An implementation that cannot answers `ErrConflict` as before.
 - **A data volume grown** is LIFE-8's release 0.15.0: a capability and a wire field (`grow_disk`, number 11 in `CapabilitiesResponse`) whose absence is an implementation that grows none, and `GrowsData` in this package. A `Create` under a larger disk that LIFE-1 refused with `ErrConflict` grows the volume where the implementation reports it, and is refused as before where it does not, so each implementation that passed the suite before passes it. A provider of an earlier release reports the field false.
+- **A stop's time** is LIFE-6's release 0.16.0: a field of `Status` and a wire field (`stopped_at`, number 3 in `Status`) whose absence is a zero time. An implementation that never stops a workspace on its own answers none, as before, and passes the suite as before; a caller of an earlier release ignores it.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST read a phase it does not know as `unknown`, and a snapshot phase it does not know as `SnapshotUnknown`. This is what makes adding a phase a compatible release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.

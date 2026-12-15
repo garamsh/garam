@@ -554,3 +554,81 @@ test("quoting an item moves focus to the box with the words in it", async () => 
   expect(box.value).toBe("> Reviewing PR #412\n\n");
   expect(document.activeElement).toBe(box);
 });
+
+// A Bot garam applied whose place stopped its workspace for its network
+// use.
+const overEgress: Bot = {
+  ...busy,
+  activity: { finished: [] },
+  available: { status: "False", reason: "EgressLimit", since: AT },
+  garam: { org: "acme", id: "d-7" },
+};
+
+test("starts a workspace its place stopped again for one who administers the organization", async () => {
+  const startWorkspace = vi.fn(async () => {});
+  const organizationRole = vi.fn(async () => "admin");
+  const core = { ...fake(overEgress), organizationRole, startWorkspace };
+  await openBot(core);
+
+  await press(
+    (await screen.findByRole("button", { name: "Start workspace again" }))
+      .textContent!,
+  );
+
+  expect(organizationRole).toHaveBeenCalledWith("acme");
+  expect(startWorkspace).toHaveBeenCalledWith("acme", "d-7");
+  expect(screen.getByRole("status").textContent).toBe(
+    "Asked garam to start the workspace again. It starts once its place reads that.",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Start workspace again" }),
+  ).toBeNull();
+});
+
+test("offers no start of the workspace to a member, nor for the PC's own bot or another reason", async () => {
+  for (const [bot, role] of [
+    [overEgress, "member"],
+    [{ ...overEgress, garam: undefined }, "owner"],
+    [
+      {
+        ...overEgress,
+        available: { status: "False", reason: "AuthExhausted", since: AT },
+      },
+      "owner",
+    ],
+  ] as const) {
+    const core = {
+      ...fake(bot),
+      organizationRole: vi.fn(async () => role),
+      startWorkspace: vi.fn(async () => {}),
+    };
+    await openBot(core);
+    await act(async () => {});
+
+    expect(
+      screen.queryByRole("button", { name: "Start workspace again" }),
+    ).toBeNull();
+    // Control: the screen is the bot's.
+    expect(screen.getByRole("heading", { name: "reviewer" })).toBeTruthy();
+    cleanup();
+  }
+});
+
+test("says the start of a workspace where garam refuses it", async () => {
+  const core = {
+    ...fake(overEgress),
+    organizationRole: async () => "owner",
+    startWorkspace: vi.fn(async () => {
+      throw new Error("the bot's workspace was not stopped by its place");
+    }),
+  };
+  await openBot(core);
+
+  await press(
+    (await screen.findByRole("button", { name: "Start workspace again" }))
+      .textContent!,
+  );
+
+  expect(screen.getByRole("alert").textContent).not.toBe("");
+  expect(screen.queryByRole("status")).toBeNull();
+});

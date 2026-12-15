@@ -17,6 +17,7 @@ export type {
     Described,
     EngineAccount,
     Environment,
+    GaramBot,
     Isolation,
     Login,
     Registration,

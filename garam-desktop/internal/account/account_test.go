@@ -189,6 +189,11 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		send(w, map[string]any{"userGrn": parts[3], "role": "member", "since": time.Unix(0, 0)})
+	case len(parts) == 5 && parts[2] == "bots" && parts[4] == "start":
+		f.mu.Lock()
+		f.changes = append(f.changes, r.Method+" "+path)
+		f.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 	case len(parts) == 3 && parts[2] == "leave":
 		f.mu.Lock()
 		f.changes = append(f.changes, r.Method+" "+path)
@@ -482,6 +487,35 @@ func TestMemberChanges_AnswerARefusalWithItsKind(t *testing.T) {
 			require.Error(t, err, name)
 			assert.Equal(t, kind, errorx.KindOf(err), name)
 		}
+	}
+}
+
+func TestStartWorkspace_PostsTheWordToTheBotsStartRoute(t *testing.T) {
+	f := newFake()
+	c, _ := signedIn(t, f)
+
+	require.NoError(t, c.StartWorkspace(t.Context(), "acme", "rev"))
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Equal(t, []string{"POST /orgs/acme/bots/rev/start"}, f.changes)
+}
+
+func TestStartWorkspace_AnswersARefusalWithItsKind(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		http.StatusForbidden: errorx.KindPermissionDenied,
+		http.StatusConflict:  errorx.KindFailedPrecondition,
+	} {
+		f := newFake()
+		c, _ := signedIn(t, f)
+		f.mu.Lock()
+		f.refuse = status
+		f.mu.Unlock()
+
+		err := c.StartWorkspace(t.Context(), "acme", "rev")
+
+		require.Error(t, err)
+		assert.Equal(t, kind, errorx.KindOf(err))
 	}
 }
 

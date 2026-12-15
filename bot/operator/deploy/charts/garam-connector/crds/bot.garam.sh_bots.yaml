@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.12.0
+    bot.garam.sh/spec-release.v1alpha1: 0.13.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: bots.bot.garam.sh
 spec:
@@ -370,6 +370,13 @@ spec:
                   pods a Shared bot runs in.
                 maxLength: 253
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              workspaceStart:
+                description: |-
+                  WorkspaceStart is when someone answerable for the bot last asked that a workspace its place
+                  stopped on its own run again. The place starts such a workspace only where this is after the
+                  stop, so a stop that came after the word stays (START-1). Added in release 0.13.0.
+                format: date-time
                 type: string
               workspaces:
                 description: Workspaces are the workspaces the bot works in, each

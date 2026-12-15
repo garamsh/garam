@@ -88,11 +88,13 @@ type Provider struct {
 var _ v1alpha1.Provider = (*Provider)(nil)
 
 // entry is what the provider learned of one Machine: its id, which a later Machine of the name does
-// not share, its spec as a read answers it, and its status.
+// not share, its spec as a read answers it, its status, and when its host stopped it on its own, zero
+// where its status carries no stop reason (LIFE-6).
 type entry struct {
-	id     string
-	spec   v1alpha1.Spec
-	status machineapi.Status
+	id        string
+	spec      v1alpha1.Spec
+	status    machineapi.Status
+	stoppedAt time.Time
 }
 
 // New returns a Provider for the fleet cfg names. It calls nothing: Establish does.
@@ -210,19 +212,40 @@ func (p *Provider) list(ctx context.Context) error {
 	if err != nil {
 		return translate("list the Machines", err)
 	}
+	now := p.cfg.Now()
 	record := make(map[v1alpha1.Name]*entry, len(l.Machines))
-	for _, m := range l.Machines {
-		record[v1alpha1.Name(m.Name)] = entryOf(m)
-	}
 	p.mu.Lock()
+	for _, m := range l.Machines {
+		record[v1alpha1.Name(m.Name)] = entryOf(p.record[v1alpha1.Name(m.Name)], m, now)
+	}
 	p.record, p.cursor = record, l.Cursor
 	p.mu.Unlock()
 
 	return nil
 }
 
-func entryOf(m machineapi.Machine) *entry {
-	return &entry{id: m.ID, spec: workspaceSpec(m.Spec), status: m.Status}
+// entryOf is what a read of m answers, learned at at. A list or a read carries no time of a stop, so a
+// stop the record does not already hold is stamped at, no earlier than the stop (LIFE-6).
+func entryOf(before *entry, m machineapi.Machine, at time.Time) *entry {
+	if before != nil && before.id != m.ID {
+		before = nil
+	}
+	return &entry{id: m.ID, spec: workspaceSpec(m.Spec), status: m.Status, stoppedAt: stoppedAt(before, m.Status, at)}
+}
+
+// stoppedAt is when the host stopped the Machine whose status is after on its own: zero where after
+// carries no stop reason, the time before holds where before is the same stop, the same reason at the
+// same generation, and at otherwise. A stop the provider cannot tell from an earlier one is so taken as
+// the later, so no start asked for before it undoes it (LIFE-6).
+func stoppedAt(before *entry, after machineapi.Status, at time.Time) time.Time {
+	switch {
+	case after.StopReason == "":
+		return time.Time{}
+	case before != nil && before.status.StopReason == after.StopReason &&
+		before.status.Generation == after.Generation && !before.stoppedAt.IsZero():
+		return before.stoppedAt
+	}
+	return at
 }
 
 // follow reads the event log from the cursor, applying each event, until ctx ends (README §Mapping
@@ -271,6 +294,7 @@ func (p *Provider) apply(ctx context.Context, page machineapi.EventPage) {
 			delete(p.record, name)
 		case ev.Type == machineapi.EventStatus && known:
 			warning = stopWarning(name, e.status, ev.Status)
+			e.stoppedAt = stoppedAt(e, ev.Status, p.eventTime(ev))
 			e.status = ev.Status
 		}
 		p.mu.Unlock()
@@ -285,7 +309,12 @@ func (p *Provider) apply(ctx context.Context, page machineapi.EventPage) {
 		switch {
 		case err == nil:
 			warning = stopWarning(name, machineapi.Status{}, m.Status)
-			p.record[name] = entryOf(m)
+			// The event's time is the stop's where the event carries the stop the read answers.
+			at := p.cfg.Now()
+			if ev.Status.StopReason != "" && ev.Status.StopReason == m.Status.StopReason && ev.Status.Generation == m.Status.Generation {
+				at = p.eventTime(ev)
+			}
+			p.record[name] = entryOf(nil, m, at)
 		case isCode(err, machineapi.CodeNotFound):
 			delete(p.record, name)
 		default:
@@ -301,6 +330,14 @@ func (p *Provider) apply(ctx context.Context, page machineapi.EventPage) {
 	p.mu.Unlock()
 }
 
+// eventTime is the time the Machine API stamped ev with, or the provider's clock where it stamped none.
+func (p *Provider) eventTime(ev machineapi.Event) time.Time {
+	if ev.Time.IsZero() {
+		return p.cfg.Now()
+	}
+	return ev.Time
+}
+
 // learn records what a write answered: the Machine whole where the record does not hold it under
 // its id, and otherwise its status where the write moved its generation past the record's. A
 // change of phase alone is the event log's to tell.
@@ -311,9 +348,10 @@ func (p *Provider) learn(m machineapi.Machine) v1alpha1.Workspace {
 	e := p.record[name]
 	switch {
 	case e == nil || e.id != m.ID:
-		e = entryOf(m)
+		e = entryOf(nil, m, p.cfg.Now())
 		p.record[name] = e
 	case m.Status.Generation > e.status.Generation:
+		e.stoppedAt = stoppedAt(e, m.Status, p.cfg.Now())
 		e.status = m.Status
 	}
 
@@ -324,17 +362,21 @@ func workspace(name v1alpha1.Name, e *entry) v1alpha1.Workspace {
 	return v1alpha1.Workspace{
 		Name:   name,
 		Spec:   cloneSpec(e.spec),
-		Status: status(e.status),
+		Status: status(e.status, e.stoppedAt),
 	}
 }
 
 // status is the workspace status of a Machine's. A stopped Machine's reason is the stop reason its host
-// stopped it for, empty where its caller stopped it (LIFE-6); the host's words for it go to the warning
-// stopWarning raises.
-func status(s machineapi.Status) v1alpha1.Status {
+// stopped it for, empty where its caller stopped it, and its time stoppedAt where it has a reason
+// (LIFE-6); the host's words for it go to the warning stopWarning raises.
+func status(s machineapi.Status, stoppedAt time.Time) v1alpha1.Status {
 	p := phase(s.Phase)
 	if p == v1alpha1.PhaseStopped {
-		return v1alpha1.Status{Phase: p, Reason: s.StopReason}
+		answer := v1alpha1.Status{Phase: p, Reason: s.StopReason}
+		if s.StopReason != "" {
+			answer.StoppedAt = stoppedAt
+		}
+		return answer
 	}
 	return v1alpha1.Status{Phase: p, Reason: s.Reason}
 }

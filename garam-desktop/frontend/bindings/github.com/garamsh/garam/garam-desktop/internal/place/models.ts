@@ -72,6 +72,12 @@ export interface Bot {
      * Fault is read from Stopped and Available.
      */
     "fault": Fault;
+
+    /**
+     * Garam names the garam declaration a Bot garam applied comes from,
+     * nil for the place's own Bot.
+     */
+    "garam"?: GaramBot | null;
 }
 
 /**
@@ -249,6 +255,15 @@ export enum Gap {
      */
     GapUnknown = "developer-mode-unknown",
 };
+
+/**
+ * GaramBot names a Bot's declaration at garam: the organization and
+ * the declaration's identifier, which garam's bot routes take.
+ */
+export interface GaramBot {
+    "org": string;
+    "id": string;
+}
 
 /**
  * Isolation is how far a bot's workspace is held apart from the others

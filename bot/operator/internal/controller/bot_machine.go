@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -98,6 +99,7 @@ func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) 
 	if freed {
 		r.wakeQueue()
 	}
+	r.forgetMachineTokens(live)
 	if self == nil {
 		return ctrl.Result{}, nil
 	}
@@ -120,6 +122,17 @@ func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) 
 		setAvailable(self, reasonFailed, "Refused: "+err.Error())
 		return ctrl.Result{}, r.writeBotStatus(ctx, self)
 	}
+	credentials, renew, err := r.machineCredentials(ctx, self)
+	switch {
+	case errors.Is(err, errWaitingForTrust):
+		message := "The connector has published no trust bundle in " + r.TrustNamespace + "/" + r.TrustConfigMap + " yet."
+		setBotCondition(self, metav1.ConditionFalse, reasonWaitingForTrust, message)
+		setAvailable(self, reasonStarting, message)
+		return ctrl.Result{RequeueAfter: machinePoll}, r.writeBotStatus(ctx, self)
+	case err != nil:
+		return ctrl.Result{}, err
+	}
+	request.Credentials = credentials
 	waiting, err := r.machineQueue(ctx, bots.Items)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -132,7 +145,13 @@ func (r *BotReconciler) reconcileMachine(ctx context.Context, req ctrl.Request) 
 		r.wakeQueue()
 	}
 	setPlacement(self, placement, r.MachineCap)
-	return ctrl.Result{RequeueAfter: machinePoll}, r.writeBotStatus(ctx, self)
+	// A Bot is looked at again within machinePoll, and by the time its Machine's token is due for renewal
+	// where that is sooner.
+	requeue := machinePoll
+	if credentials != nil {
+		requeue = min(requeue, max(renew, time.Second))
+	}
+	return ctrl.Result{RequeueAfter: requeue}, r.writeBotStatus(ctx, self)
 }
 
 // machineRequest is the Bot as the host is asked to place it.
@@ -259,8 +278,27 @@ func setPlacement(bot *botv1.Bot, placement machinehost.Placement, capacity int)
 			message = placement.Reason
 		}
 		setBotCondition(bot, metav1.ConditionTrue, reasonBotRunning, message)
-		meta.RemoveStatusCondition(&bot.Status.Conditions, botv1.ConditionAvailable)
+		setRuntimeAvailability(bot, placement.Availability)
 	}
+}
+
+// setRuntimeAvailability writes into a Running Bot's Available condition what its runtime last said of
+// it, read from the runtime's status in the Machine, and removes the condition where the host read
+// nothing fresh: nothing else knows whether the bot can take a message.
+func setRuntimeAvailability(bot *botv1.Bot, availability *machinehost.Availability) {
+	if availability == nil {
+		meta.RemoveStatusCondition(&bot.Status.Conditions, botv1.ConditionAvailable)
+		return
+	}
+	status, message := metav1.ConditionFalse, "The runtime in the bot's machine says it cannot take a message: "+
+		availability.Reason+"."
+	if availability.Available {
+		status, message = metav1.ConditionTrue, "The runtime in the bot's machine can take a message."
+	}
+	meta.SetStatusCondition(&bot.Status.Conditions, metav1.Condition{
+		Type: botv1.ConditionAvailable, Status: status, Reason: availability.Reason, Message: message,
+		ObservedGeneration: bot.Generation,
+	})
 }
 
 // setStopped writes why the Bot's Machine is stopped into its Running and Available conditions.

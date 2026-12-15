@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -29,6 +30,29 @@ const botFilePath = v1alpha1.DataPath + "/bot.yaml"
 
 // inboxDir is the Bot's inbox in the Machine, on its data volume.
 const inboxDir = v1alpha1.DataPath + "/inbox"
+
+// The Bot's credential for its garam token and the connector's trust, which the host writes into the
+// Machine off its data volume, so neither outlives the Machine's run nor is kept with the Bot's data
+// (operator ADR 0110).
+const (
+	credentialDir  = "/run/garam-bot/credentials"
+	credentialPath = credentialDir + "/credential"
+	trustPath      = credentialDir + "/connector-trust.pem"
+)
+
+// statusPath is where the runtime in the Machine writes its status, which the host reads back for the
+// Bot's Available condition, and statusBound the most of it read.
+const (
+	statusPath  = "/run/garam-bot/status.json"
+	statusBound = 64 << 10
+)
+
+// runtimeRunning is the state of a runtime's status that runs its Bot.
+const runtimeRunning = "Running"
+
+// statusFresh is how old the runtime's last heartbeat may be for its status to be read as the Bot's: a
+// process that writes none for longer no longer runs its Bot (garam-bot's status.Freshness).
+const statusFresh = 30 * time.Second
 
 // processBound is the longest one process session runs; the host starts the next when it ends.
 const processBound = naruworkspace.MaxProcessRun
@@ -57,6 +81,9 @@ type Provider interface {
 	Stop(ctx context.Context, name v1alpha1.Name, grace time.Duration) (v1alpha1.Workspace, error)
 	Exec(ctx context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest) (v1alpha1.ExecResult, error)
 	WriteFile(ctx context.Context, name v1alpha1.Name, path string, content []byte) error
+	// ReadFileBounded reads a file the host does not trust the Machine to have kept small (READ-1),
+	// where the provider's capabilities say BoundedRead.
+	ReadFileBounded(ctx context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error)
 	StartProcess(
 		ctx context.Context, name v1alpha1.Name, id string, command []string, timeout time.Duration,
 	) (naruworkspace.Process, error)
@@ -86,6 +113,12 @@ type Config struct {
 	Size Size
 	// Egress are the only destinations a Machine may send to.
 	Egress []v1alpha1.EgressRule
+	// ConnectorURL is the connector's bot token server as a Machine reaches it, at the address the
+	// default cluster opens to the Machines' hosts, and empty where Machines reach no connector
+	// (operator ADR 0110).
+	ConnectorURL string
+	// Now is the clock. Nil is time.Now.
+	Now func() time.Time
 }
 
 // Request is one Bot asking to be hosted.
@@ -98,6 +131,16 @@ type Request struct {
 	// Model is the organization's model key the Bot reaches its model by, nil for a Bot that reaches
 	// none through the gateway (garam ADR-0307, ADR-0312).
 	Model *Model
+	// Credentials are the Bot's own credentials for the connector, nil where it is given none.
+	Credentials *Credentials
+}
+
+// Credentials are what a Bot's runtime in its Machine reaches the connector with (operator ADR 0110):
+// its ServiceAccount's token for interface 6, bound to the marker Secret of its Machine, and the
+// connector's trust bundle. Neither is ever logged or written to a status.
+type Credentials struct {
+	Token []byte
+	Trust []byte
 }
 
 // TokenVariable is what the variables of a Model's Env name the Machine's placeholder token by: the
@@ -153,6 +196,16 @@ type Placement struct {
 	StopReason string
 	// Freed is whether this pass stopped the Machine, which frees a place a queued Bot may take.
 	Freed bool
+	// Availability is what the runtime of a Running Bot last said of whether it can take a message, nil
+	// where the host read nothing fresh of it.
+	Availability *Availability
+}
+
+// Availability is whether the Bot can take a message, and the reason, one of interface 1's STA-2
+// reasons the runtime knows, where it cannot.
+type Availability struct {
+	Available bool
+	Reason    string
 }
 
 // Host places Bots in Machines.
@@ -164,6 +217,8 @@ type Host struct {
 	mu sync.Mutex
 	// next is, for each Machine, the session number to try first.
 	next map[v1alpha1.Name]int
+	// boundedRead is whether the provider, as last read, reads a file bounded (READ-1).
+	boundedRead bool
 }
 
 // New returns a Host over provider, or says what cfg lacks.
@@ -177,6 +232,9 @@ func New(provider Provider, cfg Config) (*Host, error) {
 		return nil, errors.New("machinehost: the cluster's cap of Machines and its memory are required")
 	case cfg.Size.CPU == 0 || cfg.Size.MemoryBytes == 0 || cfg.Size.DiskBytes == 0:
 		return nil, errors.New("machinehost: the Machine size is required")
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
 	}
 
 	return &Host{cfg: cfg, provider: provider, next: map[v1alpha1.Name]int{}}, nil
@@ -310,6 +368,7 @@ func (h *Host) cannotHost(ctx context.Context, size Size) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read the workspace provider's capabilities: %w", err)
 	}
+	h.boundedRead = capabilities.BoundedRead
 	switch {
 	case capabilities.HostTools:
 		return "the workspace provider runs the host's own tools and takes no runtime image", nil
@@ -469,9 +528,10 @@ func placeholderOf(machines []v1alpha1.Workspace, name v1alpha1.Name, secret str
 }
 
 // supervise measures the running Machine's data volume and stops the Machine where it is full, and
-// otherwise writes the Bot file into it and keeps the runtime's process running in it. A process
-// session ends at its bound or when the runtime exits, and the next pass starts the next one, so the
-// runtime is restarted once a pass at most.
+// otherwise writes the Bot file and the Bot's credentials into it and keeps the runtime's process
+// running in it. A process session ends at its bound or when the runtime exits, and the next pass starts
+// the next one, so the runtime is restarted once a pass at most. The credentials are written each pass,
+// so the runtime reads the one the caller renewed before the last expires (operator ADR 0110).
 func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (Placement, error) {
 	usage, err := h.measure(ctx, name)
 	if err != nil {
@@ -487,6 +547,13 @@ func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (
 		return Placement{}, fmt.Errorf("write the Bot file into the Machine %s: %w", name, err)
 	}
 	command := append(slices.Clone(h.cfg.Command), "--bot-file", botFilePath, "--inbox-dir", inboxDir)
+	if req.Credentials != nil && h.cfg.ConnectorURL != "" {
+		if err := h.writeCredentials(ctx, name, *req.Credentials); err != nil {
+			return Placement{}, err
+		}
+		command = append(command, "--connector-url", h.cfg.ConnectorURL, "--connector-trust-file", trustPath,
+			"--credential-file", credentialPath)
+	}
 	reason, first := "", h.next[name]
 	for n := first; n < first+maxSessions; n++ {
 		process, err := h.provider.StartProcess(ctx, name, "run-"+strconv.Itoa(n), command, processBound)
@@ -495,7 +562,7 @@ func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (
 		}
 		if process.Running {
 			h.next[name] = n
-			return Placement{State: Running}, nil
+			return Placement{State: Running, Availability: h.availability(ctx, name)}, nil
 		}
 		// A session the Machine API answers as ended is one an earlier pass started: the next number
 		// names the session that runs the runtime again.
@@ -504,6 +571,48 @@ func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (
 	h.next[name] = first + maxSessions
 
 	return Placement{State: Starting, Reason: reason}, nil
+}
+
+// writeCredentials writes the Bot's credential and the connector's trust into the Machine, off its data
+// volume. The error names the file, never its content.
+func (h *Host) writeCredentials(ctx context.Context, name v1alpha1.Name, credentials Credentials) error {
+	if err := h.provider.WriteFile(ctx, name, trustPath, credentials.Trust); err != nil {
+		return fmt.Errorf("write the connector's trust into the Machine %s: %w", name, err)
+	}
+	if err := h.provider.WriteFile(ctx, name, credentialPath, credentials.Token); err != nil {
+		return fmt.Errorf("write the Bot's credential into the Machine %s: %w", name, err)
+	}
+	return nil
+}
+
+// runtimeStatus is what of the runtime's status file the host reads.
+type runtimeStatus struct {
+	State        string    `json:"state"`
+	Heartbeat    time.Time `json:"heartbeat"`
+	Availability struct {
+		Available bool   `json:"available"`
+		Reason    string `json:"reason"`
+	} `json:"availability"`
+}
+
+// availability reads what the runtime in the Machine last said of whether the Bot can take a message,
+// with a read bounded by the provider (READ-1), and answers nil where the provider reads no file bounded,
+// the file is not there, is past its bound or unreadable, or its heartbeat is not fresh: the host then
+// says nothing of the Bot's availability.
+func (h *Host) availability(ctx context.Context, name v1alpha1.Name) *Availability {
+	if !h.boundedRead {
+		return nil
+	}
+	read, err := h.provider.ReadFileBounded(ctx, name, statusPath, statusBound)
+	if err != nil {
+		return nil
+	}
+	var status runtimeStatus
+	if json.Unmarshal(read, &status) != nil || status.State != runtimeRunning ||
+		h.cfg.Now().Sub(status.Heartbeat) > statusFresh || status.Availability.Reason == "" {
+		return nil
+	}
+	return &Availability{Available: status.Availability.Available, Reason: status.Availability.Reason}
 }
 
 // measure runs the runtime's disk verb in the Machine, on its data volume.

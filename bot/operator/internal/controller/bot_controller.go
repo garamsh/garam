@@ -68,6 +68,9 @@ type BotReconciler struct {
 	// the cluster's cap of Machines, which a queued Bot's status names.
 	Machines   *machinehost.Host
 	MachineCap int
+	// MachineConnector, where set beside Machines, gives each garam-owned Bot's Machine its own credential
+	// for the connector (operator ADR 0110), and nil gives the Machines none.
+	MachineConnector *MachineConnector
 	// machineWake carries a wake of the queued Bots when a Machine frees a place, and is nil where
 	// Machines is.
 	machineWake chan event.GenericEvent

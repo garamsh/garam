@@ -1,0 +1,54 @@
+package automation
+
+import "time"
+
+// Spec is what the owner says of an automation: the bot it chats to,
+// when it fires, whether it is on, which signals wake it and what the
+// task it gives may do. Each is a line of the head of its file.
+type Spec struct {
+	Bot string `json:"bot"`
+	// Schedule is when it fires on its own; nil for none.
+	Schedule *Schedule `json:"schedule"`
+	On       bool      `json:"on"`
+	// When is the condition a message has to meet to wake it.
+	When Condition `json:"when"`
+	// Allow is what the task a firing gives may call, nothing where it
+	// is empty.
+	Allow Allow `json:"allow"`
+}
+
+// Status is what the hub records of an automation, kept apart from its
+// spec.
+type Status struct {
+	// LastFiredAt is when it last fired, nil for one that never did.
+	LastFiredAt *time.Time `json:"lastFiredAt"`
+	// NextAt is when it fires next on its schedule, nil for one turned
+	// off or with none: its first due time after it last fired or was
+	// set, or the time it was read at where that has come. The hub
+	// answers it and keeps none.
+	NextAt *time.Time `json:"nextAt"`
+	// Error is why its last firing failed, or why its file cannot be
+	// read; empty for none.
+	Error string `json:"error"`
+}
+
+// Resource is one automation: its spec, its status, and the instruction
+// the owner wrote in plain words, the body of its file.
+type Resource struct {
+	ID          string `json:"id"`
+	Spec        Spec   `json:"spec"`
+	Status      Status `json:"status"`
+	Instruction string `json:"instruction"`
+	// Since is the instant after which a due time is still to be fired:
+	// the last due time fired, or when the schedule was set or turned on.
+	Since time.Time `json:"-"`
+	// Created orders the automations as they were made.
+	Created time.Time `json:"-"`
+}
+
+// Draft is what the owner says of an automation: its spec and its
+// instruction.
+type Draft struct {
+	Spec        Spec   `json:"spec"`
+	Instruction string `json:"instruction"`
+}

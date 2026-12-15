@@ -113,6 +113,14 @@ export function StartSignIn(): $CancellablePromise<account$0.SignIn> {
 }
 
 /**
+ * StartWorkspace asks garam to start again the workspace that the place
+ * of org's declared bot id stopped on its own (bot ADR 0093).
+ */
+export function StartWorkspace(org: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(817323335, org, id);
+}
+
+/**
  * Web is the address of garam in a browser.
  */
 export function Web(): $CancellablePromise<string> {

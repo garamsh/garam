@@ -50,6 +50,11 @@ export const accountCore = {
     await AccountService.SetLanguage(language),
   // The address of garam in a browser.
   web: async () => await AccountService.Web(),
+  // Asks garam to start again the workspace the place of org's declared
+  // bot id stopped on its own; the place starts it once on that word.
+  startWorkspace: async (org: string, id: string) => {
+    await AccountService.StartWorkspace(org, id);
+  },
   orgs: async () => await RegistrationService.Orgs(),
   defaultName: async () => await RegistrationService.DefaultName(),
   connect: async (org: string, name: string) =>

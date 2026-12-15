@@ -58,7 +58,9 @@ export type Settings = permission.Settings;
 export type { Sender } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export type Schedule = automation.Schedule;
 export type AutomationDraft = automation.Draft;
-export type Automation = automation.Automation;
+export type Automation = automation.Resource;
+export type AutomationSpec = automation.Spec;
+export type AutomationAllow = automation.Allow;
 // The organization one mail belongs to, as the bots that handled it
 // recorded it.
 export type OrganizationTag = material.Tag;
@@ -191,6 +193,8 @@ export const hubCore = {
   },
   // Every automation, in the order they were created.
   automations: async () => (await AutomationService.Automations()) ?? [],
+  // The folder each automation is a markdown file in (ADR-0320).
+  automationFolder: async () => await AutomationService.AutomationFolder(),
   createAutomation: async (draft: AutomationDraft) =>
     await AutomationService.CreateAutomation(draft),
   changeAutomation: async (id: string, draft: AutomationDraft) =>

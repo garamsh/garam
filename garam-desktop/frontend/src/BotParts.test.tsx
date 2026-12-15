@@ -52,12 +52,15 @@ const event = (id: string, at: string, over: object) => ({
 
 const mail: Automation = {
   id: "a1",
-  bot: "ada",
-  schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
-  text: "Summarise the mail",
-  on: true,
-  lastFiredAt: null,
-  nextAt: "2026-12-14T09:00:00",
+  spec: {
+    bot: "ada",
+    schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
+    on: true,
+    when: { scope: "org", senders: null, contains: null },
+    allow: { tools: null, outputs: ["mail"] },
+  },
+  instruction: "Summarise the mail",
+  status: { lastFiredAt: null, nextAt: "2026-12-14T09:00:00", error: "" },
 };
 
 function work(over: Partial<HubCore>, current = bot) {
@@ -179,8 +182,19 @@ test("lists what an automation does next, and quotes an item", async () => {
   const quote = work({
     automations: async () => [
       mail,
-      { ...mail, id: "a2", bot: "other", text: "Not mine" },
-      { ...mail, id: "a3", on: false, nextAt: null, text: "Off" },
+      {
+        ...mail,
+        id: "a2",
+        spec: { ...mail.spec, bot: "other" },
+        instruction: "Not mine",
+      },
+      {
+        ...mail,
+        id: "a3",
+        spec: { ...mail.spec, on: false },
+        status: { ...mail.status, nextAt: null },
+        instruction: "Off",
+      },
     ],
   });
 
@@ -334,8 +348,18 @@ test("words the day an automation fires as Today or Tomorrow", async () => {
   };
   work({
     automations: async () => [
-      { ...mail, id: "t", text: "Soon", nextAt: at(0) },
-      { ...mail, id: "u", text: "Later", nextAt: at(1) },
+      {
+        ...mail,
+        id: "t",
+        instruction: "Soon",
+        status: { ...mail.status, nextAt: at(0) },
+      },
+      {
+        ...mail,
+        id: "u",
+        instruction: "Later",
+        status: { ...mail.status, nextAt: at(1) },
+      },
     ],
   });
 

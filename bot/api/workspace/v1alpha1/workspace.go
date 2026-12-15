@@ -401,6 +401,10 @@ type Status struct {
 	// only where the place stopped it on its own, and names why: StopEgressLimit is the one this
 	// release names, and a caller reads another as a stop of another kind (LIFE-6).
 	Reason string
+	// StoppedAt is when the place stopped a workspace it stopped on its own, by the place's clock,
+	// and zero on any other: a caller tells a start asked for after the stop from one asked for before
+	// it by this time (LIFE-6). Added in release 0.16.0.
+	StoppedAt time.Time
 }
 
 // StopEgressLimit is the Reason of a workspace its place stopped for its egress: more tries at a mail

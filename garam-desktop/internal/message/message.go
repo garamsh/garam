@@ -57,6 +57,10 @@ type Message struct {
 	// Result marks a task's result, which is no reply and no send of its
 	// Sender's.
 	Result bool `json:"-"`
+	// Automation is the automation whose firing this is, empty for
+	// none: the task it gives may call only what that automation allows
+	// (ADR-0320).
+	Automation string `json:"-"`
 	// Files lists what the message carries: name, type and size of each
 	// attached file, in the order they were attached. Their bytes are
 	// read through MessageService.MessageFile.
@@ -115,6 +119,9 @@ type Draft struct {
 	// sends is in that task's wake chain (ADR-0219 decision 9). The
 	// owner sends from none.
 	Task string
+	// Automation is the automation whose firing this is, empty for
+	// none. Only the hub's automations set it.
+	Automation string
 }
 
 // Mail is one mail of an inbox.

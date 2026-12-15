@@ -117,6 +117,9 @@ var tools = append([]Tool{
 }, slices.Concat(secretTools[:], documentTools[:], coworkTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
+	if refused, ok := s.unallowed(ctx, c); ok {
+		return refused
+	}
 	answer := s.call(ctx, c)
 	// Only a call that was made is a use: a refused or failed one is
 	// not shown. A use that cannot be kept leaves the answer as it is.
@@ -126,6 +129,24 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 		}
 	}
 	return answer
+}
+
+// unallowed answers the refusal of c, and true, where c comes from the
+// task of an automation's firing and that automation does not allow
+// it. A tool it allows goes on to the checks every call has.
+func (s *service) unallowed(ctx context.Context, c Call) (Answer, bool) {
+	if s.automations == nil || c.Task == "" {
+		return Answer{}, false
+	}
+	allowed, err := s.automations.Permits(ctx, c.Task, c.Name)
+	if err != nil {
+		slog.WarnContext(ctx, "the automation's allow list was not read", "bot", c.Bot, "task", c.Task, "error", err)
+		return failed("This task's automation could not be read, so " + c.Name + " is not allowed."), true
+	}
+	if !allowed {
+		return failed(c.Name + " is not on the allow list of the automation that gave this task."), true
+	}
+	return Answer{}, false
 }
 
 // messaging is the tools a restricted bot is served besides the board's:

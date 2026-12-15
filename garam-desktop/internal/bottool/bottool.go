@@ -111,6 +111,26 @@ type service struct {
 	secrets      Secrets
 	// restricted says whether a bot is served the messaging tools alone.
 	restricted Restricted
+	// automations holds the task of an automation's firing to what it
+	// allows; nil holds none.
+	automations Automations
+}
+
+// Automations says what the task of an automation's firing may call.
+type Automations interface {
+	// Permits says whether the task, the identifier of the message it
+	// handles, may call the tool named tool: true for a task no
+	// automation's firing gave, and else what that automation allows.
+	Permits(ctx context.Context, task, tool string) (bool, error)
+}
+
+// Option sets what NewService is given besides its parts.
+type Option func(*service)
+
+// WithAutomations holds each task an automation's firing gives to the
+// tools that automation allows, before any other check (ADR-0320).
+func WithAutomations(a Automations) Option {
+	return func(s *service) { s.automations = a }
 }
 
 // Restricted says whether a bot is served the messaging tools, the
@@ -128,10 +148,14 @@ type Restricted func(ctx context.Context, bot string) (bool, error)
 // the platform's board, the Coworks, connectors and secrets.
 func NewService(
 	messages Messages, participants Participants, documents Documents, board Board, coworks Coworks,
-	connectors Connectors, secrets Secrets, restricted Restricted,
+	connectors Connectors, secrets Secrets, restricted Restricted, options ...Option,
 ) Service {
-	return &service{
+	s := &service{
 		messages: messages, participants: participants, documents: documents, board: board, coworks: coworks,
 		connectors: connectors, secrets: secrets, restricted: restricted,
 	}
+	for _, o := range options {
+		o(s)
+	}
+	return s
 }

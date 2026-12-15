@@ -2447,6 +2447,14 @@ ADRs:
   Documents screens, routes, words and the operations only they called
   go; the bots' document tools stay; amends 0228, 0270, 0277 and 0292;
   accepted (#2890)
+- [0319](./adr/0319-a-cowork-page-is-asked-of-a-bot-as-a-markdown-file-of-the-owners-chat-and-an-organizations-server-decides-first-whether-the-bot-may-read-its-page.md)
+  — a Cowork page is asked of a bot of the PC as a Markdown file of the
+  owner's chat, recorded as that chat's send; a personal page goes to a
+  personal bot alone; `checkCoworkBotRead` answers allow or deny for an
+  organization's page, asking `iam:document.read` with the bot as the
+  subject, a personal bot reading what its member reads; the desktop
+  sends only on allow and nothing when the server is out of reach;
+  extends 0258, 0299 and 0300; accepted (#2827, #2865)
 - [0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)
   — `iam:bot.chat`, held by every role and decided on the bot, is
   chatting with a bot an organization placed on a cluster; such a bot is
@@ -2511,3 +2519,14 @@ ADRs:
   product's manager or a process's owner as a person does, gets its
   work in its mailbox, and is shown with its owner; completes 0251
   decision 2 of #2481; accepted (#2769)
+- [0320](./adr/0320-an-automation-is-a-resource-with-a-spec-and-a-status-kept-as-a-markdown-file-whose-head-is-the-spec-and-its-signals-come-in-a-cloudevents-envelope.md)
+  — an automation is a resource with a spec and a status, kept as
+  `automations/<id>.md` beside `hub.db` with the spec in a head of
+  `key: JSON` lines and the instruction as the body, the status beside
+  it; its API is the desktop's bindings; signals come in a CloudEvents
+  1.0 envelope, webhooks not received; a condition (organization,
+  senders, words) says which messages wake it and an empty allow list
+  allows its task nothing; the table's automations move into files
+  once, allowing every tool as before; supersedes 0219 decision 17;
+  accepted, built in part: messages wake none until #2949 marks them
+  (#2950)

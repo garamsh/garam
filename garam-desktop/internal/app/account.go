@@ -113,3 +113,9 @@ func (s *AccountService) Bots(ctx context.Context, place account.Place) ([]accou
 func (s *AccountService) Availability(ctx context.Context, bot account.Bot, after *int64) (account.Availability, error) {
 	return s.client.Availability(ctx, bot, after)
 }
+
+// StartWorkspace asks garam to start again the workspace that the place
+// of org's declared bot id stopped on its own (bot ADR 0093).
+func (s *AccountService) StartWorkspace(ctx context.Context, org, id string) error {
+	return s.client.StartWorkspace(ctx, org, id)
+}

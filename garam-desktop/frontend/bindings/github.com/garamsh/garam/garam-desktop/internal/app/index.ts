@@ -13,6 +13,7 @@ import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
 import * as CoworkShareService from "./coworkshareservice.js";
 import * as DaemonService from "./daemonservice.js";
+import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
@@ -47,6 +48,7 @@ export {
     CoworkService,
     CoworkShareService,
     DaemonService,
+    DocumentAskService,
     DocumentService,
     EngineAccountService,
     EngineService,

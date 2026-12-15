@@ -17,16 +17,16 @@ import { nameOf, type Names } from "./names";
 import { moment, scheduleWords } from "./schedule";
 import { usePolled } from "./usePolled";
 
-const draftOf = ({ bot, schedule, text, on }: Automation): AutomationDraft => ({
-  bot,
-  schedule,
-  text,
-  on,
+const draftOf = ({ spec, instruction }: Automation): AutomationDraft => ({
+  spec,
+  instruction,
 });
 
-// The owner's automations: each one's bot, schedule and text, when it
-// last fired and fires next, and the forms that create and change one.
-// With a bot, only that bot's, which are the ones its screen shows.
+// The owner's automations: each one's bot, schedule and instruction,
+// when it last fired and fires next and why its last firing failed, and
+// the forms that create and change one. Each is a markdown file in the
+// folder the list names. With a bot, only that bot's, which are the
+// ones its screen shows.
 export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
   const t = useT();
   const participants = usePolled(core.participants).data;
@@ -35,8 +35,9 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
     (one) => one.kind === "bot" && (bot === undefined || one.id === bot),
   );
   const { data: every, failure, refresh } = usePolled(core.automations);
+  const folder = usePolled(core.automationFolder).data;
   const all =
-    bot === undefined ? every : every?.filter((one) => one.bot === bot);
+    bot === undefined ? every : every?.filter((one) => one.spec.bot === bot);
   // "new" for the form of a new one.
   const [editing, setEditing] = useState<Automation | "new">();
   const [removing, setRemoving] = useState<Automation>();
@@ -65,12 +66,20 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
   const turn = (one: Automation) => {
     setTurnFailure(undefined);
     core
-      .changeAutomation(one.id, { ...draftOf(one), on: !one.on })
+      .changeAutomation(one.id, {
+        ...draftOf(one),
+        spec: { ...one.spec, on: !one.spec.on },
+      })
       .then(refresh, (error) =>
         setTurnFailure(
-          t(one.on ? "automations.turnOffFailed" : "automations.turnOnFailed", {
-            reason: message(error),
-          }),
+          t(
+            one.spec.on
+              ? "automations.turnOffFailed"
+              : "automations.turnOnFailed",
+            {
+              reason: message(error),
+            },
+          ),
         ),
       );
   };
@@ -89,6 +98,11 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
           {t("automations.new")}
         </Button>
       </div>
+      {bot === undefined && folder && (
+        <p className="text-sm text-muted-foreground">
+          {t("automations.folder", { folder })}
+        </p>
+      )}
       {bot === undefined && bots?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t("automations.needBot")}
@@ -113,7 +127,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
           className="divide-y rounded-xl border bg-card"
         >
           {all.map((one) => (
-            <li key={one.id} aria-label={names(one.bot)}>
+            <li key={one.id} aria-label={names(one.spec.bot)}>
               <Row
                 one={one}
                 names={names}
@@ -155,36 +169,52 @@ function Row({
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-semibold">{names(one.bot)}</span>
-        {!one.on && <Badge variant="secondary">{t("automations.off")}</Badge>}
-        <span className="ml-auto text-sm">
-          {scheduleWords(t, one.schedule)}
+        <span className="truncate text-sm font-semibold">
+          {names(one.spec.bot)}
         </span>
+        {!one.spec.on && (
+          <Badge variant="secondary">{t("automations.off")}</Badge>
+        )}
+        {one.spec.schedule && (
+          <span className="ml-auto text-sm">
+            {scheduleWords(t, one.spec.schedule)}
+          </span>
+        )}
       </div>
       <p className="line-clamp-3 text-sm whitespace-pre-wrap text-muted-foreground">
-        {one.text}
+        {one.instruction}
       </p>
+      {one.status.error && (
+        <p role="alert" className="text-xs text-danger">
+          {t("automations.failed", { reason: one.status.error })}
+        </p>
+      )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
         <dt className="text-muted-foreground">{t("automations.lastFired")}</dt>
         <dd>
-          {one.lastFiredAt
-            ? moment(format, one.lastFiredAt)
+          {one.status.lastFiredAt
+            ? moment(format, one.status.lastFiredAt)
             : t("automations.never")}
         </dd>
         <dt className="text-muted-foreground">{t("automations.next")}</dt>
         <dd>
-          {one.nextAt
-            ? moment(format, one.nextAt)
+          {one.status.nextAt
+            ? moment(format, one.status.nextAt)
             : t("automations.noneWhileOff")}
         </dd>
       </dl>
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={edit}>
-          {t("automations.change")}
-        </Button>
-        <Button size="sm" variant="outline" onClick={turn}>
-          {one.on ? t("automations.turnOff") : t("automations.turnOn")}
-        </Button>
+        {/* A file that holds no automation is changed in the file. */}
+        {one.spec.bot !== "" && (
+          <>
+            <Button size="sm" variant="outline" onClick={edit}>
+              {t("automations.change")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={turn}>
+              {one.spec.on ? t("automations.turnOff") : t("automations.turnOn")}
+            </Button>
+          </>
+        )}
         <Button size="sm" variant="ghost" onClick={remove}>
           {t("automations.remove")}
         </Button>
@@ -222,7 +252,7 @@ function RemoveDialog({
           {t("automations.removeAsk")}
         </AlertDialogTitle>
         <AlertDialogDescription>
-          {t("automations.removeWarn", { name: names(one.bot) })}
+          {t("automations.removeWarn", { name: names(one.spec.bot) })}
         </AlertDialogDescription>
         {failure && (
           <p role="alert" className="text-xs text-danger">

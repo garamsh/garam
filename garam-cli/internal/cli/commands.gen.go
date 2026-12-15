@@ -1162,6 +1162,14 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "startBotWorkspace", Method: "POST", Path: "/orgs/{org}/bots/{bot}/start",
+		Words: []string{"bots"}, Verb: "start", Short: "Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.",
+		Args: []string{"bot"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStartBotWorkspaceRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "checkBotPermissions", Method: "POST", Path: "/orgs/{org}/bots/{bot}/permission-checks",
 		Words: []string{"bots", "permission-checks"}, Verb: "check", Short: "Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.",
 		Args: []string{"bot"}, FromOrg: true,
@@ -2237,6 +2245,19 @@ var apiOperations = []apiOperation{
 		},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewExportCoworkNodeRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "checkCoworkBotRead", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/bot-read-checks",
+		Words: []string{"cowork", "nodes", "bot-read-checks"}, Verb: "check", Short: "Ask whether a bot may be handed a node to read. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "bot", In: "body", Kind: "string", Required: false, Help: "The bot's declaration identifier, or the slug of its registration with the organization."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"decision"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCheckCoworkBotReadRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

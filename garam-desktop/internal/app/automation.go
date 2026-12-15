@@ -8,32 +8,46 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
-// AutomationService is the owner's scheduled automations.
+// AutomationService is the owner's automations, the resource the page
+// creates, reads, changes and removes (ADR-0320).
 type AutomationService struct {
 	automations automation.Service
+	folder      string
 }
 
-// NewAutomationService returns the service over automations.
-func NewAutomationService(automations automation.Service) *AutomationService {
-	return &AutomationService{automations: automations}
+// NewAutomationService returns the service over automations, kept as
+// files in folder.
+func NewAutomationService(automations automation.Service, folder string) *AutomationService {
+	return &AutomationService{automations: automations, folder: folder}
 }
 
 // Automations lists the automations.
-func (s *AutomationService) Automations(ctx context.Context) ([]automation.Automation, error) {
+func (s *AutomationService) Automations(ctx context.Context) ([]automation.Resource, error) {
 	return s.automations.List(ctx)
+}
+
+// Automation answers one automation.
+func (s *AutomationService) Automation(ctx context.Context, id string) (automation.Resource, error) {
+	return s.automations.Get(ctx, id)
+}
+
+// AutomationFolder is the folder the automations are kept in, each the
+// markdown file <id>.md.
+func (s *AutomationService) AutomationFolder() string {
+	return s.folder
 }
 
 // CreateAutomation keeps a new automation.
 func (s *AutomationService) CreateAutomation(
 	ctx context.Context, draft automation.Draft,
-) (automation.Automation, error) {
+) (automation.Resource, error) {
 	return s.automations.Create(ctx, draft)
 }
 
 // ChangeAutomation makes the automation what draft says.
 func (s *AutomationService) ChangeAutomation(
 	ctx context.Context, id string, draft automation.Draft,
-) (automation.Automation, error) {
+) (automation.Resource, error) {
 	return s.automations.Change(ctx, id, draft)
 }
 
@@ -49,7 +63,8 @@ const (
 	fireWait  = 30 * time.Second
 )
 
-// Scheduler fires the automations while the app runs.
+// Scheduler fires the automations on their schedules while the app
+// runs.
 type Scheduler struct {
 	automations automation.Service
 	sleep       place.Sleep

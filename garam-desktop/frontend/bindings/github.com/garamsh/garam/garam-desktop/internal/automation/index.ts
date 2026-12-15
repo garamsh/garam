@@ -6,7 +6,11 @@ export {
 } from "./models.js";
 
 export type {
-    Automation,
+    Allow,
+    Condition,
     Draft,
-    Schedule
+    Resource,
+    Schedule,
+    Spec,
+    Status
 } from "./models.js";

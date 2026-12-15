@@ -15,6 +15,7 @@ import (
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/certificate"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
 func TestAcquire_AnswersAProvidersErrorAsInterface7MapsIt(t *testing.T) {
@@ -98,7 +99,7 @@ func TestAcquire_StartsAStoppedWorkspaceButNotOneItsPlaceStopped(t *testing.T) {
 	assert.Equal(t, workspace.PhaseRunning, acquiredPhase(t, p.acquire()))
 
 	// One its place stopped for its egress stays stopped, and the answer says why (LIFE-6, WS-1).
-	_, err = h.provider.StopByPlace(name, workspace.StopEgressLimit)
+	_, err = h.provider.StopByPlace(name, workspace.StopEgressLimit, time.Now())
 	require.NoError(t, err)
 	a := p.acquire()
 	require.Equal(t, http.StatusOK, a.status, a.raw)
@@ -109,6 +110,39 @@ func TestAcquire_StartsAStoppedWorkspaceButNotOneItsPlaceStopped(t *testing.T) {
 	ws, err := h.provider.Get(t.Context(), name)
 	require.NoError(t, err)
 	assert.True(t, ws.Status.StoppedByPlace(), "the provider was not asked to start it")
+}
+
+// TestAcquire_StartsAPlaceStoppedWorkspaceOnceOnAWordAfterTheStop holds that the Bot's word to start a
+// workspace its place stopped starts it where the word came after the stop, and that a stop after the
+// word stays (interface 1 START-1, WS-1).
+func TestAcquire_StartsAPlaceStoppedWorkspaceOnceOnAWordAfterTheStop(t *testing.T) {
+	h := newHarness(t, options{})
+	declared := h.bot()
+	p := h.instance(declared)
+	require.Equal(t, http.StatusOK, p.acquire().status)
+	all, err := h.provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	name := all[0].Name
+	word := func(at time.Time) {
+		declared.WorkspaceStart = at
+		h.namespaces.mu.Lock()
+		h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
+		h.namespaces.mu.Unlock()
+	}
+	stop := time.Date(2026, 12, 15, 8, 0, 0, 0, time.UTC)
+	_, err = h.provider.StopByPlace(name, workspace.StopEgressLimit, stop)
+	require.NoError(t, err)
+
+	word(stop.Add(-time.Minute))
+	assert.Equal(t, workspace.PhaseStopped, acquiredPhase(t, p.acquire()), "a word before the stop does not undo it")
+
+	word(stop.Add(time.Minute))
+	assert.Equal(t, workspace.PhaseRunning, acquiredPhase(t, p.acquire()), "a word after the stop starts it")
+
+	_, err = h.provider.StopByPlace(name, workspace.StopEgressLimit, stop.Add(2*time.Minute))
+	require.NoError(t, err)
+	assert.Equal(t, workspace.PhaseStopped, acquiredPhase(t, p.acquire()), "a stop after the word stays")
 }
 
 // acquiredPhase is the phase an acquire's answer gives.

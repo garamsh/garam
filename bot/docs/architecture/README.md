@@ -131,6 +131,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0089` — An administrator gives the packaged daemon the owner's Codex or opencode login through a polkit action that takes the login on standard input
 - `0090` — A workspace its place stopped on its own stays stopped, and its caller learns why from the reason it already reads
 - `0091` — A create under another workload replaces it and keeps the data volume, and only another data volume is refused
+- `0093` — A workspace its place stopped runs again once, on a word in the Bot's spec given after the stop
 - `0094` — A larger disk grows a workspace's data volume in place where the provider reports it, and a smaller one stays refused
 
 ### Modules

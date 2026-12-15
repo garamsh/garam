@@ -27,7 +27,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.warning": "경고",
   "usage.limit": "한도에 도달함",
   "usage.stopped": "봇 중지됨: 이번 달 실행 시간을 모두 사용함",
-  "usage.concurrentBotCap": "{bot} 실행 거부됨: 요금제의 동시 실행 봇 수를 넘음",
+  "usage.concurrentBotCap":
+    "{bot} 실행 거부됨: 요금제의 동시 실행 봇 수를 넘음",
   "usage.egressLimit": "{bot} 작업 공간 중지됨: 허용된 네트워크 사용량을 넘음",
   "usage.diskFull": "{bot} 작업 공간 중지됨: 요금제가 주는 디스크를 가득 채움",
   "usage.readFailed": "봇 사용량을 읽지 못했습니다: {reason}",
@@ -174,11 +175,17 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "blocker.AdapterUnavailable": "에이전트를 사용할 수 없습니다",
   "blocker.AuthExhausted": "준비된 AI 계정이 없습니다",
   "blocker.Queued": "클러스터의 대기열에서 머신을 기다립니다",
-  "blocker.QueuedAt": "클러스터의 대기열에서 머신을 기다립니다: {waiting}개 중 {position}번째",
-  "blocker.EgressLimit": "허용된 네트워크 사용량을 넘어 작업 공간이 중지되었습니다",
-  "blocker.DiskFull": "요금제가 주는 디스크를 가득 채워 작업 공간이 중지되었습니다",
+  "blocker.QueuedAt":
+    "클러스터의 대기열에서 머신을 기다립니다: {waiting}개 중 {position}번째",
+  "blocker.EgressLimit":
+    "허용된 네트워크 사용량을 넘어 작업 공간이 중지되었습니다",
+  "blocker.DiskFull":
+    "요금제가 주는 디스크를 가득 채워 작업 공간이 중지되었습니다",
 
   "botScreen.dontPause": "일시 중지하지 않기",
+  "botScreen.startWorkspace": "작업 공간 다시 시작",
+  "botScreen.workspaceAsked":
+    "작업 공간을 다시 시작하라고 garam에 요청했습니다. 장소가 이 요청을 읽으면 시작됩니다.",
   "botScreen.gone": "이 봇은 더 이상 이 PC에 없습니다.",
   "botScreen.changeWaits": "봇의 변경은 이 작업이 끝나기를 기다립니다.",
   "botScreen.cancelChange": "변경 취소",

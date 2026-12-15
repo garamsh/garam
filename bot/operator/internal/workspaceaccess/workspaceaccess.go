@@ -25,6 +25,9 @@ type Declared struct {
 	Attachments map[string]Attachment
 	// Tools are the names of the tools it may call.
 	Tools []string
+	// WorkspaceStart is when someone answerable for it last asked that a workspace its place stopped
+	// on its own run again, and zero where nobody did (interface 1 START-1).
+	WorkspaceStart time.Time
 }
 
 // Attachment is one workspace a Bot attaches.

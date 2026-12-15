@@ -43,6 +43,7 @@ export const stubHub: HubCore = {
   }),
   setSettings: async () => {},
   automations: async () => [],
+  automationFolder: async () => "",
   createAutomation: async () => {
     throw new Error("no hub");
   },

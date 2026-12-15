@@ -650,6 +650,15 @@ keyring, and calls the connectors' servers itself.
   `cowork-shares.json` beside the Cowork; the last share stopped
   deletes the copy
   ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
+- A page has Ask a bot in its header: the person picks a bot of this PC
+  and writes a question, and the page goes to the bot as a Markdown file
+  of their chat with it, which the rule table records as every send of
+  that chat. A personal page goes to a personal bot alone. For an
+  organization's page the app first asks the organization's server
+  (`checkCoworkBotRead`), naming a bot registered there by its slug and
+  a personal bot by none, and sends only on allow; a deny or a server
+  out of reach sends nothing and says so
+  ([ADR-0319](./adr/0319-a-cowork-page-is-asked-of-a-bot-as-a-markdown-file-of-the-owners-chat-and-an-organizations-server-decides-first-whether-the-bot-may-read-its-page.md)).
 
 ## The releases it requires
 
@@ -808,6 +817,9 @@ account's places and bots are is the platform's.
 - [ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)
   — a page's Share, Publish and Export, and the copy of a shared
   personal page the app keeps in step
+- [ADR-0319](./adr/0319-a-cowork-page-is-asked-of-a-bot-as-a-markdown-file-of-the-owners-chat-and-an-organizations-server-decides-first-whether-the-bot-may-read-its-page.md)
+  — a page's Ask a bot, and the organization's server deciding first
+  for its own page
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views

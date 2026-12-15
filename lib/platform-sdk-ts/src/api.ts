@@ -2065,6 +2065,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/bots/{bot}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
+         * @description Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+         */
+        post: operations["startBotWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/bots/{bot}/permission-checks": {
         parameters: {
             query?: never;
@@ -3552,6 +3572,26 @@ export interface paths {
         get: operations["exportCoworkNode"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/cowork/nodes/{node}/bot-read-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+         * @description The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+         */
+        post: operations["checkCoworkBotRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6752,6 +6792,14 @@ export interface components {
             body: string;
             /** @description The page's version the write is over. */
             version: number;
+        };
+        CoworkBotReadCheckRequest: {
+            /** @description The bot's declaration identifier, or the slug of its registration with the organization. Left out for the caller's own personal bot. */
+            bot?: string;
+        };
+        CoworkBotReadCheckAnswer: {
+            /** @enum {string} */
+            decision: "allow" | "deny";
         };
         CoworkPublishedPage: {
             name: string;
@@ -11036,6 +11084,36 @@ export interface operations {
             429: components["responses"]["Error"];
         };
     };
+    startBotWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The word is written; the place starts the workspace when it reads it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     checkBotPermissions: {
         parameters: {
             query?: never;
@@ -14311,6 +14389,40 @@ export interface operations {
                 content: {
                     "text/markdown": string;
                     "text/html": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    checkCoworkBotRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkBotReadCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description The decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkBotReadCheckAnswer"];
                 };
             };
             400: components["responses"]["Error"];

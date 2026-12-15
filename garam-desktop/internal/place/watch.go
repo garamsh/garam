@@ -12,6 +12,8 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/lib/grn"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // unknown is how an open enumeration's value this client does not
@@ -91,6 +93,35 @@ type Bot struct {
 	Available *Availability `json:"available,omitempty"`
 	// Fault is read from Stopped and Available.
 	Fault Fault `json:"fault"`
+	// Garam names the garam declaration a Bot garam applied comes from,
+	// nil for the place's own Bot.
+	Garam *GaramBot `json:"garam,omitempty"`
+}
+
+// GaramBot names a Bot's declaration at garam: the organization and
+// the declaration's identifier, which garam's bot routes take.
+type GaramBot struct {
+	Org string `json:"org"`
+	ID  string `json:"id"`
+}
+
+// garamBotOf reads the garam declaration an object's ownership
+// marker names, nil where the place owns it or the marker does not
+// read.
+func garamBotOf(meta *metav1.ObjectMeta) *GaramBot {
+	management, err := declared.ManagementOf(meta)
+	if err != nil {
+		return nil
+	}
+	garam, ok := management.Garam()
+	if !ok {
+		return nil
+	}
+	cluster, err := grn.Parse(garam.Cluster)
+	if err != nil {
+		return nil
+	}
+	return &GaramBot{Org: cluster.Organization, ID: garam.ID}
 }
 
 // Availability says whether a Bot can take a message, and why not.
@@ -150,11 +181,9 @@ func botsOf(objects map[string]v1alpha1.Entry) []Bot {
 // botOf reads an entry as a Bot, and says whether it is one.
 func botOf(e v1alpha1.Entry) (Bot, bool) {
 	var object struct {
-		Kind     string `json:"kind"`
-		Metadata struct {
-			Name string `json:"name"`
-		} `json:"metadata"`
-		Spec struct {
+		Kind     string            `json:"kind"`
+		Metadata metav1.ObjectMeta `json:"metadata"`
+		Spec     struct {
 			Persona struct {
 				Role string `json:"role"`
 			} `json:"persona"`
@@ -187,6 +216,7 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 		Activity:  activityOf(e.Activity),
 		Available: available,
 		Fault:     faultOf(e.Stopped, available),
+		Garam:     garamBotOf(&object.Metadata),
 	}, true
 }
 

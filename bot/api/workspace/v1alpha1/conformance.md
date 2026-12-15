@@ -52,7 +52,7 @@ The tests of `README.md`'s requirements: what each one is, and how a new impleme
 | WIRE-1 | `TestListenAndConnect_WIRE1_WIRE2` for the endpoint's form and no TCP; `TestConformance` for the service on a socket. Who starts a provider, and its configured name, are a place's, which takes no endpoint yet |
 | WIRE-2 | `TestListenAndConnect_WIRE1_WIRE2`: the socket's mode and its directory, as `workspacewire.Listen` makes them. One caller per endpoint is the operator's arrangement and is not tested |
 | WIRE-3 | `TestConformance` reads the reference provider's `Info`. That a caller holds a wrongly named provider unavailable is pending a caller that takes an endpoint |
-| WIRE-4 | `TestValues_WIRE4`, `TestValues_WhatTheGoTypeCannotHoldIsInvalid_WIRE4`; names unparsed on the way by NAME-1's case over the wire |
+| WIRE-4 | `TestValues_WIRE4`, which carries a status with a stop's time (LIFE-6, release 0.16.0), `TestValues_WhatTheGoTypeCannotHoldIsInvalid_WIRE4`; names unparsed on the way by NAME-1's case over the wire |
 | WIRE-5 | `TestData_PassesWholeBeyondOneMessage_WIRE5`, `TestData_NoMessageCarriesMoreThanAChunk_WIRE5`, `TestWriteFile_AStreamCutBeforeItsEndWritesNothing_WIRE5` |
 | WIRE-6 | `TestDial_WIRE6`, `TestDial_TheWorkspaceClosingEndsTheConnection_WIRE6`, `TestDial_ARefusalAndACancelledOpeningReturnNoConnection_WIRE6` |
 | WIRE-7 | `TestRefusals_WIRE7`: every reason with its code, both ways. `TestRefusals_AStatusWithNoKnownReasonMatchesNoSentinel_WIRE7` |

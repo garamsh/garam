@@ -36,6 +36,7 @@ The tests of `README.md`'s requirements: what each one is, and how a new impleme
 | AUTH-1 | `Run`: `AUTH-1/*`, the enum. The reader's report is tested where the daemon reports it (`TestAuthKind_AUTH1_*` in `internal/daemon`) and by interface 12's `server/objects/report-a-declared-subscription` |
 | MODEL-1 | `Run`: `MODEL-1/*`, the schema's bounds. The reader's pass to the harness is tested at `internal/bot` (`TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone`) and each adapter's refusal at its own package |
 | MODEL-2 | None. It is the harness's own refusal, which a declaration cannot test |
+| START-1 | `Run`: `START-1/*`, the schema's form. The reader's start on the word is tested where each reader acquires a workspace: `TestAcquire_StartsAPlaceStoppedWorkspaceOnceOnAWordAfterTheStop` in garam-bot-operator's `internal/workspaceaccess` and `TestAcquire_StartsAPlaceStoppedWorkspaceOnAWordAfterTheStop` in `internal/daemon`. That a writer keeps the value on a write that does not name it is garam's (`TestDeclare_KeepsTheWorkspaceStartAWriteDoesNotName` in its `platform/internal/bot`) |
 | VER-1 | `TestCRDs_VER1_EachNamesTheSpecRelease` |
 | VER-2 | `reader/VER-2/*`, two cases: a reader attaches nothing for an access it does not know, and nothing for a lifetime it does not know. The other enums (`placement`, a condition's `status`) are not held |
 | IMG-1 | `Run`: `IMG-1/*`. `TestCRDs_IMG1_NoPropertyNamesAnImage` |

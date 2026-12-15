@@ -195,7 +195,7 @@ func beginWith(t *testing.T, set func(*app.HubParts)) *story {
 	c := &clock{now: time.Date(2026, time.December, 14, 9, 0, 0, 0, time.Local)}
 	parts := app.HubParts{
 		Daemon: place.New(nil), Keyring: &keys{tokens: map[string]string{}}, Now: c.Now, Sleep: place.ClockSleep,
-		Account: signedIn{},
+		Account: signedIn{}, Automations: filepath.Join(t.TempDir(), "automations"),
 	}
 	set(&parts)
 	hub, err := app.NewHub(t.Context(), db, "Ada", parts)
@@ -553,8 +553,11 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 
 	t.Run("a scheduled automation fires as the owner's chat to its bot", func(t *testing.T) {
 		made, err := s.hub.Automations.Create(ctx, automation.Draft{
-			Bot: "noor", Schedule: automation.Schedule{Every: automation.EveryMinutes, Interval: 15},
-			Text: "Check your inbox.", On: true,
+			Spec: automation.Spec{
+				Bot: "noor", Schedule: &automation.Schedule{Every: automation.EveryMinutes, Interval: 15}, On: true,
+				Allow: automation.Allow{Tools: []string{"list_inbox"}},
+			},
+			Instruction: "Check your inbox.",
 		})
 		require.NoError(t, err)
 		require.NoError(t, s.hub.Automations.Fire(ctx))
@@ -571,13 +574,18 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		require.NotEmpty(t, fired)
 		firing := fired[slices.IndexFunc(fired, func(e message.Entry) bool { return e.ID == task.id })]
 		assert.Equal(t, participant.OwnerID, firing.Sender, "a firing is the owner's chat")
+		allowed := s.call(t, "noor", "list_inbox", map[string]string{})
+		assert.False(t, allowed.IsError, "a tool on the allow list is called: %s", text(t, allowed))
+		refused := s.call(t, "noor", "list_participants", map[string]string{})
+		assert.True(t, refused.IsError, "a tool off the allow list is refused")
+		assert.Contains(t, text(t, refused), "allow list")
 		s.end(t, "noor", task.id, "")
 		s.idle(t, "noor")
 		all, err := s.hub.Automations.List(ctx)
 		require.NoError(t, err)
 		require.Len(t, all, 1)
 		assert.Equal(t, made.ID, all[0].ID)
-		assert.NotNil(t, all[0].LastFiredAt, "the firing is recorded")
+		assert.NotNil(t, all[0].Status.LastFiredAt, "the firing is recorded")
 	})
 
 	t.Run("a connector added by hand is called by the bot given it, and asked for by another", func(t *testing.T) {

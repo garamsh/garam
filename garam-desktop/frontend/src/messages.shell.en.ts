@@ -149,10 +149,17 @@ export const shellEn = {
     "The server address holds a user, a password, a query or a fragment. Give a secret as the token instead.",
   "error.automation.schedule":
     "A schedule is every N minutes or hours, daily at a time, or weekly on days at a time.",
-  "error.automation.text": "An automation needs a text.",
-  "error.automation.long": "The text is longer than a message to a bot takes.",
+  "error.automation.text": "An automation needs an instruction.",
+  "error.automation.long":
+    "The instruction is longer than a message to a bot takes.",
   "error.automation.bot": "An automation is for a bot. Choose one.",
   "error.automation.unknown": "There is no such automation.",
+  "error.automation.when":
+    "A condition’s scope is the organization or anyone the message server can tell.",
+  "error.automation.allow":
+    "An allow list names tools and the outputs chat, mail, document and todo, and only an automation from before allows every tool.",
+  "error.automation.file":
+    "This file holds no automation: it opens with a head between --- lines that names its bot.",
   "error.document.canvas": "This canvas can’t be read as pages of elements.",
   "error.document.unknown_page": "The canvas has no such page.",
   "error.document.title":
@@ -198,6 +205,19 @@ export const shellEn = {
   "error.cowork.not_trashed":
     "Only an item in the trash is restored or deleted for good.",
   "error.cowork.export_format": "A page is exported to Markdown, PDF or HTML.",
+  "error.documentask.empty_question": "Write a question for the bot.",
+  "error.documentask.not_a_page":
+    "Only a page outside the trash and the bots' memory goes to a bot.",
+  "error.documentask.registered_bot":
+    "A personal page does not go to a bot registered with an organization.",
+  "error.documentask.other_organization":
+    "This bot is registered with another organization, so this page does not go to it.",
+  "error.documentask.registration_not_active":
+    "This bot's registration with the organization is not active.",
+  "error.documentask.refused":
+    "The organization does not allow this bot to be handed this page.",
+  "error.documentask.unreachable":
+    "The organization's server could not be reached, so nothing was sent.",
   "error.cowork.not_shareable":
     "Only a page, a schedule or a to-do outside the trash and the bots' memory is shared.",
   "error.cowork.copy_version":

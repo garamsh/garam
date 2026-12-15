@@ -277,6 +277,9 @@ func Cases() []Case {
 		{Requirement: "ACCT-2", Name: "a Bot allowing paid keys is admitted", Admit: true, Manifest: agent("paidKeys: true")},
 		{Requirement: "ACCT-2", Name: "paidKeys that is no boolean is refused", Manifest: agent("paidKeys: \"yes\"")},
 
+		{Requirement: "START-1", Name: "a Bot naming a workspace start is admitted", Admit: true, Manifest: bot("  workspaceStart: \"2026-12-15T01:02:03Z\"\n")},
+		{Requirement: "START-1", Name: "a workspace start that is no time is refused", Manifest: bot("  workspaceStart: soon\n")},
+
 		{Requirement: "OWN-4", Name: "a malformed ownership marker does not refuse the object", Admit: true,
 			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: mira, labels: {bot.garam.sh/managed-by: garam}}", 1)},
 	}

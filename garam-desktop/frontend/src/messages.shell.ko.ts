@@ -150,10 +150,16 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "서버 주소에 사용자, 비밀번호, 쿼리 또는 프래그먼트가 들어 있습니다. 비밀 값은 토큰으로 주세요.",
   "error.automation.schedule":
     "일정은 N분 또는 N시간마다, 매일 정해진 시각에, 또는 매주 정해진 요일과 시각에 실행하도록 정해야 합니다.",
-  "error.automation.text": "자동화에는 보낼 내용이 필요합니다.",
-  "error.automation.long": "내용이 봇에게 보낼 수 있는 메시지보다 깁니다.",
+  "error.automation.text": "자동화에는 지시가 필요합니다.",
+  "error.automation.long": "지시가 봇에게 보낼 수 있는 메시지보다 깁니다.",
   "error.automation.bot": "자동화는 봇 하나에 대한 것입니다. 봇을 고르세요.",
   "error.automation.unknown": "그런 자동화가 없습니다.",
+  "error.automation.when":
+    "조건의 범위는 조직 안이거나, 메시지 서버가 알아보는 상대 누구나입니다.",
+  "error.automation.allow":
+    "허락 목록에는 도구와 결과(채팅, 메일, 문서, 할 일)를 적습니다. 모든 도구를 허락하는 것은 예전에 만든 자동화뿐입니다.",
+  "error.automation.file":
+    "이 파일에는 자동화가 없습니다. 파일은 --- 줄 사이에 봇을 적은 머리로 시작해야 합니다.",
   "error.document.canvas": "이 캔버스를 요소가 있는 페이지로 읽을 수 없습니다.",
   "error.document.unknown_page": "캔버스에 그런 페이지가 없습니다.",
   "error.document.title": "문서에는 {max}자 이하의 제목이 필요합니다.",
@@ -196,6 +202,19 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.not_trashed":
     "휴지통에 있는 항목만 복원하거나 영구히 지웁니다.",
   "error.cowork.export_format": "페이지는 Markdown, PDF, HTML로 내보냅니다.",
+  "error.documentask.empty_question": "봇에게 할 질문을 쓰세요.",
+  "error.documentask.not_a_page":
+    "휴지통과 봇 메모리 밖의 페이지만 봇에게 보냅니다.",
+  "error.documentask.registered_bot":
+    "개인 페이지는 조직에 등록된 봇에게 보내지 않습니다.",
+  "error.documentask.other_organization":
+    "이 봇은 다른 조직에 등록되어 있어 이 페이지를 보내지 않습니다.",
+  "error.documentask.registration_not_active":
+    "이 봇의 조직 등록이 활성 상태가 아닙니다.",
+  "error.documentask.refused":
+    "조직이 이 봇에게 이 문서를 주는 것을 허용하지 않습니다.",
+  "error.documentask.unreachable":
+    "조직 서버에 닿지 않아 아무것도 보내지 않았습니다.",
   "error.cowork.not_shareable":
     "휴지통과 봇 메모리 밖의 페이지, 일정, 할 일만 공유합니다.",
   "error.cowork.copy_version":

@@ -176,7 +176,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	defer s.deciding.Unlock()
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
-	m.Uploads = uploads
+	m.Uploads, m.Automation = uploads, d.Automation
 	for _, u := range uploads {
 		m.Files = append(m.Files, FileInfo{Name: u.Name, Type: u.Type, Size: int64(len(u.Data))})
 	}

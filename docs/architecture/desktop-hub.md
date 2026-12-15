@@ -181,23 +181,37 @@ The app around them is [desktop-app.md](./desktop-app.md).
   standing grant and revokes and changes none. It lists the groups and
   creates one, under Settings and from the picker of a product's
   manager or a process's owner, and changes and removes none.
-- `internal/automation/` holds the owner's automations, with its SQLite
-  code in `sqlite/`, and `internal/app/` binds creating, listing,
-  changing and removing them to the page. The page's automations
-  screen lists each one's bot, schedule in words, text, last firing
-  and next firing, which the hub works out as it answers and keeps
-  nowhere; it creates one for a chosen bot, changes it, turns it off
-  and on, and removes it once the owner confirms. A text longer than a
-  message to a bot takes is refused when it is set, since every firing
-  of it would fail. While the app runs it looks for due ones every 5
-  seconds and sends each as the owner's chat to its bot, and the app
-  waits for that loop to stop before it closes the database. A
-  schedule is every N minutes or hours, daily at a time, or weekly on
-  chosen days at a time, in the computer's local time. Due times
-  missed while the app was closed fire once for each automation. A due
-  time is recorded as fired before it is sent, so a crash or restart
-  sends none twice, and one whose send fails is not sent again. A
-  schedule newly set or turned on is due only from then.
+- `internal/automation/` holds the owner's automations, each a
+  resource with a spec and a status (ADR-0320): `filestore/` keeps
+  each as `automations/<id>.md` beside `hub.db`, the spec in a head of
+  `key: JSON` lines and the instruction as the body, and the status in
+  `<id>.status.json` beside it, under the lock on `automations/.lock`;
+  `sqlite/` only reads the `automations` table of before, which
+  `ConvertLegacy` moves into files once at the start, allowing every
+  tool as those did. `internal/app/` binds creating, reading, listing,
+  changing and removing them to the page, and names the folder. The
+  page's automations screen says where the files are and lists each
+  one's bot, schedule in words, instruction, last firing, next firing,
+  which the hub works out as it answers and keeps nowhere, and why its
+  last firing failed or its file holds no automation; it creates one
+  for a chosen bot with the outputs and tools its task may call,
+  changes it, turns it off and on, and removes it once the owner
+  confirms. An instruction longer than a message to a bot takes is
+  refused when it is set, since every firing of it would fail. While
+  the app runs it looks for due ones every 5 seconds and sends each as
+  the owner's chat to its bot, the message marked with the
+  automation's ID, and the app waits for that loop to stop before it
+  closes the database. A bot's call from such a task is refused before
+  any other check where the automation's allow list does not hold the
+  tool, and an empty list holds none. A schedule is every N minutes or
+  hours, daily at a time, or weekly on chosen days at a time, in the
+  computer's local time. Due times missed while the app was closed fire
+  once for each automation. A due time is recorded as fired before it
+  is sent, so a crash, a restart or a second process sends none twice,
+  and one whose send fails is not sent again. A schedule newly set or
+  turned on is due only from then. Signals are CloudEvents envelopes,
+  and the condition that says which messages wake one is in the file;
+  no message is offered to the automations until #2949 marks them.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -645,7 +659,9 @@ platform's, in [organizations.md](./organizations.md) and
   bot whose code must have it is given it as an environment variable,
   listed as not protected (ADR-0227). Putting that variable in the
   workspace waits on `bot/`'s interfaces (#2507).
-- Automations are chat from the owner on a schedule (decision 17).
+- Automations are chat from the owner on a schedule, kept as markdown
+  files whose head is the spec, held to an allow list (ADR-0320, which
+  supersedes decision 17).
 - A bot's own permissions are the Bots screen's Permissions tab, served
   by `BotPermissionService` over `internal/permission/`: who holds a
   standing allow to chat with, mail and wake the bot, made or taken back

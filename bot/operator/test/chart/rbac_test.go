@@ -38,7 +38,7 @@ func rights(rules []rbacv1.PolicyRule) []right {
 func generated(t *testing.T) map[right]bool {
 	t.Helper()
 	all := map[right]bool{}
-	for _, file := range []string{"role.yaml", "leader_election_role.yaml", "tool_role.yaml"} {
+	for _, file := range []string{"role.yaml", "leader_election_role.yaml", "tool_role.yaml", "machine_connector_role.yaml"} {
 		for r := range configRights(t, file) {
 			all[r] = true
 		}
@@ -207,6 +207,14 @@ func checkRule(t *testing.T, key string, watchedNamespace bool, rule rbacv1.Poli
 				slices.Equal(rule.Verbs, readVerbs[:1]) && len(rule.ResourceNames) == 0:
 				// The manager reads the Secret a Bot's secretRef tool names, not known ahead, and lists
 				// none (ADR 0101 decision 3).
+			case watchedNamespace && namespace != releaseNamespace && key == namespace+"/"+releaseName+"-manager-watched" &&
+				slices.Equal(rule.Verbs, []string{"get", "create"}) && len(rule.ResourceNames) == 0:
+				// The manager reads and makes each garam-owned Bot's empty marker Secret <bot>-machine,
+				// named by the Bot, and lists none (operator ADR 0110).
+			case watchedNamespace && namespace != releaseNamespace && key == namespace+"/"+releaseName+"-connector-watched" &&
+				slices.Equal(rule.Verbs, readVerbs[:1]) && len(rule.ResourceNames) == 0:
+				// The connector reads the marker Secret a Machine's credential is bound to, and lists none
+				// (operator ADR 0110).
 			case namespace != releaseNamespace && namespace != gatewayNamespace && namespace != proxyNamespace:
 				t.Errorf("Role %s grants %v on Secrets outside the release, the gateway's and the proxy's namespaces",
 					key, rule.Verbs)

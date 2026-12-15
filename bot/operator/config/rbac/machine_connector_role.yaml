@@ -1,0 +1,24 @@
+# The manager's rights for a Bot's Machine's connector credential (operator ADR 0110): get and create of
+# each garam-owned Bot's empty marker Secret <bot>-machine, and create of a token of the Bot's
+# ServiceAccount bound to it. They carry no kubebuilder marker, since config/ binds the generated
+# ClusterRole cluster-wide, and a token right there would reach the release namespace and the gateways'.
+# Nothing in config/ lists or binds this file; the chart narrows it to the watched namespaces' Roles where
+# manager.machines.connector.url is set, and test/chart reads it as the markers' output.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: manager-machine-connector-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - create
+  - get
+- apiGroups:
+  - ""
+  resources:
+  - serviceaccounts/token
+  verbs:
+  - create

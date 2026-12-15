@@ -25,6 +25,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
@@ -58,6 +59,7 @@ type options struct {
 	rotationPeriod   time.Duration
 	botTokenAddress  string
 	botTokenService  string
+	botTokenMachine  string
 	botTokenAudience string
 	trustConfigMap   string
 	mvmd             mvmdOptions
@@ -92,6 +94,9 @@ func main() {
 	flag.StringVar(&o.botTokenService, "bot-token-service", "garam-connector",
 		"The Service in the release namespace the bots' processes reach the bot token server by. "+
 			"The serving certificate names it.")
+	flag.StringVar(&o.botTokenMachine, "bot-token-machine-name", "",
+		"The DNS name the Bots' Machines reach the bot token server by, outside the cluster. The serving "+
+			"certificate names it beside the Service's names. Empty, no Machine reaches it (operator ADR 0110).")
 	flag.StringVar(&o.botTokenAudience, "bot-token-audience", bottoken.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for the bot token server.")
 	flag.StringVar(&o.trustConfigMap, "trust-configmap", "garam-connector-trust",
@@ -117,6 +122,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		return errors.New("--release-namespace, --release-name and --watch-namespaces are all required")
 	}
 	garamOn, err := garamGiven(o)
+	if err != nil {
+		return err
+	}
+	dnsNames, err := botTokenNames(o.botTokenService, o.releaseNamespace, o.botTokenMachine)
 	if err != nil {
 		return err
 	}
@@ -188,7 +197,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		Keys:       botkube.Keys{Kube: kube},
 		Pods:       botkube.Pods{Kube: kube},
 		Trust:      botkube.TrustStore{Kube: kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: trustKey},
-		DNSNames:   serviceNames(o.botTokenService, o.releaseNamespace),
+		DNSNames:   dnsNames,
 		Beside:     beside,
 		Log:        log,
 	}
@@ -326,6 +335,19 @@ func (k workspaceKeys) Keys(ctx context.Context) (workspaceaccess.Issuer, error)
 // serviceNames are the DNS names a Service is reached by from another namespace.
 func serviceNames(service, namespace string) []string {
 	return []string{service + "." + namespace + ".svc", service + "." + namespace + ".svc.cluster.local"}
+}
+
+// botTokenNames are the DNS names the bot token server's certificate holds: its Service's, and the name
+// the Bots' Machines reach it by where one is given (operator ADR 0110).
+func botTokenNames(service, namespace, machine string) ([]string, error) {
+	names := serviceNames(service, namespace)
+	if machine == "" {
+		return names, nil
+	}
+	if problems := validation.IsDNS1123Subdomain(machine); len(problems) > 0 {
+		return nil, fmt.Errorf("--bot-token-machine-name %q is not a DNS name: %s", machine, strings.Join(problems, "; "))
+	}
+	return append(names, machine), nil
 }
 
 // watchedNamespaces reads --watch-namespaces: each name once, without blanks.

@@ -93,6 +93,9 @@ spec:
             - --watch-namespaces={{ join "," $watched }}
             - --bot-token-address=:{{ include "garam-connector.botTokenPort" . }}
             - --bot-token-service={{ include "garam-connector.serviceName" . }}
+            {{- if include "garam-connector.machineConnectorOn" . }}
+            - --bot-token-machine-name={{ .Values.manager.machines.connector.name }}
+            {{- end }}
             - --bot-token-audience={{ include "garam-connector.audience" . }}
             - --trust-configmap={{ include "garam-connector.trustConfigMap" . }}
             {{- with $c.mvmd }}
@@ -272,6 +275,33 @@ spec:
     - name: bot-token
       port: {{ include "garam-connector.botTokenPort" . }}
       targetPort: bot-token
+{{- if include "garam-connector.machineConnectorOn" . }}
+{{- $mc := .Values.manager.machines.connector }}
+---
+# The bot token server as the Bots' Machines reach it, from outside the cluster, admitting the Machines'
+# hosts alone (operator ADR 0110).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "garam-connector.serviceName" . }}-machines
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+spec:
+  type: LoadBalancer
+  {{- with $mc.loadBalancerClass }}
+  loadBalancerClass: {{ . }}
+  {{- end }}
+  externalTrafficPolicy: Local
+  loadBalancerSourceRanges:
+    {{- toYaml $mc.hostCIDRs | nindent 4 }}
+  selector:
+    {{- include "garam-connector.selector" $selector | nindent 4 }}
+  ports:
+    - name: bot-token
+      port: {{ include "garam-connector.botTokenPort" . }}
+      targetPort: bot-token
+{{- end }}
 ---
 # The connector admits the bots' processes of the watched namespaces on its bot token port alone, and
 # reaches garam where it is on, through the proxy where one is set, cluster DNS and the API server (ADR 0091 decision
@@ -303,6 +333,17 @@ spec:
       ports:
         - protocol: TCP
           port: {{ include "garam-connector.botTokenPort" . }}
+    {{- if include "garam-connector.machineConnectorOn" . }}
+    # The Bots' Machines, from their hosts (operator ADR 0110).
+    - from:
+        {{- range .Values.manager.machines.connector.hostCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ include "garam-connector.botTokenPort" . }}
+    {{- end }}
   egress:
     {{- if not $garam }}
     {{- else if .Values.proxy.url }}

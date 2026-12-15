@@ -94,6 +94,35 @@ func TestHandler_RefusesACredentialNotBoundToARunningPodOfTheBot(t *testing.T) {
 	}
 }
 
+// markerUID is the UID of mira's Machine's marker Secret.
+const markerUID = "marker-uid"
+
+func TestHandler_ServesACredentialBoundToTheBotsMarkerAndRefusesAnotherBotsMarker(t *testing.T) {
+	h := newHarness(t, options{bindingFresh: time.Nanosecond})
+	declared := h.bot()
+	marker := workspaceaccess.Pod{UID: markerUID, ServiceAccount: mira, BotUID: declared.UID, Container: markerUID}
+	h.api.setMarker(watched, "mira-machine", marker)
+	h.api.setMarker(watched, "nova-machine", workspaceaccess.Pod{UID: "nova-uid", ServiceAccount: "nova", BotUID: "nova", Container: "nova-uid"})
+	boundTo := func(name, uid string) *process {
+		p := &process{h: h, podName: name, pod: marker, key: h.key()}
+		p.credential = h.credential(watched, name, uid, func(_ *jwt.Claims, bound map[string]any) {
+			delete(bound, "pod")
+			bound["secret"] = map[string]string{nameClaim: name, uidClaim: uid}
+		})
+		return p
+	}
+
+	assert.Equal(t, http.StatusOK, boundTo("mira-machine", markerUID).acquire().status, "the Bot's own marker")
+	another := boundTo("nova-machine", "nova-uid").acquire()
+	assert.Equal(t, http.StatusUnauthorized, another.status, "another Bot's marker: %s", another.raw)
+	assert.Equal(t, access.CodeInvalidCredential, another.code)
+
+	h.api.setMarker(watched, "mira-machine", workspaceaccess.Pod{UID: markerUID, ServiceAccount: mira, BotUID: "earlier", Container: markerUID})
+	earlier := boundTo("mira-machine", markerUID).acquire()
+	assert.Equal(t, http.StatusForbidden, earlier.status, "a marker of the Bot's earlier incarnation: %s", earlier.raw)
+	assert.Equal(t, access.CodeUnknownBot, earlier.code)
+}
+
 func TestHandler_RefusesAGaramBotHeaderThatNamesAnotherBot(t *testing.T) {
 	h := newHarness(t, options{})
 	p := h.instance(h.bot())

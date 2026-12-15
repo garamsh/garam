@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 
@@ -31,6 +32,7 @@ type machineOptions struct {
 	cpu                                                  uint
 	machineMemoryBytes, machineDiskBytes                 uint64
 	egress                                               string
+	connectorURL                                         string
 }
 
 func (o *machineOptions) register(fs *flag.FlagSet) {
@@ -55,6 +57,10 @@ func (o *machineOptions) register(fs *flag.FlagSet) {
 		"The data disk of a Bot's Machine, in bytes, where its plan names none.")
 	fs.StringVar(&o.egress, "machines-egress", "",
 		"Comma-separated address prefixes a Machine may send to over TCP. Empty, a Machine sends nothing out.")
+	fs.StringVar(&o.connectorURL, "machines-connector-url", "",
+		"The connector's bot token server as a Machine reaches it, https, at the address the cluster opens to "+
+			"the Machines' hosts; its prefix is one of --machines-egress. Set, each garam-owned Bot's Machine is "+
+			"given a token of its own for it, bound to the Bot's marker Secret. Empty, a Machine reaches no connector.")
 }
 
 // set reports whether any option is given.
@@ -76,6 +82,9 @@ func machineHost(o machineOptions, image string, kube kubernetes.Interface, name
 	}
 	if o.cpu == 0 || o.cpu > 1<<16 {
 		return nil, nil, errors.New("--machine-cpu is required, a whole number of CPUs")
+	}
+	if err := checkConnectorURL(o.connectorURL); err != nil {
+		return nil, nil, err
 	}
 	data, err := os.ReadFile(o.rootFile)
 	if err != nil {
@@ -100,13 +109,28 @@ func machineHost(o machineOptions, image string, kube kubernetes.Interface, name
 	}
 	host, err := machinehost.New(provider, machinehost.Config{
 		Image: image, Command: []string{"/garam-bot", "run"}, Cap: o.cap, MemoryBytes: o.memoryBytes,
-		Size:   machinehost.Size{CPU: uint32(o.cpu), MemoryBytes: o.machineMemoryBytes, DiskBytes: o.machineDiskBytes},
-		Egress: egress,
+		Size:         machinehost.Size{CPU: uint32(o.cpu), MemoryBytes: o.machineMemoryBytes, DiskBytes: o.machineDiskBytes},
+		Egress:       egress,
+		ConnectorURL: o.connectorURL,
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	return host, provider, nil
+}
+
+// checkConnectorURL refuses a Machines' connector URL that is not an https URL of a host alone: a
+// Machine reaches the connector across the network, by the name its certificate holds.
+func checkConnectorURL(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil ||
+		(parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("--machines-connector-url %q is not an https URL of a host alone", raw)
+	}
+	return nil
 }
 
 // egressOf is the rules a list of prefixes gives: each reaches its prefix over TCP on every port.

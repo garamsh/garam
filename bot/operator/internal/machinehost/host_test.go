@@ -28,15 +28,21 @@ type provider struct {
 	capabilities v1alpha1.Capabilities
 	machines     map[v1alpha1.Name]v1alpha1.Spec
 	files        map[v1alpha1.Name][]byte
-	sessions     map[string]naruworkspace.Process
-	status       map[v1alpha1.Name]v1alpha1.Status
-	full         map[v1alpha1.Name]bool
-	measured     [][]string
-	created      []v1alpha1.Name
-	deleted      []v1alpha1.Name
-	stopped      []v1alpha1.Name
-	createErr    error
-	execErr      error
+	// written is every file written off the Bot file, by Machine and path, and commands each Machine's
+	// last process command.
+	written  map[string][]byte
+	commands map[v1alpha1.Name][]string
+	// statuses is the runtime's status file of each Machine.
+	statuses  map[v1alpha1.Name][]byte
+	sessions  map[string]naruworkspace.Process
+	status    map[v1alpha1.Name]v1alpha1.Status
+	full      map[v1alpha1.Name]bool
+	measured  [][]string
+	created   []v1alpha1.Name
+	deleted   []v1alpha1.Name
+	stopped   []v1alpha1.Name
+	createErr error
+	execErr   error
 	// replaces is a provider that replaces a workload under a spec whose data volume is the same
 	// (interface 3 LIFE-7); without it, as a naru Machine, a name under another spec is a conflict.
 	replaces bool
@@ -51,6 +57,9 @@ func newProvider() *provider {
 		capabilities: v1alpha1.Capabilities{Egress: true},
 		machines:     map[v1alpha1.Name]v1alpha1.Spec{},
 		files:        map[v1alpha1.Name][]byte{},
+		written:      map[string][]byte{},
+		commands:     map[v1alpha1.Name][]string{},
+		statuses:     map[v1alpha1.Name][]byte{},
 		sessions:     map[string]naruworkspace.Process{},
 		status:       map[v1alpha1.Name]v1alpha1.Status{},
 		full:         map[v1alpha1.Name]bool{},
@@ -142,18 +151,36 @@ func (p *provider) Delete(_ context.Context, name v1alpha1.Name) error {
 	return nil
 }
 
-func (p *provider) WriteFile(_ context.Context, name v1alpha1.Name, _ string, content []byte) error {
+func (p *provider) WriteFile(_ context.Context, name v1alpha1.Name, path string, content []byte) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.files[name] = content
+	if path == v1alpha1.DataPath+"/bot.yaml" {
+		p.files[name] = content
+		return nil
+	}
+	p.written[string(name)+path] = content
 	return nil
 }
 
+func (p *provider) ReadFileBounded(_ context.Context, name v1alpha1.Name, path string, limit int64) ([]byte, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	status, ok := p.statuses[name]
+	switch {
+	case path != "/run/garam-bot/status.json" || !ok:
+		return nil, fmt.Errorf("%w: %s", v1alpha1.ErrNotFound, path)
+	case int64(len(status)) > limit:
+		return nil, fmt.Errorf("%w: %s", v1alpha1.ErrFileTooLarge, path)
+	}
+	return status, nil
+}
+
 func (p *provider) StartProcess(
-	_ context.Context, name v1alpha1.Name, id string, _ []string, _ time.Duration,
+	_ context.Context, name v1alpha1.Name, id string, command []string, _ time.Duration,
 ) (naruworkspace.Process, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.commands[name] = command
 	key := string(name) + "/" + id
 	if process, ok := p.sessions[key]; ok {
 		return process, nil
@@ -195,6 +222,100 @@ func bots(h *machinehost.Host, n int) []machinehost.Request {
 		}
 	}
 	return out
+}
+
+func TestPlace_WritesTheBotsCredentialAndTrustOffItsDataVolumeEachPassAndNamesThemToTheRuntime(t *testing.T) {
+	p := newProvider()
+	cfg := config()
+	cfg.ConnectorURL = connectorURL
+	h := host(t, p, cfg)
+	req := bots(h, 1)[0]
+	req.Credentials = &machinehost.Credentials{Token: []byte("token-1"), Trust: []byte("trust-1")}
+	name := machinehost.NameOf(req.UID)
+
+	_, err := h.Place(t.Context(), req, []machinehost.Request{req})
+	require.NoError(t, err)
+	placement, err := h.Place(t.Context(), req, []machinehost.Request{req})
+	require.NoError(t, err)
+	require.Equal(t, machinehost.Running, placement.State)
+	assert.Equal(t, []byte("token-1"), p.written[string(name)+"/run/garam-bot/credentials/credential"])
+	assert.Equal(t, []byte("trust-1"), p.written[string(name)+"/run/garam-bot/credentials/connector-trust.pem"])
+	for path := range p.written {
+		assert.False(t, strings.HasPrefix(strings.TrimPrefix(path, string(name)), v1alpha1.DataPath),
+			"%s is on the data volume", path)
+	}
+	assert.Equal(t, []string{"/garam-bot", "run", "--bot-file", "/workspace/bot.yaml", "--inbox-dir", "/workspace/inbox",
+		"--connector-url", connectorURL, "--connector-trust-file", "/run/garam-bot/credentials/connector-trust.pem",
+		"--credential-file", "/run/garam-bot/credentials/credential"}, p.commands[name])
+
+	req.Credentials.Token = []byte("token-2")
+	_, err = h.Place(t.Context(), req, []machinehost.Request{req})
+	require.NoError(t, err)
+	assert.Equal(t, []byte("token-2"), p.written[string(name)+"/run/garam-bot/credentials/credential"],
+		"the next pass writes the renewed credential")
+}
+
+func TestPlace_GivesTheRuntimeNoConnectorWhereTheBotHasNoCredentials(t *testing.T) {
+	p := newProvider()
+	cfg := config()
+	cfg.ConnectorURL = connectorURL
+	h := host(t, p, cfg)
+	req := bots(h, 1)[0]
+	name := machinehost.NameOf(req.UID)
+
+	for range 2 {
+		_, err := h.Place(t.Context(), req, []machinehost.Request{req})
+		require.NoError(t, err)
+	}
+
+	assert.Empty(t, p.written)
+	assert.Equal(t, []string{"/garam-bot", "run", "--bot-file", "/workspace/bot.yaml", "--inbox-dir", "/workspace/inbox"},
+		p.commands[name])
+}
+
+func TestPlace_ReadsTheRuntimesAvailabilityWhereTheProviderReadsAFileBounded(t *testing.T) {
+	now := epoch.Add(time.Hour)
+	status := func(heartbeat time.Time, available bool, reason string) []byte {
+		read, err := json.Marshal(map[string]any{
+			"state": "Running", "heartbeat": heartbeat, "availability": map[string]any{"available": available, "reason": reason},
+		})
+		require.NoError(t, err)
+		return read
+	}
+	tests := []struct {
+		name    string
+		bounded bool
+		status  []byte
+		want    *machinehost.Availability
+	}{
+		{"fresh and available", true, status(now, true, "Available"), &machinehost.Availability{Available: true, Reason: "Available"}},
+		{"fresh and waiting", true, status(now, false, "NoWorkspace"), &machinehost.Availability{Reason: "NoWorkspace"}},
+		{"a heartbeat past its freshness", true, status(now.Add(-time.Minute), true, "Available"), nil},
+		{"no status yet", true, nil, nil},
+		{"past its bound", true, []byte(strings.Repeat(" ", 64<<10+1)), nil},
+		{"a provider that reads no file bounded", false, status(now, true, "Available"), nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newProvider()
+			p.capabilities.BoundedRead = tt.bounded
+			cfg := config()
+			cfg.Now = func() time.Time { return now }
+			h := host(t, p, cfg)
+			req := bots(h, 1)[0]
+			if tt.status != nil {
+				p.statuses[machinehost.NameOf(req.UID)] = tt.status
+			}
+			_, err := h.Place(t.Context(), req, []machinehost.Request{req})
+			require.NoError(t, err)
+
+			placement, err := h.Place(t.Context(), req, []machinehost.Request{req})
+
+			require.NoError(t, err)
+			require.Equal(t, machinehost.Running, placement.State)
+			assert.Equal(t, tt.want, placement.Availability)
+		})
+	}
 }
 
 func TestPlace_RunsEachBotInAMachineOfItsOwnWithItsBotFile(t *testing.T) {
@@ -643,3 +764,6 @@ func TestPlace_GivesABotWithNoModelKeyNoBindingNoHostAndNoEnvironment(t *testing
 	assert.Empty(t, spec.GatewayHosts)
 	assert.Empty(t, spec.Env)
 }
+
+// connectorURL is the bot token server as a Machine reaches it.
+const connectorURL = "https://connector.example:8443"

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 )
 
@@ -143,6 +144,97 @@ func TestChart_RefusesTheOrganizationNamespacesBesideWhatTheyReplace(t *testing.
 			if _, err := template(t, args...); err == nil ||
 				!strings.Contains(err.Error(), "manager.machines.organizationNamespaces") {
 				t.Errorf("a render with %s = %v, want refused naming manager.machines.organizationNamespaces", name, err)
+			}
+		})
+	}
+}
+
+// machineService is the bot token server's Service the Bots' Machines reach (operator ADR 0110).
+const machineService = "garam-connector-machines"
+
+// machineConnectorValues give the Machines the connector's bot token server, at a name and from hosts
+// of the documentation ranges.
+var machineConnectorValues = append(slices.Clone(machinesValues),
+	"--set=manager.machines.connector.url=https://bot-token.example.test:8443",
+	"--set=manager.machines.connector.name=bot-token.example.test",
+	"--set-json=manager.machines.connector.hostCIDRs=[\"192.0.2.0/24\"]",
+)
+
+func TestChart_GivesTheMachinesTheConnectorOnlyWhereItsURLIsSet(t *testing.T) {
+	off := render(t, machinesValues...)
+	for _, object := range off {
+		if object.GetKind() == "Service" && object.GetName() == machineService {
+			t.Errorf("Service %s is rendered with manager.machines.connector.url unset", machineService)
+		}
+	}
+	for _, role := range roles(t, off) {
+		for _, r := range rights(role.Rules) {
+			if r.resource == "serviceaccounts/token" {
+				t.Errorf("Role %s/%s grants %+v with manager.machines.connector.url unset", role.Namespace, role.Name, r)
+			}
+		}
+	}
+
+	on := render(t, machineConnectorValues...)
+	if got := machineArgs(t, machineConnectorValues...); !slices.Contains(got, "--machines-connector-url=https://bot-token.example.test:8443") {
+		t.Errorf("the manager's machine arguments = %v, want the connector's URL among them", got)
+	}
+	connector := named[appsv1.Deployment](t, on, "Deployment", releaseNamespace, releaseName+"-connector")
+	if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args, "--bot-token-machine-name=bot-token.example.test") {
+		t.Errorf("the connector's arguments = %v, want its certificate to name the Machines' name", args)
+	}
+	for _, namespace := range watched {
+		manager := rights(roles(t, on)[namespace+"/"+releaseName+"-manager-watched"].Rules)
+		for _, want := range []right{{"", "secrets", "get"}, {"", "secrets", "create"}, {"", "serviceaccounts/token", "create"}} {
+			if !slices.Contains(manager, want) {
+				t.Errorf("the manager's Role in %s lacks %+v", namespace, want)
+			}
+		}
+		if connector := rights(roles(t, on)[namespace+"/"+releaseName+"-connector-watched"].Rules); !slices.Contains(connector, right{"", "secrets", "get"}) {
+			t.Errorf("the connector's Role in %s cannot read a marker Secret", namespace)
+		}
+	}
+}
+
+func TestChart_OpensTheBotTokenPortToTheMachinesHostsAlone(t *testing.T) {
+	objects := render(t, machineConnectorValues...)
+	service := named[corev1.Service](t, objects, "Service", releaseNamespace, machineService)
+	if service.Spec.Type != corev1.ServiceTypeLoadBalancer ||
+		!slices.Equal(service.Spec.LoadBalancerSourceRanges, []string{"192.0.2.0/24"}) ||
+		len(service.Spec.Ports) != 1 || service.Spec.Ports[0].Port != 8443 || service.Spec.Ports[0].TargetPort.StrVal != "bot-token" ||
+		len(service.Spec.ExternalIPs) != 0 || service.Spec.LoadBalancerIP != "" {
+		t.Errorf("Service %s = %+v, want a LoadBalancer of the bot token port admitting the hosts alone, at no fixed address",
+			machineService, service.Spec)
+	}
+	var fromHosts bool
+	for _, rule := range policy(t, objects, "connector").Spec.Ingress {
+		for _, peer := range rule.From {
+			if peer.IPBlock == nil {
+				continue
+			}
+			if peer.IPBlock.CIDR != "192.0.2.0/24" || len(rule.Ports) != 1 || rule.Ports[0].Port.IntVal != 8443 {
+				t.Errorf("the connector admits %+v on %+v, want the Machines' hosts on the bot token port alone", peer.IPBlock, rule.Ports)
+			}
+			fromHosts = true
+		}
+	}
+	if !fromHosts {
+		t.Errorf("the connector's NetworkPolicy admits no Machine's host")
+	}
+}
+
+func TestChart_RefusesTheMachinesConnectorWithoutWhatItNeeds(t *testing.T) {
+	for name, args := range map[string][]string{
+		"connector off":   append(slices.Clone(machineConnectorValues), "--set=connector.enabled=false"),
+		"no name":         append(slices.Clone(machineConnectorValues), "--set=manager.machines.connector.name="),
+		"another name":    append(slices.Clone(machineConnectorValues), "--set=manager.machines.connector.name=other.example.test"),
+		"a path":          append(slices.Clone(machineConnectorValues), "--set=manager.machines.connector.url=https://bot-token.example.test/v1"),
+		"no hosts":        append(slices.Clone(machineConnectorValues), "--set-json=manager.machines.connector.hostCIDRs=[]"),
+		"release watched": append(slices.Clone(machineConnectorValues), releaseNamespaceAlone),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := template(t, args...); err == nil || !strings.Contains(err.Error(), "manager.machines.connector") {
+				t.Errorf("a render with %s = %v, want refused naming manager.machines.connector", name, err)
 			}
 		})
 	}

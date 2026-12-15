@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	coordinationv1 "k8s.io/api/coordination/v1"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -37,6 +38,8 @@ type machineProvider struct {
 	machines map[v1alpha1.Name]v1alpha1.Spec
 	status   map[v1alpha1.Name]v1alpha1.Status
 	full     map[v1alpha1.Name]bool
+	// written is each file written into a Machine, by the Machine and its path.
+	written map[string][]byte
 }
 
 func (p *machineProvider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
@@ -80,7 +83,14 @@ func (p *machineProvider) Delete(_ context.Context, name v1alpha1.Name) error {
 	return nil
 }
 
-func (*machineProvider) WriteFile(context.Context, v1alpha1.Name, string, []byte) error { return nil }
+func (p *machineProvider) WriteFile(_ context.Context, name v1alpha1.Name, path string, content []byte) error {
+	p.written[string(name)+path] = content
+	return nil
+}
+
+func (*machineProvider) ReadFileBounded(context.Context, v1alpha1.Name, string, int64) ([]byte, error) {
+	return nil, v1alpha1.ErrUnsupported
+}
 
 func (*machineProvider) StartProcess(
 	context.Context, v1alpha1.Name, string, []string, time.Duration,
@@ -103,10 +113,11 @@ func newMachineCluster(t *testing.T, capacity int, egress bool) *machineCluster 
 	scheme := runtime.NewScheme()
 	require.NoError(t, botv1.AddToScheme(scheme))
 	require.NoError(t, coordinationv1.AddToScheme(scheme))
+	require.NoError(t, corev1.AddToScheme(scheme))
 	kube := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&botv1.Bot{}).Build()
 	provider := &machineProvider{
 		egress: egress, machines: map[v1alpha1.Name]v1alpha1.Spec{},
-		status: map[v1alpha1.Name]v1alpha1.Status{}, full: map[v1alpha1.Name]bool{},
+		status: map[v1alpha1.Name]v1alpha1.Status{}, full: map[v1alpha1.Name]bool{}, written: map[string][]byte{},
 	}
 	host, err := machinehost.New(provider, machinehost.Config{
 		Image: "registry.example/garam-bot@sha256:" + fmt.Sprintf("%064d", 1), Command: []string{"/garam-bot", "run"},
@@ -169,6 +180,106 @@ func TestReconcileMachine_RunsABotInAMachineOfItsOwnAndBuildsNoPod(t *testing.T)
 	spec := c.provider.machines[machinehost.NameOf(bot.UID)]
 	assert.Equal(t, v1alpha1.Resources{CPU: 2, MemoryBytes: 4 * machineGiB, DiskBytes: 20 * machineGiB}, spec.Resources,
 		"the Machine is the size the plan gave")
+}
+
+// connect gives the cluster's Machines the connector at url, whose trust bundle is trust, published
+// where trust is not empty.
+func (c *machineCluster) connect(url, trust string) {
+	c.t.Helper()
+	machines, err := machinehost.New(c.provider, machinehost.Config{
+		Image: "registry.example/garam-bot@sha256:" + fmt.Sprintf("%064d", 1), Command: []string{"/garam-bot", "run"},
+		Cap: c.r.MachineCap, MemoryBytes: 12 * machineGiB,
+		Size:         machinehost.Size{CPU: 1, MemoryBytes: 2 * machineGiB, DiskBytes: 10 * machineGiB},
+		ConnectorURL: url,
+	})
+	require.NoError(c.t, err)
+	c.r.Machines = machines
+	c.r.MachineConnector = &MachineConnector{Reader: c.client}
+	c.r.TrustNamespace, c.r.TrustConfigMap, c.r.TrustKey, c.r.Audience = botReleaseNS, botTrustConfigMap, trustKeyForTest, "garam-connector"
+	if trust != "" {
+		require.NoError(c.t, c.client.Create(c.t.Context(), &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Namespace: botReleaseNS, Name: botTrustConfigMap},
+			Data:       map[string]string{trustKeyForTest: trust},
+		}))
+	}
+}
+
+// garamBot makes a Bot garam applied in namespace.
+func (c *machineCluster) garamBot(namespace, name string) *botv1.Bot {
+	c.t.Helper()
+	c.made++
+	bot := &botv1.Bot{ObjectMeta: metav1.ObjectMeta{
+		Name: name, Namespace: namespace, UID: types.UID(fmt.Sprintf("uid-%02d", c.made)), Generation: 1,
+		CreationTimestamp: metav1.NewTime(time.Date(2026, 12, 13, 0, 0, c.made, 0, time.UTC)),
+	}}
+	require.NoError(c.t, botv1.MarkGaramOwned(bot, botv1.GaramDeclaration{
+		Cluster: "grn:acme/iam/cluster/default", ID: "decl-" + name, Generation: 1,
+	}))
+	require.NoError(c.t, c.client.Create(c.t.Context(), bot))
+	return bot
+}
+
+func TestReconcileMachine_GivesAGaramBotsMachineATokenBoundToItsMarkerAndTheConnectorsTrust(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.connect("https://connector.example:8443", "trust-bundle")
+	c.claim("org-a", "garam-system/garam")
+	bot := c.garamBot("org-a", "triage")
+	name := string(machinehost.NameOf(bot.UID))
+
+	got, result := c.reconcile(bot)
+
+	assert.Equal(t, reasonBotRunning, condition(got, botv1.ConditionRunning).Reason)
+	marker := &corev1.Secret{}
+	require.NoError(t, c.client.Get(t.Context(), client.ObjectKey{Namespace: bot.Namespace, Name: "triage-machine"}, marker))
+	assert.True(t, metav1.IsControlledBy(marker, got), "the marker is the Bot's")
+	assert.Empty(t, marker.Data, "the marker holds nothing")
+	account := &corev1.ServiceAccount{}
+	require.NoError(t, c.client.Get(t.Context(), client.ObjectKey{Namespace: bot.Namespace, Name: "triage"}, account))
+	assert.True(t, metav1.IsControlledBy(account, got))
+	assert.Equal(t, []byte("fake-token"), c.provider.written[name+"/run/garam-bot/credentials/credential"])
+	assert.Equal(t, []byte("trust-bundle"), c.provider.written[name+"/run/garam-bot/credentials/connector-trust.pem"])
+	assert.Equal(t, machinePoll, result.RequeueAfter, "the token is renewed long after the next look")
+	for _, condition := range got.Status.Conditions {
+		assert.NotContains(t, condition.Message, "fake-token", "the token is in no status")
+	}
+
+	c.r.MachineConnector.Now = func() time.Time { return time.Now().Add(machineTokenRenew - 5*time.Second) }
+	_, result = c.reconcile(bot)
+	assert.Equal(t, 5*time.Second, result.RequeueAfter.Round(time.Second), "a token due for renewal sooner is looked at then")
+}
+
+func TestReconcileMachine_GivesNoCredentialToABotNotGaramsOrBeforeTheConnectorsTrust(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.connect("https://connector.example:8443", "")
+	c.claim("org-a", "garam-system/garam")
+	local := c.bot("org-a", "local", nil)
+	waiting := c.garamBot("org-a", "triage")
+
+	c.reconcile(local)
+	got, _ := c.reconcile(waiting)
+
+	for path := range c.provider.written {
+		assert.NotContains(t, path, "/run/garam-bot/credentials/", "a Machine is given a credential")
+	}
+	assert.Equal(t, reasonWaitingForTrust, condition(got, botv1.ConditionRunning).Reason)
+	assert.Equal(t, reasonStarting, condition(got, botv1.ConditionAvailable).Reason)
+	_, made := c.provider.machines[machinehost.NameOf(waiting.UID)]
+	assert.False(t, made, "no Machine waits on a credential it cannot get")
+}
+
+func TestReconcileMachine_BindsNoTokenToAMarkerAnotherWriterHolds(t *testing.T) {
+	c := newMachineCluster(t, 6, true)
+	c.connect("https://connector.example:8443", "trust-bundle")
+	c.claim("org-a", "garam-system/garam")
+	bot := c.garamBot("org-a", "triage")
+	require.NoError(t, c.client.Create(t.Context(), &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: bot.Namespace, Name: "triage-machine"},
+	}))
+
+	_, err := c.r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(bot)})
+
+	require.ErrorContains(t, err, "is not the Bot's")
+	assert.Empty(t, c.provider.written)
 }
 
 func TestReconcileMachine_QueuesTheBotPastTheClusterCapAndSaysWhereItWaits(t *testing.T) {

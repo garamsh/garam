@@ -124,6 +124,19 @@ func TestWatchedNamespaces_ReadsEachNameOnceWithoutBlanks(t *testing.T) {
 	assert.Empty(t, watchedNamespaces(" , "), "no name at all leaves the required flag unset")
 }
 
+func TestBotTokenNames_AddTheMachinesNameToTheServicesAndRefuseOneNotADNSName(t *testing.T) {
+	names, err := botTokenNames("garam-connector", "garam-system", "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"garam-connector.garam-system.svc", "garam-connector.garam-system.svc.cluster.local"}, names)
+
+	names, err = botTokenNames("garam-connector", "garam-system", "bot-token.example.test")
+	require.NoError(t, err)
+	assert.Equal(t, "bot-token.example.test", names[len(names)-1], "a Machine reaches it by this name")
+
+	_, err = botTokenNames("garam-connector", "garam-system", "https://bot-token.example.test")
+	require.Error(t, err, "a URL is no DNS name")
+}
+
 func TestRun_RefusesARotationPeriodOfZeroOrLess(t *testing.T) {
 	configured := func(period time.Duration) options {
 		return options{garamURL: "https://garam.example", rootFile: filepath.Join(t.TempDir(), "absent.pem"),

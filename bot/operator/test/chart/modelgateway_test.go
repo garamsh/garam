@@ -295,13 +295,21 @@ func describedRights(rules []rbacv1.PolicyRule) []string {
 // TestChart_LetsNoOtherWorkloadObtainTheConnectorsModelGatewayCredential checks what ADR 0100 holds of
 // the issuer: a credential of the connector's ServiceAccount obtains every Bot's model token, so no Role
 // grants serviceaccounts/token, by which another could mint one, and no other workload runs under it.
+// The manager's Role in a watched namespace alone may, where the Bots' Machines are given the connector
+// (operator ADR 0110): a token of a Bot's ServiceAccount there, never in the release namespace or the
+// gateways'.
 func TestChart_LetsNoOtherWorkloadObtainTheConnectorsModelGatewayCredential(t *testing.T) {
 	for name, args := range valueSets {
 		t.Run(name, func(t *testing.T) {
 			objects := render(t, args...)
 			for key, role := range roles(t, objects) {
 				for _, rule := range role.Rules {
-					if slices.Contains(rule.Resources, "serviceaccounts/token") {
+					if !slices.Contains(rule.Resources, "serviceaccounts/token") {
+						continue
+					}
+					namespace, _, _ := strings.Cut(key, "/")
+					if !slices.Contains(watched, namespace) || key != namespace+"/"+releaseName+"-manager-watched" ||
+						!slices.Equal(rule.Verbs, []string{"create"}) {
 						t.Errorf("Role %s grants %v on serviceaccounts/token", key, rule.Verbs)
 					}
 				}

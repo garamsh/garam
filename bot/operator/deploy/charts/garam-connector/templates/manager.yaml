@@ -108,6 +108,9 @@ spec:
             - --machine-memory-bytes={{ required "manager.machines.size.memoryBytes is required where manager.machines is enabled" $m.size.memoryBytes | int64 }}
             - --machine-disk-bytes={{ required "manager.machines.size.diskBytes is required where manager.machines is enabled" $m.size.diskBytes | int64 }}
             - --machines-egress={{ join "," $m.egress }}
+            {{- if include "garam-connector.machineConnectorOn" . }}
+            - --machines-connector-url={{ $m.connector.url }}
+            {{- end }}
             {{- end }}
           ports:
             - name: health

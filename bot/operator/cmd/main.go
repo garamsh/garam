@@ -364,6 +364,16 @@ func cacheOptions(bots botOptions) cache.Options {
 	return options
 }
 
+// machineConnector gives the Bots' Machines the connector where the Machines are given its address: the
+// Bot's ServiceAccount, its marker and the trust bundle are read live, as the manager caches none of
+// them where Bots run in Machines (operator ADR 0110).
+func machineConnector(mgr ctrl.Manager, bots botOptions) *controller.MachineConnector {
+	if bots.machineHost == nil || bots.machines.connectorURL == "" {
+		return nil
+	}
+	return &controller.MachineConnector{Reader: mgr.GetAPIReader()}
+}
+
 // setupBots sets the Bot reconciler up with mgr. It needs no garam address or key (ADR 0090 decision 1).
 func setupBots(mgr ctrl.Manager, bots botOptions) error {
 	if bots.image == "" || bots.releaseNamespace == "" || bots.releaseName == "" {
@@ -384,6 +394,7 @@ func setupBots(mgr ctrl.Manager, bots botOptions) error {
 	r := &controller.BotReconciler{
 		Machines:          bots.machineHost,
 		MachineCap:        bots.machines.cap,
+		MachineConnector:  machineConnector(mgr, bots),
 		Client:            mgr.GetClient(),
 		Mailbox:           mailbox,
 		Scheme:            mgr.GetScheme(),

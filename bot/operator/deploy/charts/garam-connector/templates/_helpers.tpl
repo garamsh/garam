@@ -56,6 +56,31 @@ true
 {{- end -}}
 {{- end -}}
 
+{{/*
+Whether a Bot's Machine is given the connector's bot token server, from outside the cluster (operator
+ADR 0110). It needs the chart's connector, which serves it, and so the watched namespaces, where the
+manager makes each Bot's marker Secret and token.
+*/}}
+{{- define "garam-connector.machineConnectorOn" -}}
+{{- $mc := .Values.manager.machines.connector -}}
+{{- if and .Values.manager.machines.enabled $mc.url -}}
+{{- if not .Values.connector.enabled -}}
+{{- fail "manager.machines.connector.url needs connector.enabled: the chart's connector serves a Machine its token" -}}
+{{- else if not (regexMatch "^https://[a-z0-9.-]+(:[0-9]+)?/?$" $mc.url) -}}
+{{- fail "manager.machines.connector.url must be https://<name>[:<port>], with no path" -}}
+{{- else if not (regexMatch "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" ($mc.name | default "")) -}}
+{{- fail "manager.machines.connector.name is required where manager.machines.connector.url is set, a DNS name" -}}
+{{- else if ne (regexReplaceAll "^https://([^:/]+).*$" $mc.url "${1}") $mc.name -}}
+{{- fail "manager.machines.connector.url's host must be manager.machines.connector.name, which the certificate holds" -}}
+{{- else if not $mc.hostCIDRs -}}
+{{- fail "manager.machines.connector.hostCIDRs is required where manager.machines.connector.url is set" -}}
+{{- else if has .Release.Namespace (include "garam-connector.watched" . | fromJsonArray) -}}
+{{- fail "manager.machines.connector.url needs watchNamespaces apart from the release namespace: the manager mints a Machine's token where its Bot runs, never beside the connector" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{- define "garam-connector.labels" -}}
 app.kubernetes.io/part-of: garam-connector
 app.kubernetes.io/instance: {{ .Release.Name }}

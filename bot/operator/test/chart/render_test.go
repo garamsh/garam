@@ -251,7 +251,8 @@ var valueSets = map[string][]string{
 		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
 	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
 		"--set=images.modelGateway="+gatewayImage),
-	"tool proxy": proxyValues,
+	"tool proxy":        proxyValues,
+	"machine connector": machineConnectorValues,
 	"model gateway tool proxy": append(slices.DeleteFunc(slices.Clone(proxyValues), func(arg string) bool {
 		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
 	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
@@ -271,7 +272,13 @@ var mvmdValues = []string{
 func TestChart_RendersNoClusterRightAndNoInboundPathFromOutside(t *testing.T) {
 	for name, args := range valueSets {
 		t.Run(name, func(t *testing.T) {
-			if found := forbidden(render(t, args...)); len(found) > 0 {
+			found := forbidden(render(t, args...))
+			if name == "machine connector" {
+				// The one path from outside the cluster, to the bot token port, from the Machines' hosts
+				// alone (operator ADR 0110), which TestChart_OpensTheBotTokenPortToTheMachinesHostsAlone checks.
+				found = slices.DeleteFunc(found, func(label string) bool { return label == "Service "+machineService })
+			}
+			if len(found) > 0 {
 				t.Fatalf("the chart renders %q", found)
 			}
 		})

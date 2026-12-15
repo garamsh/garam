@@ -146,7 +146,23 @@ manager:
       memoryBytes: 0
       diskBytes: 0
     # egress are the address prefixes a Machine may send to over TCP. Empty, a Machine sends nothing out.
+    # Where connector.url is set, one of them holds the address its name resolves to.
     egress: []
+    # connector is the connector's bot token server (interface 6) as a Bot's Machine reaches it, from
+    # outside the cluster (operator ADR 0110). Set url, each garam-owned Bot's Machine is given a 600 s
+    # token of its own, bound to its marker Secret <bot>-machine, and the connector's trust bundle; the
+    # chart then renders a LoadBalancer Service for the bot token port, admitting hostCIDRs alone, and
+    # the connector's certificate names name. Needs the chart's connector and watched namespaces. Empty,
+    # a Machine reaches no connector. No address has a default: each is the cluster's.
+    connector:
+      # url is https://<name>[:<port>], with no path.
+      url: ""
+      # name is url's host, a DNS name, which the connector's serving certificate holds.
+      name: ""
+      # hostCIDRs are the address ranges the Machines' hosts send from.
+      hostCIDRs: []
+      # loadBalancerClass is the Service's load balancer class. Empty, the cluster's default.
+      loadBalancerClass: ""
     # orchEgress are the address ranges and ports the manager reaches orch at: a list of {cidr, port}.
     orchEgress: []
     # organizationNamespaces has the manager host the Bots of every namespace claimed for this release,

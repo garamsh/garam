@@ -1,4 +1,4 @@
-// Package kube is the bot token domain's Keys, Pods and TrustStore over a Kubernetes API server.
+// Package kube is the bot token domain's Keys, Pods and marker Secrets, and TrustStore over a Kubernetes API server.
 package kube
 
 import (
@@ -12,6 +12,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+
+	"github.com/garamsh/garam/bot/pkg/placebinding"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 )
@@ -89,6 +91,23 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 		read.BotUID = string(bot.UID)
 	}
 	return read, true, nil
+}
+
+// Marker reads the marker Secret of a Bot's Machine from the API server as it is now, which holds no
+// data, and answers from its metadata alone (operator ADR 0110).
+func (p Pods) Marker(ctx context.Context, namespace, name string) (bottoken.Pod, bool, error) {
+	secret, err := p.Kube.CoreV1().Secrets(namespace).Get(ctx, name, metav1.GetOptions{})
+	switch {
+	case apierrors.IsNotFound(err):
+		return bottoken.Pod{}, false, nil
+	case err != nil:
+		return bottoken.Pod{}, false, fmt.Errorf("read the Secret %s/%s: %w", namespace, name, err)
+	}
+	bot, botUID, ok := placebinding.HeldOf(secret).Holder()
+	if !ok {
+		return bottoken.Pod{}, false, nil
+	}
+	return bottoken.Pod{UID: string(secret.UID), ServiceAccount: bot, BotUID: botUID}, true, nil
 }
 
 // TrustStore is the ConfigMap Name in Namespace, under Key. The chart creates it empty, and the

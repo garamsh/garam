@@ -13,6 +13,8 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	toolproxy "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+
+	"github.com/garamsh/garam/bot/pkg/placebinding"
 )
 
 const (
@@ -39,7 +41,8 @@ var (
 )
 
 // credential is a credential that verified: the issuer its sub names, and the Pod it is bound to,
-// where it names one.
+// where placebinding reads one. A credential bound to a Machine's marker Secret names no Pod: an issuer
+// runs in a Pod (garam-bot-operator ADR 0110).
 type credential struct {
 	issuer string
 	pod    *boundPod
@@ -48,17 +51,6 @@ type credential struct {
 // boundPod is the Pod a projected ServiceAccount token names in its kubernetes.io claim.
 type boundPod struct {
 	namespace, name, uid string
-}
-
-// kubernetesClaims is the kubernetes.io claim of a projected ServiceAccount token.
-type kubernetesClaims struct {
-	Kubernetes *struct {
-		Namespace string `json:"namespace"`
-		Pod       *struct {
-			Name string `json:"name"`
-			UID  string `json:"uid"`
-		} `json:"pod"`
-	} `json:"kubernetes.io"`
 }
 
 // credentials verifies an issuer's credential under ISS-1's rules, against the place's keys.
@@ -92,7 +84,7 @@ func (c *credentials) verify(ctx context.Context, raw string) (credential, error
 		return credential{}, err
 	}
 	var claims jwt.Claims
-	var private kubernetesClaims
+	var private placebinding.Claims
 	if err := token.Claims(set, &claims, &private); err != nil {
 		return credential{}, fmt.Errorf("%w: its signature does not verify", errCredential)
 	}
@@ -112,7 +104,7 @@ func (c *credentials) verify(ctx context.Context, raw string) (credential, error
 		return credential{}, fmt.Errorf("%w: it names no issuer", errCredential)
 	}
 	verified := credential{issuer: claims.Subject}
-	if bound := private.Kubernetes; bound != nil && bound.Pod != nil {
+	if bound := private.Kubernetes; bound != nil && bound.Pod != nil && bound.Secret == nil {
 		verified.pod = &boundPod{namespace: bound.Namespace, name: bound.Pod.Name, uid: bound.Pod.UID}
 	}
 	return verified, nil

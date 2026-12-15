@@ -216,6 +216,17 @@ rules:
     resources: [secrets]
     verbs: [get]
   {{- end }}
+  {{- if include "garam-connector.machineConnectorOn" $root }}
+  # A garam-owned Bot's marker Secret <bot>-machine, read live and made empty, and a token of the Bot's
+  # ServiceAccount bound to it, for the Bot's Machine (operator ADR 0110). Here alone: never in the
+  # release namespace or the gateways'.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, create]
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    verbs: [create]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -265,6 +276,13 @@ rules:
   - apiGroups: [apps]
     resources: [statefulsets]
     verbs: [get]
+  {{- if include "garam-connector.machineConnectorOn" $root }}
+  # The marker Secret a Machine's credential is bound to, read to find the Bot that controls it
+  # (operator ADR 0110). It holds nothing.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

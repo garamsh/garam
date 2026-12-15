@@ -101,6 +101,31 @@ func TestVerifier_TakesACredentialOfItsOwnAudienceAloneAndChecksItsPod(t *testin
 	assert.ErrorIs(t, v.CheckPod(context.Background(), gone), issuercredential.ErrCredential, "a Pod of another UID")
 }
 
+func TestVerifier_RefusesACredentialBoundToAMachinesMarker(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	v, err := issuercredential.New(issuercredential.Config{
+		Keys: keys{key}, Pods: pods{}, Audience: audience, MaxLife: time.Hour, Leeway: time.Minute,
+	})
+	require.NoError(t, err)
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
+		(&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "k1"))
+	require.NoError(t, err)
+	now := time.Now()
+	raw, err := jwt.Signed(signer).Claims(jwt.Claims{
+		Issuer: apiIssuer, Subject: "system:serviceaccount:" + namespace + ":" + account, Audience: jwt.Audience{audience},
+		IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now), Expiry: jwt.NewNumericDate(now.Add(10 * time.Minute)),
+	}).Claims(map[string]any{"kubernetes.io": map[string]any{
+		"namespace": namespace, "secret": map[string]any{"name": account + "-machine", "uid": "marker-uid"},
+		"serviceaccount": map[string]any{"name": account},
+	}}).Serialize()
+	require.NoError(t, err)
+
+	_, err = v.Verify(context.Background(), raw)
+
+	assert.ErrorIs(t, err, issuercredential.ErrCredential, "an issuer runs in a Pod, never in a Machine")
+}
+
 func TestNew_RefusesAVerifierWithoutItsKeysPodsAudienceOrLife(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)

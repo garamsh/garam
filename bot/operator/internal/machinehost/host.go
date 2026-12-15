@@ -146,6 +146,10 @@ type Request struct {
 	Model *Model
 	// Credentials are the Bot's own credentials for the connector, nil where it is given none.
 	Credentials *Credentials
+	// StartAsked is when someone answerable for the Bot asked that its stopped Machine run again, the
+	// Bot's spec.workspaceStart (interface 1 START-1), zero where nobody did. A Machine stopped before
+	// it is started once; one stopped after it stays stopped (bot ADR 0093).
+	StartAsked time.Time
 }
 
 // Credentials are what a Bot's runtime in its Machine reaches the connector with (operator ADR 0110):
@@ -207,6 +211,9 @@ type Placement struct {
 	Reason string
 	// StopReason is why the Machine is Stopped.
 	StopReason string
+	// StartRefused says why the start StartAsked asked of a Stopped Bot's Machine did not keep it
+	// running: its data volume was still full, so the host stopped it again. Empty otherwise.
+	StartRefused string
 	// Freed is whether this pass stopped the Machine, which frees a place a queued Bot may take.
 	Freed bool
 	// Availability is what the runtime of a Running Bot last said of whether it can take a message, nil
@@ -236,6 +243,14 @@ type Host struct {
 	boundedRead bool
 	growDisk    bool
 	snapshots   bool
+	// stops is when the host stopped each stopped Machine, or first saw it stopped where neither it nor
+	// the provider gives the stop's time: a start asked before that does not start it.
+	stops map[v1alpha1.Name]time.Time
+	// started is the word each Machine was started on, until a pass finds its data volume not full.
+	started map[v1alpha1.Name]time.Time
+	// refused is the word each Machine was started on and stopped again for, its data volume being
+	// still full.
+	refused map[v1alpha1.Name]time.Time
 }
 
 // New returns a Host over provider, or says what cfg lacks.
@@ -254,7 +269,10 @@ func New(provider Provider, cfg Config) (*Host, error) {
 		cfg.Now = time.Now
 	}
 
-	return &Host{cfg: cfg, provider: provider, next: map[v1alpha1.Name]int{}}, nil
+	return &Host{
+		cfg: cfg, provider: provider, next: map[v1alpha1.Name]int{},
+		stops: map[v1alpha1.Name]time.Time{}, started: map[v1alpha1.Name]time.Time{}, refused: map[v1alpha1.Name]time.Time{},
+	}, nil
 }
 
 // SizeOf is the size a Bot asks for, and the host's own where it names none.
@@ -274,7 +292,7 @@ func NameOf(uid types.UID) v1alpha1.Name {
 // Place brings the Bot of req to its Machine, and says where it is. waiting is every Bot that asks to
 // be hosted, req included, in the order they came: the host makes a Machine for the first of them
 // that fit and queues the rest. A Bot the provider cannot host at all is Refused, and holds no place
-// in the queue.
+// in the queue. A stopped Machine stays stopped unless req asks it to start after it stopped.
 func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Placement, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -297,8 +315,12 @@ func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Place
 	}
 	machine, has := machineOf(machines, name)
 	if has && stopped(machine) && !moving[name] {
-		return Placement{State: Stopped, StopReason: stopReasonOf(machine)}, nil
+		if machine.Status.Phase != v1alpha1.PhaseStopped || !req.StartAsked.After(h.stoppedAt(machine)) {
+			return h.stays(name, req, machine), nil
+		}
+		return h.start(ctx, name, req, waiting, machines, moving)
 	}
+	delete(h.stops, name)
 	held := heldBy(machines, moving)
 	size, waits, err := h.sizeFor(ctx, name, req.Size, machine, has)
 	if err != nil {
@@ -388,6 +410,63 @@ func (h *Host) apply(ctx context.Context, name v1alpha1.Name, req Request, spec 
 	}
 
 	return h.made(ctx, name, req, workspace, err)
+}
+
+// stays answers a stopped Machine that no start asked after its stop starts: Stopped, saying the start
+// was refused where the word req holds is the one the host stopped it again for.
+func (h *Host) stays(name v1alpha1.Name, req Request, machine v1alpha1.Workspace) Placement {
+	placement := Placement{State: Stopped, StopReason: stopReasonOf(machine)}
+	if word, has := h.refused[name]; has && word.Equal(req.StartAsked) && placement.StopReason == StopDiskFull {
+		placement.StartRefused = startRefused
+	}
+
+	return placement
+}
+
+// startRefused is a Stopped Placement's StartRefused for a Machine started on a word and stopped again.
+const startRefused = "The start asked for it was refused: its data volume is still full, so the machine was stopped again."
+
+// stoppedAt is when machine stopped: the time its place gives for a stop of its own, and otherwise the
+// time the host stopped it, or first saw it stopped, which is no earlier than the stop (bot ADR 0093).
+func (h *Host) stoppedAt(machine v1alpha1.Workspace) time.Time {
+	if machine.Status.StoppedByPlace() && !machine.Status.StoppedAt.IsZero() {
+		return machine.Status.StoppedAt
+	}
+	at, has := h.stops[machine.Name]
+	if !has {
+		at = h.cfg.Now()
+		h.stops[machine.Name] = at
+	}
+
+	return at
+}
+
+// start starts once the stopped Machine name of the Bot of req, whose start was asked after the
+// Machine stopped, where the cap and the memory leave it room as they do a Bot that waits; until then
+// it is Queued. A Machine that runs is supervised at once, so one whose data volume is still full is
+// stopped again in the same pass and its Placement says so, and the next pass, the stop being later
+// than the word, leaves it stopped.
+func (h *Host) start(ctx context.Context, name v1alpha1.Name, req Request, waiting []Request, machines []v1alpha1.Workspace,
+	moving map[v1alpha1.Name]bool,
+) (Placement, error) {
+	others := stoppedIn(machines, moving)
+	delete(others, name)
+	position, queue, admitted := h.admission(req, waiting, heldBy(machines, moving), others)
+	if !admitted {
+		return Placement{State: Queued, Position: position, Waiting: queue}, nil
+	}
+	workspace, err := h.provider.Start(ctx, name)
+	if err != nil {
+		return Placement{}, fmt.Errorf("start the Machine %s: %w", name, err)
+	}
+	delete(h.stops, name)
+	delete(h.refused, name)
+	h.started[name] = req.StartAsked
+	if workspace.Status.Phase != v1alpha1.PhaseRunning {
+		return Placement{State: Starting}, nil
+	}
+
+	return h.supervise(ctx, name, req)
 }
 
 // keep stops the Machine name and takes its data volume into its keep snapshot. The Machine is not
@@ -758,11 +837,19 @@ func (h *Host) supervise(ctx context.Context, name v1alpha1.Name, req Request) (
 	if err != nil {
 		return Placement{}, err
 	}
+	word, started := h.started[name]
+	delete(h.started, name)
 	if usage.Full() {
 		if _, err := h.provider.Stop(ctx, name, stopGrace); err != nil {
 			return Placement{}, fmt.Errorf("stop the Machine %s, whose data volume is full: %w", name, err)
 		}
-		return Placement{State: Stopped, StopReason: StopDiskFull, Freed: true}, nil
+		h.stops[name] = h.cfg.Now()
+		placement := Placement{State: Stopped, StopReason: StopDiskFull, Freed: true}
+		if started {
+			h.refused[name] = word
+			placement.StartRefused = startRefused
+		}
+		return placement, nil
 	}
 	if err := h.provider.WriteFile(ctx, name, botFilePath, req.BotFile); err != nil {
 		return Placement{}, fmt.Errorf("write the Bot file into the Machine %s: %w", name, err)
@@ -896,6 +983,9 @@ func (h *Host) Sweep(ctx context.Context, live map[types.UID]bool) (bool, error)
 			}
 		}
 		delete(h.next, name)
+		delete(h.stops, name)
+		delete(h.started, name)
+		delete(h.refused, name)
 		freed = true
 	}
 

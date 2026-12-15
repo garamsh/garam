@@ -1071,3 +1071,137 @@ func TestPlace_GivesABotWithNoModelKeyNoBindingNoHostAndNoEnvironment(t *testing
 
 // connectorURL is the bot token server as a Machine reaches it.
 const connectorURL = "https://connector.example:8443"
+
+// clock is a Config's Now that a test moves.
+type clock struct{ at time.Time }
+
+func (c *clock) now() time.Time { return c.at }
+
+// stoppedBy has the place stop the Machine of uid-00 for reason at at.
+func stoppedBy(p *provider, reason string, at time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.status["bot-uid-00"] = v1alpha1.Status{Phase: v1alpha1.PhaseStopped, Reason: reason, StoppedAt: at}
+}
+
+func TestPlace_StartsAMachineItsPlaceStoppedOnceOnAWordGivenAfterTheStop(t *testing.T) {
+	p := newProvider()
+	h := host(t, p, config())
+	all := bots(h, 1)
+	_, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	stop := epoch.Add(time.Hour)
+	stoppedBy(p, v1alpha1.StopEgressLimit, stop)
+
+	before := all[0]
+	before.StartAsked = stop.Add(-time.Minute)
+	stays, err := h.Place(t.Context(), before, []machinehost.Request{before})
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Placement{State: machinehost.Stopped, StopReason: v1alpha1.StopEgressLimit}, stays,
+		"a word given before the stop starts nothing")
+	assert.Empty(t, p.started)
+
+	after := all[0]
+	after.StartAsked = stop.Add(time.Minute)
+	running, err := h.Place(t.Context(), after, []machinehost.Request{after})
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, running.State)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.started)
+
+	stoppedBy(p, v1alpha1.StopEgressLimit, stop.Add(time.Hour))
+	again, err := h.Place(t.Context(), after, []machinehost.Request{after})
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Stopped, again.State, "a stop after the word is not undone by it")
+	assert.Len(t, p.started, 1)
+}
+
+func TestPlace_AMachineStartedOnAWordWhoseDiskIsStillFullIsStoppedAgainOnceAndSaysSo(t *testing.T) {
+	p := newProvider()
+	at := &clock{at: epoch.Add(time.Hour)}
+	cfg := config()
+	cfg.Now = at.now
+	h := host(t, p, cfg)
+	all := bots(h, 1)
+	_, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	p.full["bot-uid-00"] = true
+	stopped, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	require.Equal(t, machinehost.StopDiskFull, stopped.StopReason)
+	assert.Empty(t, stopped.StartRefused, "a stop no start asked for refuses nothing")
+
+	at.at = at.at.Add(time.Hour)
+	asked := all[0]
+	asked.StartAsked = at.at.Add(-time.Minute)
+	refused, err := h.Place(t.Context(), asked, []machinehost.Request{asked})
+
+	require.NoError(t, err)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.started, "started once, through the provider's Start")
+	assert.Equal(t, machinehost.Stopped, refused.State)
+	assert.Equal(t, machinehost.StopDiskFull, refused.StopReason)
+	assert.NotEmpty(t, refused.StartRefused)
+	assert.Len(t, p.stopped, 2)
+
+	at.at = at.at.Add(time.Minute)
+	for range 3 {
+		next, err := h.Place(t.Context(), asked, []machinehost.Request{asked})
+		require.NoError(t, err)
+		assert.Equal(t, refused.StartRefused, next.StartRefused, "the refusal is still said")
+		assert.Equal(t, machinehost.Stopped, next.State)
+	}
+	assert.Len(t, p.started, 1, "no pass starts it again on the same word")
+	assert.Len(t, p.stopped, 2)
+
+	p.full["bot-uid-00"] = false
+	later := asked
+	later.StartAsked = at.at.Add(time.Minute)
+	running, err := h.Place(t.Context(), later, []machinehost.Request{later})
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, running.State, "a later word, the disk having room, runs it")
+	assert.Empty(t, running.StartRefused)
+}
+
+func TestPlace_AMachineStoppedForAFullDiskIsNotStartedOnAWordGivenBeforeTheHostSawItStopped(t *testing.T) {
+	p := newProvider()
+	at := &clock{at: epoch.Add(time.Hour)}
+	cfg := config()
+	cfg.Now = at.now
+	all := bots(host(t, p, cfg), 1)
+	_, err := host(t, p, cfg).Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	p.status["bot-uid-00"] = v1alpha1.Status{Phase: v1alpha1.PhaseStopped}
+
+	// A host that did not stop the Machine itself, as after the operator restarted, times the stop when
+	// it first sees it.
+	h := host(t, p, cfg)
+	asked := all[0]
+	asked.StartAsked = at.at.Add(-time.Minute)
+	stays, err := h.Place(t.Context(), asked, []machinehost.Request{asked})
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Placement{State: machinehost.Stopped, StopReason: machinehost.StopDiskFull}, stays)
+	assert.Empty(t, p.started)
+}
+
+func TestPlace_AMachineStartedOnAWordWaitsForTheCapAsABotThatWaits(t *testing.T) {
+	p := newProvider()
+	cfg := config()
+	cfg.Cap = 1
+	h := host(t, p, cfg)
+	all := bots(h, 2)
+	_, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	stop := epoch.Add(time.Hour)
+	stoppedBy(p, v1alpha1.StopEgressLimit, stop)
+	other, err := h.Place(t.Context(), all[1], all)
+	require.NoError(t, err)
+	require.Equal(t, machinehost.Running, other.State)
+
+	asked := all[0]
+	asked.StartAsked = stop.Add(time.Minute)
+	queued, err := h.Place(t.Context(), asked, []machinehost.Request{asked, all[1]})
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Queued, queued.State)
+	assert.Empty(t, p.started, "a start never passes the cap")
+}

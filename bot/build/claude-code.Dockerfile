@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/claude-adapter ./c
 # gives way to a copy of that artifact by digest (ADR 0054 decision 6).
 # No bot moves CODEHUB_REF: it is moved by hand, to the commit of a newer codehub release. Dependabot
 # moves the base's digest as it does the other bases here.
-FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS ch
+FROM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS ch
 ARG CODEHUB_REF=a8d89d5760783df8ad8f6adb8a09d3f3fdace897
 ADD https://github.com/garamsh/codehub.git#${CODEHUB_REF} /src
 WORKDIR /src

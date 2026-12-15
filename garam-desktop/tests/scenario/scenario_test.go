@@ -409,7 +409,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Equal(t, "mira", lead.ID, "the group acts through its lead")
 		settings, err := s.hub.Permissions.Settings(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 32}, settings,
+		assert.Equal(t, permission.Settings{MailsPerHour: 30, WakeDepth: 8, Wakes: 32}, settings,
 			"the owner's settings start at ADR-0219 decision 13's")
 	})
 	s.serve(t)
@@ -479,76 +479,40 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Empty(t, s.notify(t), "mail notifies nobody")
 	})
 
-	t.Run("bots chat each other within the switch, the one reply, a grant and the chain's limit", func(t *testing.T) {
-		defaults, err := s.hub.Permissions.Settings(ctx)
-		require.NoError(t, err)
-		off := defaults
-		off.BotToBot = false
-		require.NoError(t, s.hub.Permissions.SetSettings(ctx, off))
-		kept, err := s.hub.Permissions.Settings(ctx)
-		require.NoError(t, err)
-		require.False(t, kept.BotToBot, "the switch is off")
+	t.Run("a bot reaches another by mail alone, which waits for the owner's grant and wakes nobody", func(t *testing.T) {
 		start := s.chat(t, "mira", "Ask noor to review the plan.")
 		task := s.wake(t, "mira")
 		require.Equal(t, start.ID, task.id)
-		ask := map[string]string{"to": "noor", "text": "Will you review the plan?"}
 
-		denied := s.call(t, "mira", bottool.SendChat, ask)
-		assert.True(t, denied.IsError, "bots may not chat each other with the switch off")
+		denied := s.call(t, "mira", bottool.SendChat, map[string]string{"to": "noor", "text": "Will you review the plan?"})
+		assert.True(t, denied.IsError, "a bot does not chat a bot")
 		assert.Contains(t, text(t, denied), "denied")
 
-		require.NoError(t, s.hub.Permissions.SetSettings(ctx, defaults))
-		held, state := sent(t, s.call(t, "mira", bottool.SendChat, ask))
-		assert.Equal(t, message.StateHeld, state,
-			"the control: switched on, the same chat is no longer denied; on no path, it waits for a grant")
+		held, state := sent(t, s.call(t, "mira", bottool.SendMail, map[string]string{
+			"to": "noor", "text": "Will you review the plan?",
+		}))
+		assert.Equal(t, message.StateHeld, state, "sharing the PC grants nothing: the mail waits for the owner")
 		waiting, err := s.hub.Messages.Held(ctx)
 		require.NoError(t, err)
 		require.Len(t, waiting, 1)
 		assert.Equal(t, [3]string{held, "mira", "noor"},
 			[3]string{waiting[0].ID, waiting[0].Sender, waiting[0].Recipient})
+		require.NoError(t, s.hub.Messages.Approve(ctx, held, true))
 		s.idle(t, "noor")
-		require.NoError(t, s.hub.Messages.Approve(ctx, held, false))
+		inbox, err := s.hub.Messages.Inbox(ctx, "noor")
+		require.NoError(t, err)
+		require.Len(t, inbox, 1)
+		assert.Equal(t, held, inbox[0].ID, "approved, the mail waits in noor's inbox")
+
+		again, state := sent(t, s.call(t, "mira", bottool.SendMail, map[string]string{
+			"to": "noor", "text": "And one more thing.",
+		}))
+		assert.Equal(t, message.StateSent, state, "approved for good, the next mail goes")
 		s.end(t, "mira", task.id, "")
-
-		task = s.wake(t, "noor")
-		require.Equal(t, held, task.id, "approved, the chat wakes noor")
-		reply, state := sent(t, s.call(t, "noor", bottool.SendChat, map[string]string{
-			"to": "mira", "text": "Yes. Here is my review.", "replyTo": held,
-		}))
-		assert.Equal(t, message.StateSent, state, "the one reply to a message goes")
-		again, state := sent(t, s.call(t, "noor", bottool.SendChat, map[string]string{
-			"to": "mira", "text": "And one more thing.", "replyTo": held,
-		}))
-		assert.Equal(t, message.StateHeld, state, "a second reply to the same message waits for a grant")
-		require.NoError(t, s.hub.Messages.Refuse(ctx, again))
-		s.end(t, "noor", task.id, "")
-
-		// The owner's chat starts the chain at depth 0. Each bot's chat
-		// is one deeper than the task it is sent from, and a wake deeper
-		// than 8 is denied: the chats at depths 1 to 7 go, the held one
-		// and noor's reply among them, and the eighth is denied.
-		chats := []string{held, reply}
-		bot, other, last := "mira", "noor", reply
-		for {
-			task := s.wake(t, bot)
-			require.Equal(t, last, task.id)
-			answer := s.call(t, bot, bottool.SendChat, map[string]string{
-				"to": other, "text": "Over to you.", "replyTo": last,
-			})
-			s.end(t, bot, task.id, "")
-			if answer.IsError {
-				assert.Contains(t, text(t, answer), "denied")
-				break
-			}
-			id, state := sent(t, answer)
-			require.Equal(t, message.StateSent, state, "each turn is the one reply")
-			chats = append(chats, id)
-			require.LessOrEqual(t, len(chats), 8, "the chain's limit stops the loop")
-			bot, other, last = other, bot, id
-		}
-		assert.Len(t, chats, 7)
-		s.idle(t, "mira")
 		s.idle(t, "noor")
+		require.NoError(t, s.hub.Messages.MarkRead(ctx, "noor", held))
+		require.NoError(t, s.hub.Messages.MarkRead(ctx, "noor", again))
+		s.idle(t, "mira")
 	})
 
 	t.Run("a scheduled automation fires as the owner's chat to its bot", func(t *testing.T) {

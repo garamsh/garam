@@ -33,9 +33,9 @@ type Hub interface {
 	// Correspondent answers the participant that stands for the
 	// organization's members in bot's inbox, kept if it is not.
 	Correspondent(ctx context.Context, organization string) (string, error)
-	// Receive keeps body in bot's inbox as mail from from and answers
-	// the message.
-	Receive(ctx context.Context, bot, from, body string) (message.Message, error)
+	// Receive keeps body in bot's inbox as mail from from, with the mark
+	// garam put on it (ADR-0321), and answers the message.
+	Receive(ctx context.Context, bot, from, body, standing string) (message.Message, error)
 	// Replies answers the mail bot sent to from, the oldest first.
 	Replies(ctx context.Context, from string) ([]message.Message, error)
 }

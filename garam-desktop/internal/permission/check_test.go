@@ -86,7 +86,8 @@ func open(t *testing.T, path string) hub {
 }
 
 // seeded is a hub with the owner, the people pat and sam, the bots ann,
-// bob and cal, and the group crew that ann leads and bob is in.
+// bob and cal, the group crew that ann leads and bob is in, and the group
+// desk that cal leads and pat is in.
 func seeded(t *testing.T, path string) hub {
 	t.Helper()
 	h := open(t, path)
@@ -105,6 +106,9 @@ func seeded(t *testing.T, path string) hub {
 	_, err = h.participants.CreateGroup(t.Context(),
 		participant.NewGroup{Name: "crew", Lead: "ann", Members: []string{"bob"}})
 	require.NoError(t, err)
+	_, err = h.participants.CreateGroup(t.Context(),
+		participant.NewGroup{Name: "desk", Lead: "cal", Members: []string{"pat"}})
+	require.NoError(t, err)
 	return h
 }
 
@@ -115,14 +119,6 @@ func check(
 	answer, err := h.permission.Check(t.Context(), principal, action, resource, about)
 	require.NoError(t, err)
 	return answer
-}
-
-func off(t *testing.T, h hub) {
-	t.Helper()
-	s, err := h.permission.Settings(t.Context())
-	require.NoError(t, err)
-	s.BotToBot = false
-	require.NoError(t, h.permission.SetSettings(t.Context(), s))
 }
 
 func grant(t *testing.T, h hub, principal string, action permission.Action, resource string) {
@@ -161,36 +157,42 @@ func TestCheck_Send(t *testing.T) {
 		about     permission.About
 		want      permission.Answer
 	}{
-		{"1 the owner", off, "owner", chat, "bob", long, permission.AnswerAllow},
+		{"1 the owner", nil, "owner", chat, "bob", long, permission.AnswerAllow},
 		{"2 mails at the limit", mailed(30, time.Minute), "bob", mail, "owner", permission.About{}, permission.AnswerDeny},
 		{"2 mails under the limit", mailed(29, time.Minute), "bob", mail, "owner", permission.About{}, permission.AnswerAllow},
 		{"2 mails an hour old", mailed(30, time.Hour), "bob", mail, "owner", permission.About{}, permission.AnswerAllow},
 		{"2 mails do not limit chat", mailed(30, time.Minute), "bob", chat, "owner", permission.About{}, permission.AnswerAllow},
-		{"2 chain too deep", nil, "ann", chat, "bob", deep, permission.AnswerDeny},
-		{"2 chain too long", nil, "ann", wake, "bob", long, permission.AnswerDeny},
-		{"2 chain at its limits", nil, "ann", chat, "bob", deepest, permission.AnswerAllow},
-		{"2 chain does not limit mail", nil, "ann", mail, "bob", long, permission.AnswerAllow},
+		{"2 chain too deep", nil, "pat", chat, "bob", deep, permission.AnswerDeny},
+		{"2 chain too long", nil, "pat", wake, "bob", long, permission.AnswerDeny},
+		{"2 chain at its limits", nil, "pat", chat, "bob", deepest, permission.AnswerNeedsGrant},
+		{"2 chain does not limit mail", nil, "ann", mail, "bob", long, permission.AnswerNeedsGrant},
 		{"2 chain does not limit a person", nil, "bob", chat, "pat", long, permission.AnswerNeedsGrant},
-		{"3 to the owner", off, "bob", chat, "owner", permission.About{}, permission.AnswerAllow},
-		{"4 bots switched off", off, "ann", chat, "bob", permission.About{}, permission.AnswerDeny},
-		{"4 a person is not switched off", off, "pat", chat, "bob", permission.About{}, permission.AnswerNeedsGrant},
-		{"5 a reply", receivedFrom("cal", false), "bob", chat, "cal", reply, permission.AnswerAllow},
-		{"5 a second reply", receivedFrom("cal", true), "bob", chat, "cal", reply, permission.AnswerNeedsGrant},
-		{"5 a reply to another", receivedFrom("pat", false), "bob", chat, "cal", reply, permission.AnswerNeedsGrant},
-		{"5 a message not received", nil, "bob", mail, "cal", reply, permission.AnswerNeedsGrant},
-		{"7 a lead on itself", nil, "ann", wake, "ann", permission.About{}, permission.AnswerNeedsGrant},
-		{"7 the lead to a member", nil, "ann", chat, "bob", permission.About{}, permission.AnswerAllow},
-		{"7 a member to the lead", nil, "bob", mail, "ann", permission.About{}, permission.AnswerAllow},
-		{"7 to the group", nil, "bob", chat, "crew", permission.About{}, permission.AnswerAllow},
-		{"8 a grant", func(t *testing.T, h hub) { grant(t, h, "bob", chat, "cal") },
-			"bob", chat, "cal", permission.About{}, permission.AnswerAllow},
-		{"8 a grant of another action", func(t *testing.T, h hub) { grant(t, h, "bob", mail, "cal") },
-			"bob", chat, "cal", permission.About{}, permission.AnswerNeedsGrant},
-		{"8 a grant to another principal", func(t *testing.T, h hub) { grant(t, h, "ann", chat, "cal") },
-			"bob", chat, "cal", permission.About{}, permission.AnswerNeedsGrant},
-		{"4 before 8", func(t *testing.T, h hub) { off(t, h); grant(t, h, "bob", chat, "cal") },
+		{"3 to the owner", nil, "bob", chat, "owner", permission.About{}, permission.AnswerAllow},
+		{"4 a bot's chat to a bot", nil, "bob", chat, "cal", permission.About{}, permission.AnswerDeny},
+		{"4 a bot's wake of a bot", nil, "bob", wake, "cal", permission.About{}, permission.AnswerDeny},
+		{"4 a bot's mail to a bot", nil, "bob", mail, "cal", permission.About{}, permission.AnswerNeedsGrant},
+		{"4 a granted mail to a bot", func(t *testing.T, h hub) { grant(t, h, "bob", mail, "cal") },
+			"bob", mail, "cal", permission.About{}, permission.AnswerAllow},
+		{"4 before 8", func(t *testing.T, h hub) { grant(t, h, "bob", chat, "cal") },
 			"bob", chat, "cal", permission.About{}, permission.AnswerDeny},
-		{"9 otherwise", nil, "bob", chat, "cal", permission.About{}, permission.AnswerNeedsGrant},
+		{"4 before 5", receivedFrom("cal", false), "bob", chat, "cal", reply, permission.AnswerDeny},
+		{"4 before 7", nil, "ann", chat, "bob", permission.About{}, permission.AnswerDeny},
+		{"4 a group's lead is a bot", nil, "bob", chat, "crew", permission.About{}, permission.AnswerDeny},
+		{"4 a lead's mail to its member", nil, "ann", mail, "bob", permission.About{}, permission.AnswerNeedsGrant},
+		{"4 a person is not denied", nil, "pat", chat, "bob", permission.About{}, permission.AnswerNeedsGrant},
+		{"5 a reply", receivedFrom("pat", false), "bob", chat, "pat", reply, permission.AnswerAllow},
+		{"5 a second reply", receivedFrom("pat", true), "bob", chat, "pat", reply, permission.AnswerNeedsGrant},
+		{"5 a reply to another", receivedFrom("sam", false), "bob", chat, "pat", reply, permission.AnswerNeedsGrant},
+		{"5 a message not received", nil, "bob", mail, "pat", reply, permission.AnswerNeedsGrant},
+		{"7 a lead to a person in its group", nil, "cal", chat, "pat", permission.About{}, permission.AnswerAllow},
+		{"7 a person to its lead", nil, "pat", mail, "cal", permission.About{}, permission.AnswerAllow},
+		{"8 a grant", func(t *testing.T, h hub) { grant(t, h, "bob", chat, "pat") },
+			"bob", chat, "pat", permission.About{}, permission.AnswerAllow},
+		{"8 a grant of another action", func(t *testing.T, h hub) { grant(t, h, "bob", mail, "pat") },
+			"bob", chat, "pat", permission.About{}, permission.AnswerNeedsGrant},
+		{"8 a grant to another principal", func(t *testing.T, h hub) { grant(t, h, "ann", chat, "pat") },
+			"bob", chat, "pat", permission.About{}, permission.AnswerNeedsGrant},
+		{"9 otherwise", nil, "bob", chat, "pat", permission.About{}, permission.AnswerNeedsGrant},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

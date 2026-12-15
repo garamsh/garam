@@ -88,8 +88,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botPermissions.takeBackNamed": "{name} 회수",
   "botPermissions.pick": "허용할 대상",
   "botPermissions.allow": "허용",
-  "botPermissions.botToBotOff":
-    "적용되지 않습니다: 이 PC에서는 봇끼리 닿을 수 없습니다.",
+  "botPermissions.mailOnly":
+    "메시지만: 봇은 다른 봇과 채팅하거나 깨우지 않습니다.",
   "botPermissions.limits":
     "이 한도는 허용 여부와 상관없이 모두에게 적용됩니다: 시간당 메시지 {mails}개, 깨우기 연쇄 깊이 {depth}, 연쇄당 깨우기 {wakes}회.",
   "botPermissions.hosts": "닿을 수 있는 사이트",

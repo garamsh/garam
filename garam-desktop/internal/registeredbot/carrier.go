@@ -77,7 +77,7 @@ func (s *service) receive(ctx context.Context, r Registration, token, from strin
 			return err
 		}
 		if !done {
-			m, err := s.hub.Receive(ctx, r.Bot, from, mail.Person+":\n"+mail.Body)
+			m, err := s.hub.Receive(ctx, r.Bot, from, mail.Person+":\n"+mail.Body, mail.Standing)
 			if err != nil {
 				return err
 			}

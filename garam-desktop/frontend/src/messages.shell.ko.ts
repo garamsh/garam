@@ -120,7 +120,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.message.body_invalid":
     "메시지에는 데몬이 받을 수 있는 길이의 내용이 있어야 합니다.",
   "error.message.denied":
-    "보내지 못했습니다. 메시지 한도나 깨우기 연쇄 한도를 넘었거나, 봇끼리는 메시지를 보낼 수 없습니다.",
+    "보내지 못했습니다. 메시지 한도나 깨우기 연쇄 한도를 넘었거나, 봇이 다른 봇과 채팅하려 했습니다. 봇끼리는 메시지를 보냅니다.",
   "error.message.daemon_unreachable":
     "지금은 이 PC의 데몬에 물어볼 수 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
   "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",

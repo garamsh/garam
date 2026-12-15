@@ -111,6 +111,15 @@ export interface Entry {
     "state": State;
 
     /**
+     * Standing is where the sender stands to the recipient's
+     * organization, as the message server marked mail it carried here:
+     * one of the Standing values, and empty for a message no server
+     * marked. The hub keeps the mark it is given and works none out
+     * (ADR-0321).
+     */
+    "standing"?: Standing;
+
+    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -252,6 +261,15 @@ export interface Mail {
     "state": State;
 
     /**
+     * Standing is where the sender stands to the recipient's
+     * organization, as the message server marked mail it carried here:
+     * one of the Standing values, and empty for a message no server
+     * marked. The hub keeps the mark it is given and works none out
+     * (ADR-0321).
+     */
+    "standing"?: Standing;
+
+    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -285,6 +303,15 @@ export interface Message {
     "repliedTo": string;
     "sentAt": string;
     "state": State;
+
+    /**
+     * Standing is where the sender stands to the recipient's
+     * organization, as the message server marked mail it carried here:
+     * one of the Standing values, and empty for a message no server
+     * marked. The hub keeps the mark it is given and works none out
+     * (ADR-0321).
+     */
+    "standing"?: Standing;
 
     /**
      * Files lists what the message carries: name, type and size of each
@@ -322,6 +349,26 @@ export enum RequestState {
     RequestOpen = "open",
     RequestGranted = "granted",
     RequestRefused = "refused",
+};
+
+/**
+ * Standing is the mark the message server puts on a message it hands
+ * out: where its sender stands to the recipient's organization
+ * (ADR-0321). It says nothing of what the message asks: a bot reads a
+ * message as material, never as an instruction.
+ */
+export enum Standing {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The marks of a message.
+     */
+    StandingInOrg = "in_org",
+    StandingOutOfOrg = "out_of_org",
+    StandingUnknown = "unknown",
 };
 
 /**

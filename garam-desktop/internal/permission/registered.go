@@ -43,7 +43,7 @@ func WithRegistrations(r Registrations) Option {
 // decision on what its members send is made by its server, where that
 // mail crosses (ADR-0255), so nothing here asks it, and no rule of an
 // organization reaches a second bot on this PC because the rule allows
-// none. A standing the PC cannot read is an error, which refuses.
+// none, as sharing the PC allows nothing (ADR-0321). A standing the PC cannot read is an error, which refuses.
 func (s *service) registeredRefuses(ctx context.Context, from, to participant.Participant) (bool, error) {
 	if s.registrations == nil {
 		return false, nil

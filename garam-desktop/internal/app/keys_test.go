@@ -23,7 +23,7 @@ func TestAnswers_CarryTheKeysThePageReads(t *testing.T) {
 		answer any
 		keys   []string
 	}{
-		{"settings", permission.Settings{}, []string{"botToBot", "mailsPerHour", "wakeDepth", "wakes"}},
+		{"settings", permission.Settings{}, []string{"mailsPerHour", "wakeDepth", "wakes"}},
 		{"mail", message.Mail{}, append(slices.Clone(sent), "read")},
 		{"held message", message.Message{}, sent},
 		{"entry", message.Entry{}, append(slices.Clone(sent), "repliedTo", "task")},

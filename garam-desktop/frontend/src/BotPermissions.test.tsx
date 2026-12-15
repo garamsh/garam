@@ -49,7 +49,7 @@ const read = (over: Partial<Read> = {}): Read =>
   ({
     senders: [],
     others: [],
-    limits: { botToBot: true, mailsPerHour: 30, wakeDepth: 8, wakes: 32 },
+    limits: { mailsPerHour: 30, wakeDepth: 8, wakes: 32 },
     ...over,
   }) as Read;
 
@@ -66,7 +66,7 @@ test("allows a sender and takes a standing allow back", async () => {
             name: "Bob",
             kind: Kind.KindBot,
             actions: [],
-            botToBotOff: false,
+            mailOnly: false,
           },
         ],
         others: [person("cal", "Cal")] as never,
@@ -88,7 +88,7 @@ test("allows a sender and takes a standing allow back", async () => {
   await waitFor(() => expect(allowSender).toHaveBeenCalledWith("ada", "cal"));
 });
 
-test("says which PC-wide limit overrides an allow", async () => {
+test("says a bot is allowed messages only, under the PC-wide limits", async () => {
   const core = {
     ...stubCore(),
     botPermissions: async () =>
@@ -99,16 +99,16 @@ test("says which PC-wide limit overrides an allow", async () => {
             name: "Bob",
             kind: Kind.KindBot,
             actions: [],
-            botToBotOff: true,
+            mailOnly: true,
           },
         ],
-        limits: { botToBot: false, mailsPerHour: 7, wakeDepth: 2, wakes: 3 },
+        limits: { mailsPerHour: 7, wakeDepth: 2, wakes: 3 },
       }),
   };
   render(<BotPermissions core={core} bot={bot} changed={vi.fn()} />);
 
   expect(
-    await screen.findByText(/bots can’t reach each other on this PC/),
+    await screen.findByText(/a bot never chats with or wakes another bot/),
   ).toBeTruthy();
   expect(
     screen.getByText(/7 messages an hour, wake chains 2 deep, 3 wakes/),
@@ -178,7 +178,7 @@ test("speaks Korean", async () => {
             name: "Bob",
             kind: Kind.KindBot,
             actions: [],
-            botToBotOff: true,
+            mailOnly: true,
           },
         ],
       }),
@@ -193,7 +193,7 @@ test("speaks Korean", async () => {
 
   expect(await screen.findByText("ada에게 닿을 수 있는 대상")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Bob 회수" })).toBeTruthy();
-  expect(screen.getByText(/봇끼리 닿을 수 없습니다/)).toBeTruthy();
+  expect(screen.getByText(/다른 봇과 채팅하거나 깨우지 않습니다/)).toBeTruthy();
   expect(screen.getByText("닿을 수 있는 사이트")).toBeTruthy();
   expect(screen.getByRole("button", { name: "사이트 추가" })).toBeTruthy();
 });

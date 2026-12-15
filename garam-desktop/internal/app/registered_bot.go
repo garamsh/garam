@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 
+	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
@@ -34,6 +36,15 @@ type registeredHub struct {
 	// egress is the place the bot's declared egress is narrowed in; nil
 	// narrows none.
 	egress EgressPlace
+	// offered holds the automations a received message is offered to,
+	// made after the hub; nil offers it to none.
+	offered *receivedOffer
+}
+
+// receivedOffer is where a message a bot received is offered to the
+// owner's automations (ADR-0320, ADR-0321).
+type receivedOffer struct {
+	automations automation.Service
 }
 
 var _ registeredbot.Hub = registeredHub{}
@@ -147,9 +158,19 @@ func (h registeredHub) Correspondent(ctx context.Context, org string) (string, e
 	return id, h.participants.EnsureCorrespondent(ctx, id, org)
 }
 
-// Receive implements registeredbot.Hub.
-func (h registeredHub) Receive(ctx context.Context, bot, from, body string) (message.Message, error) {
-	return h.messages.Receive(ctx, bot, from, body)
+// Receive implements registeredbot.Hub. The message kept is offered to
+// the automations of its bot; one that fails to fire records why in its
+// own status, and the message stays kept, so the mail is not carried
+// twice.
+func (h registeredHub) Receive(ctx context.Context, bot, from, body, standing string) (message.Message, error) {
+	m, err := h.messages.Receive(ctx, bot, from, body, standing)
+	if err != nil || h.offered == nil || h.offered.automations == nil {
+		return m, err
+	}
+	if err := h.offered.automations.Received(ctx, m); err != nil {
+		slog.WarnContext(ctx, "an automation did not fire on a message its bot received", "bot", bot, "error", err)
+	}
+	return m, nil
 }
 
 // Replies implements registeredbot.Hub.

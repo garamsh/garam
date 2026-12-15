@@ -35,6 +35,7 @@ export { SignInState } from "../bindings/github.com/garamsh/garam/garam-desktop/
 export {
   Choice as AskChoice,
   EventKind,
+  Standing,
   TaskState,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 export { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";

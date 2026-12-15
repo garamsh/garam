@@ -115,9 +115,10 @@ type Sender struct {
 	Kind participant.Kind `json:"kind"`
 	// Actions are what the allow covers, in the order chat, mail, wake.
 	Actions []permission.Action `json:"actions"`
-	// BotToBotOff says the PC's bot-to-bot switch is off and the sender
-	// is a bot, so none of its allows reaches the bot.
-	BotToBotOff bool `json:"botToBotOff"`
+	// MailOnly says the sender is a bot, so its allow reaches the bot by
+	// message alone: a bot's chat or wake to a bot is denied whatever it
+	// holds (ADR-0321).
+	MailOnly bool `json:"mailOnly"`
 }
 
 // BotPermissions is what BotPermissionService answers for one bot.
@@ -169,7 +170,7 @@ func (s *BotPermissionService) Permissions(ctx context.Context, bot string) (Bot
 		}
 		answer.Senders = append(answer.Senders, Sender{
 			ID: p.ID, Name: p.Name, Kind: p.Kind, Actions: actions,
-			BotToBotOff: !limits.BotToBot && p.Kind == participant.KindBot,
+			MailOnly: p.Kind == participant.KindBot,
 		})
 	}
 	slices.SortFunc(answer.Senders, func(a, b Sender) int { return strings.Compare(a.ID, b.ID) })
@@ -183,7 +184,9 @@ var ErrNotAllowable = errorx.NewWithCode(errorx.KindInvalidArgument, "app.not-al
 
 // Allow keeps a standing allow for sender to chat with, mail and wake
 // the bot, which a mail waiting for the owner's answer no longer needs.
-// All three are kept or none: a failure takes back the ones made.
+// A bot is allowed to mail alone, since its chat or wake to a bot is
+// denied whatever it holds (ADR-0321). All are kept or none: a failure
+// takes back the ones made.
 func (s *BotPermissionService) Allow(ctx context.Context, bot, sender string) error {
 	self, err := s.participants.Resolve(ctx, bot)
 	if err != nil {
@@ -196,8 +199,12 @@ func (s *BotPermissionService) Allow(ctx context.Context, bot, sender string) er
 	if from.ID == self.ID || from.ID == participant.OwnerID {
 		return ErrNotAllowable
 	}
+	actions := reaching
+	if from.Kind == participant.KindBot {
+		actions = []permission.Action{permission.ActionMailSend}
+	}
 	var made []permission.Grant
-	for _, action := range reaching {
+	for _, action := range actions {
 		g := permission.Grant{Principal: from.ID, Action: action, Resource: self.ID}
 		if err := s.permissions.Grant(ctx, g); err != nil {
 			err = fmt.Errorf("allow %q to %s %q: %w", sender, action, bot, err)

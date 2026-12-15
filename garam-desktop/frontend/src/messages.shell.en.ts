@@ -120,7 +120,7 @@ export const shellEn = {
   "error.message.body_invalid":
     "A message needs text, and not more than the daemon takes.",
   "error.message.denied":
-    "Not sent: over the message limit or the wake chain’s, or bots may not message each other.",
+    "Not sent: over the message limit or the wake chain’s, or a bot chatting with another bot, which sends it a message instead.",
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
   "error.message.gone": "The daemon has no such bot or message.",

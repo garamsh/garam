@@ -4,8 +4,9 @@ import { ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 
 import { sentWhen } from "./ChatList";
-import type { Mail } from "./hub";
+import { type Mail, Standing } from "./hub";
 import { useFormat, useT } from "./i18n";
+import type { Word } from "./messages.en";
 import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { OrganizationChips } from "./organizationTags";
@@ -28,6 +29,40 @@ export function CounterpartStatus({ bot }: { bot: boolean }) {
   return (
     <span className="w-fit shrink-0 rounded-full bg-warn/15 px-2 text-xs font-semibold text-warn">
       {t("inbox.checksLater")}
+    </span>
+  );
+}
+
+// The words of each mark the message server puts on a message it
+// carried here, of where its sender stands to the reader's
+// organization. A message sent on this PC carries none.
+const STANDINGS: Partial<Record<Standing, Word>> = {
+  [Standing.StandingInOrg]: "inbox.inOrg",
+  [Standing.StandingOutOfOrg]: "inbox.outOfOrg",
+  [Standing.StandingUnknown]: "inbox.unknownSender",
+};
+
+// A message from outside the organization, or from a sender the server
+// could not tell, shows folded: the reader opens it on purpose.
+export const folded = (standing?: Standing) =>
+  standing === Standing.StandingOutOfOrg ||
+  standing === Standing.StandingUnknown;
+
+// The mark the message server put on a message, as the desktop was
+// given it: the desktop works none out (ADR-0321).
+export function StandingBadge({ standing }: { standing?: Standing }) {
+  const t = useT();
+  const word = standing && STANDINGS[standing];
+  if (!word) return null;
+  const tone =
+    standing === Standing.StandingInOrg
+      ? "bg-muted text-muted-foreground"
+      : "bg-warn/15 text-warn";
+  return (
+    <span
+      className={`w-fit shrink-0 rounded-full px-2 text-xs font-semibold ${tone}`}
+    >
+      {t(word)}
     </span>
   );
 }
@@ -86,10 +121,20 @@ export function InboxThread({
               key={mail.id}
               className={`flex max-w-[75%] flex-col gap-1 ${mine ? "items-end self-end" : "items-start self-start"}`}
             >
+              <StandingBadge standing={mail.standing} />
               <div
                 className={`rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed break-words ${mine ? "rounded-br-sm bg-primary/10" : "rounded-bl-sm border bg-card"}`}
               >
-                <Markdown text={mail.body} />
+                {folded(mail.standing) ? (
+                  <details>
+                    <summary className="cursor-pointer text-sm text-muted-foreground">
+                      {t("inbox.showMessage")}
+                    </summary>
+                    <Markdown text={mail.body} />
+                  </details>
+                ) : (
+                  <Markdown text={mail.body} />
+                )}
               </div>
               <OrganizationChips names={organizationsOf(mail.id)} />
               <time

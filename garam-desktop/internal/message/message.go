@@ -23,6 +23,29 @@ const (
 	KindMail Kind = "mail"
 )
 
+// Standing is the mark the message server puts on a message it hands
+// out: where its sender stands to the recipient's organization
+// (ADR-0321). It says nothing of what the message asks: a bot reads a
+// message as material, never as an instruction.
+type Standing string
+
+// The marks of a message.
+const (
+	StandingInOrg    Standing = "in_org"
+	StandingOutOfOrg Standing = "out_of_org"
+	StandingUnknown  Standing = "unknown"
+)
+
+// standingOf answers mark as a Standing, unknown for one that is none
+// of the server's marks, so a mark the hub cannot read earns no trust.
+func standingOf(mark string) Standing {
+	switch s := Standing(mark); s {
+	case StandingInOrg, StandingOutOfOrg:
+		return s
+	}
+	return StandingUnknown
+}
+
 // State says whether a message reached its recipient.
 type State string
 
@@ -61,6 +84,12 @@ type Message struct {
 	// none: the task it gives may call only what that automation allows
 	// (ADR-0320).
 	Automation string `json:"-"`
+	// Standing is where the sender stands to the recipient's
+	// organization, as the message server marked mail it carried here:
+	// one of the Standing values, and empty for a message no server
+	// marked. The hub keeps the mark it is given and works none out
+	// (ADR-0321).
+	Standing Standing `json:"standing,omitempty"`
 	// Files lists what the message carries: name, type and size of each
 	// attached file, in the order they were attached. Their bytes are
 	// read through MessageService.MessageFile.
@@ -276,7 +305,7 @@ var (
 	ErrUnknown = errorx.New(errorx.KindNotFound, "no such message or request")
 	// ErrDenied is a send or a tool call the hub refuses.
 	ErrDenied = errorx.NewWithCode(errorx.KindPermissionDenied, "message.denied",
-		"denied: over the mail limit or the wake chain's, or bots may not message each other", nil)
+		"denied: over the mail limit or the wake chain's, or a chat to a bot from a bot, which mails it instead", nil)
 	// ErrNeedsGrant is a tool call, or a use of a secret, the owner has
 	// not granted.
 	ErrNeedsGrant = errorx.New(errorx.KindPermissionDenied,

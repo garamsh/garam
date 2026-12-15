@@ -41,9 +41,9 @@ type Repository interface {
 	Read(ctx context.Context, recipient, id string) (bool, error)
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
-	// Release sends the held message id, with a pending task of bot for
-	// it unless bot is empty. It reports false for one that is not held.
-	Release(ctx context.Context, id, bot string) (bool, error)
+	// Release sends the held message id, which wakes nobody. It reports
+	// false for one that is not held.
+	Release(ctx context.Context, id string) (bool, error)
 	// Refuse refuses the held message id. It reports false for one that
 	// is not held.
 	Refuse(ctx context.Context, id string) (bool, error)

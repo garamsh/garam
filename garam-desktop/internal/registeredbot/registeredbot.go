@@ -88,6 +88,9 @@ type Mail struct {
 	Person string
 	Body   string
 	At     time.Time
+	// Standing is where the person stands to the bot's organization, as
+	// garam marked the mail (ADR-0321).
+	Standing string
 }
 
 var (

@@ -13,16 +13,15 @@ const LIMITS = [
   ["wakes", "hub.wakes"],
 ] as const satisfies readonly (readonly [string, Word])[];
 
-type Draft = { botToBot: boolean } & Record<(typeof LIMITS)[number][0], string>;
+type Draft = Record<(typeof LIMITS)[number][0], string>;
 
 const draftOf = (settings: Settings): Draft => ({
-  botToBot: settings.botToBot,
   mailsPerHour: String(settings.mailsPerHour),
   wakeDepth: String(settings.wakeDepth),
   wakes: String(settings.wakes),
 });
 
-// The owner's settings: the bot-to-bot switch and the limits.
+// The owner's settings: the limits.
 export function HubSettings({ core }: { core: HubCore }) {
   const t = useT();
   // Absent until the core answers.
@@ -56,7 +55,6 @@ export function HubSettings({ core }: { core: HubCore }) {
     setFailure(undefined);
     core
       .setSettings({
-        botToBot: draft.botToBot,
         mailsPerHour: Number(draft.mailsPerHour),
         wakeDepth: Number(draft.wakeDepth),
         wakes: Number(draft.wakes),
@@ -84,15 +82,6 @@ export function HubSettings({ core }: { core: HubCore }) {
       {draft && (
         // Nothing changes under a save on its way.
         <fieldset disabled={saving} className="flex flex-col gap-4">
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              checked={draft.botToBot}
-              onChange={(event) => change({ botToBot: event.target.checked })}
-              className="size-4 accent-primary"
-            />
-            {t("hub.allow")}
-          </label>
           {LIMITS.map(([key, label]) => (
             <label
               key={key}

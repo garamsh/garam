@@ -30,13 +30,12 @@ export const stubHub: HubCore = {
   botPermissions: async () => ({
     senders: [],
     others: [],
-    limits: { botToBot: true, mailsPerHour: 30, wakeDepth: 8, wakes: 32 },
+    limits: { mailsPerHour: 30, wakeDepth: 8, wakes: 32 },
   }),
   organizationDecisions: async () => ({ labels: {}, organizations: [] }),
   allowSender: async () => {},
   takeBackSender: async () => {},
   settings: async () => ({
-    botToBot: true,
     mailsPerHour: 30,
     wakeDepth: 8,
     wakes: 32,

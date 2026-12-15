@@ -167,8 +167,8 @@ export function BotPermissions({
                     {one.name}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {one.botToBotOff
-                      ? t("botPermissions.botToBotOff")
+                    {one.mailOnly
+                      ? t("botPermissions.mailOnly")
                       : t("botPermissions.covers")}
                   </span>
                 </span>

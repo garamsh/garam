@@ -1,7 +1,9 @@
 // Package permission owns the one decision of whether a participant
 // may chat, mail, wake or call a tool, with the grants and settings it
-// reads (ADR-0219 decisions 12 and 13). A caller depends on Checker and
-// holds no rule of its own.
+// reads (ADR-0219 decisions 12 and 13). The PC grants nothing because
+// two participants share it: a bot's chat or wake to another bot is
+// denied, and its mail to one needs the owner's grant (ADR-0321). A
+// caller depends on Checker and holds no rule of its own.
 package permission
 
 import (
@@ -89,8 +91,6 @@ type Grant struct {
 
 // Settings are what the owner changes about the check.
 type Settings struct {
-	// BotToBot lets bots chat, mail and wake each other.
-	BotToBot bool `json:"botToBot"`
 	// MailsPerHour is how many mails a sender may send in an hour.
 	MailsPerHour int `json:"mailsPerHour"`
 	// WakeDepth is the deepest wake of a chain.

@@ -66,7 +66,7 @@ func TestRecordedMessages_RecordsASentMailAndChatAndNotAHeldOneUntilItIsReleased
 	require.NoError(t, r.Add(t.Context(), draft("m3", message.KindMail, message.StateHeld), ""))
 	assert.Equal(t, []string{"mail:m1:reg>ada", "chat:m2:reg>ada"}, n.messages)
 
-	released, err := r.Release(t.Context(), "m3", "")
+	released, err := r.Release(t.Context(), "m3")
 	require.NoError(t, err)
 	require.True(t, released)
 	assert.Equal(t, []string{"mail:m1:reg>ada", "chat:m2:reg>ada", "mail:m3:reg>ada"}, n.messages)

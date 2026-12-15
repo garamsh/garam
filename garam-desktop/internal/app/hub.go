@@ -203,6 +203,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	orgHub := registeredHub{
 		participants: participants, organizations: organizations, messages: messages,
 		isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
+		offered: &receivedOffer{},
 	}
 	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, keyringCredentials{values: parts.Values},
 		orgHub, organizations, parts.Now)
@@ -267,6 +268,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if err != nil {
 		return Hub{}, err
 	}
+	orgHub.offered.automations = automations
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{Organization: coworkOf(platform2, registered)}
 	if parts.Cowork != nil {

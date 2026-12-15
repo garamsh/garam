@@ -185,7 +185,7 @@ func (p RegisteredBots) Mail(ctx context.Context, org, slug, token string) ([]re
 		if err != nil {
 			return nil, err
 		}
-		all = append(all, registeredbot.Mail{ID: m.Id, Person: person, Body: m.Body, At: m.CreatedAt})
+		all = append(all, registeredbot.Mail{ID: m.Id, Person: person, Body: m.Body, At: m.CreatedAt, Standing: string(m.Standing)})
 	}
 	return all, nil
 }

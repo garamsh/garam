@@ -40,11 +40,6 @@ export enum Action {
  */
 export interface Settings {
     /**
-     * BotToBot lets bots chat, mail and wake each other.
-     */
-    "botToBot": boolean;
-
-    /**
      * MailsPerHour is how many mails a sender may send in an hour.
      */
     "mailsPerHour": number;

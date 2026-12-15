@@ -27,6 +27,7 @@ import {
   type ShareDraft,
   TRASH,
 } from "./cowork";
+import { AskDialog } from "./CoworkAsk";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 
@@ -34,6 +35,11 @@ import { message } from "./message";
 // a page, a schedule or a to-do outside the trash and the bots' memory
 // is shared with people and bots, an organization's is published at a
 // public link, and any is exported to Markdown, PDF or HTML.
+
+// Whether a node is a page a bot is asked about: a page outside the
+// trash and the bots' memory (ADR-0319).
+export const askable = (n: CoworkNode) =>
+  n.type === NodeType.NodePage && shareable(n);
 
 // Whether a node is one the page shares.
 export const shareable = (n: CoworkNode) =>
@@ -88,8 +94,9 @@ export function PageActions({
   changed: (sharing: PageSharing) => void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState<"share" | "publish">();
+  const [open, setOpen] = useState<"share" | "publish" | "ask">();
   const [failure, setFailure] = useState<string>();
+  const [asked, setAsked] = useState<string>();
   const exportAs = async (format: "markdown" | "pdf" | "html") => {
     setFailure(undefined);
     try {
@@ -108,6 +115,18 @@ export function PageActions({
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-2">
+        {askable(node) && cowork.askBot && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setAsked(undefined);
+              setOpen("ask");
+            }}
+          >
+            {t("cowork.ask")}
+          </Button>
+        )}
         {shareable(node) && (
           <Button
             size="sm"
@@ -154,6 +173,21 @@ export function PageActions({
         <p role="alert" className="text-xs text-danger">
           {failure}
         </p>
+      )}
+      {asked && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {asked}
+        </p>
+      )}
+      {open === "ask" && (
+        <AskDialog
+          cowork={cowork}
+          node={node}
+          sent={(bot) =>
+            setAsked(t("cowork.asked", { name: bot.name || bot.id }))
+          }
+          close={() => setOpen(undefined)}
+        />
       )}
       {open === "share" && sharing && (
         <ShareDialog

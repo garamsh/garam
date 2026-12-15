@@ -42,7 +42,7 @@ func words(t *testing.T, file string) map[string][]string {
 
 // packages are the ones whose errors a person meets from the page and
 // whose codes this test reads off the source.
-var packages = []string{"document", "organization", "automation", "registration"}
+var packages = []string{"document", "documentask", "organization", "automation", "registration"}
 
 // codes reads every code the packages give an error, off the source, so
 // a code added without words fails here without anyone listing it.
@@ -68,7 +68,7 @@ func codes(t *testing.T) []string {
 	return out
 }
 
-// Every code the document, organization, automation and
+// Every code the document, documentask, organization, automation and
 // registration packages give an error has words in English and in
 // Korean that fill the same placeholders, and no two sites share a code
 // but the ones that give one refusal its several causes.

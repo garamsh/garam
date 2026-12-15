@@ -82,6 +82,10 @@ export function fakeCowork(
     { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
   >;
   sharings: Map<string, PageSharing>;
+  // What was asked of a bot about a page, in order; a refusal set here
+  // answers every ask, which then records nothing.
+  asked: { bot: string; id: string; question: string }[];
+  refuseAsk?: Error;
 } {
   const roomOf = (id: string) => {
     let r = space.rooms.get(id);
@@ -129,6 +133,13 @@ export function fakeCowork(
     storage,
     nodes: [...nodes],
     pinned: [...pinned],
+    asked: [] as { bot: string; id: string; question: string }[],
+    refuseAsk: undefined as Error | undefined,
+    askableBots: async () => [{ id: "loa", name: "Loa" }],
+    askBot: async (bot: string, id: string, question: string) => {
+      if (space.refuseAsk) throw space.refuseAsk;
+      space.asked.push({ bot, id, question });
+    },
     mySchedule: async () =>
       live()
         .filter((n) => n.schedule)

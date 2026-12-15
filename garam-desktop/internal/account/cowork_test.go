@@ -13,16 +13,19 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/session"
 )
 
 // coworkAPI is the platform's Cowork routes as far as the desktop
 // reaches them: an organization's node list by the drawer asked for, two
-// pages at the top; a node made; and a purge, refused for "m". The
+// pages at the top; a node made; a bot read check of page "p", denied
+// for "rev"; and a purge, refused for "m". The
 // sign-in routes are shopAPI's.
 type coworkAPI struct {
 	signIn  shopAPI
 	created string
+	checked []string
 }
 
 func node(id, path, parent, name, typ string) map[string]any {
@@ -65,6 +68,14 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"grn": "grn:acme:bot:loa", "name": "Loa", "createdAt": placedAt, "state": "active", "startedBy": "owner",
 			"owner": map[string]any{"grn": "grn:user:u-1", "name": "sam"},
 		}}})
+	case r.Method == http.MethodPost && path == "/orgs/acme/cowork/nodes/p/bot-read-checks":
+		body, _ := io.ReadAll(r.Body)
+		c.checked = append(c.checked, string(body))
+		decision := "allow"
+		if strings.Contains(string(body), "rev") {
+			decision = "deny"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"decision": decision})
 	case path == "/orgs/acme/cowork/nodes/n/purge":
 		w.WriteHeader(http.StatusNoContent)
 	default:
@@ -145,4 +156,22 @@ func TestOrgCoworkPeople_ListsTheMembersThenTheBots(t *testing.T) {
 		{ID: "grn:user:u-9"},
 		{ID: "grn:acme:bot:loa", Name: "Loa", Bot: true},
 	}, people)
+}
+
+func TestCheckOrgCoworkBotRead_ReadsTheOrganizationsDecision(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	mine, err := c.CheckOrgCoworkBotRead(t.Context(), "acme", "p", "")
+	require.NoError(t, err)
+	assert.True(t, mine, "a personal bot acting for the person")
+	registered, err := c.CheckOrgCoworkBotRead(t.Context(), "acme", "p", "rev")
+	require.NoError(t, err)
+	assert.False(t, registered, "a registered bot the policy denies")
+	require.Len(t, api.checked, 2)
+	assert.JSONEq(t, `{}`, api.checked[0], "no bot is named for the person's own")
+	assert.JSONEq(t, `{"bot":"rev"}`, api.checked[1])
+
+	_, err = c.CheckOrgCoworkBotRead(t.Context(), "acme", "m", "rev")
+	assert.True(t, errorx.IsKind(err, errorx.KindPermissionDenied), "a refusal is the organization's: %v", err)
 }

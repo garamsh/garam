@@ -575,3 +575,61 @@ test("an organization's page is published at a public link and unpublished", asy
   // An organization's page is commented on whoever it is shared with.
   expect(await screen.findByRole("region", { name: "Comments" })).toBeTruthy();
 });
+
+test("a personal page is asked of a bot, and a schedule has no ask", async () => {
+  const space = sample();
+  show(space);
+
+  fireEvent.click(await tree().findByRole("button", { name: "Standup" }));
+  await screen.findByRole("heading", { level: 1, name: "Standup" });
+  expect(screen.queryByRole("button", { name: "Ask a bot" })).toBeNull();
+
+  fireEvent.click(await tree().findByRole("button", { name: "Readme" }));
+  await screen.findByRole("heading", { level: 1, name: "Readme" });
+  fireEvent.click(screen.getByRole("button", { name: "Ask a bot" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/Markdown file in your chat/)).toBeTruthy();
+  await dialog.findByRole("option", { name: "Loa" });
+  fireEvent.change(dialog.getByLabelText("Bot"), { target: { value: "loa" } });
+  fireEvent.change(dialog.getByLabelText("Question"), {
+    target: { value: "What does it say?" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("Sent to Loa.")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(space.asked).toEqual([
+    { bot: "loa", id: "n-Readme", question: "What does it say?" },
+  ]);
+});
+
+test("an organization's refusal to hand its page to a bot is said and nothing is sent", async () => {
+  const space = fakeCowork(
+    [coworkNode("Plan", NodeType.NodePage, { body: "Ship it." })],
+    "server",
+  );
+  space.refuseAsk = new Error("refused", {
+    cause: { code: "documentask.refused" },
+  });
+  show(space, "Acme", "acme");
+
+  fireEvent.click(
+    await within(
+      await screen.findByRole("navigation", { name: "Acme" }),
+    ).findByRole("button", { name: "Plan" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Ask a bot" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/server first decides/)).toBeTruthy();
+  await dialog.findByRole("option", { name: "Loa" });
+  fireEvent.change(dialog.getByLabelText("Bot"), { target: { value: "loa" } });
+  fireEvent.change(dialog.getByLabelText("Question"), {
+    target: { value: "Summarize" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Send" }));
+
+  expect((await dialog.findByRole("alert")).textContent).toBe(
+    "The organization does not allow this bot to be handed this page.",
+  );
+  expect(space.asked).toEqual([]);
+});

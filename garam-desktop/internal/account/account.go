@@ -490,7 +490,7 @@ func (c *Client) CheckBot(ctx context.Context, org, bot string, checks []BotChec
 	for i, r := range resp.JSON200.Results {
 		answers[i] = BotDecision{
 			BotCheck: BotCheck{Action: string(r.Action), Target: r.Target},
-			Allow:    r.Decision == platformsdk.Allow,
+			Allow:    r.Decision == platformsdk.BotPermissionCheckResultDecisionAllow,
 		}
 	}
 	return answers, nil

@@ -62,7 +62,7 @@ func TestConformance(t *testing.T) {
 		capabilities string
 		want         v1alpha1.Capabilities
 	}{
-		{"every capability", "snapshot,egress,stdin,labels,public-network,host-tools,sockets,bounded-read,gateway-hosts,secret-bindings", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true, Sockets: true, BoundedRead: true, GatewayHosts: true, SecretBindings: true}},
+		{"every capability", "snapshot,egress,stdin,labels,public-network,host-tools,sockets,bounded-read,gateway-hosts,secret-bindings,grow-disk", v1alpha1.Capabilities{Snapshot: true, Egress: true, Stdin: true, Labels: true, PublicNetwork: true, HostTools: true, Sockets: true, BoundedRead: true, GatewayHosts: true, SecretBindings: true, GrowDisk: true}},
 		{"no capability", "", v1alpha1.Capabilities{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

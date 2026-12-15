@@ -767,8 +767,10 @@ type CapabilitiesResponse struct {
 	GatewayHosts bool `protobuf:"varint,9,opt,name=gateway_hosts,json=gatewayHosts,proto3" json:"gateway_hosts,omitempty"`
 	// Release 0.12.0: a spec's secret_bindings are served (GATE-2).
 	SecretBindings bool `protobuf:"varint,10,opt,name=secret_bindings,json=secretBindings,proto3" json:"secret_bindings,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Release 0.15.0: a Create under a larger disk grows the data volume in place (LIFE-8).
+	GrowDisk      bool `protobuf:"varint,11,opt,name=grow_disk,json=growDisk,proto3" json:"grow_disk,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CapabilitiesResponse) Reset() {
@@ -867,6 +869,13 @@ func (x *CapabilitiesResponse) GetGatewayHosts() bool {
 func (x *CapabilitiesResponse) GetSecretBindings() bool {
 	if x != nil {
 		return x.SecretBindings
+	}
+	return false
+}
+
+func (x *CapabilitiesResponse) GetGrowDisk() bool {
+	if x != nil {
+		return x.GrowDisk
 	}
 	return false
 }
@@ -2187,7 +2196,7 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fspec_release\x18\x02 \x01(\tR\vspecRelease\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\"\x15\n" +
-	"\x13CapabilitiesRequest\"\xc9\x02\n" +
+	"\x13CapabilitiesRequest\"\xe6\x02\n" +
 	"\x14CapabilitiesResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x12\x16\n" +
 	"\x06egress\x18\x02 \x01(\bR\x06egress\x12\x14\n" +
@@ -2200,7 +2209,8 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\fbounded_read\x18\b \x01(\bR\vboundedRead\x12#\n" +
 	"\rgateway_hosts\x18\t \x01(\bR\fgatewayHosts\x12'\n" +
 	"\x0fsecret_bindings\x18\n" +
-	" \x01(\bR\x0esecretBindings\"W\n" +
+	" \x01(\bR\x0esecretBindings\x12\x1b\n" +
+	"\tgrow_disk\x18\v \x01(\bR\bgrowDisk\"W\n" +
 	"\rCreateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1e.garam.workspace.v1alpha1.SpecR\x04spec\"m\n" +

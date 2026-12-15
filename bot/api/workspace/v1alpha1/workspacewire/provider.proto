@@ -136,6 +136,8 @@ message CapabilitiesResponse {
   bool gateway_hosts = 9;
   // Release 0.12.0: a spec's secret_bindings are served (GATE-2).
   bool secret_bindings = 10;
+  // Release 0.15.0: a Create under a larger disk grows the data volume in place (LIFE-8).
+  bool grow_disk = 11;
 }
 
 message CreateRequest {

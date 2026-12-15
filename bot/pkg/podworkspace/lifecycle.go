@@ -144,8 +144,9 @@ func rootImageReason(pod *corev1.Pod) string {
 
 // createAgain answers a Create of a name that has a claim: the same spec is the same workspace,
 // whose missing Pod or policy a failed earlier Create left behind and this one makes. A spec that
-// differs in the workload alone replaces it and keeps the claim (LIFE-7), and one that asks another
-// data volume is a conflict.
+// differs in the workload alone replaces it and keeps the claim (LIFE-7), one that asks the claim
+// larger grows it where its storage class allows expansion (LIFE-8), and one that asks any other data
+// volume is a conflict.
 func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, claim *corev1.PersistentVolumeClaim) (v1alpha1.Workspace, bool, error) {
 	claim, err := p.adopt(ctx, name, claim)
 	if err != nil {
@@ -165,7 +166,17 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 		return v1alpha1.Workspace{}, false, err
 	}
 	if difference := v1alpha1.DataDifference(held, spec); difference != "" {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
+		if !v1alpha1.GrowsData(held, spec) {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
+		}
+		class, expands, err := p.claimExpands(ctx, claim)
+		if err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
+		if !expands {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s: its storage class %q does not allow volume expansion",
+				v1alpha1.ErrConflict, name, difference, class)
+		}
 	}
 	if !v1alpha1.SameSpec(held, spec) {
 		if err := p.replace(ctx, name, spec, claim); err != nil {
@@ -181,18 +192,34 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	return ws, false, err
 }
 
-// replace records spec on the workspace's claim, its network policy and its labels, and ends its Pod,
-// which ensureChildren then makes of spec where the workspace is meant to run (LIFE-7). The claim, and
-// the data volume it binds, stay.
+// replace records spec on the workspace's claim, with its labels, and asks the claim's storage larger
+// where spec's disk is (LIFE-8), in one patch made against the claim as read; it then ends the
+// workspace's network policy and its Pod, which ensureChildren makes again of spec where the workspace
+// is meant to run (LIFE-7). The claim, and the data volume it binds, stay: a larger request has the
+// cluster grow that volume, and the new Pod mounts it grown.
 func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, claim *corev1.PersistentVolumeClaim) error {
 	raw, err := json.Marshal(spec)
 	if err != nil {
 		return fmt.Errorf("encode spec: %w", err)
 	}
-	claim = claim.DeepCopy()
-	claim.Labels = objectLabels(name, spec)
-	claim.Annotations[annotationSpec] = string(raw)
-	if _, err := p.kube.CoreV1().PersistentVolumeClaims(p.cfg.Namespace).Update(ctx, claim, metav1.UpdateOptions{}); err != nil {
+	ops := []jsonPatchOp{
+		{Op: "replace", Path: "/metadata/labels", Value: objectLabels(name, spec)},
+		{Op: "add", Path: "/metadata/annotations/" + jsonPointerToken(annotationSpec), Value: string(raw)},
+	}
+	if claim.ResourceVersion != "" {
+		// The claim as read: a Create that raced this one and recorded another spec fails the patch.
+		ops = append(ops, jsonPatchOp{Op: "test", Path: "/metadata/resourceVersion", Value: claim.ResourceVersion})
+	}
+	want := storageOf(spec)
+	current := claim.Spec.Resources.Requests[corev1.ResourceStorage]
+	if current.Cmp(want) < 0 {
+		ops = append(ops, jsonPatchOp{Op: "add", Path: "/spec/resources/requests/storage", Value: want.String()})
+	}
+	patch, err := json.Marshal(ops)
+	if err != nil {
+		return fmt.Errorf("encode patch: %w", err)
+	}
+	if _, err := p.kube.CoreV1().PersistentVolumeClaims(p.cfg.Namespace).Patch(ctx, string(name), types.JSONPatchType, patch, metav1.PatchOptions{}); err != nil {
 		return fmt.Errorf("record the new spec of %s: %w", name, err)
 	}
 	policies := p.kube.NetworkingV1().NetworkPolicies(p.cfg.Namespace)
@@ -202,9 +229,25 @@ func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, spec v1alpha
 	if err := p.kube.CoreV1().Pods(p.cfg.Namespace).Delete(ctx, string(name), metav1.DeleteOptions{}); err != nil && !isNotFound(err) {
 		return fmt.Errorf("delete pod %s: %w", name, err)
 	}
-	slog.InfoContext(ctx, "a workspace's workload is replaced under its new spec, and its data volume kept", "workspace", name)
+	if current.Cmp(want) < 0 {
+		slog.InfoContext(ctx, "a workspace's data volume is asked larger in place, and its workload replaced under its new spec", "workspace", name, "disk", want.String())
+	} else {
+		slog.InfoContext(ctx, "a workspace's workload is replaced under its new spec, and its data volume kept", "workspace", name)
+	}
 
 	return nil
+}
+
+// jsonPatchOp is one operation of a JSON patch (RFC 6902).
+type jsonPatchOp struct {
+	Op    string `json:"op"`
+	Path  string `json:"path"`
+	Value any    `json:"value"`
+}
+
+// jsonPointerToken escapes s as one token of a JSON pointer (RFC 6901).
+func jsonPointerToken(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }
 
 // ensureChildren makes the workspace's network policy and, when pod is set, its Pod, each unless

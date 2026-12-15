@@ -1,5 +1,6 @@
-# What the Pod workspace provider needs in the one namespace it works in, and
-# nothing cluster-wide (api/workspace/v1alpha1/README.md §Mapping). The e2e
+# What the Pod workspace provider needs in the one namespace it works in, and,
+# cluster-wide, only the read of storage classes that tells it whether a claim
+# grows in place (api/workspace/v1alpha1/README.md §Mapping, LIFE-8). The e2e
 # target applies it to a kind cluster and runs the conformance suite as the
 # ServiceAccount below, so a right the provider uses and this Role omits fails
 # the run.
@@ -49,6 +50,28 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: pod-workspace-provider
+subjects:
+  - kind: ServiceAccount
+    name: pod-workspace-provider
+    namespace: garam-bot-workspaces
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pod-workspace-provider-storage-classes
+rules:
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: pod-workspace-provider-storage-classes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pod-workspace-provider-storage-classes
 subjects:
   - kind: ServiceAccount
     name: pod-workspace-provider

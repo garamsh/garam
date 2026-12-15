@@ -84,6 +84,8 @@ func parseCapabilities(list string) (v1alpha1.Capabilities, error) {
 			caps.SecretBindings = true
 		case "bounded-read":
 			caps.BoundedRead = true
+		case "grow-disk":
+			caps.GrowDisk = true
 		default:
 			return caps, fmt.Errorf("unknown capability %q", capability)
 		}

@@ -513,6 +513,40 @@ func TestAccessServer_TakesTheWorkspaceFromTheProviderTheClassNames(t *testing.T
 	assert.Empty(t, made[0].Spec.Image, "the host sandbox runs the host's own tools, with no image")
 }
 
+// A class whose disk grew reaches the workspace where the provider grows a data volume in place: the
+// acquire is answered, the workspace holds the larger disk and keeps its data (interface 3 LIFE-8,
+// garamsh/garam#2935).
+func TestAccessServer_GrowsTheDataVolumeWhereTheProviderCan(t *testing.T) {
+	var log bytes.Buffer
+	s, place, provider := newTestAccess(t, &log)
+	provider.Provider = workspacefake.New(workspace.Capabilities{Labels: true, GrowDisk: true})
+	key := newKey(t)
+	status, _ := acquire(t, s, place, key)
+	require.Equal(t, http.StatusOK, status)
+	all, err := provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	held := all[0]
+	require.NoError(t, provider.Delete(t.Context(), held.Name))
+	before := held.Spec
+	before.Env = nil
+	before.Resources.DiskBytes /= 2
+	_, _, err = provider.Create(t.Context(), held.Name, before)
+	require.NoError(t, err)
+	data := []byte("the bot's home\n")
+	require.NoError(t, provider.WriteFile(t.Context(), held.Name, workspace.DataPath+"/home.md", data))
+
+	status, code := acquire(t, s, place, key)
+
+	require.Equal(t, http.StatusOK, status, code)
+	grown, err := provider.Provider.Get(t.Context(), held.Name)
+	require.NoError(t, err)
+	assert.Equal(t, held.Spec.Resources.DiskBytes, grown.Spec.Resources.DiskBytes, "the workspace holds the class's disk")
+	got, err := provider.ReadFile(t.Context(), held.Name, workspace.DataPath+"/home.md")
+	require.NoError(t, err)
+	assert.Equal(t, data, got, "its data is kept")
+}
+
 // A class whose disk changed is refused as unsupported, naming the data volume, and the workspace and
 // its data are kept; an image changed with it is the provider's to replace (garamsh/garam#2267).
 func TestAccessServer_RefusesAnotherDataVolumeAndKeepsTheWorkspace(t *testing.T) {

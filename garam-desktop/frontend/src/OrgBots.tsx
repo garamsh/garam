@@ -19,6 +19,8 @@ import { message } from "./message";
 import type { Bot, Core } from "./place";
 import {
   type BotRequest,
+  type Hosting,
+  HostingState,
   type Registration,
   RegistrationState,
 } from "./registeredBots";
@@ -27,8 +29,9 @@ import { useRead } from "./useRead";
 import { usePolled } from "./usePolled";
 
 // The bots an organization has with this PC: the registered bots it
-// lists, and the offers and invitations that wait for an answer
-// (ADR-0251, ADR-0258). Offering a bot is the header's action. An
+// lists, the bots this PC hosts for it (ADR-0315), and the offers,
+// invitations and requests that wait for an answer (ADR-0251,
+// ADR-0258). Offering a bot is the header's action. An
 // active registration's detail holds the bot's own screen, the one the
 // You space shows (ADR-0273): its chat, its work and its settings.
 export function OrgBots({
@@ -65,6 +68,11 @@ export function OrgBots({
   // The bots this organization asked the person to create.
   const requested = useRead(core.botRequests);
   const asked = (requested.data ?? []).filter((q) => q.organization === org.id);
+  // The bots this PC hosts for this organization, not those given back.
+  const hostedRead = useRead(core.hostedBots);
+  const hosted = (hostedRead.data ?? []).filter(
+    (h) => h.organization === org.id && h.state !== HostingState.StateReturned,
+  );
   const [notice, setNotice] = useState<string>();
   const [selected, setSelected] = useState<string>();
   const here = (data ?? []).filter(
@@ -76,8 +84,12 @@ export function OrgBots({
   const chosenRequest = offering
     ? undefined
     : asked.find((q) => q.id === selected);
-  const chosen =
+  const chosenHosting =
     offering || chosenRequest
+      ? undefined
+      : hosted.find((h) => h.id === selected);
+  const chosen =
+    offering || chosenRequest || chosenHosting
       ? undefined
       : (here.find((r) => r.id === selected) ?? here[0]);
   // The bots registrations made: not the owner's to offer or to answer
@@ -92,6 +104,7 @@ export function OrgBots({
     refresh();
     invited.refresh();
     requested.refresh();
+    hostedRead.refresh();
     botsChanged();
   };
   // An active registration of a bot this PC holds is shown with the
@@ -101,7 +114,9 @@ export function OrgBots({
     !chosenRequest &&
     chosen?.state === RegistrationState.StateActive
       ? chosen.bot
-      : "";
+      : chosenHosting?.state === HostingState.StateHosting
+        ? chosenHosting.bot
+        : "";
   const top = (
     <>
       <BotUsage core={core} org={org.id} />
@@ -128,8 +143,8 @@ export function OrgBots({
         >
           <Group
             title={t("orgBots.active", { name: org.name })}
-            rows={active.map(row)}
-            chosen={chosen?.id}
+            rows={[...active.map(row), ...hosted.map(hostedRow)]}
+            chosen={chosenHosting?.id ?? chosen?.id}
             choose={choose}
           />
           <Group
@@ -146,26 +161,39 @@ export function OrgBots({
             chosen={chosenRequest?.id ?? chosen?.id}
             choose={choose}
           />
-          {here.length + asked.length === 0 && (
+          {here.length + asked.length + hosted.length === 0 && (
             <p className="px-2 text-sm text-muted-foreground">
               {t("orgBots.none")}
             </p>
           )}
         </nav>
       </InColumn>
-      {chosen && embedded ? (
+      {(chosen || chosenHosting) && embedded ? (
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex shrink-0 flex-col gap-3 border-b px-6 py-3">
             {top}
-            <Card
-              key={chosen.id}
-              core={core}
-              org={org}
-              registration={chosen}
-              taken={taken}
-              changed={done}
-              embedded
-            />
+            {chosenHosting ? (
+              <HostedCard
+                key={chosenHosting.id}
+                core={core}
+                org={org}
+                hosting={chosenHosting}
+                changed={done}
+                embedded
+              />
+            ) : (
+              chosen && (
+                <Card
+                  key={chosen.id}
+                  core={core}
+                  org={org}
+                  registration={chosen}
+                  taken={taken}
+                  changed={done}
+                  embedded
+                />
+              )
+            )}
           </div>
           <BotScreen
             key={embedded}
@@ -198,17 +226,18 @@ export function OrgBots({
               core={core}
               org={org}
               request={chosenRequest}
-              decided={(accepted) => {
-                setNotice(
-                  accepted
-                    ? t("orgBots.accepted", {
-                        name: chosenRequest.name,
-                        organization: org.name,
-                      })
-                    : undefined,
-                );
+              decided={(answer) => {
+                setNotice(answer);
                 done();
               }}
+            />
+          ) : chosenHosting ? (
+            <HostedCard
+              key={chosenHosting.id}
+              core={core}
+              org={org}
+              hosting={chosenHosting}
+              changed={done}
             />
           ) : chosen ? (
             <Card
@@ -232,8 +261,23 @@ type Row = {
   id: string;
   name: string;
   avatar: string;
-  word: ReturnType<typeof stateWord> | "orgBots.state.asked";
+  word:
+    | ReturnType<typeof stateWord>
+    | "orgBots.state.asked"
+    | ReturnType<typeof hostedWord>;
 };
+
+const hostedRow = (h: Hosting): Row => ({
+  id: h.id,
+  name: h.name,
+  avatar: h.bot || h.name,
+  word: hostedWord(h.state),
+});
+
+const hostedWord = (state: HostingState) =>
+  state === HostingState.StateStopped
+    ? "orgBots.state.stopped"
+    : "orgBots.state.hosting";
 
 const row = (r: Registration): Row => ({
   id: r.id,
@@ -302,18 +346,31 @@ function RequestCard({
   core: Core;
   org: { id: string; name: string };
   request: BotRequest;
-  decided: (accepted: boolean) => void;
+  // The request was answered; notice is what the page says of it.
+  decided: (notice?: string) => void;
 }) {
   const t = useT();
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<string>();
+  // An acceptance is the organization's approval of this PC as the bot's
+  // host (ADR-0315), so the PC hosts it at once. A hosting that fails is
+  // finished by the app while it runs.
+  const host = () =>
+    core.hostBotRequest(q.id).then(
+      () => t("orgBots.accepted", { name: q.name, organization: org.name }),
+      (error: unknown) =>
+        t("orgBots.hostFailed", { name: q.name, reason: message(error, t) }),
+    );
   const answer = (accept: boolean) => {
     setWorking(true);
     setFailure(undefined);
-    (accept ? core.acceptBotRequest(q.id) : core.refuseBotRequest(q.id)).then(
-      () => {
+    (accept
+      ? core.acceptBotRequest(q.id).then(host)
+      : core.refuseBotRequest(q.id).then(() => undefined)
+    ).then(
+      (notice) => {
         setWorking(false);
-        decided(accept);
+        decided(notice);
       },
       (error: unknown) => {
         setFailure(
@@ -717,5 +774,152 @@ function OfferForm({
         </p>
       )}
     </form>
+  );
+}
+
+// A bot this PC hosts for the organization: where it runs, and what the
+// person can do with it here. A stop keeps the bot, its supervisor and
+// its key; giving it back ends this PC's hosting, and the organization
+// keeps the bot with no host.
+function HostedCard({
+  core,
+  org,
+  hosting: h,
+  changed,
+  embedded = false,
+}: {
+  core: Core;
+  org: { id: string; name: string };
+  hosting: Hosting;
+  changed: () => void;
+  // The bot's own screen is under it, with the bot's name and state.
+  embedded?: boolean;
+}) {
+  const t = useT();
+  const [asking, setAsking] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const [working, setWorking] = useState(false);
+  const act = (step: (id: string) => Promise<unknown>) => {
+    setWorking(true);
+    setFailure(undefined);
+    step(h.id).then(
+      () => {
+        setWorking(false);
+        setAsking(false);
+        changed();
+      },
+      (error: unknown) => {
+        setFailure(t("orgBots.hostedFailed", { reason: message(error, t) }));
+        setWorking(false);
+      },
+    );
+  };
+  return (
+    <section
+      className={
+        embedded ? "flex flex-col gap-2" : "flex max-w-xl flex-col gap-4"
+      }
+    >
+      {!embedded && (
+        <div className="flex items-center gap-3">
+          <HubAvatar id={h.bot || h.name} size={40} />
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold">{h.name}</h1>
+            <p className="text-sm text-muted-foreground">
+              {t(hostedWord(h.state))}
+            </p>
+          </div>
+        </div>
+      )}
+      {!embedded && (
+        <p className="text-sm">
+          {t("orgBots.hosted", { organization: org.name, name: h.name })}
+        </p>
+      )}
+      <dl
+        className={
+          embedded
+            ? "flex flex-wrap gap-x-6 gap-y-1 text-sm"
+            : "grid grid-cols-[8rem_1fr] gap-y-2 text-sm"
+        }
+      >
+        <div className={embedded ? "flex gap-2" : "contents"}>
+          <dt className="text-muted-foreground">{t("orgBots.isolation")}</dt>
+          <dd>
+            {h.isolation === "isolated"
+              ? t("orgBots.isolated")
+              : t("orgBots.onThisPc")}
+          </dd>
+        </div>
+        <div className={embedded ? "flex gap-2" : "contents"}>
+          <dt className="text-muted-foreground">{t("orgBots.key")}</dt>
+          <dd>
+            {h.credentialed ? t("orgBots.keyHeld") : t("orgBots.keyWaiting")}
+          </dd>
+        </div>
+      </dl>
+      <div className="flex gap-2">
+        {h.state === HostingState.StateHosting ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={working || !h.bot}
+            onClick={() => act(core.stopHosted)}
+          >
+            {t("orgBots.stop")}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            disabled={working}
+            onClick={() => act(core.startHosted)}
+          >
+            {t("orgBots.start")}
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={working}
+          onClick={() => setAsking(true)}
+        >
+          {t("orgBots.giveBack")}
+        </Button>
+      </div>
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      {asking && (
+        <AlertDialog
+          open
+          onOpenChange={(open) => !open && !working && setAsking(false)}
+        >
+          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
+            <AlertDialogTitle className="text-xl font-bold">
+              {t("orgBots.giveBackAsk", {
+                name: h.name,
+                organization: org.name,
+              })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("orgBots.giveBackBody", {
+                name: h.name,
+                organization: org.name,
+              })}
+            </AlertDialogDescription>
+            <div className="flex justify-end gap-2">
+              <AlertDialogCancel disabled={working}>
+                {t("orgBots.cancel")}
+              </AlertDialogCancel>
+              <Button disabled={working} onClick={() => act(core.returnHosted)}>
+                {t("orgBots.giveBackConfirm")}
+              </Button>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </section>
   );
 }

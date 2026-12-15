@@ -14,7 +14,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
-	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 // lateMaterial is the material.Service of a hub whose parts are made in
@@ -97,7 +96,7 @@ func (r recordedMessages) Finish(ctx context.Context, id string, state message.T
 // the organization it is registered with.
 type materialPrincipals struct {
 	participants participant.Service
-	registered   registeredbot.Service
+	registered   standings
 }
 
 var _ material.Principals = materialPrincipals{}

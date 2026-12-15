@@ -259,7 +259,7 @@ func (signedOutPlatform) Access(context.Context, string, string, string, botacce
 // accessPrincipals is the botaccess.Principals over the registrations
 // and the organizations bots are shown to.
 type accessPrincipals struct {
-	registered    registeredbot.Service
+	registered    standings
 	organizations organization.Service
 }
 
@@ -288,9 +288,21 @@ func (p accessPrincipals) Showing(ctx context.Context, bot string) ([]string, er
 	return p.organizations.Showing(ctx, bot)
 }
 
+// standings answers which organization a bot of this PC belongs to and
+// where it stands: registeredbot.Service, and orgBots, which adds the
+// hosted bots.
+type standings interface {
+	Standing(ctx context.Context, bot string) (organization string, state registeredbot.State, found bool, err error)
+}
+
 // lateRegistrations is orgpolicy.Registered over registrations that are
-// made after the service asking for them.
-type lateRegistrations struct{ registered registeredbot.Service }
+// made after the service asking for them. An organization's decisions
+// bind a registered bot by its registration; the standing of every bot
+// of an organization, the hosted ones too, is standing's.
+type lateRegistrations struct {
+	registered registeredbot.Service
+	standing   standings
+}
 
 var _ orgpolicy.Registered = (*lateRegistrations)(nil)
 
@@ -313,10 +325,10 @@ var _ permission.Registrations = (*lateRegistrations)(nil)
 // Standing implements permission.Registrations: whether bot is
 // registered, and the participant for its organization's members.
 func (l *lateRegistrations) Standing(ctx context.Context, bot string) (permission.Standing, string, error) {
-	if l.registered == nil {
+	if l.standing == nil {
 		return "", "", errors.New("the registered bots are not ready")
 	}
-	org, state, found, err := l.registered.Standing(ctx, bot)
+	org, state, found, err := l.standing.Standing(ctx, bot)
 	switch {
 	case err != nil:
 		return "", "", err
@@ -450,13 +462,14 @@ func IsolationOf(client *place.Client) func(ctx context.Context, kind participan
 	}
 }
 
-// registeredBots answers which bots are registered with an organization.
+// registeredBots answers which bots are an organization's: registered
+// with it or hosted for it.
 type registeredBots struct {
-	registered registeredbot.Service
+	registered standings
 }
 
-// Registered says whether bot is one registered with an organization,
-// in whatever state its registration is. The tools of the owner's
+// Registered says whether bot is one registered with an organization or
+// hosted for one, in whatever state. The tools of the owner's
 // documents, products, orders, connectors and secrets are not served it.
 func (r registeredBots) Registered(ctx context.Context, bot string) (bool, error) {
 	_, _, found, err := r.registered.Standing(ctx, bot)

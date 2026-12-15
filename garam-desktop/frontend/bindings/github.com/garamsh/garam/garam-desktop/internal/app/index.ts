@@ -16,6 +16,7 @@ import * as DaemonService from "./daemonservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
+import * as HostedBotService from "./hostedbotservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
@@ -49,6 +50,7 @@ export {
     DocumentService,
     EngineAccountService,
     EngineService,
+    HostedBotService,
     LoginService,
     MakerService,
     MaterialService,

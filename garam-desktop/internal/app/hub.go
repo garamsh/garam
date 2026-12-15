@@ -23,6 +23,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/hostedbot"
+	hostedbotsqlite "github.com/garamsh/garam/garam-desktop/internal/hostedbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -76,6 +78,9 @@ type Hub struct {
 	// Registered are the bots this PC runs for organizations
 	// (ADR-0258).
 	Registered registeredbot.Service
+	// Hosted are the bots this PC hosts for organizations that asked
+	// the person to create them (ADR-0315).
+	Hosted hostedbot.Service
 	// Material is the organization of what each bot handled
 	// (ADR-0262).
 	Material material.Service
@@ -107,6 +112,9 @@ type HubParts struct {
 	// Registered is garam.sh as registered bots use it. Nil is a PC
 	// with no account, where every call asks to sign in.
 	Registered registeredbot.Platform
+	// Hosted is garam.sh as hosted bots use it. Nil is a PC with no
+	// account, where every call asks to sign in.
+	Hosted hostedbot.Platform
 	// Notify shows a notice on the screen: a personal bot opened a bot
 	// of an organization that is none of its own. Nil shows none.
 	Notify func(Notice)
@@ -188,14 +196,24 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}
 	}
+	orgHub := registeredHub{
+		participants: participants, organizations: organizations, messages: messages,
+		isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
+	}
 	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, keyringCredentials{values: parts.Values},
-		registeredHub{
-			participants: participants, organizations: organizations, messages: messages,
-			isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
-		}, organizations, parts.Now)
-	registrations.registered = registered
+		orgHub, organizations, parts.Now)
+	hostingPlatform := parts.Hosted
+	if hostingPlatform == nil {
+		hostingPlatform = signedOutHosting{}
+	}
+	hosted := hostedbot.NewService(hostedbotsqlite.New(db), hostingPlatform, hostedCredentials{values: parts.Values},
+		hostedHub{registeredHub: orgHub, daemon: parts.Daemon}, HostName, parts.Now)
+	// A hosted bot is an organization's bot as a registered one is: the
+	// rules that keep those from the owner's own bots hold for it too.
+	organizationBots := orgBots{registered: registered, hosted: hosted}
+	registrations.registered, registrations.standing = registered, organizationBots
 	access := botaccess.NewService(botaccesssqlite.New(db),
-		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
+		accessPrincipals{registered: organizationBots, organizations: organizations}, registered, parts.Now)
 	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}
 	// Every chat and mail between bots, and the owner's to a bot, goes
 	// through the rule table (ADR-0258).
@@ -206,7 +224,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	documents := document.NewService(documentsqlite.New(db), participants, engine, parts.Now)
 	handled := material.NewService(materialsqlite.New(db),
-		materialPrincipals{participants: participants, registered: registered}, documentAuthors{documents: documents}, parts.Now)
+		materialPrincipals{participants: participants, registered: organizationBots}, documentAuthors{documents: documents}, parts.Now)
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
@@ -254,6 +272,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Permissions:   permissions,
 		Messages:      gated,
 		Registered:    registered,
+		Hosted:        hosted,
 		Access:        access,
 		Material:      handled,
 		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
@@ -264,7 +283,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		MvmdLink:      mvmdLink,
 		LLMUsage:      NewLLMUsage(mvmd.NewEvents(hostRepository), ledger, slog.Default().With("component", "llm-usage")),
 		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
-			registeredBots{registered}.Registered)},
+			registeredBots{organizationBots}.Registered)},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
 }

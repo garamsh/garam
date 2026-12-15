@@ -19,7 +19,9 @@ type BotRequest struct {
 	// RequestedBy is the name of the administrator who asked.
 	RequestedBy string `json:"requestedBy"`
 	// State is asked, accepted, refused, withdrawn or lapsed.
-	State     string    `json:"state"`
+	State string `json:"state"`
+	// Bot is the GRN of the bot an acceptance created, empty before.
+	Bot       string    `json:"bot"`
 	CreatedAt time.Time `json:"createdAt"`
 	ExpiresAt time.Time `json:"expiresAt"`
 }
@@ -79,9 +81,13 @@ func (c *Client) RefuseBotRequest(ctx context.Context, id string) (BotRequest, e
 }
 
 func botRequest(r platformsdk.BotCreationRequest) BotRequest {
-	return BotRequest{
+	q := BotRequest{
 		ID: r.Id, Organization: r.Org, Name: r.Name, Soul: r.Soul,
 		RequestedBy: r.RequestedBy.Name, State: string(r.State),
 		CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt,
 	}
+	if r.Bot != nil {
+		q.Bot = *r.Bot
+	}
+	return q
 }

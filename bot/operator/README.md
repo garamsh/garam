@@ -72,7 +72,7 @@ These commands are for a contributor working against a development cluster. Our 
 Against the cluster in the current kubecontext, with the manager on your machine:
 
 ```sh
-go run ./cmd/main.go     # run the manager locally
+go run ./cmd             # run the manager locally
 ```
 
 `make run` runs the same program after the code generators, `fmt` and `vet`. Where the cluster serves `Bot`, the manager also needs `--bot-image`, `--release-namespace` and `--release-name`, and stops saying so without them.

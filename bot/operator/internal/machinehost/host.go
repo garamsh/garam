@@ -50,6 +50,19 @@ const (
 // runtimeRunning is the state of a runtime's status that runs its Bot.
 const runtimeRunning = "Running"
 
+// reasonAvailable is the reason of a runtime's status that can take a message.
+const reasonAvailable = "Available"
+
+// runtimeReasons are interface 1's STA-2 reasons the runtime in a Machine knows and writes into its
+// status (garam-bot's AvailabilityReason). The status file is the Machine's and not the host's to
+// trust (READ-1), so a reason outside them is read as nothing: it may not hold the form of a
+// condition's reason, and it may not pass for one of the operator's own.
+var runtimeReasons = map[string]bool{
+	reasonAvailable: true, "Starting": true, "WaitingForWorkspace": true, "WaitingForGateway": true,
+	"HarnessMismatch": true, "AdapterUnavailable": true, "MessageSourceUnavailable": true,
+	"NoWorkspace": true, "NoMessageSource": true, "Stopped": true, "EgressLimit": true,
+}
+
 // statusFresh is how old the runtime's last heartbeat may be for its status to be read as the Bot's: a
 // process that writes none for longer no longer runs its Bot (garam-bot's status.Freshness).
 const statusFresh = 30 * time.Second
@@ -906,7 +919,9 @@ type runtimeStatus struct {
 // availability reads what the runtime in the Machine last said of whether the Bot can take a message,
 // with a read bounded by the provider (READ-1), and answers nil where the provider reads no file bounded,
 // the file is not there, is past its bound or unreadable, or its heartbeat is not fresh: the host then
-// says nothing of the Bot's availability.
+// says nothing of the Bot's availability. It answers nil too for a reason that is not one of
+// runtimeReasons, or that does not agree with whether the Bot is available: the host does not take the
+// Machine's word for a reason it does not know.
 func (h *Host) availability(ctx context.Context, name v1alpha1.Name) *Availability {
 	if !h.boundedRead {
 		return nil
@@ -917,7 +932,8 @@ func (h *Host) availability(ctx context.Context, name v1alpha1.Name) *Availabili
 	}
 	var status runtimeStatus
 	if json.Unmarshal(read, &status) != nil || status.State != runtimeRunning ||
-		h.cfg.Now().Sub(status.Heartbeat) > statusFresh || status.Availability.Reason == "" {
+		h.cfg.Now().Sub(status.Heartbeat) > statusFresh || !runtimeReasons[status.Availability.Reason] ||
+		status.Availability.Available != (status.Availability.Reason == reasonAvailable) {
 		return nil
 	}
 	return &Availability{Available: status.Availability.Available, Reason: status.Availability.Reason}

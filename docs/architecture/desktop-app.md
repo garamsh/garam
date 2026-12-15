@@ -683,17 +683,25 @@ built by `make -C garam-desktop package` from one `production` build
 of the core. CI runs it on a pull request that selects the app,
 installs the `.deb` on the runner, the `.rpm` in a Fedora container and
 the Arch package in an Arch container, and uploads nothing. The files
-are not signed. They carry the name `garam-desktop`, the license
-`Proprietary`, since the repository holds no license, and
-the site's icon.
+are not signed: these are pull-request test builds, while the `garam`
+bundle a release tag publishes is signed
+([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
+They carry the name `garam-desktop`, the license `Proprietary`, since
+the repository holds no license, and the site's icon.
 
 **Distribution is garam.sh's.** The owner decided on 2026-12-12
 ([discussion 9, comment 20320894](https://github.com/garamsh/discussions/discussions/9#discussioncomment-20320894))
 that releases, the desktop app included, are published on garam.sh and
 not on GitHub Releases. A release tag uploads the `garam` package to the
-release storage and `/download` lists it with its checksum and the
-signing key's fingerprint
+release storage and `/download` lists it with its checksum, the
+signing key's fingerprint and the per-format commands that check a
+download
 ([ADR-0231](./adr/0231-releases-are-published-on-garam-sh-from-a-release-storage-that-ci-writes-and-the-site-lists.md)).
+The package is signed with the garam packages key: the `.deb` carries
+a `_gpgorigin` member, the `.rpm` a header signature, the Arch package
+a detached `.sig`, and a release without the key fails before it
+builds, so nothing unsigned reaches the storage
+([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
 No workflow attaches a package to a GitHub release.
 Files go under `garam/<version>/` marked immutable for a year, a file
 over 100 MB as a multipart upload, and `index.json` is written last with

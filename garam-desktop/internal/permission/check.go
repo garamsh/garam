@@ -88,7 +88,10 @@ func (s *service) check(
 }
 
 // send applies the rules of decision 12 to a chat, a mail or a wake, in
-// their order: the first that matches decides.
+// their order: the first that matches decides. A chat is between a
+// person and a bot and bots message each other, so a bot's chat or wake
+// to a bot is denied and its mail to one is the owner's grant alone:
+// sharing the PC allows nothing (ADR-0321).
 func (s *service) send(
 	ctx context.Context, from participant.Participant, action Action, to participant.Participant, about About,
 ) (Answer, error) {
@@ -120,10 +123,14 @@ func (s *service) send(
 		return AnswerAllow, nil
 	}
 	// 4
-	if !settings.BotToBot && from.Kind == participant.KindBot && to.Kind == participant.KindBot {
-		return AnswerDeny, nil
+	if from.Kind == participant.KindBot && to.Kind == participant.KindBot {
+		if action != ActionMailSend {
+			return AnswerDeny, nil
+		}
+		return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
 	}
-	// 5 and 7; the hand-off rule, 6, retired with the hub's products (ADR-0275)
+	// 5 and 7, which allow only what goes to a person; the hand-off
+	// rule, 6, retired with the hub's products (ADR-0275)
 	for _, rule := range []func() (bool, error){
 		func() (bool, error) { return s.replies(ctx, from.ID, to.ID, about.RepliedTo) },
 		func() (bool, error) { return s.inGroup(ctx, from.ID, to.ID) },

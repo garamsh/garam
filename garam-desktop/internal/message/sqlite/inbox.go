@@ -117,20 +117,8 @@ func (r *Repository) Held(ctx context.Context) (all []message.Message, err error
 }
 
 // Release implements message.Repository.
-func (r *Repository) Release(ctx context.Context, id, bot string) (bool, error) {
-	released := false
-	err := r.write(ctx, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
-		if err != nil {
-			return err
-		}
-		n, err := result.RowsAffected()
-		if err != nil || n == 0 {
-			return err
-		}
-		released = true
-		return addTask(ctx, tx, id, bot)
-	})
+func (r *Repository) Release(ctx context.Context, id string) (bool, error) {
+	released, err := r.changed(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
 	if err != nil {
 		return false, errorx.Wrap(err, "send the held message")
 	}

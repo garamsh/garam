@@ -79,9 +79,6 @@ pending:
   - createIamPolicyVersion
   - activateIamPolicy
   - rollbackIamPolicy
-  - listOrgConsents
-  - grantOrgConsent
-  - withdrawOrgConsent
   - listProviders
   - listMySessions
   - revokeMySession

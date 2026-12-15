@@ -90,8 +90,8 @@ func (r *Repository) Principals(
 func (r *Repository) Settings(ctx context.Context) (permission.Settings, error) {
 	var s permission.Settings
 	if err := r.db.QueryRowContext(ctx,
-		"SELECT bot_to_bot, mails_per_hour, wake_depth, wakes FROM settings WHERE id = 1").
-		Scan(&s.BotToBot, &s.MailsPerHour, &s.WakeDepth, &s.Wakes); err != nil {
+		"SELECT mails_per_hour, wake_depth, wakes FROM settings WHERE id = 1").
+		Scan(&s.MailsPerHour, &s.WakeDepth, &s.Wakes); err != nil {
 		return permission.Settings{}, fmt.Errorf("read the settings: %w", err)
 	}
 	return s, nil
@@ -100,8 +100,8 @@ func (r *Repository) Settings(ctx context.Context) (permission.Settings, error) 
 // SetSettings implements permission.Repository.
 func (r *Repository) SetSettings(ctx context.Context, s permission.Settings) error {
 	if _, err := r.db.ExecContext(ctx,
-		"UPDATE settings SET bot_to_bot = ?, mails_per_hour = ?, wake_depth = ?, wakes = ? WHERE id = 1",
-		s.BotToBot, s.MailsPerHour, s.WakeDepth, s.Wakes); err != nil {
+		"UPDATE settings SET mails_per_hour = ?, wake_depth = ?, wakes = ? WHERE id = 1",
+		s.MailsPerHour, s.WakeDepth, s.Wakes); err != nil {
 		return fmt.Errorf("keep the settings: %w", err)
 	}
 	return nil

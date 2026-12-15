@@ -2,6 +2,7 @@ package message_test
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"net/http"
 	"os"
@@ -45,7 +46,9 @@ type hub struct {
 	message.Service
 	participants participant.Service
 	permissions  permission.Service
-	close        func()
+	// kept is the hub's store, for what a bot sent before ADR-0321.
+	kept  *sqlite.Repository
+	close func()
 }
 
 // Give gives through the daemon, and answers as one whose answer was
@@ -90,6 +93,7 @@ func (h *hub) start(t *testing.T) {
 	participants := participant.NewService(participantsqlite.New(db), participantdaemon.New(place.New(nil)))
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
 	kept := sqlite.New(db)
+	h.kept = kept
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
 	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now)
@@ -309,13 +313,27 @@ func TestSend_RefusesWhatIsNoMessage(t *testing.T) {
 	assert.Empty(t, h.said(t))
 }
 
-func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
+// legacy keeps a chat from one bot to another in chain, as a bot sent
+// one before ADR-0321, which gave the other a task where task says so.
+func (h *hub) legacy(t *testing.T, chain message.Message, from, to, body string, task bool) message.Message {
+	t.Helper()
+	m := message.Message{
+		ID: rand.Text(), Kind: message.KindChat, Sender: from, Recipient: to, Body: body,
+		SentAt: time.Now().UTC(), State: message.StateSent, Chain: chain.Chain, Depth: chain.Depth + 1,
+	}
+	bot := ""
+	if task {
+		bot = to
+	}
+	require.NoError(t, h.kept.Add(t.Context(), m, bot))
+	return m
+}
+
+func TestDeliver_KeepsTheResultOfATaskABotGaveBeforeAsMail(t *testing.T) {
 	h := team(t)
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
 	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	asked, err := h.act(t, start, message.KindChat, "noor", "do it", "")
-	require.NoError(t, err)
+	asked := h.legacy(t, start, "mira", "noor", "do it", true)
 	h.deliver(t)
 	require.NoError(t, h.api.FinishMessage("noor", asked.ID, v1alpha1.OutcomeDone, "did it"))
 
@@ -329,41 +347,6 @@ func TestDeliver_KeepsABotsResultForABotAsMail(t *testing.T) {
 	assert.Equal(t, asked.Depth+1, replies[0].Depth)
 	h.deliver(t)
 	assert.False(t, h.content(t, "mira", replies[0].ID), "a result wakes no bot")
-	carry, err := h.ask(t, "noor", "carry on")
-	require.NoError(t, err)
-	answer, err := h.act(t, carry, message.KindChat, "mira", "done", asked.ID)
-	require.NoError(t, err)
-	assert.Equal(t, message.StateSent, answer.State, "the result is not the one reply")
-}
-
-func TestDeliver_ShowsABotsResultForABotInTheirConversation(t *testing.T) {
-	h := team(t)
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
-	start, err := h.ask(t, "mira", "start")
-	require.NoError(t, err)
-	asked, err := h.act(t, start, message.KindChat, "noor", "what is it", "")
-	require.NoError(t, err)
-	h.deliver(t)
-	require.NoError(t, h.api.FinishMessage("noor", asked.ID, v1alpha1.OutcomeDone, "it is this"))
-
-	replies := h.deliver(t)
-
-	require.Len(t, replies, 1)
-	require.Equal(t, message.KindMail, replies[0].Kind)
-	all, err := h.Conversation(t.Context(), "mira", "noor")
-	require.NoError(t, err)
-	got := make([][4]string, 0, len(all))
-	for _, e := range all {
-		got = append(got, [4]string{e.Sender, e.Body, e.RepliedTo, string(e.Task)})
-	}
-	assert.Equal(t, [][4]string{
-		{"mira", "what is it", "", "done"}, {"noor", "it is this", asked.ID, ""},
-	}, got)
-	assert.Equal(t, h.between(t, "mira", "noor"), h.between(t, "noor", "mira"))
-	assert.Equal(t, [][2]string{{"noor", "it is this"}, {participant.OwnerID, "start"}},
-		h.conversations(t, "mira"))
-	h.deliver(t)
-	assert.False(t, h.content(t, "mira", replies[0].ID), "the result still wakes nobody")
 }
 
 func TestDeliver_TellsATaskHowMuchMailIsUnread(t *testing.T) {
@@ -389,11 +372,9 @@ func TestDeliver_TellsATaskHowMuchMailIsUnread(t *testing.T) {
 
 func TestDeliver_TellsATaskWhoSentItTheOwnerOrABot(t *testing.T) {
 	h := team(t)
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
 	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	asked, err := h.act(t, start, message.KindChat, "noor", "what is it", "")
-	require.NoError(t, err)
+	asked := h.legacy(t, start, "mira", "noor", "what is it", true)
 
 	h.deliver(t)
 

@@ -58,18 +58,25 @@ func (s *service) fire(ctx context.Context, id string) error {
 	if err != nil || !claimed {
 		return err
 	}
-	// The owner's chat starts a wake chain at depth 0, and its task is
-	// held to the automation's allow list.
+	return s.send(ctx, r, r.Instruction)
+}
+
+// send chats body to r's bot as the owner, in a task marked as r's, and
+// records in r's status why the send failed, or that it did not. The
+// owner's chat starts a wake chain at depth 0, and its task is held to
+// the automation's allow list.
+func (s *service) send(ctx context.Context, r Resource, body string) error {
 	_, sendErr := s.sender.Send(ctx, message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: r.Instruction,
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: body,
 		Automation: r.ID,
 	})
 	reason := ""
 	if sendErr != nil {
 		reason = sendErr.Error()
 	}
+	var err error
 	if reason != r.Status.Error {
-		_, err = s.repository.Update(ctx, id, func(r *Resource) bool {
+		_, err = s.repository.Update(ctx, r.ID, func(r *Resource) bool {
 			r.Status.Error = reason
 			return true
 		})
@@ -78,4 +85,45 @@ func (s *service) fire(ctx context.Context, id string) error {
 		}
 	}
 	return errors.Join(sendErr, err)
+}
+
+// Received implements Service.
+func (s *service) Received(ctx context.Context, m message.Message) error {
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	signal := MessageEvent(message.Mail{Message: m}, string(m.Standing))
+	var failed []error
+	for _, r := range all {
+		if r.Spec.Bot != m.Recipient {
+			continue
+		}
+		if err := s.wake(ctx, r.ID, signal, m); err != nil {
+			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("fire the automation %s on a message to %s", r.ID, m.Recipient)))
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// wake fires the automation id on the message m, whose signal is
+// signal, where it is on and its condition holds, read again so a
+// change made since the list counts.
+func (s *service) wake(ctx context.Context, id string, signal Event, m message.Message) error {
+	woken := false
+	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
+		if !r.Spec.On || r.Spec.Bot != m.Recipient || !r.Spec.When.Wakes(signal) {
+			return false
+		}
+		now := s.now()
+		r.Status.LastFiredAt, woken = &now, true
+		return true
+	})
+	if errors.Is(err, ErrUnknown) {
+		return nil
+	}
+	if err != nil || !woken {
+		return err
+	}
+	return s.send(ctx, r, prompt(r.Instruction, m))
 }

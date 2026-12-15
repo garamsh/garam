@@ -46,6 +46,12 @@ type Service interface {
 	// recorded as fired before it is sent, so it is sent once at most,
 	// and one that fails to send is not sent again.
 	Fire(ctx context.Context) error
+	// Received offers m, a message its recipient received, to each
+	// automation of that bot that is on: one whose condition the message
+	// meets in its CloudEvents envelope fires, as the owner's chat of
+	// its instruction followed by the message quoted as material
+	// (ADR-0320, ADR-0321). A message no server marked wakes none.
+	Received(ctx context.Context, m message.Message) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.

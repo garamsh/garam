@@ -375,7 +375,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "Bot-to-bot limits" }));
   expect(
-    await screen.findByLabelText("Bots may message each other"),
+    await screen.findByLabelText("Messages a sender may send in an hour"),
   ).toBeDefined();
 });
 

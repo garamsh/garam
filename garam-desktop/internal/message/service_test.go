@@ -14,15 +14,15 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
-// team is a hub with the bots mira and noor, which may message each
-// other.
+// team is a hub with the bots mira and noor, which may mail each other
+// where the owner allows it.
 func team(t *testing.T) *hub {
 	t.Helper()
 	h := newHub(t)
 	_, err := h.participants.CreateBot(t.Context(),
 		participant.NewBot{Name: "noor", Role: "Writer", Harness: "claude-code"})
 	require.NoError(t, err)
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 32})
+	h.limits(t, permission.Settings{MailsPerHour: 30, WakeDepth: 8, Wakes: 32})
 	return h
 }
 
@@ -129,6 +129,7 @@ func TestSend_ToAGroupGoesToItsLead(t *testing.T) {
 func TestSend_ABotSendsInTheChainOfItsTaskOneDeeper(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
+	h.grant(t, "noor", permission.ActionMailSend, "mira")
 	asked, err := h.ask(t, "mira", "ask noor")
 	require.NoError(t, err)
 	assert.Equal(t, asked.ID, asked.Chain)
@@ -138,17 +139,16 @@ func TestSend_ABotSendsInTheChainOfItsTaskOneDeeper(t *testing.T) {
 	answering, err := h.ask(t, "noor", "answer mira")
 	require.NoError(t, err)
 
-	reply, err := h.act(t, answering, message.KindChat, "mira", "it is this", question.ID)
+	reply, err := h.act(t, answering, message.KindMail, "mira", "it is this", question.ID)
 	require.NoError(t, err)
 
 	assert.Equal(t, asked.ID, question.Chain)
 	assert.Equal(t, 1, question.Depth)
-	assert.Equal(t, message.StateSent, reply.State, "the one reply")
+	assert.Equal(t, message.StateSent, reply.State)
 	assert.Equal(t, answering.ID, reply.Chain, "a reply is in the chain of the task it is sent from")
 	assert.Equal(t, 1, reply.Depth)
-	second, err := h.act(t, answering, message.KindChat, "mira", "and more", question.ID)
-	require.NoError(t, err)
-	assert.Equal(t, message.StateHeld, second.State, "one reply only")
+	_, err = h.act(t, answering, message.KindChat, "mira", "and more", question.ID)
+	require.ErrorIs(t, err, message.ErrDenied, "a reply to a bot is mail")
 	_, err = h.act(t, answering, message.KindMail, "mira", "a reply to nothing", reply.ID)
 	assert.ErrorIs(t, err, message.ErrUnknown)
 }
@@ -196,32 +196,10 @@ func TestSend_ABotSendsOnlyFromTheTaskItHasInHand(t *testing.T) {
 	assert.Empty(t, h.inbox(t, participant.OwnerID), "nothing refused was kept")
 }
 
-func TestSend_WakesNoDeeperAndNoOftenerThanTheChainAllows(t *testing.T) {
-	h := team(t)
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 2})
-	start, err := h.ask(t, "mira", "start")
-	require.NoError(t, err)
-
-	_, err = h.act(t, start, message.KindChat, "noor", "second wake", "")
-	require.NoError(t, err)
-	_, err = h.act(t, start, message.KindChat, "noor", "third wake", "")
-	assert.ErrorIs(t, err, message.ErrDenied)
-
-	// The owner's wake of mira is depth 1, so mira's of noor is 2.
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 1, Wakes: 32})
-	_, err = h.act(t, start, message.KindChat, "noor", "too deep", "")
-	assert.ErrorIs(t, err, message.ErrDenied)
-
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 2, Wakes: 32})
-	_, err = h.act(t, start, message.KindChat, "noor", "deep enough", "")
-	assert.NoError(t, err)
-}
-
 func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 	h := team(t)
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 3, WakeDepth: 8, Wakes: 32})
+	h.limits(t, permission.Settings{MailsPerHour: 3, WakeDepth: 8, Wakes: 32})
 	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
 	var wg sync.WaitGroup
@@ -246,29 +224,20 @@ func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 	assert.Len(t, h.inbox(t, "noor"), 3)
 }
 
-func TestConversations_ShowTheChatBetweenAnyTwo(t *testing.T) {
+func TestConversations_ShowTheChatOfEachBotWithTheOwner(t *testing.T) {
 	h := team(t)
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
 	started, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	asked, err := h.act(t, started, message.KindChat, "noor", "what is it", "")
+	_, err = h.ask(t, "noor", "hello")
 	require.NoError(t, err)
 	_, err = h.act(t, started, message.KindMail, "noor", "a mail", "")
 	require.NoError(t, err)
-	_, err = h.act(t, asked, message.KindChat, "mira", "it is this", asked.ID)
-	require.NoError(t, err)
-	held, err := h.act(t, asked, message.KindChat, "mira", "and more", asked.ID)
-	require.NoError(t, err)
-	require.Equal(t, message.StateHeld, held.State)
 
-	assert.Equal(t, []string{"what is it", "it is this"}, h.between(t, "noor", "mira"))
-	assert.Equal(t, h.between(t, "noor", "mira"), h.between(t, "mira", "noor"))
+	assert.Empty(t, h.between(t, "noor", "mira"), "a mail is no chat")
 	assert.Equal(t, []string{"start"}, h.between(t, participant.OwnerID, "mira"))
-
-	assert.Equal(t, [][2]string{{"noor", "it is this"}, {participant.OwnerID, started.Body}},
-		h.conversations(t, "mira"))
-	assert.Equal(t, [][2]string{{"mira", "it is this"}}, h.conversations(t, "noor"))
+	assert.Equal(t, [][2]string{{participant.OwnerID, "start"}}, h.conversations(t, "mira"))
+	assert.Equal(t, [][2]string{{participant.OwnerID, "hello"}}, h.conversations(t, "noor"))
 }
 
 // between is the bodies of the chat between a and b.
@@ -294,4 +263,28 @@ func (h *hub) conversations(t *testing.T, of string) [][2]string {
 		got = append(got, [2]string{c.With, c.Last.Body})
 	}
 	return got
+}
+
+func TestReceive_KeepsTheMarkTheMessageServerPutOnTheMail(t *testing.T) {
+	h := newHub(t)
+	rex := "acme"
+	require.NoError(t, h.participants.EnsureCorrespondent(t.Context(), rex, "Acme"))
+	for _, c := range []struct{ given, kept message.Standing }{
+		{message.StandingInOrg, message.StandingInOrg},
+		{message.StandingOutOfOrg, message.StandingOutOfOrg},
+		{message.StandingUnknown, message.StandingUnknown},
+		{"", message.StandingUnknown},
+		{"trusted", message.StandingUnknown},
+	} {
+		m, err := h.Receive(t.Context(), "mira", rex, "hello", string(c.given))
+		require.NoError(t, err)
+		assert.Equal(t, c.kept, m.Standing, "given %q", c.given)
+	}
+
+	inbox := h.inbox(t, "mira")
+	require.Len(t, inbox, 5)
+	assert.Equal(t, message.StandingInOrg, inbox[0].Standing, "the mark is kept")
+	assert.Equal(t, message.StandingUnknown, inbox[4].Standing)
+	h.deliver(t)
+	assert.Empty(t, h.said(t), "received mail wakes nobody")
 }

@@ -115,7 +115,6 @@ test("Bot-to-bot limits is in Korean", async () => {
       core={
         {
           settings: async () => ({
-            botToBot: true,
             mailsPerHour: 5,
             wakeDepth: 2,
             wakes: 3,
@@ -129,7 +128,7 @@ test("Bot-to-bot limits is in Korean", async () => {
     screen.getByRole("heading", { name: "봇 간 메시지 한도" }),
   ).toBeTruthy();
   expect(
-    await screen.findByText("봇끼리 메시지를 주고받을 수 있음"),
+    await screen.findByText("발신자가 한 시간에 보낼 수 있는 메시지 수"),
   ).toBeTruthy();
   expect(screen.getByRole("button", { name: "저장" })).toBeTruthy();
 });

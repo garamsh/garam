@@ -23,7 +23,9 @@ import {
   Compose,
   type Counterpart,
   CounterpartStatus,
+  folded,
   InboxThread,
+  StandingBadge,
 } from "./InboxThread";
 import { InColumn } from "./ListColumn";
 import { Markdown } from "./Markdown";
@@ -315,10 +317,21 @@ export function Inbox({
                         />
                       }
                       name={names(one.with)}
-                      tag={<CounterpartStatus bot={isBot(one.with)} />}
+                      tag={
+                        <>
+                          <CounterpartStatus bot={isBot(one.with)} />
+                          <StandingBadge standing={last.standing} />
+                        </>
+                      }
                       sentAt={last.sentAt}
                       when={sentWhen(last.sentAt, new Date(), format)}
-                      line={last.body}
+                      // One from outside or from a sender the server
+                      // could not tell opens before it is read.
+                      line={
+                        folded(last.standing)
+                          ? t("inbox.showMessage")
+                          : last.body
+                      }
                       dot={one.unread > 0 ? t("inbox.unread") : undefined}
                     />
                   </li>

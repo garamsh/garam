@@ -7,6 +7,7 @@ export {
     EventKind,
     Kind,
     RequestState,
+    Standing,
     State,
     TaskState
 } from "./models.js";

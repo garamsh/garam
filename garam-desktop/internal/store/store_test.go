@@ -482,3 +482,70 @@ func TestOpen_KeepsTheParticipantsKeptBeforeTheSoulColumnWasDropped(t *testing.T
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM messages").Scan(&messages))
 	assert.Equal(t, 1, messages, "what refers to a participant stays")
 }
+
+func TestOpen_KeepsOnlyWhatABotMayStillSendABot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0051_bot_messages.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES
+		('owner', 'person', 'Ada', ''), ('pat', 'person', 'Pat', ''),
+		('mira', 'bot', 'mira', ''), ('noor', 'bot', 'noor', '')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO grants (principal, action, resource) VALUES
+		('mira', 'chat.send', 'noor'), ('mira', 'wake', 'noor'), ('mira', 'mail.send', 'noor'),
+		('pat', 'chat.send', 'mira'), ('mira', 'tool.call', 'noor')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state) VALUES
+		('m1', 'chat', 'owner', 'mira', 'start', 1, 'sent'),
+		('m2', 'chat', 'mira', 'noor', 'may I', 2, 'held'),
+		('m3', 'mail', 'mira', 'noor', 'a mail', 3, 'held'),
+		('m4', 'chat', 'mira', 'noor', 'do it', 4, 'sent'),
+		('m5', 'chat', 'mira', 'noor', 'and this', 5, 'sent')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO tasks (message, bot, state) VALUES
+		('m1', 'mira', 'given'), ('m4', 'noor', 'given'), ('m5', 'noor', 'pending')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	rows, err := db.Query("SELECT principal || ' ' || action || ' ' || resource FROM grants ORDER BY 1")
+	require.NoError(t, err)
+	var grants []string
+	for rows.Next() {
+		var g string
+		require.NoError(t, rows.Scan(&g))
+		grants = append(grants, g)
+	}
+	require.NoError(t, rows.Err())
+	require.NoError(t, rows.Close())
+	assert.Equal(t, []string{"mira mail.send noor", "mira tool.call noor", "pat chat.send mira"}, grants,
+		"a bot's chat and wake grants on a bot go")
+	state := func(query, id string) string {
+		var s string
+		require.NoError(t, db.QueryRow(query, id).Scan(&s))
+		return s
+	}
+	assert.Equal(t, "refused", state("SELECT state FROM messages WHERE id = ?", "m2"), "a held chat between bots")
+	assert.Equal(t, "held", state("SELECT state FROM messages WHERE id = ?", "m3"), "a held mail waits")
+	assert.Equal(t, "given", state("SELECT state FROM tasks WHERE message = ?", "m1"))
+	assert.Equal(t, "given", state("SELECT state FROM tasks WHERE message = ?", "m4"), "a running task ends as before")
+	assert.Equal(t, "failed", state("SELECT state FROM tasks WHERE message = ?", "m5"))
+	assert.Empty(t, state("SELECT standing FROM messages WHERE id = ?", "m1"))
+	_, err = db.Exec("SELECT bot_to_bot FROM settings")
+	require.Error(t, err, "the switch is gone")
+}

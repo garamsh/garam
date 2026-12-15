@@ -13,8 +13,8 @@ func (s *service) Held(ctx context.Context) ([]Message, error) {
 	return s.repository.Held(ctx)
 }
 
-// Approve implements Service. An approved chat to a bot, a hand-off's
-// included, wakes it only while its chain allows one more wake.
+// Approve implements Service. What is held is never the owner's, so it
+// wakes nobody: only the owner's chat does (ADR-0321).
 func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
@@ -26,27 +26,6 @@ func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 	if m.State != StateHeld {
 		return ErrUnknown
 	}
-	recipient, err := s.participants.Resolve(ctx, m.Recipient)
-	if err != nil {
-		return errorx.Wrap(err, fmt.Sprintf("find the recipient %q", m.Recipient))
-	}
-	bot := woken(m, recipient)
-	if bot != "" {
-		// A mail was counted against its limit when it was held; a wake
-		// is counted only now.
-		about, err := s.about(ctx, m)
-		if err != nil {
-			return err
-		}
-		answer, err := s.permission.Check(ctx, m.Sender, permission.ActionWake, bot, about)
-		if err != nil {
-			return errorx.Wrap(err, fmt.Sprintf("check the wake of %q", bot))
-		}
-		// needs-grant is what the owner's approval answers.
-		if answer == permission.AnswerDeny {
-			return errorx.Wrap(ErrDenied, fmt.Sprintf("wake %q", bot))
-		}
-	}
 	if forGood {
 		action, err := granted(m)
 		if err != nil {
@@ -57,7 +36,7 @@ func (s *service) Approve(ctx context.Context, id string, forGood bool) error {
 			return errorx.Wrap(err, fmt.Sprintf("grant %s to %q", action, m.Sender))
 		}
 	}
-	released, err := s.repository.Release(ctx, id, bot)
+	released, err := s.repository.Release(ctx, id)
 	if err == nil && !released {
 		err = ErrUnknown
 	}

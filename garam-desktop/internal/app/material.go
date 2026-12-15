@@ -69,8 +69,8 @@ func (r recordedMessages) Add(ctx context.Context, m message.Message, bot string
 }
 
 // Release implements message.Repository.
-func (r recordedMessages) Release(ctx context.Context, id, bot string) (bool, error) {
-	released, err := r.Repository.Release(ctx, id, bot)
+func (r recordedMessages) Release(ctx context.Context, id string) (bool, error) {
+	released, err := r.Repository.Release(ctx, id)
 	if err != nil || !released {
 		return released, err
 	}

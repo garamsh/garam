@@ -215,7 +215,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "hub.saveFailed": "설정을 저장하지 못했습니다: {reason}",
   "hub.unreadable": "설정을 읽지 못했습니다: {reason}",
   "hub.tryAgain": "다시 시도",
-  "hub.allow": "봇끼리 메시지를 주고받을 수 있음",
   "hub.saved": "저장됨",
   "hub.save": "저장",
   "claude.daemonOlder":

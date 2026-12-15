@@ -216,7 +216,6 @@ export const settingsEn = {
   "hub.saveFailed": "Couldn’t save the settings: {reason}",
   "hub.unreadable": "Couldn’t read the settings: {reason}",
   "hub.tryAgain": "Try again",
-  "hub.allow": "Bots may message each other",
   "hub.saved": "Saved",
   "hub.save": "Save",
   "claude.daemonOlder":

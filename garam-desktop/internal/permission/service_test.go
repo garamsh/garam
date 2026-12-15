@@ -16,7 +16,7 @@ func TestSettings_AreKept(t *testing.T) {
 
 	s, err := h.permission.Settings(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, permission.Settings{BotToBot: true, MailsPerHour: 30, WakeDepth: 8, Wakes: 32}, s)
+	assert.Equal(t, permission.Settings{MailsPerHour: 30, WakeDepth: 8, Wakes: 32}, s)
 	changed := permission.Settings{MailsPerHour: 1, WakeDepth: 2, Wakes: 3}
 	require.NoError(t, h.permission.SetSettings(t.Context(), changed))
 	require.ErrorIs(t, h.permission.SetSettings(t.Context(), permission.Settings{Wakes: -1}), permission.ErrLimit)

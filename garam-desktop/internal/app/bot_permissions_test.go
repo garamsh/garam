@@ -62,6 +62,8 @@ func botPermissions(t *testing.T) (*app.BotPermissionService, permission.Service
 		_, err := people.CreateBot(t.Context(), participant.NewBot{Name: name})
 		require.NoError(t, err)
 	}
+	require.NoError(t, participantsqlite.New(db).Add(t.Context(),
+		participant.Participant{ID: "pat", Kind: participant.KindPerson, Name: "pat"}))
 	return app.NewBotPermissionService(perms, people, nil, nil, nil), perms, people
 }
 
@@ -85,15 +87,16 @@ func TestBotPermissions_AllowThenTakeBack(t *testing.T) {
 	before, err := svc.Permissions(t.Context(), ann)
 	require.NoError(t, err)
 	assert.Empty(t, before.Senders)
-	assert.Len(t, before.Others, 2)
+	assert.Len(t, before.Others, 3)
 
 	require.NoError(t, svc.Allow(t.Context(), ann, bob))
 	after, err := svc.Permissions(t.Context(), ann)
 	require.NoError(t, err)
 	require.Len(t, after.Senders, 1)
 	assert.Equal(t, bob, after.Senders[0].ID)
-	assert.Equal(t, []permission.Action{permission.ActionChatSend, permission.ActionMailSend, permission.ActionWake},
-		after.Senders[0].Actions)
+	assert.Equal(t, []permission.Action{permission.ActionMailSend}, after.Senders[0].Actions,
+		"a bot is allowed to mail alone")
+	assert.True(t, after.Senders[0].MailOnly)
 	assert.Equal(t, cal, after.Others[0].ID)
 
 	// The allow is the one the check reads.
@@ -110,25 +113,29 @@ func TestBotPermissions_AllowThenTakeBack(t *testing.T) {
 	assert.NotEqual(t, permission.AnswerAllow, answer)
 }
 
-func TestBotPermissions_SaysWhereTheBotToBotSwitchOverridesAnAllow(t *testing.T) {
+func TestBotPermissions_APersonIsAllowedEveryWayAndABotByMailAlone(t *testing.T) {
 	svc, perms, people := botPermissions(t)
 	ann, bob := idOf(t, people, "ann"), idOf(t, people, "bob")
+	require.NoError(t, svc.Allow(t.Context(), ann, "pat"))
 	require.NoError(t, svc.Allow(t.Context(), ann, bob))
 	require.NoError(t, perms.SetSettings(t.Context(), permission.Settings{MailsPerHour: 7, WakeDepth: 2, Wakes: 3}))
 
 	got, err := svc.Permissions(t.Context(), ann)
 	require.NoError(t, err)
-	require.Len(t, got.Senders, 1)
-	assert.True(t, got.Senders[0].BotToBotOff)
+	require.Len(t, got.Senders, 2)
+	assert.Equal(t, app.Sender{ID: bob, Name: "bob", Kind: participant.KindBot,
+		Actions: []permission.Action{permission.ActionMailSend}, MailOnly: true}, got.Senders[0])
+	assert.Equal(t, app.Sender{ID: "pat", Name: "pat", Kind: participant.KindPerson,
+		Actions: []permission.Action{permission.ActionChatSend, permission.ActionMailSend, permission.ActionWake}}, got.Senders[1])
 	assert.Equal(t, permission.Settings{MailsPerHour: 7, WakeDepth: 2, Wakes: 3}, got.Limits)
 }
 
 func TestBotPermissions_AllowIsAllOrNothing(t *testing.T) {
 	_, perms, people := botPermissions(t)
-	ann, bob := idOf(t, people, "ann"), idOf(t, people, "bob")
+	ann := idOf(t, people, "ann")
 	svc := app.NewBotPermissionService(failingOn{Service: perms, action: permission.ActionWake}, people, nil, nil, nil)
 
-	require.ErrorContains(t, svc.Allow(t.Context(), ann, bob), "disk full")
+	require.ErrorContains(t, svc.Allow(t.Context(), ann, "pat"), "disk full")
 
 	for _, action := range []permission.Action{permission.ActionChatSend, permission.ActionMailSend} {
 		who, err := perms.Principals(t.Context(), action, ann)
@@ -164,10 +171,10 @@ func TestBotPermissions_TheLimitsStandOverAnAllow(t *testing.T) {
 	}
 	require.Equal(t, permission.AnswerAllow, asks(permission.ActionMailSend))
 
-	require.NoError(t, perms.SetSettings(t.Context(), permission.Settings{BotToBot: false, MailsPerHour: 30, WakeDepth: 8, Wakes: 32}))
-	assert.Equal(t, permission.AnswerDeny, asks(permission.ActionChatSend))
+	assert.Equal(t, permission.AnswerDeny, asks(permission.ActionChatSend), "a bot does not chat a bot")
+	assert.Equal(t, permission.AnswerDeny, asks(permission.ActionWake), "a bot does not wake a bot")
 
-	require.NoError(t, perms.SetSettings(t.Context(), permission.Settings{BotToBot: true, MailsPerHour: 0, WakeDepth: 8, Wakes: 32}))
+	require.NoError(t, perms.SetSettings(t.Context(), permission.Settings{MailsPerHour: 0, WakeDepth: 8, Wakes: 32}))
 	assert.Equal(t, permission.AnswerDeny, asks(permission.ActionMailSend))
 }
 

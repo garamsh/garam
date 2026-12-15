@@ -14,7 +14,7 @@ var ErrNotCorrespondent = errorx.NewWithCode(errorx.KindInvalidArgument, "messag
 	"only a correspondent's mail is received without the hub's checks", nil)
 
 // Receive implements Service.
-func (s *service) Receive(ctx context.Context, bot, correspondent, body string) (Message, error) {
+func (s *service) Receive(ctx context.Context, bot, correspondent, body, standing string) (Message, error) {
 	if !s.Fits(body) {
 		return Message{}, ErrBody
 	}
@@ -33,5 +33,6 @@ func (s *service) Receive(ctx context.Context, bot, correspondent, body string) 
 		return Message{}, ErrNotCorrespondent
 	}
 	m := s.message(KindMail, from.ID, to.ID, body, "")
+	m.Standing = standingOf(standing)
 	return m, s.repository.Add(ctx, m, "")
 }

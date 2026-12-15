@@ -87,8 +87,8 @@ export const botsEn = {
   "botPermissions.takeBackNamed": "Take back {name}",
   "botPermissions.pick": "Who to allow",
   "botPermissions.allow": "Allow",
-  "botPermissions.botToBotOff":
-    "Not in effect: bots can’t reach each other on this PC.",
+  "botPermissions.mailOnly":
+    "Messages only: a bot never chats with or wakes another bot.",
   "botPermissions.limits":
     "These limits apply to everyone, allowed or not: {mails} messages an hour, wake chains {depth} deep, {wakes} wakes a chain.",
   "botPermissions.hosts": "Sites it may reach",

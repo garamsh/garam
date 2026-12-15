@@ -10,7 +10,6 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
-	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
 func (h *hub) events(t *testing.T, bot string) []message.Event {
@@ -40,15 +39,10 @@ func TestEvents_ShowToolUsesOfTheTasksOfTheConversation(t *testing.T) {
 
 func TestEvents_ShowAnotherBotsAnswerIntoTheChain(t *testing.T) {
 	h := team(t)
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
-	h.grant(t, "noor", permission.ActionChatSend, "mira")
 	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	asked, err := h.act(t, start, message.KindChat, "noor", "do it", "")
-	require.NoError(t, err)
-	h.deliver(t)
-	_, err = h.act(t, asked, message.KindChat, "mira", "done it", "")
-	require.NoError(t, err)
+	asked := h.legacy(t, start, "mira", "noor", "do it", false)
+	h.legacy(t, asked, "noor", "mira", "done it", false)
 
 	var got []message.Event
 	for _, e := range h.events(t, "mira") {
@@ -84,17 +78,11 @@ func TestRecordToolUse_KeepsTheNewestOfAConversation(t *testing.T) {
 
 func TestEvents_AnswerTheNewestOnly(t *testing.T) {
 	h := team(t)
-	h.limits(t, permission.Settings{BotToBot: true, MailsPerHour: 1000, WakeDepth: 8, Wakes: 1000})
-	h.grant(t, "mira", permission.ActionChatSend, "noor")
-	h.grant(t, "noor", permission.ActionChatSend, "mira")
 	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
-	asked, err := h.act(t, start, message.KindChat, "noor", "do it", "")
-	require.NoError(t, err)
-	h.deliver(t)
+	asked := h.legacy(t, start, "mira", "noor", "do it", false)
 	for i := range message.MaxEvents + 3 {
-		_, err = h.act(t, asked, message.KindChat, "mira", fmt.Sprintf("answer %03d", i), "")
-		require.NoError(t, err)
+		h.legacy(t, asked, "noor", "mira", fmt.Sprintf("answer %03d", i), false)
 	}
 
 	got := h.events(t, "mira")

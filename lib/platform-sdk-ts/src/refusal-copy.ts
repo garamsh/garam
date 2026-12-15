@@ -34,7 +34,6 @@ export type RefusalAnswer = {
 export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
-  | "grantOrgConsent"
   | "approveAgentEnrollment"
   | "withdrawAgentEnrollment"
   | "revokeAgentSupervisor"
@@ -52,12 +51,6 @@ const INVITATION_NOT_FOUND =
 // status and kind (`failed_precondition`), so one sentence covers both.
 const INVITATION_SPENT =
   "This invitation can no longer be used: it was already accepted or it has expired. Ask an admin of the organization for a new one.";
-
-const CONSENT_WITH_ITSELF =
-  "That is this organization's own identifier. A consent is granted to another organization.";
-
-const CONSENT_PARTNER_NOT_FOUND =
-  "No organization has that identifier. Check it with the other organization and try again.";
 
 const PREPARED_UNREADABLE =
   "That isn't what garam standalone prepare prints. Paste its whole output: requestId and secretSha256.";
@@ -105,13 +98,6 @@ const BY_OPERATION: Record<
     "409 failed_precondition": INVITATION_SPENT,
     "409 already_exists": "That username is taken. Choose another one.",
   },
-  // garam answers a grant naming this organization itself with 400 and
-  // one naming no organization it holds with 404, neither for a reason
-  // the generic sentences say.
-  grantOrgConsent: {
-    "400 invalid_argument": CONSENT_WITH_ITSELF,
-    "404 not_found": CONSENT_PARTNER_NOT_FOUND,
-  },
   approveAgentEnrollment: {
     "409 already_exists": APPROVAL_REQUEST_TAKEN,
     "409 failed_precondition": APPROVAL_NO_LONGER_APPLIES,
@@ -136,8 +122,6 @@ export const REFUSAL_COPY = {
   unreachable: "garam can't be reached right now. Try again in a moment.",
   invitationNotFound: INVITATION_NOT_FOUND,
   invitationSpent: INVITATION_SPENT,
-  consentWithItself: CONSENT_WITH_ITSELF,
-  consentPartnerNotFound: CONSENT_PARTNER_NOT_FOUND,
   preparedUnreadable: PREPARED_UNREADABLE,
   approvalRequestTaken: APPROVAL_REQUEST_TAKEN,
   approvalNoLongerApplies: APPROVAL_NO_LONGER_APPLIES,

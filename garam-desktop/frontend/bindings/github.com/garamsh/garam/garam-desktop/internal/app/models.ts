@@ -811,10 +811,11 @@ export interface Sender {
     "actions": permission$0.Action[] | null;
 
     /**
-     * BotToBotOff says the PC's bot-to-bot switch is off and the sender
-     * is a bot, so none of its allows reaches the bot.
+     * MailOnly says the sender is a bot, so its allow reaches the bot by
+     * message alone: a bot's chat or wake to a bot is denied whatever it
+     * holds (ADR-0321).
      */
-    "botToBotOff": boolean;
+    "mailOnly": boolean;
 }
 
 /**

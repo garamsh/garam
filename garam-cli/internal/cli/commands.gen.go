@@ -727,6 +727,42 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "hostBotCreationRequest", Method: "POST", Path: "/me/bot-creation-requests/{request}/host",
+		Words: []string{"me", "bot-creation-requests"}, Verb: "host", Short: "Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.",
+		Args: []string{"request"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "requestId", In: "body", Kind: "string", Required: true, Help: "The host's own identifier for this approval."},
+			{Name: "hostName", In: "body", Kind: "string", Required: true, Help: "What the organization calls the PC; trimmed, 1 to 100 characters."},
+			{Name: "expiresAt", In: "body", Kind: "string", Required: true, Help: "When the approval stops being spendable; within the next 24 hours."},
+			{Name: "secretSha256", In: "body", Kind: "string", Required: true, Help: "SHA-256 of the bootstrap secret the PC keeps."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "agentGrn", "supervisorGrn", "hostName", "expiresAt", "spent", "enrollmentUrl"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewHostBotCreationRequestRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "unhostBotCreationRequest", Method: "DELETE", Path: "/me/bot-creation-requests/{request}/host",
+		Words: []string{"me", "bot-creation-requests", "host"}, Verb: "unhost", Short: "Give back the bot the signed-in person's PC hosts for an accepted request.",
+		Args: []string{"request"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUnhostBotCreationRequestRequest(server, path[0])
+		},
+	},
+	{
+		ID: "setBotCreationRequestHostIsolation", Method: "PUT", Path: "/me/bot-creation-requests/{request}/host/isolation",
+		Words: []string{"me", "bot-creation-requests", "host", "isolation"}, Verb: "set", Short: "Report how the signed-in person's PC isolates the bot it hosts for an accepted request.",
+		Args: []string{"request"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetBotCreationRequestHostIsolationRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
 		ID: "listRegisteredBots", Method: "GET", Path: "/orgs/{org}/registered-bots",
 		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

@@ -1,8 +1,10 @@
 import {
   BotRequestService,
+  HostedBotService,
   RegisteredBotService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type { BotRequest as BotRequestOf } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
+import type * as hostedbot from "../bindings/github.com/garamsh/garam/garam-desktop/internal/hostedbot";
 import type * as registeredbot from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // The types of what the registered bots take and answer are generated
@@ -10,6 +12,8 @@ import type * as registeredbot from "../bindings/github.com/garamsh/garam/garam-
 // page's names for them.
 export type BotRequest = BotRequestOf;
 export type Registration = registeredbot.Registration;
+export type Hosting = hostedbot.Hosting;
+export { State as HostingState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/hostedbot";
 export { State as RegistrationState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // What the page asks of the core about the bots this PC runs for the
@@ -48,6 +52,20 @@ export const registeredBotCore = {
   // Accepts a request: the bot belongs to the organization.
   acceptBotRequest: async (id: string) => await BotRequestService.Accept(id),
   refuseBotRequest: async (id: string) => await BotRequestService.Refuse(id),
+  // The bots this PC hosts for organizations, given back ones included
+  // (ADR-0315).
+  hostedBots: async () => (await HostedBotService.List()) ?? [],
+  // Hosts the bot of an accepted request on this PC: the acceptance is
+  // the organization's approval of this PC as its host.
+  hostBotRequest: async (request: string) =>
+    await HostedBotService.Host(request),
+  // Stops the hosted bot on this PC; the organization still sees this PC
+  // as its host.
+  stopHosted: async (id: string) => await HostedBotService.Stop(id),
+  startHosted: async (id: string) => await HostedBotService.Start(id),
+  // Gives the bot back: the organization keeps it with no host, and it
+  // is removed from this PC.
+  returnHosted: async (id: string) => await HostedBotService.Return(id),
   // Ends a registration with the organization. The registered bot is
   // removed from this PC; a bot of the owner's that was its SOUL is
   // not touched.

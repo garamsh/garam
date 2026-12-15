@@ -717,6 +717,19 @@ platform's, in [organizations.md](./organizations.md) and
   amending ADR 0225 and 0249; ADR 0258).
 - Leaving forgets the row, its registered bots and, where it was
   current, the choice; this PC's bots, chats and documents stay.
+- A bot an organization asked the person to create is hosted on this PC
+  once they accept (ADR-0315). `internal/hostedbot/` keeps each hosting
+  and its state (hosting, stopped, returned), with its SQLite code in
+  `sqlite/`; it approves the PC, makes the local bot from the request's
+  SOUL alone, tags and contains it, spends the approval for the
+  supervisor credential, which the keyring alone holds next to the
+  bootstrap secret until that is spent, and reports the isolation, in
+  the registered bots' order, so a retry makes no second bot. A stop
+  halts the bot and keeps its supervisor; giving it back revokes the
+  supervisor and removes the bot, its tag and its keyring entries.
+  Leaving an organization gives its hosted bots back. A hosted bot
+  stands as an active registered bot in the rule table, the permission
+  rule, the owner's tools and the material records.
 - `internal/app/`'s `OrganizationService` binds the overview (current,
   joined, joinable while signed in), joining, choosing, ending a bot's registration and leaving. It reads the account
   through `AccountOrganizations`, over `internal/account/`, which the

@@ -79,6 +79,11 @@ export interface BotRequest {
      * State is asked, accepted, refused, withdrawn or lapsed.
      */
     "state": string;
+
+    /**
+     * Bot is the GRN of the bot an acceptance created, empty before.
+     */
+    "bot": string;
     "createdAt": string;
     "expiresAt": string;
 }

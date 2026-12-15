@@ -9,9 +9,9 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { OrgBots } from "./OrgBots";
 import type { Bot } from "./place";
-import { RegistrationState } from "./registeredBots";
+import { HostingState, RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
-import { botRequestOf, registrationOf } from "./stubRegisteredBots";
+import { botRequestOf, hostingOf, registrationOf } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -190,7 +190,9 @@ test("shows the bot an organization asked for with its SOUL, and accepts or refu
   expect(screen.queryByText("Elsewhere")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Accept" }));
   await waitFor(() => expect(acceptBotRequest).toHaveBeenCalledWith("q1"));
-  expect(await screen.findByRole("status")).toBeTruthy();
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Accepted. Painter belongs to Acme, and this PC hosts it.",
+  );
   fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
   fireEvent.click(screen.getByRole("button", { name: "Refuse" }));
   await waitFor(() => expect(refuseBotRequest).toHaveBeenCalledWith("q1"));
@@ -415,4 +417,76 @@ test("says so where this PC no longer holds the bot of an active registration", 
   );
 
   expect(await screen.findByText(/no longer/i)).toBeTruthy();
+});
+
+test("an acceptance hosts the bot on this PC, and says so where the hosting is not done yet", async () => {
+  const hostBotRequest = vi.fn(async () => {
+    throw new Error("garam.sh is not reachable");
+  });
+  const core = stubCore({
+    botRequests: async () => [botRequestOf({ id: "q1", name: "Painter" })],
+    hostBotRequest,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+
+  await waitFor(() => expect(hostBotRequest).toHaveBeenCalledWith("q1"));
+  expect((await screen.findByRole("status")).textContent).toMatch(
+    /Accepted, but this PC couldn’t host Painter yet/,
+  );
+});
+
+test("a stopped hosted bot starts again, and is given back after asking", async () => {
+  const startHosted = vi.fn(async (id: string) => hostingOf({ id }));
+  const returnHosted = vi.fn(async (id: string) =>
+    hostingOf({ id, state: HostingState.StateReturned }),
+  );
+  const core = stubCore({
+    hostedBots: async () => [
+      hostingOf({
+        id: "h1",
+        name: "Painter",
+        state: HostingState.StateStopped,
+      }),
+      hostingOf({ id: "h2", name: "Gone", state: HostingState.StateReturned }),
+      hostingOf({ id: "h3", name: "Elsewhere", organization: "o2" }),
+    ],
+    startHosted,
+    returnHosted,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
+  expect(screen.getAllByText("Stopped").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Gone")).toBeNull();
+  expect(screen.queryByText("Elsewhere")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  await waitFor(() => expect(startHosted).toHaveBeenCalledWith("h1"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Give back" }));
+  expect(await screen.findByText("Give Painter back to Acme?")).toBeTruthy();
+  expect(returnHosted).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Give back" }).at(-1) as HTMLElement,
+  );
+  await waitFor(() => expect(returnHosted).toHaveBeenCalledWith("h1"));
 });

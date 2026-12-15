@@ -104,7 +104,7 @@ func main() {
 			application.NewService(app.NewMvmdService(hub.Mvmd, hub.Secrets)),
 			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, link: hub.MvmdLink, usage: hub.LLMUsage}),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
-			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
+			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, hosted: hub.Hosted, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations)),
@@ -122,8 +122,9 @@ func main() {
 			})),
 			application.NewService(app.NewOrgCoworkService(signedIn)),
 			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
-			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
+			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, app.Leaving(hub.Registered, hub.Hosted))),
 			application.NewService(app.NewBotRequestService(signedIn)),
+			application.NewService(app.NewHostedBotService(hub.Hosted)),
 			application.NewService(app.NewOrgMailService(signedIn)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(app.NewShopService(signedIn)),
@@ -195,7 +196,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge, Login: current.Username,
-		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
+		Registered: account.RegisteredBots{Client: signedIn}, Hosted: account.HostedBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork,
 	})
 	if err != nil {

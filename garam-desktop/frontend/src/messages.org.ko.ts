@@ -49,8 +49,22 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgBots.acceptFailed": "요청을 수락하지 못했습니다: {reason}",
   "orgBots.refuseFailed": "요청을 거절하지 못했습니다: {reason}",
   "orgBots.accepted":
-    "수락했습니다. {name}은(는) {organization}의 봇이며, 이 PC에서 직접 운영하는 기능은 아직 없습니다.",
+    "수락했습니다. {name}은(는) {organization}의 봇이며, 이 PC에서 호스팅을 시작했습니다.",
+  "orgBots.hostFailed":
+    "수락했지만 이 PC에서 아직 {name}을(를) 호스팅하지 못했습니다: {reason}. 앱이 실행되는 동안 다시 시도합니다.",
   "orgBots.state.asked": "요청받음",
+  "orgBots.state.hosting": "이 PC에서 호스팅",
+  "orgBots.state.stopped": "멈춤",
+  "orgBots.hosted":
+    "{organization}이(가) 요청한 {name}을(를) 이 PC가 자체 키로 호스팅합니다.",
+  "orgBots.stop": "이 PC에서 멈추기",
+  "orgBots.start": "다시 시작",
+  "orgBots.giveBack": "돌려주기",
+  "orgBots.giveBackConfirm": "돌려주기",
+  "orgBots.giveBackAsk": "{name}을(를) {organization}에 돌려줄까요?",
+  "orgBots.giveBackBody":
+    "이 PC는 {name} 호스팅을 끝내고 키를 지운 뒤 봇을 제거합니다. {name}은(는) 호스트 없는 {organization}의 봇으로 남습니다.",
+  "orgBots.hostedFailed": "호스팅한 봇을 바꾸지 못했습니다: {reason}",
   "orgPeople.list": "{name}의 사람들",
   "orgPeople.filter": "사람과 봇",
   "orgPeople.filter.all": "전체",

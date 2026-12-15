@@ -48,8 +48,22 @@ export const orgEn = {
   "orgBots.acceptFailed": "Couldn’t accept the request: {reason}",
   "orgBots.refuseFailed": "Couldn’t refuse the request: {reason}",
   "orgBots.accepted":
-    "Accepted. {name} belongs to {organization}; hosting it on this PC is not available yet.",
+    "Accepted. {name} belongs to {organization}, and this PC hosts it.",
+  "orgBots.hostFailed":
+    "Accepted, but this PC couldn’t host {name} yet: {reason}. It tries again while the app runs.",
   "orgBots.state.asked": "Asked",
+  "orgBots.state.hosting": "Hosted here",
+  "orgBots.state.stopped": "Stopped",
+  "orgBots.hosted":
+    "{organization} asked for {name}, and this PC hosts it with its own key.",
+  "orgBots.stop": "Stop on this PC",
+  "orgBots.start": "Start",
+  "orgBots.giveBack": "Give back",
+  "orgBots.giveBackConfirm": "Give back",
+  "orgBots.giveBackAsk": "Give {name} back to {organization}?",
+  "orgBots.giveBackBody":
+    "This PC stops hosting {name}, forgets its key and removes it. {name} stays {organization}’s bot with no host.",
+  "orgBots.hostedFailed": "Couldn’t change the hosted bot: {reason}",
   "orgPeople.list": "People of {name}",
   "orgPeople.filter": "People and bots",
   "orgPeople.filter.all": "All",

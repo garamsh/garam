@@ -21,6 +21,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
@@ -47,7 +48,7 @@ func main() {
 	}
 	local := place.New(nil)
 	var wails *application.App
-	db, hub, cowork, err := openHub(context.Background(), local, signedIn, notices{
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
 				wails.Event.Emit(app.NoticeEvent, n)
@@ -107,7 +108,7 @@ func main() {
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, hosted: hub.Hosted, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
-			application.NewService(app.NewAutomationService(hub.Automations)),
+			application.NewService(app.NewAutomationService(hub.Automations, automations)),
 			application.NewService(app.NewDocumentService(hub.Documents)),
 			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 				wails.Event.Emit(event, data)
@@ -171,36 +172,38 @@ type notices struct {
 
 // openHub opens the hub's database and wires the hub over it, with the
 // operating system's user as the owner, and opens the personal Cowork
-// kept beside it.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, *disk.Store, error) {
+// kept beside it. It answers the folder the automations are kept in,
+// beside it too.
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, *disk.Store, string, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
-		return nil, app.Hub{}, nil, err
+		return nil, app.Hub{}, nil, "", err
 	}
 	current, err := user.Current()
 	if err != nil {
-		return nil, app.Hub{}, nil, err
+		return nil, app.Hub{}, nil, "", err
 	}
 	maxAge, err := app.DecisionMaxAgeFromEnvironment(os.Getenv)
 	if err != nil {
-		return nil, app.Hub{}, nil, err
+		return nil, app.Hub{}, nil, "", err
 	}
 	db, err := store.Open(ctx, path)
 	if err != nil {
-		return nil, app.Hub{}, nil, err
+		return nil, app.Hub{}, nil, "", err
 	}
 	cowork, err := disk.Open(disk.Root(path), time.Now)
 	if err != nil {
-		return nil, app.Hub{}, nil, errors.Join(err, db.Close())
+		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}
+	automations := filestore.Dir(path)
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge, Login: current.Username,
 		Registered: account.RegisteredBots{Client: signedIn}, Hosted: account.HostedBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork,
+		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
 	})
 	if err != nil {
-		return nil, app.Hub{}, nil, err
+		return nil, app.Hub{}, nil, "", err
 	}
 	// The hub's documents move into the personal Cowork once (ADR-0300);
 	// a move cut short is taken up at the next start, and the app opens
@@ -208,5 +211,5 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err := app.MoveDocuments(ctx, hub.Documents, cowork); err != nil {
 		slog.ErrorContext(ctx, "the documents were not all moved into Cowork", "error", err)
 	}
-	return db, hub, cowork, nil
+	return db, hub, cowork, automations, nil
 }

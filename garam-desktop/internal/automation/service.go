@@ -3,6 +3,7 @@ package automation
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"time"
 
@@ -23,23 +24,32 @@ type Sender interface {
 	Fits(body string) bool
 }
 
-// Service is what the hub does with automations.
+// Service is what the hub does with automations, the resource the page
+// creates, reads, changes and removes through its bindings.
 type Service interface {
 	// Create keeps d as a new automation. Its first due time is the next
-	// one after now.
-	Create(ctx context.Context, d Draft) (Automation, error)
+	// one after now. It may not allow every tool.
+	Create(ctx context.Context, d Draft) (Resource, error)
+	// Get answers the automation id, or ErrUnknown.
+	Get(ctx context.Context, id string) (Resource, error)
 	// List answers every automation, in the order they were created.
-	// Create, List and Change answer each with when it fires next.
-	List(ctx context.Context) ([]Automation, error)
+	// Create, Get, List and Change answer each with when it fires next.
+	List(ctx context.Context) ([]Resource, error)
 	// Change makes the automation id what d says. Setting another
-	// schedule, or turning it on, forgets the due times before now.
-	Change(ctx context.Context, id string, d Draft) (Automation, error)
+	// schedule, or turning it on, forgets the due times before now. It
+	// may keep allowing every tool where it did, and not start to.
+	Change(ctx context.Context, id string, d Draft) (Resource, error)
 	// Remove forgets the automation id.
 	Remove(ctx context.Context, id string) error
-	// Fire chats each due automation's text to its bot as the owner. A
-	// due time is recorded as fired before it is sent, so it is sent once
-	// at most, and one that fails to send is not sent again.
+	// Fire chats each due automation's instruction to its bot as the
+	// owner, in a task marked as the automation's. A due time is
+	// recorded as fired before it is sent, so it is sent once at most,
+	// and one that fails to send is not sent again.
 	Fire(ctx context.Context) error
+	// Permits says whether the task a firing of the automation id gave
+	// may call the tool named tool: what its allow list says, and
+	// nothing for one that is gone.
+	Permits(ctx context.Context, id, tool string) (bool, error)
 }
 
 type service struct {
@@ -55,21 +65,31 @@ func NewService(repository Repository, participants Participants, sender Sender,
 	return &service{repository: repository, participants: participants, sender: sender, now: now}
 }
 
-func (s *service) Create(ctx context.Context, d Draft) (Automation, error) {
+func (s *service) Create(ctx context.Context, d Draft) (Resource, error) {
 	d, err := s.valid(ctx, d)
 	if err != nil {
-		return Automation{}, err
+		return Resource{}, err
 	}
-	a := Automation{
-		ID: rand.Text(), Bot: d.Bot, Schedule: d.Schedule, Text: d.Text, On: d.On, Since: s.now(),
+	if d.Spec.Allow.All {
+		return Resource{}, ErrAllow
 	}
-	if err := s.repository.Add(ctx, a); err != nil {
-		return Automation{}, err
+	now := s.now()
+	r := Resource{ID: rand.Text(), Spec: d.Spec, Instruction: d.Instruction, Since: now, Created: now}
+	if err := s.repository.Add(ctx, r); err != nil {
+		return Resource{}, err
 	}
-	return s.shown(a), nil
+	return s.shown(r), nil
 }
 
-func (s *service) List(ctx context.Context) ([]Automation, error) {
+func (s *service) Get(ctx context.Context, id string) (Resource, error) {
+	r, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return Resource{}, err
+	}
+	return s.shown(r), nil
+}
+
+func (s *service) List(ctx context.Context) ([]Resource, error) {
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return nil, err
@@ -80,57 +100,95 @@ func (s *service) List(ctx context.Context) ([]Automation, error) {
 	return all, nil
 }
 
-func (s *service) Change(ctx context.Context, id string, d Draft) (Automation, error) {
+func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, error) {
 	d, err := s.valid(ctx, d)
 	if err != nil {
-		return Automation{}, err
+		return Resource{}, err
 	}
-	a, err := s.repository.Update(ctx, id, func(a *Automation) bool {
-		if !a.Schedule.equal(d.Schedule) || d.On && !a.On {
-			a.Since = s.now()
+	widened := false
+	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
+		if d.Spec.Allow.All && !r.Spec.Allow.All {
+			widened = true
+			return false
 		}
-		a.Bot, a.Schedule, a.Text, a.On = d.Bot, d.Schedule, d.Text, d.On
+		if !sameSchedule(r.Spec.Schedule, d.Spec.Schedule) || d.Spec.On && !r.Spec.On {
+			r.Since = s.now()
+		}
+		r.Spec, r.Instruction = d.Spec, d.Instruction
 		return true
 	})
 	if err != nil {
-		return Automation{}, err
+		return Resource{}, err
 	}
-	return s.shown(a), nil
+	if widened {
+		return Resource{}, ErrAllow
+	}
+	return s.shown(r), nil
 }
 
-// shown answers a with when it fires next as of now.
-func (s *service) shown(a Automation) Automation {
-	a.NextAt = nil
-	if a.On {
-		next := a.Schedule.upcoming(a.Since, s.now())
-		a.NextAt = &next
+func sameSchedule(a, b *Schedule) bool {
+	if a == nil || b == nil {
+		return a == b
 	}
-	return a
+	return a.equal(*b)
+}
+
+// shown answers r with when it fires next as of now.
+func (s *service) shown(r Resource) Resource {
+	r.Status.NextAt = nil
+	if r.Spec.On && r.Spec.Schedule != nil {
+		next := r.Spec.Schedule.upcoming(r.Since, s.now())
+		r.Status.NextAt = &next
+	}
+	return r
 }
 
 func (s *service) Remove(ctx context.Context, id string) error {
 	return s.repository.Remove(ctx, id)
 }
 
-// valid answers d with its schedule normalized, or why it cannot be kept.
+func (s *service) Permits(ctx context.Context, id, tool string) (bool, error) {
+	r, err := s.repository.Get(ctx, id)
+	if errors.Is(err, ErrUnknown) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return r.Spec.Allow.Permits(tool), nil
+}
+
+// valid answers d with its schedule, condition and allow list
+// normalized, or why it cannot be kept. Every automation has a
+// schedule: the message signal it could wake on instead is not received
+// yet (ADR-0320).
 func (s *service) valid(ctx context.Context, d Draft) (Draft, error) {
-	schedule, err := d.Schedule.normalized()
+	if d.Spec.Schedule == nil {
+		return Draft{}, ErrSchedule
+	}
+	schedule, err := d.Spec.Schedule.normalized()
 	if err != nil {
 		return Draft{}, err
 	}
-	d.Schedule = schedule
-	if d.Text == "" {
+	d.Spec.Schedule = &schedule
+	if d.Spec.When, err = d.Spec.When.normalized(); err != nil {
+		return Draft{}, err
+	}
+	if d.Spec.Allow, err = d.Spec.Allow.normalized(); err != nil {
+		return Draft{}, err
+	}
+	if d.Instruction == "" {
 		return Draft{}, ErrText
 	}
-	if !s.sender.Fits(d.Text) {
+	if !s.sender.Fits(d.Instruction) {
 		return Draft{}, ErrLong
 	}
-	p, err := s.participants.Resolve(ctx, d.Bot)
+	p, err := s.participants.Resolve(ctx, d.Spec.Bot)
 	if err != nil {
-		return Draft{}, errorx.Wrap(err, fmt.Sprintf("find the bot %q", d.Bot))
+		return Draft{}, errorx.Wrap(err, fmt.Sprintf("find the bot %q", d.Spec.Bot))
 	}
 	// A group resolves to its lead, which is not who was named.
-	if p.ID != d.Bot || p.Kind != participant.KindBot {
+	if p.ID != d.Spec.Bot || p.Kind != participant.KindBot {
 		return Draft{}, ErrBot
 	}
 	return d, nil

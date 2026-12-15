@@ -1492,6 +1492,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/bot-creation-requests/{request}/host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
+         * @description The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveAgentEnrollment`), and spends the answer on `enrollStandaloneAgent` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
+         */
+        post: operations["hostBotCreationRequest"];
+        /**
+         * Give back the bot the signed-in person's PC hosts for an accepted request.
+         * @description Revokes the supervisor the person's approval registered, as `revokeAgentSupervisor` does (ADR-0082): its credential and tokens are refused from the next request and the bot's activation ends. The bot stays the organization's, held by no host, and a later approval of this or another member's host takes it at the next epoch (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
+         */
+        delete: operations["unhostBotCreationRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/bot-creation-requests/{request}/host/isolation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
+         * @description The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
+         */
+        put: operations["setBotCreationRequestHostIsolation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/registered-bots": {
         parameters: {
             query?: never;
@@ -5146,6 +5190,39 @@ export interface components {
             secretSha256: string;
             replaces?: components["schemas"]["AgentEnrollmentReplacement"];
         };
+        /** @description A member's approval of their PC as a bot's host, and where the PC spends it (ADR-0315). */
+        BotCreationHostEnrollment: {
+            /** Format: uuid */
+            id: string;
+            /** @description The bot the request created. */
+            agentGrn: string;
+            supervisorGrn: string;
+            hostName: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Whether the PC has enrolled with it. */
+            spent: boolean;
+            /**
+             * Format: uri
+             * @description The machine listener's `enrollStandaloneAgent` address, which the PC presents its bootstrap secret to.
+             * @example https://machine.garam.example/agent-enrollments
+             */
+            enrollmentUrl: string;
+        };
+        /** @description What a member's PC prepared to host the bot of an accepted request, which it spends under `standalone-enrollment.v2` (ADR-0315). */
+        BotCreationHostApproval: {
+            /** @description The host's own identifier for this approval. */
+            requestId: string;
+            /** @description What the organization calls the PC; trimmed, 1 to 100 characters. */
+            hostName: string;
+            /**
+             * Format: date-time
+             * @description When the approval stops being spendable; within the next 24 hours.
+             */
+            expiresAt: string;
+            /** @description SHA-256 of the bootstrap secret the PC keeps. */
+            secretSha256: string;
+        };
         /** @description The assignment a replacement replaces, exactly as it stands when approved. */
         AgentEnrollmentReplacement: {
             agentGrn: string;
@@ -5214,6 +5291,13 @@ export interface components {
              * @description The latest activation of the agent at this supervisor's epoch; absent where it never activated.
              */
             lastActivatedAt?: string;
+            /**
+             * @description How the host isolates the agent, as it last reported: `on_this_pc` reaches the PC's files. `unknown` is a host that reported none (ADR-0315).
+             * @enum {string}
+             */
+            isolation: "isolated" | "on_this_pc" | "unknown";
+            /** @description The member whose PC hosts the bot by their acceptance of the organization's request; absent for a host an administrator approved (ADR-0315). */
+            hostedBy?: components["schemas"]["BotCreationPerson"];
         };
         /** @description What holds an agent, at the epoch that binding is on: an operator, or the supervisor of a standalone host (ADR-0082). Every assignment raises the epoch and fences the assignee it replaced. */
         AgentAssignment: {
@@ -9825,6 +9909,100 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    hostBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotCreationHostApproval"];
+            };
+        };
+        responses: {
+            /** @description The approval an identical retry answered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationHostEnrollment"];
+                };
+            };
+            /** @description The approval. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotCreationHostEnrollment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    unhostBotCreationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The host was revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotCreationRequestHostIsolation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A bot creation request's identifier. */
+                request: components["parameters"]["botCreationRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotIsolationBody"];
+            };
+        };
+        responses: {
+            /** @description The isolation was recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

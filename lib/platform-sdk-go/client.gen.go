@@ -547,16 +547,16 @@ func (e BotPermissionAction) Valid() bool {
 
 // Defines values for BotPermissionCheckResultDecision.
 const (
-	Allow BotPermissionCheckResultDecision = "allow"
-	Deny  BotPermissionCheckResultDecision = "deny"
+	BotPermissionCheckResultDecisionAllow BotPermissionCheckResultDecision = "allow"
+	BotPermissionCheckResultDecisionDeny  BotPermissionCheckResultDecision = "deny"
 )
 
 // Valid indicates whether the value is a known member of the BotPermissionCheckResultDecision enum.
 func (e BotPermissionCheckResultDecision) Valid() bool {
 	switch e {
-	case Allow:
+	case BotPermissionCheckResultDecisionAllow:
 		return true
-	case Deny:
+	case BotPermissionCheckResultDecisionDeny:
 		return true
 	default:
 		return false
@@ -665,6 +665,24 @@ const (
 func (e ChatMessageKind) Valid() bool {
 	switch e {
 	case ChatMessageKindChat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkBotReadCheckAnswerDecision.
+const (
+	CoworkBotReadCheckAnswerDecisionAllow CoworkBotReadCheckAnswerDecision = "allow"
+	CoworkBotReadCheckAnswerDecisionDeny  CoworkBotReadCheckAnswerDecision = "deny"
+)
+
+// Valid indicates whether the value is a known member of the CoworkBotReadCheckAnswerDecision enum.
+func (e CoworkBotReadCheckAnswerDecision) Valid() bool {
+	switch e {
+	case CoworkBotReadCheckAnswerDecisionAllow:
+		return true
+	case CoworkBotReadCheckAnswerDecisionDeny:
 		return true
 	default:
 		return false
@@ -2958,6 +2976,20 @@ type CoworkActionItem struct {
 
 	// Properties Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
 	Properties *CoworkProperties `json:"properties,omitempty"`
+}
+
+// CoworkBotReadCheckAnswer defines model for CoworkBotReadCheckAnswer.
+type CoworkBotReadCheckAnswer struct {
+	Decision CoworkBotReadCheckAnswerDecision `json:"decision"`
+}
+
+// CoworkBotReadCheckAnswerDecision defines model for CoworkBotReadCheckAnswer.Decision.
+type CoworkBotReadCheckAnswerDecision string
+
+// CoworkBotReadCheckRequest defines model for CoworkBotReadCheckRequest.
+type CoworkBotReadCheckRequest struct {
+	// Bot The bot's declaration identifier, or the slug of its registration with the organization. Left out for the caller's own personal bot.
+	Bot *string `json:"bot,omitempty"`
 }
 
 // CoworkComment defines model for CoworkComment.
@@ -6076,6 +6108,9 @@ type CreateCoworkNodeJSONRequestBody = CoworkNodeDraft
 // ChangeCoworkNodeJSONRequestBody defines body for ChangeCoworkNode for application/json ContentType.
 type ChangeCoworkNodeJSONRequestBody = CoworkNodeChange
 
+// CheckCoworkBotReadJSONRequestBody defines body for CheckCoworkBotRead for application/json ContentType.
+type CheckCoworkBotReadJSONRequestBody = CoworkBotReadCheckRequest
+
 // CommentCoworkNodeJSONRequestBody defines body for CommentCoworkNode for application/json ContentType.
 type CommentCoworkNodeJSONRequestBody = CoworkCommentDraft
 
@@ -7605,6 +7640,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
 	ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckCoworkBotReadWithBody Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+	//
+	// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+	CheckCoworkBotReadWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckCoworkBotRead Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+	//
+	// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+	CheckCoworkBotRead(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CheckCoworkBotReadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkComments The comments on a page. Requires `iam:document.read`.
 	//
@@ -12414,6 +12467,44 @@ func (c *Client) ChangeCoworkNode(ctx context.Context, org Org, coworkNodeID Cow
 // Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
 func (c *Client) ListCoworkBacklinks(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCoworkBacklinksRequest(c.Server, org, coworkNodeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckCoworkBotReadWithBody Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+//
+// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+func (c *Client) CheckCoworkBotReadWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckCoworkBotReadRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckCoworkBotRead Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+//
+// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+func (c *Client) CheckCoworkBotRead(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CheckCoworkBotReadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckCoworkBotReadRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22060,6 +22151,60 @@ func NewListCoworkBacklinksRequest(server string, org Org, coworkNodeID CoworkNo
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCheckCoworkBotReadRequest calls the generic CheckCoworkBotRead builder with application/json body
+func NewCheckCoworkBotReadRequest(server string, org Org, coworkNodeID CoworkNodeID, body CheckCoworkBotReadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckCoworkBotReadRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewCheckCoworkBotReadRequestWithBody constructs an http.Request for the CheckCoworkBotRead method, with any body, and a specified content type
+func NewCheckCoworkBotReadRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/bot-read-checks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -32417,6 +32562,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/cowork/nodes/{node}/backlinks (the `ListCoworkBacklinks` operationId).
 	ListCoworkBacklinksWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*ListCoworkBacklinksResponse, error)
 
+	// CheckCoworkBotReadWithBodyWithResponse Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+	//
+	// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+	CheckCoworkBotReadWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckCoworkBotReadResponse, error)
+
+	// CheckCoworkBotReadWithResponse Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+	//
+	// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+	CheckCoworkBotReadWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CheckCoworkBotReadJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckCoworkBotReadResponse, error)
+
 	// ListCoworkCommentsWithResponse The comments on a page. Requires `iam:document.read`.
 	//
 	// Its latest 200 comments, the oldest first (ADR-0299).
@@ -42281,6 +42444,82 @@ func (r ListCoworkBacklinksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListCoworkBacklinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckCoworkBotReadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkBotReadCheckAnswer
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckCoworkBotReadResponse) GetJSON200() *CoworkBotReadCheckAnswer {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CheckCoworkBotReadResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CheckCoworkBotReadResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CheckCoworkBotReadResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CheckCoworkBotReadResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CheckCoworkBotReadResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckCoworkBotReadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckCoworkBotReadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckCoworkBotReadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckCoworkBotReadResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -57533,6 +57772,36 @@ func (c *ClientWithResponses) ListCoworkBacklinksWithResponse(ctx context.Contex
 	return ParseListCoworkBacklinksResponse(rsp)
 }
 
+// CheckCoworkBotReadWithBodyWithResponse Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+//
+// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+func (c *ClientWithResponses) CheckCoworkBotReadWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckCoworkBotReadResponse, error) {
+	rsp, err := c.CheckCoworkBotReadWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckCoworkBotReadResponse(rsp)
+}
+
+// CheckCoworkBotReadWithResponse Ask whether a bot may be handed a node to read. Requires `iam:document.read`.
+//
+// The desktop asks this before it hands one of the organization's pages to a bot, and sends nothing on any answer but `allow`. `bot` names a bot the organization holds a declaration of, or a bot registered with it and active, by its registration's slug; the organization's policy decides `iam:document.read` on the organization with that bot as the principal. Without `bot` the bot is the caller's personal bot acting for them, which reads what the caller may, so the answer is `allow`. A node in the trash or in a memory drawer is `deny` for any bot. The answer is allow or deny and never why, and it is the decision at the moment asked: nothing is recorded and nothing is promised for later (ADR-0319). A node of another organization, and a bot this organization holds nothing of, answer 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/cowork/nodes/{node}/bot-read-checks (the `CheckCoworkBotRead` operationId).
+func (c *ClientWithResponses) CheckCoworkBotReadWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body CheckCoworkBotReadJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckCoworkBotReadResponse, error) {
+	rsp, err := c.CheckCoworkBotRead(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckCoworkBotReadResponse(rsp)
+}
+
 // ListCoworkCommentsWithResponse The comments on a page. Requires `iam:document.read`.
 //
 // Its latest 200 comments, the oldest first (ADR-0299).
@@ -67221,6 +67490,67 @@ func ParseListCoworkBacklinksResponse(rsp *http.Response) (*ListCoworkBacklinksR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckCoworkBotReadResponse parses an HTTP response from a CheckCoworkBotReadWithResponse call
+func ParseCheckCoworkBotReadResponse(rsp *http.Response) (*CheckCoworkBotReadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckCoworkBotReadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkBotReadCheckAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

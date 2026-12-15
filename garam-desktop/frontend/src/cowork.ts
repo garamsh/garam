@@ -2,6 +2,7 @@ import {
   CoworkRoomService,
   CoworkService,
   CoworkShareService,
+  DocumentAskService,
   OrgCoworkService,
   ParticipantService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -103,7 +104,24 @@ export interface CoworkSpace {
     id: string,
     format: document.ExportFormat,
   ) => Promise<ExportFile>;
+  // A page asked of a bot of this PC goes to it as a Markdown file of
+  // the owner's chat with it; an organization's server first decides
+  // whether the bot may be handed its page (ADR-0319).
+  askableBots?: () => Promise<AskableBot[]>;
+  askBot?: (bot: string, id: string, question: string) => Promise<void>;
 }
+
+// A bot of this PC a page is asked about.
+export interface AskableBot {
+  id: string;
+  name: string;
+}
+
+// The bots of this PC, whichever space the page is of.
+const askableBots = async () =>
+  ((await ParticipantService.Participants()) ?? [])
+    .filter((p) => p.kind === Kind.KindBot)
+    .map((p) => ({ id: p.id, name: p.name }));
 
 // The pins are this PC's for every space (ADR-0291).
 const pinsOf = (space: string) => ({
@@ -157,6 +175,10 @@ const personal: CoworkSpace = {
     await CoworkShareService.CommentCoworkPage(id, body),
   exportPage: async (id, format) =>
     await CoworkShareService.ExportCoworkPage(id, format),
+  askableBots,
+  askBot: async (bot, id, question) => {
+    await DocumentAskService.AskAboutPage(bot, id, question);
+  },
 };
 
 const organization = (org: string): CoworkSpace => ({
@@ -197,6 +219,10 @@ const organization = (org: string): CoworkSpace => ({
   unpublish: async (id) => await OrgCoworkService.Unpublish(org, id),
   exportPage: async (id, format) =>
     await OrgCoworkService.Export(org, id, format),
+  askableBots,
+  askBot: async (bot, id, question) => {
+    await DocumentAskService.AskAboutOrgPage(org, bot, id, question);
+  },
 });
 
 // What the page asks of the core about a space's Cowork: the person's

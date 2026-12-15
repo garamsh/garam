@@ -2240,6 +2240,19 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "checkCoworkBotRead", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/bot-read-checks",
+		Words: []string{"cowork", "nodes", "bot-read-checks"}, Verb: "check", Short: "Ask whether a bot may be handed a node to read. Requires `iam:document.read`.",
+		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "bot", In: "body", Kind: "string", Required: false, Help: "The bot's declaration identifier, or the slug of its registration with the organization."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"decision"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCheckCoworkBotReadRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "getPublishedCoworkPage", Method: "GET", Path: "/published/{token}",
 		Words: []string{"published"}, Verb: "get", Short: "Read a published page.",
 		Args: []string{"token"}, FromOrg: false,

@@ -198,6 +198,19 @@ export const shellEn = {
   "error.cowork.not_trashed":
     "Only an item in the trash is restored or deleted for good.",
   "error.cowork.export_format": "A page is exported to Markdown, PDF or HTML.",
+  "error.documentask.empty_question": "Write a question for the bot.",
+  "error.documentask.not_a_page":
+    "Only a page outside the trash and the bots' memory goes to a bot.",
+  "error.documentask.registered_bot":
+    "A personal page does not go to a bot registered with an organization.",
+  "error.documentask.other_organization":
+    "This bot is registered with another organization, so this page does not go to it.",
+  "error.documentask.registration_not_active":
+    "This bot's registration with the organization is not active.",
+  "error.documentask.refused":
+    "The organization does not allow this bot to be handed this page.",
+  "error.documentask.unreachable":
+    "The organization's server could not be reached, so nothing was sent.",
   "error.cowork.not_shareable":
     "Only a page, a schedule or a to-do outside the trash and the bots' memory is shared.",
   "error.cowork.copy_version":

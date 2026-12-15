@@ -185,4 +185,15 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.commentsNone": "아직 댓글이 없습니다.",
   "cowork.commentOn": "{name}에 댓글 달기",
   "cowork.comment": "댓글 달기",
+  "cowork.ask": "봇에게 묻기",
+  "cowork.askTitle": "{name}에 대해 봇에게 묻기",
+  "cowork.askNote": "페이지가 봇과의 채팅에 Markdown 파일로 붙어 갑니다.",
+  "cowork.askOrgNote":
+    "조직 서버가 먼저 이 봇이 페이지를 읽어도 되는지 정하고, 된다면 페이지가 봇과의 채팅에 Markdown 파일로 붙어 갑니다.",
+  "cowork.askBot": "봇",
+  "cowork.askChoose": "봇 고르기…",
+  "cowork.askNoBots": "이 PC에 물어볼 봇이 없습니다.",
+  "cowork.askQuestion": "질문",
+  "cowork.askSend": "보내기",
+  "cowork.asked": "{name}에게 보냈습니다.",
 };

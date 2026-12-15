@@ -182,4 +182,16 @@ export const coworkEn = {
   "cowork.commentsNone": "No comments yet.",
   "cowork.commentOn": "Comment on {name}",
   "cowork.comment": "Comment",
+  "cowork.ask": "Ask a bot",
+  "cowork.askTitle": "Ask a bot about {name}",
+  "cowork.askNote":
+    "The page goes to the bot as a Markdown file in your chat with it.",
+  "cowork.askOrgNote":
+    "The organization's server first decides whether the bot may read the page; if it may, the page goes to the bot as a Markdown file in your chat with it.",
+  "cowork.askBot": "Bot",
+  "cowork.askChoose": "Choose a bot…",
+  "cowork.askNoBots": "This PC has no bot to ask.",
+  "cowork.askQuestion": "Question",
+  "cowork.askSend": "Send",
+  "cowork.asked": "Sent to {name}.",
 } as const;

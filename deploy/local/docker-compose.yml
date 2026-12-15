@@ -25,7 +25,7 @@ services:
     # and the dev cluster in garamsh/gitops — read there on 2026-08-26 —
     # run that same major, so a bump crossing it lands at all three sites
     # or at none.
-    image: postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17.12-alpine3.24@sha256:df4939fd88f9ee26401fafed5288c170bd5898da6bf640aa904192aed8f18c1c
     environment:
       POSTGRES_USER: garam
       POSTGRES_PASSWORD: garam
@@ -211,7 +211,7 @@ services:
   # The policy service keeps a database of its own on the one Postgres
   # (ADR-0130), created by the one-shot below.
   policy-db:
-    image: postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17.12-alpine3.24@sha256:df4939fd88f9ee26401fafed5288c170bd5898da6bf640aa904192aed8f18c1c
     environment:
       PGHOST: postgres
       PGUSER: garam

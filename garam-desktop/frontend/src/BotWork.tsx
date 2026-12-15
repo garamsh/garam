@@ -83,12 +83,17 @@ export function BotWork({
   const next: { id: string; text: string; at?: string }[] = [
     ...(waiting ?? []).map((entry) => ({ id: entry.id, text: entry.body })),
     ...(automations ?? [])
-      .filter((one) => one.bot === bot.name && one.on && one.nextAt)
-      .sort((a, b) => Date.parse(a.nextAt ?? "") - Date.parse(b.nextAt ?? ""))
+      .filter(
+        (one) => one.spec.bot === bot.name && one.spec.on && one.status.nextAt,
+      )
+      .sort(
+        (a, b) =>
+          Date.parse(a.status.nextAt ?? "") - Date.parse(b.status.nextAt ?? ""),
+      )
       .map((one) => ({
         id: one.id,
-        text: one.text,
-        at: one.nextAt ?? undefined,
+        text: one.instruction,
+        at: one.status.nextAt ?? undefined,
       })),
   ];
   const failure = eventsFailure ?? waitingFailure ?? automationsFailure;

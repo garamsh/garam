@@ -11,6 +11,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
+	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	botaccesssqlite "github.com/garamsh/garam/garam-desktop/internal/botaccess/sqlite"
@@ -126,6 +127,9 @@ type HubParts struct {
 	// Isolation says how a bot working in a kind is isolated on this PC.
 	// Nil says on_this_pc.
 	Isolation func(ctx context.Context, kind participant.WorkspaceKind) string
+	// Automations is the folder the owner's automations are kept in as
+	// files (ADR-0320), filestore.Dir of the hub's database.
+	Automations string
 	// Cowork is the personal Cowork kept on this PC, which the owner's
 	// bots work in through the hub's tools (ADR-0295). Nil serves them
 	// none.
@@ -259,6 +263,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		mvmdLink = NewMvmdLink(host, secrets, parts.Daemon, slog.Default().With("component", "mvmd-link"))
 	}
+	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Now)
+	if err != nil {
+		return Hub{}, err
+	}
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{Organization: coworkOf(platform2, registered)}
 	if parts.Cowork != nil {
@@ -275,7 +283,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Hosted:        hosted,
 		Access:        access,
 		Material:      handled,
-		Automations:   automation.NewService(automationsqlite.New(db), participants, messages, parts.Now),
+		Automations:   automations,
 		Documents:     documents,
 		Connectors:    connected,
 		Secrets:       secrets,
@@ -283,9 +291,52 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		MvmdLink:      mvmdLink,
 		LLMUsage:      NewLLMUsage(mvmd.NewEvents(hostRepository), ledger, slog.Default().With("component", "llm-usage")),
 		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
-			registeredBots{organizationBots}.Registered)},
+			registeredBots{organizationBots}.Registered, bottool.WithAutomations(automationTasks{messages: kept, automations: automations}))},
 			participants, parts.Daemon, parts.Sleep),
 	}, nil
+}
+
+// automationsOf opens the owner's automations kept as files in dir and
+// moves the ones the hub's database kept before into it, once
+// (ADR-0320). A conversion cut short is taken up at the next start, and
+// the app opens meanwhile.
+func automationsOf(
+	ctx context.Context, db *sql.DB, dir string, participants participant.Service, messages message.Service,
+	now func() time.Time,
+) (automation.Service, error) {
+	if dir == "" {
+		return nil, errors.New("the hub is given no folder for its automations")
+	}
+	files, err := filestore.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := automation.ConvertLegacy(ctx, automationsqlite.New(db), files, dir); err != nil {
+		slog.ErrorContext(ctx, "the automations of before were not all converted to files", "error", err)
+	}
+	return automation.NewService(files, participants, messages, now), nil
+}
+
+// automationTasks says what the task a bot has in hand may call where
+// an automation's firing gave it.
+type automationTasks struct {
+	messages    message.Repository
+	automations automation.Service
+}
+
+// Permits implements bottool.Automations.
+func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, error) {
+	m, err := a.messages.Message(ctx, task)
+	if errors.Is(err, message.ErrUnknown) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if m.Automation == "" {
+		return true, nil
+	}
+	return a.automations.Permits(ctx, m.Automation, tool)
 }
 
 // botEnvironment is the variables a message to bot is given, the values

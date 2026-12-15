@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import {
   type Automation,
+  type AutomationAllow,
   type AutomationDraft,
   Every,
   type Participant,
@@ -14,6 +15,15 @@ import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import { WEEKDAYS } from "./schedule";
+
+// The outputs an automation's task can be allowed, in the form's words:
+// each the hub's tools that make it.
+const OUTPUTS: [string, Word][] = [
+  ["chat", "automations.outputChat"],
+  ["mail", "automations.outputMail"],
+  ["document", "automations.outputDocument"],
+  ["todo", "automations.outputTodo"],
+];
 
 // The schedule's kinds, in the form's words.
 const KINDS: [Schedule["every"], Word][] = [
@@ -25,8 +35,12 @@ const KINDS: [Schedule["every"], Word][] = [
 
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 
-// The form of a new automation, or of a change to one. A change keeps
-// whether it is on, which the list turns.
+// The form of a new automation, or of a change to one: its bot,
+// schedule and instruction, and what the task a firing gives may call,
+// nothing where nothing is ticked or named. A change keeps whether it is
+// on, which the list turns, and the condition a message meets to wake
+// it, which its file holds; an automation from before allows every tool
+// until that is unticked.
 export function AutomationForm({
   bots,
   editing,
@@ -39,16 +53,20 @@ export function AutomationForm({
   cancel: () => void;
 }) {
   const t = useT();
-  const [bot, setBot] = useState(editing?.bot ?? bots[0]?.id ?? "");
+  const spec = editing?.spec;
+  const [bot, setBot] = useState(spec?.bot ?? bots[0]?.id ?? "");
   const [every, setEvery] = useState<Schedule["every"]>(
-    editing?.schedule.every ?? Every.EveryDay,
+    spec?.schedule?.every ?? Every.EveryDay,
   );
   const [interval, setCount] = useState(
-    editing?.schedule.interval ? String(editing.schedule.interval) : "",
+    spec?.schedule?.interval ? String(spec.schedule.interval) : "",
   );
-  const [at, setAt] = useState(editing?.schedule.at || "09:00");
-  const [days, setDays] = useState<number[]>(editing?.schedule.days ?? []);
-  const [text, setText] = useState(editing?.text ?? "");
+  const [at, setAt] = useState(spec?.schedule?.at || "09:00");
+  const [days, setDays] = useState<number[]>(spec?.schedule?.days ?? []);
+  const [text, setText] = useState(editing?.instruction ?? "");
+  const [outputs, setOutputs] = useState<string[]>(spec?.allow.outputs ?? []);
+  const [tools, setTools] = useState((spec?.allow.tools ?? []).join(", "));
+  const [everyTool, setEveryTool] = useState(spec?.allow.all ?? false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
 
@@ -67,7 +85,24 @@ export function AutomationForm({
     const schedule: Schedule = byInterval
       ? { every, interval: Number(interval), at: "", days: null }
       : { every, interval: 0, at, days: every === "weekly" ? days : null };
-    save({ bot, schedule, text, on: editing?.on ?? true }).catch((error) => {
+    const allow: AutomationAllow = {
+      tools: tools
+        .split(",")
+        .map((one) => one.trim())
+        .filter((one) => one !== ""),
+      outputs,
+      all: everyTool,
+    };
+    save({
+      spec: {
+        bot,
+        schedule,
+        on: spec?.on ?? true,
+        when: spec?.when ?? { scope: "org", senders: null, contains: null },
+        allow,
+      },
+      instruction: text,
+    }).catch((error) => {
       setFailure(t("automations.saveFailed", { reason: message(error) }));
       setBusy(false);
     });
@@ -170,6 +205,60 @@ export function AutomationForm({
             className="min-h-24 font-normal"
           />
         </label>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="text-sm font-medium">
+            {t("automations.allows")}
+          </legend>
+          <p className="text-xs text-muted-foreground">
+            {t("automations.allowsHint")}
+          </p>
+          {spec?.allow.all && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={everyTool}
+                onChange={(event) => setEveryTool(event.target.checked)}
+                className="size-4 accent-primary"
+              />
+              {t("automations.everyTool")}
+            </label>
+          )}
+          {!everyTool && (
+            <>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                {OUTPUTS.map(([output, words]) => (
+                  <label
+                    key={output}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={outputs.includes(output)}
+                      onChange={(event) =>
+                        setOutputs((now) =>
+                          event.target.checked
+                            ? [...now, output]
+                            : now.filter((one) => one !== output),
+                        )
+                      }
+                      className="size-4 accent-primary"
+                    />
+                    {t(words)}
+                  </label>
+                ))}
+              </div>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                {t("automations.tools")}
+                <Input
+                  value={tools}
+                  onChange={(event) => setTools(event.target.value)}
+                  placeholder={t("automations.toolsHint")}
+                  className="font-normal"
+                />
+              </label>
+            </>
+          )}
+        </fieldset>
         {failure && (
           <p role="alert" className="text-xs text-danger">
             {failure}

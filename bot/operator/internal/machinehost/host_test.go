@@ -50,11 +50,33 @@ type provider struct {
 	// deleted Machine (LIFE-4).
 	lingers  bool
 	deleting map[v1alpha1.Name]bool
+	// data is what the Bot keeps on each Machine's data volume, which a snapshot carries into the
+	// Machine made from it (SNAP-1, SNAP-2).
+	data      map[v1alpha1.Name]string
+	snapshots map[v1alpha1.Name]snapshot
+	// snapshotPhase is the phase a snapshot is taken into, ready where empty, and snapshotErr what a
+	// Snapshot answers.
+	snapshotPhase v1alpha1.SnapshotPhase
+	snapshotErr   error
+	// strictRestore makes a Create name a snapshot the provider has even for the Machine it holds
+	// under the same spec.
+	strictRestore    bool
+	started          []v1alpha1.Name
+	snapshotsDeleted []v1alpha1.Name
+}
+
+// botMemory is what a Bot keeps on its Machine's data volume.
+const botMemory = "the bot's memory"
+
+// snapshot is a snapshot the provider holds, with the data it took.
+type snapshot struct {
+	taken v1alpha1.Snapshot
+	data  string
 }
 
 func newProvider() *provider {
 	return &provider{
-		capabilities: v1alpha1.Capabilities{Egress: true},
+		capabilities: v1alpha1.Capabilities{Egress: true, Snapshot: true},
 		machines:     map[v1alpha1.Name]v1alpha1.Spec{},
 		files:        map[v1alpha1.Name][]byte{},
 		written:      map[string][]byte{},
@@ -63,6 +85,8 @@ func newProvider() *provider {
 		sessions:     map[string]naruworkspace.Process{},
 		status:       map[v1alpha1.Name]v1alpha1.Status{},
 		full:         map[v1alpha1.Name]bool{},
+		data:         map[v1alpha1.Name]string{},
+		snapshots:    map[v1alpha1.Name]snapshot{},
 	}
 }
 
@@ -81,16 +105,84 @@ func (p *provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s", v1alpha1.ErrDeleting, name)
 	}
 	held, had := p.machines[name]
+	from, kept := p.snapshots[spec.FromSnapshot]
 	switch {
-	case had && !v1alpha1.SameSpec(held, spec) && (!p.replaces || !v1alpha1.SameData(held, spec)):
+	case spec.FromSnapshot != "" && !kept && (!had || p.strictRestore):
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s", v1alpha1.ErrSnapshotNotFound, spec.FromSnapshot)
+	case had && v1alpha1.SameSpec(held, spec):
+	case had && (!p.replaces || !v1alpha1.SameData(held, spec) &&
+		(!p.capabilities.GrowDisk || !v1alpha1.GrowsData(held, spec))):
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
 	case had:
 		p.machines[name] = spec
+	case spec.FromSnapshot != "" && spec.Resources.DiskBytes != from.taken.DiskBytes:
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: the disk is not the snapshot's", v1alpha1.ErrInvalid)
 	default:
 		p.machines[name] = spec
+		p.status[name] = v1alpha1.Status{Phase: v1alpha1.PhaseRunning}
+		p.data[name] = from.data
 		p.created = append(p.created, name)
 	}
-	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: v1alpha1.PhaseRunning}}, !had, nil
+	return v1alpha1.Workspace{Name: name, Spec: p.machines[name], Status: p.status[name]}, !had, nil
+}
+
+func (p *provider) Start(_ context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.status[name] = v1alpha1.Status{Phase: v1alpha1.PhaseRunning}
+	p.started = append(p.started, name)
+	return v1alpha1.Workspace{Name: name, Spec: p.machines[name], Status: p.status[name]}, nil
+}
+
+func (p *provider) Snapshot(_ context.Context, name, of v1alpha1.Name) (v1alpha1.Snapshot, bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.snapshotErr != nil {
+		return v1alpha1.Snapshot{}, false, p.snapshotErr
+	}
+	if held, ok := p.snapshots[name]; ok {
+		return held.taken, false, nil
+	}
+	phase := p.snapshotPhase
+	if phase == "" {
+		phase = v1alpha1.SnapshotReady
+	}
+	taken := v1alpha1.Snapshot{Name: name, Workspace: of, DiskBytes: p.machines[of].Resources.DiskBytes, Phase: phase}
+	if phase == v1alpha1.SnapshotFailed {
+		taken.Reason = "the volume could not be read"
+	}
+	p.snapshots[name] = snapshot{taken: taken, data: p.data[of]}
+	return taken, true, nil
+}
+
+func (p *provider) GetSnapshot(_ context.Context, name v1alpha1.Name) (v1alpha1.Snapshot, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	held, ok := p.snapshots[name]
+	if !ok {
+		return v1alpha1.Snapshot{}, fmt.Errorf("%w: %s", v1alpha1.ErrNotFound, name)
+	}
+	return held.taken, nil
+}
+
+func (p *provider) DeleteSnapshot(_ context.Context, name v1alpha1.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.snapshots[name]; ok {
+		p.snapshotsDeleted = append(p.snapshotsDeleted, name)
+	}
+	delete(p.snapshots, name)
+	return nil
+}
+
+// ready makes every snapshot ready.
+func (p *provider) ready() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for name, held := range p.snapshots {
+		held.taken.Phase = v1alpha1.SnapshotReady
+		p.snapshots[name] = held
+	}
 }
 
 func (p *provider) List(context.Context) ([]v1alpha1.Workspace, error) {
@@ -136,6 +228,8 @@ func (p *provider) Delete(_ context.Context, name v1alpha1.Name) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.machines, name)
+	delete(p.status, name)
+	delete(p.data, name)
 	p.deleted = append(p.deleted, name)
 	for key := range p.sessions {
 		if strings.HasPrefix(key, string(name)+"/") {
@@ -494,30 +588,187 @@ func placed(t *testing.T, h *machinehost.Host, all []machinehost.Request) {
 	}
 }
 
-func TestPlace_MovesABotWhosePlanSizeChangedToAMachineOfTheNewSize(t *testing.T) {
+// settle places req until its Machine runs, for at most a few passes, and answers the last placement.
+func settle(t *testing.T, h *machinehost.Host, req machinehost.Request, all []machinehost.Request) machinehost.Placement {
+	t.Helper()
+	var placement machinehost.Placement
+	for range 4 {
+		var err error
+		placement, err = h.Place(t.Context(), req, all)
+		require.NoError(t, err)
+		if placement.State == machinehost.Running {
+			return placement
+		}
+	}
+	require.Equal(t, machinehost.Running, placement.State, placement.Reason)
+	return placement
+}
+
+func TestPlace_MovesABotWhosePlanSizeChangedToAMachineOfTheNewSizeKeepingItsData(t *testing.T) {
 	for name, change := range map[string]func(*machinehost.Size){
 		"more CPU and memory": func(s *machinehost.Size) { s.CPU, s.MemoryBytes = 2, 4*gib },
 		"less memory":         func(s *machinehost.Size) { s.MemoryBytes = gib },
-		"a larger disk":       func(s *machinehost.Size) { s.DiskBytes = 20 * gib },
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newProvider()
 			h := host(t, p, config())
 			all := bots(h, 1)
 			placed(t, h, all)
+			p.data["bot-uid-00"] = botMemory
 
 			change(&all[0].Size)
-			placement, err := h.Place(t.Context(), all[0], all)
+			kept, err := h.Place(t.Context(), all[0], all)
 
 			require.NoError(t, err)
-			assert.Equal(t, machinehost.Running, placement.State)
+			assert.Equal(t, machinehost.Starting, kept.State)
+			assert.Contains(t, kept.Reason, "data is being kept")
+			assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.stopped, "the Machine is stopped before its data is taken")
+			assert.Contains(t, p.snapshots, v1alpha1.Name("bot-uid-00-keep"))
+			assert.Empty(t, p.deleted, "nothing is deleted in the pass that takes the snapshot")
+
+			placement := settle(t, h, all[0], all)
+
 			assert.Empty(t, placement.Reason)
 			size := all[0].Size
 			assert.Equal(t, v1alpha1.Resources{CPU: size.CPU, MemoryBytes: size.MemoryBytes, DiskBytes: size.DiskBytes},
 				p.machines["bot-uid-00"].Resources, "the Machine is of the new size")
+			assert.Equal(t, v1alpha1.Name("bot-uid-00-keep"), p.machines["bot-uid-00"].FromSnapshot)
+			assert.Equal(t, botMemory, p.data["bot-uid-00"], "the new Machine holds the Bot's data")
 			assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted,
-				"a naru Machine cannot be replaced, so the one of the earlier size is deleted")
+				"a naru Machine cannot be replaced, so the one of the earlier size is deleted once its data is kept")
 			assert.Contains(t, p.sessions, "bot-uid-00/run-0", "the runtime runs in the new Machine")
+
+			again, err := h.Place(t.Context(), all[0], all)
+			require.NoError(t, err)
+			assert.Equal(t, machinehost.Running, again.State)
+			assert.Empty(t, p.snapshots, "the snapshot is deleted once the Machine made from it runs")
+			assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted, "the Machine made from the snapshot is kept")
+			assert.Len(t, p.created, 2)
+		})
+	}
+}
+
+func TestPlace_AMovingBotKeepsItsPlaceAndItsMachineWhileItsSnapshotIsTaken(t *testing.T) {
+	p := newProvider()
+	p.snapshotPhase = v1alpha1.SnapshotPending
+	cfg := config()
+	cfg.Cap = 1
+	h := host(t, p, cfg)
+	all := bots(h, 2)
+	placed(t, h, all[:1])
+
+	all[0].Size.MemoryBytes = 4 * gib
+	for range 3 {
+		placement, err := h.Place(t.Context(), all[0], all)
+		require.NoError(t, err)
+		assert.Equal(t, machinehost.Starting, placement.State)
+	}
+	queued, err := h.Place(t.Context(), all[1], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Queued, queued.State, "the stopped Machine that moves still holds its place")
+	assert.Empty(t, p.deleted, "no Machine is deleted before its snapshot is ready")
+
+	p.ready()
+	settle(t, h, all[0], all)
+	assert.Equal(t, uint64(4*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
+}
+
+func TestPlace_ASnapshotThatFailsDeletesNothingAndStartsTheMachineAgain(t *testing.T) {
+	p := newProvider()
+	p.snapshotPhase = v1alpha1.SnapshotFailed
+	h := host(t, p, config())
+	all := bots(h, 1)
+	placed(t, h, all)
+	p.data["bot-uid-00"] = botMemory
+
+	all[0].Size.MemoryBytes = 4 * gib
+	_, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	_, err = h.Place(t.Context(), all[0], all)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "the volume could not be read")
+	assert.Empty(t, p.deleted)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.started, "the Machine runs on at its earlier size")
+	assert.Empty(t, p.snapshots, "the failed snapshot is dropped, so a later pass keeps the data again")
+	assert.Equal(t, botMemory, p.data["bot-uid-00"])
+	assert.Equal(t, uint64(2*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
+}
+
+func TestPlace_ASnapshotTheProviderRefusesDeletesNothingAndStartsTheMachineAgain(t *testing.T) {
+	p := newProvider()
+	p.snapshotErr = errors.New("connection refused")
+	h := host(t, p, config())
+	all := bots(h, 1)
+	placed(t, h, all)
+
+	all[0].Size.MemoryBytes = 4 * gib
+	_, err := h.Place(t.Context(), all[0], all)
+
+	require.Error(t, err)
+	assert.Empty(t, p.deleted)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.started)
+	p.snapshotErr = nil
+	placement := settle(t, h, all[0], all)
+	assert.Empty(t, placement.Reason, "a later pass moves the Bot")
+}
+
+func TestPlace_AProviderThatNeitherReplacesNorSnapshotsLeavesTheBotInItsMachine(t *testing.T) {
+	p := newProvider()
+	p.capabilities.Snapshot = false
+	h := host(t, p, config())
+	all := bots(h, 1)
+	placed(t, h, all)
+
+	all[0].Size.MemoryBytes = 4 * gib
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Contains(t, placement.Reason, "neither replaces")
+	assert.Empty(t, p.deleted)
+	assert.Empty(t, p.stopped)
+	assert.Equal(t, uint64(2*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
+}
+
+func TestPlace_KeepsTheDiskAMachineHoldsWhereThePlanAsksAnotherItCannotTake(t *testing.T) {
+	tests := []struct {
+		name string
+		disk uint64
+		want string
+	}{
+		{"a larger disk, which the provider does not grow", 20 * gib, "does not grow a disk in place"},
+		{"a smaller disk the data does not fit", 5 * gib, "6144 MiB, does not fit in the plan's 5120 MiB"},
+		{"a smaller disk the data fits", 8 * gib, "6144 MiB, fits in the plan's 8192 MiB"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newProvider()
+			h := host(t, p, config())
+			all := bots(h, 1)
+			placed(t, h, all)
+
+			all[0].Size.DiskBytes = tt.disk
+			placement, err := h.Place(t.Context(), all[0], all)
+
+			require.NoError(t, err)
+			assert.Equal(t, machinehost.Running, placement.State)
+			assert.Contains(t, placement.Reason, "keeps its 10240 MiB disk")
+			assert.Contains(t, placement.Reason, tt.want)
+			assert.Empty(t, p.stopped)
+			assert.Empty(t, p.deleted)
+			assert.Empty(t, p.snapshots)
+			assert.Equal(t, uint64(10*gib), p.machines["bot-uid-00"].Resources.DiskBytes, "a data volume never shrinks")
+
+			all[0].Size.MemoryBytes = 4 * gib
+			settle(t, h, all[0], all)
+			moved, err := h.Place(t.Context(), all[0], all)
+
+			require.NoError(t, err)
+			assert.Contains(t, moved.Reason, tt.want, "a move to new memory keeps the disk too")
+			assert.Equal(t, v1alpha1.Resources{CPU: 1, MemoryBytes: 4 * gib, DiskBytes: 10 * gib},
+				p.machines["bot-uid-00"].Resources)
 		})
 	}
 }
@@ -536,13 +787,24 @@ func TestPlace_ReplacesTheWorkloadOfAMachineWhoseDiskStaysAndKeepsIt(t *testing.
 	assert.Equal(t, machinehost.Running, placement.State)
 	assert.Equal(t, uint64(4*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
 	assert.Empty(t, p.deleted, "a provider that replaces a workload keeps the Machine and its data volume")
+	assert.Empty(t, p.snapshots)
 
 	all[0].Size.DiskBytes = 20 * gib
-	_, err = h.Place(t.Context(), all[0], all)
+	placement, err = h.Place(t.Context(), all[0], all)
 
 	require.NoError(t, err)
-	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted, "another disk is made again, as no provider resizes one")
-	assert.Equal(t, uint64(20*gib), p.machines["bot-uid-00"].Resources.DiskBytes)
+	assert.Contains(t, placement.Reason, "does not grow a disk in place")
+	assert.Equal(t, uint64(10*gib), p.machines["bot-uid-00"].Resources.DiskBytes)
+
+	p.capabilities.GrowDisk = true
+	placement, err = h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Empty(t, placement.Reason)
+	assert.Equal(t, uint64(20*gib), p.machines["bot-uid-00"].Resources.DiskBytes, "the data volume grows in place (LIFE-8)")
+	assert.Empty(t, p.deleted)
+	assert.Empty(t, p.stopped)
 }
 
 func TestPlace_ABotWhoseNewSizeDoesNotFitRunsOnInItsMachineUntilItDoes(t *testing.T) {
@@ -561,38 +823,78 @@ func TestPlace_ABotWhoseNewSizeDoesNotFitRunsOnInItsMachineUntilItDoes(t *testin
 	assert.Contains(t, placement.Reason, "earlier size")
 	assert.Contains(t, placement.Reason, "5120 MiB")
 	assert.Empty(t, p.deleted, "the Bot keeps its Machine while the new size does not fit")
+	assert.Empty(t, p.stopped)
 	assert.Equal(t, uint64(2*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
 
 	_, err = h.Sweep(t.Context(), map[types.UID]bool{"uid-00": true})
 	require.NoError(t, err)
-	placement, err = h.Place(t.Context(), all[0], all[:1])
+	placement = settle(t, h, all[0], all[:1])
 
-	require.NoError(t, err)
-	assert.Equal(t, machinehost.Running, placement.State)
 	assert.Empty(t, placement.Reason)
 	assert.Equal(t, uint64(5*gib), p.machines["bot-uid-00"].Resources.MemoryBytes, "the freed memory holds the new size")
 }
 
-func TestPlace_ABotWhoseMachineIsStillBeingDeletedStartsAndIsMadeOnALaterPass(t *testing.T) {
+func TestPlace_ABotWhoseMachineIsStillBeingDeletedStartsAndIsMadeFromItsSnapshotOnALaterPass(t *testing.T) {
 	p := newProvider()
 	p.lingers = true
 	h := host(t, p, config())
 	all := bots(h, 1)
 	placed(t, h, all)
+	p.data["bot-uid-00"] = botMemory
 
 	all[0].Size.MemoryBytes = 4 * gib
-	placement, err := h.Place(t.Context(), all[0], all)
-
-	require.NoError(t, err)
-	assert.Equal(t, machinehost.Starting, placement.State)
-	assert.Contains(t, placement.Reason, "new size")
+	for _, reason := range []string{"data is being kept", "new size"} {
+		placement, err := h.Place(t.Context(), all[0], all)
+		require.NoError(t, err)
+		assert.Equal(t, machinehost.Starting, placement.State)
+		assert.Contains(t, placement.Reason, reason)
+	}
 	assert.NotContains(t, p.machines, v1alpha1.Name("bot-uid-00"))
+	assert.Contains(t, p.snapshots, v1alpha1.Name("bot-uid-00-keep"), "the snapshot holds the data while no Machine does")
 
-	placement, err = h.Place(t.Context(), all[0], all)
+	placement, err := h.Place(t.Context(), all[0], all)
 
 	require.NoError(t, err)
 	assert.Equal(t, machinehost.Running, placement.State)
 	assert.Equal(t, uint64(4*gib), p.machines["bot-uid-00"].Resources.MemoryBytes)
+	assert.Equal(t, botMemory, p.data["bot-uid-00"])
+}
+
+func TestPlace_LeavesAMachineMadeFromASnapshotSinceDeletedAsItIs(t *testing.T) {
+	p := newProvider()
+	p.strictRestore = true
+	h := host(t, p, config())
+	all := bots(h, 1)
+	placed(t, h, all)
+	all[0].Size.MemoryBytes = 4 * gib
+	settle(t, h, all[0], all)
+	_, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+	require.Empty(t, p.snapshots)
+
+	placement, err := h.Place(t.Context(), all[0], all)
+
+	require.NoError(t, err)
+	assert.Equal(t, machinehost.Running, placement.State)
+	assert.Len(t, p.deleted, 1)
+}
+
+func TestSweep_DeletesTheSnapshotThatKeptTheDataOfABotThatIsGone(t *testing.T) {
+	p := newProvider()
+	p.snapshotPhase = v1alpha1.SnapshotPending
+	h := host(t, p, config())
+	all := bots(h, 1)
+	placed(t, h, all)
+	all[0].Size.MemoryBytes = 4 * gib
+	_, err := h.Place(t.Context(), all[0], all)
+	require.NoError(t, err)
+
+	freed, err := h.Sweep(t.Context(), map[types.UID]bool{})
+
+	require.NoError(t, err)
+	assert.True(t, freed)
+	assert.Empty(t, p.snapshots)
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00-keep"}, p.snapshotsDeleted)
 }
 
 func TestNew_RefusesWhatItIsNotGiven(t *testing.T) {
@@ -725,17 +1027,19 @@ func TestPlace_MovesABotBoundToAnotherKeyToAMachineBoundToIt(t *testing.T) {
 	all[0].Model = keyed("mk-ours")
 	placed(t, h, all)
 	before := p.machines["bot-uid-00"].SecretBindings[0].Placeholder
+	p.data["bot-uid-00"] = botMemory
 
 	all[0].Model = keyed("mk-other")
-	placement, err := h.Place(t.Context(), all[0], all)
+	placement := settle(t, h, all[0], all)
 
-	require.NoError(t, err)
 	assert.Equal(t, machinehost.Running, placement.State)
 	bindings := p.machines["bot-uid-00"].SecretBindings
 	require.Len(t, bindings, 1)
 	assert.Equal(t, "mk-other", bindings[0].Secret)
 	assert.NotEqual(t, before, bindings[0].Placeholder, "a new binding gets a new token")
-	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted, "a naru Machine cannot be replaced, so it is made again")
+	assert.Equal(t, []v1alpha1.Name{"bot-uid-00"}, p.deleted,
+		"a naru Machine cannot be replaced, so it is made again from a snapshot of its data")
+	assert.Equal(t, botMemory, p.data["bot-uid-00"])
 }
 
 func TestPlace_RefusesABotWhoseModelTheProviderCannotBind(t *testing.T) {

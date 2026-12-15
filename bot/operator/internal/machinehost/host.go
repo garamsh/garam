@@ -67,18 +67,31 @@ const stopGrace = 10 * time.Second
 // host stops a Machine for that alone, so a Machine stopped and not by its place is stopped for it.
 const StopDiskFull = "disk-full"
 
+// keepSuffix ends the name of the snapshot that keeps a Machine's data volume while the Machine is made
+// again at a new size: bot-<uid>-keep, a DNS label.
+const keepSuffix = "-keep"
+
+// movingReason is a Starting Bot's reason while its Machine's data volume is being kept in a snapshot.
+const movingReason = "The bot's machine is being moved to its plan's new size, and its data is being kept for the new machine."
+
 // maxSessions bounds how many ended sessions of one Machine a single pass reads past to find the
 // session to start, so a pass never loops on a Machine that ends every process at once.
 const maxSessions = 64
 
-// Provider is what the host asks of the workspace provider: interface 3's lifecycle and file write,
-// and the streamed exec session a long-running process needs.
+// Provider is what the host asks of the workspace provider: interface 3's lifecycle, snapshots and file
+// write, and the streamed exec session a long-running process needs.
 type Provider interface {
 	Capabilities(ctx context.Context) (v1alpha1.Capabilities, error)
 	Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error)
 	List(ctx context.Context) ([]v1alpha1.Workspace, error)
 	Delete(ctx context.Context, name v1alpha1.Name) error
+	Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error)
 	Stop(ctx context.Context, name v1alpha1.Name, grace time.Duration) (v1alpha1.Workspace, error)
+	// Snapshot, GetSnapshot and DeleteSnapshot carry a Machine's data volume into the Machine of a new
+	// size where the provider cannot replace the old one's workload (SNAP-1, SNAP-2; garam ADR-0318).
+	Snapshot(ctx context.Context, name, of v1alpha1.Name) (v1alpha1.Snapshot, bool, error)
+	GetSnapshot(ctx context.Context, name v1alpha1.Name) (v1alpha1.Snapshot, error)
+	DeleteSnapshot(ctx context.Context, name v1alpha1.Name) error
 	Exec(ctx context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest) (v1alpha1.ExecResult, error)
 	WriteFile(ctx context.Context, name v1alpha1.Name, path string, content []byte) error
 	// ReadFileBounded reads a file the host does not trust the Machine to have kept small (READ-1),
@@ -217,8 +230,12 @@ type Host struct {
 	mu sync.Mutex
 	// next is, for each Machine, the session number to try first.
 	next map[v1alpha1.Name]int
-	// boundedRead is whether the provider, as last read, reads a file bounded (READ-1).
+	// boundedRead is whether the provider, as last read, reads a file bounded (READ-1), growDisk
+	// whether it grows a data volume in place (LIFE-8), and snapshots whether it keeps one in a
+	// snapshot (SNAP-3).
 	boundedRead bool
+	growDisk    bool
+	snapshots   bool
 }
 
 // New returns a Host over provider, or says what cfg lacks.
@@ -269,48 +286,242 @@ func (h *Host) Place(ctx context.Context, req Request, waiting []Request) (Place
 	if err != nil {
 		return Placement{}, fmt.Errorf("list the Machines: %w", err)
 	}
-	name := NameOf(req.UID)
-	if machine, has := machineOf(machines, name); has && stopped(machine) {
-		return Placement{State: Stopped, StopReason: stopReasonOf(machine)}, nil
-	}
-	held := heldBy(machines)
-	spec, err := h.specOf(req, machines)
+	moving, err := h.movingIn(ctx, machines)
 	if err != nil {
 		return Placement{}, err
 	}
-	size, has := held[name]
+	name := NameOf(req.UID)
+	keep, kept, err := h.keepOf(ctx, name)
+	if err != nil {
+		return Placement{}, err
+	}
+	machine, has := machineOf(machines, name)
+	if has && stopped(machine) && !moving[name] {
+		return Placement{State: Stopped, StopReason: stopReasonOf(machine)}, nil
+	}
+	held := heldBy(machines, moving)
+	size, waits, err := h.sizeFor(ctx, name, req.Size, machine, has)
+	if err != nil {
+		return Placement{}, err
+	}
+	spec, err := h.specOf(req, size, machines)
+	if err != nil {
+		return Placement{}, err
+	}
+	if kept && !has {
+		// The Machine was deleted once its data was kept, and is made again from the snapshot, under
+		// the admission any Bot without a Machine waits for; until then the data stays in the snapshot.
+		position, queue, admitted := h.admission(req, waiting, held, stoppedIn(machines, moving))
+		if !admitted {
+			return Placement{State: Queued, Position: position, Waiting: queue}, nil
+		}
+		placement, err := h.moveOn(ctx, name, req, spec, keep, false)
+		return h.withWait(placement, err, waits)
+	}
+	if moving[name] {
+		placement, err := h.moveOn(ctx, name, req, spec, keep, true)
+		return h.withWait(placement, err, waits)
+	}
+	if kept && machine.Status.Phase == v1alpha1.PhaseRunning {
+		// The Machine made from the snapshot runs: the snapshot has carried the data across.
+		if err := h.provider.DeleteSnapshot(ctx, keep.Name); err != nil {
+			return Placement{}, fmt.Errorf("delete the snapshot %s, whose data the Machine %s now holds: %w", keep.Name, name, err)
+		}
+	}
+	current, has := held[name]
 	switch {
-	case has && size != req.Size:
-		return h.resize(ctx, name, req, spec, held)
+	case has && current != size:
+		placement, err := h.resize(ctx, name, req, size, spec, machine, held)
+		return h.withWait(placement, err, waits)
 	case !has:
-		position, queue, admitted := h.admission(req, waiting, held, stoppedIn(machines))
+		position, queue, admitted := h.admission(req, waiting, held, stoppedIn(machines, moving))
 		if !admitted {
 			return Placement{State: Queued, Position: position, Waiting: queue}, nil
 		}
 	}
 	// A Machine bound to another model key than the Bot now names is made again bound to the Bot's.
-	machine, _ := machineOf(machines, name)
 	rebound := has && !slices.Equal(machine.Spec.SecretBindings, spec.SecretBindings)
-	workspace, err := h.create(ctx, name, spec, rebound)
+
+	placement, err := h.apply(ctx, name, req, spec, machine, has, rebound)
+
+	return h.withWait(placement, err, waits)
+}
+
+// withWait adds waits, what of the plan's size the Bot's Machine does not take yet, to the reason of a
+// Running placement.
+func (h *Host) withWait(placement Placement, err error, waits string) (Placement, error) {
+	if err != nil || waits == "" || placement.State != Running {
+		return placement, err
+	}
+	placement.Reason = strings.TrimSpace(placement.Reason + " " + waits)
+
+	return placement, nil
+}
+
+// apply asks for the Machine name of spec, machine being the Machine the provider holds under name
+// where has. With remake, for a Machine of another size or bound to another model key than spec, its
+// workload is replaced where the provider can (interface 3 LIFE-7, LIFE-8), and otherwise its data
+// volume is kept in a snapshot and the Machine is made again from it on a later pass (garam ADR-0318):
+// no Machine is deleted before its data is kept.
+//
+// A Machine made from its keep snapshot names the snapshot in its spec after the snapshot is deleted. A
+// provider that answers the snapshot as not found for the Machine it already holds under that spec
+// leaves the Machine as it is (SNAP-2).
+func (h *Host) apply(ctx context.Context, name v1alpha1.Name, req Request, spec v1alpha1.Spec,
+	machine v1alpha1.Workspace, has, remake bool,
+) (Placement, error) {
+	workspace, _, err := h.provider.Create(ctx, name, spec)
+	switch {
+	case !remake && has && spec.FromSnapshot != "" && errors.Is(err, v1alpha1.ErrSnapshotNotFound):
+		return h.made(ctx, name, req, machine, nil)
+	case remake && errors.Is(err, v1alpha1.ErrConflict) && h.snapshots:
+		return h.keep(ctx, name)
+	case remake && errors.Is(err, v1alpha1.ErrConflict):
+		// A provider that neither replaces the workload nor keeps a data volume in a snapshot cannot
+		// move the Bot's data: the Bot runs on in its Machine, whose data is never deleted to resize it.
+		placement, err := h.supervise(ctx, name, req)
+		if err == nil && placement.State == Running {
+			placement.Reason = "The runtime runs in the bot's machine of its earlier size: the workspace provider " +
+				"neither replaces a machine's workload nor keeps its data in a snapshot, so its plan's new size waits."
+		}
+		return placement, err
+	}
 
 	return h.made(ctx, name, req, workspace, err)
 }
 
-// create asks for the Machine name of spec. With remake, for a Machine of another size or bound to
-// another model key than spec, its workload is replaced where the provider can (interface 3 LIFE-7),
-// and otherwise the Machine is deleted with its data volume and made again.
-func (h *Host) create(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec, remake bool,
-) (v1alpha1.Workspace, error) {
-	workspace, _, err := h.provider.Create(ctx, name, spec)
-	if remake && errors.Is(err, v1alpha1.ErrConflict) {
-		if err := h.provider.Delete(ctx, name); err != nil {
-			return v1alpha1.Workspace{}, fmt.Errorf("delete the Machine %s to make it again: %w", name, err)
+// keep stops the Machine name and takes its data volume into its keep snapshot. The Machine is not
+// deleted here: a later pass deletes it once the snapshot is ready (moveOn).
+func (h *Host) keep(ctx context.Context, name v1alpha1.Name) (Placement, error) {
+	if _, err := h.provider.Stop(ctx, name, stopGrace); err != nil {
+		return Placement{}, fmt.Errorf("stop the Machine %s to keep its data: %w", name, err)
+	}
+	if _, _, err := h.provider.Snapshot(ctx, keepName(name), name); err != nil {
+		// No snapshot keeps the data, so the Machine runs on at its earlier size, and a later pass tries
+		// again: a Machine left stopped with no snapshot would read as stopped for a full data volume.
+		if _, startErr := h.provider.Start(ctx, name); startErr != nil {
+			return Placement{}, errors.Join(fmt.Errorf("keep the data of the Machine %s in a snapshot: %w", name, err),
+				fmt.Errorf("start the Machine %s again: %w", name, startErr))
 		}
-		delete(h.next, name)
-		workspace, _, err = h.provider.Create(ctx, name, spec)
+		return Placement{}, fmt.Errorf("keep the data of the Machine %s in a snapshot: %w", name, err)
 	}
 
-	return workspace, err
+	return Placement{State: Starting, Reason: movingReason}, nil
+}
+
+// moveOn carries the Machine name's data into a Machine of spec once its keep snapshot is ready: it
+// deletes the stopped Machine, which has, and makes the new one from the snapshot, at the snapshot's
+// disk (SNAP-2). A snapshot still being taken waits for a later pass. One that failed deletes nothing:
+// the Machine is started again at its earlier size, the snapshot is dropped, and the pass fails, so a
+// later pass keeps the data again.
+func (h *Host) moveOn(ctx context.Context, name v1alpha1.Name, req Request, spec v1alpha1.Spec, keep v1alpha1.Snapshot, has bool,
+) (Placement, error) {
+	switch keep.Phase {
+	case v1alpha1.SnapshotReady:
+	case v1alpha1.SnapshotFailed:
+		if has {
+			if _, err := h.provider.Start(ctx, name); err != nil {
+				return Placement{}, fmt.Errorf("start the Machine %s again, whose data could not be kept: %w", name, err)
+			}
+		}
+		if err := h.provider.DeleteSnapshot(ctx, keep.Name); err != nil {
+			return Placement{}, fmt.Errorf("delete the failed snapshot %s: %w", keep.Name, err)
+		}
+		return Placement{}, fmt.Errorf("the snapshot that keeps the data of the Machine %s failed, so the Machine runs on "+
+			"at its earlier size and a later pass keeps its data again: %s", name, keep.Reason)
+	default:
+		return Placement{State: Starting, Reason: movingReason}, nil
+	}
+	if has {
+		if err := h.provider.Delete(ctx, name); err != nil {
+			return Placement{}, fmt.Errorf("delete the Machine %s, whose data the snapshot %s keeps: %w", name, keep.Name, err)
+		}
+		delete(h.next, name)
+	}
+	spec.FromSnapshot = keep.Name
+	spec.Resources.DiskBytes = keep.DiskBytes
+	workspace, _, err := h.provider.Create(ctx, name, spec)
+
+	return h.made(ctx, name, req, workspace, err)
+}
+
+// keepName is the snapshot that keeps the data of the Machine name while it is made again.
+func keepName(name v1alpha1.Name) v1alpha1.Name {
+	return name + keepSuffix
+}
+
+// keepOf reads the keep snapshot of the Machine name, and answers false where there is none.
+func (h *Host) keepOf(ctx context.Context, name v1alpha1.Name) (v1alpha1.Snapshot, bool, error) {
+	if !h.snapshots {
+		return v1alpha1.Snapshot{}, false, nil
+	}
+	snapshot, err := h.provider.GetSnapshot(ctx, keepName(name))
+	switch {
+	case errors.Is(err, v1alpha1.ErrNotFound), errors.Is(err, v1alpha1.ErrSnapshotNotFound):
+		return v1alpha1.Snapshot{}, false, nil
+	case err != nil:
+		return v1alpha1.Snapshot{}, false, fmt.Errorf("read the snapshot %s: %w", keepName(name), err)
+	}
+
+	return snapshot, true, nil
+}
+
+// movingIn is the Bots' Machines of machines that the host stopped to keep their data while they move
+// to a new size: a Machine stopped and not by its place whose keep snapshot is there. Each still holds
+// its place among the Machines, which a Machine stopped for a full data volume does not.
+func (h *Host) movingIn(ctx context.Context, machines []v1alpha1.Workspace) (map[v1alpha1.Name]bool, error) {
+	out := map[v1alpha1.Name]bool{}
+	for _, machine := range ours(machines) {
+		if !stopped(machine) || machine.Status.StoppedByPlace() {
+			continue
+		}
+		if _, kept, err := h.keepOf(ctx, machine.Name); err != nil || kept {
+			if err != nil {
+				return nil, err
+			}
+			out[machine.Name] = true
+		}
+	}
+
+	return out, nil
+}
+
+// sizeFor is the size the Bot's Machine is made at for the size its plan asks, and why any of the plan's
+// size waits. CPU and memory are the plan's. A disk is the plan's where the Machine has none yet or it
+// is the one the Machine holds; a larger one is the plan's where the provider grows a data volume in
+// place (LIFE-8), and a smaller one never is, since no provider shrinks a data volume and keeps its data
+// and a snapshot restores only into a volume of its own size (SNAP-2). Where the disk waits, the
+// Machine keeps the disk it holds, and the reason says why: for a smaller disk, whether the Bot's data
+// fits in it, as the runtime's disk verb measures the volume (garam ADR-0318).
+func (h *Host) sizeFor(ctx context.Context, name v1alpha1.Name, asked Size, machine v1alpha1.Workspace, has bool,
+) (Size, string, error) {
+	holds := machine.Spec.Resources.DiskBytes
+	if !has || asked.DiskBytes == holds || (asked.DiskBytes > holds && h.growDisk) {
+		return asked, "", nil
+	}
+	size := asked
+	size.DiskBytes = holds
+	if asked.DiskBytes > holds {
+		return size, fmt.Sprintf("The bot's machine keeps its %d MiB disk: the workspace provider does not grow a disk "+
+			"in place, so the plan's %d MiB waits.", holds>>20, asked.DiskBytes>>20), nil
+	}
+	if machine.Status.Phase != v1alpha1.PhaseRunning {
+		return size, fmt.Sprintf("The bot's machine keeps its %d MiB disk: the plan's smaller %d MiB waits until the "+
+			"bot's data can be measured.", holds>>20, asked.DiskBytes>>20), nil
+	}
+	usage, err := h.measure(ctx, name)
+	if err != nil {
+		return Size{}, "", err
+	}
+	used := usage.SizeBytes - min(usage.SizeBytes, usage.AvailableBytes)
+	if used >= asked.DiskBytes {
+		return size, fmt.Sprintf("The bot's machine keeps its %d MiB disk: the bot's data, %d MiB, does not fit in the "+
+			"plan's %d MiB.", holds>>20, used>>20, asked.DiskBytes>>20), nil
+	}
+
+	return size, fmt.Sprintf("The bot's machine keeps its %d MiB disk: the bot's data, %d MiB, fits in the plan's "+
+		"%d MiB, but no workspace provider moves a data volume into a smaller one and keeps its data.",
+		holds>>20, used>>20, asked.DiskBytes>>20), nil
 }
 
 // made answers where the Bot of req is once its Machine was asked for: refused where the provider
@@ -333,14 +544,16 @@ func (h *Host) made(ctx context.Context, name v1alpha1.Name, req Request, worksp
 	return h.supervise(ctx, name, req)
 }
 
-// resize moves the Bot of req from its Machine of another size to one of req.Size, the size its plan
-// now gives it (garam ADR-0311). The Bot keeps its place among the Machines, so only the memory counts:
-// until the memory the hosts give the Machines holds the new size beside every other Machine, the Bot
-// runs on in the Machine it has. The provider is asked first to replace the Machine's workload under the
-// new size, which keeps its data volume (interface 3 LIFE-7); where it cannot, as a naru Machine cannot,
-// or where the disk is what changed, the Machine is deleted with its data volume and made again.
+// resize moves the Bot of req from its Machine of another size to one of size, the size its plan now
+// gives it as far as its provider can make it (garam ADR-0311, ADR-0318). The Bot keeps its place among
+// the Machines, so only the memory counts: until the memory the hosts give the Machines holds the new
+// size beside every other Machine, the Bot runs on in the Machine it has. The provider is asked first to
+// replace the Machine's workload under the new size, which keeps its data volume (interface 3 LIFE-7);
+// where it cannot, as a naru Machine cannot, the data volume is kept in a snapshot and the Machine made
+// again from it.
 func (h *Host) resize(
-	ctx context.Context, name v1alpha1.Name, req Request, spec v1alpha1.Spec, held map[v1alpha1.Name]Size,
+	ctx context.Context, name v1alpha1.Name, req Request, size Size, spec v1alpha1.Spec, machine v1alpha1.Workspace,
+	held map[v1alpha1.Name]Size,
 ) (Placement, error) {
 	var others uint64
 	for other, size := range held {
@@ -348,17 +561,16 @@ func (h *Host) resize(
 			others += size.MemoryBytes
 		}
 	}
-	if others > h.cfg.MemoryBytes || req.Size.MemoryBytes > h.cfg.MemoryBytes-others {
+	if others > h.cfg.MemoryBytes || size.MemoryBytes > h.cfg.MemoryBytes-others {
 		placement, err := h.supervise(ctx, name, req)
 		if err == nil && placement.State == Running {
 			placement.Reason = fmt.Sprintf("The runtime runs in the bot's machine of its earlier size. A machine of its "+
-				"plan's new size, %d MiB of memory, waits for the cluster's memory.", req.Size.MemoryBytes>>20)
+				"plan's new size, %d MiB of memory, waits for the cluster's memory.", size.MemoryBytes>>20)
 		}
 		return placement, err
 	}
-	workspace, err := h.create(ctx, name, spec, true)
 
-	return h.made(ctx, name, req, workspace, err)
+	return h.apply(ctx, name, req, spec, machine, true, true)
 }
 
 // cannotHost says why the provider cannot host a Machine of size at all, and answers empty where it
@@ -369,6 +581,8 @@ func (h *Host) cannotHost(ctx context.Context, size Size) (string, error) {
 		return "", fmt.Errorf("read the workspace provider's capabilities: %w", err)
 	}
 	h.boundedRead = capabilities.BoundedRead
+	h.growDisk = capabilities.GrowDisk
+	h.snapshots = capabilities.Snapshot
 	switch {
 	case capabilities.HostTools:
 		return "the workspace provider runs the host's own tools and takes no runtime image", nil
@@ -410,11 +624,12 @@ func stopReasonOf(machine v1alpha1.Workspace) string {
 }
 
 // heldBy is the Bots' Machines of machines that are not stopped, by name, with the size each holds: a
-// stopped Machine holds no memory, so it takes no place of the cap.
-func heldBy(machines []v1alpha1.Workspace) map[v1alpha1.Name]Size {
+// stopped Machine holds no memory, so it takes no place of the cap, but for one stopped while it moves to
+// a new size, which moving names.
+func heldBy(machines []v1alpha1.Workspace, moving map[v1alpha1.Name]bool) map[v1alpha1.Name]Size {
 	held := map[v1alpha1.Name]Size{}
 	for _, machine := range ours(machines) {
-		if stopped(machine) {
+		if stopped(machine) && !moving[machine.Name] {
 			continue
 		}
 		resources := machine.Spec.Resources
@@ -424,11 +639,11 @@ func heldBy(machines []v1alpha1.Workspace) map[v1alpha1.Name]Size {
 	return held
 }
 
-// stoppedIn is the names of the Bots' Machines of machines that are stopped.
-func stoppedIn(machines []v1alpha1.Workspace) map[v1alpha1.Name]bool {
+// stoppedIn is the names of the Bots' Machines of machines that are stopped and not moving.
+func stoppedIn(machines []v1alpha1.Workspace, moving map[v1alpha1.Name]bool) map[v1alpha1.Name]bool {
 	out := map[v1alpha1.Name]bool{}
 	for _, machine := range ours(machines) {
-		if stopped(machine) {
+		if stopped(machine) && !moving[machine.Name] {
 			out[machine.Name] = true
 		}
 	}
@@ -486,11 +701,17 @@ func (h *Host) admission(
 // environment the engine's variables with the token put in (garam ADR-0312). The token is drawn at
 // random once for a Machine, and read back from the Machine's binding of the same secret after that,
 // so the spec of a Machine stays the one it was made with.
-func (h *Host) specOf(req Request, machines []v1alpha1.Workspace) (v1alpha1.Spec, error) {
+//
+// The Machine is of size, and keeps the snapshot its data volume was made from, so that a Machine made
+// again from its keep snapshot is asked for under the spec it was made with (garam ADR-0318).
+func (h *Host) specOf(req Request, size Size, machines []v1alpha1.Workspace) (v1alpha1.Spec, error) {
 	spec := v1alpha1.Spec{
 		Image:     h.cfg.Image,
-		Resources: v1alpha1.Resources{CPU: req.Size.CPU, MemoryBytes: req.Size.MemoryBytes, DiskBytes: req.Size.DiskBytes},
+		Resources: v1alpha1.Resources{CPU: size.CPU, MemoryBytes: size.MemoryBytes, DiskBytes: size.DiskBytes},
 		Egress:    slices.Clone(h.cfg.Egress),
+	}
+	if machine, has := machineOf(machines, NameOf(req.UID)); has {
+		spec.FromSnapshot = machine.Spec.FromSnapshot
 	}
 	if req.Model == nil {
 		return spec, nil
@@ -644,12 +865,18 @@ func describeEnd(process naruworkspace.Process) string {
 	return fmt.Sprintf("the runtime's process exited with code %d", process.ExitCode)
 }
 
-// Sweep deletes the Machine of each Bot that no longer exists: live holds the UID of every Bot the
+// Sweep deletes the Machine of each Bot that no longer exists, and the snapshot that kept its data where
+// it was moving to a new size: live holds the UID of every Bot the
 // cluster knows, in any namespace, so one whose namespace is not claimed keeps its Machine and its disk.
 // It answers whether it deleted any, which frees a place a queued Bot may take.
 func (h *Host) Sweep(ctx context.Context, live map[types.UID]bool) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	capabilities, err := h.provider.Capabilities(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read the workspace provider's capabilities: %w", err)
+	}
+	h.snapshots = capabilities.Snapshot
 	machines, err := h.provider.List(ctx)
 	if err != nil {
 		return false, fmt.Errorf("list the Machines: %w", err)
@@ -662,6 +889,11 @@ func (h *Host) Sweep(ctx context.Context, live map[types.UID]bool) (bool, error)
 		}
 		if err := h.provider.Delete(ctx, name); err != nil {
 			return freed, fmt.Errorf("delete the Machine %s: %w", name, err)
+		}
+		if h.snapshots {
+			if err := h.provider.DeleteSnapshot(ctx, keepName(name)); err != nil {
+				return freed, fmt.Errorf("delete the snapshot %s: %w", keepName(name), err)
+			}
 		}
 		delete(h.next, name)
 		freed = true

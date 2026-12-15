@@ -40,19 +40,56 @@ type machineProvider struct {
 	full     map[v1alpha1.Name]bool
 	// written is each file written into a Machine, by the Machine and its path.
 	written map[string][]byte
+	// snapshots is each snapshot taken, ready at once.
+	snapshots map[v1alpha1.Name]v1alpha1.Snapshot
 }
 
 func (p *machineProvider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	return v1alpha1.Capabilities{Egress: p.egress}, nil
+	return v1alpha1.Capabilities{Egress: p.egress, Snapshot: true}, nil
 }
 
-// Create holds a name to its spec as a naru Machine does: a name under another spec is a conflict.
+// Create holds a name to its spec as a naru Machine does: a name under another spec is a conflict,
+// and a restore's disk is its snapshot's (SNAP-2).
 func (p *machineProvider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error) {
-	if held, had := p.machines[name]; had && !v1alpha1.SameSpec(held, spec) {
+	held, had := p.machines[name]
+	if had && !v1alpha1.SameSpec(held, spec) {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another spec", v1alpha1.ErrConflict, name)
 	}
+	if from, ok := p.snapshots[spec.FromSnapshot]; !had && spec.FromSnapshot != "" &&
+		(!ok || from.DiskBytes != spec.Resources.DiskBytes) {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s", v1alpha1.ErrInvalid, spec.FromSnapshot)
+	}
 	p.machines[name] = spec
-	return v1alpha1.Workspace{Name: name, Spec: spec, Status: v1alpha1.Status{Phase: v1alpha1.PhaseRunning}}, true, nil
+	if !had {
+		p.status[name] = v1alpha1.Status{Phase: v1alpha1.PhaseRunning}
+	}
+	return v1alpha1.Workspace{Name: name, Spec: spec, Status: p.status[name]}, !had, nil
+}
+
+func (p *machineProvider) Start(_ context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error) {
+	p.status[name] = v1alpha1.Status{Phase: v1alpha1.PhaseRunning}
+	return v1alpha1.Workspace{Name: name, Spec: p.machines[name], Status: p.status[name]}, nil
+}
+
+func (p *machineProvider) Snapshot(_ context.Context, name, of v1alpha1.Name) (v1alpha1.Snapshot, bool, error) {
+	snapshot := v1alpha1.Snapshot{
+		Name: name, Workspace: of, DiskBytes: p.machines[of].Resources.DiskBytes, Phase: v1alpha1.SnapshotReady,
+	}
+	p.snapshots[name] = snapshot
+	return snapshot, true, nil
+}
+
+func (p *machineProvider) GetSnapshot(_ context.Context, name v1alpha1.Name) (v1alpha1.Snapshot, error) {
+	snapshot, ok := p.snapshots[name]
+	if !ok {
+		return v1alpha1.Snapshot{}, fmt.Errorf("%w: %s", v1alpha1.ErrNotFound, name)
+	}
+	return snapshot, nil
+}
+
+func (p *machineProvider) DeleteSnapshot(_ context.Context, name v1alpha1.Name) error {
+	delete(p.snapshots, name)
+	return nil
 }
 
 func (p *machineProvider) List(context.Context) ([]v1alpha1.Workspace, error) {
@@ -80,6 +117,7 @@ func (p *machineProvider) Exec(_ context.Context, name v1alpha1.Name, _ v1alpha1
 
 func (p *machineProvider) Delete(_ context.Context, name v1alpha1.Name) error {
 	delete(p.machines, name)
+	delete(p.status, name)
 	return nil
 }
 
@@ -118,6 +156,7 @@ func newMachineCluster(t *testing.T, capacity int, egress bool) *machineCluster 
 	provider := &machineProvider{
 		egress: egress, machines: map[v1alpha1.Name]v1alpha1.Spec{},
 		status: map[v1alpha1.Name]v1alpha1.Status{}, full: map[v1alpha1.Name]bool{}, written: map[string][]byte{},
+		snapshots: map[v1alpha1.Name]v1alpha1.Snapshot{},
 	}
 	host, err := machinehost.New(provider, machinehost.Config{
 		Image: "registry.example/garam-bot@sha256:" + fmt.Sprintf("%064d", 1), Command: []string{"/garam-bot", "run"},
@@ -441,7 +480,7 @@ func TestReconcileMachine_SaysWhyTheClusterStoppedABotsMachine(t *testing.T) {
 	}
 }
 
-func TestReconcileMachine_GivesABotWhosePlanSizeChangedAMachineOfTheNewSize(t *testing.T) {
+func TestReconcileMachine_GivesABotWhosePlanSizeChangedAMachineOfTheNewSizeAndKeepsItsDisk(t *testing.T) {
 	c := newMachineCluster(t, 6, true)
 	c.claim("org-a", "garam-system/garam")
 	bot := c.bot("org-a", "triage", map[string]string{annotationMachineCPU: "1", annotationMachineMemory: "2Gi", annotationMachineDisk: "10Gi"})
@@ -450,10 +489,16 @@ func TestReconcileMachine_GivesABotWhosePlanSizeChangedAMachineOfTheNewSize(t *t
 	got.Annotations = map[string]string{annotationMachineCPU: "2", annotationMachineMemory: "4Gi", annotationMachineDisk: "20Gi"}
 	require.NoError(t, c.client.Update(t.Context(), got))
 	got, _ = c.reconcile(got)
+	assert.Equal(t, metav1.ConditionFalse, condition(got, botv1.ConditionRunning).Status,
+		"the Machine is stopped while a snapshot keeps its data")
+	got, _ = c.reconcile(got)
 
-	assert.Equal(t, v1alpha1.Resources{CPU: 2, MemoryBytes: 4 * machineGiB, DiskBytes: 20 * machineGiB},
-		c.provider.machines[machinehost.NameOf(bot.UID)].Resources, "the Machine is of the plan's new size")
-	assert.Equal(t, metav1.ConditionTrue, condition(got, botv1.ConditionRunning).Status)
+	assert.Equal(t, v1alpha1.Resources{CPU: 2, MemoryBytes: 4 * machineGiB, DiskBytes: 10 * machineGiB},
+		c.provider.machines[machinehost.NameOf(bot.UID)].Resources,
+		"the Machine is of the plan's new CPU and memory, and keeps the disk its data is on")
+	running := condition(got, botv1.ConditionRunning)
+	assert.Equal(t, metav1.ConditionTrue, running.Status)
+	assert.Contains(t, running.Message, "does not grow a disk in place")
 }
 
 func TestReconcileMachine_SaysABotRunsInItsEarlierSizeWhileTheNewOneWaitsForMemory(t *testing.T) {

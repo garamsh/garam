@@ -125,6 +125,18 @@ contents:
     dst: /usr/lib/tmpfiles.d/garam-bot.conf
     file_info:
       mode: 0644
+# The packages signing key (ADR-0322). The release workflow writes the
+# `PACKAGES_SIGNING_KEY` secret to a file in the job's temp directory
+# and exports its path as this variable, which nfpm expands at parse;
+# unset — a local `make package` — both expand to the empty string and
+# the packages are built unsigned. The Arch package has no signing
+# support in nfpm; the workflow signs it with gpg itself.
+deb:
+  signature:
+    key_file: ${PACKAGES_SIGNING_KEY_FILE}
+rpm:
+  signature:
+    key_file: ${PACKAGES_SIGNING_KEY_FILE}
 scripts:
   postinstall: packaging/postinstall.sh
   preremove: packaging/preremove.sh

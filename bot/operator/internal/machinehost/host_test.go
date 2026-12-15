@@ -388,6 +388,12 @@ func TestPlace_ReadsTheRuntimesAvailabilityWhereTheProviderReadsAFileBounded(t *
 		{"no status yet", true, nil, nil},
 		{"past its bound", true, []byte(strings.Repeat(" ", 64<<10+1)), nil},
 		{"a provider that reads no file bounded", false, status(now, true, "Available"), nil},
+		{"a reason not in the form of a condition's", true, status(now, false, "no workspace"), nil},
+		{"a reason past a condition's bound", true, status(now, false, strings.Repeat("A", 1025)), nil},
+		{"a reason of the operator's own", true, status(now, false, "DiskFull"), nil},
+		{"no reason", true, status(now, false, ""), nil},
+		{"available with a reason it cannot take a message for", true, status(now, true, "Stopped"), nil},
+		{"not available with the reason of one that can", true, status(now, false, "Available"), nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

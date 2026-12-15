@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/pkg/placebinding"
 )
 
 const (
@@ -17,15 +19,15 @@ const (
 func TestBindings_ForgetsAReadNoLongerFreshAndKeepsAFreshOne(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	b := newBindings(pods{stale: {UID: stale}, fresh: {UID: fresh}}, 5*time.Second, func() time.Time { return now })
-	_, _, err := b.pod(context.Background(), team, stale, false)
+	_, _, err := b.pod(context.Background(), podKey{team, placebinding.KindPod, stale}, false)
 	require.NoError(t, err)
 	now = now.Add(3 * time.Second)
-	_, _, err = b.pod(context.Background(), team, fresh, false)
+	_, _, err = b.pod(context.Background(), podKey{team, placebinding.KindPod, fresh}, false)
 	require.NoError(t, err)
 	now = now.Add(3 * time.Second)
 
 	b.forget()
 
-	assert.NotContains(t, b.held, podKey{team, stale})
-	assert.Contains(t, b.held, podKey{team, fresh})
+	assert.NotContains(t, b.held, podKey{team, placebinding.KindPod, stale})
+	assert.Contains(t, b.held, podKey{team, placebinding.KindPod, fresh})
 }

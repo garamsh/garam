@@ -136,6 +136,9 @@ func TestProxy_VerifiesTheIssuersCredentialUnderISS1(t *testing.T) {
 		"a Pod of another UID": {es256(func(c map[string]any) {
 			c["kubernetes.io"] = map[string]any{"namespace": connectorNamespace, "pod": map[string]any{"name": connectorPod, "uid": "another"}}
 		}), http.StatusUnauthorized},
+		"a Machine's marker Secret": {es256(func(c map[string]any) {
+			c["kubernetes.io"] = map[string]any{"namespace": connectorNamespace, "secret": map[string]any{"name": "connector-machine", "uid": connectorPodUID}}
+		}), http.StatusUnauthorized},
 		"another issuer": {es256(func(c map[string]any) { c["sub"] = "system:serviceaccount:elsewhere:connector" }), http.StatusForbidden},
 		"too long":       {es256(func(c map[string]any) { c["pad"] = strings.Repeat("a", 16<<10) }), http.StatusUnauthorized},
 	} {

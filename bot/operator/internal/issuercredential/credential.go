@@ -11,6 +11,8 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/garamsh/garam/bot/pkg/placebinding"
 )
 
 const (
@@ -60,19 +62,8 @@ type credentials struct {
 
 // BoundPod is the Pod a projected ServiceAccount token names in its kubernetes.io claim.
 type BoundPod struct {
-	Name string `json:"name"`
-	UID  string `json:"uid"`
-}
-
-// kubernetesClaims is the kubernetes.io claim of a projected ServiceAccount token.
-type kubernetesClaims struct {
-	Kubernetes *struct {
-		Namespace      string    `json:"namespace"`
-		Pod            *BoundPod `json:"pod"`
-		ServiceAccount struct {
-			Name string `json:"name"`
-		} `json:"serviceaccount"`
-	} `json:"kubernetes.io"`
+	Name string
+	UID  string
 }
 
 // Verified is a credential that verified: the ServiceAccount it names, as <namespace>/<name>, its
@@ -85,7 +76,9 @@ type Verified struct {
 
 // verify answers the credential raw, or ErrCredential where it is missing, does not verify against the
 // API server's keys, has expired, names another audience, lives longer than an hour, carries no iat, or
-// is bound to no Pod of its ServiceAccount (ISS-1).
+// is bound to no Pod of its ServiceAccount (ISS-1). Its binding is read by placebinding's rule, and one
+// bound to a Machine's marker Secret is refused: an issuer of this service runs in a Pod, and the service
+// reads no Secret of the issuer's namespace (operator ADR 0110).
 func (c *credentials) verify(ctx context.Context, raw string) (Verified, error) {
 	if raw == "" || len(raw) > maxCredential {
 		return Verified{}, fmt.Errorf("%w: it is missing or too long", ErrCredential)
@@ -113,7 +106,7 @@ func (c *credentials) check(ctx context.Context, raw string) (Verified, error) {
 		return Verified{}, err
 	}
 	var claims jwt.Claims
-	var private kubernetesClaims
+	var private placebinding.Claims
 	if err := token.Claims(issuer.Keys, &claims, &private); err != nil {
 		return Verified{}, errors.New("its signature does not verify")
 	}
@@ -138,12 +131,14 @@ func (c *credentials) check(ctx context.Context, raw string) (Verified, error) {
 		strings.Contains(name, ":") {
 		return Verified{}, errors.New("it names no ServiceAccount")
 	}
-	bound := private.Kubernetes
-	if bound == nil || bound.Namespace != namespace || bound.ServiceAccount.Name != name ||
-		bound.Pod == nil || bound.Pod.Name == "" || bound.Pod.UID == "" {
-		return Verified{}, errors.New("it is bound to no Pod of its ServiceAccount")
+	bound, err := private.Bound(namespace, name)
+	switch {
+	case err != nil:
+		return Verified{}, err
+	case bound.Kind != placebinding.KindPod:
+		return Verified{}, errors.New("it is bound to a Machine's marker, and an issuer runs in a Pod")
 	}
-	return Verified{Issuer: namespace + "/" + name, Namespace: namespace, Pod: *bound.Pod}, nil
+	return Verified{Issuer: namespace + "/" + name, Namespace: namespace, Pod: BoundPod{Name: bound.Name, UID: bound.UID}}, nil
 }
 
 // issuerFor answers the issuer, read again where kid names no key held and the last read is old enough.

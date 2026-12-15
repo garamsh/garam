@@ -12,6 +12,8 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/garamsh/garam/bot/pkg/placebinding"
 )
 
 const (
@@ -63,27 +65,11 @@ func newCredentials(keys Keys, audience string, now func() time.Time) *credentia
 // claim is a credential verified and held for one request: no other request takes it until release.
 type claim struct {
 	bot Bot
-	// pod is the Pod the credential was issued to, which must run the Bot (CRED-2).
-	pod    boundPod
+	// bound is what the credential was issued to, which must run the Bot (CRED-2): its Pod, or the marker
+	// Secret of its Machine (operator ADR 0110).
+	bound  placebinding.Object
 	digest [sha256.Size]byte
 	expiry time.Time
-}
-
-// boundPod is the Pod a projected ServiceAccount token names in its kubernetes.io claim.
-type boundPod struct {
-	Name string `json:"name"`
-	UID  string `json:"uid"`
-}
-
-// kubernetesClaims is the kubernetes.io claim of a projected ServiceAccount token.
-type kubernetesClaims struct {
-	Kubernetes *struct {
-		Namespace      string    `json:"namespace"`
-		Pod            *boundPod `json:"pod"`
-		ServiceAccount struct {
-			Name string `json:"name"`
-		} `json:"serviceaccount"`
-	} `json:"kubernetes.io"`
 }
 
 // take verifies raw and holds it for one request. It answers errCredential for one that does not
@@ -123,8 +109,8 @@ func (c *credentials) release(cl claim, obtained bool) {
 	}
 }
 
-// verify answers the ServiceAccount raw names, the Bot of the same namespace and name, the Pod it was
-// issued to, and when it expires.
+// verify answers the ServiceAccount raw names, the Bot of the same namespace and name, the Pod or marker
+// Secret it was issued to, and when it expires.
 func (c *credentials) verify(ctx context.Context, raw string) (claim, error) {
 	token, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256, jose.ES256})
 	if err != nil {
@@ -138,7 +124,7 @@ func (c *credentials) verify(ctx context.Context, raw string) (claim, error) {
 		return claim{}, err
 	}
 	var claims jwt.Claims
-	var private kubernetesClaims
+	var private placebinding.Claims
 	if err := token.Claims(issuer.Keys, &claims, &private); err != nil {
 		return claim{}, errors.New("its signature does not verify")
 	}
@@ -161,12 +147,11 @@ func (c *credentials) verify(ctx context.Context, raw string) (claim, error) {
 	if err != nil {
 		return claim{}, err
 	}
-	bound := private.Kubernetes
-	if bound == nil || bound.Namespace != bot.Namespace || bound.ServiceAccount.Name != bot.Name ||
-		bound.Pod == nil || bound.Pod.Name == "" || bound.Pod.UID == "" {
-		return claim{}, errors.New("it is bound to no Pod of its ServiceAccount")
+	bound, err := private.Bound(bot.Namespace, bot.Name)
+	if err != nil {
+		return claim{}, err
 	}
-	return claim{bot: bot, pod: *bound.Pod, expiry: claims.Expiry.Time()}, nil
+	return claim{bot: bot, bound: bound, expiry: claims.Expiry.Time()}, nil
 }
 
 // issuerFor answers the issuer, read again where kid names no key held and the last read is old enough.

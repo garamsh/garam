@@ -261,6 +261,9 @@ func (placeStub) Keys(context.Context) (workspaceaccess.Issuer, error) {
 func (placeStub) Pod(context.Context, string, string) (workspaceaccess.Pod, bool, error) {
 	return workspaceaccess.Pod{}, false, nil
 }
+func (placeStub) Marker(context.Context, string, string) (workspaceaccess.Pod, bool, error) {
+	return workspaceaccess.Pod{}, false, nil
+}
 func (placeStub) Served(context.Context, string) (bool, error) { return false, nil }
 func (placeStub) Bot(context.Context, workspaceaccess.Bot) (workspaceaccess.Declared, bool, error) {
 	return workspaceaccess.Declared{}, false, nil

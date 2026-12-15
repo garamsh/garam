@@ -12,6 +12,8 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"golang.org/x/sync/singleflight"
 
+	"github.com/garamsh/garam/bot/pkg/placebinding"
+
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
@@ -52,33 +54,17 @@ func newCredentials(keys Keys, audience string, now func() time.Time) *credentia
 	return &credentials{keys: keys, audience: audience, now: now, startedAt: now().Truncate(time.Second)}
 }
 
-// bound is what a verified credential names: the Bot whose ServiceAccount it is, and the Pod it was
-// issued to.
+// bound is what a verified credential names: the Bot whose ServiceAccount it is, and the object it was
+// issued to, its Pod or the marker Secret of its Machine (operator ADR 0110).
 type bound struct {
-	bot Bot
-	pod boundPod
-}
-
-// boundPod is the Pod a projected ServiceAccount token names in its kubernetes.io claim.
-type boundPod struct {
-	Name string `json:"name"`
-	UID  string `json:"uid"`
-}
-
-// kubernetesClaims is the kubernetes.io claim of a projected ServiceAccount token.
-type kubernetesClaims struct {
-	Kubernetes *struct {
-		Namespace      string    `json:"namespace"`
-		Pod            *boundPod `json:"pod"`
-		ServiceAccount struct {
-			Name string `json:"name"`
-		} `json:"serviceaccount"`
-	} `json:"kubernetes.io"`
+	bot    Bot
+	object placebinding.Object
 }
 
 // verify answers what raw names, or errCredential where it does not verify against the API server's
 // keys, has expired, names another audience, lives longer than an hour, carries no iat, was issued
-// before this process started, or is bound to no Pod of its ServiceAccount (CRED-2).
+// before this process started, or is bound to no Pod of its ServiceAccount and to no marker Secret of its
+// Bot (CRED-2, operator ADR 0110).
 func (c *credentials) verify(ctx context.Context, raw string) (bound, error) {
 	if raw == "" || len(raw) > maxCredential {
 		return bound{}, fmt.Errorf("%w: it is missing or too long", errCredential)
@@ -92,7 +78,7 @@ func (c *credentials) verify(ctx context.Context, raw string) (bound, error) {
 
 // subject answers what raw, a Bot's own token for a federated tool, names, or an error where it does
 // not verify against the API server's keys, names an audience other than audience alone, carries no
-// exp or no iat, has expired, lives longer than an hour, or is bound to no Pod of its ServiceAccount, as
+// exp or no iat, has expired, lives longer than an hour, or is bound to no Pod or marker of its Bot, as
 // the credential is checked (TOK-1). A subject issued before this process started is taken: it pins
 // nothing.
 func (c *credentials) subject(ctx context.Context, raw, audience string) (bound, error) {
@@ -129,7 +115,7 @@ func (c *credentials) check(ctx context.Context, raw, audience string, issuedAft
 		return bound{}, err
 	}
 	var claims jwt.Claims
-	var private kubernetesClaims
+	var private placebinding.Claims
 	if err := token.Claims(issuer.Keys, &claims, &private); err != nil {
 		return bound{}, errors.New("its signature does not verify")
 	}
@@ -155,12 +141,11 @@ func (c *credentials) check(ctx context.Context, raw, audience string, issuedAft
 	if err != nil {
 		return bound{}, err
 	}
-	held := private.Kubernetes
-	if held == nil || held.Namespace != bot.Namespace || held.ServiceAccount.Name != bot.Name ||
-		held.Pod == nil || held.Pod.Name == "" || held.Pod.UID == "" {
-		return bound{}, errors.New("it is bound to no Pod of its ServiceAccount")
+	object, err := private.Bound(bot.Namespace, bot.Name)
+	if err != nil {
+		return bound{}, err
 	}
-	return bound{bot: bot, pod: *held.Pod}, nil
+	return bound{bot: bot, object: object}, nil
 }
 
 // issuerFor answers the issuer, read again where kid names no key held and the last read is old enough.

@@ -242,10 +242,10 @@ func (s *service) lapsed(ctx context.Context, d *dial, r rechecked) bool {
 	if !bot.exists || bot.value.UID != d.botUID {
 		return true
 	}
-	key := podKey{d.instance.namespace, d.instance.name}
+	key := d.instance.key()
 	pod, ok := r.pods[key]
 	if !ok {
-		pod.value, pod.exists, pod.err = s.bindings.pod(ctx, key.namespace, key.name, false)
+		pod.value, pod.exists, pod.err = s.bindings.pod(ctx, key, false)
 		r.pods[key] = pod
 	}
 	if pod.err != nil {
@@ -274,7 +274,7 @@ func (s *service) lapsed(ctx context.Context, d *dial, r rechecked) bool {
 // now (PIN-1).
 func (s *service) recheckPins(ctx context.Context) {
 	for _, i := range s.pins.instances() {
-		pod, exists, err := s.bindings.pod(ctx, i.namespace, i.name, false)
+		pod, exists, err := s.bindings.pod(ctx, i.key(), false)
 		if err != nil {
 			continue
 		}

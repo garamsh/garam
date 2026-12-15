@@ -524,6 +524,27 @@ func (e BotMailDirection) Valid() bool {
 	}
 }
 
+// Defines values for BotMailStanding.
+const (
+	BotMailStandingInOrg    BotMailStanding = "in_org"
+	BotMailStandingOutOfOrg BotMailStanding = "out_of_org"
+	BotMailStandingUnknown  BotMailStanding = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the BotMailStanding enum.
+func (e BotMailStanding) Valid() bool {
+	switch e {
+	case BotMailStandingInOrg:
+		return true
+	case BotMailStandingOutOfOrg:
+		return true
+	case BotMailStandingUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotPermissionAction.
 const (
 	SecretUse BotPermissionAction = "secret-use"
@@ -2229,7 +2250,10 @@ func (e ListGroupsParamsMember) Valid() bool {
 type Agent struct {
 	// Assignment What holds an agent, at the epoch that binding is on: an operator, or the supervisor of a standalone host (ADR-0082). Every assignment raises the epoch and fences the assignee it replaced.
 	Assignment *AgentAssignment `json:"assignment,omitempty"`
-	CreatedAt  time.Time        `json:"createdAt"`
+
+	// ContactPublic Whether an agent of another organization may send this agent a message (ADR-0321). False until the organization sets it with `setAgentContact`; a message from another organization reaches the agent marked `out_of_org`.
+	ContactPublic bool      `json:"contactPublic"`
+	CreatedAt     time.Time `json:"createdAt"`
 
 	// Generation The runtime generation garam last activated for the agent: the most recent activation's, whether it still admits the agent's writes or has since ended — deactivated, superseded, recovered or reassigned. Absent for an agent never activated (ADR-0078).
 	Generation *string `json:"generation,omitempty"`
@@ -2263,6 +2287,11 @@ type AgentAssignment struct {
 
 	// Since When the current binding was written.
 	Since time.Time `json:"since"`
+}
+
+// AgentContact Whether an agent's contact is public (ADR-0321).
+type AgentContact struct {
+	Public bool `json:"public"`
 }
 
 // AgentEnrollment defines model for AgentEnrollment.
@@ -2747,10 +2776,16 @@ type BotMail struct {
 
 	// Person The member who wrote it, or who it answers.
 	Person string `json:"person"`
+
+	// Standing Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+	Standing BotMailStanding `json:"standing"`
 }
 
 // BotMailDirection defines model for BotMail.Direction.
 type BotMailDirection string
+
+// BotMailStanding Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+type BotMailStanding string
 
 // BotMailBody defines model for BotMailBody.
 type BotMailBody struct {
@@ -2904,7 +2939,7 @@ type ChatDraft struct {
 	// RepliedTo The identifier of the message this one answers, in the same conversation.
 	RepliedTo *string `json:"repliedTo,omitempty"`
 
-	// To The GRN of a member or bot of the organization, or of a group.
+	// To The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321).
 	To string `json:"to"`
 }
 
@@ -3707,10 +3742,10 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. The same reason answers a grant or a withdrawal of an organization's consent when the policy service has not applied it in that time: the half is stored and stays so, and until the service applies it the policy service decides by the consents it last held. Repeating the request changes nothing. The answer names the organization that granted or withdrew in `resource`. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
-	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into, deleted, or granted or withdrew consent for, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
+	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
 	Resource *string `json:"resource,omitempty"`
 }
 
@@ -4630,30 +4665,12 @@ type OrgBotAccessList struct {
 	Entries []OrgBotAccess `json:"entries"`
 }
 
-// OrgConsent One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses.
-type OrgConsent struct {
-	// GrantedHere The path organization's half stands.
-	GrantedHere bool `json:"grantedHere"`
-
-	// GrantedThere The other organization's half stands.
-	GrantedThere bool `json:"grantedThere"`
-
-	// OrgGrn Example: grn:root/iam/org/globex
-	OrgGrn string `json:"orgGrn"`
-
-	// Stands Both halves stand, so messages may cross.
-	Stands bool `json:"stands"`
-}
-
 // OrgDeletionCounts How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
 //
 // A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 type OrgDeletionCounts struct {
 	// Agents Agents, each taking its operator assignment with it.
 	Agents int `json:"agents"`
-
-	// Consents Cross-organization consent relations this organization is a side of (ADR-0035). Each is a pair, so deleting this organization removes it for the other organization too, which loses the relation without acting.
-	Consents int `json:"consents"`
 
 	// Groups Groups, each taking its membership rows with it.
 	Groups int `json:"groups"`
@@ -5581,9 +5598,6 @@ type OrderFileID = string
 // Org defines model for org.
 type Org = string
 
-// OtherSlug defines model for other.
-type OtherSlug = string
-
 // PageBefore defines model for pageBefore.
 type PageBefore = time.Time
 
@@ -6074,6 +6088,9 @@ type ApproveAgentEnrollmentJSONRequestBody = AgentEnrollmentApproval
 
 // RenameAgentJSONRequestBody defines body for RenameAgent for application/json ContentType.
 type RenameAgentJSONRequestBody = AgentPatch
+
+// SetAgentContactJSONRequestBody defines body for SetAgentContact for application/json ContentType.
+type SetAgentContactJSONRequestBody = AgentContact
 
 // CreateAppJSONRequestBody defines body for CreateApp for application/json ContentType.
 type CreateAppJSONRequestBody = AppRegistration
@@ -7230,6 +7247,24 @@ type ClientInterface interface {
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgent(ctx context.Context, org Org, agentSlug AgentSlug, body RenameAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetAgentContactWithBody Make an agent's contact public or private. Requires `iam:bot.configure`.
+	//
+	// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+	SetAgentContactWithBody(ctx context.Context, org Org, agentSlug AgentSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetAgentContact Make an agent's contact public or private. Requires `iam:bot.configure`.
+	//
+	// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+	SetAgentContact(ctx context.Context, org Org, agentSlug AgentSlug, body SetAgentContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAgentEvents List an agent's recent changes of state. Requires the `member` role.
 	//
 	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
@@ -7467,18 +7502,18 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
 	ListChatMessages(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	// PostChatMessageWithBody Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
 	PostChatMessageWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	// PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7491,27 +7526,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListOrgConsents List the org's cross-organization consents. Requires the `admin` role.
-	//
-	// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
-	//
-	// Corresponds with GET /orgs/{org}/consents (the `ListOrgConsents` operationId).
-	ListOrgConsents(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// WithdrawOrgConsent Withdraw the org's half of a cross-organization consent. Requires the `admin` role.
-	//
-	// Clears this organization's own half (ADR-0035). The relation falls at once — a message that no longer has both halves is refused back to its sender — and the other organization's half keeps standing for a later re-grant to join. Withdrawing a half already down changes nothing.
-	//
-	// Corresponds with DELETE /orgs/{org}/consents/{other} (the `WithdrawOrgConsent` operationId).
-	WithdrawOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GrantOrgConsent Grant the org's half of a cross-organization consent. Requires the `admin` role.
-	//
-	// Stands this organization's half of the pair (ADR-0035). The relation stands — and messages may cross in either direction — once the other organization has granted its own half. Granting a half that already stands only re-stamps it.
-	//
-	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
-	GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkMemory List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -9214,7 +9228,7 @@ type ClientInterface interface {
 
 	// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
 	//
-	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9223,7 +9237,7 @@ type ClientInterface interface {
 
 	// PostBotChatMessage Say something as the registered bot. Presents the bot's credential.
 	//
-	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11553,6 +11567,44 @@ func (c *Client) RenameAgent(ctx context.Context, org Org, agentSlug AgentSlug, 
 	return c.Client.Do(req)
 }
 
+// SetAgentContactWithBody Make an agent's contact public or private. Requires `iam:bot.configure`.
+//
+// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+func (c *Client) SetAgentContactWithBody(ctx context.Context, org Org, agentSlug AgentSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAgentContactRequestWithBody(c.Server, org, agentSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetAgentContact Make an agent's contact public or private. Requires `iam:bot.configure`.
+//
+// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+func (c *Client) SetAgentContact(ctx context.Context, org Org, agentSlug AgentSlug, body SetAgentContactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAgentContactRequest(c.Server, org, agentSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListAgentEvents List an agent's recent changes of state. Requires the `member` role.
 //
 // The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
@@ -12090,9 +12142,9 @@ func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChat
 	return c.Client.Do(req)
 }
 
-// PostChatMessageWithBody Say something to a member, a bot or a group. Requires `iam:chat.post`.
+// PostChatMessageWithBody Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes any type of body and a specified content type.
 //
@@ -12109,9 +12161,9 @@ func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentTy
 	return c.Client.Do(req)
 }
 
-// PostChatMessage Say something to a member, a bot or a group. Requires `iam:chat.post`.
+// PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12135,57 +12187,6 @@ func (c *Client) PostChatMessage(ctx context.Context, org Org, body PostChatMess
 // Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
 func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadChatRequest(c.Server, org, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ListOrgConsents List the org's cross-organization consents. Requires the `admin` role.
-//
-// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
-//
-// Corresponds with GET /orgs/{org}/consents (the `ListOrgConsents` operationId).
-func (c *Client) ListOrgConsents(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListOrgConsentsRequest(c.Server, org)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// WithdrawOrgConsent Withdraw the org's half of a cross-organization consent. Requires the `admin` role.
-//
-// Clears this organization's own half (ADR-0035). The relation falls at once — a message that no longer has both halves is refused back to its sender — and the other organization's half keeps standing for a later re-grant to join. Withdrawing a half already down changes nothing.
-//
-// Corresponds with DELETE /orgs/{org}/consents/{other} (the `WithdrawOrgConsent` operationId).
-func (c *Client) WithdrawOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewWithdrawOrgConsentRequest(c.Server, org, otherSlug)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// GrantOrgConsent Grant the org's half of a cross-organization consent. Requires the `admin` role.
-//
-// Stands this organization's half of the pair (ADR-0035). The relation stands — and messages may cross in either direction — once the other organization has granted its own half. Granting a half that already stands only re-stamps it.
-//
-// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
-func (c *Client) GrantOrgConsent(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGrantOrgConsentRequest(c.Server, org, otherSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -15997,7 +15998,7 @@ func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBot
 
 // PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
 //
-// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
 // Takes any type of body and a specified content type.
 //
@@ -16016,7 +16017,7 @@ func (c *Client) PostBotChatMessageWithBody(ctx context.Context, org Org, regist
 
 // PostBotChatMessage Say something as the registered bot. Presents the bot's credential.
 //
-// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20145,6 +20146,60 @@ func NewRenameAgentRequestWithBody(server string, org Org, agentSlug AgentSlug, 
 	return req, nil
 }
 
+// NewSetAgentContactRequest calls the generic SetAgentContact builder with application/json body
+func NewSetAgentContactRequest(server string, org Org, agentSlug AgentSlug, body SetAgentContactJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetAgentContactRequestWithBody(server, org, agentSlug, "application/json", bodyReader)
+}
+
+// NewSetAgentContactRequestWithBody constructs an http.Request for the SetAgentContact method, with any body, and a specified content type
+func NewSetAgentContactRequestWithBody(server string, org Org, agentSlug AgentSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "agent", agentSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/orgs/" + pathParam0 + "/agents/" + pathParam1 + "/contact"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListAgentEventsRequest constructs an http.Request for the ListAgentEvents method
 func NewListAgentEventsRequest(server string, org Org, agentSlug AgentSlug, params *ListAgentEventsParams) (*http.Request, error) {
 	var err error
@@ -21441,122 +21496,6 @@ func NewReadChatRequest(server string, org Org, params *ReadChatParams) (*http.R
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListOrgConsentsRequest constructs an http.Request for the ListOrgConsents method
-func NewListOrgConsentsRequest(server string, org Org) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/orgs/" + pathParam0 + "/consents"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewWithdrawOrgConsentRequest constructs an http.Request for the WithdrawOrgConsent method
-func NewWithdrawOrgConsentRequest(server string, org Org, otherSlug OtherSlug) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "other", otherSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/orgs/" + pathParam0 + "/consents/" + pathParam1
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGrantOrgConsentRequest constructs an http.Request for the GrantOrgConsent method
-func NewGrantOrgConsentRequest(server string, org Org, otherSlug OtherSlug) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "other", otherSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/orgs/" + pathParam0 + "/consents/" + pathParam1
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -32156,6 +32095,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /orgs/{org}/agents/{agent} (the `RenameAgent` operationId).
 	RenameAgentWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, body RenameAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameAgentResponse, error)
 
+	// SetAgentContactWithBodyWithResponse Make an agent's contact public or private. Requires `iam:bot.configure`.
+	//
+	// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+	SetAgentContactWithBodyWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAgentContactResponse, error)
+
+	// SetAgentContactWithResponse Make an agent's contact public or private. Requires `iam:bot.configure`.
+	//
+	// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+	SetAgentContactWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, body SetAgentContactJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAgentContactResponse, error)
+
 	// ListAgentEventsWithResponse List an agent's recent changes of state. Requires the `member` role.
 	//
 	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
@@ -32429,18 +32386,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/chat/messages (the `ListChatMessages` operationId).
 	ListChatMessagesWithResponse(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*ListChatMessagesResponse, error)
 
-	// PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	// PostChatMessageWithBodyWithResponse Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/chat/messages (the `PostChatMessage` operationId).
 	PostChatMessageWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostChatMessageResponse, error)
 
-	// PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+	// PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32455,33 +32412,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChatWithResponse(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*ReadChatResponse, error)
-
-	// ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
-	//
-	// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /orgs/{org}/consents (the `ListOrgConsents` operationId).
-	ListOrgConsentsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgConsentsResponse, error)
-
-	// WithdrawOrgConsentWithResponse Withdraw the org's half of a cross-organization consent. Requires the `admin` role.
-	//
-	// Clears this organization's own half (ADR-0035). The relation falls at once — a message that no longer has both halves is refused back to its sender — and the other organization's half keeps standing for a later re-grant to join. Withdrawing a half already down changes nothing.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /orgs/{org}/consents/{other} (the `WithdrawOrgConsent` operationId).
-	WithdrawOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*WithdrawOrgConsentResponse, error)
-
-	// GrantOrgConsentWithResponse Grant the org's half of a cross-organization consent. Requires the `admin` role.
-	//
-	// Stands this organization's half of the pair (ADR-0035). The relation stands — and messages may cross in either direction — once the other organization has granted its own half. Granting a half that already stands only re-stamps it.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
-	GrantOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*GrantOrgConsentResponse, error)
 
 	// ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -34376,7 +34306,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
 	//
-	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34385,7 +34315,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's credential.
 	//
-	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -39562,6 +39492,75 @@ func (r RenameAgentResponse) ContentType() string {
 	return ""
 }
 
+type SetAgentContactResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Agent
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetAgentContactResponse) GetJSON200() *Agent {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetAgentContactResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetAgentContactResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetAgentContactResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetAgentContactResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SetAgentContactResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetAgentContactResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetAgentContactResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetAgentContactResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListAgentEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41434,199 +41433,6 @@ func (r ReadChatResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReadChatResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListOrgConsentsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]OrgConsent
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *Error
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListOrgConsentsResponse) GetJSON200() *[]OrgConsent {
-	return r.JSON200
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r ListOrgConsentsResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ListOrgConsentsResponse) GetJSON403() *Error {
-	return r.JSON403
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ListOrgConsentsResponse) GetJSON404() *Error {
-	return r.JSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r ListOrgConsentsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListOrgConsentsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListOrgConsentsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListOrgConsentsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type WithdrawOrgConsentResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *Error
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *Error
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r WithdrawOrgConsentResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r WithdrawOrgConsentResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r WithdrawOrgConsentResponse) GetJSON403() *Error {
-	return r.JSON403
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r WithdrawOrgConsentResponse) GetJSON404() *Error {
-	return r.JSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r WithdrawOrgConsentResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r WithdrawOrgConsentResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r WithdrawOrgConsentResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r WithdrawOrgConsentResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GrantOrgConsentResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *OrgConsent
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *Error
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GrantOrgConsentResponse) GetJSON200() *OrgConsent {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GrantOrgConsentResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GrantOrgConsentResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GrantOrgConsentResponse) GetJSON403() *Error {
-	return r.JSON403
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GrantOrgConsentResponse) GetJSON404() *Error {
-	return r.JSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r GrantOrgConsentResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GrantOrgConsentResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GrantOrgConsentResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GrantOrgConsentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -57146,6 +56952,36 @@ func (c *ClientWithResponses) RenameAgentWithResponse(ctx context.Context, org O
 	return ParseRenameAgentResponse(rsp)
 }
 
+// SetAgentContactWithBodyWithResponse Make an agent's contact public or private. Requires `iam:bot.configure`.
+//
+// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+func (c *ClientWithResponses) SetAgentContactWithBodyWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAgentContactResponse, error) {
+	rsp, err := c.SetAgentContactWithBody(ctx, org, agentSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAgentContactResponse(rsp)
+}
+
+// SetAgentContactWithResponse Make an agent's contact public or private. Requires `iam:bot.configure`.
+//
+// Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /orgs/{org}/agents/{agent}/contact (the `SetAgentContact` operationId).
+func (c *ClientWithResponses) SetAgentContactWithResponse(ctx context.Context, org Org, agentSlug AgentSlug, body SetAgentContactJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAgentContactResponse, error) {
+	rsp, err := c.SetAgentContact(ctx, org, agentSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAgentContactResponse(rsp)
+}
+
 // ListAgentEventsWithResponse List an agent's recent changes of state. Requires the `member` role.
 //
 // The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
@@ -57599,9 +57435,9 @@ func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, 
 	return ParseListChatMessagesResponse(rsp)
 }
 
-// PostChatMessageWithBodyWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+// PostChatMessageWithBodyWithResponse Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57614,9 +57450,9 @@ func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Co
 	return ParsePostChatMessageResponse(rsp)
 }
 
-// PostChatMessageWithResponse Say something to a member, a bot or a group. Requires `iam:chat.post`.
+// PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -57642,51 +57478,6 @@ func (c *ClientWithResponses) ReadChatWithResponse(ctx context.Context, org Org,
 		return nil, err
 	}
 	return ParseReadChatResponse(rsp)
-}
-
-// ListOrgConsentsWithResponse List the org's cross-organization consents. Requires the `admin` role.
-//
-// Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /orgs/{org}/consents (the `ListOrgConsents` operationId).
-func (c *ClientWithResponses) ListOrgConsentsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgConsentsResponse, error) {
-	rsp, err := c.ListOrgConsents(ctx, org, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListOrgConsentsResponse(rsp)
-}
-
-// WithdrawOrgConsentWithResponse Withdraw the org's half of a cross-organization consent. Requires the `admin` role.
-//
-// Clears this organization's own half (ADR-0035). The relation falls at once — a message that no longer has both halves is refused back to its sender — and the other organization's half keeps standing for a later re-grant to join. Withdrawing a half already down changes nothing.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /orgs/{org}/consents/{other} (the `WithdrawOrgConsent` operationId).
-func (c *ClientWithResponses) WithdrawOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*WithdrawOrgConsentResponse, error) {
-	rsp, err := c.WithdrawOrgConsent(ctx, org, otherSlug, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseWithdrawOrgConsentResponse(rsp)
-}
-
-// GrantOrgConsentWithResponse Grant the org's half of a cross-organization consent. Requires the `admin` role.
-//
-// Stands this organization's half of the pair (ADR-0035). The relation stands — and messages may cross in either direction — once the other organization has granted its own half. Granting a half that already stands only re-stamps it.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /orgs/{org}/consents/{other} (the `GrantOrgConsent` operationId).
-func (c *ClientWithResponses) GrantOrgConsentWithResponse(ctx context.Context, org Org, otherSlug OtherSlug, reqEditors ...RequestEditorFn) (*GrantOrgConsentResponse, error) {
-	rsp, err := c.GrantOrgConsent(ctx, org, otherSlug, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGrantOrgConsentResponse(rsp)
 }
 
 // ListCoworkMemoryWithResponse List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
@@ -60842,7 +60633,7 @@ func (c *ClientWithResponses) ListBotChatMessagesWithResponse(ctx context.Contex
 
 // PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
 //
-// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -60857,7 +60648,7 @@ func (c *ClientWithResponses) PostBotChatMessageWithBodyWithResponse(ctx context
 
 // PostBotChatMessageWithResponse Say something as the registered bot. Presents the bot's credential.
 //
-// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -65334,6 +65125,60 @@ func ParseRenameAgentResponse(rsp *http.Response) (*RenameAgentResponse, error) 
 	return response, nil
 }
 
+// ParseSetAgentContactResponse parses an HTTP response from a SetAgentContactWithResponse call
+func ParseSetAgentContactResponse(rsp *http.Response) (*SetAgentContactResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetAgentContactResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Agent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListAgentEventsResponse parses an HTTP response from a ListAgentEventsWithResponse call
 func ParseListAgentEventsResponse(rsp *http.Response) (*ListAgentEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -66828,157 +66673,6 @@ func ParseReadChatResponse(rsp *http.Response) (*ReadChatResponse, error) {
 			return nil, err
 		}
 		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListOrgConsentsResponse parses an HTTP response from a ListOrgConsentsWithResponse call
-func ParseListOrgConsentsResponse(rsp *http.Response) (*ListOrgConsentsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListOrgConsentsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []OrgConsent
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseWithdrawOrgConsentResponse parses an HTTP response from a WithdrawOrgConsentWithResponse call
-func ParseWithdrawOrgConsentResponse(rsp *http.Response) (*WithdrawOrgConsentResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &WithdrawOrgConsentResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGrantOrgConsentResponse parses an HTTP response from a GrantOrgConsentWithResponse call
-func ParseGrantOrgConsentResponse(rsp *http.Response) (*GrantOrgConsentResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GrantOrgConsentResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest OrgConsent
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
 
 	}
 

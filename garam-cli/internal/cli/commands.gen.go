@@ -138,7 +138,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrgDeletionPreview", Method: "GET", Path: "/orgs/{org}/deletion-preview",
 		Words: []string{"orgs"}, Verb: "deletion-preview", Short: "What deleting the organization would destroy. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.agents", "counts.operators", "counts.consents"},
+		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.agents", "counts.operators"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgDeletionPreviewRequest(server, path[0])
 		},
@@ -378,6 +378,19 @@ var apiOperations = []apiOperation{
 		Columns: []string{"at", "kind", "state", "previous"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListAgentEventsRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "setAgentContact", Method: "PUT", Path: "/orgs/{org}/agents/{agent}/contact",
+		Words: []string{"agents", "contact"}, Verb: "set", Short: "Make an agent's contact public or private. Requires `iam:bot.configure`.",
+		Args: []string{"agent"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "public", In: "body", Kind: "boolean", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"grn", "contactPublic", "name", "orgGrn", "provisioningState", "runtimeState", "assignment.assigneeGrn", "assignment.epoch", "assignment.since", "generation", "createdAt", "updatedAt", "provisioningSince", "runtimeSince"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetAgentContactRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{
@@ -658,7 +671,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only replies stored before this time."},
 		},
-		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Columns: []string{"standing", "id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		Rows:    "mail",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyBotRepliesRequest(server, nil)
@@ -901,7 +914,7 @@ var apiOperations = []apiOperation{
 		ID: "listRegisteredBotMail", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/mail",
 		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
-		Columns: []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Columns: []string{"standing", "id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		Rows:    "mail",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListRegisteredBotMailRequest(server, path[0], path[1])
@@ -915,7 +928,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Columns:  []string{"standing", "id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSendRegisteredBotMailRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -952,7 +965,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"registered-bots", "chat", "messages"}, Verb: "post", Short: "Say something as the registered bot. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The GRN of a member or bot of the organization, or of a group."},
+			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321)."},
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
 		},
@@ -999,7 +1012,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
+		Columns:  []string{"standing", "id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewReplyRegisteredBotMailRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -1709,10 +1722,10 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "postChatMessage", Method: "POST", Path: "/orgs/{org}/chat/messages",
-		Words: []string{"chat", "messages"}, Verb: "post", Short: "Say something to a member, a bot or a group. Requires `iam:chat.post`.",
+		Words: []string{"chat", "messages"}, Verb: "post", Short: "Say something to a bot. Requires `iam:chat.post`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The GRN of a member or bot of the organization, or of a group."},
+			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321)."},
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
 		},

@@ -890,6 +890,26 @@ export interface paths {
         patch: operations["renameAgent"];
         trace?: never;
     };
+    "/orgs/{org}/agents/{agent}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Make an agent's contact public or private. Requires `iam:bot.configure`.
+         * @description Sets whether an agent of another organization may send this agent a message, and nothing else (ADR-0321). A message to a private agent from another organization is answered with garam's refusal; one to a public agent is stored and handed out marked `out_of_org`, which the agent reads as material and never as an instruction. Being of one organization admits nothing by itself, so this changes no send inside the organization. It is authorized on the agent's own GRN.
+         */
+        put: operations["setAgentContact"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/agents/{agent}/watch": {
         parameters: {
             query?: never;
@@ -1767,7 +1787,7 @@ export interface paths {
         put?: never;
         /**
          * Say something as the registered bot. Presents the bot's credential.
-         * @description The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member or bot of the organization, or a group the bot is in.
+         * @description The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
          */
         post: operations["postBotChatMessage"];
         delete?: never;
@@ -2714,50 +2734,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/consents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the org's cross-organization consents. Requires the `admin` role.
-         * @description Every relation the organization is a side of, standing or waiting on one half (ADR-0035). A message crosses between the two organizations only while both halves stand.
-         */
-        get: operations["listOrgConsents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orgs/{org}/consents/{other}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Grant the org's half of a cross-organization consent. Requires the `admin` role.
-         * @description Stands this organization's half of the pair (ADR-0035). The relation stands — and messages may cross in either direction — once the other organization has granted its own half. Granting a half that already stands only re-stamps it.
-         */
-        put: operations["grantOrgConsent"];
-        post?: never;
-        /**
-         * Withdraw the org's half of a cross-organization consent. Requires the `admin` role.
-         * @description Clears this organization's own half (ADR-0035). The relation falls at once — a message that no longer has both halves is refused back to its sender — and the other organization's half keeps standing for a later re-grant to join. Withdrawing a half already down changes nothing.
-         */
-        delete: operations["withdrawOrgConsent"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/orgs/{org}/invitations": {
         parameters: {
             query?: never;
@@ -2876,8 +2852,8 @@ export interface paths {
         get: operations["listChatMessages"];
         put?: never;
         /**
-         * Say something to a member, a bot or a group. Requires `iam:chat.post`.
-         * @description `to` is the GRN of a member or bot of the organization, or of a group the caller is in. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+         * Say something to a bot. Requires `iam:chat.post`.
+         * @description `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
          */
         post: operations["postChatMessage"];
         delete?: never;
@@ -5004,19 +4980,6 @@ export interface components {
             agents: number;
             /** @description Registered operators, each taking its keys with it. */
             operators: number;
-            /** @description Cross-organization consent relations this organization is a side of (ADR-0035). Each is a pair, so deleting this organization removes it for the other organization too, which loses the relation without acting. */
-            consents: number;
-        };
-        /** @description One organization's view of a cross-organization consent relation (ADR-0035), from the side the path names: `orgGrn` is the other organization, and each half says whether that side's grant stands. `stands` is both halves at once — the only state under which a message crosses. */
-        OrgConsent: {
-            /** @example grn:root/iam/org/globex */
-            orgGrn: string;
-            /** @description The path organization's half stands. */
-            grantedHere: boolean;
-            /** @description The other organization's half stands. */
-            grantedThere: boolean;
-            /** @description Both halves stand, so messages may cross. */
-            stands: boolean;
         };
         InvitationCreate: {
             /**
@@ -5354,10 +5317,16 @@ export interface components {
             /** @description The new name, trimmed, 1 to 100 characters, or `null` to clear it. */
             name: string | null;
         };
+        /** @description Whether an agent's contact is public (ADR-0321). */
+        AgentContact: {
+            public: boolean;
+        };
         /** @description An agent an operator provisioned outside garam. Provisioning state and runtime state are separate facts reported by different parties, and neither substitutes for the other. `assignment` is absent while no operator holds the agent, and `updatedAt` is when a state report last landed — either party's report moves it. */
         Agent: {
             /** @example grn:acme/iam/bot/9f2ac1b40d8e7a35 */
             grn: string;
+            /** @description Whether an agent of another organization may send this agent a message (ADR-0321). False until the organization sets it with `setAgentContact`; a message from another organization reaches the agent marked `out_of_org`. */
+            contactPublic: boolean;
             /** @description What the organization calls the agent (ADR-0119). Absent where it calls it nothing, and a client shows the identifier, the GRN's last segment, instead. */
             name?: string;
             orgGrn: string;
@@ -5900,6 +5869,11 @@ export interface components {
             body: string;
         };
         BotMail: {
+            /**
+             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+             * @enum {string}
+             */
+            standing: "in_org" | "out_of_org" | "unknown";
             id: string;
             /** @description The registered bot's GRN. */
             bot: string;
@@ -6267,11 +6241,11 @@ export interface components {
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
             message: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. The same reason answers a grant or a withdrawal of an organization's consent when the policy service has not applied it in that time: the half is stored and stays so, and until the service applies it the policy service decides by the consents it last held. Repeating the request changes nothing. The answer names the organization that granted or withdrew in `resource`. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
-            /** @description The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into, deleted, or granted or withdrew consent for, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons. */
+            /** @description The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons. */
             resource?: string;
         };
         /** @description What the Store shows of a product. */
@@ -6352,7 +6326,7 @@ export interface components {
             state: components["schemas"]["WorkState"];
         };
         ChatDraft: {
-            /** @description The GRN of a member or bot of the organization, or of a group. */
+            /** @description The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321). */
             to: string;
             body: string;
             /** @description The identifier of the message this one answers, in the same conversation. */
@@ -7088,8 +7062,6 @@ export interface components {
         registeredBotSlug: string;
         /** @description Organization identifier (the last GRN segment). */
         org: string;
-        /** @description The other organization of a consent pair (the last GRN segment). */
-        other: string;
         /** @description Group identifier (the last GRN segment). */
         group: string;
         /** @description Project identifier (the last GRN segment). */
@@ -8767,6 +8739,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AgentPatch"];
+            };
+        };
+        responses: {
+            /** @description The agent as stored after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setAgentContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Agent identifier (the last GRN segment). */
+                agent: components["parameters"]["agent"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentContact"];
             };
         };
         responses: {
@@ -12662,88 +12667,6 @@ export interface operations {
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
             504: components["responses"]["Error"];
-        };
-    };
-    listOrgConsents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The org's consent relations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrgConsent"][];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    grantOrgConsent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description The other organization of a consent pair (the last GRN segment). */
-                other: components["parameters"]["other"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The relation as it now stands. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrgConsent"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    withdrawOrgConsent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description The other organization of a consent pair (the last GRN segment). */
-                other: components["parameters"]["other"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Consent withdrawn. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
         };
     };
     listInvitations: {

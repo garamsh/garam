@@ -133,6 +133,8 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0091` — A create under another workload replaces it and keeps the data volume, and only another data volume is refused
 - `0093` — A workspace its place stopped runs again once, on a word in the Bot's spec given after the stop
 - `0094` — A larger disk grows a workspace's data volume in place where the provider reports it, and a smaller one stays refused
+- `0099` — A desktop Bot's engine runs unmodified on the PC's own login, with the whole process in an OS sandbox
+- `0100` — The PC daemon runs as the signed-in user's own service
 
 ### Modules
 

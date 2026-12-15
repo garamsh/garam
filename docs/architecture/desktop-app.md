@@ -575,6 +575,14 @@ choices. The app sets that choice per bot and for the PC.
 
 ## Where a bot lives
 
+A personal bot lives on its owner's PC alone, and the choice of a
+cluster below is in the code until #2989 removes it
+([ADR-0323](./adr/0323-a-personal-bot-runs-only-on-its-owners-pc-and-servers-and-clusters-hold-an-organizations-things-alone.md)).
+An organization's bot lives on a cluster the organization registered or
+on a desktop connected to it, with no default cluster offered
+([ADR-0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md),
+#2996).
+
 A bot lives on this PC, and a signed-in person may also place it on
 their own instance of the default cluster
 ([ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md))
@@ -840,6 +848,9 @@ account's places and bots are is the platform's.
 - [ADR-0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)
   — a person registers a cluster of their own and places a personal
   bot on it, which the bot's screen offers beside the default cluster
+- [ADR-0323](./adr/0323-a-personal-bot-runs-only-on-its-owners-pc-and-servers-and-clusters-hold-an-organizations-things-alone.md)
+  — a personal bot runs only on its owner's PC; supersedes ADR-0252 and
+  ADR-0254
 - [ADR-0211](./adr/0211-the-desktop-app-requires-interface-12-0-1-or-later-and-0-2-to-stop-a-bot-after-its-task.md)
   — the releases of interface 12 the app requires
 - [ADR-0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)

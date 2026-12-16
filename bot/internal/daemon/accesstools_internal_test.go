@@ -220,10 +220,70 @@ func TestAccessServer_WaitsForABotThatDeclaresAToolWithAServer(t *testing.T) {
 }
 
 // A workspace the provider holds without the socket directory, made before the daemon served tool
-// sockets, is made again at the first acquire after the upgrade, with its data deleted and the
-// remake logged, so its Bot reaches its garam-mode tools at once; a later acquire keeps it.
-func TestAccessServer_RemakesAWorkspaceMadeWithoutTheSocketDirectoryOnce(t *testing.T) {
+// sockets, is replaced at the first acquire after the upgrade with its data kept, so its Bot
+// reaches its garam-mode tools at once; a later acquire keeps it.
+func TestAccessServer_ReplacesAWorkspaceMadeWithoutTheSocketDirectoryOnce(t *testing.T) {
 	s, place, provider, _ := socketAccess(t, v1alpha1.PlacePC, hubBot)
+	tools := s.tools
+	s.tools = nil
+	key := newKey(t)
+	acquired(t, s, place, key)
+	made, err := provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, made, 1)
+	require.Empty(t, made[0].Spec.SocketDirs)
+	name := made[0].Name
+	require.NoError(t, provider.WriteFile(t.Context(), name, "/workspace/notes.txt", []byte("before")))
+	var log bytes.Buffer
+	s.log = slog.New(slog.NewTextHandler(&log, nil))
+	s.tools = tools
+
+	ws := acquired(t, s, place, key)
+	assert.Equal(t, []access.Tool{{Name: "hub", Socket: ToolSocketDir + "/hub"}}, ws.Tools)
+	made, err = provider.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, made, 1, "the workspace is replaced, not added")
+	assert.Equal(t, []workspace.SocketDir{{Host: s.tools.dirOf(name), Path: ToolSocketDir}}, made[0].Spec.SocketDirs)
+	content, err := provider.ReadFile(t.Context(), name, "/workspace/notes.txt")
+	require.NoError(t, err, "the replacement keeps the data volume")
+	assert.Equal(t, "before", string(content))
+	assert.NotContains(t, log.String(), "made again", "an in-place replacement is no remake")
+
+	require.NoError(t, provider.WriteFile(t.Context(), name, "/workspace/notes.txt", []byte("after")))
+	acquired(t, s, place, key)
+	content, err = provider.ReadFile(t.Context(), name, "/workspace/notes.txt")
+	require.NoError(t, err, "a workspace that binds the directory is kept")
+	assert.Equal(t, "after", string(content))
+	assert.NotContains(t, log.String(), "made again", "%s", log.String())
+	status, body := sessionTokens(t, s, place, key)
+	require.Equal(t, http.StatusOK, status, "tokens: %s", body)
+	var session access.SessionTokens
+	require.NoError(t, json.Unmarshal(body, &session))
+	assert.Contains(t, session.Tools, "hub")
+}
+
+// refusingProvider is a workspacefake whose Create refuses a Create that would change the workload
+// of a workspace it holds with ErrConflict, as naru does: naru's Machine API changes no Machine
+// (the refusal naruworkspace's conformance names). Get and Delete answer through, so the daemon
+// can re-Get the held workspace to judge its data volume, and delete it.
+type refusingProvider struct {
+	*workspacefake.Provider
+}
+
+func (p *refusingProvider) Create(ctx context.Context, name workspace.Name, spec workspace.Spec) (workspace.Workspace, bool, error) {
+	held, err := p.Provider.Get(ctx, name)
+	if err == nil && !workspace.SameSpec(held.Spec, spec) && workspace.DataDifference(held.Spec, spec) == "" {
+		return workspace.Workspace{}, false, workspace.ErrConflict
+	}
+	return p.Provider.Create(ctx, name, spec)
+}
+
+// A provider that refuses the replacement of a held workload has its workspace deleted and made
+// again, its data deleted and the remake logged, at the acquire where the Bot's socket directory
+// first appears (garamsh/garam#2934).
+func TestAccessServer_MakesAgainTheWorkspaceOfAProviderThatRefusesReplacement(t *testing.T) {
+	s, place, provider, _ := socketAccess(t, v1alpha1.PlacePC, hubBot)
+	s.providers["container"].Provider = &refusingProvider{provider}
 	tools := s.tools
 	s.tools = nil
 	key := newKey(t)
@@ -245,22 +305,11 @@ func TestAccessServer_RemakesAWorkspaceMadeWithoutTheSocketDirectoryOnce(t *test
 	require.Len(t, made, 1, "the workspace is made again, not added")
 	assert.Equal(t, []workspace.SocketDir{{Host: s.tools.dirOf(name), Path: ToolSocketDir}}, made[0].Spec.SocketDirs)
 	_, err = provider.ReadFile(t.Context(), name, "/workspace/notes.txt")
-	require.ErrorIs(t, err, workspace.ErrFileNotFound, "the data goes with the old workspace")
-	assert.Equal(t, 1, strings.Count(log.String(), "made without the tool socket directory is made again"), "%s", log.String())
+	require.ErrorIs(t, err, workspace.ErrFileNotFound, "the remake deletes the data, the provider's refusal leaving no data volume to keep")
+	assert.Contains(t, log.String(), "a workspace made without the tool socket directory is made again, and its data is deleted", "%s", log.String())
 	assert.Contains(t, log.String(), "bot=ada")
 	assert.Contains(t, log.String(), "workspace="+string(name))
-
-	require.NoError(t, provider.WriteFile(t.Context(), name, "/workspace/notes.txt", []byte("after")))
-	acquired(t, s, place, key)
-	content, err := provider.ReadFile(t.Context(), name, "/workspace/notes.txt")
-	require.NoError(t, err, "a workspace that binds the directory is kept")
-	assert.Equal(t, "after", string(content))
-	assert.Equal(t, 1, strings.Count(log.String(), "made again"), "%s", log.String())
-	status, body := sessionTokens(t, s, place, key)
-	require.Equal(t, http.StatusOK, status, "tokens: %s", body)
-	var session access.SessionTokens
-	require.NoError(t, json.Unmarshal(body, &session))
-	assert.Contains(t, session.Tools, "hub")
+	assert.Contains(t, log.String(), "provider=container")
 }
 
 // A workspace made while the daemon served tool sockets is kept, with its data and the directory it

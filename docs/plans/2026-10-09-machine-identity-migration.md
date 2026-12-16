@@ -1,7 +1,7 @@
 # Machine Identity Migration
 
 The order Garam, the Operator and Sherlock adopt machine authentication
-and common agent enrollment, and the evidence required before removal.
+and common bot enrollment, and the evidence required before removal.
 
 Garam facts checked at `3beb1569b804f6461b2e956601e2a0377b81152e`,
 except those attributed to #1356, which were checked at the head of the
@@ -43,7 +43,7 @@ short-lived tokens, server TLS, audiences or fences. ADR-0101's signed
 messages and Garam's signing-private-key custody remain separate.
 
 Garam adds support first and keeps the existing cohorts. The Operator
-then cuts over both binaries and rendered agent credentials in one
+then cuts over both binaries and rendered bot credentials in one
 coordinated release with one authentication mode. Operator ADR-0068
 forbids development compatibility paths: no dual-auth switch or silent
 fallback is introduced there. Both upgrade orders must be measured
@@ -68,9 +68,9 @@ The checked Garam revision contains all four G1 steps:
 | Step | Current implementation and evidence |
 |---|---|
 | G1a | Operator shared-secret issuance/re-issue, one-hour exchange and per-request token reads: `platform/internal/operator/token.go`, `platform/internal/machineapi/identity.go`, migration 000038 |
-| G1b | Assignee-minted agent tokens, current epoch/lineage checks and `durable-delivery.v2`: `internal/agent/postgres_access_token.go`, migration 000039 |
+| G1b | Assignee-minted bot access tokens, current epoch/lineage checks and `durable-delivery.v2`: `internal/bot/postgres_access_token.go`, migration 000039 |
 | G1c | Token audience introspection, operation/execution/cutover/managed v2 values and audience foreign keys: `platform/internal/machineapi/contract.go`, migrations 000040/000041 |
-| G1d | Supervisor credential and token exchange, `standalone-enrollment.v2` and one-agent confinement: `platform/internal/machineapi/standalone.go`, `platform/internal/agent/supervisor_credential.go`, migration 000042 |
+| G1d | Supervisor credential and token exchange, `standalone-enrollment.v2` and one-bot confinement: `platform/internal/machineapi/standalone.go`, `platform/internal/bot/supervisor_credential.go`, migration 000042 |
 
 #1356 adds ADR-0102's Garam backend beside them: an issued RSA key
 whose public JWK alone is stored, the `machine-token.v2` private_key_jwt
@@ -147,7 +147,7 @@ wire authority remains `platform/api/machine.yaml`, not this plan.
 
 | Value | Migration treatment |
 |---|---|
-| `machine-token.v1` | Preserve existing operator/supervisor exchange and agent mint |
+| `machine-token.v1` | Preserve existing operator/supervisor exchange and bot mint |
 | `machine-token.v2` | Add Operator client credentials/private_key_jwt exchange; normal OAuth response and bounded replay-safe RS256 assertions |
 | `agent-enrollment.v1` | Add common approval/admission/delivery semantics, with authority/placement differences |
 | `managed-enrollment.v1`, `.v2` | Keep current managed cohorts until an explicitly tested replacement |
@@ -168,7 +168,7 @@ cohort only while Garam still serves it and its credentials remain
 valid; revocation is never undone to make rollback look successful.
 
 G3's observation includes registered-but-idle callers, standalone
-supervisors, hosted services, legacy agents and audience tokens. Require
+supervisors, hosted services, legacy bots and audience tokens. Require
 inventory evidence of each cohort's successful new-mode exchange,
 refresh and restart plus seven days of no old-authenticated requests;
 `garam_machine_requests_total` alone cannot detect an idle operator or
@@ -199,10 +199,10 @@ After Garam's additive contracts are deployed at the endpoint:
 3. O1 starts only with those files installed. Both binaries exchange
    fresh RS256 assertions at Garam for one-hour opaque tokens. The
    manager obtains a separate audience token for the hosted service;
-   that service introspects it and obtains a fresh agent-bound proof
+   that service introspects it and obtains a fresh bot-bound proof
    before every lifecycle/release/status/placement/credential decision,
    after long polling too, comparing the revision's epoch.
-4. Managed agents obtain scoped short-lived tokens under their current
+4. Managed bots obtain scoped short-lived tokens under their current
    epoch/lineage. The Operator keeps both Garam/control token copies
    current, atomically, and the adapter reads them per request.
    Placement retains its own life and digest; refresh is not new intent.
@@ -212,13 +212,13 @@ After Garam's additive contracts are deployed at the endpoint:
    it is not the token endpoint's audience or the fetch URL.
 6. Prove the new release's refresh/restart and key rotation before
    withdrawing old operator credentials. Removing an old API credential
-   alone does not recover an agent lineage; a suspected agent-token
+   alone does not recover a bot lineage; a suspected bot-token
    compromise requires separate authorized recovery.
 
 The assertion lives at most 60 seconds with 30 seconds of skew; the
 access token one hour; planned key overlap at most 24 hours. Access
 refresh is jittered between two thirds and three quarters of token life,
-leaving at least a quarter for propagation. Agent lifetime retains its
+leaving at least a quarter for propagation. Bot lifetime retains its
 20-minute to 24-hour bounds and one-hour default. Two audiences remain
 separate and ordinary refresh does not void an unexpired predecessor.
 
@@ -271,9 +271,9 @@ running direct Sherlock, with actual authority and runtime processes:
 | Replacement at expected epoch | Same GRN, raised epoch/new lineage; stale expected assignment refuses |
 | Old generation or lineage on open connection | Protected calls refuse; a current generation's control call succeeds |
 | Replacement racing an admitted write | Execution lock orders them; no replaced-generation write commits after replacement |
-| Direct runtime attachment | Runtime/memory stays in place; one-agent authority cannot enroll or access another agent and requires no Operator/Pod/Docker runner |
+| Direct runtime attachment | Runtime/memory stays in place; one-bot authority cannot enroll or access another bot and requires no Operator/Pod/Docker runner |
 | Writer ownership unknown or lost | No new activation or protected calls; no assertion an unobserved writer exited |
-| Lost agent token delivery | Assignee re-mints in current lineage, no enrollment replay or agent self-mint |
+| Lost bot access token delivery | Assignee re-mints in current lineage, no enrollment replay or bot self-mint |
 | Legacy standalone v2 replay | Existing credential re-issue/void behavior persists separately from common public retry |
 | Message, reply and restart | Stable signed identifiers/content, durable outbox and memory kept; no long-lived private key in runtime/adapter/workspace |
 
@@ -308,13 +308,13 @@ that would fail if the intended check were removed.
 | Compromise or lost PEM | Immediate replacement; old tokens refuse on an open connection, including raced exchanges |
 | Delete/re-register same operator_id | Old key, assertion and tokens cannot regain authentication through the new record |
 | API alias and versions | Bearer and Garam-Token give equal confinement/fencing; certificate+token or multiple credentials refuse; old v1/v2 controls remain unchanged |
-| Control audience | Manager token shown to control proves current controller/agent only by fresh introspection; never authorizes Garam API use there |
-| Custody and rate bounds | Public-only persistence and redacted logs; no private key on agents; documented exchange saturation returns 429 with Retry-After |
+| Control audience | Manager token shown to control proves current controller/bot only by fresh introspection; never authorizes Garam API use there |
+| Custody and rate bounds | Public-only persistence and redacted logs; no private key on bots; documented exchange saturation returns 429 with Retry-After |
 
 ## What is paired where
 
 - #1353 pairs ADR-0102 and the index with machine identity, operators,
-  agents, adapter, messaging, API surface, deployment contract and this
+  bots, adapter, messaging, API surface, deployment contract and this
   existing plan. ADR-0100 body remains frozen; its status records
   partial supersession for Operator long-lived credential issuance/
   exchange and separate target enrollment only. ADR-0101 stays accepted.

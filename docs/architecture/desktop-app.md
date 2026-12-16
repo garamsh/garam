@@ -610,7 +610,7 @@ in the same namespace `user-<id>`.
   `/v1/me/default-cluster/declarations`, and sending the settings again
   writes its next generation. Taking the bot off deletes the
   declaration. The bot of this PC is never changed by either.
-- The object carries the persona, the agent and the hosts the bot may
+- The object carries the persona, the bot and the hosts the bot may
   reach. The hub's tools, other tools served from the PC, secrets,
   services, harness accounts and the home workspace stay on this PC, and
   the screen says which of them stayed after each placement.

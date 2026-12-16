@@ -21,7 +21,7 @@ What the adapter garam ships must do, and what it rests on to do it.
 
 ## What it is
 
-garam is a message API and an agent platform speaks a different
+garam is a message API and a bot platform speaks a different
 protocol. The adapter is the piece between them: it long-polls garam,
 posts into the platform's gateway over loopback, watches the gateway's
 event stream, reports back, and forwards the replies the platform
@@ -32,38 +32,38 @@ library with a thin binary and an orchestrator deploys it
 ([ADR-0013](./adr/0013-agent-messaging.md)); we own its correctness and
 they own its placement.
 
-It runs beside exactly one agent, in that agent's pod. It has to,
+It runs beside exactly one bot, in that bot's pod. It has to,
 because the gateway binds loopback unless mTLS is configured (Sherlock
 at `sherlock@40ef7acd02d134037132b8179380f54c7286d9a8`, the historical
 reading §Foreign facts this rests on anchors) and because it must
-outlive the agent process during shutdown — a native sidecar rather than
+outlive the bot process during shutdown — a native sidecar rather than
 an ordinary container, for the reason in
 [ADR-0018](./adr/0018-delivery-acknowledgement.md).
 
-It reaches garam as the agent by presenting a short-lived agent token,
+It reaches garam as the bot by presenting a short-lived bot access token,
 read from a file before every call (§Token mode,
 [ADR-0100](./adr/0100-every-machine-caller-authenticates-with-a-garam-issued-credential-and-short-lived-tokens-over-server-tls.md)),
 and presents no certificate
 ([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)).
 It verifies garam's listener against the garam server root — one root
 every organization shares, separate from anything that authenticates
-the agent
+the bot
 ([ADR-0040](./adr/0040-a-pinned-garam-server-certificate-that-rotates-without-a-restart.md)).
 
 ## Token mode
 
-**Built (#1352).** The agent's assignee mints its tokens and keeps the
+**Built (#1352).** The bot's assignee mints its tokens and keeps the
 files current; the adapter reads them and never mints, so a stolen
 token cannot renew itself (ADR-0100 §Rejected alternatives). This
 section is the contract a deployment writes against: the Operator for a
-managed agent. garam runs no host supervisor that writes these files
+managed bot. garam runs no host supervisor that writes these files
 (ADR-0328). The tests named last hold it.
 
 | Setting | Holds | Where it is set |
 |---|---|---|
-| `GARAM_ADAPTER_TOKEN_FILE` | The agent token garam accepts: minted with no audience | Every adapter |
-| `GARAM_ADAPTER_CONTROL_TOKEN_FILE` | The token the lifecycle authority accepts: on a managed agent, an agent token minted with the control service as its audience; garam never issues the token a host supervisor drew, and runs no such supervisor (ADR-0328) | Every adapter, beside the three control settings |
-| `GARAM_ADAPTER_SERVER_ROOT_FILE` | The garam server root `mintAgentToken` answers as `serverRootPem` | Every adapter |
+| `GARAM_ADAPTER_TOKEN_FILE` | The bot access token garam accepts: minted with no audience | Every adapter |
+| `GARAM_ADAPTER_CONTROL_TOKEN_FILE` | The token the lifecycle authority accepts: on a managed bot, a bot access token minted with the control service as its audience; garam never issues the token a host supervisor drew, and runs no such supervisor (ADR-0328) | Every adapter, beside the three control settings |
+| `GARAM_ADAPTER_SERVER_ROOT_FILE` | The garam server root `mintBotAccessToken` answers as `serverRootPem` | Every adapter |
 | `GARAM_ADAPTER_CONTROL_ROOT_FILE` | The root the control service's serving certificate chains to | Every adapter |
 
 - **Both token files are required.** An adapter naming
@@ -72,7 +72,7 @@ managed agent. garam runs no host supervisor that writes these files
   (`platform/internal/cli/delivery.go`).
 - **The file format is the token alone**: `garam_at_` and 64 lowercase
   hex characters, which `platform/api/machine.yaml` spells for
-  `AgentToken`. Carriage returns and newlines after it are ignored; any
+  `BotAccessToken`. Carriage returns and newlines after it are ignored; any
   other whitespace, leading or inner, makes the file not a token. At
   most 1 KiB is read. The writer keeps each file readable by the
   adapter's account alone; the adapter does not check the mode.
@@ -83,7 +83,7 @@ managed agent. garam runs no host supervisor that writes these files
 - **A writer replaces a file by renaming within its directory**, so a
   reader sees the old token or the new one. A Kubernetes Secret volume
   swaps its files that way; the standalone supervisor's copy into the
-  container does not (`agents.md` §The host's runner), and the next rule
+  container does not (`bot-records.md` §The host's runner), and the next rule
   is what absorbs it.
 - **A file that is missing, part-written or anything but one token is
   undecided.** The call is not made, nothing is refused or paused, and
@@ -114,7 +114,7 @@ managed agent. garam runs no host supervisor that writes these files
   fence. While a definite refusal stands, that costs one request per
   refresh. After `iam:bot.recover`, garam has ended the activation, so
   the same generation and placement are refused again as ended, and the
-  agent resumes on the next generation or placement its assignee
+  bot resumes on the next generation or placement its assignee
   starts.
 
 `platform/internal/delivery/token_mode_test.go` holds the adapter's
@@ -129,14 +129,14 @@ replacement and a replay across restart, and
 
 **Built for the direct connector; consuming `agent-enrollment.v1` is
 unbuilt.** [ADR-0102](./adr/0102-an-operator-proves-its-identity-by-private-key-jwt-and-agents-share-enrollment.md)
-sets the target an adapter of a commonly enrolled agent meets. The
+sets the target an adapter of a commonly enrolled bot meets. The
 contract above is built on the v2 contracts, which ADR-0102 leaves
 unchanged. The direct connector
 [ADR-0111](./adr/0111-a-directly-attached-runtime-is-activated-by-a-one-agent-host-authority-on-the-generation-it-reports-and-its-store-lock.md)
 decides is that adapter, run as a host process with no new
 setting or route.
 
-- Managed and direct connectors hold agent API access scoped to the
+- Managed and direct connectors hold bot API access scoped to the
   current assignee, epoch and lineage; an Operator's long-lived PEM
   stays with the manager/control service, never this adapter, runtime
   or workspace. The direct connector can attach to an already-running
@@ -147,7 +147,7 @@ setting or route.
   separate; `Garam-Execution`, `Garam-Operation` and `Garam-Placement`
   retain the v2 meanings ADR-0100 gave them.
 - Activation still waits for lifecycle authority and exclusive writer
-  proof. Expired/stale agent API access pauses protected calls and
+  proof. Expired/stale bot API access pauses protected calls and
   preserves the outbox while the assignee refreshes the atomic token
   file; the adapter rereads it with bounded backoff. Resume only after
   current credential and execution binding are proved again, with a
@@ -157,7 +157,7 @@ setting or route.
   Runtime status reports and enrollment never activate by themselves.
 - Signed message content/signature travel unchanged to Sherlock, whose
   trusted issuer configuration and authenticated origin are separate
-  from the agent's Garam API token. Sherlock proposal
+  from the bot's Garam API token. Sherlock proposal
   [#1067](https://github.com/garamsh/sherlock/issues/1067) retains
   per-caller authorization above the platform; a local ACL needs a
   separate owner decision and is not a prerequisite of the tokens.
@@ -173,14 +173,14 @@ running Sherlock directly is the host's own.
   literal the runtime binds and the supervisor reads, and
   `GARAM_ADAPTER_OUTBOX_DIR` to the store's `outbox/`. The control
   settings name what the attach-mode supervisor writes into the
-  agent's directory: `control-root.pem`, `placement-token`,
-  `control-token`, `agent-token`, and the socket
+  bot's directory: `control-root.pem`, `placement-token`,
+  `control-token`, `bot-token`, and the socket
   `control/control.sock` beside the `https://supervisor` control URL
-  ([agents.md](./agents.md) §Attached to a direct runtime). It reads
+  ([bot-records.md](./bot-records.md) §Attached to a direct runtime). It reads
   the root once, which the supervisor keeps the same across intents,
   and each token file before every call.
 - **It forwards nothing written under an earlier ID.** It sets aside
-  every outbox entry whose `agent_id` is not the agent's GRN before
+  every outbox entry whose `agent_id` is not the bot's GRN before
   any call to garam, and leaves the file in place
   (`platform/internal/delivery/forward.go` `outboundOf`). A runtime
   restarted under its GRN leaves such entries behind, and they stay.
@@ -190,7 +190,7 @@ plan.
 
 ## The delivery loop
 
-1. Claim a message for its agent from garam's queue. The claim carries
+1. Claim a message for its bot from garam's queue. The claim carries
    a lease, garam's identifier for the message and the sender garam
    verified, and the content and garam's signature over it
    (§Stable identifiers and the outbox).
@@ -347,25 +347,25 @@ one fails ([ADR-0013](./adr/0013-agent-messaging.md)).
 
 Opening one exercises the process rather than the socket. A dial that
 connects says a port is bound; a subscription that opens says the
-gateway served a request, and it says so about the agent this adapter
+gateway served a request, and it says so about the bot this adapter
 was placed beside rather than about the pod's network.
 
 It is a subscription of its own for the reason above: readiness decides
-whether the agent is treated as healthy, and a consumer that has fallen
+whether the bot is treated as healthy, and a consumer that has fallen
 behind must not be able to answer that question for it.
 
 Two properties of the gateway are what make the answer mean anything,
 and both are named in §Foreign facts this rests on: opening a
-subscription enqueues nothing, so asking costs the agent no throughput
+subscription enqueues nothing, so asking costs the bot no throughput
 however often it is asked, and no listener exists before the tool
-registry has loaded, so an answer means the agent can accept work
+registry has loaded, so an answer means the bot can accept work
 rather than that a process has started. If either moves, the
 subscription goes on opening and stops meaning that, which is what a
 row there exists to catch.
 
 Whether anything outside the adapter reads this is a separate question
 and an open one: the adapter listens on no port, so it answers no
-Kubernetes probe, and what a sidecar beside an agent owes a scheduler
+Kubernetes probe, and what a sidecar beside a bot owes a scheduler
 is undecided ([deployment-contract.md](./deployment-contract.md)).
 
 ## What garam owns
@@ -407,8 +407,8 @@ rests on them, and the table below holds what replaced them.
 | One turn takes up to a bounded batch as a single input | `internal/gateway/queue.go` | The batch would not be the completion unit |
 | The inbox is a volatile buffer | `internal/gateway/service.go` | The accept response would be an acknowledgement |
 | A failed turn reaches no sender | `internal/gateway/queue.go` | garam would not owe the notification |
-| Opening a monitoring subscription enqueues nothing | `internal/gateway/events.go` | Readiness would spend the agent's throughput to measure it |
-| No listener exists before the tool registry has loaded — true when [ADR-0013](./adr/0013-agent-messaging.md) §Decision recorded it, and not guaranteed | `cmd/gagent/agent.go` | An answer would stop meaning the agent can accept work |
+| Opening a monitoring subscription enqueues nothing | `internal/gateway/events.go` | Readiness would spend the bot's throughput to measure it |
+| No listener exists before the tool registry has loaded — true when [ADR-0013](./adr/0013-agent-messaging.md) §Decision recorded it, and not guaranteed | `cmd/gagent/agent.go` | An answer would stop meaning the bot can accept work |
 
 Read in Sherlock at
 [`v0.1.0`](https://github.com/garamsh/sherlock/tree/44aaa555105f9834244eaac4ad18b0ed75dbf0ff)
@@ -420,7 +420,7 @@ contract binds:
 | A post carries the caller's `id` and `content`, refuses any other field, and keys the message by the transport caller and that id | `internal/gateway/handler.go`, `internal/gateway/queue.go` | Two claims of one message would be two sources |
 | A replay of a committed id with the same content answers 200 `completed`; other content under it is 409 | `internal/gateway/queue.go` | A restart's redelivery would run a second turn |
 | `GET /agents/{agent}/messages/{id}` answers `pending`, `completed` or `unknown` | `internal/gateway/handler.go` | A lost event could not be recovered |
-| `GET /agents/{agent}/status` answers `contract_version` 1 with the agent, epoch, generation, revision, state and start | `internal/gateway/handler.go` | Nothing could be activated |
+| `GET /agents/{agent}/status` answers `contract_version` 1 with the bot, epoch, generation, revision, state and start | `internal/gateway/handler.go` | Nothing could be activated |
 | The ingress body is bounded at 1 MiB | `internal/gateway/handler.go` | A maximal envelope could be cut |
 | An outbox entry is `<id>.json`, written whole under a dot-prefixed temporary name, carrying `created_at` once | `tools/message_send/message_send.go`, `platform/internal/message/message.go` | The forwarder could read a partial entry or invent an age |
 
@@ -444,8 +444,8 @@ The v0.1.0 rows above still hold for an unsigned message.
 | A signature is refused with 403 `signature rejected: <check>`, a missing one under `require-signature` with 403 `signature required`, and an issuer with no usable key set with 503 `issuer keys unavailable` | `docs/architecture/gateway.md` §Signed messages | A refusal would not read as a message not delivered |
 | A trusted issuer is an exact `iss` in the runtime's `issuers` | `docs/architecture/gateway.md` §Signed messages | garam's `GARAM_MACHINE_ISSUER` would not need to match it byte for byte (deployment-contract.md §The message issuer is kept for the deployment's life) |
 
-garam calls the runtime's `/agents/{agent}/...` routes with the agent
-segment percent-encoded, because an agent's GRN holds `/`
+garam calls the runtime's `/agents/{agent}/...` routes with the bot
+segment percent-encoded, because a bot's GRN holds `/`
 ([grn-model.md](./grn-model.md) §Format). Whether the pinned Sherlock
 release, `v0.8.0`, routes an escaped `/` in that segment was not
 verified in this pull request; nothing above states that it does.
@@ -493,7 +493,7 @@ pins it for this adapter.
   refuses every signed message, as one that predates the member does.
   So whoever runs the adapter turns the switch on, and only in this
   order: the runtime is Sherlock v0.4.0 or later; its `issuers` entry
-  for garam, rendered by whatever runs the agent, is rolled out; then
+  for garam, rendered by whatever runs the bot, is rolled out; then
   the switch. Sherlock's `require-signature` comes after, if at all
   (#1258).
 - **A refused signature is a message not delivered.** Sherlock answers
@@ -507,14 +507,14 @@ pins it for this adapter.
   its attempts as any undelivered one does (§Failure and attempts).
 - **A reply leaves through a durable outbox.** The adapter reads each
   entry as a bounded regular file inside the outbox directory, never
-  through a link, and requires its agent to be this adapter's GRN. It
+  through a link, and requires its bot to be this adapter's GRN. It
   forwards the entry through `POST /outbox-messages` under
   `durable-delivery.v2` — content as body, target as recipient, the
   entry's identifier unchanged as the idempotency key and its
   `created_at` as `createdAt` — and there is no fallback to
   `POST /messages`.
 - **The entry goes only on a verified acknowledgement**: a stored
-  message with a non-empty identifier, this agent as sender, the
+  message with a non-empty identifier, this bot as sender, the
   entry's target as recipient and its identifier as key, while the file
   is still the one that was read. A 201 carrying a cross-organization
   refusal fails that check. A refusal on the entry's merits or a wrong
@@ -565,14 +565,14 @@ and the lifecycle authority serves: the Operator control service.
 
 - **Every adapter is fenced.** The three control settings are required
   together, and an adapter naming none or some refuses to start
-  (`platform/internal/cli/delivery.go`): garam admits no agent's write
+  (`platform/internal/cli/delivery.go`): garam admits no bot's write
   without an activation's token
   ([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)),
   so an adapter with no lifecycle authority to ask could carry nothing.
 - **Control authenticates the control token** over server TLS, and
   garam's token never goes to control (§Token mode).
 - **Every protected call carries the activation's token**, in a
-  `Garam-Execution` header of its own beside the agent token
+  `Garam-Execution` header of its own beside the bot access token
   (`machine-identity.md` §Generation and lineage), and the adapter makes
   none before it holds one.
 - **It activates the generation the runtime reports, while it reports

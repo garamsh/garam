@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,51 +13,47 @@ import (
 )
 
 type orgMails struct {
-	mail []account.OrgMail
+	page account.OrgMailPage
 	err  error
-	// asked is the cursor of the last read.
-	asked *struct {
-		before time.Time
-		id     string
-	}
+	// asked is the page token of the last read.
+	asked *string
 }
 
-func (o *orgMails) MyOrgMail(_ context.Context, before time.Time, id string) ([]account.OrgMail, error) {
+func (o *orgMails) MyOrgMail(_ context.Context, pageToken string) (account.OrgMailPage, error) {
 	if o.asked != nil {
-		o.asked.before, o.asked.id = before, id
+		*o.asked = pageToken
 	}
-	return o.mail, o.err
+	return o.page, o.err
 }
 
 func TestOrgMailService_ListsTheMailAndNeverNil(t *testing.T) {
 	empty, err := app.NewOrgMailService(&orgMails{}).List(t.Context())
 	require.NoError(t, err)
-	assert.NotNil(t, empty)
-	assert.Empty(t, empty)
+	assert.NotNil(t, empty.Mail)
+	assert.Empty(t, empty.Mail)
 
-	one, err := app.NewOrgMailService(&orgMails{mail: []account.OrgMail{{ID: "m1", Subject: "Hello"}}}).List(t.Context())
+	one, err := app.NewOrgMailService(&orgMails{page: account.OrgMailPage{
+		Mail: []account.OrgMail{{ID: "m1", Subject: "Hello"}}, NextPageToken: "t1",
+	}}).List(t.Context())
 	require.NoError(t, err)
-	require.Len(t, one, 1)
-	assert.Equal(t, "Hello", one[0].Subject)
+	require.Len(t, one.Mail, 1)
+	assert.Equal(t, "Hello", one.Mail[0].Subject)
+	assert.Equal(t, "t1", one.NextPageToken, "the token of the older page is the platform's")
 
 	_, err = app.NewOrgMailService(&orgMails{err: errors.New("offline")}).List(t.Context())
 	assert.Error(t, err)
 }
 
-func TestOrgMailService_OlderAsksForWhatIsOlderThanTheOldestHeld(t *testing.T) {
-	cursor := &orgMails{asked: &struct {
-		before time.Time
-		id     string
-	}{}, mail: []account.OrgMail{{ID: "m0"}}}
-	at := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+func TestOrgMailService_OlderAsksForThePageTheLastTokenNames(t *testing.T) {
+	asked := "unset"
+	cursor := &orgMails{asked: &asked, page: account.OrgMailPage{Mail: []account.OrgMail{{ID: "m0"}}}}
 
-	older, err := app.NewOrgMailService(cursor).Older(t.Context(), at, "m1")
+	older, err := app.NewOrgMailService(cursor).Older(t.Context(), "t1")
 	require.NoError(t, err)
-	require.Len(t, older, 1)
-	assert.Equal(t, at, cursor.asked.before)
-	assert.Equal(t, "m1", cursor.asked.id)
+	require.Len(t, older.Mail, 1)
+	assert.Equal(t, "t1", asked)
 
 	_, err = app.NewOrgMailService(cursor).List(t.Context())
 	require.NoError(t, err)
-	assert.True(t, cursor.asked.before.IsZero())
+	assert.Empty(t, asked, "the newest page names no token")
 }

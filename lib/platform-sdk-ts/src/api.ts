@@ -549,7 +549,7 @@ export interface paths {
          *
          *     It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
          *
-         *     The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
+         *     The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `pageSize` of them, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextPageToken` reads the next page, and is absent on the last.
          *
          *     Only actions the policy service's decision alone decides are answered. One `checkPermissions` puts to more than that is refused with 400, since the policy service is not what decides who holds it. An action garam does not define is held by no one. The resource is named and refused as `explainPermission` names and refuses it.
          */
@@ -676,7 +676,7 @@ export interface paths {
         };
         /**
          * List an organization's groups. Requires the `member` role.
-         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
          */
         get: operations["listGroups"];
         put?: never;
@@ -757,7 +757,7 @@ export interface paths {
         };
         /**
          * List an organization's projects. Requires the `member` role.
-         * @description Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+         * @description Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
          */
         get: operations["listProjects"];
         put?: never;
@@ -838,7 +838,7 @@ export interface paths {
         };
         /**
          * List an organization's agents. Requires the `member` role.
-         * @description Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+         * @description Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
          */
         get: operations["listAgents"];
         put?: never;
@@ -858,7 +858,7 @@ export interface paths {
         };
         /**
          * List an agent's recent changes of state. Requires the `member` role.
-         * @description The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+         * @description The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. A page holds at most 100.
          */
         get: operations["listAgentEvents"];
         put?: never;
@@ -945,7 +945,7 @@ export interface paths {
          *
          *     An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
          *
-         *     Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+         *     Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
          */
         get: operations["listAgentEnrollments"];
         put?: never;
@@ -1033,7 +1033,7 @@ export interface paths {
         };
         /**
          * List what garam issued, renewed and refused of one machine identity's credentials, newest first.
-         * @description Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
+         * @description Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, at most 100 to a page.
          *
          *     An event names what was decided and, for a certificate, its serial and validity, read off the certificate garam answered; for a token or a credential, when it was minted and until when it is accepted. A refusal names the class of the failure and nothing the caller sent. No event carries a key, a token, a credential, a certificate or any part or hash of one.
          *
@@ -1059,7 +1059,7 @@ export interface paths {
         };
         /**
          * List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
-         * @description Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+         * @description Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, at most 100 to a page. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
          *
          *     `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
          */
@@ -1081,7 +1081,7 @@ export interface paths {
         };
         /**
          * List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
-         * @description Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+         * @description Answers the organization's creation and each member added, removed or given another role, newest first, at most 100 to a page (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
          *
          *     Authorized as the send events are.
          */
@@ -1403,7 +1403,7 @@ export interface paths {
         };
         /**
          * List the replies registered bots sent the signed-in person.
-         * @description Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+         * @description Newest first, at most 100 to a page.
          */
         get: operations["listMyBotReplies"];
         put?: never;
@@ -1781,7 +1781,7 @@ export interface paths {
         };
         /**
          * Read one conversation of the registered bot. Presents the bot's credential.
-         * @description The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+         * @description The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
          */
         get: operations["listBotChatMessages"];
         put?: never;
@@ -1905,7 +1905,7 @@ export interface paths {
         };
         /**
          * Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
-         * @description Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+         * @description Newest first, at most 100 to a page. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
          */
         get: operations["listRegisteredBotAccess"];
         put?: never;
@@ -1929,7 +1929,7 @@ export interface paths {
         };
         /**
          * Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
-         * @description The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+         * @description The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most 100 entries to a page. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
          */
         get: operations["listOrgRegisteredBotAccess"];
         put?: never;
@@ -1949,7 +1949,7 @@ export interface paths {
         };
         /**
          * Read what happened in an organization beyond its audit records. Requires the `admin` role.
-         * @description A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+         * @description A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most 100 events to a page. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
          */
         get: operations["listOrgEvents"];
         put?: never;
@@ -1989,7 +1989,7 @@ export interface paths {
         };
         /**
          * Read the mail organizations sent to every member that reached the caller.
-         * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+         * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
          */
         get: operations["listMyOrgMail"];
         put?: never;
@@ -2827,7 +2827,7 @@ export interface paths {
         };
         /**
          * List the caller's conversations. Requires `iam:chat.read`.
-         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
          */
         get: operations["listChats"];
         put?: never;
@@ -2847,7 +2847,7 @@ export interface paths {
         };
         /**
          * Read one conversation. Requires `iam:chat.read`.
-         * @description A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+         * @description A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page first, and with `pageToken` the page just older than the one that answered it. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
          */
         get: operations["listChatMessages"];
         put?: never;
@@ -2911,7 +2911,7 @@ export interface paths {
         };
         /**
          * List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+         * @description The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
          */
         get: operations["listCoworkNodes"];
         put?: never;
@@ -3303,7 +3303,7 @@ export interface paths {
         };
         /**
          * Read a chat room. Requires `iam:document.read`.
-         * @description A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+         * @description A page of 50 messages of the room, oldest first: the latest, and with `pageToken` the one just older than the page that answered it (ADR-0293).
          */
         get: operations["listCoworkRoomMessages"];
         put?: never;
@@ -4950,8 +4950,8 @@ export interface components {
         };
         PermissionHolders: {
             holders: components["schemas"]["PermissionHolder"][];
-            /** @description The offset of the next page; absent on the last. */
-            nextOffset?: number;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         PermissionHolder: {
             /** @enum {string} */
@@ -5102,6 +5102,61 @@ export interface components {
              * @description The first second of the UTC day an overflow record holds.
              */
             day?: string;
+        };
+        OrganizationPage: {
+            organizations: components["schemas"]["Organization"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        GroupPage: {
+            groups: components["schemas"]["Group"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        ProjectPage: {
+            projects: components["schemas"]["Project"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        AgentPage: {
+            agents: components["schemas"]["Agent"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        AgentEnrollmentPage: {
+            enrollments: components["schemas"]["AgentEnrollmentListing"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        AgentSupervisorPage: {
+            supervisors: components["schemas"]["AgentSupervisor"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        CredentialEventPage: {
+            events: components["schemas"]["CredentialEvent"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        SendEventPage: {
+            events: components["schemas"]["SendEvent"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        ChangeEventPage: {
+            events: components["schemas"]["ChangeEvent"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        PendingInvitationPage: {
+            invitations: components["schemas"]["PendingInvitation"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        AgentEventPage: {
+            events: components["schemas"]["AgentEvent"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         AuditRecordPage: {
             records: components["schemas"]["AuditRecord"][];
@@ -5917,6 +5972,8 @@ export interface components {
         };
         BotAccessList: {
             entries: components["schemas"]["BotAccess"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         OrgBotAccess: {
             id: string;
@@ -5934,6 +5991,8 @@ export interface components {
         };
         OrgBotAccessList: {
             entries: components["schemas"]["OrgBotAccess"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         OrgEvent: {
             id: string;
@@ -5949,6 +6008,8 @@ export interface components {
         };
         OrgEventList: {
             events: components["schemas"]["OrgEvent"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         OrgMailBody: {
             subject: string;
@@ -5975,9 +6036,13 @@ export interface components {
         };
         OrgMailList: {
             mail: components["schemas"]["OrgMail"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         BotMailList: {
             mail: components["schemas"]["BotMail"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         /** @description What the organization lets its bots use of a model key, which the gateway keeps. Zero is no limit. Never a plan limit. */
         ModelKeyLimits: {
@@ -6358,10 +6423,10 @@ export interface components {
         };
         ChatMessageList: {
             messages: components["schemas"]["ChatMessage"][];
-            /** @description The `before` of the page of older messages, absent when there is none. */
-            next?: string;
             /** @description Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate. */
             canPost: boolean;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         Conversation: {
             /** @description The GRN of the other member or bot, or of the group. */
@@ -6372,10 +6437,10 @@ export interface components {
         };
         ChatList: {
             conversations: components["schemas"]["Conversation"][];
-            /** @description The `before` of the next page of conversations, absent on the last. */
-            next?: string;
             /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         ChatBot: {
             /**
@@ -6516,8 +6581,8 @@ export interface components {
         };
         CoworkNodeList: {
             nodes: components["schemas"]["CoworkNode"][];
-            /** @description The `after` of the next page, absent on the last. */
-            next?: string;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         CoworkNodeDraft: {
             /** @description The path of the drawer it goes in, the top where absent. */
@@ -6592,8 +6657,8 @@ export interface components {
         };
         CoworkRoomMessageList: {
             messages: components["schemas"]["CoworkRoomMessage"][];
-            /** @description The `before` of the page of older messages, absent on the first. */
-            next?: string;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         CoworkRoomMessageDraft: {
             body: string;
@@ -7038,16 +7103,12 @@ export interface components {
         registeredBotMailId: string;
         /** @description The GRN of the other member or bot, or of the group. */
         chatWith: string;
-        /** @description The `next` of the page before, to read the page after it. Opaque. */
-        chatBefore: string;
         /** @description The identifier of the last message of the conversation the caller was shown. */
         chatUpTo: string;
         /** @description A Cowork node's identifier. */
         coworkNode: string;
         /** @description A chat room meeting's identifier. */
         coworkMeeting: string;
-        /** @description The `next` of the later page; the latest page where absent. */
-        coworkRoomBefore: string;
         /** @description The node ID on the owner's PC of a shared personal page. */
         coworkCopySource: string;
         /** @description A share's identifier. */
@@ -7108,19 +7169,10 @@ export interface components {
         permissionResourceType: components["schemas"]["PermissionResourceType"];
         /** @description The last segment of the resource's identifier, given with `resourceType`. */
         permissionResourceId: string;
-        /** @description Only what happened before this time. */
-        pageBefore: string;
-        /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
-        pageBeforeId: string;
-        /** @description At most this many, 1 to 100. */
-        pageLimit: number;
-        /** @description Maximum entries to return; 0 means no limit. */
-        limit: number;
-        /** @description Maximum records to return; 0 and anything above the policy service's bound mean the bound. */
+        /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
         pageSize: number;
-        /** @description The previous page's `nextPageToken`; absent for the first. */
+        /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
         pageToken: string;
-        offset: number;
     };
     requestBodies: never;
     headers: {
@@ -7735,9 +7787,10 @@ export interface operations {
     listOrgs: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path?: never;
@@ -7751,7 +7804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Organization"][];
+                    "application/json": components["schemas"]["OrganizationPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -7964,9 +8017,10 @@ export interface operations {
                 resourceType?: components["parameters"]["permissionResourceType"];
                 /** @description The last segment of the resource's identifier, given with `resourceType`. */
                 resourceId?: components["parameters"]["permissionResourceId"];
-                /** @description How many candidates to ask, from 1 to 50; 50 when absent. Unlike the `limit` other lists share, 0 is refused rather than read as no limit, because each candidate costs the policy service a decision. */
-                limit?: number;
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -8168,9 +8222,10 @@ export interface operations {
     listGroups: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
                 /** @description `me` keeps only the groups the signed-in caller belongs to. */
                 member?: "me";
             };
@@ -8189,7 +8244,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Group"][];
+                    "application/json": components["schemas"]["GroupPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8408,9 +8463,10 @@ export interface operations {
     listProjects: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -8427,7 +8483,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"][];
+                    "application/json": components["schemas"]["ProjectPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8646,9 +8702,10 @@ export interface operations {
     listAgents: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -8665,7 +8722,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Agent"][];
+                    "application/json": components["schemas"]["AgentPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8677,8 +8734,10 @@ export interface operations {
     listAgentEvents: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -8697,7 +8756,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentEvent"][];
+                    "application/json": components["schemas"]["AgentEventPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8831,9 +8890,10 @@ export interface operations {
     listAgentEnrollments: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -8850,7 +8910,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentEnrollmentListing"][];
+                    "application/json": components["schemas"]["AgentEnrollmentPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8929,9 +8989,10 @@ export interface operations {
     listAgentSupervisors: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -8948,7 +9009,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentSupervisor"][];
+                    "application/json": components["schemas"]["AgentSupervisorPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8988,9 +9049,10 @@ export interface operations {
             query: {
                 /** @description The GRN of the operator, agent or supervisor. */
                 subject: string;
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -9007,7 +9069,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CredentialEvent"][];
+                    "application/json": components["schemas"]["CredentialEventPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -9018,9 +9080,10 @@ export interface operations {
     listSendEvents: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -9037,7 +9100,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SendEvent"][];
+                    "application/json": components["schemas"]["SendEventPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -9049,9 +9112,10 @@ export interface operations {
     listChangeEvents: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -9068,7 +9132,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangeEvent"][];
+                    "application/json": components["schemas"]["ChangeEventPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -9787,8 +9851,10 @@ export interface operations {
     listMyBotReplies: {
         parameters: {
             query?: {
-                /** @description Only replies stored before this time. */
-                before?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path?: never;
@@ -10487,8 +10553,10 @@ export interface operations {
     listBotChats: {
         parameters: {
             query?: {
-                /** @description The `next` of the page before, to read the page after it. Opaque. */
-                before?: components["parameters"]["chatBefore"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -10521,8 +10589,10 @@ export interface operations {
             query: {
                 /** @description The GRN of the other member or bot, or of the group. */
                 with: components["parameters"]["chatWith"];
-                /** @description The `next` of the page before, to read the page after it. Opaque. */
-                before?: components["parameters"]["chatBefore"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -10744,8 +10814,10 @@ export interface operations {
     listRegisteredBotAccess: {
         parameters: {
             query?: {
-                /** @description Only entries opened before this time. */
-                before?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -10811,12 +10883,10 @@ export interface operations {
     listOrgRegisteredBotAccess: {
         parameters: {
             query?: {
-                /** @description Only what happened before this time. */
-                before?: components["parameters"]["pageBefore"];
-                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
-                beforeId?: components["parameters"]["pageBeforeId"];
-                /** @description At most this many, 1 to 100. */
-                limit?: components["parameters"]["pageLimit"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -10846,12 +10916,10 @@ export interface operations {
     listOrgEvents: {
         parameters: {
             query?: {
-                /** @description Only what happened before this time. */
-                before?: components["parameters"]["pageBefore"];
-                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
-                beforeId?: components["parameters"]["pageBeforeId"];
-                /** @description At most this many, 1 to 100. */
-                limit?: components["parameters"]["pageLimit"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -10913,12 +10981,10 @@ export interface operations {
     listMyOrgMail: {
         parameters: {
             query?: {
-                /** @description Only what happened before this time. */
-                before?: components["parameters"]["pageBefore"];
-                /** @description With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages. */
-                beforeId?: components["parameters"]["pageBeforeId"];
-                /** @description At most this many, 1 to 100. */
-                limit?: components["parameters"]["pageLimit"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path?: never;
@@ -12649,9 +12715,9 @@ export interface operations {
     listAuditRecords: {
         parameters: {
             query?: {
-                /** @description Maximum records to return; 0 and anything above the policy service's bound mean the bound. */
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
-                /** @description The previous page's `nextPageToken`; absent for the first. */
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
                 pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
@@ -12682,9 +12748,10 @@ export interface operations {
     listInvitations: {
         parameters: {
             query?: {
-                /** @description Maximum entries to return; 0 means no limit. */
-                limit?: components["parameters"]["limit"];
-                offset?: components["parameters"]["offset"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -12701,7 +12768,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PendingInvitation"][];
+                    "application/json": components["schemas"]["PendingInvitationPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -12819,8 +12886,10 @@ export interface operations {
     listChats: {
         parameters: {
             query?: {
-                /** @description The `next` of the page before, to read the page after it. Opaque. */
-                before?: components["parameters"]["chatBefore"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -12851,8 +12920,10 @@ export interface operations {
             query: {
                 /** @description The GRN of the other member or bot, or of the group. */
                 with: components["parameters"]["chatWith"];
-                /** @description The `next` of the page before, to read the page after it. Opaque. */
-                before?: components["parameters"]["chatBefore"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -12974,8 +13045,10 @@ export interface operations {
             query?: {
                 /** @description The path of a drawer, names joined by `/`. */
                 parent?: string;
-                /** @description The name the page before ended at. */
-                after?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -13779,8 +13852,10 @@ export interface operations {
     listCoworkRoomMessages: {
         parameters: {
             query?: {
-                /** @description The `next` of the later page; the latest page where absent. */
-                before?: components["parameters"]["coworkRoomBefore"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {
@@ -13953,8 +14028,10 @@ export interface operations {
     listBotCoworkRoomMessages: {
         parameters: {
             query?: {
-                /** @description The `next` of the later page; the latest page where absent. */
-                before?: components["parameters"]["coworkRoomBefore"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
             };
             header?: never;
             path: {

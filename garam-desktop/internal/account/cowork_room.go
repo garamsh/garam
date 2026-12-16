@@ -50,7 +50,9 @@ func (c *Client) SetOrgCoworkRoomMembers(ctx context.Context, org, id string, me
 	return out, decoded(resp.HTTPResponse, resp.Body, resp.JSON200, &out)
 }
 
-// OrgCoworkRoomMessages reads a page of a room of the organization.
+// OrgCoworkRoomMessages reads a page of a room of the organization:
+// the latest, or the older page the platform's page token before names.
+// The page's Next is the platform's next page token.
 func (c *Client) OrgCoworkRoomMessages(ctx context.Context, org, id, before string) (document.RoomMessagePage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -58,14 +60,20 @@ func (c *Client) OrgCoworkRoomMessages(ctx context.Context, org, id, before stri
 	}
 	params := &platformsdk.ListCoworkRoomMessagesParams{}
 	if before != "" {
-		params.Before = &before
+		params.PageToken = &before
 	}
 	resp, err := api.ListCoworkRoomMessagesWithResponse(ctx, org, id, params)
 	if err != nil {
 		return document.RoomMessagePage{}, errorx.Wrap(err, "read the chat room", errorx.KindUnavailable)
 	}
 	var out document.RoomMessagePage
-	return out, decoded(resp.HTTPResponse, resp.Body, resp.JSON200, &out)
+	if err := decoded(resp.HTTPResponse, resp.Body, resp.JSON200, &out); err != nil {
+		return document.RoomMessagePage{}, err
+	}
+	if resp.JSON200.NextPageToken != nil {
+		out.Next = *resp.JSON200.NextPageToken
+	}
+	return out, nil
 }
 
 // PostOrgCoworkRoomMessage says body in a room of the organization.

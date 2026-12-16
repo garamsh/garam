@@ -83,10 +83,11 @@ var apiOperations = []apiOperation{
 		Words: []string{"orgs"}, Verb: "list", Short: "List organizations the caller belongs to.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
-			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"grn", "name", "createdAt"},
+		Rows:    "organizations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListOrgsRequest(server, nil)
 		},
@@ -198,11 +199,12 @@ var apiOperations = []apiOperation{
 		Words: []string{"groups"}, Verb: "list", Short: "List an organization's groups. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
-			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 			{Name: "member", In: "query", Kind: "string", Required: false, Help: "`me` keeps only the groups the signed-in caller belongs to."},
 		},
 		Columns: []string{"grn", "name", "orgGrn"},
+		Rows:    "groups",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListGroupsRequest(server, path[0], nil)
 		},
@@ -286,10 +288,11 @@ var apiOperations = []apiOperation{
 		Words: []string{"projects"}, Verb: "list", Short: "List an organization's projects. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
-			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"grn", "name", "orgGrn"},
+		Rows:    "projects",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListProjectsRequest(server, path[0], nil)
 		},
@@ -373,9 +376,11 @@ var apiOperations = []apiOperation{
 		Words: []string{"agents", "events"}, Verb: "list", Short: "List an agent's recent changes of state. Requires the `member` role.",
 		Args: []string{"agent"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"at", "kind", "state", "previous"},
+		Rows:    "events",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListAgentEventsRequest(server, path[0], path[1], nil)
 		},
@@ -398,10 +403,11 @@ var apiOperations = []apiOperation{
 		Words: []string{"send-events"}, Verb: "list", Short: "List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
-			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"senderGrn", "recipientGrn", "decision", "messageId", "messageCreatedAt", "recordedAt"},
+		Rows:    "events",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListSendEventsRequest(server, path[0], nil)
 		},
@@ -411,10 +417,11 @@ var apiOperations = []apiOperation{
 		Words: []string{"change-events"}, Verb: "list", Short: "List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
-			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"subjectGrn", "change", "roleBefore", "roleAfter", "recordedAt"},
+		Rows:    "events",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChangeEventsRequest(server, path[0], nil)
 		},
@@ -669,7 +676,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only replies stored before this time."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"standing", "id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
 		Rows:    "mail",
@@ -938,7 +946,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"registered-bots", "chat"}, Verb: "list", Short: "List the registered bot's conversations. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread"},
 		Rows:    "conversations",
@@ -952,7 +961,8 @@ var apiOperations = []apiOperation{
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "sentAt"},
 		Rows:    "messages",
@@ -1034,7 +1044,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"registered-bots", "access"}, Verb: "list", Short: "Read who opened a registered bot's mailbox or chat. Requires the `admin` role.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only entries opened before this time."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "bot", "actor", "target", "openedAt", "recordedAt"},
 		Rows:    "entries",
@@ -1062,9 +1073,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"registered-bot-access"}, Verb: "list", Short: "Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
-			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "bot", "botName", "actor", "target", "openedAt", "recordedAt"},
 		Rows:    "entries",
@@ -1077,9 +1087,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"events"}, Verb: "list", Short: "Read what happened in an organization beyond its audit records. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
-			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "kind", "who", "whoName", "detail", "at"},
 		Rows:    "events",
@@ -1106,9 +1115,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "org-mail"}, Verb: "list", Short: "Read the mail organizations sent to every member that reached the caller.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "Only what happened before this time."},
-			{Name: "beforeId", In: "query", Kind: "string", Required: false, Help: "With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages."},
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "At most this many, 1 to 100."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "org", "orgName", "sender", "senderName", "subject", "body", "sentAt"},
 		Rows:    "mail",
@@ -1625,8 +1633,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"audit-records"}, Verb: "list", Short: "Read an organization's audit records, newest first.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "Maximum records to return; 0 and anything above the policy service's bound mean the bound."},
-			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`; absent for the first."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "kind", "firstAt", "lastAt", "count", "service", "subject", "action", "resource", "outcome", "versionFrom", "versionTo", "day"},
 		Rows:    "records",
@@ -1639,10 +1647,11 @@ var apiOperations = []apiOperation{
 		Words: []string{"invitations"}, Verb: "list", Short: "List the invitations that can still be accepted. Requires `iam:org.invite`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "Maximum entries to return; 0 means no limit."},
-			{Name: "offset", In: "query", Kind: "integer", Required: false, Help: ""},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "role", "createdByGrn", "createdAt", "expiresAt"},
+		Rows:    "invitations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListInvitationsRequest(server, path[0], nil)
 		},
@@ -1698,7 +1707,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"chat"}, Verb: "list", Short: "List the caller's conversations. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread"},
 		Rows:    "conversations",
@@ -1712,7 +1722,8 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the page before, to read the page after it."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "sentAt"},
 		Rows:    "messages",
@@ -1763,7 +1774,8 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "parent", In: "query", Kind: "string", Required: false, Help: "The path of a drawer, names joined by `/`."},
-			{Name: "after", In: "query", Kind: "string", Required: false, Help: "The name the page before ended at."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
 		Rows:    "nodes",
@@ -2064,7 +2076,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the later page; the latest page where absent."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "sender", "body", "sentAt"},
 		Rows:    "messages",
@@ -2132,7 +2145,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room the registered bot is in. Presents the bot's credential.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "before", In: "query", Kind: "string", Required: false, Help: "The `next` of the later page; the latest page where absent."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "sender", "body", "sentAt"},
 		Rows:    "messages",

@@ -55,7 +55,7 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 			registered["state"] = "active"
 			return answer(w, 200, registered)
 		case "GET /v1/orgs/acme/registered-bot-access":
-			limit = r.URL.Query().Get("limit")
+			limit = r.URL.Query().Get("pageSize")
 			return answer(w, 200, map[string]any{"entries": []any{map[string]any{
 				"id": "a1", "bot": "grn:acme/iam/bot/painter", "botName": "Painter", "actor": "owner", "target": "mailbox",
 				"openedAt": "2026-12-13T09:12:00Z", "recordedAt": "2026-12-13T09:12:01Z",
@@ -67,10 +67,10 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 				"versionFrom": 1, "versionTo": 1, "firstAt": "2026-12-13T08:00:00Z", "lastAt": "2026-12-13T09:00:00Z",
 			}}})
 		case "GET /v1/orgs/acme/invitations":
-			return answer(w, 200, []any{map[string]any{
+			return answer(w, 200, map[string]any{"invitations": []any{map[string]any{
 				"id": invitationID, "role": "member", "createdByGrn": "grn:root/iam/user/sam",
 				"createdAt": "2026-12-11T00:00:00Z", "expiresAt": "2026-12-18T00:00:00Z",
-			}})
+			}}})
 		case "POST /v1/orgs/acme/invitations":
 			return answer(w, 201, map[string]any{"token": "tok", "orgGrn": "grn:root/iam/org/acme", "role": "admin", "expiresAt": "2026-12-20T00:00:00Z"})
 		case "DELETE /v1/orgs/acme/invitations/" + invitationID:
@@ -117,7 +117,7 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	assert.Equal(t, "mailbox", access[0].Target)
 	assert.Equal(t, "painter", access[0].Bot)
 	assert.Equal(t, "Painter", access[0].BotName)
-	assert.Equal(t, "100", limit, "the limit goes to the organization")
+	assert.Equal(t, "100", limit, "the page size goes to the organization")
 	page, err := c.AuditRecords(ctx, "acme", "")
 	require.NoError(t, err)
 	assert.Equal(t, "next", page.Next)

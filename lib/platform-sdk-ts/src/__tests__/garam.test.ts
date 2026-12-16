@@ -12,7 +12,7 @@ import {
 import { API_URL, alice, server } from "../testing/setup";
 import { problem } from "../testing/problem";
 
-const { garamFetch } = garamClient({
+const { garamFetch, garamFetchEveryPage } = garamClient({
   apiUrl: API_URL,
   redirectToSignIn: () => {
     throw new Error("no read here is a signed-in one");
@@ -152,6 +152,39 @@ describe("garamFetch", () => {
 // and an outage come back as the state a form renders, in a sentence
 // written for a person, and anything else — a contract garam broke, a
 // bug in this application — is thrown on as the very error it was.
+describe("garamFetchEveryPage", () => {
+  const Page = z.object({
+    users: z.array(User),
+    nextPageToken: z.string().optional(),
+  });
+
+  it("follows each page's token until a page answers none", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get(`${API_URL}/v1/people`, ({ request }) => {
+        const url = new URL(request.url);
+        asked.push(url.searchParams.get("pageToken"));
+        expect(url.searchParams.get("q")).toBe("a");
+        const token = url.searchParams.get("pageToken");
+        return HttpResponse.json(
+          token === null
+            ? { users: [alice], nextPageToken: "t 1" }
+            : { users: [{ ...alice, nickname: "second" }] },
+        );
+      }),
+    );
+
+    const all = await garamFetchEveryPage(
+      "/people?q=a",
+      Page,
+      (page) => page.users,
+    );
+
+    expect(all.map((one) => one.nickname)).toEqual([alice.nickname, "second"]);
+    expect(asked).toEqual([null, "t 1"]);
+  });
+});
+
 describe("refusal", () => {
   it("writes a refusal's sentence from its status and kind, not its words", () => {
     // One message under two kinds reads differently, and two messages

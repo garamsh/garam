@@ -43,12 +43,12 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		trash := node("t", ".trash", "", ".trash", "drawer")
 		trash["reserved"] = "trash"
 		pages := map[string]any{
-			"|":       map[string]any{"nodes": []any{trash, node("a", "Plans", "", "Plans", "drawer")}, "next": "Plans"},
+			"|":       map[string]any{"nodes": []any{trash, node("a", "Plans", "", "Plans", "drawer")}, "nextPageToken": "Plans"},
 			"|Plans":  map[string]any{"nodes": []any{node("b", "Notes", "", "Notes", "page")}},
 			"Plans|":  map[string]any{"nodes": []any{node("c", "Plans/Q1", "Plans", "Q1", "todo")}},
 			".trash|": map[string]any{"nodes": []any{}},
 		}
-		_ = json.NewEncoder(w).Encode(pages[r.URL.Query().Get("parent")+"|"+r.URL.Query().Get("after")])
+		_ = json.NewEncoder(w).Encode(pages[r.URL.Query().Get("parent")+"|"+r.URL.Query().Get("pageToken")])
 	case r.Method == http.MethodPost && path == "/v1/orgs/acme/cowork/nodes":
 		body, _ := io.ReadAll(r.Body)
 		c.created = string(body)

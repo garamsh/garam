@@ -172,13 +172,12 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case parts[0] == "me" && len(parts) >= 6 && parts[1] == "installations" && parts[3] == "instances" && parts[5] == "declarations":
 		f.personal(w, r, parts[6:])
 	case path == "/v1/orgs":
-		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		from, to, next := fakePage(r, len(f.orgs))
 		out := []map[string]any{}
-		for i := off; i < len(f.orgs) && i < off+lim; i++ {
+		for i := from; i < to; i++ {
 			out = append(out, map[string]any{"grn": grn.Org(f.orgs[i]).String(), "name": f.orgs[i], "createdAt": time.Unix(0, 0)})
 		}
-		send(w, out)
+		send(w, map[string]any{"organizations": out, "nextPageToken": next})
 	case len(parts) == 4 && parts[2] == "members" && r.Method != http.MethodGet:
 		body, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
@@ -234,14 +233,14 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		send(w, map[string]any{"results": results})
 	case len(parts) == 3 && parts[2] == "agents":
-		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+		from, to, next := fakePage(r, len(f.agents))
 		out := []map[string]any{}
-		for i := off; i < len(f.agents) && i < off+100; i++ {
+		for i := from; i < to; i++ {
 			out = append(out, map[string]any{"grn": grn.New(parts[1], "bot", f.agents[i]).String(), "name": "bot " + f.agents[i],
 				"orgGrn": grn.Org(parts[1]).String(), "provisioningState": "ready", "runtimeState": "connected",
 				"provisioningSince": time.Unix(0, 0), "runtimeSince": time.Unix(0, 0), "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)})
 		}
-		send(w, out)
+		send(w, map[string]any{"agents": out, "nextPageToken": next})
 	case len(parts) == 3 && parts[2] == "operators":
 		send(w, []map[string]any{{"grn": grn.New(parts[1], "operator", "k1").String(), "name": "k1", "description": "main cluster",
 			"orgGrn": grn.Org(parts[1]).String(), "registeredBy": "grn:user:u-1", "createdAt": time.Unix(0, 0),
@@ -892,4 +891,18 @@ func TestOperators_AreTheClustersWithWhetherTheyAreControlled(t *testing.T) {
 	assert.Equal(t, "k1", got[0].ID)
 	assert.Equal(t, "main cluster", got[0].Description)
 	assert.True(t, got[0].Controlled)
+}
+
+// fakePage is the slice of a list of n the request's page names, a
+// hundred at a time as the platform answers, and the token of the page
+// after it, nil at the end. The fake's token is the index the next page
+// starts at; a client only sends back what it was answered.
+func fakePage(r *http.Request, n int) (from, to int, next *string) {
+	from, _ = strconv.Atoi(r.URL.Query().Get("pageToken"))
+	to = min(from+100, n)
+	if to < n {
+		token := strconv.Itoa(to)
+		next = &token
+	}
+	return from, to, next
 }

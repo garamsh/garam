@@ -3,7 +3,6 @@ package account_test
 import (
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -11,35 +10,33 @@ import (
 
 func TestMyOrgMail_ReadsTheMailEveryMemberWasSent(t *testing.T) {
 	f := newFake()
-	var limit string
-	var cursor [2]string
+	var asked []string
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
 		if r.Method+" "+path != "GET /v1/me/org-mail" {
 			return false
 		}
-		limit = r.URL.Query().Get("limit")
-		cursor = [2]string{r.URL.Query().Get("before"), r.URL.Query().Get("beforeId")}
-		return answer(w, 200, map[string]any{"mail": []any{map[string]any{
+		asked = append(asked, r.URL.RawQuery)
+		return answer(w, 200, map[string]any{"nextPageToken": "t1", "mail": []any{map[string]any{
 			"id": "m1", "org": "grn:root/iam/org/acme", "orgName": "Acme", "sender": "grn:root/iam/user/sam",
 			"senderName": "Sam", "subject": "Office closed", "body": "Closed on Friday.", "sentAt": "2026-12-13T09:00:00Z",
 		}}})
 	}
 	c, _ := signedIn(t, f)
 
-	mail, err := c.MyOrgMail(t.Context(), time.Time{}, "")
+	page, err := c.MyOrgMail(t.Context(), "")
 	require.NoError(t, err)
-	require.Len(t, mail, 1)
+	require.Len(t, page.Mail, 1)
+	mail := page.Mail
 	assert.Equal(t, "acme", mail[0].Organization)
 	assert.Equal(t, "Acme", mail[0].OrganizationName)
 	assert.Equal(t, "Sam", mail[0].SenderName)
 	assert.Equal(t, "Office closed", mail[0].Subject)
 	assert.Equal(t, "Closed on Friday.", mail[0].Body)
-	assert.Equal(t, "100", limit)
-	assert.Equal(t, [2]string{}, cursor)
+	assert.Equal(t, "t1", page.NextPageToken)
 
-	_, err = c.MyOrgMail(t.Context(), time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC), "m1")
+	_, err = c.MyOrgMail(t.Context(), "t1")
 	require.NoError(t, err)
-	assert.Equal(t, [2]string{"2026-12-13T09:00:00Z", "m1"}, cursor)
+	assert.Equal(t, []string{"", "pageToken=t1"}, asked, "the newest page asks no token, the next the one answered")
 }
 
 func TestMyOrgMail_AnswersARefusal(t *testing.T) {
@@ -48,6 +45,6 @@ func TestMyOrgMail_AnswersARefusal(t *testing.T) {
 		return path == "/v1/me/org-mail" && answer(w, 503, map[string]any{"error": "down"})
 	}
 	c, _ := signedIn(t, f)
-	_, err := c.MyOrgMail(t.Context(), time.Time{}, "")
+	_, err := c.MyOrgMail(t.Context(), "")
 	require.Error(t, err)
 }

@@ -428,6 +428,16 @@ export interface OrgMail {
 }
 
 /**
+ * OrgMailPage is one page of the organizations' mail, newest first.
+ * NextPageToken reads the older page after it, and is empty at the
+ * oldest.
+ */
+export interface OrgMailPage {
+    "mail": OrgMail[] | null;
+    "nextPageToken"?: string;
+}
+
+/**
  * Person is who is signed in.
  */
 export interface Person {

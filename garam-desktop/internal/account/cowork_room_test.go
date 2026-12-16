@@ -45,10 +45,10 @@ func (c *roomAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"live": meeting, "meetings": []any{meeting}, "joinable": []any{},
 		})
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes/r/room/messages":
-		c.before = r.URL.Query().Get("before")
+		c.before = r.URL.Query().Get("pageToken")
 		_ = json.NewEncoder(w).Encode(map[string]any{"messages": []any{
 			map[string]any{"id": "1", "sender": "grn:acme/iam/bot/rev", "body": "on it", "sentAt": placedAt},
-		}, "next": "7"})
+		}, "nextPageToken": "7"})
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes/p/backlinks":
 		_ = json.NewEncoder(w).Encode(map[string]any{"nodes": []any{node("n", "Ops/Room", "Ops", "Room", "chat_room")}})
 	case r.Method == http.MethodPost && path == "/v1/orgs/acme/cowork/nodes/r/room/meetings":

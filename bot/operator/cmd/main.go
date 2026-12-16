@@ -36,7 +36,6 @@ import (
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/controller"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
-	"github.com/garamsh/garam/bot/operator/internal/machinehost"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	// +kubebuilder:scaffold:imports
 )
@@ -81,7 +80,6 @@ func main() {
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	var bots botOptions
-	bots.machines.register(flag.CommandLine)
 	flag.StringVar(&bots.image, "bot-image", "",
 		"The garam-bot runtime image every Bot's Pod runs, by digest. Required wherever the Bot kind is served.")
 	flag.StringVar(&bots.watchNamespaces, "watch-namespaces", "",
@@ -244,10 +242,6 @@ func main() {
 	}
 
 	if served.bot {
-		if err := setupMachines(signals, mgr, restConfig, &bots); err != nil {
-			setupLog.Error(err, "Failed to set up the machines")
-			os.Exit(1)
-		}
 		if err := setupBots(mgr, bots); err != nil {
 			setupLog.Error(err, "Failed to create controller", "controller", "bot")
 			os.Exit(1)
@@ -271,25 +265,6 @@ func main() {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
 	}
-}
-
-// setupMachines builds the default cluster's machine host where machines-url is given: the provider is
-// established first, so the host never places a Bot against a list of Machines it has not read, and
-// then followed for as long as the manager runs.
-func setupMachines(ctx context.Context, mgr ctrl.Manager, restConfig *rest.Config, bots *botOptions) error {
-	kube, err := kubernetes.NewForConfig(restConfig)
-	if err != nil {
-		return fmt.Errorf("build the Kubernetes client: %w", err)
-	}
-	host, provider, err := machineHost(bots.machines, bots.image, kube, bots.releaseNamespace)
-	if err != nil || host == nil {
-		return err
-	}
-	if err := provider.Establish(ctx); err != nil {
-		return fmt.Errorf("establish the mvmd Machine provider: %w", err)
-	}
-	bots.machineHost = host
-	return mgr.Add(providerRunnable{provider: provider})
 }
 
 // served is which of the kinds the manager reconciles the API server serves.
@@ -331,8 +306,6 @@ type botOptions struct {
 	workspaceAudience, toolCredentialsNamespace                                                   string
 	apiAudiences                                                                                  []string
 	mailbox                                                                                       controller.Mailbox
-	machines                                                                                      machineOptions
-	machineHost                                                                                   *machinehost.Host
 }
 
 // trustKey is the key of the connector's trust ConfigMap its serving certificates are published under.
@@ -364,16 +337,6 @@ func cacheOptions(bots botOptions) cache.Options {
 	return options
 }
 
-// machineConnector gives the Bots' Machines the connector where the Machines are given its address: the
-// Bot's ServiceAccount, its marker and the trust bundle are read live, as the manager caches none of
-// them where Bots run in Machines (operator ADR 0110).
-func machineConnector(mgr ctrl.Manager, bots botOptions) *controller.MachineConnector {
-	if bots.machineHost == nil || bots.machines.connectorURL == "" {
-		return nil
-	}
-	return &controller.MachineConnector{Reader: mgr.GetAPIReader()}
-}
-
 // setupBots sets the Bot reconciler up with mgr. It needs no garam address or key (ADR 0090 decision 1).
 func setupBots(mgr ctrl.Manager, bots botOptions) error {
 	if bots.image == "" || bots.releaseNamespace == "" || bots.releaseName == "" {
@@ -392,9 +355,6 @@ func setupBots(mgr ctrl.Manager, bots botOptions) error {
 		return errors.New("bot-https-proxy and bot-no-proxy need mailbox-url")
 	}
 	r := &controller.BotReconciler{
-		Machines:          bots.machineHost,
-		MachineCap:        bots.machines.cap,
-		MachineConnector:  machineConnector(mgr, bots),
 		Client:            mgr.GetClient(),
 		Mailbox:           mailbox,
 		Scheme:            mgr.GetScheme(),

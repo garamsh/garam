@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -202,4 +203,16 @@ func TestChart_RefusesTheMailboxHalfSetOrWithoutGaramOrTheConnector(t *testing.T
 			}
 		})
 	}
+}
+
+// connectorRules are the rules of the connector's Role in the release namespace.
+func connectorRules(t *testing.T, objects []unstructured.Unstructured) []rbacv1.PolicyRule {
+	t.Helper()
+	return roles(t, objects)[releaseNamespace+"/"+releaseName+"-connector"].Rules
+}
+
+func hasSecret(objects []unstructured.Unstructured, name string) bool {
+	return slices.ContainsFunc(objects, func(o unstructured.Unstructured) bool {
+		return o.GetKind() == secretKind && o.GetNamespace() == releaseNamespace && o.GetName() == name
+	})
 }

@@ -30,8 +30,8 @@ The interface is the Go interface `Provider` in this package, a driver API: an i
 | Pod | the Kubernetes API | a cluster | built (`pkg/podworkspace`), passing the suite against a kind cluster |
 | container | a container engine's API: Docker or Podman, or Apple's container framework | a Linux PC, a Mac | built for Docker and Podman on Linux (`pkg/containerworkspace`), passing the suite against Docker's engine; Apple's container framework is to build (garam-bot#1263) |
 | host sandbox | bubblewrap and Landlock on the host itself, no image (ADR-0220) | a Linux PC | built (`pkg/hostworkspace`), passing the suite against bubblewrap on Linux |
-| mvmd | mvmd's runtime API `v1alpha2` | a Linux PC | built (`pkg/mvmdworkspace`), passing the suite against an in-memory stand-in for mvmd; `WriteFile` answers `ErrUnsupported` until mvmd releases a write that follows no link (mvmd#854), and the run against a real mvmd is pending (garam-bot#1233) |
-| agent-sandbox | `kubernetes-sigs/agent-sandbox`'s `Sandbox`, `agents.x-k8s.io/v1beta1` | a cluster that runs agent-sandbox | to build (`pkg/sandboxworkspace`, garam-bot#1362); its mapping is ADR 0050 decision 6 |
+| mvmd | mvmd's runtime API `v1alpha2` | a Linux PC | removed with mvmd's Machine resource (garam-bot ADR 0095); a microVM on a PC is the next release (garam#3007) |
+| agent-sandbox | `kubernetes-sigs/agent-sandbox`'s `Sandbox`, `agents.x-k8s.io/v1beta1`, on mvmd's RuntimeClass | an organization's cluster that runs agent-sandbox | built (`pkg/sandboxworkspace`), passing the suite against a stand-in API server; the connector's `agent-sandbox` place (ADR 0050 decision 6, ADR 0095) |
 
 The first two implementations the suite runs against are `workspacefake` and the naru Machine provider. The suite drives each through `Provider` alone.
 

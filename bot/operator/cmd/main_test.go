@@ -215,19 +215,3 @@ func TestToolAudiences_AreTheSharedSetTheConnectorReadsToo(t *testing.T) {
 		t.Errorf("toolAudiences = %v, want the shared set %v", got, shared)
 	}
 }
-
-func TestCheckConnectorURL_TakesAnHTTPSURLOfAHostAloneOrNothing(t *testing.T) {
-	for _, good := range []string{"", "https://bot-token.example.test", "https://bot-token.example.test:8443/"} {
-		if err := checkConnectorURL(good); err != nil {
-			t.Errorf("%q: %v", good, err)
-		}
-	}
-	for _, bad := range []string{
-		"http://bot-token.example.test", "https://", "https://user@bot-token.example.test",
-		"https://bot-token.example.test/path", "https://bot-token.example.test?a=b", "bot-token.example.test",
-	} {
-		if checkConnectorURL(bad) == nil {
-			t.Errorf("%q is taken", bad)
-		}
-	}
-}

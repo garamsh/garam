@@ -11,10 +11,20 @@ import (
 	"slices"
 )
 
-// SocketPath is the socket a client reaches: the path SocketEnv names, or DefaultSocket (T-2).
+// SocketPath is the socket a client reaches: the path SocketEnv names, or UserSocket (T-2).
 func SocketPath() string {
 	if path := os.Getenv(SocketEnv); path != "" {
 		return path
+	}
+	return UserSocket()
+}
+
+// UserSocket is the socket's path where none is configured: $XDG_RUNTIME_DIR/garam-bot/api.sock where
+// the environment names an absolute XDG_RUNTIME_DIR, as a person's session and their systemd --user
+// services do, and DefaultSocket where it names none, as a system service's does (T-2).
+func UserSocket() string {
+	if runtime := os.Getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(runtime) {
+		return filepath.Join(runtime, UserDir, SocketName)
 	}
 	return DefaultSocket
 }

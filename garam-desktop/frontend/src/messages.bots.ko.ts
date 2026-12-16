@@ -205,7 +205,13 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "place.start": "서비스 시작",
   "place.whatHappened": "무슨 일이 있었나요?",
   "place.passwordOnce": "비밀번호를 한 번 묻습니다.",
-  "place.asksPassword": "비밀번호를 한 번 요청합니다.",
+  "place.systemStateBody":
+    "이 PC에 garam 봇 서비스의 이전 설치에서 쓰던 봇이 있습니다. 내 계정으로 옮기거나 옮기지 않고 시작하세요. 어느 쪽이든 이전 봇은 지워지지 않습니다.",
+  "place.moveSystemState": "옮기기",
+  "place.leaveSystemState": "옮기지 않고 시작",
+  "place.moveAsksPassword": "옮길 때 관리자 비밀번호를 한 번 요청합니다.",
+  "place.systemStateFound":
+    "이전 설치의 봇이 봇 화면에서 답을 기다리고 있습니다.",
   "place.startFromTerminal": "{reason} 터미널에서 직접 시작할 수 있습니다:",
   "place.noPkexec": "이 PC에서는 비밀번호를 요청할 수 없습니다.",
   "place.refused": "비밀번호가 받아들여지지 않았습니다.",

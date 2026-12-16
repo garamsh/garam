@@ -1,26 +1,12 @@
 #!/bin/sh
-# pacman calls post_install on a first install alone; an upgrade calls post_upgrade
-# instead, so the connector is admitted here without a version test.
+# pacman calls post_install on a first install alone; an upgrade calls post_upgrade instead.
 set -eu
 
-# The account and its groups are systemd-sysusers', the directories under /etc
-# are systemd-tmpfiles'; both files serve every package format.
-systemd-sysusers /usr/lib/sysusers.d/garam-bot.conf
+# The directories under /etc are systemd-tmpfiles'; the file serves every package format. The daemon
+# is each person's own systemd --user service (ADR 0100), so no account is made.
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
-/usr/lib/garam-bot/docker-group
-
-# garam's host connector, where it is installed already, reaches the socket as a person does.
-if getent passwd garam-connector >/dev/null; then
-	/usr/bin/garam-bot admit garam-connector
-fi
-
-if [ -d /run/systemd/system ]; then
-	systemctl daemon-reload
-	systemctl try-restart garam-bot-daemon.service
-fi
 
 cat <<'MESSAGE'
-garam-bot-daemon is installed and not started.
-  Start it:      sudo systemctl enable --now garam-bot-daemon
-  Add a person:  sudo garam-bot admit <name>
+garam-bot-daemon is installed and not started. It runs as your own service:
+  Start it:  systemctl --user enable --now garam-bot-daemon
 MESSAGE

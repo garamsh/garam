@@ -4,20 +4,33 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
 
-// daemonUnit is the daemon's system unit, as garam-bot's packages
-// install it (garam-bot docs/operations/daemon-linux.md).
+// daemonUnit is the daemon's unit, the person's own systemd --user
+// unit as garam-bot's packages install it (garam-bot ADR 0100,
+// docs/operations/daemon-linux.md).
 const daemonUnit = "garam-bot-daemon.service"
 
 // daemonCommand is the daemon's own program, which the package's
 // polkit actions let pkexec run to admit a person (garam-bot ADR 0057),
-// set developer mode (ADR 0078) and import an engine login (ADR 0089).
+// set developer mode (ADR 0078), import an engine login (ADR 0089) and
+// move an earlier release's system service state (ADR 0100).
 const daemonCommand = "garam-bot"
+
+// systemStateDir is where the system service of a release before
+// garam-bot ADR 0100 kept its state.
+const systemStateDir = "/var/lib/garam-bot-daemon"
+
+// leftMark is the file the app writes in the person's state folder
+// when they start their daemon without the system service's state, so
+// that the move is not offered again.
+const leftMark = ".system-state-left"
 
 // pkexec's exit codes for a dialog the person dismissed and for an
 // authorization it could not obtain (pkexec(1)).
@@ -89,11 +102,16 @@ type StartOutcome string
 // The outcomes of a start.
 const (
 	Started StartOutcome = "started"
+	// SystemStateFound is a start that started nothing, because the
+	// system service of an earlier release left its state and the
+	// person's own holds nothing: the person is asked first whether to
+	// move it (garam-bot ADR 0100 decision 4).
+	SystemStateFound StartOutcome = "systemStateFound"
 	// NoPkexec is a PC without pkexec, so nothing was asked.
 	NoPkexec StartOutcome = "noPkexec"
 	// Refused is a password not given or not accepted.
 	Refused StartOutcome = "refused"
-	// StartFailed is a start that was allowed and did not work.
+	// StartFailed is a start, or a move, that did not work.
 	StartFailed StartOutcome = "failed"
 )
 
@@ -147,29 +165,110 @@ type DaemonDeveloperMode struct {
 	Detail string `json:"detail"`
 }
 
-// DaemonService starts the PC's daemon, which its client cannot reach
-// while it is down, admits this account to it, sets whether it runs
-// the host sandbox's workspaces in developer mode, and gives it this
-// account's own login of an engine.
+// DaemonFolders are where the daemon's state is kept: the person's own
+// daemon's and the earlier system service's.
+type DaemonFolders struct {
+	// State is the person's own daemon's state folder; empty where the
+	// environment names none, and then nothing is moved.
+	State string
+	// SystemState is the system service's state folder.
+	SystemState string
+}
+
+// UserDaemonFolders are the folders of this account's daemon, as its
+// unit names them: $XDG_STATE_HOME/garam-bot, or
+// $HOME/.local/state/garam-bot where XDG_STATE_HOME names no absolute
+// path.
+func UserDaemonFolders() DaemonFolders {
+	folders := DaemonFolders{SystemState: systemStateDir}
+	state := os.Getenv("XDG_STATE_HOME")
+	if !filepath.IsAbs(state) {
+		home, err := os.UserHomeDir()
+		if err != nil || !filepath.IsAbs(home) {
+			return folders
+		}
+		state = filepath.Join(home, ".local", "state")
+	}
+	folders.State = filepath.Join(state, "garam-bot")
+	return folders
+}
+
+// DaemonService starts the PC's daemon, the person's own service, which
+// its client cannot reach while it is down, moves an earlier system
+// service's state to it once the person agrees, admits this account to
+// a daemon run as a system service, sets whether it runs the host
+// sandbox's workspaces in developer mode, and gives it this account's
+// own login of an engine.
 type DaemonService struct {
-	runner Runner
-	logins EngineLogins
+	runner  Runner
+	logins  EngineLogins
+	folders DaemonFolders
 }
 
 // NewDaemonService returns the service over runner, which reads this
-// account's engine logins from logins.
-func NewDaemonService(runner Runner, logins EngineLogins) *DaemonService {
-	return &DaemonService{runner: runner, logins: logins}
+// account's engine logins from logins and keeps the daemon's state in
+// folders.
+func NewDaemonService(runner Runner, logins EngineLogins, folders DaemonFolders) *DaemonService {
+	return &DaemonService{runner: runner, logins: logins, folders: folders}
 }
 
-// Start asks the system to start the daemon's unit, through pkexec,
-// which asks the person for their password.
+// Start enables and starts the person's own daemon, which needs no
+// password. Where the system service of an earlier release left its
+// state and the person's own holds nothing, it starts nothing and
+// answers SystemStateFound, so that the person is asked before either
+// is touched: MoveSystemState or StartLeavingSystemState follows their
+// answer.
 func (s *DaemonService) Start(ctx context.Context) DaemonStart {
-	output, err := s.runner.Run(ctx, "pkexec", "systemctl", "start", daemonUnit)
+	if s.systemStateToMove() {
+		return DaemonStart{Outcome: SystemStateFound}
+	}
+	return s.start(ctx)
+}
+
+// StartLeavingSystemState starts the person's own daemon with its own
+// state, leaving the system service's where it is, and marks the
+// person's state so that the move is not offered again.
+func (s *DaemonService) StartLeavingSystemState(ctx context.Context) DaemonStart {
+	if s.folders.State != "" {
+		if err := os.MkdirAll(s.folders.State, 0o700); err != nil {
+			return DaemonStart{Outcome: StartFailed, Detail: err.Error()}
+		}
+		mark := filepath.Join(s.folders.State, leftMark)
+		if err := os.WriteFile(mark, []byte("the earlier system service's state was left in "+s.folders.SystemState+"\n"), 0o600); err != nil {
+			return DaemonStart{Outcome: StartFailed, Detail: err.Error()}
+		}
+	}
+	return s.start(ctx)
+}
+
+// MoveSystemState moves the system service's state to the person's own
+// daemon, which the person agreed to, and then starts that daemon. The
+// person's daemon is stopped first, so that nothing writes its state
+// folder while the state is copied, and the folder is made the
+// person's alone. The daemon's own command copies it as root, through
+// pkexec, which asks for an administrator's password, under a polkit
+// action bound to it alone; it refuses a folder that is not this
+// account's, empty and mode 0700, turns the system service off and
+// leaves its state in place (garam-bot ADR 0100 decision 4).
+func (s *DaemonService) MoveSystemState(ctx context.Context) DaemonStart {
+	if !s.systemStateToMove() {
+		return DaemonStart{Outcome: StartFailed, Detail: "there is no earlier system service's state to move into an empty state folder"}
+	}
+	if output, err := s.runner.Run(ctx, "systemctl", "--user", "stop", daemonUnit); err != nil {
+		return failedStart(output, err)
+	}
+	if err := os.MkdirAll(s.folders.State, 0o700); err != nil {
+		return DaemonStart{Outcome: StartFailed, Detail: err.Error()}
+	}
+	// MkdirAll leaves a folder that was there as it was.
+	if err := os.Chmod(s.folders.State, 0o700); err != nil {
+		return DaemonStart{Outcome: StartFailed, Detail: err.Error()}
+	}
+	output, err := s.runner.Run(ctx, "pkexec", daemonCommand, "system-state", "move", s.folders.State)
 	result, detail := classify(output, err)
 	switch result {
 	case askRan:
-		return DaemonStart{Outcome: Started}
+		return s.start(ctx)
 	case askNoPkexec:
 		return DaemonStart{Outcome: NoPkexec}
 	case askRefused:
@@ -177,6 +276,44 @@ func (s *DaemonService) Start(ctx context.Context) DaemonStart {
 	default:
 		return DaemonStart{Outcome: StartFailed, Detail: detail}
 	}
+}
+
+// systemStateToMove reports whether the system service's state is
+// there and the person's own state folder holds nothing, which is
+// where a move may fill it. A folder that cannot be read is not taken
+// as empty.
+func (s *DaemonService) systemStateToMove() bool {
+	if s.folders.State == "" || s.folders.SystemState == "" {
+		return false
+	}
+	if info, err := os.Lstat(s.folders.SystemState); err != nil || !info.IsDir() {
+		return false
+	}
+	entries, err := os.ReadDir(s.folders.State)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return true
+	case err != nil:
+		return false
+	}
+	return len(entries) == 0
+}
+
+// start enables and starts the person's own unit.
+func (s *DaemonService) start(ctx context.Context) DaemonStart {
+	if output, err := s.runner.Run(ctx, "systemctl", "--user", "enable", "--now", daemonUnit); err != nil {
+		return failedStart(output, err)
+	}
+	return DaemonStart{Outcome: Started}
+}
+
+// failedStart is a systemctl run that did not work, with what it said.
+func failedStart(output []byte, err error) DaemonStart {
+	detail := strings.TrimSpace(string(output))
+	if detail == "" {
+		detail = err.Error()
+	}
+	return DaemonStart{Outcome: StartFailed, Detail: detail}
 }
 
 // Admit asks the system to admit this account to the daemon, through

@@ -77,6 +77,14 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
       daemonOlder: listing.daemonOlder,
     }),
     startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
+    moveSystemState: async () => ({
+      outcome: StartOutcome.Started,
+      detail: "",
+    }),
+    startLeavingSystemState: async () => ({
+      outcome: StartOutcome.Started,
+      detail: "",
+    }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
     importEngineLogin: async () => ({
       outcome: EngineLoginOutcome.EngineLoginImported,
@@ -164,8 +172,75 @@ test.each<[DaemonStart, string]>([
     `${why} You can start it from a terminal:`,
   );
   expect(copy).toHaveBeenCalledWith(
-    "sudo systemctl start garam-bot-daemon.service",
+    "systemctl --user enable --now garam-bot-daemon.service",
   );
+});
+
+const FOUND: DaemonStart = {
+  outcome: StartOutcome.SystemStateFound,
+  detail: "",
+};
+
+test("asks before moving an earlier install's bots, and moves them", async () => {
+  const listBots = vi
+    .fn<() => Promise<Listing>>()
+    .mockResolvedValueOnce(DOWN)
+    .mockResolvedValue(listing({}));
+  const moveSystemState = vi.fn(async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  }));
+  const startLeavingSystemState = vi.fn(async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  }));
+  await show(
+    coreOf(DOWN, {
+      listBots,
+      startService: async () => FOUND,
+      moveSystemState,
+      startLeavingSystemState,
+    }),
+  );
+
+  await press("Start the service");
+
+  expect(screen.getByText(/bots from an earlier install/)).toBeDefined();
+  expect(moveSystemState).not.toHaveBeenCalled();
+
+  await press("Move them");
+
+  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
+  expect(moveSystemState).toHaveBeenCalledOnce();
+  expect(startLeavingSystemState).not.toHaveBeenCalled();
+});
+
+test("says why the bots were not moved, and starts without them", async () => {
+  const startLeavingSystemState = vi.fn(async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  }));
+  await show(
+    coreOf(DOWN, {
+      startService: async () => FOUND,
+      moveSystemState: async () => ({
+        outcome: StartOutcome.Refused,
+        detail: "",
+      }),
+      startLeavingSystemState,
+    }),
+  );
+
+  await press("Start the service");
+  await press("Move them");
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "The password was not accepted.",
+  );
+
+  await press("Start without them");
+
+  expect(startLeavingSystemState).toHaveBeenCalledOnce();
 });
 
 test("asks once to allow the account and reads the place again", async () => {

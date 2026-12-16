@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- The actions under which pkexec runs "garam-bot admit" (ADR 0057), "garam-bot developer-mode" (ADR 0078) and
-     "garam-bot engine-login" (ADR 0089). -->
+<!-- The actions under which pkexec runs "garam-bot admit" (ADR 0057), "garam-bot developer-mode" (ADR 0078),
+     "garam-bot engine-login" (ADR 0089) and "garam-bot system-state" (ADR 0100). -->
 <policyconfig>
   <vendor>garam</vendor>
   <vendor_url>https://github.com/garamsh/garam/bot</vendor_url>
@@ -41,5 +41,19 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/garam-bot</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">engine-login</annotate>
+  </action>
+  <!-- pkexec binds no argument past the first: run by pkexec, "garam-bot system-state move DIR" copies the system
+       service's state of an earlier release only into DIR where DIR is the caller's own empty folder, mode 0700, and
+       leaves the old state in place. -->
+  <action id="sh.garam.bot.system-state">
+    <description>Move the bots of the earlier garam bot service to your own</description>
+    <message>Authentication is required to move the bots of this computer's earlier garam bot service to your account</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/garam-bot</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">system-state</annotate>
   </action>
 </policyconfig>

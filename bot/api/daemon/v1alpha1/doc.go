@@ -7,14 +7,20 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.20.0"
+const SpecRelease = "0.21.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
 
 const (
-	// DefaultSocket is the socket's path where none is configured (T-2).
+	// DefaultSocket is the socket's path where none is configured and the environment names no
+	// XDG_RUNTIME_DIR, as with a system service (T-2).
 	DefaultSocket = "/run/garam-bot-daemon/api.sock"
+	// UserDir is the directory of a user's own daemon under $XDG_RUNTIME_DIR, for its sockets, and
+	// under $XDG_STATE_HOME, for what it keeps (T-2). Since 0.21.0.
+	UserDir = "garam-bot"
+	// SocketName is the socket's name in its directory (T-2).
+	SocketName = "api.sock"
 	// SocketEnv is the environment variable a client takes the socket's path from (T-2).
 	SocketEnv = "GARAM_BOT_DAEMON_SOCKET"
 	// VersionsPath is discovery's path, the same in every version (VER-2).

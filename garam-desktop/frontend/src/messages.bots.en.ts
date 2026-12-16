@@ -204,7 +204,13 @@ export const botsEn = {
   "place.start": "Start the service",
   "place.whatHappened": "What happened?",
   "place.passwordOnce": "Asks for your password once.",
-  "place.asksPassword": "Asks for your password once.",
+  "place.systemStateBody":
+    "This PC has bots from an earlier install of the garam bot service. Move them to your account, or start without them: they are not deleted either way.",
+  "place.moveSystemState": "Move them",
+  "place.leaveSystemState": "Start without them",
+  "place.moveAsksPassword": "Moving asks for an administrator’s password once.",
+  "place.systemStateFound":
+    "Bots from an earlier install wait for your answer on the bots screen.",
   "place.startFromTerminal": "{reason} You can start it from a terminal:",
   "place.noPkexec": "This PC can’t ask for your password here.",
   "place.refused": "The password was not accepted.",

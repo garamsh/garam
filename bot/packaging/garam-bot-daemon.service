@@ -1,56 +1,34 @@
 [Unit]
 Description=garam-bot daemon
-Documentation=https://github.com/garamsh/garam/bot/blob/dev/docs/operations/daemon-linux.md
-After=network-online.target
-Wants=network-online.target
+Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daemon-linux.md
 
+# The signed-in person's own service (ADR 0100): it runs as them, so a Bot's engine runs on their own
+# login, and each Bot's host sandbox, not the daemon's account, keeps the rest of their home from it.
+# The desktop app enables and starts it with `systemctl --user enable --now`; nothing starts it for
+# every person who signs in.
 [Service]
-User=garam-bot
-# The socket's directory and the socket are this group's, which admits scripts. A person is admitted
-# by a file in --admit-dir and an ACL entry (ADR 0057).
-Group=garam-bot-users
-# No docker group: a member can act as root on the machine, and the host sandbox, every Bot's
-# default, needs no engine. An owner who gives Bots containers adds the group and the ordering after
-# docker.service with the drop-in /usr/lib/garam-bot/containers.conf (docs/operations/daemon-linux.md).
-# Set empty so that a line daemon.env leaves commented is no warning.
+# Set empty so that a line daemon.env leaves commented is no warning. The person's own daemon.env,
+# under $XDG_CONFIG_HOME, comes after the computer's and may set either line.
 Environment=DAEMON_WORKSPACE_FLAGS= DAEMON_EXTRA_FLAGS=
-EnvironmentFile=/etc/garam-bot/daemon.env
-ExecStart=/usr/lib/garam-bot/daemon-start --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --admit-dir=/etc/garam-bot/admit.d $DAEMON_WORKSPACE_FLAGS $DAEMON_EXTRA_FLAGS
+EnvironmentFile=-/etc/garam-bot/daemon.env
+EnvironmentFile=-%E/garam-bot/daemon.env
+# The socket admits this account's uid alone (T-3, T-4): no --socket-group and no --admit-dir.
+# Developer mode is the file only root writes, through `garam-bot developer-mode` (ADR 0078).
+ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --developer-mode-file=/etc/garam-bot/developer-mode --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock --engine-login-dir=%S/garam-bot/engines $DAEMON_WORKSPACE_FLAGS $DAEMON_EXTRA_FLAGS
 Restart=on-failure
 RestartSec=5
 
-StateDirectory=garam-bot-daemon
+# $XDG_STATE_HOME/garam-bot and $XDG_RUNTIME_DIR/garam-bot, the person's alone.
+StateDirectory=garam-bot
 StateDirectoryMode=0700
-RuntimeDirectory=garam-bot-daemon
-RuntimeDirectoryMode=0710
+RuntimeDirectory=garam-bot
+RuntimeDirectoryMode=0700
 UMask=0077
-# The place's login store, which the daemon writes where it signs the login in on the host
-# (ADR 0062); "-" leaves a host without the folder starting.
-ReadWritePaths=-/var/lib/garam-bot-login
 
+# A user manager applies only the settings that need no privilege: the ones below are seccomp
+# filters and no_new_privs. ProtectSystem=, ProtectHome=, PrivateTmp= and the like would need a mount
+# namespace of their own, and ProtectHome= would hide the very login the daemon runs on.
 NoNewPrivileges=yes
-# No CapabilityBoundingSet: the host sandbox's bubblewrap holds capabilities inside the user
-# namespaces it makes for each workspace, which an empty bounding set would take away. The daemon's
-# account is not root and gains no capability on the host: AmbientCapabilities is empty and
-# NoNewPrivileges is set (ADR 0220).
-AmbientCapabilities=
-ProtectSystem=strict
-ProtectHome=yes
-PrivateTmp=yes
-PrivateDevices=yes
-ProtectClock=yes
-# No ProtectHostname: its seccomp filter refuses sethostname, which bubblewrap calls in each
-# workspace's own UTS namespace. Holding no capability, the daemon cannot name the host anyway.
-# No ProtectKernelTunables and no ProtectKernelLogs: each binds over part of /proc (/proc/sys,
-# /proc/kmsg), and the kernel then refuses the new proc of each workspace's PID namespace; the
-# read-only /proc/sys also stops the sandbox's network stage, which sets its own network namespace's
-# ip_unprivileged_port_start. The rest of what they hold back stays held back: a host tunable is
-# root's to write, /dev/kmsg is not in PrivateDevices' /dev, syslog(2) is outside SystemCallFilter,
-# and /sys is read-only below.
-ReadOnlyPaths=/sys
-ProtectKernelModules=yes
-ProtectControlGroups=yes
-ProtectProc=invisible
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # The host sandbox makes a user, mount, PID, network, IPC, UTS and cgroup namespace for each
 # workspace (ADR 0220).
@@ -67,4 +45,4 @@ SystemCallFilter=@system-service @mount unshare setns pivot_root sethostname
 SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

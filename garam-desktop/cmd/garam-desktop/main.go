@@ -135,7 +135,7 @@ func main() {
 			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
 			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
-			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.HomeEngineLogins{})),
+			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.HomeEngineLogins{}, app.UserDaemonFolders())),
 			application.NewService(botNotes),
 		},
 		Assets: application.AssetOptions{

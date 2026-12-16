@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/user"
 	"path/filepath"
 	"testing"
 
@@ -42,4 +43,23 @@ func TestSetDeveloperMode_AnswersWhyItCouldNotWriteOrRestart(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "developer-mode")
 	err = setDeveloperMode(context.Background(), true, file, func(context.Context) error { return errors.New("unit failed") })
 	assert.ErrorContains(t, err, "unit failed")
+}
+
+func TestUserUnitRestart_RestartsTheUserUnitOfThePersonWhoAsked(t *testing.T) {
+	self, err := user.Current()
+	require.NoError(t, err)
+	env := func(values map[string]string) func(string) string {
+		return func(key string) string { return values[key] }
+	}
+	args, err := userUnitRestart(env(map[string]string{"PKEXEC_UID": self.Uid, "SUDO_UID": "0"}))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"--user", "--machine=" + self.Username + "@", "restart", "garam-bot-daemon.service"}, args,
+		"pkexec's caller comes before sudo's")
+
+	args, err = userUnitRestart(env(map[string]string{"SUDO_UID": self.Uid}))
+	require.NoError(t, err)
+	assert.Contains(t, args, "--machine="+self.Username+"@")
+
+	_, err = userUnitRestart(env(nil))
+	assert.ErrorContains(t, err, "systemctl --user restart", "with nobody named, it says what to run instead")
 }

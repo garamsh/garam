@@ -46,7 +46,7 @@ for file in \
 	/usr/lib/garam-bot/acp-adapter \
 	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/usr/lib/systemd/system/garam-connector.service \
-	/usr/lib/systemd/system/garam-bot-daemon.service \
+	/usr/lib/systemd/user/garam-bot-daemon.service \
 	/etc/garam/connector.env \
 	/etc/garam/server-root.crt \
 	/etc/garam-bot/daemon.env
@@ -57,10 +57,11 @@ mode /etc/garam/server-root.crt "644 root:root"
 grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
 	fail "the server root is not a certificate"
 getent passwd garam-connector >/dev/null || fail "no account garam-connector"
-getent passwd garam-bot >/dev/null || fail "no account garam-bot"
+# The daemon is each person's own systemd --user service (garam-bot
+# ADR 0100): the package makes no account for it.
+! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
-! id -nG garam-bot | grep -qw docker || fail "garam-bot is in docker"
 dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap is not recommended"
 
 # The bundle also installs where none of them is present.

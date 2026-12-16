@@ -833,6 +833,14 @@ export enum StartOutcome {
     Started = "started",
 
     /**
+     * SystemStateFound is a start that started nothing, because the
+     * system service of an earlier release left its state and the
+     * person's own holds nothing: the person is asked first whether to
+     * move it (garam-bot ADR 0100 decision 4).
+     */
+    SystemStateFound = "systemStateFound",
+
+    /**
      * NoPkexec is a PC without pkexec, so nothing was asked.
      */
     NoPkexec = "noPkexec",
@@ -843,7 +851,7 @@ export enum StartOutcome {
     Refused = "refused",
 
     /**
-     * StartFailed is a start that was allowed and did not work.
+     * StartFailed is a start, or a move, that did not work.
      */
     StartFailed = "failed",
 };

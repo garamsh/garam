@@ -1,13 +1,13 @@
 #!/bin/sh
-# pacman's post_upgrade: the files are replaced, so a running service takes the new
-# binary. A first install's admission is not repeated.
+# pacman's post_upgrade: the files are replaced, so the daemon of each person signed in takes the new
+# binary (ADR 0100).
 set -eu
 
-systemd-sysusers /usr/lib/sysusers.d/garam-bot.conf
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
-/usr/lib/garam-bot/docker-group
 
 if [ -d /run/systemd/system ]; then
-	systemctl daemon-reload
-	systemctl try-restart garam-bot-daemon.service
+	for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
+		systemctl --user --machine="$person@" daemon-reload 2>/dev/null || true
+		systemctl --user --machine="$person@" try-restart garam-bot-daemon.service 2>/dev/null || true
+	done
 fi

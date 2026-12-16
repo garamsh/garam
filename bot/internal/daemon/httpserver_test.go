@@ -184,3 +184,17 @@ func TestHandler_AnswersTooLargeNamingTheLimitTheRequestHas(t *testing.T) {
 	assert.Equal(t, http.StatusRequestEntityTooLarge, message.status)
 	assert.Contains(t, message.raw, fmt.Sprint(v1alpha1.MaxMessageBody, " bytes"))
 }
+
+func TestAPeerOfAnotherUIDIsRefused(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	// A person's own daemon admits its own uid alone (ADR 0100): a peer of any other uid is refused
+	// before any route is read, and the connection is closed.
+	refused := serve(t, daemon.NewHandler(svc, func() []int { return []int{os.Geteuid() + 1} }, nil, f.opts.Logger), http.MethodGet, v1alpha1.Prefix+"/place", nil)
+	assert.Equal(t, http.StatusForbidden, refused.status)
+	assert.Equal(t, v1alpha1.ErrForbiddenPeer, refused.body.Error)
+	assert.Equal(t, "close", refused.header.Get("Connection"))
+
+	// The control: the daemon's own uid is answered.
+	assert.Equal(t, http.StatusOK, serve(t, daemon.NewHandler(svc, ownUID, nil, f.opts.Logger), http.MethodGet, v1alpha1.Prefix+"/place", nil).status)
+}

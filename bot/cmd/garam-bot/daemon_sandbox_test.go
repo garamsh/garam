@@ -16,7 +16,7 @@ func sandboxed(kind, entrypoint string) daemonConfig {
 	var cfg daemonConfig
 	cfg.options.Kind = kind
 	cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = entrypoint, entrypoint
-	cfg.sandbox.runtimeDir = defaultSandboxRuntimeDir
+	cfg.sandbox.runtimeDir = filepath.Join(systemRuntimeDir, "sandbox")
 	return cfg
 }
 

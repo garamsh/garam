@@ -1,6 +1,6 @@
 # ADR 0092: A PC's daemon binds a model key for mvmd's LLM gateway with a placeholder it draws for each Machine, and hands the Bot's engine the gateway and that placeholder
 
-> Status: accepted; its binding for a Machine superseded by [ADR 0095](./0095-an-organizations-cluster-reaches-mvmd-through-one-agent-sandbox-provider-and-the-machine-resource-and-its-paths-go.md), whose removal of the Machine paths is still to land
+> Status: accepted; its binding for a Machine superseded by [ADR 0095](./0095-an-organizations-cluster-reaches-mvmd-through-one-agent-sandbox-provider-and-the-machine-resource-and-its-paths-go.md), which removed the Machine paths
 > Date: 2026-12-14
 
 Decided for garamsh/garam#2796, the daemon's part, on the decision on garamsh/garam#2715 (2026-12-12 11:04 and 11:12) and mvmd ADR 0111, with garam ADR-0314.

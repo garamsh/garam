@@ -65,9 +65,6 @@ type Hub struct {
 	// Mvmd is whether this PC runs mvmd for garam, whose egress gateway
 	// the secrets keep their HTTP values in.
 	Mvmd *mvmd.Service
-	// MvmdLink hands the daemon's mvmd provider garam's caller and each
-	// bot's bindings (bot ADR 0086), nil without a daemon.
-	MvmdLink *MvmdLink
 	// LLMUsage reads the model usage mvmd's LLM gateway reports into
 	// what the secrets show of each bot given a model key (ADR-0304).
 	LLMUsage *LLMUsage
@@ -260,10 +257,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	host := mvmd.NewService(hostRepository, setupRunner, mvmd.Mvmctl, parts.Login, now)
-	var mvmdLink *MvmdLink
-	if parts.Daemon != nil {
-		mvmdLink = NewMvmdLink(host, secrets, parts.Daemon, slog.Default().With("component", "mvmd-link"))
-	}
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Now)
 	if err != nil {
 		return Hub{}, err
@@ -290,7 +283,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Connectors:    connected,
 		Secrets:       secrets,
 		Mvmd:          host,
-		MvmdLink:      mvmdLink,
 		LLMUsage:      NewLLMUsage(mvmd.NewEvents(hostRepository), ledger, slog.Default().With("component", "llm-usage")),
 		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 			registeredBots{organizationBots}.Registered, bottool.WithAutomations(automationTasks{messages: kept, automations: automations}))},

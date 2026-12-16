@@ -28,10 +28,6 @@ const BLOCKERS = [
   "DiskFull",
 ] as const;
 
-// What the cluster's manager says of a start it refused because the
-// Machine's disk was still full (bot/operator machinehost).
-const START_REFUSED = "The start asked for it was refused";
-
 function isBlocker(reason: string): reason is (typeof BLOCKERS)[number] {
   return (BLOCKERS as readonly string[]).includes(reason);
 }
@@ -136,15 +132,6 @@ export function stateOf(
       sentence: place
         ? t("blocker.QueuedAt", { position: place[1], waiting: place[2] })
         : t("blocker.Queued"),
-      since: available.since,
-    };
-  }
-  // A start asked of a Machine stopped for a full disk was refused,
-  // the disk being still full (garam#2941).
-  if (reason === "DiskFull" && available.message?.includes(START_REFUSED)) {
-    return {
-      kind: "notReady",
-      sentence: t("blocker.DiskFullStartRefused"),
       since: available.since,
     };
   }

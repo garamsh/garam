@@ -39,10 +39,6 @@ type daemonConfig struct {
 	containerHost   string
 	helperImage     string
 	workspaceImages map[string]string
-	// The mvmd provider the daemon links, which waits for the desktop app's link (LINK-1): none where
-	// both are unset.
-	mvmdImages        map[string]string
-	mvmdRootDiskBytes uint64
 	// Off unless the place's operator turns it on (ADR 0055).
 	workspaceNetwork bool
 	// The PC's own Claude Code configuration folder, the default Claude account; the daemon reads and
@@ -92,8 +88,6 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.containerHost, "container-host", "", "the container engine's socket, such as unix:///run/user/1000/podman/podman.sock, that the Bots' workspaces run on")
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
-	flags.StringToStringVar(&cfg.mvmdImages, "mvmd-workspace-image", nil, "the Machine image of a harness's workspaces on the PC's single-host mvmd, harness=image, repeated for each; with --mvmd-root-disk-bytes it links the provider "+daemon.MvmdProvider+", which serves once the desktop app hands it mvmd's caller certificate (LINK-1)")
-	flags.Uint64Var(&cfg.mvmdRootDiskBytes, "mvmd-root-disk-bytes", 0, "the root disk of every workspace's Machine on the PC's single-host mvmd, in bytes; with --mvmd-workspace-image")
 
 	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
 	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", defaultSandboxEntrypoint, "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
@@ -341,18 +335,8 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return errors.Join(err, listener.Close())
 	}
 	defer func() { _ = closeProvider() }()
-	mvmd, err := linkMvmd(ctx, cfg, svc.SetProvider)
-	if err != nil {
-		return errors.Join(err, listener.Close())
-	}
-	handlerOptions := []daemon.HandlerOption{}
-	if mvmd != nil {
-		defer func() { _ = mvmd.Close() }()
-		workspaces = append(workspaces, daemon.WorkspaceProvider{Name: daemon.MvmdProvider, Provider: mvmd, Images: cfg.mvmdImages})
-		handlerOptions = append(handlerOptions, daemon.WithMvmdLink(mvmd))
-	}
 	svc.SetAccountSwitchers(switchersOf(workspaces))
-	// A Bot of a container or mvmd provider signs Claude Code in inside its workspace (LOGIN-11); the
+	// A Bot of a container provider signs Claude Code in inside its workspace (LOGIN-11); the
 	// host sandbox's Bots use the place's own login and have no such sign-in.
 	if inBot := slices.DeleteFunc(slices.Clone(workspaces), func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }); len(inBot) > 0 {
 		svc.SetWorkspaceSigner(daemon.NewWorkspaceSigner(svc, inBot))
@@ -396,8 +380,8 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	// Read before the first request, so that a restart admits as the directory does.
 	admission.Refresh()
 	go admission.Run(ctx)
-	handlerOptions = append(handlerOptions, daemon.WithMemory(daemon.NewMemory(svc, workspaces)))
-	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger, handlerOptions...))
+	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
+		daemon.WithMemory(daemon.NewMemory(svc, workspaces))))
 }
 
 // switchersOf is each linked provider that seeds a running workspace from another engine account, the

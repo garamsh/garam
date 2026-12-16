@@ -56,14 +56,13 @@ the agent
 files current; the adapter reads them and never mints, so a stolen
 token cannot renew itself (ADR-0100 §Rejected alternatives). This
 section is the contract a deployment writes against: the Operator for a
-managed agent, the supervisor for a standalone host
-([agents.md](./agents.md) §Standalone hosts). The tests named last hold
-it.
+managed agent. garam runs no host supervisor that writes these files
+(ADR-0328). The tests named last hold it.
 
 | Setting | Holds | Where it is set |
 |---|---|---|
 | `GARAM_ADAPTER_TOKEN_FILE` | The agent token garam accepts: minted with no audience | Every adapter |
-| `GARAM_ADAPTER_CONTROL_TOKEN_FILE` | The token the lifecycle authority accepts: on a managed agent, an agent token minted with the control service as its audience; on a standalone host, the token the supervisor draws for the generation, which garam never issued ([agents.md](./agents.md) §The host's runner) | Every adapter, beside the three control settings |
+| `GARAM_ADAPTER_CONTROL_TOKEN_FILE` | The token the lifecycle authority accepts: on a managed agent, an agent token minted with the control service as its audience; garam never issues the token a host supervisor drew, and runs no such supervisor (ADR-0328) | Every adapter, beside the three control settings |
 | `GARAM_ADAPTER_SERVER_ROOT_FILE` | The garam server root `mintAgentToken` answers as `serverRootPem` | Every adapter |
 | `GARAM_ADAPTER_CONTROL_ROOT_FILE` | The root the control service's serving certificate chains to | Every adapter |
 
@@ -556,16 +555,13 @@ pins it for this adapter.
 
 ## Activation and runtime status
 
-**The adapter's half is built, and the standalone supervisor serves
-the two routes; the Operator control service does not yet.** The
-Operator implements them in garamsh/garam-agent-operator#218. The
-standalone supervisor serves them on a socket of its generation
-([agents.md](./agents.md) §Standalone hosts, ADR-0085), and its joint
-acceptance with garam and Sherlock is unverified (#1180). This is
+**The adapter's half is built; nothing serves the two routes.** The
+Operator implements them in garamsh/garam-agent-operator#218, and the
+standalone supervisor that served them on a socket of its generation
+is removed (ADR-0328). This is
 [ADR-0084](./adr/0084-the-adapter-activates-its-generation-and-reports-runtime-status-under-a-contract-garam-owns.md)'s
 contract, under `agent-execution.v2` (§Token mode), which garam owns
-and the lifecycle authority serves: the Operator control service when
-managed, the local supervisor when standalone or direct.
+and the lifecycle authority serves: the Operator control service.
 
 - **Every adapter is fenced.** The three control settings are required
   together, and an adapter naming none or some refuses to start
@@ -575,11 +571,6 @@ managed, the local supervisor when standalone or direct.
   so an adapter with no lifecycle authority to ask could carry nothing.
 - **Control authenticates the control token** over server TLS, and
   garam's token never goes to control (§Token mode).
-- **A standalone adapter dials its supervisor's socket.**
-  `GARAM_ADAPTER_CONTROL_SOCKET` makes every control connection reach
-  that unix socket while TLS still verifies the control URL's host;
-  it is valid only beside the control settings, and nothing else
-  in the client changes (ADR-0085).
 - **Every protected call carries the activation's token**, in a
   `Garam-Execution` header of its own beside the agent token
   (`machine-identity.md` §Generation and lineage), and the adapter makes

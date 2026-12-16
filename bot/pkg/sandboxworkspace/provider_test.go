@@ -1,0 +1,269 @@
+package sandboxworkspace
+
+import (
+	"net/netip"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
+)
+
+var testResources = v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}
+
+func testSpec() v1alpha1.Spec {
+	return v1alpha1.Spec{Image: testImage, Resources: testResources, Ports: []uint16{conformance.EchoPort}}
+}
+
+// TestConformance runs interface 3's suite against the provider over the fake agent-sandbox API
+// server, whose controller acts as agent-sandbox's does.
+func TestConformance(t *testing.T) {
+	p, _ := newTestProvider(t)
+	conformance.Run(t, conformance.Subject{
+		Provider:  p,
+		Image:     testImage,
+		Resources: testResources,
+		Timeout:   5 * time.Second,
+	})
+}
+
+// podSpecOf decodes the Pod spec of the Sandbox's template.
+func podSpecOf(t *testing.T, sandbox *unstructured.Unstructured) corev1.PodSpec {
+	t.Helper()
+	raw, found, err := unstructured.NestedMap(sandbox.Object, "spec", "podTemplate", "spec")
+	require.NoError(t, err)
+	require.True(t, found, "the Sandbox has a pod template")
+	var spec corev1.PodSpec
+	require.NoError(t, runtime.DefaultUnstructuredConverter.FromUnstructured(raw, &spec))
+
+	return spec
+}
+
+func TestCreate_TheSandboxAsksForWhatTheSpecSays(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := testSpec()
+	spec.Env = map[string]string{"B": "2", "A": "1"}
+	spec.Labels = map[string]string{"bot.garam.sh/owner": "u1"}
+
+	_, created, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.True(t, created)
+
+	sandbox := f.sandbox(t, "ws")
+	assert.Equal(t, modeRunning, modeOf(sandbox))
+	assert.Equal(t, map[string]string{"bot.garam.sh/owner": "u1", labelWorkspace: "ws"}, sandbox.GetLabels())
+	pod := podSpecOf(t, sandbox)
+	require.NotNil(t, pod.RuntimeClassName)
+	assert.Equal(t, DefaultRuntimeClass, *pod.RuntimeClassName, "a place that names no class runs mvmd-light")
+	require.Len(t, pod.Containers, 1)
+	c := pod.Containers[0]
+	assert.Equal(t, testImage, c.Image)
+	assert.Equal(t, []corev1.EnvVar{{Name: "A", Value: "1"}, {Name: "B", Value: "2"}}, c.Env)
+	assert.Equal(t, int64(256<<20), c.Resources.Limits.Memory().Value())
+	assert.Nil(t, c.LivenessProbe, "mvmd's admission refuses a probe")
+	assert.Nil(t, c.ReadinessProbe)
+	assert.Nil(t, c.StartupProbe)
+	assert.Contains(t, c.VolumeMounts, corev1.VolumeMount{Name: dataClaim, MountPath: v1alpha1.DataPath})
+	for _, v := range pod.Volumes {
+		assert.NotEqual(t, dataClaim, v.Name, "agent-sandbox adds the claim's volume")
+	}
+	templates, _, _ := unstructured.NestedSlice(sandbox.Object, "spec", "volumeClaimTemplates")
+	require.Len(t, templates, 1)
+	storage, _, _ := unstructured.NestedString(templates[0].(map[string]any), "spec", "resources", "requests", "storage")
+	assert.Equal(t, "1Gi", storage)
+	assert.Equal(t, dataClaim, templates[0].(map[string]any)["metadata"].(map[string]any)["name"])
+}
+
+func TestCreate_NamesThePlacesRuntimeClass(t *testing.T) {
+	f := newFakeCluster(t)
+	p := newProvider(Config{Namespace: testNamespace, HelperImage: testHelper, RuntimeClass: "mvmd-computer"}, f.dynamic, f)
+
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	assert.Equal(t, "mvmd-computer", *podSpecOf(t, f.sandbox(t, "ws")).RuntimeClassName)
+}
+
+func TestCreate_RefusesWhatTheProviderDoesNotServe(t *testing.T) {
+	p, f := newTestProvider(t)
+	cases := map[string]func(*v1alpha1.Spec){
+		"egress rules": func(s *v1alpha1.Spec) {
+			s.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("10.0.0.0/8"), Protocol: v1alpha1.ProtocolTCP}}
+		},
+		"gateway hosts":       func(s *v1alpha1.Spec) { s.GatewayHosts = []string{"api.anthropic.com:443"} },
+		"secret bindings":     func(s *v1alpha1.Spec) { s.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "x", Secret: "key"}} },
+		"socket directories":  func(s *v1alpha1.Spec) { s.SocketDirs = []v1alpha1.SocketDir{{Host: "/run/a", Path: "/run/a"}} },
+		"a snapshot to start": func(s *v1alpha1.Spec) { s.FromSnapshot = "snap" },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			spec := testSpec()
+			mutate(&spec)
+			_, _, err := p.Create(t.Context(), "ws", spec)
+			assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
+		})
+	}
+	spec := testSpec()
+	spec.Labels = map[string]string{labelWorkspace: "other"}
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	assert.ErrorIs(t, err, v1alpha1.ErrInvalid, "the provider's own label is refused")
+
+	_, err = f.dynamic.Tracker().Get(sandboxes, testNamespace, "ws")
+	assert.Error(t, err, "no refused Create made a Sandbox")
+}
+
+func TestASandboxAnotherCreatorMadeIsNotTheProviders(t *testing.T) {
+	p, f := newTestProvider(t)
+	other := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "agents.x-k8s.io/v1beta1", "kind": "Sandbox",
+		"spec": map[string]any{"podTemplate": map[string]any{"spec": map[string]any{}}},
+	}}
+	other.SetName("ws")
+	other.SetNamespace(testNamespace)
+	_, err := f.dynamic.Resource(sandboxes).Namespace(testNamespace).Create(t.Context(), other, metav1.CreateOptions{})
+	require.NoError(t, err)
+
+	_, _, err = p.Create(t.Context(), "ws", testSpec())
+	assert.ErrorIs(t, err, v1alpha1.ErrConflict)
+	_, err = p.Get(t.Context(), "ws")
+	assert.ErrorIs(t, err, v1alpha1.ErrNotFound)
+	list, err := p.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, list)
+	require.NoError(t, p.Delete(t.Context(), "ws"))
+	f.sandbox(t, "ws") // still there
+}
+
+func TestCreate_ReplacesTheWorkloadThroughASuspendAndKeepsTheClaim(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, p.WriteFile(t.Context(), "ws", "/workspace/kept", []byte("data")))
+
+	next := testSpec()
+	next.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	next.Labels = map[string]string{"bot.garam.sh/owner": "u2"}
+	ws, created, err := p.Create(t.Context(), "ws", next)
+	require.NoError(t, err)
+	assert.False(t, created)
+	assert.Equal(t, v1alpha1.PhaseRunning, ws.Status.Phase)
+	assert.Equal(t, next.Image, f.pods["ws"].image, "agent-sandbox made the Pod again from the new template")
+	assert.Equal(t, []byte("data"), f.claims["data-ws"]["/workspace/kept"], "the claim is kept")
+	sandbox := f.sandbox(t, "ws")
+	assert.Equal(t, modeRunning, modeOf(sandbox))
+	assert.Equal(t, map[string]string{"bot.garam.sh/owner": "u2", labelWorkspace: "ws"}, sandbox.GetLabels())
+}
+
+func TestCreate_AReplaceWhosePodDoesNotEndFailsWithinItsTimeout(t *testing.T) {
+	p, f := newTestProvider(t)
+	p.cfg.SettleTimeout = 50 * time.Millisecond
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	f.paused = true
+
+	next := testSpec()
+	next.Env = map[string]string{"A": "1"}
+	_, _, err = p.Create(t.Context(), "ws", next)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "did not end")
+	assert.Equal(t, modeSuspended, modeOf(f.sandbox(t, "ws")), "the Sandbox is left suspended, for a Start or another Create")
+}
+
+func TestExec_ReachesThePodAWarmPoolGaveTheSandbox(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	sandbox := f.sandbox(t, "ws").DeepCopy()
+	annotations := sandbox.GetAnnotations()
+	annotations[annotationPodName] = "warm-1"
+	sandbox.SetAnnotations(annotations)
+	require.NoError(t, f.dynamic.Tracker().Update(sandboxes, sandbox, testNamespace))
+	f.pods["warm-1"] = f.pods["ws"]
+	delete(f.pods, "ws")
+
+	res, err := p.Exec(t.Context(), "ws", v1alpha1.ExecRequest{Command: []string{"true"}})
+	require.NoError(t, err)
+	assert.Zero(t, res.ExitCode)
+}
+
+// condition is a Sandbox condition as agent-sandbox writes it.
+func condition(kind, status, reason string, gen int64) any {
+	return map[string]any{"type": kind, "status": status, "reason": reason, "message": "", "observedGeneration": gen, "lastTransitionTime": "2026-12-16T00:00:00Z"}
+}
+
+func TestStatusOf(t *testing.T) {
+	sandbox := func(mode string, gen int64, conditions ...any) *unstructured.Unstructured {
+		u := &unstructured.Unstructured{Object: map[string]any{
+			"spec":   map[string]any{"operatingMode": mode},
+			"status": map[string]any{"conditions": conditions},
+		}}
+		u.SetGeneration(gen)
+		return u
+	}
+	deleting := sandbox(modeRunning, 1, condition(conditionReady, "True", "DependenciesReady", 1))
+	deleting.SetDeletionTimestamp(&metav1.Time{Time: time.Now()})
+
+	for name, tc := range map[string]struct {
+		sandbox *unstructured.Unstructured
+		want    v1alpha1.Status
+	}{
+		"ready is running": {
+			sandbox(modeRunning, 2, condition(conditionReady, "True", "DependenciesReady", 2)),
+			v1alpha1.Status{Phase: v1alpha1.PhaseRunning},
+		},
+		"ready for an earlier generation is pending": {
+			sandbox(modeRunning, 3, condition(conditionReady, "True", "DependenciesReady", 2)),
+			v1alpha1.Status{Phase: v1alpha1.PhasePending, Reason: "agent-sandbox has not reported on it yet"},
+		},
+		"not ready is pending with its reason": {
+			sandbox(modeRunning, 1, condition(conditionReady, "False", "DependenciesNotReady", 1)),
+			v1alpha1.Status{Phase: v1alpha1.PhasePending, Reason: "DependenciesNotReady"},
+		},
+		"a failed Pod is failed": {
+			sandbox(modeRunning, 1, condition(conditionReady, "False", "DependenciesNotReady", 1), condition(conditionFinished, "True", reasonPodFailed, 1)),
+			v1alpha1.Status{Phase: v1alpha1.PhaseFailed, Reason: reasonPodFailed},
+		},
+		"suspended is stopped": {
+			sandbox(modeSuspended, 2, condition(conditionSuspended, "True", "PodTerminated", 2)),
+			v1alpha1.Status{Phase: v1alpha1.PhaseStopped},
+		},
+		"suspending is stopping": {
+			sandbox(modeSuspended, 2, condition(conditionSuspended, "False", "PodTerminating", 2)),
+			v1alpha1.Status{Phase: v1alpha1.PhaseStopping},
+		},
+		"suspended for an earlier generation, asked to run, is pending": {
+			sandbox(modeRunning, 3, condition(conditionSuspended, "True", "PodTerminated", 2)),
+			v1alpha1.Status{Phase: v1alpha1.PhasePending, Reason: "agent-sandbox has not reported on it yet"},
+		},
+		"deleting is stopping": {deleting, v1alpha1.Status{Phase: v1alpha1.PhaseStopping, Reason: "deleting"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.want, statusOf(tc.sandbox))
+		})
+	}
+}
+
+func TestAFailingPodIsFailedAndRefusesGuestCalls(t *testing.T) {
+	p, _ := newTestProvider(t)
+	spec := testSpec()
+	spec.Image = failingImage
+	ws, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseFailed, ws.Status.Phase)
+	assert.Equal(t, "PodFailed Pod failed", ws.Status.Reason)
+	_, err = p.Exec(t.Context(), "ws", v1alpha1.ExecRequest{Command: []string{"true"}})
+	assert.ErrorIs(t, err, v1alpha1.ErrNotRunning)
+}
+
+func TestNew_RefusesAConfigWithoutWhatItNeeds(t *testing.T) {
+	_, err := New(Config{Namespace: testNamespace, HelperImage: testHelper})
+	assert.Error(t, err, "no rest config")
+	_, err = New(Config{Namespace: testNamespace, HelperImage: "helper:latest"})
+	assert.Error(t, err, "a helper by tag")
+}

@@ -1,0 +1,125 @@
+package sandboxworkspace
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/podguest"
+)
+
+// Name is the provider's name, which a WorkspaceClass's spec.provider gives to choose it (bot ADR
+// 0095).
+const Name = "agent-sandbox"
+
+// DefaultRuntimeClass is the RuntimeClass a workspace's Pod runs under when the place names none:
+// mvmd's Firecracker class, a cluster's default (mvmd ADR 0118 item 3).
+const DefaultRuntimeClass = "mvmd-light"
+
+// sandboxes is the resource a workspace is.
+var sandboxes = schema.GroupVersionResource{Group: "agents.x-k8s.io", Version: "v1beta1", Resource: "sandboxes"}
+
+// Config is what the place decides about its cluster.
+type Config struct {
+	// Rest reaches the cluster's API server as the provider's ServiceAccount, which holds rights in
+	// Namespace alone.
+	Rest *rest.Config
+	// Namespace is the one namespace the provider's workspaces live in: the caller's own, so a
+	// workspace of another caller is another namespace's.
+	Namespace string
+	// HelperImage is the workspace file helper's image, repository@sha256:<digest>
+	// (build/workspacefile.Dockerfile). A workspace's image needs no shell and no cat.
+	HelperImage string
+	// RuntimeClass is the RuntimeClass every workspace's Pod names; empty is DefaultRuntimeClass.
+	RuntimeClass string
+	// StopGrace is the termination grace of a workspace's Pod, which agent-sandbox's suspend ends with;
+	// zero is 30 seconds. A Stop's own grace is not carried (bot ADR 0095 item 4).
+	StopGrace time.Duration
+	// SettleTimeout bounds how long a Create that replaces a workload waits for the Sandbox's Pod to
+	// end; zero is two minutes.
+	SettleTimeout time.Duration
+}
+
+var helperImagePattern = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
+
+// Provider implements v1alpha1.Provider over the agent-sandbox API.
+type Provider struct {
+	cfg     Config
+	dynamic dynamic.Interface
+	guest   podguest.Guest
+	// pollEvery is how often a replace looks at the Sandbox it suspended; zero is 250 milliseconds.
+	pollEvery time.Duration
+}
+
+var (
+	_ v1alpha1.Provider      = (*Provider)(nil)
+	_ v1alpha1.BoundedReader = (*Provider)(nil)
+)
+
+// New returns a Provider for the cluster cfg.Rest reaches.
+func New(cfg Config) (*Provider, error) {
+	if cfg.Rest == nil || cfg.Namespace == "" {
+		return nil, errors.New("sandboxworkspace: a rest config and a namespace are required")
+	}
+	if !helperImagePattern.MatchString(cfg.HelperImage) {
+		return nil, fmt.Errorf("sandboxworkspace: helper image %q is not repository@sha256:<digest>", cfg.HelperImage)
+	}
+	kube, err := kubernetes.NewForConfig(cfg.Rest)
+	if err != nil {
+		return nil, fmt.Errorf("sandboxworkspace: kubernetes client: %w", err)
+	}
+	dyn, err := dynamic.NewForConfig(cfg.Rest)
+	if err != nil {
+		return nil, fmt.Errorf("sandboxworkspace: dynamic client: %w", err)
+	}
+	guest := &podguest.Cluster{Rest: cfg.Rest, Kube: kube, Namespace: cfg.Namespace, Container: containerName}
+
+	return newProvider(cfg, dyn, guest), nil
+}
+
+func newProvider(cfg Config, dyn dynamic.Interface, guest podguest.Guest) *Provider {
+	if cfg.RuntimeClass == "" {
+		cfg.RuntimeClass = DefaultRuntimeClass
+	}
+	if cfg.StopGrace <= 0 {
+		cfg.StopGrace = 30 * time.Second
+	}
+	if cfg.SettleTimeout <= 0 {
+		cfg.SettleTimeout = 2 * time.Minute
+	}
+
+	return &Provider{cfg: cfg, dynamic: dyn, guest: guest}
+}
+
+// Capabilities reports what a Sandbox gives through the standard API alone (bot ADR 0095 item 3):
+// stdin and the file helper's bounded read through the Pod's exec, and labels on the Sandbox. Egress,
+// gateway hosts, secret bindings and snapshots wait for the schemas of mvmd's EgressPolicy and
+// SandboxSnapshot, and a data volume is not grown, since a Sandbox's claim template is immutable.
+func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
+	return v1alpha1.Capabilities{Stdin: true, Labels: true, BoundedRead: true}, nil
+}
+
+// Snapshot is refused: this provider offers no snapshot (SNAP-3).
+func (p *Provider) Snapshot(context.Context, v1alpha1.Name, v1alpha1.Name) (v1alpha1.Snapshot, bool, error) {
+	return v1alpha1.Snapshot{}, false, errNoSnapshot
+}
+
+// GetSnapshot answers ErrNotFound: the provider takes no snapshot, so the caller has none (LIFE-5).
+func (p *Provider) GetSnapshot(_ context.Context, name v1alpha1.Name) (v1alpha1.Snapshot, error) {
+	return v1alpha1.Snapshot{}, fmt.Errorf("%w: snapshot %s", v1alpha1.ErrNotFound, name)
+}
+
+// DeleteSnapshot has nothing to delete, and is idempotent as every delete is.
+func (p *Provider) DeleteSnapshot(context.Context, v1alpha1.Name) error {
+	return nil
+}
+
+var errNoSnapshot = fmt.Errorf("%w: snapshots wait for the schema of mvmd's SandboxSnapshot", v1alpha1.ErrUnsupported)

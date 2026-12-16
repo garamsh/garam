@@ -52,9 +52,6 @@ const INVITATION_NOT_FOUND =
 const INVITATION_SPENT =
   "This invitation can no longer be used: it was already accepted or it has expired. Ask an admin of the organization for a new one.";
 
-const PREPARED_UNREADABLE =
-  "That isn't what garam standalone prepare prints. Paste its whole output: requestId and secretSha256.";
-
 const APPROVAL_REQUEST_TAKEN =
   "garam already holds this request identifier with other values. The host needs a fresh preparation.";
 
@@ -122,7 +119,6 @@ export const REFUSAL_COPY = {
   unreachable: "garam can't be reached right now. Try again in a moment.",
   invitationNotFound: INVITATION_NOT_FOUND,
   invitationSpent: INVITATION_SPENT,
-  preparedUnreadable: PREPARED_UNREADABLE,
   approvalRequestTaken: APPROVAL_REQUEST_TAKEN,
   approvalNoLongerApplies: APPROVAL_NO_LONGER_APPLIES,
   approvalSpent: APPROVAL_SPENT,

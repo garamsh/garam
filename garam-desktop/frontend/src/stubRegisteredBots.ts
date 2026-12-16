@@ -46,7 +46,7 @@ export const hostingOf = (over: Partial<Hosting>): Hosting => ({
   request: "q1",
   organization: "o1",
   name: "Painter",
-  agent: "grn:o1/bot/painter",
+  record: "grn:o1/bot/painter",
   supervisor: "grn:o1/supervisor/pc",
   bot: "painter",
   state: HostingState.StateHosting,

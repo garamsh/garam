@@ -44,7 +44,7 @@ func (p *platform) Approve(_ context.Context, request string, a hostedbot.Approv
 	if err := p.failing("approve"); err != nil {
 		return hostedbot.Approved{}, err
 	}
-	return hostedbot.Approved{Agent: "grn:acme/bot/ada", Supervisor: "grn:acme/supervisor/pc", EnrollmentURL: "https://machine.example/agent-enrollments"}, nil
+	return hostedbot.Approved{Record: "grn:acme/bot/ada", Supervisor: "grn:acme/supervisor/pc", EnrollmentURL: "https://machine.example/bot-enrollments"}, nil
 }
 
 func (p *platform) Enroll(_ context.Context, _, secret, _ string) (string, error) {

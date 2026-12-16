@@ -20,9 +20,9 @@ type Policy struct {
 	Version int
 }
 
-// Agent is a bot's record in an organization, with the two reports its
+// BotRecord is a bot's record in an organization, with the two reports its
 // state is derived from.
-type Agent struct {
+type BotRecord struct {
 	// ID is the last segment of its GRN.
 	ID   string
 	Name string
@@ -121,23 +121,23 @@ func (c *Client) CheckPermissions(ctx context.Context, org string, checks []Chec
 	return decisions, nil
 }
 
-// Agents lists every bot record of org.
-func (c *Client) Agents(ctx context.Context, org string) ([]Agent, error) {
+// BotRecords lists every bot record of org.
+func (c *Client) BotRecords(ctx context.Context, org string) ([]BotRecord, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var agents []Agent
-	params := &platformsdk.ListAgentsParams{}
+	var records []BotRecord
+	params := &platformsdk.ListBotsParams{}
 	for {
-		resp, err := api.ListAgentsWithResponse(ctx, org, params)
+		resp, err := api.ListBotsWithResponse(ctx, org, params)
 		if err != nil {
 			return nil, errorx.Wrap(err, "list bots", errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
 			return nil, refusal(resp.HTTPResponse, resp.Body)
 		}
-		for _, a := range resp.JSON200.Agents {
+		for _, a := range resp.JSON200.Bots {
 			name := ""
 			if a.Name != nil {
 				name = *a.Name
@@ -146,13 +146,13 @@ func (c *Client) Agents(ctx context.Context, org string) ([]Agent, error) {
 			if err != nil {
 				return nil, err
 			}
-			agents = append(agents, Agent{
+			records = append(records, BotRecord{
 				ID: id, Name: name, Provisioning: string(a.ProvisioningState),
 				Runtime: string(a.RuntimeState), Since: a.RuntimeSince,
 			})
 		}
 		if resp.JSON200.NextPageToken == nil {
-			return agents, nil
+			return records, nil
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}

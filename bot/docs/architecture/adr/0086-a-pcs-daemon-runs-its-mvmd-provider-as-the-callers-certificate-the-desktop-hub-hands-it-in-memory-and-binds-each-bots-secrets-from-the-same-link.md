@@ -1,6 +1,6 @@
 # ADR 0086: A PC's daemon runs its mvmd provider as the caller certificate the desktop hub hands it in memory, and binds each Bot's secrets from the same link
 
-> Status: accepted
+> Status: accepted; its mvmd provider and the Machine it runs superseded by [ADR 0095](./0095-an-organizations-cluster-reaches-mvmd-through-one-agent-sandbox-provider-and-the-machine-resource-and-its-paths-go.md), whose removal of the Machine paths is still to land
 > Date: 2026-12-13
 
 Decided for garamsh/garam#2485, the daemon's part, on the decision on that issue (Theo, 2026-12-13, option (a)), and with garamsh/garam#2813.

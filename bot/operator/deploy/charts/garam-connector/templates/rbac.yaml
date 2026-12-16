@@ -1,15 +1,10 @@
 {{- /*
-Roles in named namespaces alone, and no ClusterRole (ADR 0091 decision 1), but for the default cluster's
-organization namespaces: there the manager reads the Bots and their claims cluster-wide (garam ADR-0313). The connector reads the API
+Roles in named namespaces alone, and no ClusterRole (ADR 0091 decision 1). The connector reads the API
 server's ServiceAccount issuer and keys through the default system:service-account-issuer-discovery
 binding, which every ServiceAccount holds, so it needs none (ADR 0097). Each program holds only the
 verbs its own work calls (ADR 0091 decision 2, as ADR 0097 and ADR 0098 amend it).
 */ -}}
 {{- $watched := include "garam-connector.watched" . | fromJsonArray -}}
-{{- $organizations := include "garam-connector.organizationNamespacesOn" . -}}
-{{- if $organizations -}}
-{{- $watched = list -}}
-{{- end -}}
 {{- $root := . -}}
 # The manager, in the release namespace: its leader-election Lease and the events it records, and the
 # connector's trust bundle, by name, which it copies to each Bot. Its cache reads that ConfigMap alone
@@ -56,45 +51,11 @@ subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}-manager
     namespace: {{ .Release.Namespace }}
-{{- if .Values.manager.machines.enabled }}
----
-# The manager's mvmd caller Secret, by name: the manager writes its key and certificate there, and the
-# chart creates the Secret empty because RBAC cannot narrow create by name.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: {{ .Release.Name }}-manager-machines
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "garam-connector.labels" . | nindent 4 }}
-rules:
-  - apiGroups: [""]
-    resources: [secrets]
-    resourceNames: [{{ include "garam-connector.managerMvmdCallerSecret" . }}]
-    verbs: [get, update]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: {{ .Release.Name }}-manager-machines
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "garam-connector.labels" . | nindent 4 }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: {{ .Release.Name }}-manager-machines
-subjects:
-  - kind: ServiceAccount
-    name: {{ .Release.Name }}-manager
-    namespace: {{ .Release.Namespace }}
-{{- end }}
 {{- if .Values.connector.enabled }}
 ---
 # The connector, in the release namespace: its identity Secret where garam is on, its trust
 # ConfigMap, each by name.
-# It creates neither, because RBAC cannot narrow create by name. Where the mvmd Machine provider is on,
-# also its caller Secret by name, and the Warning Events it raises on the connector's Deployment.
+# It creates neither, because RBAC cannot narrow create by name.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -113,15 +74,6 @@ rules:
     resources: [configmaps]
     resourceNames: [{{ include "garam-connector.trustConfigMap" . }}]
     verbs: [get, update]
-  {{- if .Values.connector.mvmd.enabled }}
-  - apiGroups: [""]
-    resources: [secrets]
-    resourceNames: [{{ include "garam-connector.mvmdCallerSecret" . }}]
-    verbs: [get, update]
-  - apiGroups: [""]
-    resources: [events]
-    verbs: [create]
-  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -137,45 +89,6 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}-connector
-    namespace: {{ .Release.Namespace }}
-{{- end }}
-{{- if $organizations }}
----
-# The manager of the default cluster's organization namespaces, which its connector makes and claims
-# after install: each Bot and its status, and each namespace's claim, by name, cluster-wide (garam
-# ADR-0313). It hosts a Bot only where the claim names this release, and builds nothing in the
-# namespace, so it holds no other right there.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: {{ .Release.Name }}-manager-organizations
-  labels:
-    {{- include "garam-connector.labels" . | nindent 4 }}
-rules:
-  - apiGroups: [bot.garam.sh]
-    resources: [bots]
-    verbs: [get, list, watch]
-  - apiGroups: [bot.garam.sh]
-    resources: [bots/status]
-    verbs: [update]
-  - apiGroups: [coordination.k8s.io]
-    resources: [leases]
-    resourceNames: [{{ include "garam-connector.claimName" . }}]
-    verbs: [get, list, watch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: {{ .Release.Name }}-manager-organizations
-  labels:
-    {{- include "garam-connector.labels" . | nindent 4 }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: {{ .Release.Name }}-manager-organizations
-subjects:
-  - kind: ServiceAccount
-    name: {{ .Release.Name }}-manager
     namespace: {{ .Release.Namespace }}
 {{- end }}
 {{- range $namespace := $watched }}
@@ -215,17 +128,6 @@ rules:
   - apiGroups: [""]
     resources: [secrets]
     verbs: [get]
-  {{- end }}
-  {{- if include "garam-connector.machineConnectorOn" $root }}
-  # A garam-owned Bot's marker Secret <bot>-machine, read live and made empty, and a token of the Bot's
-  # ServiceAccount bound to it, for the Bot's Machine (operator ADR 0110). Here alone: never in the
-  # release namespace or the gateways'.
-  - apiGroups: [""]
-    resources: [secrets]
-    verbs: [get, create]
-  - apiGroups: [""]
-    resources: [serviceaccounts/token]
-    verbs: [create]
   {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -276,13 +178,6 @@ rules:
   - apiGroups: [apps]
     resources: [statefulsets]
     verbs: [get]
-  {{- if include "garam-connector.machineConnectorOn" $root }}
-  # The marker Secret a Machine's credential is bound to, read to find the Bot that controls it
-  # (operator ADR 0110). It holds nothing.
-  - apiGroups: [""]
-    resources: [secrets]
-    verbs: [get]
-  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

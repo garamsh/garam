@@ -295,9 +295,6 @@ func describedRights(rules []rbacv1.PolicyRule) []string {
 // TestChart_LetsNoOtherWorkloadObtainTheConnectorsModelGatewayCredential checks what ADR 0100 holds of
 // the issuer: a credential of the connector's ServiceAccount obtains every Bot's model token, so no Role
 // grants serviceaccounts/token, by which another could mint one, and no other workload runs under it.
-// The manager's Role in a watched namespace alone may, where the Bots' Machines are given the connector
-// (operator ADR 0110): a token of a Bot's ServiceAccount there, never in the release namespace or the
-// gateways'.
 func TestChart_LetsNoOtherWorkloadObtainTheConnectorsModelGatewayCredential(t *testing.T) {
 	for name, args := range valueSets {
 		t.Run(name, func(t *testing.T) {
@@ -307,11 +304,7 @@ func TestChart_LetsNoOtherWorkloadObtainTheConnectorsModelGatewayCredential(t *t
 					if !slices.Contains(rule.Resources, "serviceaccounts/token") {
 						continue
 					}
-					namespace, _, _ := strings.Cut(key, "/")
-					if !slices.Contains(watched, namespace) || key != namespace+"/"+releaseName+"-manager-watched" ||
-						!slices.Equal(rule.Verbs, []string{"create"}) {
-						t.Errorf("Role %s grants %v on serviceaccounts/token", key, rule.Verbs)
-					}
+					t.Errorf("Role %s grants %v on serviceaccounts/token", key, rule.Verbs)
 				}
 			}
 			for _, deployment := range typed[appsv1.Deployment](t, objects, "Deployment") {
@@ -445,13 +438,14 @@ func TestChart_GivesThePodWorkspacesEgressToTheGatewayAlone(t *testing.T) {
 
 func TestChart_SendsTheConnectorToNoIssuerOutsideTheChart(t *testing.T) {
 	for name, args := range map[string][]string{
-		"mvmd, gateway off": mvmdWorkspaceValues, "mvmd, gateway on": valueSets["mvmd model gateway"],
+		"agent-sandbox, gateway off": sandboxWorkspaceValues,
+		"agent-sandbox, gateway on":  valueSets["agent-sandbox model gateway"],
 	} {
 		t.Run(name, func(t *testing.T) {
 			objects := render(t, args...)
 			for _, arg := range workspaceArgs(t, objects) {
-				if strings.HasPrefix(arg, "--mvmd-") && strings.Contains(arg, "credential") {
-					t.Errorf("the mvmd place is given %s", arg)
+				if strings.HasPrefix(arg, "--agent-sandbox-") && strings.Contains(arg, "credential") {
+					t.Errorf("the agent-sandbox place is given %s", arg)
 				}
 			}
 			for _, rule := range egress(policy(t, objects, "connector").Spec.Egress) {

@@ -5,8 +5,6 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.serviceName" -}}garam-connector{{- end -}}
 {{- define "garam-connector.identitySecret" -}}garam-connector-identity{{- end -}}
 {{- define "garam-connector.trustConfigMap" -}}garam-connector-trust{{- end -}}
-{{- define "garam-connector.mvmdCallerSecret" -}}garam-connector-mvmd-caller{{- end -}}
-{{- define "garam-connector.managerMvmdCallerSecret" -}}garam-manager-mvmd-caller{{- end -}}
 {{- define "garam-connector.claimName" -}}garam-connector-claim{{- end -}}
 {{- define "garam-connector.audience" -}}garam-connector{{- end -}}
 {{- define "garam-connector.botTokenPort" -}}8443{{- end -}}
@@ -35,50 +33,6 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.watched" -}}
 {{- $watched := .Values.watchNamespaces | default (list .Release.Namespace) | uniq -}}
 {{- toJson $watched -}}
-{{- end -}}
-
-{{/*
-Whether the manager hosts the Bots of every namespace claimed for this release, the default cluster's
-organization namespaces, which its connector makes and claims after install (garam ADR-0313). The
-manager then watches the Bots and the claims cluster-wide, and the chart renders no watched namespace,
-no claim and no connector: watchNamespaces and the connector are refused beside it.
-*/}}
-{{- define "garam-connector.organizationNamespacesOn" -}}
-{{- if .Values.manager.machines.organizationNamespaces -}}
-{{- if not .Values.manager.machines.enabled -}}
-{{- fail "manager.machines.organizationNamespaces needs manager.machines.enabled: the mode is the default cluster's" -}}
-{{- else if .Values.watchNamespaces -}}
-{{- fail "manager.machines.organizationNamespaces leaves watchNamespaces empty: the manager hosts each namespace claimed for this release" -}}
-{{- else if .Values.connector.enabled -}}
-{{- fail "manager.machines.organizationNamespaces needs connector.enabled=false: the default cluster's own connector applies and claims each organization's namespace" -}}
-{{- end -}}
-true
-{{- end -}}
-{{- end -}}
-
-{{/*
-Whether a Bot's Machine is given the connector's bot token server, from outside the cluster (operator
-ADR 0110). It needs the chart's connector, which serves it, and so the watched namespaces, where the
-manager makes each Bot's marker Secret and token.
-*/}}
-{{- define "garam-connector.machineConnectorOn" -}}
-{{- $mc := .Values.manager.machines.connector -}}
-{{- if and .Values.manager.machines.enabled $mc.url -}}
-{{- if not .Values.connector.enabled -}}
-{{- fail "manager.machines.connector.url needs connector.enabled: the chart's connector serves a Machine its token" -}}
-{{- else if not (regexMatch "^https://[a-z0-9.-]+(:[0-9]+)?/?$" $mc.url) -}}
-{{- fail "manager.machines.connector.url must be https://<name>[:<port>], with no path" -}}
-{{- else if not (regexMatch "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" ($mc.name | default "")) -}}
-{{- fail "manager.machines.connector.name is required where manager.machines.connector.url is set, a DNS name" -}}
-{{- else if ne (regexReplaceAll "^https://([^:/]+).*$" $mc.url "${1}") $mc.name -}}
-{{- fail "manager.machines.connector.url's host must be manager.machines.connector.name, which the certificate holds" -}}
-{{- else if not $mc.hostCIDRs -}}
-{{- fail "manager.machines.connector.hostCIDRs is required where manager.machines.connector.url is set" -}}
-{{- else if has .Release.Namespace (include "garam-connector.watched" . | fromJsonArray) -}}
-{{- fail "manager.machines.connector.url needs watchNamespaces apart from the release namespace: the manager mints a Machine's token where its Bot runs, never beside the connector" -}}
-{{- end -}}
-true
-{{- end -}}
 {{- end -}}
 
 {{- define "garam-connector.labels" -}}
@@ -206,14 +160,17 @@ configuration as the connector does, so a render does not ship one it would refu
 {{- if has $w.namespace (append $watched .Release.Namespace) -}}
 {{- fail (printf "workspaces.namespace %s is the release namespace or a watched one" $w.namespace) -}}
 {{- end -}}
-{{- if not .Values.connector.mvmd.enabled -}}
-{{- if or $w.mvmd.modelGatewayURL $w.mvmd.toolProxyURL $w.mvmd.egress -}}
-{{- fail "workspaces.mvmd is set where connector.mvmd is off" -}}
+{{- $sandbox := $w.agentSandbox -}}
+{{- if $sandbox.namespace -}}
+{{- if has $sandbox.namespace (concat $watched (list .Release.Namespace $w.namespace)) -}}
+{{- fail (printf "workspaces.agentSandbox.namespace %s is the release namespace, a watched one or workspaces.namespace" $sandbox.namespace) -}}
 {{- end -}}
+{{- else if or $sandbox.modelGatewayURL $sandbox.toolProxyURL -}}
+{{- fail "workspaces.agentSandbox is set without workspaces.agentSandbox.namespace" -}}
 {{- end -}}
 true
-{{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.modelGatewayURL $w.pod.toolProxyURL $w.pod.egress $w.mvmd.modelGatewayURL $w.mvmd.toolProxyURL $w.mvmd.egress) -}}
-{{- fail "images.workspaceHelper, images.agents or workspaces.pod or mvmd is set without workspaces.namespace" -}}
+{{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.modelGatewayURL $w.pod.toolProxyURL $w.pod.egress $w.agentSandbox.namespace $w.agentSandbox.modelGatewayURL $w.agentSandbox.toolProxyURL) -}}
+{{- fail "images.workspaceHelper, images.agents, workspaces.pod or workspaces.agentSandbox is set without workspaces.namespace" -}}
 {{- end -}}
 {{- end -}}
 

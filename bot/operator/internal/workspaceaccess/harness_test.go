@@ -38,10 +38,8 @@ const (
 	harnessName = "claude-code"
 	image       = "registry.invalid/agent@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 	token       = access.TokenDir + "agent/token"
-	// podProvider is the provider the place runs, and unreachedProvider the one it runs beside it where
-	// the test asks, which cannot reach its backend.
-	podProvider       = "pod"
-	unreachedProvider = "mvmd"
+	// podProvider is the provider the place runs.
+	podProvider = "pod"
 	// mainPath is the Bot's one attachment's workspace.
 	mainPath = access.WorkspacesPath + "main"
 	// nameClaim and uidClaim name an object in a credential's kubernetes.io claim.
@@ -162,24 +160,8 @@ func (n *namespaces) Class(_ context.Context, _, name string) (workspaceaccess.C
 	switch name {
 	case "standard":
 		return workspaceaccess.Class{Provider: podProvider, Resources: resources}, true, nil
-	case "machine":
-		return workspaceaccess.Class{Provider: unreachedProvider, Resources: resources}, true, nil
 	}
 	return workspaceaccess.Class{}, false, nil
-}
-
-// unreachedPlace is a provider that cannot reach its backend: its acquire's and read's calls answer err.
-type unreachedPlace struct {
-	*workspacefake.Provider
-	err error
-}
-
-func (u unreachedPlace) Create(context.Context, workspace.Name, workspace.Spec) (workspace.Workspace, bool, error) {
-	return workspace.Workspace{}, false, u.err
-}
-
-func (u unreachedPlace) Get(context.Context, workspace.Name) (workspace.Workspace, error) {
-	return workspace.Workspace{}, u.err
 }
 
 // provider is workspacefake with a failure a test plants: on a call, or on a write of one path.
@@ -419,9 +401,6 @@ type options struct {
 	dialTimeout    time.Duration
 	// growDisk has the place's provider grow a data volume in place (interface 3 LIFE-8).
 	growDisk bool
-	// unreached runs a second provider beside the Pod one, of the class machine, that answers every
-	// call err, as one that cannot reach its backend does.
-	unreached error
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -451,12 +430,6 @@ func newHarness(t *testing.T, o options) *harness {
 		place.Tools = nil
 	}
 	places := map[string]workspaceaccess.Place{podProvider: place}
-	if o.unreached != nil {
-		places[unreachedProvider] = workspaceaccess.Place{
-			Provider: unreachedPlace{Provider: workspacefake.New(workspace.Capabilities{}), err: o.unreached},
-			ModelURL: "https://gateway.invalid/v1", ToolProxyURL: "https://tools.invalid",
-		}
-	}
 	var handler = http.NotFoundHandler()
 	h.server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r)

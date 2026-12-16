@@ -31,12 +31,14 @@ import (
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
 )
 
 const (
 	digest = "0000000000000000000000000000000000000000000000000000000000000000"
 	// watchedTeam is the release's watched namespace, and workspaces its workspace namespace; namespace
 	// is its release namespace.
+	namespace   = "garam-system"
 	watchedTeam = "game-team"
 	workspaces  = "garam-workspaces"
 	gatewayURL  = "https://gateway.invalid"
@@ -151,6 +153,11 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 	require.NoError(t, err)
 	require.NotNil(t, account.AutomountServiceAccountToken, "the ServiceAccount is changed before a service is served")
 	assert.False(t, *account.AutomountServiceAccountToken)
+	// Control: the agent-sandbox place beside the Pod place is served too.
+	env.kube = accounts()
+	served, err = workspaceAccess(context.Background(), withSandboxes(complete), env)
+	require.NoError(t, err)
+	assert.NotNil(t, served)
 
 	tests := []struct {
 		name   string
@@ -166,7 +173,26 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 		{"no tool proxy", func(o *workspaceOptions) { o.podToolProxyURL = "" }},
 		{"an agent image not by digest", func(o *workspaceOptions) { o.agentImages = stringList{"claude-code=agent"} }},
 		{"egress that does not parse", func(o *workspaceOptions) { o.podEgress = "anywhere" }},
-		{"a mvmd option without mvmd", func(o *workspaceOptions) { o.mvmdModelURL = gatewayURL }},
+		{"an agent-sandbox URL without its namespace", func(o *workspaceOptions) { o.sandboxModelURL = gatewayURL }},
+		{"an agent-sandbox flag without its namespace", func(o *workspaceOptions) {
+			o.given = []string{"--agent-sandbox-runtime-class"}
+		}},
+		{"the agent-sandbox namespace is the workspace namespace", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxNamespace = workspaces
+		}},
+		{"the agent-sandbox namespace is a watched one", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxNamespace = watchedTeam
+		}},
+		{"agent-sandbox without its model gateway", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxModelURL = ""
+		}},
+		{"agent-sandbox without its tool proxy", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxToolProxyURL = ""
+		}},
 		{"the gateway's roots without the issuers' credential", func(o *workspaceOptions) {
 			o.podGatewayTrust = gatewayNamespace + "/garam-model-gateway-trust"
 		}},
@@ -197,7 +223,6 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	credential := filepath.Join(t.TempDir(), "token")
 	require.NoError(t, os.WriteFile(credential, []byte("connector-credential"), 0o600))
 	env := workspaceEnv{
-		mvmd: mvmdStub{},
 		kube: kubefake.NewClientset(&corev1.ConfigMap{
 			Namespace: gatewayNamespace, Name: "garam-model-gateway-trust",
 			Data: map[string]string{servingkube.TrustKey: root},
@@ -205,12 +230,12 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	}
 	with := workspaceOptions{
 		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
-		mvmdModelURL: "https://mvmd-gateway.invalid", mvmdToolProxyURL: "https://mvmd-tools.invalid",
+		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 		gatewayCredentialFile: credential, podIssueURL: gateway.URL,
 		podGatewayTrust: gatewayNamespace + "/garam-model-gateway-trust",
 	}
 
-	places, err := placesOf(with, env, nil, nil)
+	places, err := placesOf(with, env, nil, nil, sandboxStub{})
 	require.NoError(t, err)
 	pod := places["pod"]
 	require.NotNil(t, pod.Model, "with the credential, the Pod place's issuer is the chart's gateway's")
@@ -222,15 +247,20 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	assert.Equal(t, "model-token", token.Token)
 	assert.Equal(t, 1, issued, "the issuer calls the issue surface's base URL, not the model surface's")
 	assert.Nil(t, pod.Tools, "no place has a tool issuer before the tool proxy (G6)")
-	mvmd, ok := places["mvmd"]
-	require.True(t, ok)
-	assert.Nil(t, mvmd.Model, "the mvmd place has no issuer in v1, so the credential never leaves the chart")
-	assert.Nil(t, mvmd.Tools)
+	sandboxes, ok := places[sandboxworkspace.Name]
+	require.True(t, ok, "a WorkspaceClass's spec.provider names the place agent-sandbox")
+	assert.Equal(t, sandboxStub{}, sandboxes.Provider)
+	assert.Equal(t, sandboxGatewayURL, sandboxes.ModelURL)
+	assert.Equal(t, sandboxToolsURL, sandboxes.ToolProxyURL)
+	assert.Empty(t, sandboxes.Egress, "its provider refuses every egress rule until mvmd's EgressPolicy has a schema")
+	assert.Nil(t, sandboxes.Model, "the agent-sandbox place has no issuer in v1, so the credential never leaves the chart")
+	assert.Nil(t, sandboxes.Tools)
 
 	without, err := placesOf(workspaceOptions{podModelURL: gatewayURL, podToolProxyURL: toolProxyURL},
-		workspaceEnv{}, nil, nil)
+		workspaceEnv{}, nil, nil, nil)
 	require.NoError(t, err)
 	assert.Nil(t, without["pod"].Model, "with no credential, the Pod place has no issuer and its Bots wait for one")
+	assert.NotContains(t, without, sandboxworkspace.Name, "without its provider there is no agent-sandbox place")
 
 	for name, change := range map[string]func(*workspaceOptions){
 		"the trust without the credential": func(o *workspaceOptions) { o.gatewayCredentialFile = "" },
@@ -243,14 +273,27 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 		t.Run(name, func(t *testing.T) {
 			o := with
 			change(&o)
-			_, err := placesOf(o, env, nil, nil)
+			_, err := placesOf(o, env, nil, nil, sandboxStub{})
 			assert.Error(t, err)
 		})
 	}
 }
 
-// mvmdStub is the mvmd Machine provider, which building the places calls nothing of.
-type mvmdStub struct{ workspace.Provider }
+// sandboxStub is the agent-sandbox provider, which building the places calls nothing of.
+type sandboxStub struct{ workspace.Provider }
+
+// The agent-sandbox place's model gateway and tool proxy.
+const (
+	sandboxGatewayURL = "https://sandbox-gateway.invalid"
+	sandboxToolsURL   = "https://sandbox-tools.invalid"
+)
+
+// withSandboxes is o with the agent-sandbox place on, in a namespace of its own.
+func withSandboxes(o workspaceOptions) workspaceOptions {
+	o.sandboxNamespace = "garam-sandboxes"
+	o.sandboxModelURL, o.sandboxToolProxyURL = sandboxGatewayURL, sandboxToolsURL
+	return o
+}
 
 // placeStub is the place's keys, Pods and Bots, which building the service reads none of.
 type placeStub struct{}
@@ -346,7 +389,7 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 		Tools: []toolcatalog.Tool{{Name: "deploy", Mode: toolcatalog.ModeFederated, Audience: "deploy.example.com"}},
 	})
 	require.NoError(t, err)
-	env := workspaceEnv{mvmd: mvmdStub{}, kube: kubefake.NewClientset(
+	env := workspaceEnv{kube: kubefake.NewClientset(
 		&corev1.ConfigMap{
 			Namespace: proxyNamespace, Name: "garam-tool-proxy-trust", Data: map[string]string{servingkube.TrustKey: root},
 		},
@@ -354,11 +397,11 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 	)}
 	with := workspaceOptions{
 		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
-		mvmdModelURL: "https://mvmd-gateway.invalid", mvmdToolProxyURL: "https://mvmd-tools.invalid",
+		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 		toolCredentialFile: "/run/token", podToolIssueURL: "https://garam-tool-proxy.garam-tool-proxy.svc:8444",
 		podToolTrust: proxyNamespace + "/garam-tool-proxy-trust", podToolCatalogs: catalogs,
 	}
-	places, err := placesOf(with, env, nil, nil)
+	places, err := placesOf(with, env, nil, nil, sandboxStub{})
 	require.NoError(t, err)
 	tools := places["pod"].Tools
 	require.NotNil(t, tools, "with its four flags, the Pod place's tool issuer is the chart's proxy's")
@@ -369,7 +412,8 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 	require.NoError(t, err)
 	assert.Equal(t, []workspaceaccess.PlaceTool{{Name: "deploy", Audience: "deploy.example.com"}}, held,
 		"the Bots' tools are read from their catalogs' namespace")
-	assert.Nil(t, places["mvmd"].Tools, "the mvmd place has no tool issuer, so the credential never leaves the chart")
+	assert.Nil(t, places[sandboxworkspace.Name].Tools,
+		"the agent-sandbox place has no tool issuer, so the credential never leaves the chart")
 
 	for name, change := range map[string]func(*workspaceOptions){
 		"no credential":           func(o *workspaceOptions) { o.toolCredentialFile = "" },
@@ -382,7 +426,7 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 	} {
 		o := with
 		change(&o)
-		_, err := placesOf(o, env, nil, nil)
+		_, err := placesOf(o, env, nil, nil, sandboxStub{})
 		assert.Error(t, err, name)
 	}
 }

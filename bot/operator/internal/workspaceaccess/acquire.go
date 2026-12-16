@@ -72,6 +72,9 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 		spec.Labels = labelsOf(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
 	}
 	ws, _, err := t.place.Provider.Create(ctx, t.name, spec)
+	if unreached, ok := errors.AsType[UnreachedError](err); ok {
+		return s.writeUnreached(w, r, c, t, unreached)
+	}
 	if err != nil {
 		return conflictError(ctx, t, spec, providerError(err))
 	}
@@ -105,9 +108,21 @@ func (s *service) read(w http.ResponseWriter, r *http.Request, c caller) error {
 		return err
 	}
 	ws, err := t.place.Provider.Get(ctx, t.name)
+	if unreached, ok := errors.AsType[UnreachedError](err); ok {
+		return s.writeUnreached(w, r, c, t, unreached)
+	}
 	if err != nil {
 		return providerError(err)
 	}
+	return s.writeWorkspace(w, r, c, t, ws)
+}
+
+// writeUnreached answers the workspace of a place whose provider cannot reach its backend now as
+// unknown, with the provider's reason and its wait as Retry-After (#2981): the place cannot tell the
+// workspace's state, which is what unknown says, and the call is answered rather than refused.
+func (s *service) writeUnreached(w http.ResponseWriter, r *http.Request, c caller, t target, unreached UnreachedError) error {
+	retry(w, unreached.Wait)
+	ws := workspace.Workspace{Name: t.name, Status: workspace.Status{Phase: workspace.PhaseUnknown, Reason: unreached.Reason}}
 	return s.writeWorkspace(w, r, c, t, ws)
 }
 

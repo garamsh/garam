@@ -8,12 +8,15 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sync/atomic"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/pkg/naruworkspace"
 	"github.com/garamsh/garam/bot/pkg/naruworkspace/secret"
 )
@@ -103,6 +106,98 @@ func mvmdProvider(
 		return nil, err
 	}
 	return provider, nil
+}
+
+// The waits between the connector's tries to establish the mvmd Machine provider: the first, doubling to
+// the last, which REN-1's 60 seconds bound as the Retry-After an unreached workspace carries.
+const (
+	reachFirst = time.Second
+	reachLast  = time.Minute
+)
+
+// unreachedReason is what a workspace of the mvmd place is answered while the connector has not reached
+// mvmd. It is the answer's own words: orch's address and failure are the log's.
+const unreachedReason = "the connector has not reached the mvmd fleet yet"
+
+// reachedProvider is the mvmd Machine provider as the connector serves it. The connector starts whether
+// or not orch answers, and the Pod provider serves beside it: orch out of reach is the one provider's
+// passing failure, not the connector's (#2981). Until establish succeeds, Create and Get answer
+// workspaceaccess.UnreachedError, which interface 7 answers as an unknown workspace naming why, and Run
+// tries establish again on a wait that doubles. Once it succeeds every call is the provider's, and Run
+// follows it. A configuration mvmdProvider refuses, a malformed URL or a missing root file, still stops
+// the connector at its start.
+type reachedProvider struct {
+	workspace.Provider
+	establish   func(context.Context) error
+	follow      func(context.Context) error
+	first, last time.Duration
+	log         *slog.Logger
+
+	reached atomic.Bool
+	// wait is how long until the next try, which an unreached answer carries as Retry-After.
+	wait atomic.Int64
+}
+
+// reaching serves provider as the mvmd place, establishing it on Run.
+func reaching(provider *naruworkspace.Provider, first, last time.Duration, log *slog.Logger) *reachedProvider {
+	r := &reachedProvider{
+		Provider: provider, establish: provider.Establish, follow: provider.Run, first: first, last: last, log: log,
+	}
+	r.wait.Store(int64(first))
+	return r
+}
+
+// Run establishes the provider, trying again while it fails, then follows it until ctx ends.
+func (r *reachedProvider) Run(ctx context.Context) error {
+	wait := r.first
+	for {
+		r.wait.Store(int64(wait))
+		err := r.establish(ctx)
+		if err == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		r.log.Warn("the mvmd Machine provider cannot reach orch; its workspaces are answered unknown until it does",
+			"error", err, "retryIn", wait)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+		wait = min(2*wait, r.last)
+	}
+	r.reached.Store(true)
+	r.log.Info("the mvmd Machine provider is established")
+	return r.follow(ctx)
+}
+
+// unreached is the answer of a call while the provider is not established, and nil once it is.
+func (r *reachedProvider) unreached() error {
+	if r.reached.Load() {
+		return nil
+	}
+	return workspaceaccess.UnreachedError{Reason: unreachedReason, Wait: time.Duration(r.wait.Load())}
+}
+
+// Create is the provider's, or UnreachedError while it is not established.
+func (r *reachedProvider) Create(
+	ctx context.Context, name workspace.Name, spec workspace.Spec,
+) (workspace.Workspace, bool, error) {
+	if err := r.unreached(); err != nil {
+		return workspace.Workspace{}, false, err
+	}
+	return r.Provider.Create(ctx, name, spec)
+}
+
+// Get is the provider's, or UnreachedError while it is not established: the provider's record is empty
+// until then, and would answer every workspace not found.
+func (r *reachedProvider) Get(ctx context.Context, name workspace.Name) (workspace.Workspace, error) {
+	if err := r.unreached(); err != nil {
+		return workspace.Workspace{}, err
+	}
+	return r.Provider.Get(ctx, name)
 }
 
 // readRoots reads a PEM file of root certificates.

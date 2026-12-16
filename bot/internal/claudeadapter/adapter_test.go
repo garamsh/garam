@@ -37,19 +37,20 @@ func TestMain(m *testing.M) {
 
 // rig is an adapter running the fake harness, with stand-ins for its gateway and tool server.
 type rig struct {
-	t       *testing.T
-	url     string
-	token   string
-	files   string
-	state   string
-	gateway *claudetest.Gateway
-	tool    *claudetest.Server
-	spec    v1alpha1.SessionSpec
+	t          *testing.T
+	url        string
+	token      string
+	files      string
+	state      string
+	defaultDir string
+	gateway    *claudetest.Gateway
+	tool       *claudetest.Server
+	spec       v1alpha1.SessionSpec
 }
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), gateway: &claudetest.Gateway{}, tool: &claudetest.Server{}}
+	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), defaultDir: t.TempDir(), gateway: &claudetest.Gateway{}, tool: &claudetest.Server{}}
 	gateway := httptest.NewServer(r.gateway)
 	tool := httptest.NewServer(r.tool)
 	t.Cleanup(gateway.Close)
@@ -64,11 +65,12 @@ func newRig(t *testing.T) *rig {
 		WorkingDir: t.TempDir(),
 	}
 	adapter := claudeadapter.New(claudeadapter.Config{
-		Command:  os.Args[0],
-		Token:    func() ([]byte, error) { return os.ReadFile(filepath.Join(r.files, "adapter")) },
-		Version:  "9.9.9",
-		StateDir: r.state,
-		Env:      []string{fakeEnv + "=1"},
+		Command:    os.Args[0],
+		Token:      func() ([]byte, error) { return os.ReadFile(filepath.Join(r.files, "adapter")) },
+		Version:    "9.9.9",
+		DefaultDir: r.defaultDir,
+		StateDir:   r.state,
+		Env:        []string{fakeEnv + "=1"},
 	})
 	srv := httptest.NewServer(adapter)
 	t.Cleanup(srv.Close)

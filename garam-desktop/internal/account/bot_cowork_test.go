@@ -65,9 +65,9 @@ func TestBotCowork_CallsTheOrganizationsCoworkAsTheBot(t *testing.T) {
 	require.NoError(t, c.Forget(t.Context(), "keeper", "m"))
 
 	assert.Equal(t, []string{
-		"GET /orgs/acme/cowork/search?q=notes&under=Plans",
-		"GET /orgs/acme/cowork/nodes/a/backlinks?",
-		"POST /orgs/acme/cowork/memory/keeper?",
-		"DELETE /orgs/acme/cowork/memory/keeper/m?",
+		"GET /v1/orgs/acme/cowork/search?q=notes&under=Plans",
+		"GET /v1/orgs/acme/cowork/nodes/a/backlinks?",
+		"POST /v1/orgs/acme/cowork/memory/keeper?",
+		"DELETE /v1/orgs/acme/cowork/memory/keeper/m?",
 	}, seen)
 }

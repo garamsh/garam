@@ -641,11 +641,11 @@ func identifier(raw string) (string, error) {
 	return g.Identifier, nil
 }
 
-// refusal reads a refusal the API answered into an error carrying its
-// kind and message.
+// refusal reads a refusal the API answered, an RFC 9457 problem, into
+// an error carrying its kind and its detail.
 func refusal(resp *http.Response, body []byte) error {
 	var e platformsdk.Error
-	if json.Unmarshal(body, &e) != nil || e.Message == "" {
+	if json.Unmarshal(body, &e) != nil || e.Detail == nil || *e.Detail == "" {
 		return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status))
 	}
 	kind := errorx.KindUnknown
@@ -665,7 +665,7 @@ func refusal(resp *http.Response, body []byte) error {
 	case http.StatusServiceUnavailable:
 		kind = errorx.KindUnavailable
 	}
-	return errorx.New(kind, e.Message)
+	return errorx.New(kind, *e.Detail)
 }
 
 // The environment the app reads, as the CLI reads it.

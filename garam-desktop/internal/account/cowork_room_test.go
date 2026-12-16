@@ -34,9 +34,9 @@ func (c *roomAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"startedBy": "grn:root/iam/user/ada", "startedAt": placedAt,
 	}
 	switch {
-	case strings.HasPrefix(path, "/auth/"):
+	case strings.HasPrefix(path, "/v1/auth/"):
 		c.signIn.ServeHTTP(w, r)
-	case r.Method == http.MethodGet && path == "/orgs/acme/cowork/nodes/r/room":
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes/r/room":
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"members": []any{
 				map[string]any{"id": "grn:root/iam/user/ada", "name": "Ada", "bot": false},
@@ -44,21 +44,21 @@ func (c *roomAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			},
 			"live": meeting, "meetings": []any{meeting}, "joinable": []any{},
 		})
-	case r.Method == http.MethodGet && path == "/orgs/acme/cowork/nodes/r/room/messages":
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes/r/room/messages":
 		c.before = r.URL.Query().Get("before")
 		_ = json.NewEncoder(w).Encode(map[string]any{"messages": []any{
 			map[string]any{"id": "1", "sender": "grn:acme/iam/bot/rev", "body": "on it", "sentAt": placedAt},
 		}, "next": "7"})
-	case r.Method == http.MethodGet && path == "/orgs/acme/cowork/nodes/p/backlinks":
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes/p/backlinks":
 		_ = json.NewEncoder(w).Encode(map[string]any{"nodes": []any{node("n", "Ops/Room", "Ops", "Room", "chat_room")}})
-	case r.Method == http.MethodPost && path == "/orgs/acme/cowork/nodes/r/room/meetings":
+	case r.Method == http.MethodPost && path == "/v1/orgs/acme/cowork/nodes/r/room/meetings":
 		body, _ := io.ReadAll(r.Body)
 		c.started = string(body)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(meeting)
 	default:
 		w.WriteHeader(http.StatusForbidden)
-		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "message": "refused here"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "detail": "refused here"})
 	}
 }
 

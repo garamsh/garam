@@ -10,6 +10,7 @@ import {
   refusal,
 } from "../garam";
 import { API_URL, alice, server } from "../testing/setup";
+import { problem } from "../testing/problem";
 
 const { garamFetch } = garamClient({
   apiUrl: API_URL,
@@ -27,7 +28,7 @@ describe("garamFetch", () => {
 
   it("refuses a body the parser does not describe", async () => {
     server.use(
-      http.get(`${API_URL}/me`, () => HttpResponse.json({ grn: alice.grn })),
+      http.get(`${API_URL}/v1/me`, () => HttpResponse.json({ grn: alice.grn })),
     );
 
     await expect(garamFetch("/me", User)).rejects.toBeInstanceOf(
@@ -37,13 +38,15 @@ describe("garamFetch", () => {
     // The control: the same read against the body the backend answers
     // with is accepted, so the refusal above is the missing field and
     // not a parser that refuses everything.
-    server.use(http.get(`${API_URL}/me`, () => HttpResponse.json(alice)));
+    server.use(http.get(`${API_URL}/v1/me`, () => HttpResponse.json(alice)));
 
     await expect(garamFetch("/me", User)).resolves.toEqual(alice);
   });
 
   it("refuses a body that is not JSON at all", async () => {
-    server.use(http.get(`${API_URL}/me`, () => HttpResponse.text("not json")));
+    server.use(
+      http.get(`${API_URL}/v1/me`, () => HttpResponse.text("not json")),
+    );
 
     await expect(garamFetch("/me", z.unknown())).rejects.toBeInstanceOf(
       GaramContractError,
@@ -52,13 +55,13 @@ describe("garamFetch", () => {
     // The control: `z.unknown()` accepts whatever the backend sends, so
     // the refusal above is the body not being JSON rather than the
     // parser refusing.
-    server.use(http.get(`${API_URL}/me`, () => HttpResponse.json(alice)));
+    server.use(http.get(`${API_URL}/v1/me`, () => HttpResponse.json(alice)));
 
     await expect(garamFetch("/me", z.unknown())).resolves.toEqual(alice);
   });
 
   it("tells an outage apart from a refusal, whichever way the outage arrives", async () => {
-    server.use(http.get(`${API_URL}/me`, () => HttpResponse.error()));
+    server.use(http.get(`${API_URL}/v1/me`, () => HttpResponse.error()));
 
     await expect(garamFetch("/me", User)).rejects.toBeInstanceOf(
       GaramUnreachableError,
@@ -69,11 +72,8 @@ describe("garamFetch", () => {
     // §info), and its body names no cause: it is the same outage to a
     // caller.
     server.use(
-      http.get(`${API_URL}/me`, () =>
-        HttpResponse.json(
-          { kind: "unavailable", message: "internal error" },
-          { status: 503 },
-        ),
+      http.get(`${API_URL}/v1/me`, () =>
+        problem(503, "unavailable", "internal error"),
       ),
     );
 
@@ -84,9 +84,7 @@ describe("garamFetch", () => {
     // The control: a status garam decided for itself is a refusal the
     // caller can act on, so the two answers do not collapse into one.
     server.use(
-      http.get(`${API_URL}/me`, () =>
-        HttpResponse.json({ kind: "denied", message: "no" }, { status: 403 }),
-      ),
+      http.get(`${API_URL}/v1/me`, () => problem(403, "denied", "no")),
     );
 
     await expect(garamFetch("/me", User)).rejects.toBeInstanceOf(GaramApiError);
@@ -97,11 +95,8 @@ describe("garamFetch", () => {
 
   it("carries the status and the kind the backend refused with", async () => {
     server.use(
-      http.get(`${API_URL}/me`, () =>
-        HttpResponse.json(
-          { kind: "unauthenticated", message: "no session" },
-          { status: 401 },
-        ),
+      http.get(`${API_URL}/v1/me`, () =>
+        problem(401, "unauthenticated", "no session"),
       ),
     );
 
@@ -114,15 +109,12 @@ describe("garamFetch", () => {
 
   it("carries the reason and pointer the backend refused with", async () => {
     server.use(
-      http.get(`${API_URL}/me`, () =>
-        HttpResponse.json(
-          {
-            kind: "invalid_argument",
-            message: "policy document: Effect must be Allow or Deny",
-            reason: "change_refused",
-            path: "/Statement/0/Effect",
-          },
-          { status: 400 },
+      http.get(`${API_URL}/v1/me`, () =>
+        problem(
+          400,
+          "invalid_argument",
+          "policy document: Effect must be Allow or Deny",
+          { reason: "change_refused", path: "/Statement/0/Effect" },
         ),
       ),
     );
@@ -139,7 +131,7 @@ describe("garamFetch", () => {
 
   it("keeps the status of an answer that carries no error body", async () => {
     server.use(
-      http.get(`${API_URL}/me`, () =>
+      http.get(`${API_URL}/v1/me`, () =>
         HttpResponse.text("<html>bad gateway</html>", {
           status: 502,
           statusText: "Bad Gateway",

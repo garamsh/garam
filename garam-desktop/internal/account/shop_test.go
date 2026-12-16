@@ -32,11 +32,11 @@ func (s *shopAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	w.Header().Set("Content-Type", "application/json")
 	switch path {
-	case "/auth/device":
+	case "/v1/auth/device":
 		_ = json.NewEncoder(w).Encode(map[string]any{"device_code": "d", "user_code": "ABCD-EFGH",
 			"verification_uri": "/device", "verification_uri_complete": "/device?code=ABCD-EFGH", "expires_in": 600, "interval": 0})
 		return
-	case "/auth/device/token":
+	case "/v1/auth/device/token":
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "access-1", "token_type": "Bearer", "expires_in": 3600,
 			"refresh_token": "refresh-1", "refresh_token_expires_in": 86400})
 		return
@@ -51,12 +51,12 @@ func (s *shopAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if status != 0 {
 		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "message": "refused here"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "detail": "refused here"})
 		return
 	}
 	if !ok {
 		w.WriteHeader(http.StatusNotFound)
-		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "not_found", "message": "no such route"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "not_found", "detail": "no such route"})
 		return
 	}
 	if r.Method == http.MethodDelete && answer == nil {
@@ -112,7 +112,7 @@ var anOrder = map[string]any{
 }
 
 func TestStoreProducts_ListsAndSearches(t *testing.T) {
-	api := &shopAPI{answers: map[string]any{"GET /store/products": map[string]any{"products": []any{storeProduct}}}}
+	api := &shopAPI{answers: map[string]any{"GET /v1/store/products": map[string]any{"products": []any{storeProduct}}}}
 	c := api.client(t)
 
 	got, err := c.StoreProducts(t.Context(), "mug", "design")
@@ -124,7 +124,7 @@ func TestStoreProducts_ListsAndSearches(t *testing.T) {
 	assert.True(t, got[0].HasImage)
 	assert.Equal(t, "design", got[0].Kind)
 	assert.Equal(t, 48, got[0].DurationHours)
-	assert.True(t, api.saw("GET /store/products"), "the kind is asked for")
+	assert.True(t, api.saw("GET /v1/store/products"), "the kind is asked for")
 }
 
 func TestStoreProduct_ReadsHowItIsMadeAndWhoMakesIt(t *testing.T) {
@@ -134,7 +134,7 @@ func TestStoreProduct_ReadsHowItIsMadeAndWhoMakesIt(t *testing.T) {
 	}
 	made["chain"] = []any{map[string]any{"id": "pr-1", "name": "Sketch", "next": []any{"pr-2"}}, map[string]any{"id": "pr-2", "name": "Glaze", "next": []any{}}}
 	made["maker"] = map[string]any{"products": 3, "people": 4, "bots": 2}
-	api := &shopAPI{answers: map[string]any{"GET /store/products/p-1": made}}
+	api := &shopAPI{answers: map[string]any{"GET /v1/store/products/p-1": made}}
 	c := api.client(t)
 
 	got, err := c.StoreProduct(t.Context(), "p-1")
@@ -149,8 +149,8 @@ func TestStoreProduct_ReadsHowItIsMadeAndWhoMakesIt(t *testing.T) {
 
 func TestPlaceOrder_UploadsTheDocumentsAndAttachesThem(t *testing.T) {
 	api := &shopAPI{answers: map[string]any{
-		"POST /store/files":               map[string]any{"id": "f-1", "name": "brief.txt", "mediaType": "text/plain", "size": 5, "role": "attachment", "createdAt": placedAt},
-		"POST /store/products/p-1/orders": anOrder,
+		"POST /v1/store/files":               map[string]any{"id": "f-1", "name": "brief.txt", "mediaType": "text/plain", "size": 5, "role": "attachment", "createdAt": placedAt},
+		"POST /v1/store/products/p-1/orders": anOrder,
 	}}
 	c := api.client(t)
 
@@ -159,12 +159,12 @@ func TestPlaceOrder_UploadsTheDocumentsAndAttachesThem(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	assert.True(t, api.saw("POST /store/files hello"), "the bytes go up as they are")
-	assert.True(t, api.saw(`POST /store/products/p-1/orders {"files":["f-1"],"for":"me","title":"Two mugs"}`))
+	assert.True(t, api.saw("POST /v1/store/files hello"), "the bytes go up as they are")
+	assert.True(t, api.saw(`POST /v1/store/products/p-1/orders {"files":["f-1"],"for":"me","title":"Two mugs"}`))
 }
 
 func TestPlaceOrder_SaysAnUploadTheStoreRefusesAndPlacesNothing(t *testing.T) {
-	api := &shopAPI{statuses: map[string]int{"POST /store/files": http.StatusBadRequest}}
+	api := &shopAPI{statuses: map[string]int{"POST /v1/store/files": http.StatusBadRequest}}
 	c := api.client(t)
 
 	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{
@@ -172,11 +172,11 @@ func TestPlaceOrder_SaysAnUploadTheStoreRefusesAndPlacesNothing(t *testing.T) {
 	})
 
 	require.Error(t, err)
-	assert.False(t, api.saw("POST /store/products/p-1/orders"))
+	assert.False(t, api.saw("POST /v1/store/products/p-1/orders"))
 }
 
 func TestMyOrderFile_ReadsTheBytes(t *testing.T) {
-	api := &shopAPI{answers: map[string]any{"GET /store/orders/o-1/files/f-1": []byte{1, 2, 3}}}
+	api := &shopAPI{answers: map[string]any{"GET /v1/store/orders/o-1/files/f-1": []byte{1, 2, 3}}}
 	c := api.client(t)
 
 	got, err := c.MyOrderFile(t.Context(), "o-1", "f-1")
@@ -187,7 +187,7 @@ func TestMyOrderFile_ReadsTheBytes(t *testing.T) {
 }
 
 func TestMyOrderFile_SaysTheRefusal(t *testing.T) {
-	api := &shopAPI{statuses: map[string]int{"GET /store/orders/o-1/files/f-1": http.StatusForbidden}}
+	api := &shopAPI{statuses: map[string]int{"GET /v1/store/orders/o-1/files/f-1": http.StatusForbidden}}
 	c := api.client(t)
 
 	_, err := c.MyOrderFile(t.Context(), "o-1", "f-1")
@@ -198,9 +198,9 @@ func TestMyOrderFile_SaysTheRefusal(t *testing.T) {
 func TestResultFiles_AreHandedOverReadAndTakenBack(t *testing.T) {
 	file := map[string]any{"id": "f-9", "name": "mug.png", "mediaType": "image/png", "size": 3, "role": "result", "createdAt": placedAt}
 	api := &shopAPI{answers: map[string]any{
-		"POST /orgs/acme/product-orders/o-1/files":       file,
-		"GET /orgs/acme/product-orders/o-1/files/f-9":    []byte{1, 2, 3},
-		"DELETE /orgs/acme/product-orders/o-1/files/f-9": nil,
+		"POST /v1/orgs/acme/product-orders/o-1/files":       file,
+		"GET /v1/orgs/acme/product-orders/o-1/files/f-9":    []byte{1, 2, 3},
+		"DELETE /v1/orgs/acme/product-orders/o-1/files/f-9": nil,
 	}, statuses: map[string]int{}}
 	c := api.client(t)
 
@@ -215,7 +215,7 @@ func TestResultFiles_AreHandedOverReadAndTakenBack(t *testing.T) {
 }
 
 func TestStoreCover_IsADataURL(t *testing.T) {
-	api := &shopAPI{answers: map[string]any{"GET /store/products/p-1/image": []byte{1, 2, 3}}}
+	api := &shopAPI{answers: map[string]any{"GET /v1/store/products/p-1/image": []byte{1, 2, 3}}}
 	c := api.client(t)
 
 	got, err := c.StoreCover(t.Context(), "p-1")
@@ -225,7 +225,7 @@ func TestStoreCover_IsADataURL(t *testing.T) {
 }
 
 func TestStoreCover_IsEmptyWhereTheProductHasNone(t *testing.T) {
-	api := &shopAPI{statuses: map[string]int{"GET /store/products/p-1/image": http.StatusNotFound}}
+	api := &shopAPI{statuses: map[string]int{"GET /v1/store/products/p-1/image": http.StatusNotFound}}
 	c := api.client(t)
 
 	got, err := c.StoreCover(t.Context(), "p-1")
@@ -235,28 +235,28 @@ func TestStoreCover_IsEmptyWhereTheProductHasNone(t *testing.T) {
 }
 
 func TestPlaceOrder_SendsTheNameItIsPlacedIn(t *testing.T) {
-	api := &shopAPI{answers: map[string]any{"POST /store/products/p-1/orders": anOrder}}
+	api := &shopAPI{answers: map[string]any{"POST /v1/store/products/p-1/orders": anOrder}}
 	c := api.client(t)
 
 	got, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{Title: "Two mugs", Request: "Blue", For: "organization", Subject: "acme"})
 
 	require.NoError(t, err)
 	assert.Equal(t, "o-1", got.ID)
-	assert.True(t, api.saw(`POST /store/products/p-1/orders {"for":"organization","request":"Blue","subject":"acme","title":"Two mugs"}`))
+	assert.True(t, api.saw(`POST /v1/store/products/p-1/orders {"for":"organization","request":"Blue","subject":"acme","title":"Two mugs"}`))
 }
 
 func TestPlaceOrder_LeavesTheSubjectOutForMe(t *testing.T) {
-	api := &shopAPI{answers: map[string]any{"POST /store/products/p-1/orders": anOrder}}
+	api := &shopAPI{answers: map[string]any{"POST /v1/store/products/p-1/orders": anOrder}}
 	c := api.client(t)
 
 	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{Title: "Two mugs", For: "me", Subject: "stale"})
 
 	require.NoError(t, err)
-	assert.True(t, api.saw(`POST /store/products/p-1/orders {"for":"me","title":"Two mugs"}`))
+	assert.True(t, api.saw(`POST /v1/store/products/p-1/orders {"for":"me","title":"Two mugs"}`))
 }
 
 func TestPlaceOrder_SaysTheRefusal(t *testing.T) {
-	api := &shopAPI{statuses: map[string]int{"POST /store/products/p-1/orders": http.StatusForbidden}}
+	api := &shopAPI{statuses: map[string]int{"POST /v1/store/products/p-1/orders": http.StatusForbidden}}
 	c := api.client(t)
 
 	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{Title: "x", For: "organization", Subject: "acme"})
@@ -267,7 +267,7 @@ func TestPlaceOrder_SaysTheRefusal(t *testing.T) {
 }
 
 func TestMyOrder_ReadsStepsAndConversation(t *testing.T) {
-	api := &shopAPI{answers: map[string]any{"GET /store/orders/o-1": map[string]any{
+	api := &shopAPI{answers: map[string]any{"GET /v1/store/orders/o-1": map[string]any{
 		"order":    anOrder,
 		"steps":    []any{map[string]any{"process": "Design", "at": placedAt}},
 		"messages": []any{map[string]any{"id": "m-1", "author": "grn:root/iam/user/sam", "side": "orderer", "kind": "change", "body": "Greener", "at": placedAt}},
@@ -286,10 +286,10 @@ func TestMyOrder_ReadsStepsAndConversation(t *testing.T) {
 
 func TestMyOrders_AndTheOrdererWrites(t *testing.T) {
 	api := &shopAPI{answers: map[string]any{
-		"GET /store/orders":                 map[string]any{"orders": []any{anOrder}},
-		"POST /store/orders/o-1/messages":   map[string]any{"id": "m-1", "author": "a", "side": "orderer", "kind": "message", "body": "hi", "at": placedAt},
-		"POST /store/orders/o-1/changes":    anOrder,
-		"POST /store/orders/o-1/withdrawal": anOrder,
+		"GET /v1/store/orders":                 map[string]any{"orders": []any{anOrder}},
+		"POST /v1/store/orders/o-1/messages":   map[string]any{"id": "m-1", "author": "a", "side": "orderer", "kind": "message", "body": "hi", "at": placedAt},
+		"POST /v1/store/orders/o-1/changes":    anOrder,
+		"POST /v1/store/orders/o-1/withdrawal": anOrder,
 	}}
 	c := api.client(t)
 
@@ -300,17 +300,17 @@ func TestMyOrders_AndTheOrdererWrites(t *testing.T) {
 	require.NoError(t, c.AskChanges(t.Context(), "o-1", "greener"))
 	require.NoError(t, c.Withdraw(t.Context(), "o-1"))
 
-	assert.True(t, api.saw(`POST /store/orders/o-1/messages {"body":"hi"}`))
-	assert.True(t, api.saw(`POST /store/orders/o-1/changes {"body":"greener"}`))
-	assert.True(t, api.saw(`POST /store/orders/o-1/withdrawal`))
+	assert.True(t, api.saw(`POST /v1/store/orders/o-1/messages {"body":"hi"}`))
+	assert.True(t, api.saw(`POST /v1/store/orders/o-1/changes {"body":"greener"}`))
+	assert.True(t, api.saw(`POST /v1/store/orders/o-1/withdrawal`))
 }
 
 func TestOrderingNames_AreTheOrganizationsAndBotsThePersonMayOrderIn(t *testing.T) {
 	api := &shopAPI{answers: map[string]any{
-		"GET /me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
-		"GET /orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "owner"}},
-		"POST /orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
-		"GET /orgs/acme/registered-bots": map[string]any{"bots": []any{
+		"GET /v1/me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
+		"GET /v1/orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "owner"}},
+		"POST /v1/orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
+		"GET /v1/orgs/acme/registered-bots": map[string]any{"bots": []any{
 			map[string]any{"grn": "grn:root/iam/org/acme/bot/desk", "name": "Desk", "state": "active", "startedBy": "owner",
 				"owner": map[string]any{"grn": "grn:root/iam/user/sam", "name": "sam"}, "createdAt": placedAt},
 			map[string]any{"grn": "grn:root/iam/org/acme/bot/other", "name": "Other", "state": "active", "startedBy": "owner",
@@ -336,15 +336,15 @@ func TestOrderingNames_LeaveOutADeniedOrganizationAndAForeignBot(t *testing.T) {
 			"owner": map[string]any{"grn": "grn:root/iam/user/" + owner, "name": owner}, "createdAt": placedAt}
 	}
 	api := &shopAPI{answers: map[string]any{
-		"GET /me": map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
-		"GET /orgs": []any{
+		"GET /v1/me": map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
+		"GET /v1/orgs": []any{
 			map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"},
 			map[string]any{"grn": "grn:root/iam/org/beta", "name": "Beta", "role": "member"},
 		},
-		"POST /orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "deny"}}},
-		"POST /orgs/beta/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
-		"GET /orgs/acme/registered-bots":    map[string]any{"bots": []any{bot("acme", "theirs", "kim")}},
-		"GET /orgs/beta/registered-bots":    map[string]any{"bots": []any{bot("beta", "mine", "sam"), bot("beta", "theirs", "kim")}},
+		"POST /v1/orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "deny"}}},
+		"POST /v1/orgs/beta/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
+		"GET /v1/orgs/acme/registered-bots":    map[string]any{"bots": []any{bot("acme", "theirs", "kim")}},
+		"GET /v1/orgs/beta/registered-bots":    map[string]any{"bots": []any{bot("beta", "mine", "sam"), bot("beta", "theirs", "kim")}},
 	}}
 	c := api.client(t)
 
@@ -360,19 +360,19 @@ func TestOrderingNames_LeaveOutADeniedOrganizationAndAForeignBot(t *testing.T) {
 func TestOrderingNames_ASuspendedOrganizationIsLeftOutAndAFailedReadIsSaid(t *testing.T) {
 	answers := func() map[string]any {
 		return map[string]any{
-			"GET /me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
-			"GET /orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"}},
-			"POST /orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
-			"GET /orgs/acme/registered-bots":    map[string]any{"bots": []any{}},
+			"GET /v1/me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
+			"GET /v1/orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"}},
+			"POST /v1/orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
+			"GET /v1/orgs/acme/registered-bots":    map[string]any{"bots": []any{}},
 		}
 	}
 
-	denied := &shopAPI{answers: answers(), statuses: map[string]int{"GET /orgs/acme/registered-bots": http.StatusForbidden}}
+	denied := &shopAPI{answers: answers(), statuses: map[string]int{"GET /v1/orgs/acme/registered-bots": http.StatusForbidden}}
 	got, err := denied.client(t).OrderingNames(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []account.OrderingName{{Kind: "organization", Subject: "acme", Name: "Acme"}}, got)
 
-	broken := &shopAPI{answers: answers(), statuses: map[string]int{"POST /orgs/acme/permission-checks": http.StatusServiceUnavailable}}
+	broken := &shopAPI{answers: answers(), statuses: map[string]int{"POST /v1/orgs/acme/permission-checks": http.StatusServiceUnavailable}}
 	_, err = broken.client(t).OrderingNames(t.Context())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "refused here")
@@ -383,14 +383,14 @@ func TestOrgProducts_BoardAndOrders(t *testing.T) {
 		"processes": 1, "openItems": 1, "createdAt": placedAt,
 		"promotion": map[string]any{"title": "T", "summary": "S", "introduction": "I", "hasImage": false}}
 	api := &shopAPI{answers: map[string]any{
-		"GET /orgs/acme/products":                     map[string]any{"products": []any{product}},
-		"GET /orgs/acme/products/p-1/board":           map[string]any{"product": product, "processes": []any{map[string]any{"id": "pr-1", "product": "p-1", "name": "Design", "owner": "grn:root/iam/user/sam", "next": []any{}}}, "items": []any{map[string]any{"id": "i-1", "product": "p-1", "process": "pr-1", "title": "Sketch", "content": "", "state": "open", "subItems": []any{}, "changedAt": placedAt}}},
-		"GET /orgs/acme/products/p-1/orders":          map[string]any{"orders": []any{anOrder}},
-		"GET /orgs/acme/product-orders/o-1":           map[string]any{"order": anOrder, "steps": []any{}, "messages": []any{}},
-		"POST /orgs/acme/product-orders/o-1/messages": map[string]any{"id": "m-1", "author": "a", "side": "maker", "kind": "message", "body": "hi", "at": placedAt},
-		"POST /orgs/acme/product-items/i-1/finish":    map[string]any{"id": "i-1", "product": "p-1", "process": "pr-1", "title": "Sketch", "content": "", "state": "done", "subItems": []any{}, "changedAt": placedAt},
-		"PUT /orgs/acme/products/p-1/promotion":       product,
-		"PUT /orgs/acme/products/p-1/publication":     product,
+		"GET /v1/orgs/acme/products":                     map[string]any{"products": []any{product}},
+		"GET /v1/orgs/acme/products/p-1/board":           map[string]any{"product": product, "processes": []any{map[string]any{"id": "pr-1", "product": "p-1", "name": "Design", "owner": "grn:root/iam/user/sam", "next": []any{}}}, "items": []any{map[string]any{"id": "i-1", "product": "p-1", "process": "pr-1", "title": "Sketch", "content": "", "state": "open", "subItems": []any{}, "changedAt": placedAt}}},
+		"GET /v1/orgs/acme/products/p-1/orders":          map[string]any{"orders": []any{anOrder}},
+		"GET /v1/orgs/acme/product-orders/o-1":           map[string]any{"order": anOrder, "steps": []any{}, "messages": []any{}},
+		"POST /v1/orgs/acme/product-orders/o-1/messages": map[string]any{"id": "m-1", "author": "a", "side": "maker", "kind": "message", "body": "hi", "at": placedAt},
+		"POST /v1/orgs/acme/product-items/i-1/finish":    map[string]any{"id": "i-1", "product": "p-1", "process": "pr-1", "title": "Sketch", "content": "", "state": "done", "subItems": []any{}, "changedAt": placedAt},
+		"PUT /v1/orgs/acme/products/p-1/promotion":       product,
+		"PUT /v1/orgs/acme/products/p-1/publication":     product,
 	}}
 	c := api.client(t)
 
@@ -415,6 +415,6 @@ func TestOrgProducts_BoardAndOrders(t *testing.T) {
 	_, err = c.Publish(t.Context(), "acme", "p-1", false)
 	require.NoError(t, err)
 
-	assert.True(t, api.saw(`PUT /orgs/acme/products/p-1/promotion {"durationHours":24,"introduction":"I","kind":"design","summary":"S","title":"T"}`))
-	assert.True(t, api.saw(`PUT /orgs/acme/products/p-1/publication {"published":false}`))
+	assert.True(t, api.saw(`PUT /v1/orgs/acme/products/p-1/promotion {"durationHours":24,"introduction":"I","kind":"design","summary":"S","title":"T"}`))
+	assert.True(t, api.saw(`PUT /v1/orgs/acme/products/p-1/publication {"published":false}`))
 }

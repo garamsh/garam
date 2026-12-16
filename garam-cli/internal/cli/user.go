@@ -95,11 +95,11 @@ func (c *userCommand) org() (string, error) {
 	return org, nil
 }
 
-// apiFailure reads a refusal the API answered into an error carrying
-// its kind and message.
+// apiFailure reads a refusal the API answered, an RFC 9457 problem,
+// into an error carrying its kind and its detail.
 func apiFailure(resp *http.Response, body []byte) error {
 	var refusal apigen.Error
-	if err := json.Unmarshal(body, &refusal); err != nil || refusal.Message == "" {
+	if err := json.Unmarshal(body, &refusal); err != nil || refusal.Detail == nil || *refusal.Detail == "" {
 		return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status))
 	}
 	kind := errorx.KindUnknown
@@ -113,7 +113,7 @@ func apiFailure(resp *http.Response, body []byte) error {
 	case http.StatusBadRequest:
 		kind = errorx.KindInvalidArgument
 	}
-	return errorx.New(kind, refusal.Message)
+	return errorx.New(kind, *refusal.Detail)
 }
 
 // render writes value as JSON, or as the table rows answers under

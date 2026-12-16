@@ -38,44 +38,44 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 			"createdAt": "2026-12-13T00:00:00Z",
 		}
 		switch r.Method + " " + path {
-		case "GET /orgs/acme/bot-creation-requests":
+		case "GET /v1/orgs/acme/bot-creation-requests":
 			return answer(w, 200, map[string]any{"requests": []any{request}})
-		case "POST /orgs/acme/bot-creation-requests":
+		case "POST /v1/orgs/acme/bot-creation-requests":
 			return answer(w, 201, request)
-		case "POST /orgs/acme/bot-creation-requests/r1/withdraw":
+		case "POST /v1/orgs/acme/bot-creation-requests/r1/withdraw":
 			request["state"] = "withdrawn"
 			return answer(w, 200, request)
-		case "GET /orgs/acme/bot-registrations":
+		case "GET /v1/orgs/acme/bot-registrations":
 			return answer(w, 200, map[string]any{"bots": []any{registered}})
-		case "GET /orgs/acme/registered-bots/painter":
+		case "GET /v1/orgs/acme/registered-bots/painter":
 			return answer(w, 200, registered)
-		case "POST /orgs/acme/bot-registrations":
+		case "POST /v1/orgs/acme/bot-registrations":
 			return answer(w, 201, registered)
-		case "POST /orgs/acme/registered-bots/painter/approval":
+		case "POST /v1/orgs/acme/registered-bots/painter/approval":
 			registered["state"] = "active"
 			return answer(w, 200, registered)
-		case "GET /orgs/acme/registered-bot-access":
+		case "GET /v1/orgs/acme/registered-bot-access":
 			limit = r.URL.Query().Get("limit")
 			return answer(w, 200, map[string]any{"entries": []any{map[string]any{
 				"id": "a1", "bot": "grn:acme/iam/bot/painter", "botName": "Painter", "actor": "owner", "target": "mailbox",
 				"openedAt": "2026-12-13T09:12:00Z", "recordedAt": "2026-12-13T09:12:01Z",
 			}}})
-		case "GET /orgs/acme/audit-records":
+		case "GET /v1/orgs/acme/audit-records":
 			return answer(w, 200, map[string]any{"nextPageToken": "next", "records": []any{map[string]any{
 				"id": 7, "action": "doc.read", "subject": "grn:root/iam/user/mina", "resource": "grn:acme/doc/x/1",
 				"outcome": "deny", "kind": "denial", "count": 2, "service": "platform", "policyIds": []string{},
 				"versionFrom": 1, "versionTo": 1, "firstAt": "2026-12-13T08:00:00Z", "lastAt": "2026-12-13T09:00:00Z",
 			}}})
-		case "GET /orgs/acme/invitations":
+		case "GET /v1/orgs/acme/invitations":
 			return answer(w, 200, []any{map[string]any{
 				"id": invitationID, "role": "member", "createdByGrn": "grn:root/iam/user/sam",
 				"createdAt": "2026-12-11T00:00:00Z", "expiresAt": "2026-12-18T00:00:00Z",
 			}})
-		case "POST /orgs/acme/invitations":
+		case "POST /v1/orgs/acme/invitations":
 			return answer(w, 201, map[string]any{"token": "tok", "orgGrn": "grn:root/iam/org/acme", "role": "admin", "expiresAt": "2026-12-20T00:00:00Z"})
-		case "DELETE /orgs/acme/invitations/" + invitationID:
+		case "DELETE /v1/orgs/acme/invitations/" + invitationID:
 			return answer(w, 204, nil)
-		case "DELETE /orgs/acme/registered-bots/painter":
+		case "DELETE /v1/orgs/acme/registered-bots/painter":
 			return answer(w, 204, nil)
 		}
 		return false
@@ -131,7 +131,7 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "tok", invited.Token)
 	require.NoError(t, c.Revoke(ctx, "acme", invitationID))
-	assert.Contains(t, sent, "DELETE /orgs/acme/invitations/"+invitationID)
+	assert.Contains(t, sent, "DELETE /v1/orgs/acme/invitations/"+invitationID)
 }
 
 func TestOversight_AnswersTheOrganizationsRefusal(t *testing.T) {

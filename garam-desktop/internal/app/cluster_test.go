@@ -34,13 +34,13 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.calls = append(p.calls, r.Method+" "+path)
 	p.mu.Unlock()
 	switch {
-	case path == "/auth/device":
+	case path == "/v1/auth/device":
 		_, _ = w.Write([]byte(`{"device_code":"d","user_code":"A","verification_uri":"/device","verification_uri_complete":"/device?code=A","expires_in":600,"interval":0}`))
-	case path == "/auth/device/token":
+	case path == "/v1/auth/device/token":
 		_, _ = w.Write([]byte(`{"access_token":"t","token_type":"Bearer","expires_in":3600,"refresh_token":"r","refresh_token_expires_in":86400}`))
-	case path == "/me":
+	case path == "/v1/me":
 		_, _ = w.Write([]byte(`{"grn":"grn:root/iam/user/117","nickname":"sam"}`))
-	case path == "/me/default-cluster/declarations" && r.Method == http.MethodGet:
+	case path == "/v1/me/default-cluster/declarations" && r.Method == http.MethodGet:
 		p.mu.Lock()
 		list := []map[string]any{}
 		for i, object := range p.posts {
@@ -49,7 +49,7 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		p.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{"declarations": list})
-	case path == "/me/default-cluster/declarations" && r.Method == http.MethodPost:
+	case path == "/v1/me/default-cluster/declarations" && r.Method == http.MethodPost:
 		var body struct {
 			Object json.RawMessage `json:"object"`
 		}

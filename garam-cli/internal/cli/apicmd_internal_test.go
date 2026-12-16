@@ -129,7 +129,7 @@ func keyServer(t *testing.T) (*httptest.Server, *atomic.Int32, *[]byte) {
 	var issued atomic.Int32
 	var sent []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/orgs/acme/operators/hosted/keys" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/orgs/acme/operators/hosted/keys" {
 			http.NotFound(w, r)
 			return
 		}
@@ -211,7 +211,7 @@ func TestOperatorsKeysIssue_LeavesNoFileWhereNoKeyWasIssued(t *testing.T) {
 	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
-		_, _ = w.Write([]byte(`{"kind":"failed_precondition","message":"no token endpoint is configured","reason":"key_issuance_unconfigured"}`))
+		_, _ = w.Write([]byte(`{"type":"about:blank","title":"Conflict","status":409,"kind":"failed_precondition","detail":"no token endpoint is configured","reason":"key_issuance_unconfigured"}`))
 	}))
 	t.Cleanup(refusing.Close)
 	gone := httptest.NewServer(http.NotFoundHandler())
@@ -234,7 +234,7 @@ func TestOperatorsKeysIssue_LeavesNoFileWhereNoKeyWasIssued(t *testing.T) {
 // object holding the list, and the table's rows are the list's items.
 func TestAPICommand_ReadsAWrappedListAsRows(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/orgs/acme/operators/hosted/keys", r.URL.Path)
+		assert.Equal(t, "/api/v1/orgs/acme/operators/hosted/keys", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"keys":[{"kid":"kid-1","algorithm":"RS256","state":"active","issuedAt":"2026-10-20T00:00:00Z"},` +
 			`{"kid":"kid-2","algorithm":"RS256","state":"revoked","issuedAt":"2026-10-19T00:00:00Z"}]}`))
@@ -264,12 +264,12 @@ func TestAPICommand_ReadsAWrappedListAsRows(t *testing.T) {
 func TestAuditRecordsList_ReadsAPageAndSaysARefusal(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/api/orgs/globex/audit-records" {
+		if r.URL.Path == "/api/v1/orgs/globex/audit-records" {
 			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"kind":"permission_denied","message":"not allowed"}`))
+			_, _ = w.Write([]byte(`{"type":"about:blank","title":"Forbidden","status":403,"kind":"permission_denied","detail":"not allowed"}`))
 			return
 		}
-		assert.Equal(t, "/api/orgs/acme/audit-records", r.URL.Path)
+		assert.Equal(t, "/api/v1/orgs/acme/audit-records", r.URL.Path)
 		assert.Equal(t, "2", r.URL.Query().Get("pageSize"))
 		_, _ = w.Write([]byte(`{"records":[{"id":9,"kind":"write","firstAt":"2026-11-17T00:00:00Z",` +
 			`"lastAt":"2026-11-17T00:00:00Z","count":1,"subject":"grn:root/iam/user/ada",` +
@@ -330,7 +330,7 @@ func TestAPICommand_TakesAnArgumentBeginningWithADashAfterTheSeparator(t *testin
 
 	_, stderr, _, err := runRoot(t, "operators", "keys", "revoke", "--endpoint", srv.URL, "--", "hosted", "-plRY5S")
 	require.NoError(t, err, stderr)
-	assert.Equal(t, "/api/orgs/acme/operators/hosted/keys/-plRY5S", revoked)
+	assert.Equal(t, "/api/v1/orgs/acme/operators/hosted/keys/-plRY5S", revoked)
 }
 
 // TestAPICommand_UnderAHandWrittenNounReadsItsFlags: orgs is a
@@ -350,7 +350,7 @@ func TestAPICommand_UnderAHandWrittenNounReadsItsFlags(t *testing.T) {
 
 	stdout, stderr, _, err := runRoot(t, "orgs", "get", "globex", "--endpoint", srv.URL)
 	require.NoError(t, err, stderr)
-	assert.Equal(t, "/api/orgs/globex", asked)
+	assert.Equal(t, "/api/v1/orgs/globex", asked)
 	assert.Regexp(t, `(?m)^NAME\s+Globex$`, stdout)
 }
 
@@ -361,7 +361,7 @@ func TestAPICommand_UnderAHandWrittenNounReadsItsFlags(t *testing.T) {
 func TestInvitationsCreate_WritesTheTokenToAFileAlone(t *testing.T) {
 	const token = "inv_9f2ac1b40d8e7a35c0ffee"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/orgs/acme/invitations", r.URL.Path)
+		assert.Equal(t, "/api/v1/orgs/acme/invitations", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"token":"` + token + `","orgGrn":"grn:root/iam/org/acme","role":"member",` +
@@ -399,6 +399,6 @@ func TestInvitationsGet_SendsNoSession(t *testing.T) {
 	require.NoError(t, err, stderr)
 	_, _, _, err = runRoot(t, "orgs", "get", "acme", "--endpoint", srv.URL)
 	require.NoError(t, err)
-	assert.Empty(t, presented["/api/invitations/inv_token"], "no session is sent where none is asked for")
-	assert.Equal(t, "Bearer access", presented["/api/orgs/acme"])
+	assert.Empty(t, presented["/api/v1/invitations/inv_token"], "no session is sent where none is asked for")
+	assert.Equal(t, "Bearer access", presented["/api/v1/orgs/acme"])
 }

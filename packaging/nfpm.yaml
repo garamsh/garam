@@ -78,22 +78,8 @@ contents:
     dst: /usr/lib/garam-bot/acp-adapter
     file_info:
       mode: 0755
-  - src: packaging/out/garam-bot/daemon-start.sh
-    dst: /usr/lib/garam-bot/daemon-start
-    file_info:
-      mode: 0755
-  - src: packaging/out/garam-bot/docker-group.sh
-    dst: /usr/lib/garam-bot/docker-group
-    file_info:
-      mode: 0755
-  # The drop-in an owner installs to give Bots containers; inert where
-  # it is.
-  - src: packaging/out/garam-bot/containers.conf
-    dst: /usr/lib/garam-bot/containers.conf
-    file_info:
-      mode: 0644
   - src: packaging/out/garam-bot/garam-bot-daemon.service
-    dst: /usr/lib/systemd/system/garam-bot-daemon.service
+    dst: /usr/lib/systemd/user/garam-bot-daemon.service
     file_info:
       mode: 0644
   - src: packaging/out/garam-bot/daemon.env
@@ -117,10 +103,6 @@ contents:
     dst: /usr/share/polkit-1/actions/sh.garam.bot.admit.policy
     file_info:
       mode: 0644
-  - src: packaging/out/garam-bot/sysusers/garam-bot.conf
-    dst: /usr/lib/sysusers.d/garam-bot.conf
-    file_info:
-      mode: 0644
   - src: packaging/out/garam-bot/tmpfiles/garam-bot.conf
     dst: /usr/lib/tmpfiles.d/garam-bot.conf
     file_info:
@@ -141,11 +123,12 @@ scripts:
   postinstall: packaging/postinstall.sh
   preremove: packaging/preremove.sh
   postremove: packaging/postremove.sh
-# Depends: the union of the three packages': systemd and the account
-# tools for the daemon and the connector, and the libraries the app
+# Depends: the union of the three packages': systemd for both services,
+# the account tools for the connector, and the libraries the app
 # links. Recommends: bubblewrap, which runs every bot's workspace in the
 # host sandbox (ADR-0220), the engine a bot whose class is `container`
-# runs in, and pkexec, which only a desktop admits a person through, as
+# runs in, and pkexec, through which a desktop sets developer mode and
+# moves an earlier release's system service (ADR 0100), as
 # garam-bot-daemon recommends them. Replaces and Conflicts:
 # the three packages it carries, so installing the bundle removes any of
 # them already present — deb `Replaces`/`Conflicts`, rpm `Obsoletes` and
@@ -203,7 +186,7 @@ overrides:
     recommends:
       - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"
-      - "polkit: let a desktop admit a person through pkexec"
+      - "polkit: let a desktop set developer mode, or move an earlier system service, through pkexec"
     replaces:
       - garam-desktop
       - garam-connector

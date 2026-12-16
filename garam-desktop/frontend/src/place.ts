@@ -122,7 +122,15 @@ export const core = {
   listBots: async () => await PlaceService.Bots(),
   // What the PC's daemon says of itself, or why it says nothing.
   daemonStatus: async () => await PlaceService.Daemon(),
+  // Starts the person's own daemon, or answers that an earlier system
+  // service's state waits for the person's answer first.
   startService: async () => await DaemonService.Start(),
+  // Asks, with an administrator's password, to move that state to the
+  // person's daemon, and starts it.
+  moveSystemState: async () => await DaemonService.MoveSystemState(),
+  // Starts the person's daemon without that state, which stays.
+  startLeavingSystemState: async () =>
+    await DaemonService.StartLeavingSystemState(),
   admit: async () => await DaemonService.Admit(),
   // Asks, with the person's password, for the daemon to run in developer
   // mode or no longer, and restarts it.

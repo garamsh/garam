@@ -558,7 +558,7 @@ What `garam-bot daemon` (goal 5.4) must do beyond serving the routes above. The 
 
 The API needs no garam and no garam-bot library:
 
-- **From a shell.** For example, `curl --unix-socket /run/garam-bot-daemon/api.sock http://localhost/daemon/versions`, and `curl --unix-socket … -X PUT --data-binary @bot.json http://localhost/daemon/v1alpha1/objects/Bot/helper`.
+- **From a shell.** For example, `curl --unix-socket "$XDG_RUNTIME_DIR/garam-bot/api.sock" http://localhost/daemon/versions`, and `curl --unix-socket … -X PUT --data-binary @bot.json http://localhost/daemon/v1alpha1/objects/Bot/helper`.
 - **By the CLI.** The `garam-bot` CLI is a client of this API, and every command it offers on a daemon maps onto one of the routes above.
 - **As a controller** (ADR 0051 decision 6). A controller's connector:
   1. watches registrations for its own `controller` name, and claims its token;

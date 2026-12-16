@@ -110,6 +110,14 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     daemonOlder: false,
   }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
+  moveSystemState: async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  }),
+  startLeavingSystemState: async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   importEngineLogin: async () => ({
     outcome: EngineLoginOutcome.EngineLoginImported,

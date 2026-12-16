@@ -44,23 +44,26 @@ It replaces any of the three separate packages already installed, and
 carries the connector's default server root (`connector/README.md`
 §Server root), so a first install needs no certificate step.
 
-It makes the accounts and groups the connector and the daemon need,
-admits the connector's account to the daemon's socket, and enables and
-starts `garam-bot-daemon.service` and `garam-connector.service`. A
-first install needs no `systemctl` command.
+It makes the connector's account and enables and starts
+`garam-connector.service`. The daemon is each person's own
+`systemd --user` service (garam-bot ADR 0100): the package installs
+its unit under `/usr/lib/systemd/user/`, makes no account for it and
+starts none; the desktop app enables and starts it for the person who
+opens it. An upgrade restarts the daemon of each person signed in, and
+a removal stops it. The connector does not reach a person's daemon yet
+(#3017).
 
 It carries the daemon's files as `garam-bot-daemon` does: the
 `claude-code` adapter, which every Bot of the class `standard` starts
 in the host sandbox (ADR-0220), and both WorkspaceClasses, `standard`
 and `container`. It recommends bubblewrap, which that sandbox needs.
 
-It keeps `garam-bot` out of `docker`, at the first install and at
-every upgrade: a member of `docker` can act as root on the machine,
-and the host sandbox needs no engine. An owner who gives Bots
-containers installs the drop-in the package ships, as
-`bot/docs/operations/daemon-linux.md` §Give the daemon containers
-says; an upgrade whose `daemon.env` already gives containers installs
-it.
+An upgrade from a release that ran the daemon as the system account
+`garam-bot` leaves that account and its state in
+`/var/lib/garam-bot-daemon`; the desktop app offers to move the state
+to the person's own daemon, as
+`bot/docs/operations/daemon-linux.md` §Moving from the system service
+says.
 
 ## Still owed
 

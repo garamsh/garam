@@ -117,6 +117,14 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       outcome: StartOutcome.Started,
       detail: "",
     })),
+    moveSystemState: vi.fn(async () => ({
+      outcome: StartOutcome.Started,
+      detail: "",
+    })),
+    startLeavingSystemState: vi.fn(async () => ({
+      outcome: StartOutcome.Started,
+      detail: "",
+    })),
     admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
     importEngineLogin: async () => ({
       outcome: EngineLoginOutcome.EngineLoginImported,

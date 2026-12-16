@@ -33,7 +33,7 @@ func TestImportEngineLogin_HandsTheLoginToGaramBotThroughPkexec(t *testing.T) {
 	runner := &fakeRunner{output: []byte("the codex login was copied to /var/lib/garam-bot-daemon/engines/codex\n")}
 	logins := &fakeLogins{login: `{"tokens":{"id_token":"x"}}`}
 
-	got := app.NewDaemonService(runner, logins).ImportEngineLogin(t.Context(), "codex")
+	got := app.NewDaemonService(runner, logins, app.DaemonFolders{}).ImportEngineLogin(t.Context(), "codex")
 
 	assert.Equal(t, app.DaemonEngineLogin{Outcome: app.EngineLoginImported}, got)
 	assert.Equal(t, []string{"pkexec", "garam-bot", "engine-login", "import", "codex"}, runner.ran)
@@ -60,7 +60,7 @@ func TestImportEngineLogin_SaysWhatTheAskCameTo(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{output: []byte(c.output), err: c.err}
-			assert.Equal(t, c.want, app.NewDaemonService(runner, c.logins).ImportEngineLogin(t.Context(), "opencode"))
+			assert.Equal(t, c.want, app.NewDaemonService(runner, c.logins, app.DaemonFolders{}).ImportEngineLogin(t.Context(), "opencode"))
 		})
 	}
 }
@@ -69,7 +69,7 @@ func TestImportEngineLogin_AsksNothingForAnEngineWithNoImport(t *testing.T) {
 	runner := &fakeRunner{}
 	logins := &fakeLogins{login: "{}"}
 
-	got := app.NewDaemonService(runner, logins).ImportEngineLogin(t.Context(), "antigravity")
+	got := app.NewDaemonService(runner, logins, app.DaemonFolders{}).ImportEngineLogin(t.Context(), "antigravity")
 
 	assert.Equal(t, app.EngineLoginFailed, got.Outcome)
 	assert.Empty(t, runner.ran)

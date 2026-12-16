@@ -64,7 +64,13 @@ func callerUID(getenv func(string) string) (int, error) {
 // service makes. The old state is left as it is, so that the person can go back (ADR 0100). Both
 // folders are opened as roots, so that no link in either leads a write or a read outside them.
 func moveSystemState(ctx context.Context, from, to string, owner int, turnOff func(context.Context) error) error {
-	if err := checkStateTarget(to, owner); err != nil {
+	target, err := os.OpenRoot(to)
+	if err != nil {
+		return fmt.Errorf("open the state folder: %w", err)
+	}
+	defer func() { _ = target.Close() }()
+	// The folder is checked once open, so that it cannot be swapped for another after the check.
+	if err := checkStateTarget(target, to, owner); err != nil {
 		return err
 	}
 	source, err := os.OpenRoot(from)
@@ -72,11 +78,6 @@ func moveSystemState(ctx context.Context, from, to string, owner int, turnOff fu
 		return fmt.Errorf("open the system service's state: %w", err)
 	}
 	defer func() { _ = source.Close() }()
-	target, err := os.OpenRoot(to)
-	if err != nil {
-		return fmt.Errorf("open the state folder: %w", err)
-	}
-	defer func() { _ = target.Close() }()
 	if err := fs.WalkDir(source.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || name == "." {
 			return err
@@ -90,8 +91,8 @@ func moveSystemState(ctx context.Context, from, to string, owner int, turnOff fu
 
 // checkStateTarget refuses a folder that is not owner's alone or that holds anything already: the
 // move fills a new daemon's state and never mixes two.
-func checkStateTarget(dir string, owner int) error {
-	info, err := os.Lstat(dir)
+func checkStateTarget(target *os.Root, dir string, owner int) error {
+	info, err := target.Stat(".")
 	if err != nil {
 		return fmt.Errorf("the state folder: %w", err)
 	}
@@ -99,7 +100,7 @@ func checkStateTarget(dir string, owner int) error {
 	if !info.IsDir() || !ok || int(stat.Uid) != owner || info.Mode().Perm() != 0o700 {
 		return fmt.Errorf("the state folder %s must be a folder of uid %d with mode 0700", dir, owner)
 	}
-	entries, err := os.ReadDir(dir)
+	entries, err := fs.ReadDir(target.FS(), ".")
 	if err != nil {
 		return fmt.Errorf("the state folder: %w", err)
 	}

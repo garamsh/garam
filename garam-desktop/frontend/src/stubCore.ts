@@ -49,6 +49,14 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
     daemonOlder: false,
   }),
   startService: async () => ({ outcome: StartOutcome.Started, detail: "" }),
+  moveSystemState: async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  }),
+  startLeavingSystemState: async () => ({
+    outcome: StartOutcome.Started,
+    detail: "",
+  }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,

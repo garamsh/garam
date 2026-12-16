@@ -265,11 +265,21 @@ The bound list answers a state, and the page shows one screen for each
 in place of the dashboard:
 
 - **Down,** where the socket does not answer: the work is not lost, and
-  a button starts the daemon's unit. The core runs
-  `pkexec systemctl start garam-bot-daemon.service`, which asks the
-  person for a password; the app holds no privilege of its own. Where
-  `pkexec` is missing, refused or fails, the page gives the command to
-  copy.
+  a button starts the daemon, the person's own `systemd --user` service
+  (garam-bot ADR 0100). The core runs
+  `systemctl --user enable --now garam-bot-daemon.service`, which asks
+  for no password; the app holds no privilege of its own. Where it
+  fails, the page gives the command to copy.
+- **An earlier system service's state,** where the core would start the
+  daemon and finds `/var/lib/garam-bot-daemon` while the person's own
+  state folder holds nothing: the core starts nothing and the page asks
+  first. "Move them" stops the person's daemon, makes their state folder
+  theirs alone, runs `pkexec garam-bot system-state move <folder>`,
+  which asks for an administrator's password once, copies the old state
+  as root and turns the old service off, and then starts the daemon.
+  "Start without them" starts it with its own state and marks that
+  folder, so the move is not offered again. Either way the old state is
+  left in place (garam-bot ADR 0100 decision 4).
 - **Not admitted,** where the socket refuses the person or the daemon
   answers `forbidden_peer`: the page offers to allow the account, and
   the core runs `pkexec garam-bot admit <uid>`, which asks for a
@@ -802,10 +812,10 @@ account's places and bots are is the platform's.
 - **That a notification appears on a desktop and its click opens what
   it tells of:** the Bot, or the chat at its message. The
   tests stop at the core's sender and at the event the page takes.
-- **That `pkexec` starts the unit, admits the account or imports an
-  engine login from the app on an installed PC.** The tests put a fake
-  in the command runner's place; the package's install test runs the
-  import's polkit action with `pkexec` itself.
+- **That `systemctl --user` starts the unit, or `pkexec` moves the
+  system service's state, admits the account or imports an engine login,
+  from the app on an installed PC.** The tests put a fake in the command
+  runner's place; the package's install test checks the polkit actions.
 - **That the window opens and the page reaches the core.** No test
   starts the web view; the Bot list is tested at the core's method and
   at the page's component, and the call between them is a generated

@@ -14,7 +14,7 @@ import {
 } from "./place";
 import type { Say } from "./state";
 
-const START = "sudo systemctl start garam-bot-daemon.service";
+const START = "systemctl --user enable --now garam-bot-daemon.service";
 
 // What every screen of a daemon that answers no list takes.
 interface Again {
@@ -23,37 +23,69 @@ interface Again {
   busy: boolean;
 }
 
-// The daemon's socket does not answer.
+// The daemon's socket does not answer. Starting it needs no password:
+// it is the person's own service. Where an earlier install's system
+// service left its state, the core starts nothing and the person
+// chooses first whether to move that state, which asks for an
+// administrator's password, or to start without it.
 export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
   const t = useT();
   const [starting, setStarting] = useState(false);
   const [start, setStart] = useState<DaemonStart>();
   const [failure, setFailure] = useState<string>();
-  const ask = () => {
+  const [found, setFound] = useState(false);
+  const ask = (run: () => Promise<DaemonStart>) => () => {
     setStarting(true);
     setStart(undefined);
     setFailure(undefined);
-    core
-      .startService()
+    run()
       .then(
         (answer) => {
+          if (answer.outcome === StartOutcome.SystemStateFound) {
+            setFound(true);
+            return;
+          }
           setStart(answer);
-          if (answer.outcome === "started") retry();
+          if (answer.outcome === StartOutcome.Started) retry();
         },
         (error: unknown) => setFailure(message(error)),
       )
       .finally(() => setStarting(false));
   };
   const reason = failure ?? (start && whyNot(start, t));
+  if (found)
+    return (
+      <Screen title={t("place.downTitle")} body={t("place.systemStateBody")}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={ask(core.moveSystemState)} disabled={starting}>
+            {starting ? t("place.starting") : t("place.moveSystemState")}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={ask(core.startLeavingSystemState)}
+            disabled={starting}
+          >
+            {t("place.leaveSystemState")}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("place.moveAsksPassword")}
+        </p>
+        {reason && (
+          <p role="alert" className="text-sm text-danger">
+            {reason}
+          </p>
+        )}
+      </Screen>
+    );
   return (
     <Screen title={t("place.downTitle")} body={t("place.downBody")}>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={ask} disabled={starting}>
+        <Button onClick={ask(core.startService)} disabled={starting}>
           {starting ? t("place.starting") : t("place.start")}
         </Button>
         <Disclosure label={t("place.whatHappened")}>{detail}</Disclosure>
       </div>
-      <p className="text-xs text-muted-foreground">{t("place.asksPassword")}</p>
       {reason && (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-sm text-danger">
@@ -74,6 +106,8 @@ export function whyNot(
   switch (outcome) {
     case StartOutcome.Started:
       return undefined;
+    case StartOutcome.SystemStateFound:
+      return t("place.systemStateFound");
     case StartOutcome.NoPkexec:
       return t("place.noPkexec");
     case StartOutcome.Refused:

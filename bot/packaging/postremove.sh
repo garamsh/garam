@@ -17,7 +17,3 @@ purge | 0)
 	rmdir /etc/garam-bot/bindings /etc/garam-bot 2>/dev/null || true
 	;;
 esac
-
-if [ -d /run/systemd/system ]; then
-	systemctl daemon-reload
-fi

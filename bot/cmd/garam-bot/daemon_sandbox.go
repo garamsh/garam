@@ -15,12 +15,11 @@ import (
 // hostProvider is the name of the host sandbox provider, as a WorkspaceClass names it (ADR 0220).
 const hostProvider = "host-sandbox"
 
-// The host sandbox's defaults, where the package installs the adapter and the unit makes its
-// runtime folder.
+// The host sandbox's defaults, where the package installs the adapter. Its runtime folder is under
+// the daemon's runtime folder (daemonPaths).
 const (
 	defaultSandboxEntrypoint    = "/usr/lib/garam-bot/claude-adapter"
 	defaultSandboxACPEntrypoint = "/usr/lib/garam-bot/acp-adapter"
-	defaultSandboxRuntimeDir    = "/run/garam-bot-daemon/sandbox"
 )
 
 // sandboxConfig is what the daemon's flags set of the host sandbox.

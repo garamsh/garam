@@ -10,7 +10,7 @@ export const alice = { grn: "grn:root/iam/user/alice", nickname: "Alice" };
 
 /** The mock backend; a test overrides a route with `server.use`. */
 export const server = setupServer(
-  http.get(`${API_URL}/me`, () => HttpResponse.json(alice)),
+  http.get(`${API_URL}/v1/me`, () => HttpResponse.json(alice)),
 );
 
 // `next/headers` is only wired up inside a request; the tests supply a

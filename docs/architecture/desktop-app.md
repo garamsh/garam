@@ -155,7 +155,7 @@ organization, groups, bots and clusters, the requests of bots to join,
 the access log, read from the platform in one call for every registered
 bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
 ([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
-which asks `/me` and the organization's members; one the organization does
+which asks `/v1/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
 on this PC, under no organization, and every organization chosen shows the
 same ones. The Inbox's Notifications hold the mail an administrator sent to every
@@ -170,7 +170,7 @@ leaves: `OrganizationService.Leave` only forgets the organization on this PC
 and keeps the person's membership; it also ends this PC's registered bots
 with the organization through the ended path
 ([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)); `OrganizationService.LeaveMembership`
-leaves it on the platform (`POST /orgs/{org}/leave`) and nothing else. The
+leaves it on the platform (`POST /v1/orgs/{org}/leave`) and nothing else. The
 screen calls it, then `Leave`; a refusal (the last owner must hand
 ownership over first) stops before `Leave`, and a `Leave` that fails
 after the platform accepted is retried alone, never leaving again. Permissions and computers
@@ -600,14 +600,14 @@ or on a cluster they registered, which the bot's screen offers in a
 choice beside the default cluster once there is one
 ([ADR-0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)).
 A bot placed on a registered cluster is written under
-`/me/installations/<installation>/instances/<instance>/declarations`
+`/v1/me/installations/<installation>/instances/<instance>/declarations`
 in the same namespace `user-<id>`.
 
 - The bot's screen has a tab, Where it lives. It says the bot is on this
   PC as it is, and, once placed, on the default cluster, isolated.
 - Placing writes a Bot object in the namespace `user-<id>` that the
   platform names the person with, through
-  `/me/default-cluster/declarations`, and sending the settings again
+  `/v1/me/default-cluster/declarations`, and sending the settings again
   writes its next generation. Taking the bot off deletes the
   declaration. The bot of this PC is never changed by either.
 - The object carries the persona, the agent and the hosts the bot may
@@ -854,7 +854,7 @@ account's places and bots are is the platform's.
   in the organization's node format
 - [ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster through the
-  `/me` route and says what a cluster cannot host
+  `/v1/me` route and says what a cluster cannot host
 - [ADR-0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)
   — a person registers a cluster of their own and places a personal
   bot on it, which the bot's screen offers beside the default cluster

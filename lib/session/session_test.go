@@ -56,7 +56,7 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"refresh_token": p.refresh, "refresh_token_expires_in": 30 * 86400})
 	}
 	switch r.URL.Path {
-	case "/api/auth/device":
+	case "/api/v1/auth/device":
 		if r.Form.Get("client_id") != "garam-cli" || r.Form.Get("client_name") == "" {
 			answer(400, map[string]string{"error": "invalid_client"})
 			return
@@ -64,7 +64,7 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.names = append(p.names, r.Form.Get("client_name"))
 		answer(200, map[string]any{"device_code": "dc", "user_code": "ABCD-EFGH", "verification_uri": "/device",
 			"verification_uri_complete": "/device?code=ABCD-EFGH", "expires_in": 600, "interval": 0})
-	case "/api/auth/device/token":
+	case "/api/v1/auth/device/token":
 		switch r.Form.Get("grant_type") {
 		case "urn:ietf:params:oauth:grant-type:device_code":
 			p.at = append(p.at, time.Now())
@@ -82,7 +82,7 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			tokens()
 		}
-	case "/api/auth/logout":
+	case "/api/v1/auth/logout":
 		delete(p.loggedIn, r.Header.Get("Authorization")[len("Bearer "):])
 		w.WriteHeader(http.StatusNoContent)
 	default:

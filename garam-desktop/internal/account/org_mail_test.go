@@ -14,7 +14,7 @@ func TestMyOrgMail_ReadsTheMailEveryMemberWasSent(t *testing.T) {
 	var limit string
 	var cursor [2]string
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
-		if r.Method+" "+path != "GET /me/org-mail" {
+		if r.Method+" "+path != "GET /v1/me/org-mail" {
 			return false
 		}
 		limit = r.URL.Query().Get("limit")
@@ -45,7 +45,7 @@ func TestMyOrgMail_ReadsTheMailEveryMemberWasSent(t *testing.T) {
 func TestMyOrgMail_AnswersARefusal(t *testing.T) {
 	f := newFake()
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
-		return path == "/me/org-mail" && answer(w, 503, map[string]any{"error": "down"})
+		return path == "/v1/me/org-mail" && answer(w, 503, map[string]any{"error": "down"})
 	}
 	c, _ := signedIn(t, f)
 	_, err := c.MyOrgMail(t.Context(), time.Time{}, "")

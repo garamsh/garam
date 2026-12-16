@@ -79,14 +79,22 @@ func newAgentsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			resp, err := client.ListAgentsWithResponse(cmd.Context(), org, nil)
-			if err != nil {
-				return errorx.Wrap(err, "list agents", errorx.KindUnavailable)
+			var list []apigen.Agent
+			params := &apigen.ListAgentsParams{}
+			for {
+				resp, err := client.ListAgentsWithResponse(cmd.Context(), org, params)
+				if err != nil {
+					return errorx.Wrap(err, "list agents", errorx.KindUnavailable)
+				}
+				if resp.JSON200 == nil {
+					return apiFailure(resp.HTTPResponse, resp.Body)
+				}
+				list = append(list, resp.JSON200.Agents...)
+				if resp.JSON200.NextPageToken == nil {
+					break
+				}
+				params.PageToken = resp.JSON200.NextPageToken
 			}
-			if resp.JSON200 == nil {
-				return apiFailure(resp.HTTPResponse, resp.Body)
-			}
-			list := *resp.JSON200
 			return c.render(list, header, func() [][]string {
 				rows := make([][]string, 0, len(list))
 				for _, a := range list {

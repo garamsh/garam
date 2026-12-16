@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sentWhen } from "./ChatList";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldMessage } from "./HeldMessage";
-import { ORG_MAIL_PAGE, type OrgMail } from "./orgMail";
+import type { OrgMail, OrgMailPage } from "./orgMail";
 import {
   type Conversation,
   type GrantRequest,
@@ -41,7 +41,7 @@ import {
 import { usePolled } from "./usePolled";
 
 // Without a read of the organizations' mail there is none.
-const noOrgMail = async (): Promise<OrgMail[]> => [];
+const noOrgMail = async (): Promise<OrgMailPage> => ({ mail: [] });
 
 type Tab = "messages" | "notifications";
 
@@ -105,10 +105,11 @@ export function Inbox({
   olderOrgMail = noOrgMail,
 }: {
   core: HubCore;
-  // Reads the mail the organizations sent to every member.
-  orgMail?: () => Promise<OrgMail[]>;
-  // Reads the mail older than the oldest one held.
-  olderOrgMail?: (than: OrgMail) => Promise<OrgMail[]>;
+  // Reads the newest page of the mail the organizations sent to every
+  // member.
+  orgMail?: () => Promise<OrgMailPage>;
+  // Reads the page of older mail the token of the last page read names.
+  olderOrgMail?: (pageToken: string) => Promise<OrgMailPage>;
   // The organizations this PC joined, for the organization of a message.
   organizations?: OrganizationNames;
   composing?: boolean;
@@ -135,23 +136,25 @@ export function Inbox({
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
   const connectors = usePolled(core.connectors).data;
   const orgMails = usePolled(orgMail);
-  // The pages older than the newest, which polling does not replace.
+  // The pages older than the newest, which polling does not replace,
+  // and the token of the page after the last of them; until one is read
+  // the newest page's token names the next.
   const [olderMails, setOlderMails] = useState<OrgMail[]>([]);
-  const [noOlder, setNoOlder] = useState(false);
+  const [olderNext, setOlderNext] = useState<{ token?: string }>();
   const [olderFailure, setOlderFailure] = useState<string>();
-  const newestMails = orgMails.data ?? [];
+  const newestMails = orgMails.data?.mail ?? [];
+  const nextToken = olderNext ? olderNext.token : orgMails.data?.nextPageToken;
   const heldIds = new Set(newestMails.map((one) => one.id));
   const heldMails = [
     ...newestMails,
     ...olderMails.filter((one) => !heldIds.has(one.id)),
   ];
   const showOlder = async () => {
-    const oldest = heldMails[heldMails.length - 1];
-    if (!oldest) return;
+    if (!nextToken) return;
     try {
-      const page = await olderOrgMail(oldest);
-      setOlderMails((all) => [...all, ...page]);
-      setNoOlder(page.length < ORG_MAIL_PAGE);
+      const page = await olderOrgMail(nextToken);
+      setOlderMails((all) => [...all, ...page.mail]);
+      setOlderNext({ token: page.nextPageToken });
       setOlderFailure(undefined);
     } catch (error) {
       setOlderFailure(error instanceof Error ? error.message : String(error));
@@ -428,7 +431,7 @@ export function Inbox({
                   {olderFailure}
                 </li>
               )}
-              {heldMails.length >= ORG_MAIL_PAGE && !noOlder && (
+              {nextToken && (
                 <li className="px-4 py-2">
                   <Button variant="outline" size="sm" onClick={showOlder}>
                     {t("inbox.orgMailOlder")}

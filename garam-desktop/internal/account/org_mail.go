@@ -22,39 +22,44 @@ type OrgMail struct {
 	SentAt     time.Time `json:"sentAt"`
 }
 
-// OrgMailLimit is how many mails one read answers, the platform's most.
-const OrgMailLimit = 100
+// OrgMailPage is one page of the organizations' mail, newest first.
+// NextPageToken reads the older page after it, and is empty at the
+// oldest.
+type OrgMailPage struct {
+	Mail          []OrgMail `json:"mail"`
+	NextPageToken string    `json:"nextPageToken,omitempty"`
+}
 
-// MyOrgMail lists the mail every member of an organization was sent that
-// reached the signed-in person, from every organization, newest first,
-// OrgMailLimit at most. Given the time and id of the oldest mail held it
-// lists what is older than that mail, so mails of one instant are
-// neither skipped nor repeated between pages; a zero time lists the
-// newest.
-func (c *Client) MyOrgMail(ctx context.Context, before time.Time, beforeID string) ([]OrgMail, error) {
+// MyOrgMail reads a page of the mail every member of an organization
+// was sent that reached the signed-in person, from every organization,
+// newest first, as many as the platform answers a page: the newest
+// page, or with the token a page answered, the page after it. Mail is
+// never nil.
+func (c *Client) MyOrgMail(ctx context.Context, pageToken string) (OrgMailPage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
-		return nil, err
+		return OrgMailPage{}, err
 	}
-	limit := OrgMailLimit
-	params := &platformsdk.ListMyOrgMailParams{Limit: &limit}
-	if !before.IsZero() {
-		params.Before = &before
-		params.BeforeId = &beforeID
+	params := &platformsdk.ListMyOrgMailParams{}
+	if pageToken != "" {
+		params.PageToken = &pageToken
 	}
 	resp, err := api.ListMyOrgMailWithResponse(ctx, params)
 	if err != nil {
-		return nil, errorx.Wrap(err, "read the organizations' mail", errorx.KindUnavailable)
+		return OrgMailPage{}, errorx.Wrap(err, "read the organizations' mail", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
+		return OrgMailPage{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	out := make([]OrgMail, 0, len(resp.JSON200.Mail))
+	out := OrgMailPage{Mail: make([]OrgMail, 0, len(resp.JSON200.Mail))}
 	for _, m := range resp.JSON200.Mail {
-		out = append(out, OrgMail{
+		out.Mail = append(out.Mail, OrgMail{
 			ID: m.Id, Organization: lastSegment(m.Org), OrganizationName: m.OrgName, SenderName: m.SenderName,
 			Subject: m.Subject, Body: m.Body, SentAt: m.SentAt,
 		})
+	}
+	if resp.JSON200.NextPageToken != nil {
+		out.NextPageToken = *resp.JSON200.NextPageToken
 	}
 	return out, nil
 }

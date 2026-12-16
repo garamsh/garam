@@ -157,7 +157,8 @@ func (c *Client) BotAccess(ctx context.Context, org string, limit int) ([]admini
 	if err != nil {
 		return nil, err
 	}
-	resp, err := api.ListOrgRegisteredBotAccessWithResponse(ctx, org, &platformsdk.ListOrgRegisteredBotAccessParams{Limit: &limit})
+	size := platformsdk.PageSize(limit)
+	resp, err := api.ListOrgRegisteredBotAccessWithResponse(ctx, org, &platformsdk.ListOrgRegisteredBotAccessParams{PageSize: &size})
 	if err != nil {
 		return nil, errorx.Wrap(err, "read who opened the bots", errorx.KindUnavailable)
 	}
@@ -203,26 +204,32 @@ func (c *Client) AuditRecords(ctx context.Context, org, token string) (administr
 	return page, nil
 }
 
-// Invitations lists the invitations to org nobody used.
+// Invitations lists every invitation to org nobody used, page by page.
 func (c *Client) Invitations(ctx context.Context, org string) ([]administration.Invitation, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := api.ListInvitationsWithResponse(ctx, org, &platformsdk.ListInvitationsParams{})
-	if err != nil {
-		return nil, errorx.Wrap(err, "list the invitations", errorx.KindUnavailable)
+	all := []administration.Invitation{}
+	params := &platformsdk.ListInvitationsParams{}
+	for {
+		resp, err := api.ListInvitationsWithResponse(ctx, org, params)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the invitations", errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, refusal(resp.HTTPResponse, resp.Body)
+		}
+		for _, i := range resp.JSON200.Invitations {
+			all = append(all, administration.Invitation{
+				ID: i.Id.String(), Role: string(i.Role), CreatedBy: i.CreatedByGrn, CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt,
+			})
+		}
+		if resp.JSON200.NextPageToken == nil {
+			return all, nil
+		}
+		params.PageToken = resp.JSON200.NextPageToken
 	}
-	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
-	}
-	all := make([]administration.Invitation, 0, len(*resp.JSON200))
-	for _, i := range *resp.JSON200 {
-		all = append(all, administration.Invitation{
-			ID: i.Id.String(), Role: string(i.Role), CreatedBy: i.CreatedByGrn, CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt,
-		})
-	}
-	return all, nil
 }
 
 // Invite makes an invitation to join org with role.

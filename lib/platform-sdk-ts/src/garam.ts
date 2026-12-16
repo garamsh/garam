@@ -232,7 +232,38 @@ export function garamClient(config: GaramClientConfig) {
     }
   }
 
-  return { garamRequest, garamFetch, garamFetchAuthenticated };
+  /**
+   * `garamFetchAuthenticated` for a list read whole. Every list answers
+   * a page at a time (ADR-0329): this reads the first page, sends each
+   * page's `nextPageToken` back as `pageToken` until a page answers
+   * none, and answers the entries of every page in order. `parser`
+   * checks a page and `entries` picks its entries out.
+   */
+  async function garamFetchEveryPage<P extends { nextPageToken?: string }, T>(
+    path: string,
+    parser: z.ZodType<P>,
+    entries: (page: P) => T[],
+  ): Promise<T[]> {
+    const all: T[] = [];
+    let token: string | undefined;
+    do {
+      const next =
+        token === undefined
+          ? path
+          : `${path}${path.includes("?") ? "&" : "?"}pageToken=${encodeURIComponent(token)}`;
+      const page = await garamFetchAuthenticated(next, parser);
+      all.push(...entries(page));
+      token = page.nextPageToken;
+    } while (token !== undefined);
+    return all;
+  }
+
+  return {
+    garamRequest,
+    garamFetch,
+    garamFetchAuthenticated,
+    garamFetchEveryPage,
+  };
 }
 
 /**

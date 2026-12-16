@@ -35,9 +35,6 @@ func SessionPath(configHome string) (string, error) {
 	return session.Path(configHome, credentialsDir)
 }
 
-// orgPage is how many organizations one request asks for.
-const orgPage = 100
-
 // Place is an instance of the account, where bots are declared.
 type Place struct {
 	// GRN names the place.
@@ -540,25 +537,26 @@ type Org struct {
 
 func listOrgs(ctx context.Context, api *platformsdk.ClientWithResponses) ([]Org, error) {
 	var orgs []Org
-	for offset := 0; ; offset += orgPage {
-		limit, off := orgPage, offset
-		resp, err := api.ListOrgsWithResponse(ctx, &platformsdk.ListOrgsParams{Limit: &limit, Offset: &off})
+	params := &platformsdk.ListOrgsParams{}
+	for {
+		resp, err := api.ListOrgsWithResponse(ctx, params)
 		if err != nil {
 			return nil, errorx.Wrap(err, "list organizations", errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
 			return nil, refusal(resp.HTTPResponse, resp.Body)
 		}
-		for _, o := range *resp.JSON200 {
+		for _, o := range resp.JSON200.Organizations {
 			id, err := identifier(o.Grn)
 			if err != nil {
 				return nil, err
 			}
 			orgs = append(orgs, Org{ID: id, Name: o.Name})
 		}
-		if len(*resp.JSON200) < orgPage {
+		if resp.JSON200.NextPageToken == nil {
 			return orgs, nil
 		}
+		params.PageToken = resp.JSON200.NextPageToken
 	}
 }
 

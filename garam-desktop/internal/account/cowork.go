@@ -62,10 +62,10 @@ func (c *Client) OrgCoworkChildren(ctx context.Context, org, parent string) ([]d
 			}
 			out = append(out, node)
 		}
-		if resp.JSON200.Next == nil || *resp.JSON200.Next == "" {
+		if resp.JSON200.NextPageToken == nil {
 			return out, nil
 		}
-		params.After = resp.JSON200.Next
+		params.PageToken = resp.JSON200.NextPageToken
 	}
 }
 

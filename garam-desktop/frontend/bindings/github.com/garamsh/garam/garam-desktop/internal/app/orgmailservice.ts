@@ -16,17 +16,17 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as account$0 from "../account/models.js";
 
 /**
- * List answers the newest mail sent to the signed-in person, at most
- * account.OrgMailLimit; the list is never nil.
+ * List answers the newest page of the mail sent to the signed-in
+ * person; its mail is never nil.
  */
-export function List(): $CancellablePromise<account$0.OrgMail[] | null> {
+export function List(): $CancellablePromise<account$0.OrgMailPage> {
     return $Call.ByID(1573226156);
 }
 
 /**
- * Older answers the mail older than the one sent at before with id
- * beforeID, the oldest the reader holds, under the same limit.
+ * Older answers the page of older mail that pageToken, the token the
+ * last page read answered, names.
  */
-export function Older(before: string, beforeID: string): $CancellablePromise<account$0.OrgMail[] | null> {
-    return $Call.ByID(530208274, before, beforeID);
+export function Older(pageToken: string): $CancellablePromise<account$0.OrgMailPage> {
+    return $Call.ByID(530208274, pageToken);
 }

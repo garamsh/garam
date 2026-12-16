@@ -69,10 +69,10 @@ func (b BotCowork) Children(ctx context.Context, bot, parent string) ([]document
 			return nil, err
 		}
 		out = append(out, page...)
-		if resp.JSON200.Next == nil || *resp.JSON200.Next == "" {
+		if resp.JSON200.NextPageToken == nil {
 			return out, nil
 		}
-		params.After = resp.JSON200.Next
+		params.PageToken = resp.JSON200.NextPageToken
 	}
 }
 

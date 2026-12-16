@@ -308,7 +308,7 @@ func TestMyOrders_AndTheOrdererWrites(t *testing.T) {
 func TestOrderingNames_AreTheOrganizationsAndBotsThePersonMayOrderIn(t *testing.T) {
 	api := &shopAPI{answers: map[string]any{
 		"GET /v1/me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
-		"GET /v1/orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "owner"}},
+		"GET /v1/orgs":                         map[string]any{"organizations": []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "owner"}}},
 		"POST /v1/orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
 		"GET /v1/orgs/acme/registered-bots": map[string]any{"bots": []any{
 			map[string]any{"grn": "grn:root/iam/org/acme/bot/desk", "name": "Desk", "state": "active", "startedBy": "owner",
@@ -337,10 +337,10 @@ func TestOrderingNames_LeaveOutADeniedOrganizationAndAForeignBot(t *testing.T) {
 	}
 	api := &shopAPI{answers: map[string]any{
 		"GET /v1/me": map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
-		"GET /v1/orgs": []any{
+		"GET /v1/orgs": map[string]any{"organizations": []any{
 			map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"},
 			map[string]any{"grn": "grn:root/iam/org/beta", "name": "Beta", "role": "member"},
-		},
+		}},
 		"POST /v1/orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "deny"}}},
 		"POST /v1/orgs/beta/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
 		"GET /v1/orgs/acme/registered-bots":    map[string]any{"bots": []any{bot("acme", "theirs", "kim")}},
@@ -361,7 +361,7 @@ func TestOrderingNames_ASuspendedOrganizationIsLeftOutAndAFailedReadIsSaid(t *te
 	answers := func() map[string]any {
 		return map[string]any{
 			"GET /v1/me":                           map[string]any{"grn": "grn:root/iam/user/sam", "nickname": "sam"},
-			"GET /v1/orgs":                         []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"}},
+			"GET /v1/orgs":                         map[string]any{"organizations": []any{map[string]any{"grn": "grn:root/iam/org/acme", "name": "Acme", "role": "member"}}},
 			"POST /v1/orgs/acme/permission-checks": map[string]any{"results": []any{map[string]any{"action": "iam:product.order", "decision": "allow"}}},
 			"GET /v1/orgs/acme/registered-bots":    map[string]any{"bots": []any{}},
 		}

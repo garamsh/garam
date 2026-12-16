@@ -89,7 +89,7 @@ func (f *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, o := range f.orgs {
 			out = append(out, map[string]any{"grn": grn.Org(o).String(), "name": o + " Inc", "createdAt": time.Unix(0, 0)})
 		}
-		reply(w, 200, out)
+		reply(w, 200, map[string]any{"organizations": out})
 	case len(parts) == 3 && parts[2] == "permission-checks":
 		var body struct {
 			Checks []map[string]any `json:"checks"`

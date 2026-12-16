@@ -8,9 +8,6 @@ import (
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-// agentPage is how many agents one request asks for.
-const agentPage = 100
-
 // Policy is one IAM policy of an organization, as the list names it.
 type Policy struct {
 	ID   string
@@ -131,16 +128,16 @@ func (c *Client) Agents(ctx context.Context, org string) ([]Agent, error) {
 		return nil, err
 	}
 	var agents []Agent
-	for offset := 0; ; offset += agentPage {
-		limit, off := agentPage, offset
-		resp, err := api.ListAgentsWithResponse(ctx, org, &platformsdk.ListAgentsParams{Limit: &limit, Offset: &off})
+	params := &platformsdk.ListAgentsParams{}
+	for {
+		resp, err := api.ListAgentsWithResponse(ctx, org, params)
 		if err != nil {
 			return nil, errorx.Wrap(err, "list bots", errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
 			return nil, refusal(resp.HTTPResponse, resp.Body)
 		}
-		for _, a := range *resp.JSON200 {
+		for _, a := range resp.JSON200.Agents {
 			name := ""
 			if a.Name != nil {
 				name = *a.Name
@@ -154,9 +151,10 @@ func (c *Client) Agents(ctx context.Context, org string) ([]Agent, error) {
 				Runtime: string(a.RuntimeState), Since: a.RuntimeSince,
 			})
 		}
-		if len(*resp.JSON200) < agentPage {
+		if resp.JSON200.NextPageToken == nil {
 			return agents, nil
 		}
+		params.PageToken = resp.JSON200.NextPageToken
 	}
 }
 

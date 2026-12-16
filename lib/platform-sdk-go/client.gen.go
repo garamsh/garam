@@ -2363,6 +2363,14 @@ type AgentEnrollmentListingPlacement string
 // AgentEnrollmentListingState defines model for AgentEnrollmentListing.State.
 type AgentEnrollmentListingState string
 
+// AgentEnrollmentPage defines model for AgentEnrollmentPage.
+type AgentEnrollmentPage struct {
+	Enrollments []AgentEnrollmentListing `json:"enrollments"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
 // AgentEnrollmentReplacement The assignment a replacement replaces, exactly as it stands when approved.
 type AgentEnrollmentReplacement struct {
 	AgentGrn string `json:"agentGrn"`
@@ -2388,6 +2396,22 @@ type AgentEvent struct {
 
 // AgentEventKind Which of the two states changed.
 type AgentEventKind string
+
+// AgentEventPage defines model for AgentEventPage.
+type AgentEventPage struct {
+	Events []AgentEvent `json:"events"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// AgentPage defines model for AgentPage.
+type AgentPage struct {
+	Agents []Agent `json:"agents"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
 
 // AgentPatch defines model for AgentPatch.
 type AgentPatch struct {
@@ -2433,6 +2457,13 @@ type AgentSupervisorPlacement string
 
 // AgentSupervisorState defines model for AgentSupervisor.State.
 type AgentSupervisorState string
+
+// AgentSupervisorPage defines model for AgentSupervisorPage.
+type AgentSupervisorPage struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string           `json:"nextPageToken,omitempty"`
+	Supervisors   []AgentSupervisor `json:"supervisors"`
+}
 
 // App An app's record (ADR-0192 decision 2). Every difference between apps is one of these settings.
 type App struct {
@@ -2617,6 +2648,9 @@ type BotAccessBodyTarget string
 // BotAccessList defines model for BotAccessList.
 type BotAccessList struct {
 	Entries []BotAccess `json:"entries"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // BotApproval defines model for BotApproval.
@@ -2795,6 +2829,9 @@ type BotMailBody struct {
 // BotMailList defines model for BotMailList.
 type BotMailList struct {
 	Mail []BotMail `json:"mail"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // BotOffer What a registration hands over, the bot's SOUL and where and how it runs, and nothing else of the bot.
@@ -2904,6 +2941,14 @@ type ChangeEvent struct {
 // ChangeEventChange defines model for ChangeEvent.Change.
 type ChangeEventChange string
 
+// ChangeEventPage defines model for ChangeEventPage.
+type ChangeEventPage struct {
+	Events []ChangeEvent `json:"events"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
 // ChatBot defines model for ChatBot.
 type ChatBot struct {
 	// DefaultCluster True where the instance is the organization's default cluster, which garam runs.
@@ -2947,8 +2992,8 @@ type ChatDraft struct {
 type ChatList struct {
 	Conversations []Conversation `json:"conversations"`
 
-	// Next The `before` of the next page of conversations, absent on the last.
-	Next *string `json:"next,omitempty"`
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 
 	// Unread How many messages across all the caller's conversations the caller has not read.
 	Unread int `json:"unread"`
@@ -2979,8 +3024,8 @@ type ChatMessageList struct {
 	CanPost  bool          `json:"canPost"`
 	Messages []ChatMessage `json:"messages"`
 
-	// Next The `before` of the page of older messages, absent when there is none.
-	Next *string `json:"next,omitempty"`
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // ControlEndpointWrite defines model for ControlEndpointWrite.
@@ -3253,9 +3298,9 @@ type CoworkNodeDraft struct {
 
 // CoworkNodeList defines model for CoworkNodeList.
 type CoworkNodeList struct {
-	// Next The `after` of the next page, absent on the last.
-	Next  *string      `json:"next,omitempty"`
-	Nodes []CoworkNode `json:"nodes"`
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string      `json:"nextPageToken,omitempty"`
+	Nodes         []CoworkNode `json:"nodes"`
 }
 
 // CoworkNodeMove defines model for CoworkNodeMove.
@@ -3385,8 +3430,8 @@ type CoworkRoomMessageDraft struct {
 type CoworkRoomMessageList struct {
 	Messages []CoworkRoomMessage `json:"messages"`
 
-	// Next The `before` of the page of older messages, absent on the first.
-	Next *string `json:"next,omitempty"`
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // CoworkRunOutcome defines model for CoworkRunOutcome.
@@ -3588,6 +3633,14 @@ type CredentialEventCredential string
 
 // CredentialEventOutcome defines model for CredentialEvent.Outcome.
 type CredentialEventOutcome string
+
+// CredentialEventPage defines model for CredentialEventPage.
+type CredentialEventPage struct {
+	Events []CredentialEvent `json:"events"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
 
 // Declaration One declaration placed on an instance of garam-bot-connector, which its connector applies (ADR-0187).
 type Declaration struct {
@@ -3865,6 +3918,14 @@ type GroupCreate struct {
 
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 	Roles *ScopedRoles `json:"roles,omitempty"`
+}
+
+// GroupPage defines model for GroupPage.
+type GroupPage struct {
+	Groups []Group `json:"groups"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // GroupPatch defines model for GroupPatch.
@@ -4677,6 +4738,9 @@ type OrgBotAccessTarget string
 // OrgBotAccessList defines model for OrgBotAccessList.
 type OrgBotAccessList struct {
 	Entries []OrgBotAccess `json:"entries"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // OrgDeletionCounts How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
@@ -4733,6 +4797,9 @@ type OrgEventKind string
 // OrgEventList defines model for OrgEventList.
 type OrgEventList struct {
 	Events []OrgEvent `json:"events"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // OrgMail defines model for OrgMail.
@@ -4756,6 +4823,9 @@ type OrgMailBody struct {
 // OrgMailList defines model for OrgMailList.
 type OrgMailList struct {
 	Mail []OrgMail `json:"mail"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // OrgMailSent defines model for OrgMailSent.
@@ -4786,6 +4856,13 @@ type Organization struct {
 // OrganizationCreate defines model for OrganizationCreate.
 type OrganizationCreate struct {
 	Name string `json:"name"`
+}
+
+// OrganizationPage defines model for OrganizationPage.
+type OrganizationPage struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string        `json:"nextPageToken,omitempty"`
+	Organizations []Organization `json:"organizations"`
 }
 
 // OrganizationPatch defines model for OrganizationPatch.
@@ -4833,6 +4910,14 @@ type PendingInvitation struct {
 	// Id Names the invitation to `revokeInvitation`; it admits no one.
 	Id   openapi_types.UUID `json:"id"`
 	Role Role               `json:"role"`
+}
+
+// PendingInvitationPage defines model for PendingInvitationPage.
+type PendingInvitationPage struct {
+	Invitations []PendingInvitation `json:"invitations"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // PermissionBasis `policy-service` is a decision the policy service reached, explained by `grounds`. `operation` is an action the operation decides past the policy service, explained no further than the decision. `undefined-action` is a name garam does not define.
@@ -4904,8 +4989,8 @@ type PermissionHolderType string
 type PermissionHolders struct {
 	Holders []PermissionHolder `json:"holders"`
 
-	// NextOffset The offset of the next page; absent on the last.
-	NextOffset *int `json:"nextOffset,omitempty"`
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // PermissionResource A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/v1/orgs/{org}` name it.
@@ -5145,6 +5230,13 @@ type ProjectCreate struct {
 	Roles *ScopedRoles `json:"roles,omitempty"`
 }
 
+// ProjectPage defines model for ProjectPage.
+type ProjectPage struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string   `json:"nextPageToken,omitempty"`
+	Projects      []Project `json:"projects"`
+}
+
 // ProjectPatch defines model for ProjectPatch.
 type ProjectPatch struct {
 	Name *string `json:"name,omitempty"`
@@ -5323,6 +5415,14 @@ type SendEvent struct {
 
 // SendEventDecision defines model for SendEvent.Decision.
 type SendEventDecision string
+
+// SendEventPage defines model for SendEventPage.
+type SendEventPage struct {
+	Events []SendEvent `json:"events"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
 
 // Session One of the user's sessions, browser or CLI (ADR-0120).
 type Session struct {
@@ -5540,9 +5640,6 @@ type BotCreationRequestID = string
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
 
-// ChatBefore defines model for chatBefore.
-type ChatBefore = string
-
 // ChatUpTo defines model for chatUpTo.
 type ChatUpTo = string
 
@@ -5560,9 +5657,6 @@ type CoworkMeetingID = string
 
 // CoworkNodeID defines model for coworkNode.
 type CoworkNodeID = string
-
-// CoworkRoomBefore defines model for coworkRoomBefore.
-type CoworkRoomBefore = string
 
 // CoworkShareID defines model for coworkShare.
 type CoworkShareID = string
@@ -5588,17 +5682,11 @@ type InstanceSlug = string
 // KeyID defines model for kid.
 type KeyID = string
 
-// Limit defines model for limit.
-type Limit = int
-
 // MemberGrn defines model for member.
 type MemberGrn = string
 
 // ModelKeyName defines model for modelKey.
 type ModelKeyName = string
-
-// Offset defines model for offset.
-type Offset = int
 
 // OperatorSlug defines model for operator.
 type OperatorSlug = string
@@ -5611,15 +5699,6 @@ type OrderFileID = string
 
 // Org defines model for org.
 type Org = string
-
-// PageBefore defines model for pageBefore.
-type PageBefore = time.Time
-
-// PageBeforeId defines model for pageBeforeId.
-type PageBeforeId = string
-
-// PageLimit defines model for pageLimit.
-type PageLimit = int
 
 // PageSize defines model for pageSize.
 type PageSize = int32
@@ -5665,8 +5744,11 @@ type OauthCallbackParams struct {
 
 // ListMyBotRepliesParams defines parameters for ListMyBotReplies.
 type ListMyBotRepliesParams struct {
-	// Before Only replies stored before this time.
-	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ExportCoworkSharedPageParams defines parameters for ExportCoworkSharedPage.
@@ -5677,56 +5759,64 @@ type ExportCoworkSharedPageParams struct {
 
 // ListMyOrgMailParams defines parameters for ListMyOrgMail.
 type ListMyOrgMailParams struct {
-	// Before Only what happened before this time.
-	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
-	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
-
-	// Limit At most this many, 1 to 100.
-	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListOrgsParams defines parameters for ListOrgs.
 type ListOrgsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListAgentEnrollmentsParams defines parameters for ListAgentEnrollments.
 type ListAgentEnrollmentsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListAgentSupervisorsParams defines parameters for ListAgentSupervisors.
 type ListAgentSupervisorsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListAgentsParams defines parameters for ListAgents.
 type ListAgentsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListAgentEventsParams defines parameters for ListAgentEvents.
 type ListAgentEventsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListAuditRecordsParams defines parameters for ListAuditRecords.
 type ListAuditRecordsParams struct {
-	// PageSize Maximum records to return; 0 and anything above the policy service's bound mean the bound.
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken The previous page's `nextPageToken`; absent for the first.
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
@@ -5741,15 +5831,20 @@ type GetBotAvailabilityParams struct {
 
 // ListChangeEventsParams defines parameters for ListChangeEvents.
 type ListChangeEventsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListChatsParams defines parameters for ListChats.
 type ListChatsParams struct {
-	// Before The `next` of the page before, to read the page after it. Opaque.
-	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListChatMessagesParams defines parameters for ListChatMessages.
@@ -5757,8 +5852,11 @@ type ListChatMessagesParams struct {
 	// With The GRN of the other member or bot, or of the group.
 	With ChatWith `form:"with" json:"with"`
 
-	// Before The `next` of the page before, to read the page after it. Opaque.
-	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ReadChatParams defines parameters for ReadChat.
@@ -5782,8 +5880,11 @@ type ListCoworkNodesParams struct {
 	// Parent The path of a drawer, names joined by `/`.
 	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
 
-	// After The name the page before ended at.
-	After *string `form:"after,omitempty" json:"after,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ExportCoworkNodeParams defines parameters for ExportCoworkNode.
@@ -5794,8 +5895,11 @@ type ExportCoworkNodeParams struct {
 
 // ListCoworkRoomMessagesParams defines parameters for ListCoworkRoomMessages.
 type ListCoworkRoomMessagesParams struct {
-	// Before The `next` of the later page; the latest page where absent.
-	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // SearchCoworkParams defines parameters for SearchCowork.
@@ -5811,28 +5915,29 @@ type ListCredentialEventsParams struct {
 	// Subject The GRN of the operator, agent or supervisor.
 	Subject string `form:"subject" json:"subject"`
 
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListOrgEventsParams defines parameters for ListOrgEvents.
 type ListOrgEventsParams struct {
-	// Before Only what happened before this time.
-	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
-	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
-
-	// Limit At most this many, 1 to 100.
-	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
 	// Member `me` keeps only the groups the signed-in caller belongs to.
 	Member *ListGroupsParamsMember `form:"member,omitempty" json:"member,omitempty"`
@@ -5843,9 +5948,11 @@ type ListGroupsParamsMember string
 
 // ListInvitationsParams defines parameters for ListInvitations.
 type ListInvitationsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // MintOperationAuthorityParams defines parameters for MintOperationAuthority.
@@ -5907,9 +6014,11 @@ type ListPermissionHoldersParams struct {
 	// ResourceId The last segment of the resource's identifier, given with `resourceType`.
 	ResourceId *PermissionResourceId `form:"resourceId,omitempty" json:"resourceId,omitempty"`
 
-	// Limit How many candidates to ask, from 1 to 50; 50 when absent. Unlike the `limit` other lists share, 0 is refused rather than read as no limit, because each candidate costs the policy service a decision.
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // AddOrderResultParams defines parameters for AddOrderResult.
@@ -5920,33 +6029,38 @@ type AddOrderResultParams struct {
 
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListOrgRegisteredBotAccessParams defines parameters for ListOrgRegisteredBotAccess.
 type ListOrgRegisteredBotAccessParams struct {
-	// Before Only what happened before this time.
-	Before *PageBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// BeforeId With `before`, the id of the oldest entry held: only what is older than that entry, so entries of one instant are neither skipped nor repeated between pages.
-	BeforeId *PageBeforeId `form:"beforeId,omitempty" json:"beforeId,omitempty"`
-
-	// Limit At most this many, 1 to 100.
-	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListRegisteredBotAccessParams defines parameters for ListRegisteredBotAccess.
 type ListRegisteredBotAccessParams struct {
-	// Before Only entries opened before this time.
-	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListBotChatsParams defines parameters for ListBotChats.
 type ListBotChatsParams struct {
-	// Before The `next` of the page before, to read the page after it. Opaque.
-	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListBotChatMessagesParams defines parameters for ListBotChatMessages.
@@ -5954,8 +6068,11 @@ type ListBotChatMessagesParams struct {
 	// With The GRN of the other member or bot, or of the group.
 	With ChatWith `form:"with" json:"with"`
 
-	// Before The `next` of the page before, to read the page after it. Opaque.
-	Before *ChatBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ReadBotChatParams defines parameters for ReadBotChat.
@@ -5969,8 +6086,11 @@ type ReadBotChatParams struct {
 
 // ListBotCoworkRoomMessagesParams defines parameters for ListBotCoworkRoomMessages.
 type ListBotCoworkRoomMessagesParams struct {
-	// Before The `next` of the later page; the latest page where absent.
-	Before *CoworkRoomBefore `form:"before,omitempty" json:"before,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // SearchOrgParams defines parameters for SearchOrg.
@@ -5984,9 +6104,11 @@ type SearchOrgParams struct {
 
 // ListSendEventsParams defines parameters for ListSendEvents.
 type ListSendEventsParams struct {
-	// Limit Maximum entries to return; 0 means no limit.
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListWorkItemsParams defines parameters for ListWorkItems.
@@ -6753,7 +6875,7 @@ type ClientInterface interface {
 
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+	// Newest first, at most 100 to a page.
 	//
 	// Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 	ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7084,7 +7206,7 @@ type ClientInterface interface {
 
 	// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
 	//
-	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	//
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7181,7 +7303,7 @@ type ClientInterface interface {
 	//
 	// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 	//
-	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
 	//
 	// Corresponds with GET /v1/orgs/{org}/agent-enrollments (the `ListAgentEnrollments` operationId).
 	ListAgentEnrollments(ctx context.Context, org Org, params *ListAgentEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7233,7 +7355,7 @@ type ClientInterface interface {
 
 	// ListAgents List an organization's agents. Requires the `member` role.
 	//
-	// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 	//
 	// Corresponds with GET /v1/orgs/{org}/agents (the `ListAgents` operationId).
 	ListAgents(ctx context.Context, org Org, params *ListAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7281,7 +7403,7 @@ type ClientInterface interface {
 
 	// ListAgentEvents List an agent's recent changes of state. Requires the `member` role.
 	//
-	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. A page holds at most 100.
 	//
 	// Corresponds with GET /v1/orgs/{org}/agents/{agent}/events (the `ListAgentEvents` operationId).
 	ListAgentEvents(ctx context.Context, org Org, agentSlug AgentSlug, params *ListAgentEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7488,7 +7610,7 @@ type ClientInterface interface {
 
 	// ListChangeEvents List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 	//
-	// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+	// Answers the organization's creation and each member added, removed or given another role, newest first, at most 100 to a page (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
 	//
 	// Authorized as the send events are.
 	//
@@ -7497,7 +7619,7 @@ type ClientInterface interface {
 
 	// ListChats List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Corresponds with GET /v1/orgs/{org}/chat (the `ListChats` operationId).
 	ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7511,7 +7633,7 @@ type ClientInterface interface {
 
 	// ListChatMessages Read one conversation. Requires `iam:chat.read`.
 	//
-	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page first, and with `pageToken` the page just older than the one that answered it. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 	//
 	// Corresponds with GET /v1/orgs/{org}/chat/messages (the `ListChatMessages` operationId).
 	ListChatMessages(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7614,7 +7736,7 @@ type ClientInterface interface {
 
 	// ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
 	ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7872,7 +7994,7 @@ type ClientInterface interface {
 
 	// ListCoworkRoomMessages Read a chat room. Requires `iam:document.read`.
 	//
-	// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+	// A page of 50 messages of the room, oldest first: the latest, and with `pageToken` the one just older than the page that answered it (ADR-0293).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
 	ListCoworkRoomMessages(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7964,7 +8086,7 @@ type ClientInterface interface {
 
 	// ListCredentialEvents List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 	//
-	// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
+	// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, at most 100 to a page.
 	//
 	// An event names what was decided and, for a certificate, its serial and validity, read off the certificate garam answered; for a token or a credential, when it was minted and until when it is accepted. A refusal names the class of the failure and nothing the caller sent. No event carries a key, a token, a credential, a certificate or any part or hash of one.
 	//
@@ -7986,14 +8108,14 @@ type ClientInterface interface {
 
 	// ListOrgEvents Read what happened in an organization beyond its audit records. Requires the `admin` role.
 	//
-	// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+	// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most 100 events to a page. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
 	//
 	// Corresponds with GET /v1/orgs/{org}/events (the `ListOrgEvents` operationId).
 	ListOrgEvents(ctx context.Context, org Org, params *ListOrgEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListGroups List an organization's groups. Requires the `member` role.
 	//
-	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 	//
 	// Corresponds with GET /v1/orgs/{org}/groups (the `ListGroups` operationId).
 	ListGroups(ctx context.Context, org Org, params *ListGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8743,7 +8865,7 @@ type ClientInterface interface {
 	//
 	// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 	//
-	// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
+	// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `pageSize` of them, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextPageToken` reads the next page, and is absent on the last.
 	//
 	// Only actions the policy service's decision alone decides are answered. One `checkPermissions` puts to more than that is refused with 400, since the policy service is not what decides who holds it. An action garam does not define is held by no one. The resource is named and refused as `explainPermission` names and refuses it.
 	//
@@ -9046,7 +9168,7 @@ type ClientInterface interface {
 
 	// ListProjects List an organization's projects. Requires the `member` role.
 	//
-	// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 	//
 	// Corresponds with GET /v1/orgs/{org}/projects (the `ListProjects` operationId).
 	ListProjects(ctx context.Context, org Org, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9121,7 +9243,7 @@ type ClientInterface interface {
 
 	// ListOrgRegisteredBotAccess Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
 	//
-	// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+	// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most 100 entries to a page. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bot-access (the `ListOrgRegisteredBotAccess` operationId).
 	ListOrgRegisteredBotAccess(ctx context.Context, org Org, params *ListOrgRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9167,7 +9289,7 @@ type ClientInterface interface {
 
 	// ListRegisteredBotAccess Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
 	//
-	// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+	// Newest first, at most 100 to a page. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
 	ListRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9235,7 +9357,7 @@ type ClientInterface interface {
 
 	// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
 	//
-	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
 	ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9494,7 +9616,7 @@ type ClientInterface interface {
 
 	// ListSendEvents List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 	//
-	// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+	// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, at most 100 to a page. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
 	//
 	// `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
 	//
@@ -10413,7 +10535,7 @@ func (c *Client) RefuseBotCreationRequest(ctx context.Context, botCreationReques
 
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+// Newest first, at most 100 to a page.
 //
 // Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11174,7 +11296,7 @@ func (c *Client) ReissueMyInstanceRegistrationToken(ctx context.Context, install
 
 // ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
 //
-// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 //
 // Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11401,7 +11523,7 @@ func (c *Client) UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONReque
 //
 // An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 //
-// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
 //
 // Corresponds with GET /v1/orgs/{org}/agent-enrollments (the `ListAgentEnrollments` operationId).
 func (c *Client) ListAgentEnrollments(ctx context.Context, org Org, params *ListAgentEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11513,7 +11635,7 @@ func (c *Client) RevokeAgentSupervisor(ctx context.Context, org Org, supervisorS
 
 // ListAgents List an organization's agents. Requires the `member` role.
 //
-// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 //
 // Corresponds with GET /v1/orgs/{org}/agents (the `ListAgents` operationId).
 func (c *Client) ListAgents(ctx context.Context, org Org, params *ListAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11621,7 +11743,7 @@ func (c *Client) SetAgentContact(ctx context.Context, org Org, agentSlug AgentSl
 
 // ListAgentEvents List an agent's recent changes of state. Requires the `member` role.
 //
-// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. A page holds at most 100.
 //
 // Corresponds with GET /v1/orgs/{org}/agents/{agent}/events (the `ListAgentEvents` operationId).
 func (c *Client) ListAgentEvents(ctx context.Context, org Org, agentSlug AgentSlug, params *ListAgentEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12088,7 +12210,7 @@ func (c *Client) StartBotWorkspace(ctx context.Context, org Org, botDeclaration 
 
 // ListChangeEvents List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 //
-// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+// Answers the organization's creation and each member added, removed or given another role, newest first, at most 100 to a page (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
 //
 // Authorized as the send events are.
 //
@@ -12107,7 +12229,7 @@ func (c *Client) ListChangeEvents(ctx context.Context, org Org, params *ListChan
 
 // ListChats List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Corresponds with GET /v1/orgs/{org}/chat (the `ListChats` operationId).
 func (c *Client) ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12141,7 +12263,7 @@ func (c *Client) ListChatBots(ctx context.Context, org Org, reqEditors ...Reques
 
 // ListChatMessages Read one conversation. Requires `iam:chat.read`.
 //
-// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page first, and with `pageToken` the page just older than the one that answered it. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 //
 // Corresponds with GET /v1/orgs/{org}/chat/messages (the `ListChatMessages` operationId).
 func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12374,7 +12496,7 @@ func (c *Client) ListMyCoworkTodos(ctx context.Context, org Org, reqEditors ...R
 
 // ListCoworkNodes List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes (the `ListCoworkNodes` operationId).
 func (c *Client) ListCoworkNodes(ctx context.Context, org Org, params *ListCoworkNodesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12952,7 +13074,7 @@ func (c *Client) SetCoworkRoomMembers(ctx context.Context, org Org, coworkNodeID
 
 // ListCoworkRoomMessages Read a chat room. Requires `iam:document.read`.
 //
-// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+// A page of 50 messages of the room, oldest first: the latest, and with `pageToken` the one just older than the page that answered it (ADR-0293).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/room/messages (the `ListCoworkRoomMessages` operationId).
 func (c *Client) ListCoworkRoomMessages(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *ListCoworkRoomMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13164,7 +13286,7 @@ func (c *Client) GetCoworkUsage(ctx context.Context, org Org, reqEditors ...Requ
 
 // ListCredentialEvents List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 //
-// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
+// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, at most 100 to a page.
 //
 // An event names what was decided and, for a certificate, its serial and validity, read off the certificate garam answered; for a token or a credential, when it was minted and until when it is accepted. A refusal names the class of the failure and nothing the caller sent. No event carries a key, a token, a credential, a certificate or any part or hash of one.
 //
@@ -13206,7 +13328,7 @@ func (c *Client) GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors 
 
 // ListOrgEvents Read what happened in an organization beyond its audit records. Requires the `admin` role.
 //
-// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most 100 events to a page. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
 //
 // Corresponds with GET /v1/orgs/{org}/events (the `ListOrgEvents` operationId).
 func (c *Client) ListOrgEvents(ctx context.Context, org Org, params *ListOrgEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13223,7 +13345,7 @@ func (c *Client) ListOrgEvents(ctx context.Context, org Org, params *ListOrgEven
 
 // ListGroups List an organization's groups. Requires the `member` role.
 //
-// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 //
 // Corresponds with GET /v1/orgs/{org}/groups (the `ListGroups` operationId).
 func (c *Client) ListGroups(ctx context.Context, org Org, params *ListGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14863,7 +14985,7 @@ func (c *Client) ExplainPermission(ctx context.Context, org Org, params *Explain
 //
 // It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 //
-// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
+// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `pageSize` of them, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextPageToken` reads the next page, and is absent on the last.
 //
 // Only actions the policy service's decision alone decides are answered. One `checkPermissions` puts to more than that is refused with 400, since the policy service is not what decides who holds it. An action garam does not define is held by no one. The resource is named and refused as `explainPermission` names and refuses it.
 //
@@ -15556,7 +15678,7 @@ func (c *Client) PublishProduct(ctx context.Context, org Org, productID ProductI
 
 // ListProjects List an organization's projects. Requires the `member` role.
 //
-// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 //
 // Corresponds with GET /v1/orgs/{org}/projects (the `ListProjects` operationId).
 func (c *Client) ListProjects(ctx context.Context, org Org, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15741,7 +15863,7 @@ func (c *Client) RemoveProjectMember(ctx context.Context, org Org, projectSlug P
 
 // ListOrgRegisteredBotAccess Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
 //
-// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most 100 entries to a page. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bot-access (the `ListOrgRegisteredBotAccess` operationId).
 func (c *Client) ListOrgRegisteredBotAccess(ctx context.Context, org Org, params *ListOrgRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15847,7 +15969,7 @@ func (c *Client) GetBotRegistration(ctx context.Context, org Org, registeredBotS
 
 // ListRegisteredBotAccess Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
 //
-// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+// Newest first, at most 100 to a page. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/access (the `ListRegisteredBotAccess` operationId).
 func (c *Client) ListRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15995,7 +16117,7 @@ func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug Re
 
 // ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
 //
-// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
 func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16564,7 +16686,7 @@ func (c *Client) SearchOrg(ctx context.Context, org Org, params *SearchOrgParams
 
 // ListSendEvents List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 //
-// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, at most 100 to a page. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
 //
 // `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
 //
@@ -18016,9 +18138,21 @@ func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19318,9 +19452,9 @@ func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19330,21 +19464,9 @@ func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.
 
 		}
 
-		if params.BeforeId != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19524,9 +19646,9 @@ func NewListOrgsRequest(server string, params *ListOrgsParams) (*http.Request, e
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19536,9 +19658,9 @@ func NewListOrgsRequest(server string, params *ListOrgsParams) (*http.Request, e
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19752,9 +19874,9 @@ func NewListAgentEnrollmentsRequest(server string, org Org, params *ListAgentEnr
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19764,9 +19886,9 @@ func NewListAgentEnrollmentsRequest(server string, org Org, params *ListAgentEnr
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19913,9 +20035,9 @@ func NewListAgentSupervisorsRequest(server string, org Org, params *ListAgentSup
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19925,9 +20047,9 @@ func NewListAgentSupervisorsRequest(server string, org Org, params *ListAgentSup
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -20027,9 +20149,9 @@ func NewListAgentsRequest(server string, org Org, params *ListAgentsParams) (*ht
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -20039,9 +20161,9 @@ func NewListAgentsRequest(server string, org Org, params *ListAgentsParams) (*ht
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -20256,9 +20378,21 @@ func NewListAgentEventsRequest(server string, org Org, agentSlug AgentSlug, para
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21203,9 +21337,9 @@ func NewListChangeEventsRequest(server string, org Org, params *ListChangeEvents
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21215,9 +21349,9 @@ func NewListChangeEventsRequest(server string, org Org, params *ListChangeEvents
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21276,9 +21410,21 @@ func NewListChatsRequest(server string, org Org, params *ListChatsParams) (*http
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21379,9 +21525,21 @@ func NewListChatMessagesRequest(server string, org Org, params *ListChatMessages
 			}
 		}
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21923,9 +22081,21 @@ func NewListCoworkNodesRequest(server string, org Org, params *ListCoworkNodesPa
 
 		}
 
-		if params.After != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23070,9 +23240,21 @@ func NewListCoworkRoomMessagesRequest(server string, org Org, coworkNodeID Cowor
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23548,9 +23730,9 @@ func NewListCredentialEventsRequest(server string, org Org, params *ListCredenti
 			}
 		}
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23560,9 +23742,9 @@ func NewListCredentialEventsRequest(server string, org Org, params *ListCredenti
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23655,9 +23837,9 @@ func NewListOrgEventsRequest(server string, org Org, params *ListOrgEventsParams
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23667,21 +23849,9 @@ func NewListOrgEventsRequest(server string, org Org, params *ListOrgEventsParams
 
 		}
 
-		if params.BeforeId != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23740,9 +23910,9 @@ func NewListGroupsRequest(server string, org Org, params *ListGroupsParams) (*ht
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23752,9 +23922,9 @@ func NewListGroupsRequest(server string, org Org, params *ListGroupsParams) (*ht
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25500,9 +25670,9 @@ func NewListInvitationsRequest(server string, org Org, params *ListInvitationsPa
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25512,9 +25682,9 @@ func NewListInvitationsRequest(server string, org Org, params *ListInvitationsPa
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -26943,9 +27113,9 @@ func NewListPermissionHoldersRequest(server string, org Org, params *ListPermiss
 
 		}
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -26955,9 +27125,9 @@ func NewListPermissionHoldersRequest(server string, org Org, params *ListPermiss
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28228,9 +28398,9 @@ func NewListProjectsRequest(server string, org Org, params *ListProjectsParams) 
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28240,9 +28410,9 @@ func NewListProjectsRequest(server string, org Org, params *ListProjectsParams) 
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28627,9 +28797,9 @@ func NewListOrgRegisteredBotAccessRequest(server string, org Org, params *ListOr
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28639,21 +28809,9 @@ func NewListOrgRegisteredBotAccessRequest(server string, org Org, params *ListOr
 
 		}
 
-		if params.BeforeId != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "beforeId", *params.BeforeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28882,9 +29040,21 @@ func NewListRegisteredBotAccessRequest(server string, org Org, registeredBotSlug
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -29112,9 +29282,21 @@ func NewListBotChatsRequest(server string, org Org, registeredBotSlug Registered
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -29188,9 +29370,21 @@ func NewListBotChatMessagesRequest(server string, org Org, registeredBotSlug Reg
 			}
 		}
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -29389,9 +29583,21 @@ func NewListBotCoworkRoomMessagesRequest(server string, org Org, registeredBotSl
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Before != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -30313,9 +30519,9 @@ func NewListSendEventsRequest(server string, org Org, params *ListSendEventsPara
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.PageSize != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -30325,9 +30531,9 @@ func NewListSendEventsRequest(server string, org Org, params *ListSendEventsPara
 
 		}
 
-		if params.Offset != nil {
+		if params.PageToken != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31533,7 +31739,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+	// Newest first, at most 100 to a page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31906,7 +32112,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
 	//
-	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32017,7 +32223,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 	//
-	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32077,7 +32283,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListAgentsWithResponse List an organization's agents. Requires the `member` role.
 	//
-	// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32129,7 +32335,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListAgentEventsWithResponse List an agent's recent changes of state. Requires the `member` role.
 	//
-	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+	// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. A page holds at most 100.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32364,7 +32570,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 	//
-	// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+	// Answers the organization's creation and each member added, removed or given another role, newest first, at most 100 to a page (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
 	//
 	// Authorized as the send events are.
 	//
@@ -32375,7 +32581,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32393,7 +32599,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
 	//
-	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+	// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page first, and with `pageToken` the page just older than the one that answered it. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32510,7 +32716,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 	//
-	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+	// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32798,7 +33004,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCoworkRoomMessagesWithResponse Read a chat room. Requires `iam:document.read`.
 	//
-	// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+	// A page of 50 messages of the room, oldest first: the latest, and with `pageToken` the one just older than the page that answered it (ADR-0293).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32906,7 +33112,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCredentialEventsWithResponse List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 	//
-	// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
+	// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, at most 100 to a page.
 	//
 	// An event names what was decided and, for a certificate, its serial and validity, read off the certificate garam answered; for a token or a credential, when it was minted and until when it is accepted. A refusal names the class of the failure and nothing the caller sent. No event carries a key, a token, a credential, a certificate or any part or hash of one.
 	//
@@ -32932,7 +33138,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListOrgEventsWithResponse Read what happened in an organization beyond its audit records. Requires the `admin` role.
 	//
-	// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+	// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most 100 events to a page. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32941,7 +33147,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 	//
-	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33769,7 +33975,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 	//
-	// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
+	// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `pageSize` of them, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextPageToken` reads the next page, and is absent on the last.
 	//
 	// Only actions the policy service's decision alone decides are answered. One `checkPermissions` puts to more than that is refused with 400, since the policy service is not what decides who holds it. An action garam does not define is held by no one. The resource is named and refused as `explainPermission` names and refuses it.
 	//
@@ -34100,7 +34306,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListProjectsWithResponse List an organization's projects. Requires the `member` role.
 	//
-	// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+	// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34185,7 +34391,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListOrgRegisteredBotAccessWithResponse Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
 	//
-	// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+	// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most 100 entries to a page. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34239,7 +34445,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListRegisteredBotAccessWithResponse Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
 	//
-	// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+	// Newest first, at most 100 to a page. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34311,7 +34517,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
 	//
-	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34588,7 +34794,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 	//
-	// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+	// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, at most 100 to a page. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
 	//
 	// `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
 	//
@@ -38683,7 +38889,7 @@ type ListOrgsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Organization
+	JSON200 *OrganizationPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -38691,7 +38897,7 @@ type ListOrgsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListOrgsResponse) GetJSON200() *[]Organization {
+func (r ListOrgsResponse) GetJSON200() *OrganizationPage {
 	return r.JSON200
 }
 
@@ -38979,7 +39185,7 @@ type ListAgentEnrollmentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]AgentEnrollmentListing
+	JSON200 *AgentEnrollmentPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -38989,7 +39195,7 @@ type ListAgentEnrollmentsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListAgentEnrollmentsResponse) GetJSON200() *[]AgentEnrollmentListing {
+func (r ListAgentEnrollmentsResponse) GetJSON200() *AgentEnrollmentPage {
 	return r.JSON200
 }
 
@@ -39186,7 +39392,7 @@ type ListAgentSupervisorsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]AgentSupervisor
+	JSON200 *AgentSupervisorPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -39196,7 +39402,7 @@ type ListAgentSupervisorsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListAgentSupervisorsResponse) GetJSON200() *[]AgentSupervisor {
+func (r ListAgentSupervisorsResponse) GetJSON200() *AgentSupervisorPage {
 	return r.JSON200
 }
 
@@ -39310,7 +39516,7 @@ type ListAgentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Agent
+	JSON200 *AgentPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -39322,7 +39528,7 @@ type ListAgentsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListAgentsResponse) GetJSON200() *[]Agent {
+func (r ListAgentsResponse) GetJSON200() *AgentPage {
 	return r.JSON200
 }
 
@@ -39579,7 +39785,7 @@ type ListAgentEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]AgentEvent
+	JSON200 *AgentEventPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -39591,7 +39797,7 @@ type ListAgentEventsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListAgentEventsResponse) GetJSON200() *[]AgentEvent {
+func (r ListAgentEventsResponse) GetJSON200() *AgentEventPage {
 	return r.JSON200
 }
 
@@ -41029,7 +41235,7 @@ type ListChangeEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]ChangeEvent
+	JSON200 *ChangeEventPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -41041,7 +41247,7 @@ type ListChangeEventsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListChangeEventsResponse) GetJSON200() *[]ChangeEvent {
+func (r ListChangeEventsResponse) GetJSON200() *ChangeEventPage {
 	return r.JSON200
 }
 
@@ -44531,7 +44737,7 @@ type ListCredentialEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]CredentialEvent
+	JSON200 *CredentialEventPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -44541,7 +44747,7 @@ type ListCredentialEventsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListCredentialEventsResponse) GetJSON200() *[]CredentialEvent {
+func (r ListCredentialEventsResponse) GetJSON200() *CredentialEventPage {
 	return r.JSON200
 }
 
@@ -44731,7 +44937,7 @@ type ListGroupsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Group
+	JSON200 *GroupPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -44743,7 +44949,7 @@ type ListGroupsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListGroupsResponse) GetJSON200() *[]Group {
+func (r ListGroupsResponse) GetJSON200() *GroupPage {
 	return r.JSON200
 }
 
@@ -47285,7 +47491,7 @@ type ListInvitationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]PendingInvitation
+	JSON200 *PendingInvitationPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -47295,7 +47501,7 @@ type ListInvitationsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListInvitationsResponse) GetJSON200() *[]PendingInvitation {
+func (r ListInvitationsResponse) GetJSON200() *PendingInvitationPage {
 	return r.JSON200
 }
 
@@ -51423,7 +51629,7 @@ type ListProjectsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Project
+	JSON200 *ProjectPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -51435,7 +51641,7 @@ type ListProjectsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListProjectsResponse) GetJSON200() *[]Project {
+func (r ListProjectsResponse) GetJSON200() *ProjectPage {
 	return r.JSON200
 }
 
@@ -54150,7 +54356,7 @@ type ListSendEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]SendEvent
+	JSON200 *SendEventPage
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -54162,7 +54368,7 @@ type ListSendEventsResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListSendEventsResponse) GetJSON200() *[]SendEvent {
+func (r ListSendEventsResponse) GetJSON200() *SendEventPage {
 	return r.JSON200
 }
 
@@ -55994,7 +56200,7 @@ func (c *ClientWithResponses) RefuseBotCreationRequestWithResponse(ctx context.C
 
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100. A caller reaches older replies by asking again with `before` set to the oldest `createdAt` it holds.
+// Newest first, at most 100 to a page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -56625,7 +56831,7 @@ func (c *ClientWithResponses) ReissueMyInstanceRegistrationTokenWithResponse(ctx
 
 // ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
 //
-// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100; older ones are reached with `before`.
+// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -56814,7 +57020,7 @@ func (c *ClientWithResponses) UpdateOrgWithResponse(ctx context.Context, org Org
 //
 // An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
 //
-// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Paged by `limit` and `offset` like every other list.
+// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -56910,7 +57116,7 @@ func (c *ClientWithResponses) RevokeAgentSupervisorWithResponse(ctx context.Cont
 
 // ListAgentsWithResponse List an organization's agents. Requires the `member` role.
 //
-// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:bot.read` on the organization. Leaves out each agent whose own `iam:bot.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -56998,7 +57204,7 @@ func (c *ClientWithResponses) SetAgentContactWithResponse(ctx context.Context, o
 
 // ListAgentEventsWithResponse List an agent's recent changes of state. Requires the `member` role.
 //
-// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. `limit` defaults to 20 and is at most 100.
+// The latest changes of the agent's provisioning and runtime states, newest first: what each was and what it became, and when the report that changed it landed. A report that repeats a state is not an event. A page holds at most 100.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57389,7 +57595,7 @@ func (c *ClientWithResponses) StartBotWorkspaceWithResponse(ctx context.Context,
 
 // ListChangeEventsWithResponse List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.
 //
-// Answers the organization's creation and each member added, removed or given another role, newest first, paged by `limit` and `offset` (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
+// Answers the organization's creation and each member added, removed or given another role, newest first, at most 100 to a page (ADR-0201). Each is recorded in the transaction of the change itself. A membership that goes because its organization is deleted is not an event: the events go with the organization.
 //
 // Authorized as the send events are.
 //
@@ -57406,7 +57612,7 @@ func (c *ClientWithResponses) ListChangeEventsWithResponse(ctx context.Context, 
 
 // ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `next` of a page is the `before` of the one after it, and is absent on the last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57436,7 +57642,7 @@ func (c *ClientWithResponses) ListChatBotsWithResponse(ctx context.Context, org 
 
 // ListChatMessagesWithResponse Read one conversation. Requires `iam:chat.read`.
 //
-// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page, or with `before` the page just older than that cursor. `next` is the `before` of the page older than this one, and is absent when there is none. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
+// A page of 50 messages, oldest first, of the caller's chat with a member or bot, or of a group the caller is in: the latest page first, and with `pageToken` the page just older than the one that answered it. `with` is the GRN of the other participant or of the group and is a query parameter because a GRN holds `/`. A member or bot who has left keeps the chat readable to the caller, with `canPost` false. A member who is not in the group, a participant of another organization and one that does not exist all answer 404, alike (ADR-0274).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -57631,7 +57837,7 @@ func (c *ClientWithResponses) ListMyCoworkTodosWithResponse(ctx context.Context,
 
 // ListCoworkNodesWithResponse List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
 //
-// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page; `next` of a page is the `after` of the one after it. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+// The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -58111,7 +58317,7 @@ func (c *ClientWithResponses) SetCoworkRoomMembersWithResponse(ctx context.Conte
 
 // ListCoworkRoomMessagesWithResponse Read a chat room. Requires `iam:document.read`.
 //
-// A page of 50 messages of the room, oldest first: the latest, or the one before `before`, which is the `next` of the page after it (ADR-0293).
+// A page of 50 messages of the room, oldest first: the latest, and with `pageToken` the one just older than the page that answered it (ADR-0293).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -58291,7 +58497,7 @@ func (c *ClientWithResponses) GetCoworkUsageWithResponse(ctx context.Context, or
 
 // ListCredentialEventsWithResponse List what garam issued, renewed and refused of one machine identity's credentials, newest first.
 //
-// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, paged by `limit` and `offset` like every other list.
+// Answers the credential events garam recorded for `subject`, an operator, agent or supervisor of the organization (ADR-0114): each issuance, renewal and refusal of a supervisor's credential or an agent token, and of a certificate before garam stopped issuing them (ADR-0118), newest first, at most 100 to a page.
 //
 // An event names what was decided and, for a certificate, its serial and validity, read off the certificate garam answered; for a token or a credential, when it was minted and until when it is accepted. A refusal names the class of the failure and nothing the caller sent. No event carries a key, a token, a credential, a certificate or any part or hash of one.
 //
@@ -58329,7 +58535,7 @@ func (c *ClientWithResponses) GetOrgDeletionPreviewWithResponse(ctx context.Cont
 
 // ListOrgEventsWithResponse Read what happened in an organization beyond its audit records. Requires the `admin` role.
 //
-// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most `limit` events, 100 at most and by default; older ones are reached with `before`. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
+// A member who joined, an invitation accepted, a registered bot registered or ended, and mail sent to every member, newest first (ADR-0282). Each names who it concerns, what and when. It is read off the records that hold the facts, and it holds no policy write or denial: those are the audit records. At most 100 events to a page. Authorized as `iam:event.read` on the organization, which administrators hold: a member is refused with 403.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -58344,7 +58550,7 @@ func (c *ClientWithResponses) ListOrgEventsWithResponse(ctx context.Context, org
 
 // ListGroupsWithResponse List an organization's groups. Requires the `member` role.
 //
-// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -59706,7 +59912,7 @@ func (c *ClientWithResponses) ExplainPermissionWithResponse(ctx context.Context,
 //
 // It requires `iam:org.member-list` on the organization, the check `listOrgMembers` makes, since the answer names members. Agents are asked only where the caller also holds `iam:bot.read` on the organization, the check `listAgents` makes; otherwise none is listed.
 //
-// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `limit` of them from `offset`, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextOffset` is where the next page starts, and absent on the last.
+// The candidates are the organization's members in ascending GRN order followed by its agents in ascending GRN order. A page asks `pageSize` of them, at most fifty, and answers those the policy service allows, so a page may hold fewer holders than it asked candidates, none at all among them. `nextPageToken` reads the next page, and is absent on the last.
 //
 // Only actions the policy service's decision alone decides are answered. One `checkPermissions` puts to more than that is refused with 400, since the policy service is not what decides who holds it. An action garam does not define is held by no one. The resource is named and refused as `explainPermission` names and refuses it.
 //
@@ -60271,7 +60477,7 @@ func (c *ClientWithResponses) PublishProductWithResponse(ctx context.Context, or
 
 // ListProjectsWithResponse List an organization's projects. Requires the `member` role.
 //
-// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `limit` and `offset` count stored entries, so a page can hold fewer than `limit` with more after it, and only an empty page is the end.
+// Authorized on `iam:project.read` on the organization. Leaves out each project whose own `iam:project.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -60422,7 +60628,7 @@ func (c *ClientWithResponses) RemoveProjectMemberWithResponse(ctx context.Contex
 
 // ListOrgRegisteredBotAccessWithResponse Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.
 //
-// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most `limit` entries, 100 at most and by default; a caller reaches older ones by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
+// The entries of every registered bot of the organization, active or ended, newest first, with the name of the bot each opened (ADR-0282). It answers what `listRegisteredBotAccess` answers for one bot, so an administrator reads the organization's record in one call. At most 100 entries to a page. Authorized as `iam:bot.register` on the organization, like the per-bot read: a member who is not an administrator is refused with 403.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -60512,7 +60718,7 @@ func (c *ClientWithResponses) GetBotRegistrationWithResponse(ctx context.Context
 
 // ListRegisteredBotAccessWithResponse Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
 //
-// Newest first, at most 100; a caller reaches older entries by asking again with `before` set to the oldest `openedAt` it holds. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
+// Newest first, at most 100 to a page. Authorized as `iam:bot.register` on the organization, so the administrators who accepted the bot read it and its owner does not. Entries stay after the registration ends.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -60632,7 +60838,7 @@ func (c *ClientWithResponses) ListBotChatsWithResponse(ctx context.Context, org 
 
 // ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
 //
-// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, with `before` and `next` as there. A participant who has left keeps the chat readable with `canPost` false.
+// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -61095,7 +61301,7 @@ func (c *ClientWithResponses) SearchOrgWithResponse(ctx context.Context, org Org
 
 // ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 //
-// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, paged by `limit` and `offset` like every other list. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
+// Answers the send events garam recorded in the transaction of each send's outcome (ADR-0106) where the organization is the sender's or the recipient's, newest first, at most 100 to a page. An event names the sender, the recipient and whether garam authorized the send; an authorized one names the message it stored and when, and a refused one names none. No event carries a body.
 //
 // `iam:audit.read` on the organization is decided by the policy service, current, as for the audit records (ADR-0201). A caller it refuses is answered 403.
 //
@@ -64513,7 +64719,7 @@ func ParseListOrgsResponse(rsp *http.Response) (*ListOrgsResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Organization
+		var dest OrganizationPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -64737,7 +64943,7 @@ func ParseListAgentEnrollmentsResponse(rsp *http.Response) (*ListAgentEnrollment
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []AgentEnrollmentListing
+		var dest AgentEnrollmentPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -64902,7 +65108,7 @@ func ParseListAgentSupervisorsResponse(rsp *http.Response) (*ListAgentSupervisor
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []AgentSupervisor
+		var dest AgentSupervisorPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -64999,7 +65205,7 @@ func ParseListAgentsResponse(rsp *http.Response) (*ListAgentsResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Agent
+		var dest AgentPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -65208,7 +65414,7 @@ func ParseListAgentEventsResponse(rsp *http.Response) (*ListAgentEventsResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []AgentEvent
+		var dest AgentEventPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -66367,7 +66573,7 @@ func ParseListChangeEventsResponse(rsp *http.Response) (*ListChangeEventsRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []ChangeEvent
+		var dest ChangeEventPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -69182,7 +69388,7 @@ func ParseListCredentialEventsResponse(rsp *http.Response) (*ListCredentialEvent
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []CredentialEvent
+		var dest CredentialEventPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -69337,7 +69543,7 @@ func ParseListGroupsResponse(rsp *http.Response) (*ListGroupsResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Group
+		var dest GroupPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -71396,7 +71602,7 @@ func ParseListInvitationsResponse(rsp *http.Response) (*ListInvitationsResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []PendingInvitation
+		var dest PendingInvitationPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -74865,7 +75071,7 @@ func ParseListProjectsResponse(rsp *http.Response) (*ListProjectsResponse, error
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Project
+		var dest ProjectPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -77043,7 +77249,7 @@ func ParseListSendEventsResponse(rsp *http.Response) (*ListSendEventsResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []SendEvent
+		var dest SendEventPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -31,6 +31,7 @@ export type {
     OrderingName,
     Org,
     OrgMail,
+    OrgMailPage,
     Person,
     Place,
     Process,

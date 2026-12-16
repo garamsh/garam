@@ -5,15 +5,20 @@ import type * as account from "../bindings/github.com/garamsh/garam/garam-deskto
 // the core reads it (ADR-0282); the type is generated from Go.
 export type OrgMail = account.OrgMail;
 
+// One page of that mail, newest first, and the token of the older page
+// after it, absent at the oldest.
+export type OrgMailPage = { mail: OrgMail[]; nextPageToken?: string };
+
 // What the Inbox asks of the core for the organizations' mail, newest
-// first; the list is never null.
+// first; a page's mail is never null.
 export const orgMailCore = {
-  list: async () => (await OrgMailService.List()) ?? [],
-  // The mail older than the oldest one held.
-  older: async (than: OrgMail) =>
-    (await OrgMailService.Older(than.sentAt, than.id)) ?? [],
+  list: async (): Promise<OrgMailPage> => pageOf(await OrgMailService.List()),
+  // The page of older mail the last page read named.
+  older: async (pageToken: string): Promise<OrgMailPage> =>
+    pageOf(await OrgMailService.Older(pageToken)),
 };
 
-// How many mails one read answers; a read that answers fewer reached
-// the oldest.
-export const ORG_MAIL_PAGE = 100;
+const pageOf = (page: account.OrgMailPage): OrgMailPage => ({
+  mail: page.mail ?? [],
+  nextPageToken: page.nextPageToken || undefined,
+});

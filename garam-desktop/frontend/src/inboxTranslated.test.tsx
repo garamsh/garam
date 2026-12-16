@@ -194,17 +194,19 @@ test("an organization's mail is in Korean", async () => {
   korean(
     <Inbox
       core={core}
-      orgMail={async () => [
-        {
-          id: "om1",
-          organization: "acme",
-          organizationName: "Acme",
-          senderName: "Sam",
-          subject: "휴무 안내",
-          body: "금요일은 쉽니다.",
-          sentAt: new Date("2026-12-13T09:00:00Z"),
-        } as unknown as OrgMail,
-      ]}
+      orgMail={async () => ({
+        mail: [
+          {
+            id: "om1",
+            organization: "acme",
+            organizationName: "Acme",
+            senderName: "Sam",
+            subject: "휴무 안내",
+            body: "금요일은 쉽니다.",
+            sentAt: new Date("2026-12-13T09:00:00Z"),
+          } as unknown as OrgMail,
+        ],
+      })}
     />,
   );
   fireEvent.click(await screen.findByRole("tab", { name: "알림" }));

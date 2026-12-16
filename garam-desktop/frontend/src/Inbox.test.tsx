@@ -353,7 +353,12 @@ const sentToEveryone = {
 } as unknown as OrgMail;
 
 test("an organization's mail to every member is a notification that only informs", async () => {
-  render(<Inbox core={chatOf({})} orgMail={async () => [sentToEveryone]} />);
+  render(
+    <Inbox
+      core={chatOf({})}
+      orgMail={async () => ({ mail: [sentToEveryone] })}
+    />,
+  );
   await waitFor(() =>
     expect(
       within(screen.getByRole("tab", { name: /Notifications/ })).queryByText(
@@ -386,22 +391,38 @@ const mailsOf = (count: number, from = 0): OrgMail[] =>
     subject: `Mail ${from + i}`,
   })) as OrgMail[];
 
-test("older mail is shown on request, from the oldest one held, until the oldest is reached", async () => {
-  const older = vi.fn(async (_than: OrgMail) => mailsOf(2, 100));
+test("older mail is shown on request, by the token of the last page read, until the oldest is reached", async () => {
+  const older = vi.fn(async (token: string) =>
+    token === "t1"
+      ? { mail: mailsOf(2, 100), nextPageToken: "t2" }
+      : { mail: mailsOf(1, 102) },
+  );
   render(
     <Inbox
       core={chatOf({})}
-      orgMail={async () => mailsOf(100)}
+      orgMail={async () => ({ mail: mailsOf(100), nextPageToken: "t1" })}
       olderOrgMail={older}
     />,
   );
   await toNotifications();
-  const more = await screen.findByRole("button", { name: "Show older" });
-  fireEvent.click(more);
+  fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
 
   await screen.findByRole("button", { name: /Mail 101/ });
-  expect(older).toHaveBeenCalledTimes(1);
-  expect(older.mock.calls[0][0].id).toBe("om99");
+  expect(older).toHaveBeenLastCalledWith("t1");
+  fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+
+  await screen.findByRole("button", { name: /Mail 102/ });
+  expect(older).toHaveBeenLastCalledWith("t2");
+  expect(older).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
+});
+
+test("a page that names no older page offers none", async () => {
+  render(
+    <Inbox core={chatOf({})} orgMail={async () => ({ mail: mailsOf(100) })} />,
+  );
+  await toNotifications();
+  await screen.findByRole("button", { name: /Mail 99/ });
   expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
 });
 
@@ -409,7 +430,7 @@ test("a failure to read older mail is told and the button stays", async () => {
   render(
     <Inbox
       core={chatOf({})}
-      orgMail={async () => mailsOf(100)}
+      orgMail={async () => ({ mail: mailsOf(100), nextPageToken: "t1" })}
       olderOrgMail={async () => {
         throw new Error("offline");
       }}
@@ -426,12 +447,14 @@ test("a mail's HTML and script links are shown as text, never as markup", async 
   render(
     <Inbox
       core={chatOf({})}
-      orgMail={async () => [
-        {
-          ...sentToEveryone,
-          body: '<img src=x onerror="alert(1)">\n\n[bad](javascript:alert(1))',
-        } as OrgMail,
-      ]}
+      orgMail={async () => ({
+        mail: [
+          {
+            ...sentToEveryone,
+            body: '<img src=x onerror="alert(1)">\n\n[bad](javascript:alert(1))',
+          } as OrgMail,
+        ],
+      })}
     />,
   );
   await toNotifications();

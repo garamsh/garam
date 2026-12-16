@@ -23,7 +23,7 @@ Decided for garamsh/garam#2267, on its decision comment of 2026-12-14 (Orca Theo
 
 - An upgrade's image reaches every workspace at its next acquire, with no hand step and with its data. What a workspace held outside `DataPath` is gone, as after a stop.
 - During a rolling upgrade of the connector, two replicas configured with two images each replace the workload at their own acquire until the old replica ends.
-- The daemon still deletes a workspace whose egress or socket directories changed before it creates (`remakeHeld`); with LIFE-7 the providers that replace no longer need that, and its change is garamsh/garam#2934.
+- The daemon judges the workspace it holds against the spec (`remakeHeld`) and replaces it with a Create that keeps the data volume, as LIFE-7 has the replacing providers do; only the naru Machine, which replaces nothing, is deleted and made again, and its data goes with it (garamsh/garam#2934).
 - A disk that grows is refused like one that shrinks, though a claim whose storage class allows expansion could grow in place; that is garamsh/garam#2935.
 
 ## Rejected

@@ -407,30 +407,39 @@ func TestAccessServer_AcquiresNothingWhereEveryDeclaredHostIsOutsideThePlacesRul
 	assert.Zero(t, madeBy(t, isolated))
 }
 
-// A Bot whose declared hosts change has its workspace made again with the new egress rather than
-// refused forever, and its condition says the workspace was remade.
-func TestAccessServer_RemakesTheWorkspaceWhenTheDeclaredHostsChange(t *testing.T) {
+// A Bot whose declared hosts change has its workspace replaced with the new egress rather than
+// refused forever: the provider replaces the workload and keeps the data volume (interface 3
+// LIFE-7), and the condition says nothing of a remake, for none happened.
+func TestAccessServer_ReplacesTheWorkspaceWhenTheDeclaredHostsChange(t *testing.T) {
 	s, place, public, isolated, svc := placeOwnedAccess(t, true)
 	key := newKey(t)
 
 	status, code := acquire(t, s, place, key)
 	require.Equal(t, http.StatusOK, status, "refused with %q", code)
 	require.Equal(t, 1, madeBy(t, public))
+	held, err := public.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	require.NoError(t, public.WriteFile(t.Context(), held[0].Name, workspace.DataPath+"/home.md", []byte("kept")))
 
 	putBotWithEgressHosts(t, svc, "other.example")
 	status, code = acquire(t, s, place, key)
 	require.Equal(t, http.StatusOK, status, "refused with %q", code)
-	assert.Equal(t, 1, madeBy(t, public), "the workspace is remade, not added")
+	assert.Equal(t, 1, madeBy(t, public), "the workspace is replaced, not added")
 	assert.Zero(t, madeBy(t, isolated))
 
 	made, err := public.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, made, 1)
-	assert.Equal(t, []workspace.EgressRule{{Prefix: netip.MustParsePrefix("93.184.216.35/32"), Protocol: workspace.ProtocolTCP}}, made[0].Spec.Egress, "the remade workspace carries the new egress")
+	assert.Equal(t, []workspace.EgressRule{{Prefix: netip.MustParsePrefix("93.184.216.35/32"), Protocol: workspace.ProtocolTCP}}, made[0].Spec.Egress, "the replaced workspace carries the new egress")
+	content, err := public.ReadFile(t.Context(), held[0].Name, workspace.DataPath+"/home.md")
+	require.NoError(t, err, "the replacement keeps the data volume")
+	assert.Equal(t, "kept", string(content))
 
 	entry, err := svc.Object(v1alpha1.KindBot, "ada")
 	require.NoError(t, err)
-	assert.Contains(t, string(entry.Object), "the workspace was remade for the change")
+	assert.Contains(t, string(entry.Object), "every declared host is allowed")
+	assert.NotContains(t, string(entry.Object), "the workspace was remade for the change", "an in-place replacement is no remake, and its data went nowhere")
 }
 
 // A host that does not resolve waits: the daemon acquires no workspace while it fails, and starts

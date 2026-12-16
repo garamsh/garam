@@ -171,15 +171,35 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		}
 		spec.Egress = rules
 	}
-	egressRemade, err := s.remakeHeld(ctx, c, t, &spec)
+	differs, err := s.remakeHeld(ctx, t, &spec)
 	if err != nil {
 		return err
 	}
 	ws, _, err := provider.Create(ctx, t.name, spec)
+	remade, egressMoved := false, false
+	if err != nil && differs && errors.Is(err, workspace.ErrConflict) {
+		// The provider replaced nothing: a Machine's spec is fixed when it is made, and naru answers
+		// every such Create with ErrConflict. Where the held data volume is the one spec asks for the
+		// conflict is another workload alone, and the workspace is deleted and made again, its data
+		// going with it; a data volume that differs is left to dataConflict, which answers it
+		// unsupported without deleting anything (ADR 0091).
+		held, getErr := provider.Get(ctx, t.name)
+		if getErr == nil && workspace.DataDifference(held.Spec, spec) == "" {
+			if err = provider.Delete(ctx, t.name); err != nil {
+				return providerError(err)
+			}
+			if len(spec.SocketDirs) > 0 && !slices.Equal(held.Spec.SocketDirs, spec.SocketDirs) {
+				s.log.Warn("a workspace made without the tool socket directory is made again, and its data is deleted",
+					"bot", c.name, "workspace", t.name, "provider", t.provider.Name)
+			}
+			ws, _, err = provider.Create(ctx, t.name, spec)
+			remade, egressMoved = true, !sameEgress(held.Spec.Egress, spec.Egress)
+		}
+	}
 	if err != nil {
 		return dataConflict(ctx, provider, t.name, spec, err)
 	}
-	if egressRemade {
+	if remade && egressMoved {
 		c.place.SetEgressRemade(c.name)
 	}
 	switch {
@@ -204,24 +224,22 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	return s.writeWorkspace(ctx, w, c, t, ws)
 }
 
-// remakeHeld deletes the workspace the provider holds where it is not the one spec asks for in one of
-// two ways, so that it is made again from spec rather than refused with ErrConflict forever, and
-// answers whether its egress was the cause. The data volume goes with the workspace, as it does where
-// a Bot's egress declaration moves it between the place's two providers (dropOtherRoute).
+// remakeHeld judges the workspace the provider holds against the spec the Bot now declares and
+// answers whether spec asks for a workspace that differs from the one held, touching nothing. The
+// two differences it names are the ones a Bot cannot change in place:
 //
 //   - Its egress differs from spec's: the Bot's declared hosts changed.
 //   - It does not bind the socket directory spec binds: it was made before an upgrade to the release
-//     whose daemon binds one, or under another --tool-socket-dir. Its Bot reaches its garam-mode tools
-//     at once, so the first start after the upgrade makes every such workspace again, and logs it
-//     (ADR 0063 decision 3). The one made again binds the directory, so the next start keeps it.
+//     whose daemon binds one, or under another --tool-socket-dir, and its Bot needs the directory
+//     at once (ADR 0063 decision 3).
 //
-// A workspace it keeps keeps the socket directories it binds, so one made while the daemon served
-// tool sockets is not made again when it serves none, or by a provider that binds none.
+// acquire replaces the held workspace on a difference with a Create, which keeps the data volume
+// (interface 3 LIFE-7, ADR 0091); only a provider that refuses that replacement falls back to
+// deleting and making again, and the data goes with it there.
 //
-// TODO(https://garam-bot#1473): interface 3's next release gains the
-// operation ADR 0059 decision 10 anticipates, which remakes a workspace keeping its data volume;
-// this then deletes the workload alone and the Bot's home survives.
-func (s *accessServer) remakeHeld(ctx context.Context, c caller, t target, spec *workspace.Spec) (bool, error) {
+// A workspace it finds the same keeps the socket directories it binds, so one made while the daemon
+// served tool sockets is not replaced when it serves none, or by a provider that binds none.
+func (s *accessServer) remakeHeld(ctx context.Context, t target, spec *workspace.Spec) (bool, error) {
 	provider := t.provider.Provider
 	held, err := provider.Get(ctx, t.name)
 	if errors.Is(err, workspace.ErrNotFound) {
@@ -241,15 +259,7 @@ func (s *accessServer) remakeHeld(ctx context.Context, c caller, t target, spec 
 		}
 		return false, nil
 	}
-	if err := provider.Delete(ctx, t.name); err != nil {
-		return false, providerError(err)
-	}
-	if sockets {
-		s.log.Warn("a workspace made without the tool socket directory is made again, and its data is deleted",
-			"bot", c.name, "workspace", t.name, "provider", t.provider.Name)
-	}
-
-	return egress, nil
+	return true, nil
 }
 
 // dataConflict answers a Create the provider refused with ErrConflict because the workspace holds

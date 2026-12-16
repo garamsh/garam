@@ -185,7 +185,7 @@ func TestRecoverPanics_AnswersInsteadOfDroppingTheConnection(t *testing.T) {
 		func(http.ResponseWriter, *http.Request) { panic("handler defect") })))
 	t.Cleanup(server.Close)
 
-	resp, err := server.Client().Get(server.URL + "/orgs")
+	resp, err := server.Client().Get(server.URL + "/v1/orgs")
 	require.NoError(t, err, "the client read no answer at all")
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)

@@ -92,16 +92,16 @@ func send(w http.ResponseWriter, v any) {
 func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	switch path {
-	case "/auth/device":
+	case "/v1/auth/device":
 		send(w, map[string]any{"device_code": "secret-device-code", "user_code": "ABCD-EFGH",
 			"verification_uri": "/device", "verification_uri_complete": "/device?code=ABCD-EFGH",
 			"expires_in": 600, "interval": 0})
 		return
-	case "/auth/device/token":
+	case "/v1/auth/device/token":
 		send(w, map[string]any{"access_token": "access-1", "token_type": "Bearer", "expires_in": 3600,
 			"refresh_token": "refresh-1", "refresh_token_expires_in": 86400})
 		return
-	case "/auth/logout":
+	case "/v1/auth/logout":
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -116,22 +116,22 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if refuse != 0 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(refuse)
-		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "message": "refused " + strconv.Itoa(refuse)})
+		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "detail": "refused " + strconv.Itoa(refuse)})
 		return
 	}
 	if f.extra != nil && f.extra(w, r, path) {
 		return
 	}
-	parts := strings.Split(strings.Trim(path, "/"), "/")
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(path, "/v1"), "/"), "/")
 	switch {
-	case path == "/me" && r.Method == http.MethodPatch:
+	case path == "/v1/me" && r.Method == http.MethodPatch:
 		var body struct {
 			Nickname string `json:"nickname"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.nickname = strings.TrimSpace(body.Nickname)
 		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": f.nickname})
-	case path == "/me/preferences" && r.Method == http.MethodPatch:
+	case path == "/v1/me/preferences" && r.Method == http.MethodPatch:
 		var body struct {
 			Notifications map[string]bool `json:"notifications"`
 			Language      string          `json:"language"`
@@ -147,9 +147,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.language = body.Language
 		}
 		send(w, f.preferences())
-	case path == "/me/preferences":
+	case path == "/v1/me/preferences":
 		send(w, f.preferences())
-	case path == "/me":
+	case path == "/v1/me":
 		name := "sam"
 		if f.nickname != "" {
 			name = f.nickname
@@ -161,17 +161,17 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(w, map[string]any{"grn": who, "nickname": name})
 	case parts[0] == "me" && len(parts) >= 3 && parts[1] == "default-cluster" && parts[2] == "declarations":
 		f.personal(w, r, parts[3:])
-	case path == "/me/installations":
+	case path == "/v1/me/installations":
 		send(w, []map[string]any{
 			{"grn": "grn:user-u1/iam/installation/garam-default-cluster", "botHosting": true},
 			{"grn": "grn:user-u1/iam/installation/garam-bot-connector", "botHosting": true},
 			{"grn": "grn:user-u1/iam/installation/notes", "botHosting": false},
 		})
-	case path == "/me/installations/garam-bot-connector/instances":
+	case path == "/v1/me/installations/garam-bot-connector/instances":
 		send(w, []map[string]any{{"grn": "grn:user-u1/iam/instance/lab1", "name": "home lab"}})
 	case parts[0] == "me" && len(parts) >= 6 && parts[1] == "installations" && parts[3] == "instances" && parts[5] == "declarations":
 		f.personal(w, r, parts[6:])
-	case path == "/orgs":
+	case path == "/v1/orgs":
 		off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 		lim, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		out := []map[string]any{}
@@ -280,7 +280,7 @@ func (f *fake) personal(w http.ResponseWriter, r *http.Request, rest []string) {
 	if status := f.refusePersonal[r.Method]; status != 0 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "message": "refused " + strconv.Itoa(status)})
+		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "detail": "refused " + strconv.Itoa(status)})
 		return
 	}
 	if f.generation == nil {
@@ -460,10 +460,10 @@ func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	assert.Equal(t, []string{
-		`PATCH /orgs/acme/members/grn:user:u-9 {"role":"member"}`,
-		"DELETE /orgs/acme/members/grn:user:u-9 ",
-		`POST /orgs/acme/transfer-ownership {"to":"grn:user:u-9"}`,
-		"POST /orgs/acme/leave",
+		`PATCH /v1/orgs/acme/members/grn:user:u-9 {"role":"member"}`,
+		"DELETE /v1/orgs/acme/members/grn:user:u-9 ",
+		`POST /v1/orgs/acme/transfer-ownership {"to":"grn:user:u-9"}`,
+		"POST /v1/orgs/acme/leave",
 	}, f.changes)
 }
 
@@ -498,7 +498,7 @@ func TestStartWorkspace_PostsTheWordToTheBotsStartRoute(t *testing.T) {
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	assert.Equal(t, []string{"POST /orgs/acme/bots/rev/start"}, f.changes)
+	assert.Equal(t, []string{"POST /v1/orgs/acme/bots/rev/start"}, f.changes)
 }
 
 func TestStartWorkspace_AnswersARefusalWithItsKind(t *testing.T) {
@@ -612,7 +612,7 @@ func TestAvailability_ReadsAtOnceThenHoldsForTheNextVersion(t *testing.T) {
 	assert.Equal(t, account.StatusTrue, first.Status)
 	assert.Equal(t, int64(1), first.Version)
 	f.mu.Lock()
-	assert.Equal(t, "/orgs/acme/bots/decl-1/availability?", f.queries[len(f.queries)-1], "a read names no version and no wait")
+	assert.Equal(t, "/v1/orgs/acme/bots/decl-1/availability?", f.queries[len(f.queries)-1], "a read names no version and no wait")
 	f.mu.Unlock()
 
 	type result struct {

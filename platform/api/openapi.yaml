@@ -35,12 +35,12 @@ info:
     person reads and `instance` the request's path. garam's `kind` and,
     where one applies, `reason`, `path` and `resource` are extension
     members; a client branches on `kind` and `reason`, never on
-    `detail` (ADR-0329).
+    `detail` (ADR-0327).
 
     Every path here is under `/v1` except the issuer's
     `/.well-known/openid-configuration`, `/oauth/jwks` and
     `/oauth/token`, which stay where OpenID Connect discovery puts them
-    (ADR-0329). `/v1` is the contract's major version: a change that
+    (ADR-0327). `/v1` is the contract's major version: a change that
     breaks a caller of a `/v1` path is not made under `/v1`. A path
     garam means to remove is first marked deprecated, and from then on
     it answers with `Deprecation: @<unix seconds>` (RFC 9745), the time
@@ -6091,7 +6091,7 @@ paths:
       summary: Create an invitation. Requires the `admin` role.
       description: >-
         Returns an invitation token. A signed-in user who presents the
-        token to `/invitations/{token}/accept` joins the org with the
+        token to `/v1/invitations/{token}/accept` joins the org with the
         role chosen here.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -13078,7 +13078,7 @@ components:
       type: object
       description: >-
         An RFC 9457 Problem Details object, served as
-        `application/problem+json` (ADR-0329). `type`, `title`, `status`,
+        `application/problem+json` (ADR-0327). `type`, `title`, `status`,
         `detail` and `instance` are RFC 9457's members; `kind`, `reason`,
         `path` and `resource` are garam's extension members.
       required: [type, title, status, kind]

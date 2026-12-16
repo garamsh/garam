@@ -260,7 +260,7 @@ func traceIDOf(ctx context.Context) string {
 // net/http otherwise keeps to itself, and the cause a surface's error
 // writer reported for an answer that withheld one. It also carries the
 // request's path, which a surface's error writer names as a problem's
-// `instance` (ADR-0329).
+// `instance` (ADR-0327).
 type statusRecorder struct {
 	http.ResponseWriter
 	status int

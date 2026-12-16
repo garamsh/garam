@@ -15,6 +15,7 @@ import {
   pendingApproval,
 } from "@/testing/mocks/handlers";
 import { server } from "@/testing/setup";
+import { problem } from "@/testing/mocks/problem";
 
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -107,12 +108,8 @@ describe("the places list's PCs", () => {
   it("says an app instance list was refused, and counts no places", async () => {
     server.use(
       http.get(
-        `${API_URL}/orgs/acme/installations/garam-bot-connector/instances`,
-        () =>
-          HttpResponse.json(
-            { kind: "permission_denied", message: "no" },
-            { status: 403 },
-          ),
+        `${API_URL}/v1/orgs/acme/installations/garam-bot-connector/instances`,
+        () => problem(403, "permission_denied", "no"),
       ),
     );
 
@@ -130,7 +127,7 @@ describe("the places list's PCs", () => {
     const sent: unknown[] = [];
     server.use(
       http.post(
-        `${API_URL}/orgs/acme/agent-enrollments`,
+        `${API_URL}/v1/orgs/acme/agent-enrollments`,
         async ({ request }) => {
           sent.push(await request.json());
           return HttpResponse.json({}, { status: 201 });
@@ -161,7 +158,7 @@ describe("the places list's PCs", () => {
   it("refuses a paste that is not prepare's, and says nothing pasted back", async () => {
     let posted = 0;
     server.use(
-      http.post(`${API_URL}/orgs/acme/agent-enrollments`, () => {
+      http.post(`${API_URL}/v1/orgs/acme/agent-enrollments`, () => {
         posted += 1;
         return HttpResponse.json({}, { status: 201 });
       }),
@@ -184,7 +181,7 @@ describe("the places list's PCs", () => {
   it("refuses a field prepare does not print, beside every field it does", async () => {
     let posted = 0;
     server.use(
-      http.post(`${API_URL}/orgs/acme/agent-enrollments`, () => {
+      http.post(`${API_URL}/v1/orgs/acme/agent-enrollments`, () => {
         posted += 1;
         return HttpResponse.json({}, { status: 201 });
       }),
@@ -209,7 +206,7 @@ describe("the places list's PCs", () => {
     const withdrawn: string[] = [];
     server.use(
       http.delete(
-        `${API_URL}/orgs/acme/agent-enrollments/:id`,
+        `${API_URL}/v1/orgs/acme/agent-enrollments/:id`,
         ({ params }) => {
           withdrawn.push(String(params.id));
           return new HttpResponse(null, { status: 204 });
@@ -256,11 +253,8 @@ describe("the places list's PCs", () => {
 
   it("says a refused list rather than none", async () => {
     server.use(
-      http.get(`${API_URL}/orgs/acme/agent-supervisors`, () =>
-        HttpResponse.json(
-          { kind: "permission_denied", message: "no" },
-          { status: 403 },
-        ),
+      http.get(`${API_URL}/v1/orgs/acme/agent-supervisors`, () =>
+        problem(403, "permission_denied", "no"),
       ),
     );
 

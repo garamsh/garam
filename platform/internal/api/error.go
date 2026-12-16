@@ -115,12 +115,12 @@ type requestPather interface {
 
 // problemType is every problem body's `type`: the status is the
 // problem, and `kind` and `reason` say which refusal it was. No URL
-// is minted for a page that does not exist (ADR-0329).
+// is minted for a page that does not exist (ADR-0327).
 const problemType = "about:blank"
 
 // writeError renders an errorx error as the spec's Error body, an RFC
 // 9457 problem whose extension members are garam's kind, reason, path
-// and resource (ADR-0329). The HTTP status is the wire mapping of the
+// and resource (ADR-0327). The HTTP status is the wire mapping of the
 // error kind (internal/wire); errorx stays transport-agnostic and the
 // mapping is shared by every surface.
 func writeError(w http.ResponseWriter, err error) {

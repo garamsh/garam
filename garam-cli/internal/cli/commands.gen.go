@@ -21,7 +21,7 @@ var (
 // platform/api/openapi.yaml the CLI derives a command for.
 var apiOperations = []apiOperation{
 	{
-		ID: "updateMe", Method: "PATCH", Path: "/me",
+		ID: "updateMe", Method: "PATCH", Path: "/v1/me",
 		Words: []string{"me"}, Verb: "update", Short: "Change the signed-in user's nickname.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -34,7 +34,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getMyPreferences", Method: "GET", Path: "/me/preferences",
+		ID: "getMyPreferences", Method: "GET", Path: "/v1/me/preferences",
 		Words: []string{"me", "preferences"}, Verb: "get", Short: "Read the signed-in user's preferences.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"notifications.chats", "notifications.handOffs", "notifications.faults", "notifications.email", "language"},
@@ -43,7 +43,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateMyPreferences", Method: "PATCH", Path: "/me/preferences",
+		ID: "updateMyPreferences", Method: "PATCH", Path: "/v1/me/preferences",
 		Words: []string{"me", "preferences"}, Verb: "update", Short: "Change the signed-in user's preferences.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -57,7 +57,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getRegistry", Method: "GET", Path: "/registry",
+		ID: "getRegistry", Method: "GET", Path: "/v1/registry",
 		Words: []string{"registry"}, Verb: "list", Short: "List the services, their types and their actions. Requires a signed-in caller.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"name"},
@@ -67,7 +67,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "describeGrn", Method: "GET", Path: "/registry/grn",
+		ID: "describeGrn", Method: "GET", Path: "/v1/registry/grn",
 		Words: []string{"registry"}, Verb: "describe", Short: "Describe a GRN's service, type, parent and actions. Requires a signed-in caller.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -79,7 +79,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listOrgs", Method: "GET", Path: "/orgs",
+		ID: "listOrgs", Method: "GET", Path: "/v1/orgs",
 		Words: []string{"orgs"}, Verb: "list", Short: "List organizations the caller belongs to.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -92,7 +92,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createOrg", Method: "POST", Path: "/orgs",
+		ID: "createOrg", Method: "POST", Path: "/v1/orgs",
 		Words: []string{"orgs"}, Verb: "create", Short: "Create an organization.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -105,7 +105,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getOrg", Method: "GET", Path: "/orgs/{org}",
+		ID: "getOrg", Method: "GET", Path: "/v1/orgs/{org}",
 		Words: []string{"orgs"}, Verb: "get", Short: "Get an organization. Requires the `member` role.",
 		Args: []string{"org"}, FromOrg: false,
 		Columns: []string{"grn", "name", "createdAt"},
@@ -114,7 +114,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateOrg", Method: "PATCH", Path: "/orgs/{org}",
+		ID: "updateOrg", Method: "PATCH", Path: "/v1/orgs/{org}",
 		Words: []string{"orgs"}, Verb: "update", Short: "Update an organization. Requires the `admin` role.",
 		Args: []string{"org"}, FromOrg: false,
 		Fields: []apiField{
@@ -127,7 +127,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteOrg", Method: "DELETE", Path: "/orgs/{org}",
+		ID: "deleteOrg", Method: "DELETE", Path: "/v1/orgs/{org}",
 		Words: []string{"orgs"}, Verb: "delete", Short: "Delete an organization. Requires the `owner` role.",
 		Args: []string{"org"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -135,7 +135,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getOrgDeletionPreview", Method: "GET", Path: "/orgs/{org}/deletion-preview",
+		ID: "getOrgDeletionPreview", Method: "GET", Path: "/v1/orgs/{org}/deletion-preview",
 		Words: []string{"orgs"}, Verb: "deletion-preview", Short: "What deleting the organization would destroy. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.agents", "counts.operators"},
@@ -144,7 +144,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listOrgMembers", Method: "GET", Path: "/orgs/{org}/members",
+		ID: "listOrgMembers", Method: "GET", Path: "/v1/orgs/{org}/members",
 		Words: []string{"members"}, Verb: "list", Short: "List members of an organization. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"userGrn", "nickname", "role", "since"},
@@ -153,7 +153,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateOrgMember", Method: "PATCH", Path: "/orgs/{org}/members/{member}",
+		ID: "updateOrgMember", Method: "PATCH", Path: "/v1/orgs/{org}/members/{member}",
 		Words: []string{"members"}, Verb: "update", Short: "Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.",
 		Args: []string{"member"}, FromOrg: true,
 		Fields: []apiField{
@@ -166,7 +166,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "removeOrgMember", Method: "DELETE", Path: "/orgs/{org}/members/{member}",
+		ID: "removeOrgMember", Method: "DELETE", Path: "/v1/orgs/{org}/members/{member}",
 		Words: []string{"members"}, Verb: "remove", Short: "Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.",
 		Args: []string{"member"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -174,7 +174,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "leaveOrg", Method: "POST", Path: "/orgs/{org}/leave",
+		ID: "leaveOrg", Method: "POST", Path: "/v1/orgs/{org}/leave",
 		Words: []string{"leave"}, Verb: "leave", Short: "Leave the organization. Requires membership.",
 		Args: []string(nil), FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -182,7 +182,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "transferOrgOwnership", Method: "POST", Path: "/orgs/{org}/transfer-ownership",
+		ID: "transferOrgOwnership", Method: "POST", Path: "/v1/orgs/{org}/transfer-ownership",
 		Words: []string{"transfer-ownership"}, Verb: "transfer", Short: "Hand the caller's ownership to another member. Requires `iam:org.delete`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -194,7 +194,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listGroups", Method: "GET", Path: "/orgs/{org}/groups",
+		ID: "listGroups", Method: "GET", Path: "/v1/orgs/{org}/groups",
 		Words: []string{"groups"}, Verb: "list", Short: "List an organization's groups. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -208,7 +208,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createGroup", Method: "POST", Path: "/orgs/{org}/groups",
+		ID: "createGroup", Method: "POST", Path: "/v1/orgs/{org}/groups",
 		Words: []string{"groups"}, Verb: "create", Short: "Create a group in an organization. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -222,7 +222,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getGroup", Method: "GET", Path: "/orgs/{org}/groups/{group}",
+		ID: "getGroup", Method: "GET", Path: "/v1/orgs/{org}/groups/{group}",
 		Words: []string{"groups"}, Verb: "get", Short: "Get a group. Requires the `member` role.",
 		Args: []string{"group"}, FromOrg: true,
 		Columns: []string{"grn", "name", "orgGrn"},
@@ -231,7 +231,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateGroup", Method: "PATCH", Path: "/orgs/{org}/groups/{group}",
+		ID: "updateGroup", Method: "PATCH", Path: "/v1/orgs/{org}/groups/{group}",
 		Words: []string{"groups"}, Verb: "update", Short: "Rename a group. Requires the `admin` role.",
 		Args: []string{"group"}, FromOrg: true,
 		Fields: []apiField{
@@ -245,7 +245,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteGroup", Method: "DELETE", Path: "/orgs/{org}/groups/{group}",
+		ID: "deleteGroup", Method: "DELETE", Path: "/v1/orgs/{org}/groups/{group}",
 		Words: []string{"groups"}, Verb: "delete", Short: "Delete a group. Requires the `admin` role.",
 		Args: []string{"group"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -253,7 +253,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listGroupMembers", Method: "GET", Path: "/orgs/{org}/groups/{group}/members",
+		ID: "listGroupMembers", Method: "GET", Path: "/v1/orgs/{org}/groups/{group}/members",
 		Words: []string{"groups", "members"}, Verb: "list", Short: "List a group's members. Requires the `member` role.",
 		Args: []string{"group"}, FromOrg: true,
 		Columns: []string{"memberGrn"},
@@ -262,7 +262,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "addGroupMember", Method: "POST", Path: "/orgs/{org}/groups/{group}/members",
+		ID: "addGroupMember", Method: "POST", Path: "/v1/orgs/{org}/groups/{group}/members",
 		Words: []string{"groups", "members"}, Verb: "add", Short: "Add a member to a group. Requires the `admin` role.",
 		Args: []string{"group"}, FromOrg: true,
 		Fields: []apiField{
@@ -274,7 +274,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "removeGroupMember", Method: "DELETE", Path: "/orgs/{org}/groups/{group}/members/{member}",
+		ID: "removeGroupMember", Method: "DELETE", Path: "/v1/orgs/{org}/groups/{group}/members/{member}",
 		Words: []string{"groups", "members"}, Verb: "remove", Short: "Remove a member from a group. Requires the `admin` role.",
 		Args: []string{"group", "member"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -282,7 +282,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listProjects", Method: "GET", Path: "/orgs/{org}/projects",
+		ID: "listProjects", Method: "GET", Path: "/v1/orgs/{org}/projects",
 		Words: []string{"projects"}, Verb: "list", Short: "List an organization's projects. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -295,7 +295,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createProject", Method: "POST", Path: "/orgs/{org}/projects",
+		ID: "createProject", Method: "POST", Path: "/v1/orgs/{org}/projects",
 		Words: []string{"projects"}, Verb: "create", Short: "Create a project in an organization. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -309,7 +309,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getProject", Method: "GET", Path: "/orgs/{org}/projects/{project}",
+		ID: "getProject", Method: "GET", Path: "/v1/orgs/{org}/projects/{project}",
 		Words: []string{"projects"}, Verb: "get", Short: "Get a project. Requires the `member` role.",
 		Args: []string{"project"}, FromOrg: true,
 		Columns: []string{"grn", "name", "orgGrn"},
@@ -318,7 +318,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateProject", Method: "PATCH", Path: "/orgs/{org}/projects/{project}",
+		ID: "updateProject", Method: "PATCH", Path: "/v1/orgs/{org}/projects/{project}",
 		Words: []string{"projects"}, Verb: "update", Short: "Rename a project. Requires the `admin` role.",
 		Args: []string{"project"}, FromOrg: true,
 		Fields: []apiField{
@@ -332,7 +332,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteProject", Method: "DELETE", Path: "/orgs/{org}/projects/{project}",
+		ID: "deleteProject", Method: "DELETE", Path: "/v1/orgs/{org}/projects/{project}",
 		Words: []string{"projects"}, Verb: "delete", Short: "Delete a project. Requires the `admin` role.",
 		Args: []string{"project"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -340,7 +340,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listProjectMembers", Method: "GET", Path: "/orgs/{org}/projects/{project}/members",
+		ID: "listProjectMembers", Method: "GET", Path: "/v1/orgs/{org}/projects/{project}/members",
 		Words: []string{"projects", "members"}, Verb: "list", Short: "List a project's members. Requires the `member` role.",
 		Args: []string{"project"}, FromOrg: true,
 		Columns: []string{"memberGrn"},
@@ -349,7 +349,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "addProjectMember", Method: "POST", Path: "/orgs/{org}/projects/{project}/members",
+		ID: "addProjectMember", Method: "POST", Path: "/v1/orgs/{org}/projects/{project}/members",
 		Words: []string{"projects", "members"}, Verb: "add", Short: "Add a member to a project. Requires the `admin` role.",
 		Args: []string{"project"}, FromOrg: true,
 		Fields: []apiField{
@@ -361,7 +361,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "removeProjectMember", Method: "DELETE", Path: "/orgs/{org}/projects/{project}/members/{member}",
+		ID: "removeProjectMember", Method: "DELETE", Path: "/v1/orgs/{org}/projects/{project}/members/{member}",
 		Words: []string{"projects", "members"}, Verb: "remove", Short: "Remove a member from a project. Requires the `admin` role.",
 		Args: []string{"project", "member"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -369,7 +369,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listAgentEvents", Method: "GET", Path: "/orgs/{org}/agents/{agent}/events",
+		ID: "listAgentEvents", Method: "GET", Path: "/v1/orgs/{org}/agents/{agent}/events",
 		Words: []string{"agents", "events"}, Verb: "list", Short: "List an agent's recent changes of state. Requires the `member` role.",
 		Args: []string{"agent"}, FromOrg: true,
 		Fields: []apiField{
@@ -381,7 +381,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setAgentContact", Method: "PUT", Path: "/orgs/{org}/agents/{agent}/contact",
+		ID: "setAgentContact", Method: "PUT", Path: "/v1/orgs/{org}/agents/{agent}/contact",
 		Words: []string{"agents", "contact"}, Verb: "set", Short: "Make an agent's contact public or private. Requires `iam:bot.configure`.",
 		Args: []string{"agent"}, FromOrg: true,
 		Fields: []apiField{
@@ -394,7 +394,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listSendEvents", Method: "GET", Path: "/orgs/{org}/send-events",
+		ID: "listSendEvents", Method: "GET", Path: "/v1/orgs/{org}/send-events",
 		Words: []string{"send-events"}, Verb: "list", Short: "List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -407,7 +407,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listChangeEvents", Method: "GET", Path: "/orgs/{org}/change-events",
+		ID: "listChangeEvents", Method: "GET", Path: "/v1/orgs/{org}/change-events",
 		Words: []string{"change-events"}, Verb: "list", Short: "List the changes garam made to who belongs to the organization, newest first. Requires `iam:audit.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -420,7 +420,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listApps", Method: "GET", Path: "/orgs/{org}/apps",
+		ID: "listApps", Method: "GET", Path: "/v1/orgs/{org}/apps",
 		Words: []string{"apps"}, Verb: "list", Short: "List the apps an organization may install. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery", "review.number", "review.requestsBotHosting", "rejectionReason"},
@@ -429,7 +429,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createApp", Method: "POST", Path: "/orgs/{org}/apps",
+		ID: "createApp", Method: "POST", Path: "/v1/orgs/{org}/apps",
 		Words: []string{"apps"}, Verb: "create", Short: "Register an app of an organization. Requires the `owner` or `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -447,7 +447,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getApp", Method: "GET", Path: "/orgs/{org}/apps/{app}",
+		ID: "getApp", Method: "GET", Path: "/v1/orgs/{org}/apps/{app}",
 		Words: []string{"apps"}, Verb: "get", Short: "Read an app the organization may install. Requires the `member` role.",
 		Args: []string{"app"}, FromOrg: true,
 		Columns: []string{"grn", "slug", "name", "description", "visibility", "requestsBotHosting", "instances", "delivery", "review.number", "review.requestsBotHosting", "rejectionReason"},
@@ -456,7 +456,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateApp", Method: "PATCH", Path: "/orgs/{org}/apps/{app}",
+		ID: "updateApp", Method: "PATCH", Path: "/v1/orgs/{org}/apps/{app}",
 		Words: []string{"apps"}, Verb: "update", Short: "Change an organization's app. Requires the `owner` or `admin` role.",
 		Args: []string{"app"}, FromOrg: true,
 		Fields: []apiField{
@@ -474,7 +474,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteApp", Method: "DELETE", Path: "/orgs/{org}/apps/{app}",
+		ID: "deleteApp", Method: "DELETE", Path: "/v1/orgs/{org}/apps/{app}",
 		Words: []string{"apps"}, Verb: "delete", Short: "Delete an organization's app. Requires the `owner` or `admin` role.",
 		Args: []string{"app"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -482,7 +482,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listAppKeys", Method: "GET", Path: "/orgs/{org}/apps/{app}/keys",
+		ID: "listAppKeys", Method: "GET", Path: "/v1/orgs/{org}/apps/{app}/keys",
 		Words: []string{"apps", "keys"}, Verb: "list", Short: "List an app's public keys. Requires the `owner` or `admin` role.",
 		Args: []string{"app"}, FromOrg: true,
 		Columns: []string{"kid", "createdAt"},
@@ -491,7 +491,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "addAppKey", Method: "POST", Path: "/orgs/{org}/apps/{app}/keys",
+		ID: "addAppKey", Method: "POST", Path: "/v1/orgs/{org}/apps/{app}/keys",
 		Words: []string{"apps", "keys"}, Verb: "add", Short: "Give an app a public key. Requires the `owner` or `admin` role.",
 		Args: []string{"app"}, FromOrg: true,
 		Fields: []apiField{
@@ -504,7 +504,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteAppKey", Method: "DELETE", Path: "/orgs/{org}/apps/{app}/keys/{kid}",
+		ID: "deleteAppKey", Method: "DELETE", Path: "/v1/orgs/{org}/apps/{app}/keys/{kid}",
 		Words: []string{"apps", "keys"}, Verb: "delete", Short: "Withdraw an app's public key. Requires the `owner` or `admin` role.",
 		Args: []string{"app", "kid"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -512,7 +512,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "acceptInstallationActions", Method: "POST", Path: "/orgs/{org}/installations/{installation}/accept",
+		ID: "acceptInstallationActions", Method: "POST", Path: "/v1/orgs/{org}/installations/{installation}/accept",
 		Words: []string{"installations"}, Verb: "accept", Short: "Accept an app's requested actions. Requires the `owner` role.",
 		Args: []string{"installation"}, FromOrg: true,
 		Fields: []apiField{
@@ -525,7 +525,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listInstallations", Method: "GET", Path: "/orgs/{org}/installations",
+		ID: "listInstallations", Method: "GET", Path: "/v1/orgs/{org}/installations",
 		Words: []string{"installations"}, Verb: "list", Short: "List the apps an organization has installed. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
@@ -534,7 +534,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createInstallation", Method: "POST", Path: "/orgs/{org}/installations",
+		ID: "createInstallation", Method: "POST", Path: "/v1/orgs/{org}/installations",
 		Words: []string{"installations"}, Verb: "create", Short: "Install an app in an organization. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -548,7 +548,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getInstallation", Method: "GET", Path: "/orgs/{org}/installations/{installation}",
+		ID: "getInstallation", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}",
 		Words: []string{"installations"}, Verb: "get", Short: "Read one of an organization's installations. Requires the `member` role.",
 		Args: []string{"installation"}, FromOrg: true,
 		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
@@ -557,7 +557,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteInstallation", Method: "DELETE", Path: "/orgs/{org}/installations/{installation}",
+		ID: "deleteInstallation", Method: "DELETE", Path: "/v1/orgs/{org}/installations/{installation}",
 		Words: []string{"installations"}, Verb: "delete", Short: "Uninstall an app. Requires the `admin` role.",
 		Args: []string{"installation"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -565,7 +565,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "grantInstallationBotHosting", Method: "PUT", Path: "/orgs/{org}/installations/{installation}/bot-hosting",
+		ID: "grantInstallationBotHosting", Method: "PUT", Path: "/v1/orgs/{org}/installations/{installation}/bot-hosting",
 		Words: []string{"installations", "bot-hosting"}, Verb: "grant", Short: "Grant an installation bot hosting. Requires the `owner` role.",
 		Args: []string{"installation"}, FromOrg: true,
 		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
@@ -574,7 +574,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "withdrawInstallationBotHosting", Method: "DELETE", Path: "/orgs/{org}/installations/{installation}/bot-hosting",
+		ID: "withdrawInstallationBotHosting", Method: "DELETE", Path: "/v1/orgs/{org}/installations/{installation}/bot-hosting",
 		Words: []string{"installations", "bot-hosting"}, Verb: "withdraw", Short: "Withdraw an installation's bot hosting. Requires the `owner` role.",
 		Args: []string{"installation"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -582,7 +582,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listInstances", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances",
+		ID: "listInstances", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances",
 		Words: []string{"installations", "instances"}, Verb: "list", Short: "List an installation's instances. Requires the `member` role.",
 		Args: []string{"installation"}, FromOrg: true,
 		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
@@ -591,7 +591,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createInstance", Method: "POST", Path: "/orgs/{org}/installations/{installation}/instances",
+		ID: "createInstance", Method: "POST", Path: "/v1/orgs/{org}/installations/{installation}/instances",
 		Words: []string{"installations", "instances"}, Verb: "create", Short: "Create an instance's record. Requires the `admin` role.",
 		Args: []string{"installation"}, FromOrg: true,
 		Fields: []apiField{
@@ -606,7 +606,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getInstance", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}",
+		ID: "getInstance", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}",
 		Words: []string{"installations", "instances"}, Verb: "get", Short: "Read one of an organization's instances. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
@@ -615,7 +615,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateInstance", Method: "PATCH", Path: "/orgs/{org}/installations/{installation}/instances/{instance}",
+		ID: "updateInstance", Method: "PATCH", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}",
 		Words: []string{"installations", "instances"}, Verb: "update", Short: "Rename or describe an instance. Requires the `admin` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		Fields: []apiField{
@@ -630,7 +630,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteInstance", Method: "DELETE", Path: "/orgs/{org}/installations/{installation}/instances/{instance}",
+		ID: "deleteInstance", Method: "DELETE", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}",
 		Words: []string{"installations", "instances"}, Verb: "delete", Short: "Delete an instance's record. Requires the `admin` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -638,7 +638,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "reissueInstanceRegistrationToken", Method: "POST", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/registration-token",
+		ID: "reissueInstanceRegistrationToken", Method: "POST", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/registration-token",
 		Words: []string{"installations", "instances", "registration-token"}, Verb: "reissue", Short: "Answer a new registration token for an instance. Requires the `admin` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		Columns: []string{"registrationToken", "expiresAt"},
@@ -647,7 +647,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listInstanceKeys", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/keys",
+		ID: "listInstanceKeys", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/keys",
 		Words: []string{"installations", "instances", "keys"}, Verb: "list", Short: "List the keys an instance registered, with where each stands. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		Columns: []string{"kid", "state", "createdAt", "retiresAt", "revokedAt"},
@@ -657,7 +657,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "revokeInstanceKey", Method: "DELETE", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/keys/{kid}",
+		ID: "revokeInstanceKey", Method: "DELETE", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/keys/{kid}",
 		Words: []string{"installations", "instances", "keys"}, Verb: "revoke", Short: "Withdraw an instance's key and every token exchanged under it. Requires the `admin` role.",
 		Args: []string{"installation", "instance", "kid"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -665,7 +665,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyBotReplies", Method: "GET", Path: "/me/bot-replies",
+		ID: "listMyBotReplies", Method: "GET", Path: "/v1/me/bot-replies",
 		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -678,7 +678,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listBotCreationRequests", Method: "GET", Path: "/orgs/{org}/bot-creation-requests",
+		ID: "listBotCreationRequests", Method: "GET", Path: "/v1/orgs/{org}/bot-creation-requests",
 		Words: []string{"bot-creation-requests"}, Verb: "list", Short: "List the bots an organization asked its members to create. Requires `iam:bot.request`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
@@ -688,7 +688,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "requestBotCreation", Method: "POST", Path: "/orgs/{org}/bot-creation-requests",
+		ID: "requestBotCreation", Method: "POST", Path: "/v1/orgs/{org}/bot-creation-requests",
 		Words: []string{"bot-creation-requests"}, Verb: "request", Short: "Ask a member to create a bot for the organization. Requires `iam:bot.request`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -703,7 +703,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "withdrawBotCreationRequest", Method: "POST", Path: "/orgs/{org}/bot-creation-requests/{request}/withdraw",
+		ID: "withdrawBotCreationRequest", Method: "POST", Path: "/v1/orgs/{org}/bot-creation-requests/{request}/withdraw",
 		Words: []string{"bot-creation-requests"}, Verb: "withdraw", Short: "Take back a request the member has not answered. Requires `iam:bot.request`.",
 		Args: []string{"request"}, FromOrg: true,
 		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
@@ -712,7 +712,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyBotCreationRequests", Method: "GET", Path: "/me/bot-creation-requests",
+		ID: "listMyBotCreationRequests", Method: "GET", Path: "/v1/me/bot-creation-requests",
 		Words: []string{"me", "bot-creation-requests"}, Verb: "list", Short: "List the requests organizations made of the signed-in person.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
@@ -722,7 +722,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "acceptBotCreationRequest", Method: "POST", Path: "/me/bot-creation-requests/{request}/accept",
+		ID: "acceptBotCreationRequest", Method: "POST", Path: "/v1/me/bot-creation-requests/{request}/accept",
 		Words: []string{"me", "bot-creation-requests"}, Verb: "accept", Short: "Accept a request, which creates the bot as an agent of the organization.",
 		Args: []string{"request"}, FromOrg: false,
 		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
@@ -731,7 +731,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "refuseBotCreationRequest", Method: "POST", Path: "/me/bot-creation-requests/{request}/refuse",
+		ID: "refuseBotCreationRequest", Method: "POST", Path: "/v1/me/bot-creation-requests/{request}/refuse",
 		Words: []string{"me", "bot-creation-requests"}, Verb: "refuse", Short: "Refuse a request. Nothing is created.",
 		Args: []string{"request"}, FromOrg: false,
 		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
@@ -740,7 +740,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "hostBotCreationRequest", Method: "POST", Path: "/me/bot-creation-requests/{request}/host",
+		ID: "hostBotCreationRequest", Method: "POST", Path: "/v1/me/bot-creation-requests/{request}/host",
 		Words: []string{"me", "bot-creation-requests"}, Verb: "host", Short: "Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.",
 		Args: []string{"request"}, FromOrg: false,
 		Fields: []apiField{
@@ -756,7 +756,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "unhostBotCreationRequest", Method: "DELETE", Path: "/me/bot-creation-requests/{request}/host",
+		ID: "unhostBotCreationRequest", Method: "DELETE", Path: "/v1/me/bot-creation-requests/{request}/host",
 		Words: []string{"me", "bot-creation-requests", "host"}, Verb: "unhost", Short: "Give back the bot the signed-in person's PC hosts for an accepted request.",
 		Args: []string{"request"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -764,7 +764,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setBotCreationRequestHostIsolation", Method: "PUT", Path: "/me/bot-creation-requests/{request}/host/isolation",
+		ID: "setBotCreationRequestHostIsolation", Method: "PUT", Path: "/v1/me/bot-creation-requests/{request}/host/isolation",
 		Words: []string{"me", "bot-creation-requests", "host", "isolation"}, Verb: "set", Short: "Report how the signed-in person's PC isolates the bot it hosts for an accepted request.",
 		Args: []string{"request"}, FromOrg: false,
 		Fields: []apiField{
@@ -776,7 +776,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listRegisteredBots", Method: "GET", Path: "/orgs/{org}/registered-bots",
+		ID: "listRegisteredBots", Method: "GET", Path: "/v1/orgs/{org}/registered-bots",
 		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
@@ -786,7 +786,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "requestBotRegistration", Method: "POST", Path: "/orgs/{org}/registered-bots",
+		ID: "requestBotRegistration", Method: "POST", Path: "/v1/orgs/{org}/registered-bots",
 		Words: []string{"registered-bots"}, Verb: "request", Short: "Offer a personal bot to an organization. Requires membership of it.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -802,7 +802,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listBotRegistrations", Method: "GET", Path: "/orgs/{org}/bot-registrations",
+		ID: "listBotRegistrations", Method: "GET", Path: "/v1/orgs/{org}/bot-registrations",
 		Words: []string{"bot-registrations"}, Verb: "list", Short: "List an organization's bot registrations in every state. Requires membership of it.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
@@ -812,7 +812,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "inviteBotRegistration", Method: "POST", Path: "/orgs/{org}/bot-registrations",
+		ID: "inviteBotRegistration", Method: "POST", Path: "/v1/orgs/{org}/bot-registrations",
 		Words: []string{"bot-registrations"}, Verb: "invite", Short: "Invite a member to register a personal bot. Requires `iam:bot.register`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -826,7 +826,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getBotRegistration", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}",
+		ID: "getBotRegistration", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}",
 		Words: []string{"registered-bots"}, Verb: "get", Short: "Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.",
 		Args: []string{"bot"}, FromOrg: true,
 		Columns: []string{"grn", "name", "state", "startedBy", "runsOn", "isolation", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
@@ -835,7 +835,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "endBotRegistration", Method: "DELETE", Path: "/orgs/{org}/registered-bots/{bot}",
+		ID: "endBotRegistration", Method: "DELETE", Path: "/v1/orgs/{org}/registered-bots/{bot}",
 		Words: []string{"registered-bots"}, Verb: "end", Short: "End a registration. Requires being its owner or holding `iam:bot.register`.",
 		Args: []string{"bot"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -843,7 +843,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "reviseBotSoul", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/soul",
+		ID: "reviseBotSoul", Method: "PUT", Path: "/v1/orgs/{org}/registered-bots/{bot}/soul",
 		Words: []string{"registered-bots", "soul"}, Verb: "revise", Short: "Replace the SOUL of a requested registration. Requires being its owner.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -856,7 +856,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "approveBotRegistration", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/approval",
+		ID: "approveBotRegistration", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/approval",
 		Words: []string{"registered-bots", "approval"}, Verb: "approve", Short: "Accept a member's offer. Requires `iam:bot.register`.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -869,7 +869,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "answerBotInvitation", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/answer",
+		ID: "answerBotInvitation", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/answer",
 		Words: []string{"registered-bots"}, Verb: "answer", Short: "Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -885,7 +885,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setBotIsolation", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/isolation",
+		ID: "setBotIsolation", Method: "PUT", Path: "/v1/orgs/{org}/registered-bots/{bot}/isolation",
 		Words: []string{"registered-bots", "isolation"}, Verb: "set", Short: "Set the isolation a registered bot runs with. Requires being its owner.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -898,7 +898,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setBotRunsOn", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/runs-on",
+		ID: "setBotRunsOn", Method: "PUT", Path: "/v1/orgs/{org}/registered-bots/{bot}/runs-on",
 		Words: []string{"registered-bots", "runs-on"}, Verb: "set", Short: "Set where a registered bot runs. Requires being its owner.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -911,7 +911,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listRegisteredBotMail", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/mail",
+		ID: "listRegisteredBotMail", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail",
 		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Columns: []string{"standing", "id", "bot", "person", "direction", "body", "inReplyTo", "createdAt"},
@@ -921,7 +921,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "sendRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail",
+		ID: "sendRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail",
 		Words: []string{"registered-bots", "mail"}, Verb: "send", Short: "Mail a registered bot. Requires the `member` role.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -934,7 +934,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listBotChats", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/chat",
+		ID: "listBotChats", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat",
 		Words: []string{"registered-bots", "chat"}, Verb: "list", Short: "List the registered bot's conversations. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -947,7 +947,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listBotChatMessages", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/chat/messages",
+		ID: "listBotChatMessages", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat/messages",
 		Words: []string{"registered-bots", "chat", "messages"}, Verb: "list", Short: "Read one conversation of the registered bot. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -961,7 +961,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "postBotChatMessage", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/chat/messages",
+		ID: "postBotChatMessage", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat/messages",
 		Words: []string{"registered-bots", "chat", "messages"}, Verb: "post", Short: "Say something as the registered bot. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -976,7 +976,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "readBotChat", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/chat/read",
+		ID: "readBotChat", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/chat/read",
 		Words: []string{"registered-bots", "chat"}, Verb: "read", Short: "Mark a conversation of the registered bot read. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -988,7 +988,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "issueRegisteredBotCredential", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/credential",
+		ID: "issueRegisteredBotCredential", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/credential",
 		Words: []string{"registered-bots", "credential"}, Verb: "issue", Short: "Issue the credential a registered bot acts with. Requires the registration's owner.",
 		Args: []string{"bot"}, FromOrg: true,
 		Columns: []string{"bot", "token"},
@@ -997,7 +997,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "takeRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking",
+		ID: "takeRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking",
 		Words: []string{"registered-bots", "mail", "taking"}, Verb: "take", Short: "Mark mail the registered bot read as taken. Presents the bot's credential.",
 		Args: []string{"bot", "mail"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1005,7 +1005,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "replyRegisteredBotMail", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply",
+		ID: "replyRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply",
 		Words: []string{"registered-bots", "mail"}, Verb: "reply", Short: "Answer mail as the registered bot. Presents the bot's credential.",
 		Args: []string{"bot", "mail"}, FromOrg: true,
 		Fields: []apiField{
@@ -1018,7 +1018,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "reportRegisteredBotPresence", Method: "PUT", Path: "/orgs/{org}/registered-bots/{bot}/presence",
+		ID: "reportRegisteredBotPresence", Method: "PUT", Path: "/v1/orgs/{org}/registered-bots/{bot}/presence",
 		Words: []string{"registered-bots", "presence"}, Verb: "report", Short: "Report that a registered bot is online, away or offline. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -1030,7 +1030,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listRegisteredBotAccess", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/access",
+		ID: "listRegisteredBotAccess", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/access",
 		Words: []string{"registered-bots", "access"}, Verb: "list", Short: "Read who opened a registered bot's mailbox or chat. Requires the `admin` role.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -1043,7 +1043,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "recordRegisteredBotAccess", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/access",
+		ID: "recordRegisteredBotAccess", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/access",
 		Words: []string{"registered-bots", "access"}, Verb: "record", Short: "Record that the PC's owner or a personal bot opened the bot's mailbox or chat. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -1058,7 +1058,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listOrgRegisteredBotAccess", Method: "GET", Path: "/orgs/{org}/registered-bot-access",
+		ID: "listOrgRegisteredBotAccess", Method: "GET", Path: "/v1/orgs/{org}/registered-bot-access",
 		Words: []string{"registered-bot-access"}, Verb: "list", Short: "Read who opened any of the organization's registered bots' mailboxes or chats. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1073,7 +1073,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listOrgEvents", Method: "GET", Path: "/orgs/{org}/events",
+		ID: "listOrgEvents", Method: "GET", Path: "/v1/orgs/{org}/events",
 		Words: []string{"events"}, Verb: "list", Short: "Read what happened in an organization beyond its audit records. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1088,7 +1088,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "sendOrgMail", Method: "POST", Path: "/orgs/{org}/mail",
+		ID: "sendOrgMail", Method: "POST", Path: "/v1/orgs/{org}/mail",
 		Words: []string{"mail"}, Verb: "send", Short: "Send one mail to every member of an organization. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1102,7 +1102,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyOrgMail", Method: "GET", Path: "/me/org-mail",
+		ID: "listMyOrgMail", Method: "GET", Path: "/v1/me/org-mail",
 		Words: []string{"me", "org-mail"}, Verb: "list", Short: "Read the mail organizations sent to every member that reached the caller.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -1117,7 +1117,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listModelKeys", Method: "GET", Path: "/orgs/{org}/model-keys",
+		ID: "listModelKeys", Method: "GET", Path: "/v1/orgs/{org}/model-keys",
 		Words: []string{"model-keys"}, Verb: "list", Short: "List the organization's model keys. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"name", "cluster", "provider", "limits.requestsPerMinute", "limits.tokensPerDay", "binding", "keyId", "createdAt", "updatedAt"},
@@ -1127,7 +1127,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "putModelKey", Method: "PUT", Path: "/orgs/{org}/model-keys/{modelKey}",
+		ID: "putModelKey", Method: "PUT", Path: "/v1/orgs/{org}/model-keys/{modelKey}",
 		Words: []string{"model-keys"}, Verb: "put", Short: "Enter or replace a model key. Requires the `owner` or `admin` role.",
 		Args: []string{"modelKey"}, FromOrg: true,
 		Fields: []apiField{
@@ -1144,7 +1144,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteModelKey", Method: "DELETE", Path: "/orgs/{org}/model-keys/{modelKey}",
+		ID: "deleteModelKey", Method: "DELETE", Path: "/v1/orgs/{org}/model-keys/{modelKey}",
 		Words: []string{"model-keys"}, Verb: "delete", Short: "Delete a model key. Requires the `owner` or `admin` role.",
 		Args: []string{"modelKey"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1152,7 +1152,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getBotUsage", Method: "GET", Path: "/orgs/{org}/bot-usage",
+		ID: "getBotUsage", Method: "GET", Path: "/v1/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"kind", "at", "bot"},
@@ -1162,7 +1162,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getBotAvailability", Method: "GET", Path: "/orgs/{org}/bots/{bot}/availability",
+		ID: "getBotAvailability", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/availability",
 		Words: []string{"bots", "availability"}, Verb: "get", Short: "Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -1175,7 +1175,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "startBotWorkspace", Method: "POST", Path: "/orgs/{org}/bots/{bot}/start",
+		ID: "startBotWorkspace", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/start",
 		Words: []string{"bots"}, Verb: "start", Short: "Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.",
 		Args: []string{"bot"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1183,7 +1183,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "checkBotPermissions", Method: "POST", Path: "/orgs/{org}/bots/{bot}/permission-checks",
+		ID: "checkBotPermissions", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/permission-checks",
 		Words: []string{"bots", "permission-checks"}, Verb: "check", Short: "Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -1197,7 +1197,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getInstanceReport", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/report",
+		ID: "getInstanceReport", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/report",
 		Words: []string{"installations", "instances", "report"}, Verb: "get", Short: "Read what an instance last reported, and when it last reached garam. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		Columns: []string{"instance", "lastContactAt"},
@@ -1206,7 +1206,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listInstanceDeclarations", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/declarations",
+		ID: "listInstanceDeclarations", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations",
 		Words: []string{"installations", "instances", "declarations"}, Verb: "list", Short: "List the declarations placed on an instance. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
@@ -1216,7 +1216,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createInstanceDeclaration", Method: "POST", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/declarations",
+		ID: "createInstanceDeclaration", Method: "POST", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations",
 		Words: []string{"installations", "instances", "declarations"}, Verb: "create", Short: "Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
 		Fields: []apiField{
@@ -1229,7 +1229,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getInstanceDeclaration", Method: "GET", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		ID: "getInstanceDeclaration", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}",
 		Words: []string{"installations", "instances", "declarations"}, Verb: "get", Short: "Read one live declaration placed on an instance. Requires the `member` role.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: true,
 		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
@@ -1238,7 +1238,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "putInstanceDeclaration", Method: "PUT", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		ID: "putInstanceDeclaration", Method: "PUT", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}",
 		Words: []string{"installations", "instances", "declarations"}, Verb: "put", Short: "Place a declaration on an instance under the identifier named, or its next generation. Requires the `admin` role.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: true,
 		Fields: []apiField{
@@ -1251,7 +1251,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteInstanceDeclaration", Method: "DELETE", Path: "/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		ID: "deleteInstanceDeclaration", Method: "DELETE", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}",
 		Words: []string{"installations", "instances", "declarations"}, Verb: "delete", Short: "Tombstone a declaration, which has the instance delete its object. Requires the `admin` role.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1259,7 +1259,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyInstallations", Method: "GET", Path: "/me/installations",
+		ID: "listMyInstallations", Method: "GET", Path: "/v1/me/installations",
 		Words: []string{"me", "installations"}, Verb: "list", Short: "List the installations the signed-in person holds.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
@@ -1268,7 +1268,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createMyInstallation", Method: "POST", Path: "/me/installations",
+		ID: "createMyInstallation", Method: "POST", Path: "/v1/me/installations",
 		Words: []string{"me", "installations"}, Verb: "create", Short: "Install an app for the signed-in person, as their own.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -1281,7 +1281,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getMyInstallation", Method: "GET", Path: "/me/installations/{installation}",
+		ID: "getMyInstallation", Method: "GET", Path: "/v1/me/installations/{installation}",
 		Words: []string{"me", "installations"}, Verb: "get", Short: "Read one of the signed-in person's installations.",
 		Args: []string{"installation"}, FromOrg: false,
 		Columns: []string{"grn", "orgGrn", "userGrn", "appGrn", "incarnation", "botHosting", "createdBy", "createdAt"},
@@ -1290,7 +1290,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteMyInstallation", Method: "DELETE", Path: "/me/installations/{installation}",
+		ID: "deleteMyInstallation", Method: "DELETE", Path: "/v1/me/installations/{installation}",
 		Words: []string{"me", "installations"}, Verb: "delete", Short: "Uninstall an app the signed-in person installed.",
 		Args: []string{"installation"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1298,7 +1298,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyInstances", Method: "GET", Path: "/me/installations/{installation}/instances",
+		ID: "listMyInstances", Method: "GET", Path: "/v1/me/installations/{installation}/instances",
 		Words: []string{"me", "installations", "instances"}, Verb: "list", Short: "List the instances of one of the signed-in person's installations.",
 		Args: []string{"installation"}, FromOrg: false,
 		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
@@ -1307,7 +1307,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createMyInstance", Method: "POST", Path: "/me/installations/{installation}/instances",
+		ID: "createMyInstance", Method: "POST", Path: "/v1/me/installations/{installation}/instances",
 		Words: []string{"me", "installations", "instances"}, Verb: "create", Short: "Create an instance's record on the signed-in person's installation.",
 		Args: []string{"installation"}, FromOrg: false,
 		Fields: []apiField{
@@ -1322,7 +1322,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getMyInstance", Method: "GET", Path: "/me/installations/{installation}/instances/{instance}",
+		ID: "getMyInstance", Method: "GET", Path: "/v1/me/installations/{installation}/instances/{instance}",
 		Words: []string{"me", "installations", "instances"}, Verb: "get", Short: "Read one of the signed-in person's instances.",
 		Args: []string{"installation", "instance"}, FromOrg: false,
 		Columns: []string{"grn", "installationGrn", "name", "description", "kind", "orgGrn", "userGrn", "createdBy", "createdAt", "defaultCluster"},
@@ -1331,7 +1331,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteMyInstance", Method: "DELETE", Path: "/me/installations/{installation}/instances/{instance}",
+		ID: "deleteMyInstance", Method: "DELETE", Path: "/v1/me/installations/{installation}/instances/{instance}",
 		Words: []string{"me", "installations", "instances"}, Verb: "delete", Short: "Remove an instance of the signed-in person's installation.",
 		Args: []string{"installation", "instance"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1339,7 +1339,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "reissueMyInstanceRegistrationToken", Method: "POST", Path: "/me/installations/{installation}/instances/{instance}/registration-token",
+		ID: "reissueMyInstanceRegistrationToken", Method: "POST", Path: "/v1/me/installations/{installation}/instances/{instance}/registration-token",
 		Words: []string{"me", "installations", "instances", "registration-token"}, Verb: "reissue", Short: "Answer a new registration token for one of the signed-in person's instances.",
 		Args: []string{"installation", "instance"}, FromOrg: false,
 		Columns: []string{"registrationToken", "expiresAt"},
@@ -1348,7 +1348,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyInstanceDeclarations", Method: "GET", Path: "/me/installations/{installation}/instances/{instance}/declarations",
+		ID: "listMyInstanceDeclarations", Method: "GET", Path: "/v1/me/installations/{installation}/instances/{instance}/declarations",
 		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "list", Short: "List the declarations placed on one of the signed-in person's instances.",
 		Args: []string{"installation", "instance"}, FromOrg: false,
 		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
@@ -1358,7 +1358,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createMyInstanceDeclaration", Method: "POST", Path: "/me/installations/{installation}/instances/{instance}/declarations",
+		ID: "createMyInstanceDeclaration", Method: "POST", Path: "/v1/me/installations/{installation}/instances/{instance}/declarations",
 		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "create", Short: "Place a new declaration on one of the signed-in person's instances.",
 		Args: []string{"installation", "instance"}, FromOrg: false,
 		Fields: []apiField{
@@ -1371,7 +1371,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getMyInstanceDeclaration", Method: "GET", Path: "/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		ID: "getMyInstanceDeclaration", Method: "GET", Path: "/v1/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
 		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "get", Short: "Read one live declaration on the signed-in person's instance.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: false,
 		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
@@ -1380,7 +1380,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "putMyInstanceDeclaration", Method: "PUT", Path: "/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		ID: "putMyInstanceDeclaration", Method: "PUT", Path: "/v1/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
 		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "put", Short: "Place a declaration on the signed-in person's instance under the identifier named, or its next generation.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: false,
 		Fields: []apiField{
@@ -1393,7 +1393,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteMyInstanceDeclaration", Method: "DELETE", Path: "/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
+		ID: "deleteMyInstanceDeclaration", Method: "DELETE", Path: "/v1/me/installations/{installation}/instances/{instance}/declarations/{declaration}",
 		Words: []string{"me", "installations", "instances", "declarations"}, Verb: "delete", Short: "Tombstone a declaration on the signed-in person's instance.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1401,7 +1401,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyDeclarations", Method: "GET", Path: "/me/default-cluster/declarations",
+		ID: "listMyDeclarations", Method: "GET", Path: "/v1/me/default-cluster/declarations",
 		Words: []string{"me", "default-cluster", "declarations"}, Verb: "list", Short: "List the declarations the signed-in person placed on their own default-cluster instance.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
@@ -1411,7 +1411,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createMyDeclaration", Method: "POST", Path: "/me/default-cluster/declarations",
+		ID: "createMyDeclaration", Method: "POST", Path: "/v1/me/default-cluster/declarations",
 		Words: []string{"me", "default-cluster", "declarations"}, Verb: "create", Short: "Place a new declaration on the signed-in person's own default-cluster instance.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -1424,7 +1424,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getMyDeclaration", Method: "GET", Path: "/me/default-cluster/declarations/{declaration}",
+		ID: "getMyDeclaration", Method: "GET", Path: "/v1/me/default-cluster/declarations/{declaration}",
 		Words: []string{"me", "default-cluster", "declarations"}, Verb: "get", Short: "Read one live declaration the signed-in person placed.",
 		Args: []string{"declaration"}, FromOrg: false,
 		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
@@ -1433,7 +1433,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "putMyDeclaration", Method: "PUT", Path: "/me/default-cluster/declarations/{declaration}",
+		ID: "putMyDeclaration", Method: "PUT", Path: "/v1/me/default-cluster/declarations/{declaration}",
 		Words: []string{"me", "default-cluster", "declarations"}, Verb: "put", Short: "Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.",
 		Args: []string{"declaration"}, FromOrg: false,
 		Fields: []apiField{
@@ -1446,7 +1446,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteMyDeclaration", Method: "DELETE", Path: "/me/default-cluster/declarations/{declaration}",
+		ID: "deleteMyDeclaration", Method: "DELETE", Path: "/v1/me/default-cluster/declarations/{declaration}",
 		Words: []string{"me", "default-cluster", "declarations"}, Verb: "delete", Short: "Tombstone a declaration the signed-in person placed.",
 		Args: []string{"declaration"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1454,7 +1454,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listOperators", Method: "GET", Path: "/orgs/{org}/operators",
+		ID: "listOperators", Method: "GET", Path: "/v1/orgs/{org}/operators",
 		Words: []string{"operators"}, Verb: "list", Short: "List an organization's operators. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"grn", "name", "description", "orgGrn", "registeredBy", "createdAt", "controlEndpoint", "manager"},
@@ -1463,7 +1463,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "registerOperator", Method: "POST", Path: "/orgs/{org}/operators",
+		ID: "registerOperator", Method: "POST", Path: "/v1/orgs/{org}/operators",
 		Words: []string{"operators"}, Verb: "register", Short: "Register an operator of an organization. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1480,7 +1480,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getOperator", Method: "GET", Path: "/orgs/{org}/operators/{operator}",
+		ID: "getOperator", Method: "GET", Path: "/v1/orgs/{org}/operators/{operator}",
 		Words: []string{"operators"}, Verb: "get", Short: "Read one of an organization's operators. Requires the `member` role.",
 		Args: []string{"operator"}, FromOrg: true,
 		Columns: []string{"grn", "name", "description", "orgGrn", "registeredBy", "createdAt", "controlEndpoint", "manager"},
@@ -1489,7 +1489,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "updateOperator", Method: "PATCH", Path: "/orgs/{org}/operators/{operator}",
+		ID: "updateOperator", Method: "PATCH", Path: "/v1/orgs/{org}/operators/{operator}",
 		Words: []string{"operators"}, Verb: "update", Short: "Rename or describe an operator. Requires the `admin` role.",
 		Args: []string{"operator"}, FromOrg: true,
 		Fields: []apiField{
@@ -1503,7 +1503,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteOperator", Method: "DELETE", Path: "/orgs/{org}/operators/{operator}",
+		ID: "deleteOperator", Method: "DELETE", Path: "/v1/orgs/{org}/operators/{operator}",
 		Words: []string{"operators"}, Verb: "delete", Short: "Delete an operator, which stops it authenticating. Requires the `admin` role.",
 		Args: []string{"operator"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1511,7 +1511,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listOperatorKeys", Method: "GET", Path: "/orgs/{org}/operators/{operator}/keys",
+		ID: "listOperatorKeys", Method: "GET", Path: "/v1/orgs/{org}/operators/{operator}/keys",
 		Words: []string{"operators", "keys"}, Verb: "list", Short: "List the keys an operator was issued, with where each stands.",
 		Args: []string{"operator"}, FromOrg: true,
 		Columns: []string{"kid", "algorithm", "state", "issuedAt", "retiresAt", "revokedAt", "lastExchangedAt"},
@@ -1521,7 +1521,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "issueOperatorKey", Method: "POST", Path: "/orgs/{org}/operators/{operator}/keys",
+		ID: "issueOperatorKey", Method: "POST", Path: "/v1/orgs/{org}/operators/{operator}/keys",
 		Words: []string{"operators", "keys"}, Verb: "issue", Short: "Issue a registered operator a private key, shown once.",
 		Args: []string{"operator"}, FromOrg: true,
 		Fields: []apiField{
@@ -1535,7 +1535,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "revokeOperatorKey", Method: "DELETE", Path: "/orgs/{org}/operators/{operator}/keys/{kid}",
+		ID: "revokeOperatorKey", Method: "DELETE", Path: "/v1/orgs/{org}/operators/{operator}/keys/{kid}",
 		Words: []string{"operators", "keys"}, Verb: "revoke", Short: "Withdraw an operator's key and every token exchanged under it. Requires `iam:operator.reissue`.",
 		Args: []string{"operator", "kid"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1543,7 +1543,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getOperatorDelegation", Method: "GET", Path: "/orgs/{org}/operators/{operator}/delegation",
+		ID: "getOperatorDelegation", Method: "GET", Path: "/v1/orgs/{org}/operators/{operator}/delegation",
 		Words: []string{"operators", "delegation"}, Verb: "get", Short: "Read a hosted operator's current delegation. Requires the `member` role.",
 		Args: []string{"operator"}, FromOrg: true,
 		Headers: map[string]string{"Garam-Contract-Version": "operation-authority.v1"},
@@ -1553,7 +1553,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "writeOperatorDelegation", Method: "PUT", Path: "/orgs/{org}/operators/{operator}/delegation",
+		ID: "writeOperatorDelegation", Method: "PUT", Path: "/v1/orgs/{org}/operators/{operator}/delegation",
 		Words: []string{"operators", "delegation"}, Verb: "write", Short: "Grant or replace a hosted operator's delegation. Requires current `iam:operator.delegate`.",
 		Args: []string{"operator"}, FromOrg: true,
 		Fields: []apiField{
@@ -1571,7 +1571,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "endOperatorDelegation", Method: "DELETE", Path: "/orgs/{org}/operators/{operator}/delegation",
+		ID: "endOperatorDelegation", Method: "DELETE", Path: "/v1/orgs/{org}/operators/{operator}/delegation",
 		Words: []string{"operators", "delegation"}, Verb: "end", Short: "Withdraw a hosted operator's delegation. Requires current `iam:operator.delegate`.",
 		Args: []string{"operator"}, FromOrg: true,
 		Fields: []apiField{
@@ -1584,7 +1584,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setOperatorManager", Method: "PUT", Path: "/orgs/{org}/operators/{operator}/manager",
+		ID: "setOperatorManager", Method: "PUT", Path: "/v1/orgs/{org}/operators/{operator}/manager",
 		Words: []string{"operators", "manager"}, Verb: "set", Short: "Link a control service to its cluster manager, once. Requires `iam:operator.register`.",
 		Args: []string{"operator"}, FromOrg: true,
 		Fields: []apiField{
@@ -1597,7 +1597,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setOperatorControlEndpoint", Method: "PUT", Path: "/orgs/{org}/operators/{operator}/control-endpoint",
+		ID: "setOperatorControlEndpoint", Method: "PUT", Path: "/v1/orgs/{org}/operators/{operator}/control-endpoint",
 		Words: []string{"operators", "control-endpoint"}, Verb: "set", Short: "Register where a hosted operator's control service answers the console. Requires current `iam:operator.delegate`.",
 		Args: []string{"operator"}, FromOrg: true,
 		Fields: []apiField{
@@ -1611,7 +1611,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "clearOperatorControlEndpoint", Method: "DELETE", Path: "/orgs/{org}/operators/{operator}/control-endpoint",
+		ID: "clearOperatorControlEndpoint", Method: "DELETE", Path: "/v1/orgs/{org}/operators/{operator}/control-endpoint",
 		Words: []string{"operators", "control-endpoint"}, Verb: "clear", Short: "Clear a hosted operator's control endpoint. Requires current `iam:operator.delegate`.",
 		Args: []string{"operator"}, FromOrg: true,
 		Headers: map[string]string{"Garam-Contract-Version": "operation-authority.v1"},
@@ -1621,7 +1621,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listAuditRecords", Method: "GET", Path: "/orgs/{org}/audit-records",
+		ID: "listAuditRecords", Method: "GET", Path: "/v1/orgs/{org}/audit-records",
 		Words: []string{"audit-records"}, Verb: "list", Short: "Read an organization's audit records, newest first.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1635,7 +1635,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listInvitations", Method: "GET", Path: "/orgs/{org}/invitations",
+		ID: "listInvitations", Method: "GET", Path: "/v1/orgs/{org}/invitations",
 		Words: []string{"invitations"}, Verb: "list", Short: "List the invitations that can still be accepted. Requires `iam:org.invite`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1648,7 +1648,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createInvitation", Method: "POST", Path: "/orgs/{org}/invitations",
+		ID: "createInvitation", Method: "POST", Path: "/v1/orgs/{org}/invitations",
 		Words: []string{"invitations"}, Verb: "create", Short: "Create an invitation. Requires the `admin` role.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1663,7 +1663,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "revokeInvitation", Method: "DELETE", Path: "/orgs/{org}/invitations/{invitation}",
+		ID: "revokeInvitation", Method: "DELETE", Path: "/v1/orgs/{org}/invitations/{invitation}",
 		Words: []string{"invitations"}, Verb: "revoke", Short: "Revoke an invitation no one has used. Requires `iam:org.invite`.",
 		Args: []string{"invitation"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1675,7 +1675,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getInvitation", Method: "GET", Path: "/invitations/{token}",
+		ID: "getInvitation", Method: "GET", Path: "/v1/invitations/{token}",
 		Words: []string{"invitations"}, Verb: "get", Short: "Read what an invitation would admit its holder to.",
 		Args: []string{"token"}, FromOrg: false,
 		Columns: []string{"org", "orgName", "role", "state", "expiresAt"},
@@ -1685,7 +1685,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "acceptInvitation", Method: "POST", Path: "/invitations/{token}/accept",
+		ID: "acceptInvitation", Method: "POST", Path: "/v1/invitations/{token}/accept",
 		Words: []string{"invitations"}, Verb: "accept", Short: "Accept an invitation.",
 		Args: []string{"token"}, FromOrg: false,
 		Columns: []string{"userGrn", "nickname", "role", "since"},
@@ -1694,7 +1694,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listChats", Method: "GET", Path: "/orgs/{org}/chat",
+		ID: "listChats", Method: "GET", Path: "/v1/orgs/{org}/chat",
 		Words: []string{"chat"}, Verb: "list", Short: "List the caller's conversations. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1707,7 +1707,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listChatMessages", Method: "GET", Path: "/orgs/{org}/chat/messages",
+		ID: "listChatMessages", Method: "GET", Path: "/v1/orgs/{org}/chat/messages",
 		Words: []string{"chat", "messages"}, Verb: "list", Short: "Read one conversation. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1721,7 +1721,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "postChatMessage", Method: "POST", Path: "/orgs/{org}/chat/messages",
+		ID: "postChatMessage", Method: "POST", Path: "/v1/orgs/{org}/chat/messages",
 		Words: []string{"chat", "messages"}, Verb: "post", Short: "Say something to a bot. Requires `iam:chat.post`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1736,7 +1736,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "readChat", Method: "POST", Path: "/orgs/{org}/chat/read",
+		ID: "readChat", Method: "POST", Path: "/v1/orgs/{org}/chat/read",
 		Words: []string{"chat"}, Verb: "read", Short: "Mark a conversation read. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1748,7 +1748,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listChatBots", Method: "GET", Path: "/orgs/{org}/chat/bots",
+		ID: "listChatBots", Method: "GET", Path: "/v1/orgs/{org}/chat/bots",
 		Words: []string{"chat", "bots"}, Verb: "list", Short: "List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "defaultCluster"},
@@ -1758,7 +1758,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkNodes", Method: "GET", Path: "/orgs/{org}/cowork/nodes",
+		ID: "listCoworkNodes", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes",
 		Words: []string{"cowork", "nodes"}, Verb: "list", Short: "List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1772,7 +1772,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes",
+		ID: "createCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes",
 		Words: []string{"cowork", "nodes"}, Verb: "create", Short: "Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1792,7 +1792,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkNode", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}",
+		ID: "getCoworkNode", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}",
 		Words: []string{"cowork", "nodes"}, Verb: "get", Short: "Read a node of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -1801,7 +1801,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeCoworkNode", Method: "PATCH", Path: "/orgs/{org}/cowork/nodes/{node}",
+		ID: "changeCoworkNode", Method: "PATCH", Path: "/v1/orgs/{org}/cowork/nodes/{node}",
 		Words: []string{"cowork", "nodes"}, Verb: "change", Short: "Change a node's body, properties or drawer. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -1819,7 +1819,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "trashCoworkNode", Method: "DELETE", Path: "/orgs/{org}/cowork/nodes/{node}",
+		ID: "trashCoworkNode", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/nodes/{node}",
 		Words: []string{"cowork", "nodes"}, Verb: "trash", Short: "Move a node and what it holds to the trash. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -1828,7 +1828,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "moveCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/move",
+		ID: "moveCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/move",
 		Words: []string{"cowork", "nodes"}, Verb: "move", Short: "Move or rename a node within the organization's Cowork. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -1842,7 +1842,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "restoreCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/restore",
+		ID: "restoreCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/restore",
 		Words: []string{"cowork", "nodes"}, Verb: "restore", Short: "Bring a node back from the trash. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -1851,7 +1851,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "purgeCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/purge",
+		ID: "purgeCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/purge",
 		Words: []string{"cowork", "nodes"}, Verb: "purge", Short: "Delete for good a node in the trash. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1859,7 +1859,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkNodeVersions", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/versions",
+		ID: "listCoworkNodeVersions", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/versions",
 		Words: []string{"cowork", "nodes", "versions"}, Verb: "list", Short: "List a node's versions. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "editor", "at"},
@@ -1869,7 +1869,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkNodeVersion", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/versions/{version}",
+		ID: "getCoworkNodeVersion", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/versions/{version}",
 		Words: []string{"cowork", "nodes", "versions"}, Verb: "get", Short: "Read one version of a node. Requires `iam:document.read`.",
 		Args: []string{"node", "version"}, FromOrg: true,
 		Columns: []string{"version", "kind", "path", "body", "drawer.defaultType", "drawer.template", "drawer.view", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "editor", "at"},
@@ -1882,7 +1882,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkFile", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/file",
+		ID: "getCoworkFile", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/file",
 		Words: []string{"cowork", "nodes", "file"}, Verb: "get", Short: "Download a file node's file. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -1890,7 +1890,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "putCoworkFile", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/file",
+		ID: "putCoworkFile", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/file",
 		Words: []string{"cowork", "nodes", "file"}, Verb: "put", Short: "Keep a file in a file node. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		BodyType: "application/octet-stream",
@@ -1900,7 +1900,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "searchCowork", Method: "GET", Path: "/orgs/{org}/cowork/search",
+		ID: "searchCowork", Method: "GET", Path: "/v1/orgs/{org}/cowork/search",
 		Words: []string{"cowork"}, Verb: "search", Short: "Search the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -1914,7 +1914,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkUsage", Method: "GET", Path: "/orgs/{org}/cowork/usage",
+		ID: "getCoworkUsage", Method: "GET", Path: "/v1/orgs/{org}/cowork/usage",
 		Words: []string{"cowork", "usage"}, Verb: "get", Short: "How much the organization's Cowork holds. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"bytes", "limit"},
@@ -1923,7 +1923,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkBacklinks", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/backlinks",
+		ID: "listCoworkBacklinks", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/backlinks",
 		Words: []string{"cowork", "nodes", "backlinks"}, Verb: "list", Short: "The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -1933,7 +1933,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkMemory", Method: "GET", Path: "/orgs/{org}/cowork/memory/{bot}",
+		ID: "listCoworkMemory", Method: "GET", Path: "/v1/orgs/{org}/cowork/memory/{bot}",
 		Words: []string{"cowork", "memory"}, Verb: "list", Short: "List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -1947,7 +1947,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "rememberCowork", Method: "POST", Path: "/orgs/{org}/cowork/memory/{bot}",
+		ID: "rememberCowork", Method: "POST", Path: "/v1/orgs/{org}/cowork/memory/{bot}",
 		Words: []string{"cowork", "memory"}, Verb: "remember", Short: "Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
@@ -1967,7 +1967,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkMemory", Method: "GET", Path: "/orgs/{org}/cowork/memory/{bot}/{node}",
+		ID: "getCoworkMemory", Method: "GET", Path: "/v1/orgs/{org}/cowork/memory/{bot}/{node}",
 		Words: []string{"cowork", "memory"}, Verb: "get", Short: "Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -1976,7 +1976,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeCoworkMemory", Method: "PATCH", Path: "/orgs/{org}/cowork/memory/{bot}/{node}",
+		ID: "changeCoworkMemory", Method: "PATCH", Path: "/v1/orgs/{org}/cowork/memory/{bot}/{node}",
 		Words: []string{"cowork", "memory"}, Verb: "change", Short: "Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
@@ -1994,7 +1994,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "forgetCoworkMemory", Method: "DELETE", Path: "/orgs/{org}/cowork/memory/{bot}/{node}",
+		ID: "forgetCoworkMemory", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/memory/{bot}/{node}",
 		Words: []string{"cowork", "memory"}, Verb: "forget", Short: "Delete a node of a registered bot's own memory for good. Requires being the bot, and `iam:document.write`.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2002,7 +2002,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkTree", Method: "GET", Path: "/orgs/{org}/cowork/tree",
+		ID: "getCoworkTree", Method: "GET", Path: "/v1/orgs/{org}/cowork/tree",
 		Words: []string{"cowork", "tree"}, Verb: "get", Short: "Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -2012,7 +2012,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkPins", Method: "GET", Path: "/orgs/{org}/cowork/pins",
+		ID: "listCoworkPins", Method: "GET", Path: "/v1/orgs/{org}/cowork/pins",
 		Words: []string{"cowork", "pins"}, Verb: "list", Short: "The organization's pinned nodes. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -2022,7 +2022,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "pinCoworkNode", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/pin",
+		ID: "pinCoworkNode", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/pin",
 		Words: []string{"cowork", "nodes"}, Verb: "pin", Short: "Pin a node for the organization. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2030,7 +2030,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "unpinCoworkNode", Method: "DELETE", Path: "/orgs/{org}/cowork/nodes/{node}/pin",
+		ID: "unpinCoworkNode", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/nodes/{node}/pin",
 		Words: []string{"cowork", "nodes", "pin"}, Verb: "unpin", Short: "Unpin a node. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2038,7 +2038,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkRoom", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/room",
+		ID: "getCoworkRoom", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/room",
 		Words: []string{"cowork", "nodes", "room"}, Verb: "get", Short: "Who is in a chat room and its meetings. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"live.id", "live.room", "live.page", "live.pagePath", "live.name", "live.noteTaker", "live.startedBy", "live.startedAt", "live.endedAt"},
@@ -2047,7 +2047,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setCoworkRoomMembers", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/room/members",
+		ID: "setCoworkRoomMembers", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/room/members",
 		Words: []string{"cowork", "nodes", "room", "members"}, Verb: "set", Short: "Set who is in a chat room. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2060,7 +2060,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkRoomMessages", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/room/messages",
+		ID: "listCoworkRoomMessages", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/room/messages",
 		Words: []string{"cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2073,7 +2073,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "postCoworkRoomMessage", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/messages",
+		ID: "postCoworkRoomMessage", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/room/messages",
 		Words: []string{"cowork", "nodes", "room", "messages"}, Verb: "post", Short: "Say something in a chat room. Requires `iam:chat.post`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2086,7 +2086,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "startCoworkMeeting", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/meetings",
+		ID: "startCoworkMeeting", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/room/meetings",
 		Words: []string{"cowork", "nodes", "room", "meetings"}, Verb: "start", Short: "Start a meeting in a chat room. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2103,7 +2103,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "endCoworkMeeting", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end",
+		ID: "endCoworkMeeting", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end",
 		Words: []string{"cowork", "nodes", "room", "meetings"}, Verb: "end", Short: "End a meeting of a chat room. Requires `iam:document.write`.",
 		Args: []string{"node", "meeting"}, FromOrg: true,
 		Columns: []string{"id", "room", "page", "pagePath", "name", "noteTaker", "startedBy", "startedAt", "endedAt"},
@@ -2112,7 +2112,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "addCoworkMeetingTodo", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos",
+		ID: "addCoworkMeetingTodo", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos",
 		Words: []string{"cowork", "nodes", "room", "meetings", "todos"}, Verb: "add", Short: "Add an action item of a meeting. Requires `iam:document.write`.",
 		Args: []string{"node", "meeting"}, FromOrg: true,
 		Fields: []apiField{
@@ -2128,7 +2128,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listBotCoworkRoomMessages", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
+		ID: "listBotCoworkRoomMessages", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
 		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "list", Short: "Read a chat room the registered bot is in. Presents the bot's credential.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2141,7 +2141,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "postBotCoworkRoomMessage", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
+		ID: "postBotCoworkRoomMessage", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages",
 		Words: []string{"registered-bots", "cowork", "nodes", "room", "messages"}, Verb: "post", Short: "Say something in a chat room as the registered bot. Presents the bot's credential.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2154,7 +2154,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyCoworkSchedule", Method: "GET", Path: "/orgs/{org}/cowork/my-schedule",
+		ID: "listMyCoworkSchedule", Method: "GET", Path: "/v1/orgs/{org}/cowork/my-schedule",
 		Words: []string{"cowork", "my-schedule"}, Verb: "list", Short: "The caller's schedules of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -2164,7 +2164,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyCoworkTodos", Method: "GET", Path: "/orgs/{org}/cowork/my-todos",
+		ID: "listMyCoworkTodos", Method: "GET", Path: "/v1/orgs/{org}/cowork/my-todos",
 		Words: []string{"cowork", "my-todos"}, Verb: "list", Short: "The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"id", "path", "parent", "name", "type", "reserved", "body", "drawer.defaultType", "drawer.template", "drawer.view", "trashedFrom", "file.mediaType", "file.bytes", "schedule.start", "schedule.end", "schedule.room", "todo.assignee", "todo.accountable", "todo.status", "todo.due", "author", "editor", "version", "size", "createdAt", "changedAt"},
@@ -2174,7 +2174,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "recordCoworkTodoRun", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs",
+		ID: "recordCoworkTodoRun", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs",
 		Words: []string{"registered-bots", "cowork", "nodes", "runs"}, Verb: "record", Short: "Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.",
 		Args: []string{"bot", "node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2188,7 +2188,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkSharing", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/sharing",
+		ID: "getCoworkSharing", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/sharing",
 		Words: []string{"cowork", "nodes", "sharing"}, Verb: "get", Short: "Who a page is shared with and whether it is published. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"publication.token", "publication.by", "publication.at"},
@@ -2197,7 +2197,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setCoworkShares", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/sharing",
+		ID: "setCoworkShares", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/sharing",
 		Words: []string{"cowork", "nodes", "sharing"}, Verb: "set", Short: "Set who a page is shared with. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2210,7 +2210,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "publishCoworkNode", Method: "PUT", Path: "/orgs/{org}/cowork/nodes/{node}/publication",
+		ID: "publishCoworkNode", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/publication",
 		Words: []string{"cowork", "nodes", "publication"}, Verb: "publish", Short: "Publish a page at a public link. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"token", "by", "at"},
@@ -2219,7 +2219,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "unpublishCoworkNode", Method: "DELETE", Path: "/orgs/{org}/cowork/nodes/{node}/publication",
+		ID: "unpublishCoworkNode", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/nodes/{node}/publication",
 		Words: []string{"cowork", "nodes", "publication"}, Verb: "unpublish", Short: "Take a page off its public link. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2227,7 +2227,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkComments", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/comments",
+		ID: "listCoworkComments", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/comments",
 		Words: []string{"cowork", "nodes", "comments"}, Verb: "list", Short: "The comments on a page. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"id", "author", "name", "bot", "body", "at"},
@@ -2237,7 +2237,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "commentCoworkNode", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/comments",
+		ID: "commentCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/comments",
 		Words: []string{"cowork", "nodes", "comments"}, Verb: "comment", Short: "Comment on a page. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2250,7 +2250,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "exportCoworkNode", Method: "GET", Path: "/orgs/{org}/cowork/nodes/{node}/export",
+		ID: "exportCoworkNode", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/export",
 		Words: []string{"cowork", "nodes"}, Verb: "export", Short: "Export a page as a file. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2261,7 +2261,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "checkCoworkBotRead", Method: "POST", Path: "/orgs/{org}/cowork/nodes/{node}/bot-read-checks",
+		ID: "checkCoworkBotRead", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/bot-read-checks",
 		Words: []string{"cowork", "nodes", "bot-read-checks"}, Verb: "check", Short: "Ask whether a bot may be handed a node to read. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
 		Fields: []apiField{
@@ -2274,7 +2274,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getPublishedCoworkPage", Method: "GET", Path: "/published/{token}",
+		ID: "getPublishedCoworkPage", Method: "GET", Path: "/v1/published/{token}",
 		Words: []string{"published"}, Verb: "get", Short: "Read a published page.",
 		Args: []string{"token"}, FromOrg: false,
 		Columns: []string{"name", "orgName", "html", "changedAt"},
@@ -2284,7 +2284,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkCopies", Method: "GET", Path: "/me/cowork/copies",
+		ID: "listCoworkCopies", Method: "GET", Path: "/v1/me/cowork/copies",
 		Words: []string{"me", "cowork", "copies"}, Verb: "list", Short: "The caller's shared personal pages.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"id", "source", "name", "body", "version", "editor", "size", "changedAt", "syncedAt"},
@@ -2294,7 +2294,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkCopy", Method: "GET", Path: "/me/cowork/copies/{source}",
+		ID: "getCoworkCopy", Method: "GET", Path: "/v1/me/cowork/copies/{source}",
 		Words: []string{"me", "cowork", "copies"}, Verb: "get", Short: "One shared personal page, with who it is shared with and its comments.",
 		Args: []string{"source"}, FromOrg: false,
 		Columns: []string{"id", "source", "name", "body", "version", "editor", "size", "changedAt", "syncedAt"},
@@ -2303,7 +2303,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "putCoworkCopy", Method: "PUT", Path: "/me/cowork/copies/{source}",
+		ID: "putCoworkCopy", Method: "PUT", Path: "/v1/me/cowork/copies/{source}",
 		Words: []string{"me", "cowork", "copies"}, Verb: "put", Short: "Keep or bring in step the copy of a shared personal page.",
 		Args: []string{"source"}, FromOrg: false,
 		Fields: []apiField{
@@ -2318,7 +2318,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "deleteCoworkCopy", Method: "DELETE", Path: "/me/cowork/copies/{source}",
+		ID: "deleteCoworkCopy", Method: "DELETE", Path: "/v1/me/cowork/copies/{source}",
 		Words: []string{"me", "cowork", "copies"}, Verb: "delete", Short: "Stop sharing a personal page, deleting its copy.",
 		Args: []string{"source"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2326,7 +2326,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setCoworkCopyShares", Method: "PUT", Path: "/me/cowork/copies/{source}/shares",
+		ID: "setCoworkCopyShares", Method: "PUT", Path: "/v1/me/cowork/copies/{source}/shares",
 		Words: []string{"me", "cowork", "copies", "shares"}, Verb: "set", Short: "Set who a shared personal page is shared with.",
 		Args: []string{"source"}, FromOrg: false,
 		Fields: []apiField{
@@ -2339,7 +2339,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "commentCoworkCopy", Method: "POST", Path: "/me/cowork/copies/{source}/comments",
+		ID: "commentCoworkCopy", Method: "POST", Path: "/v1/me/cowork/copies/{source}/comments",
 		Words: []string{"me", "cowork", "copies", "comments"}, Verb: "comment", Short: "Comment on a shared personal page as its owner.",
 		Args: []string{"source"}, FromOrg: false,
 		Fields: []apiField{
@@ -2352,7 +2352,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkRecipients", Method: "GET", Path: "/me/cowork/recipients",
+		ID: "listCoworkRecipients", Method: "GET", Path: "/v1/me/cowork/recipients",
 		Words: []string{"me", "cowork", "recipients"}, Verb: "list", Short: "Who the caller may share a personal page with.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"id", "name", "bot", "org"},
@@ -2362,7 +2362,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listCoworkSharedWithMe", Method: "GET", Path: "/me/cowork/shared",
+		ID: "listCoworkSharedWithMe", Method: "GET", Path: "/v1/me/cowork/shared",
 		Words: []string{"me", "cowork", "shared"}, Verb: "list", Short: "The pages shared with the caller.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"share", "kind", "org", "orgName", "owner", "ownerName", "name", "body", "version", "role", "changedAt", "sharedAt"},
@@ -2372,7 +2372,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getCoworkSharedPage", Method: "GET", Path: "/me/cowork/shared/{share}",
+		ID: "getCoworkSharedPage", Method: "GET", Path: "/v1/me/cowork/shared/{share}",
 		Words: []string{"me", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the caller.",
 		Args: []string{"share"}, FromOrg: false,
 		Columns: []string{"id", "author", "name", "bot", "body", "at"},
@@ -2382,7 +2382,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeCoworkSharedPage", Method: "PATCH", Path: "/me/cowork/shared/{share}",
+		ID: "changeCoworkSharedPage", Method: "PATCH", Path: "/v1/me/cowork/shared/{share}",
 		Words: []string{"me", "cowork", "shared"}, Verb: "change", Short: "Change the body of a page shared with the caller to edit.",
 		Args: []string{"share"}, FromOrg: false,
 		Fields: []apiField{
@@ -2397,7 +2397,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "commentCoworkSharedPage", Method: "POST", Path: "/me/cowork/shared/{share}/comments",
+		ID: "commentCoworkSharedPage", Method: "POST", Path: "/v1/me/cowork/shared/{share}/comments",
 		Words: []string{"me", "cowork", "shared", "comments"}, Verb: "comment", Short: "Comment on a page shared with the caller.",
 		Args: []string{"share"}, FromOrg: false,
 		Fields: []apiField{
@@ -2410,7 +2410,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "exportCoworkSharedPage", Method: "GET", Path: "/me/cowork/shared/{share}/export",
+		ID: "exportCoworkSharedPage", Method: "GET", Path: "/v1/me/cowork/shared/{share}/export",
 		Words: []string{"me", "cowork", "shared"}, Verb: "export", Short: "Export a page shared with the caller as a file.",
 		Args: []string{"share"}, FromOrg: false,
 		Fields: []apiField{
@@ -2421,7 +2421,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listBotCoworkShared", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared",
+		ID: "listBotCoworkShared", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared",
 		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "list", Short: "The pages shared with the registered bot. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Columns: []string{"share", "kind", "org", "orgName", "owner", "ownerName", "name", "body", "version", "role", "changedAt", "sharedAt"},
@@ -2431,7 +2431,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getBotCoworkSharedPage", Method: "GET", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
+		ID: "getBotCoworkSharedPage", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
 		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the registered bot. Presents the bot's credential.",
 		Args: []string{"bot", "share"}, FromOrg: true,
 		Columns: []string{"id", "author", "name", "bot", "body", "at"},
@@ -2441,7 +2441,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeBotCoworkSharedPage", Method: "PATCH", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
+		ID: "changeBotCoworkSharedPage", Method: "PATCH", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
 		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "change", Short: "Change a page shared with the registered bot to edit. Presents the bot's credential.",
 		Args: []string{"bot", "share"}, FromOrg: true,
 		Fields: []apiField{
@@ -2456,7 +2456,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "commentBotCoworkSharedPage", Method: "POST", Path: "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments",
+		ID: "commentBotCoworkSharedPage", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments",
 		Words: []string{"registered-bots", "cowork", "shared", "comments"}, Verb: "comment", Short: "Comment on a page shared with the registered bot. Presents the bot's credential.",
 		Args: []string{"bot", "share"}, FromOrg: true,
 		Fields: []apiField{
@@ -2469,7 +2469,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listPresence", Method: "GET", Path: "/orgs/{org}/presence",
+		ID: "listPresence", Method: "GET", Path: "/v1/orgs/{org}/presence",
 		Words: []string{"presence"}, Verb: "list", Short: "Who of the organization is online. Requires `iam:presence.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"who", "status", "seenAt"},
@@ -2479,7 +2479,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "reportPresence", Method: "PUT", Path: "/orgs/{org}/presence",
+		ID: "reportPresence", Method: "PUT", Path: "/v1/orgs/{org}/presence",
 		Words: []string{"presence"}, Verb: "report", Short: "Report a participant's status. Requires `iam:presence.report`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -2492,7 +2492,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listWorkItems", Method: "GET", Path: "/orgs/{org}/work-items",
+		ID: "listWorkItems", Method: "GET", Path: "/v1/orgs/{org}/work-items",
 		Words: []string{"work-items"}, Verb: "list", Short: "List what a member or bot has been given. Requires `iam:work.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -2505,7 +2505,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "giveWork", Method: "POST", Path: "/orgs/{org}/work-items",
+		ID: "giveWork", Method: "POST", Path: "/v1/orgs/{org}/work-items",
 		Words: []string{"work-items"}, Verb: "give", Short: "Give work to a member or a bot. Requires `iam:work.give`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -2520,7 +2520,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeWorkItem", Method: "PATCH", Path: "/orgs/{org}/work-items/{item}",
+		ID: "changeWorkItem", Method: "PATCH", Path: "/v1/orgs/{org}/work-items/{item}",
 		Words: []string{"work-items"}, Verb: "change", Short: "Move a work item. Requires `iam:work.update`.",
 		Args: []string{"item"}, FromOrg: true,
 		Fields: []apiField{
@@ -2533,7 +2533,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listProducts", Method: "GET", Path: "/orgs/{org}/products",
+		ID: "listProducts", Method: "GET", Path: "/v1/orgs/{org}/products",
 		Words: []string{"products"}, Verb: "list", Short: "List the organization's products. Requires `iam:product.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"id", "org", "name", "manager", "promotion.kind", "promotion.durationHours", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
@@ -2543,7 +2543,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "createProduct", Method: "POST", Path: "/orgs/{org}/products",
+		ID: "createProduct", Method: "POST", Path: "/v1/orgs/{org}/products",
 		Words: []string{"products"}, Verb: "create", Short: "Make a product. Requires `iam:product.manage`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -2557,7 +2557,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getProduct", Method: "GET", Path: "/orgs/{org}/products/{product}",
+		ID: "getProduct", Method: "GET", Path: "/v1/orgs/{org}/products/{product}",
 		Words: []string{"products"}, Verb: "get", Short: "Read a product. Requires `iam:product.read`.",
 		Args: []string{"product"}, FromOrg: true,
 		Columns: []string{"id", "org", "name", "manager", "promotion.kind", "promotion.durationHours", "promotion.title", "promotion.summary", "promotion.introduction", "promotion.hasImage", "published", "processes", "openItems", "createdAt"},
@@ -2566,7 +2566,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeProduct", Method: "PATCH", Path: "/orgs/{org}/products/{product}",
+		ID: "changeProduct", Method: "PATCH", Path: "/v1/orgs/{org}/products/{product}",
 		Words: []string{"products"}, Verb: "change", Short: "Rename a product or name its manager again. Requires `iam:product.manage`.",
 		Args: []string{"product"}, FromOrg: true,
 		Fields: []apiField{
@@ -2580,7 +2580,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "removeProduct", Method: "DELETE", Path: "/orgs/{org}/products/{product}",
+		ID: "removeProduct", Method: "DELETE", Path: "/v1/orgs/{org}/products/{product}",
 		Words: []string{"products"}, Verb: "remove", Short: "Remove a product with its processes and items. Requires `iam:product.manage`.",
 		Args: []string{"product"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2588,7 +2588,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "promoteProduct", Method: "PUT", Path: "/orgs/{org}/products/{product}/promotion",
+		ID: "promoteProduct", Method: "PUT", Path: "/v1/orgs/{org}/products/{product}/promotion",
 		Words: []string{"products", "promotion"}, Verb: "promote", Short: "Write what the Store shows of a product. Requires `iam:product.manage`.",
 		Args: []string{"product"}, FromOrg: true,
 		Fields: []apiField{
@@ -2606,7 +2606,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "publishProduct", Method: "PUT", Path: "/orgs/{org}/products/{product}/publication",
+		ID: "publishProduct", Method: "PUT", Path: "/v1/orgs/{org}/products/{product}/publication",
 		Words: []string{"products", "publication"}, Verb: "publish", Short: "Show a product in the Store, or hide it. Requires `iam:product.manage`.",
 		Args: []string{"product"}, FromOrg: true,
 		Fields: []apiField{
@@ -2619,7 +2619,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getProductImage", Method: "GET", Path: "/orgs/{org}/products/{product}/image",
+		ID: "getProductImage", Method: "GET", Path: "/v1/orgs/{org}/products/{product}/image",
 		Words: []string{"products", "image"}, Verb: "get", Short: "Read a product's cover image. Requires `iam:product.read`.",
 		Args: []string{"product"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2627,7 +2627,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listStoreProducts", Method: "GET", Path: "/store/products",
+		ID: "listStoreProducts", Method: "GET", Path: "/v1/store/products",
 		Words: []string{"store", "products"}, Verb: "list", Short: "List the published products. Requires a signed-in person.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -2641,7 +2641,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getStoreProduct", Method: "GET", Path: "/store/products/{product}",
+		ID: "getStoreProduct", Method: "GET", Path: "/v1/store/products/{product}",
 		Words: []string{"store", "products"}, Verb: "get", Short: "Read a published product. Requires a signed-in person.",
 		Args: []string{"product"}, FromOrg: false,
 		Columns: []string{"id", "name"},
@@ -2651,7 +2651,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getStoreProductImage", Method: "GET", Path: "/store/products/{product}/image",
+		ID: "getStoreProductImage", Method: "GET", Path: "/v1/store/products/{product}/image",
 		Words: []string{"store", "products", "image"}, Verb: "get", Short: "Read a published product's cover image. Requires a signed-in person.",
 		Args: []string{"product"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2659,7 +2659,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "placeOrder", Method: "POST", Path: "/store/products/{product}/orders",
+		ID: "placeOrder", Method: "POST", Path: "/v1/store/products/{product}/orders",
 		Words: []string{"store", "products", "orders"}, Verb: "place", Short: "Order a published product. Requires a signed-in person.",
 		Args: []string{"product"}, FromOrg: false,
 		Fields: []apiField{
@@ -2676,7 +2676,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyOrders", Method: "GET", Path: "/store/orders",
+		ID: "listMyOrders", Method: "GET", Path: "/v1/store/orders",
 		Words: []string{"store", "orders"}, Verb: "list", Short: "List the orders the caller placed. Requires a signed-in person.",
 		Args: []string(nil), FromOrg: false,
 		Columns: []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
@@ -2686,7 +2686,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getMyOrder", Method: "GET", Path: "/store/orders/{order}",
+		ID: "getMyOrder", Method: "GET", Path: "/v1/store/orders/{order}",
 		Words: []string{"store", "orders"}, Verb: "get", Short: "Read an order the caller placed. Requires a signed-in person.",
 		Args: []string{"order"}, FromOrg: false,
 		Columns: []string{"order.turn", "order.id", "order.product", "order.productName", "order.maker", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
@@ -2695,7 +2695,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "sayToMaker", Method: "POST", Path: "/store/orders/{order}/messages",
+		ID: "sayToMaker", Method: "POST", Path: "/v1/store/orders/{order}/messages",
 		Words: []string{"store", "orders", "messages"}, Verb: "say", Short: "Write to the maker of an order the caller placed. Requires a signed-in person.",
 		Args: []string{"order"}, FromOrg: false,
 		Fields: []apiField{
@@ -2708,7 +2708,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "askOrderChanges", Method: "POST", Path: "/store/orders/{order}/changes",
+		ID: "askOrderChanges", Method: "POST", Path: "/v1/store/orders/{order}/changes",
 		Words: []string{"store", "orders", "changes"}, Verb: "ask", Short: "Ask for changes to a delivered order. Requires a signed-in person.",
 		Args: []string{"order"}, FromOrg: false,
 		Fields: []apiField{
@@ -2721,7 +2721,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "withdrawOrder", Method: "POST", Path: "/store/orders/{order}/withdrawal",
+		ID: "withdrawOrder", Method: "POST", Path: "/v1/store/orders/{order}/withdrawal",
 		Words: []string{"store", "orders", "withdrawal"}, Verb: "withdraw", Short: "Withdraw an order the maker has not delivered. Requires a signed-in person.",
 		Args: []string{"order"}, FromOrg: false,
 		Columns: []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
@@ -2730,7 +2730,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listReceivedOrders", Method: "GET", Path: "/orgs/{org}/products/{product}/orders",
+		ID: "listReceivedOrders", Method: "GET", Path: "/v1/orgs/{org}/products/{product}/orders",
 		Words: []string{"products", "orders"}, Verb: "list", Short: "List the orders a product received. Requires `iam:product.read`.",
 		Args: []string{"product"}, FromOrg: true,
 		Columns: []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
@@ -2740,7 +2740,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "uploadOrderFile", Method: "POST", Path: "/store/files",
+		ID: "uploadOrderFile", Method: "POST", Path: "/v1/store/files",
 		Words: []string{"store", "files"}, Verb: "upload", Short: "Upload a document to attach to an order. Requires a signed-in person.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
@@ -2753,7 +2753,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getMyOrderFile", Method: "GET", Path: "/store/orders/{order}/files/{file}",
+		ID: "getMyOrderFile", Method: "GET", Path: "/v1/store/orders/{order}/files/{file}",
 		Words: []string{"store", "orders", "files"}, Verb: "get", Short: "Download a file of an order the caller placed. Requires a signed-in person.",
 		Args: []string{"order", "file"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2761,7 +2761,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "addOrderResult", Method: "POST", Path: "/orgs/{org}/product-orders/{order}/files",
+		ID: "addOrderResult", Method: "POST", Path: "/v1/orgs/{org}/product-orders/{order}/files",
 		Words: []string{"product-orders", "files"}, Verb: "add", Short: "Hand over a result file of an order. Requires `iam:product.work`.",
 		Args: []string{"order"}, FromOrg: true,
 		Fields: []apiField{
@@ -2774,7 +2774,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getReceivedOrderFile", Method: "GET", Path: "/orgs/{org}/product-orders/{order}/files/{file}",
+		ID: "getReceivedOrderFile", Method: "GET", Path: "/v1/orgs/{org}/product-orders/{order}/files/{file}",
 		Words: []string{"product-orders", "files"}, Verb: "get", Short: "Download a file of an order the organization received. Requires `iam:product.read`.",
 		Args: []string{"order", "file"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2782,7 +2782,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "removeOrderResult", Method: "DELETE", Path: "/orgs/{org}/product-orders/{order}/files/{file}",
+		ID: "removeOrderResult", Method: "DELETE", Path: "/v1/orgs/{org}/product-orders/{order}/files/{file}",
 		Words: []string{"product-orders", "files"}, Verb: "remove", Short: "Remove a result file of an order. Requires `iam:product.work`.",
 		Args: []string{"order", "file"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2790,7 +2790,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getProductLimits", Method: "GET", Path: "/orgs/{org}/product-limits",
+		ID: "getProductLimits", Method: "GET", Path: "/v1/orgs/{org}/product-limits",
 		Words: []string{"product-limits"}, Verb: "get", Short: "Read the limits the organization sets on the orders its products receive. Requires `iam:product.read`.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"ordersPerMonth", "ordersPerPersonPerDay", "botHoursPerMonth", "received", "botMinutes", "since", "until"},
@@ -2799,7 +2799,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setProductLimits", Method: "PUT", Path: "/orgs/{org}/product-limits",
+		ID: "setProductLimits", Method: "PUT", Path: "/v1/orgs/{org}/product-limits",
 		Words: []string{"product-limits"}, Verb: "set", Short: "Set the limits on the orders the organization's products receive. Requires `iam:product.manage`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -2814,7 +2814,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getReceivedOrder", Method: "GET", Path: "/orgs/{org}/product-orders/{order}",
+		ID: "getReceivedOrder", Method: "GET", Path: "/v1/orgs/{org}/product-orders/{order}",
 		Words: []string{"product-orders"}, Verb: "get", Short: "Read an order the organization received. Requires `iam:product.read`.",
 		Args: []string{"order"}, FromOrg: true,
 		Columns: []string{"order.turn", "order.id", "order.product", "order.productName", "order.maker", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
@@ -2823,7 +2823,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "sayToOrderer", Method: "POST", Path: "/orgs/{org}/product-orders/{order}/messages",
+		ID: "sayToOrderer", Method: "POST", Path: "/v1/orgs/{org}/product-orders/{order}/messages",
 		Words: []string{"product-orders", "messages"}, Verb: "say", Short: "Write to the orderer of an order the organization received. Requires `iam:product.work`.",
 		Args: []string{"order"}, FromOrg: true,
 		Fields: []apiField{
@@ -2836,7 +2836,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "getProductBoard", Method: "GET", Path: "/orgs/{org}/products/{product}/board",
+		ID: "getProductBoard", Method: "GET", Path: "/v1/orgs/{org}/products/{product}/board",
 		Words: []string{"products", "board"}, Verb: "get", Short: "Read a product's process board. Requires `iam:product.read`.",
 		Args: []string{"product"}, FromOrg: true,
 		Columns: []string{"product.id", "product.org", "product.name", "product.manager", "product.published", "product.processes", "product.openItems", "product.createdAt"},
@@ -2845,7 +2845,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "addProductProcess", Method: "POST", Path: "/orgs/{org}/products/{product}/processes",
+		ID: "addProductProcess", Method: "POST", Path: "/v1/orgs/{org}/products/{product}/processes",
 		Words: []string{"products", "processes"}, Verb: "add", Short: "Add a process to a product. Requires `iam:product.manage`.",
 		Args: []string{"product"}, FromOrg: true,
 		Fields: []apiField{
@@ -2860,7 +2860,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeProductProcess", Method: "PUT", Path: "/orgs/{org}/product-processes/{process}",
+		ID: "changeProductProcess", Method: "PUT", Path: "/v1/orgs/{org}/product-processes/{process}",
 		Words: []string{"product-processes"}, Verb: "change", Short: "Change a process. Requires `iam:product.manage`.",
 		Args: []string{"process"}, FromOrg: true,
 		Fields: []apiField{
@@ -2875,7 +2875,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "removeProductProcess", Method: "DELETE", Path: "/orgs/{org}/product-processes/{process}",
+		ID: "removeProductProcess", Method: "DELETE", Path: "/v1/orgs/{org}/product-processes/{process}",
 		Words: []string{"product-processes"}, Verb: "remove", Short: "Remove a process. Requires `iam:product.manage`.",
 		Args: []string{"process"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -2883,7 +2883,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "addProductItem", Method: "POST", Path: "/orgs/{org}/product-items",
+		ID: "addProductItem", Method: "POST", Path: "/v1/orgs/{org}/product-items",
 		Words: []string{"product-items"}, Verb: "add", Short: "Add an item to a process. Requires `iam:product.work`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
@@ -2898,7 +2898,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "changeProductItem", Method: "PATCH", Path: "/orgs/{org}/product-items/{item}",
+		ID: "changeProductItem", Method: "PATCH", Path: "/v1/orgs/{org}/product-items/{item}",
 		Words: []string{"product-items"}, Verb: "change", Short: "Rewrite an item's title and content. Requires `iam:product.work`.",
 		Args: []string{"item"}, FromOrg: true,
 		Fields: []apiField{
@@ -2912,7 +2912,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "handOnProductItem", Method: "POST", Path: "/orgs/{org}/product-items/{item}/hand-on",
+		ID: "handOnProductItem", Method: "POST", Path: "/v1/orgs/{org}/product-items/{item}/hand-on",
 		Words: []string{"product-items", "hand-on"}, Verb: "hand", Short: "Hand an item on to the next process, or split it across several. Requires `iam:product.work`.",
 		Args: []string{"item"}, FromOrg: true,
 		Fields: []apiField{
@@ -2925,7 +2925,7 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "finishProductItem", Method: "POST", Path: "/orgs/{org}/product-items/{item}/finish",
+		ID: "finishProductItem", Method: "POST", Path: "/v1/orgs/{org}/product-items/{item}/finish",
 		Words: []string{"product-items"}, Verb: "finish", Short: "Finish an item at a final process. Requires `iam:product.work`.",
 		Args: []string{"item"}, FromOrg: true,
 		Columns: []string{"id", "product", "process", "parent", "title", "content", "state", "changedAt"},

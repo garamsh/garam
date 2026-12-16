@@ -168,7 +168,7 @@ func (f *fixture) answers(decide func(policydecision.Question) (bool, error)) {
 		}).Maybe()
 }
 
-// apiPrefix is the browser API's version prefix (ADR-0329). A test
+// apiPrefix is the browser API's version prefix (ADR-0327). A test
 // names a route by the rest of its path and versioned puts the prefix
 // on, so the prefix is written once.
 const apiPrefix = "/v1"
@@ -1166,4 +1166,23 @@ func TestUpdateMyPreferences_RefusesALanguageItDoesNotKnow(t *testing.T) {
 	}
 	rec := f.do(t, "GET", "/me/preferences", "", ada)
 	assert.Equal(t, apigen.System, decodeBody[apigen.Preferences](t, rec).Language)
+}
+
+// TestServer_AnswersTheBrowserAPIUnderV1Alone holds the version prefix
+// (ADR-0327): the same route answers under /v1 and is not there
+// without it, since nothing keeps the unversioned path as an alias.
+func TestServer_AnswersTheBrowserAPIUnderV1Alone(t *testing.T) {
+	f := newFixture(t)
+	cookie := f.sessionCookieFor(t, "ada", "Ada")
+
+	for path, want := range map[string]int{
+		apiPrefix + "/me": http.StatusOK,
+		"/me":             http.StatusNotFound,
+	} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		f.handler.ServeHTTP(rec, req)
+		assert.Equal(t, want, rec.Code, path)
+	}
 }

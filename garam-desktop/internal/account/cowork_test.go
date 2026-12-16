@@ -37,9 +37,9 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	w.Header().Set("Content-Type", "application/json")
 	switch {
-	case strings.HasPrefix(path, "/auth/"):
+	case strings.HasPrefix(path, "/v1/auth/"):
 		c.signIn.ServeHTTP(w, r)
-	case r.Method == http.MethodGet && path == "/orgs/acme/cowork/nodes":
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes":
 		trash := node("t", ".trash", "", ".trash", "drawer")
 		trash["reserved"] = "trash"
 		pages := map[string]any{
@@ -49,26 +49,26 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			".trash|": map[string]any{"nodes": []any{}},
 		}
 		_ = json.NewEncoder(w).Encode(pages[r.URL.Query().Get("parent")+"|"+r.URL.Query().Get("after")])
-	case r.Method == http.MethodPost && path == "/orgs/acme/cowork/nodes":
+	case r.Method == http.MethodPost && path == "/v1/orgs/acme/cowork/nodes":
 		body, _ := io.ReadAll(r.Body)
 		c.created = string(body)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(node("n", "Plans/Kickoff", "Plans", "Kickoff", "page"))
-	case path == "/orgs/acme/cowork/my-schedule":
+	case path == "/v1/orgs/acme/cowork/my-schedule":
 		_ = json.NewEncoder(w).Encode(map[string]any{"nodes": []any{node("s", "Plans/Sync", "Plans", "Sync", "schedule")}})
-	case path == "/me":
+	case path == "/v1/me":
 		_ = json.NewEncoder(w).Encode(map[string]any{"grn": "grn:user:u-1", "nickname": "sam"})
-	case path == "/orgs/acme/members":
+	case path == "/v1/orgs/acme/members":
 		_ = json.NewEncoder(w).Encode([]any{
 			map[string]any{"userGrn": "grn:user:u-1", "role": "owner", "since": placedAt, "nickname": "sam"},
 			map[string]any{"userGrn": "grn:user:u-9", "role": "member", "since": placedAt},
 		})
-	case path == "/orgs/acme/registered-bots":
+	case path == "/v1/orgs/acme/registered-bots":
 		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []any{map[string]any{
 			"grn": "grn:acme:bot:loa", "name": "Loa", "createdAt": placedAt, "state": "active", "startedBy": "owner",
 			"owner": map[string]any{"grn": "grn:user:u-1", "name": "sam"},
 		}}})
-	case r.Method == http.MethodPost && path == "/orgs/acme/cowork/nodes/p/bot-read-checks":
+	case r.Method == http.MethodPost && path == "/v1/orgs/acme/cowork/nodes/p/bot-read-checks":
 		body, _ := io.ReadAll(r.Body)
 		c.checked = append(c.checked, string(body))
 		decision := "allow"
@@ -76,11 +76,11 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			decision = "deny"
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"decision": decision})
-	case path == "/orgs/acme/cowork/nodes/n/purge":
+	case path == "/v1/orgs/acme/cowork/nodes/n/purge":
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.WriteHeader(http.StatusForbidden)
-		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "message": "refused here"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "detail": "refused here"})
 	}
 }
 

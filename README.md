@@ -157,9 +157,9 @@ the site, and the console is handed a session of its own on its host
 (ADR-0131). Google sign-in registers only when the backend holds
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and additionally needs
 `GOOGLE_REDIRECT_URL` set to
-`http://garam.localhost:3001/api/auth/callback/google`, so the OAuth
+`http://garam.localhost:3001/api/v1/auth/callback/google`, so the OAuth
 round trip stays on the site's origin. Without the credentials the
-backend starts and serves everything else, and `GET /auth/providers`
+backend starts and serves everything else, and `GET /v1/auth/providers`
 does not list `google`.
 
 ### Playwright end-to-end tests

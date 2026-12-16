@@ -768,7 +768,7 @@ platform's, in [organizations.md](./organizations.md) and
   domain package does not import.
 - `Role` answers the signed-in account's role in an organization. The
   platform's organization response carries none, so the account client
-  reads the person's GRN from `/me` and finds it in the organization's
+  reads the person's GRN from `/v1/me` and finds it in the organization's
   members; an organization that does not list the person answers an
   empty role, which the app takes for a member's, and nothing is
   defaulted.

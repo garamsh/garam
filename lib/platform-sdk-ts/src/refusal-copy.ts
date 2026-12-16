@@ -34,9 +34,9 @@ export type RefusalAnswer = {
 export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
-  | "approveAgentEnrollment"
-  | "withdrawAgentEnrollment"
-  | "revokeAgentSupervisor"
+  | "approveBotEnrollment"
+  | "withdrawBotEnrollment"
+  | "revokeBotSupervisor"
   | "decideDeviceCode"
   | "revokeSession"
   | "placeOrder";
@@ -58,7 +58,7 @@ const APPROVAL_REQUEST_TAKEN =
 // garam answers an approval withdrawn or expired, and a replacement
 // whose assignment moved, with the same status and kind.
 const APPROVAL_NO_LONGER_APPLIES =
-  "garam refused it: this request's approval was withdrawn or expired, or, for a replacement, the agent has moved since this page read it. Reload to see where the agent stands; a withdrawn or expired request needs a fresh preparation.";
+  "garam refused it: this request's approval was withdrawn or expired, or, for a replacement, the bot has moved since this page read it. Reload to see where the bot stands; a withdrawn or expired request needs a fresh preparation.";
 
 const APPROVAL_SPENT =
   "A host has already enrolled with this approval. End what it registered by revoking its supervisor.";
@@ -95,12 +95,12 @@ const BY_OPERATION: Record<
     "409 failed_precondition": INVITATION_SPENT,
     "409 already_exists": "That username is taken. Choose another one.",
   },
-  approveAgentEnrollment: {
+  approveBotEnrollment: {
     "409 already_exists": APPROVAL_REQUEST_TAKEN,
     "409 failed_precondition": APPROVAL_NO_LONGER_APPLIES,
   },
-  withdrawAgentEnrollment: { "409 already_exists": APPROVAL_SPENT },
-  revokeAgentSupervisor: { "404 not_found": SUPERVISOR_ENDED },
+  withdrawBotEnrollment: { "409 already_exists": APPROVAL_SPENT },
+  revokeBotSupervisor: { "404 not_found": SUPERVISOR_ENDED },
 };
 
 /**

@@ -49,22 +49,22 @@ func newOrgsCommand() *cobra.Command {
 	return orgs
 }
 
-// newAgentsCommand lists, reads and renames an organization's agents.
-func newAgentsCommand() *cobra.Command {
+// newBotsCommand lists, reads and renames an organization's bots.
+func newBotsCommand() *cobra.Command {
 	flags := &userFlags{}
-	agents := &cobra.Command{Use: "agents", Short: "An organization's agents"}
-	flags.bind(agents)
-	header := []string{"AGENT", "NAME", "PROVISIONING", "RUNTIME", "CREATED"}
-	row := func(a apigen.Agent) []string {
+	bots := &cobra.Command{Use: "bots", Short: "An organization's bots"}
+	flags.bind(bots)
+	header := []string{"BOT", "NAME", "PROVISIONING", "RUNTIME", "CREATED"}
+	row := func(a apigen.Bot) []string {
 		name := "-"
 		if a.Name != nil {
 			name = *a.Name
 		}
 		return []string{lastSegment(a.Grn), name, string(a.ProvisioningState), string(a.RuntimeState), stamp(a.CreatedAt)}
 	}
-	agents.AddCommand(&cobra.Command{
+	bots.AddCommand(&cobra.Command{
 		Use:   "list",
-		Short: "List the organization's agents",
+		Short: "List the organization's bots",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			c, err := newUserCommand(cmd, flags)
@@ -79,17 +79,17 @@ func newAgentsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var list []apigen.Agent
-			params := &apigen.ListAgentsParams{}
+			var list []apigen.Bot
+			params := &apigen.ListBotsParams{}
 			for {
-				resp, err := client.ListAgentsWithResponse(cmd.Context(), org, params)
+				resp, err := client.ListBotsWithResponse(cmd.Context(), org, params)
 				if err != nil {
-					return errorx.Wrap(err, "list agents", errorx.KindUnavailable)
+					return errorx.Wrap(err, "list bots", errorx.KindUnavailable)
 				}
 				if resp.JSON200 == nil {
 					return apiFailure(resp.HTTPResponse, resp.Body)
 				}
-				list = append(list, resp.JSON200.Agents...)
+				list = append(list, resp.JSON200.Bots...)
 				if resp.JSON200.NextPageToken == nil {
 					break
 				}
@@ -104,8 +104,8 @@ func newAgentsCommand() *cobra.Command {
 			})
 		},
 	}, &cobra.Command{
-		Use:   "get <agent>",
-		Short: "Show one agent",
+		Use:   "get <bot>",
+		Short: "Show one bot",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := newUserCommand(cmd, flags)
@@ -120,9 +120,9 @@ func newAgentsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			resp, err := client.GetAgentWithResponse(cmd.Context(), org, args[0])
+			resp, err := client.GetBotWithResponse(cmd.Context(), org, args[0])
 			if err != nil {
-				return errorx.Wrap(err, "get agent", errorx.KindUnavailable)
+				return errorx.Wrap(err, "get bot", errorx.KindUnavailable)
 			}
 			if resp.JSON200 == nil {
 				return apiFailure(resp.HTTPResponse, resp.Body)
@@ -131,17 +131,17 @@ func newAgentsCommand() *cobra.Command {
 				return [][]string{row(*resp.JSON200)}
 			})
 		},
-	}, newAgentsRenameCommand(flags, header, row))
-	return agents
+	}, newBotsRenameCommand(flags, header, row))
+	return bots
 }
 
-// newAgentsRenameCommand names an agent, or clears its name with
+// newBotsRenameCommand names a bot, or clears its name with
 // --clear (ADR-0119).
-func newAgentsRenameCommand(flags *userFlags, header []string, row func(apigen.Agent) []string) *cobra.Command {
+func newBotsRenameCommand(flags *userFlags, header []string, row func(apigen.Bot) []string) *cobra.Command {
 	var clear bool
 	cmd := &cobra.Command{
-		Use:   "rename <agent> [name]",
-		Short: "Name an agent, or clear its name with --clear",
+		Use:   "rename <bot> [name]",
+		Short: "Name a bot, or clear its name with --clear",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if clear {
 				return cobra.ExactArgs(1)(cmd, args)
@@ -165,9 +165,9 @@ func newAgentsRenameCommand(flags *userFlags, header []string, row func(apigen.A
 			if !clear {
 				name = &args[1]
 			}
-			resp, err := client.RenameAgentWithResponse(cmd.Context(), org, args[0], apigen.AgentPatch{Name: name})
+			resp, err := client.RenameBotWithResponse(cmd.Context(), org, args[0], apigen.BotPatch{Name: name})
 			if err != nil {
-				return errorx.Wrap(err, "rename agent", errorx.KindUnavailable)
+				return errorx.Wrap(err, "rename bot", errorx.KindUnavailable)
 			}
 			if resp.JSON200 == nil {
 				return apiFailure(resp.HTTPResponse, resp.Body)
@@ -177,7 +177,7 @@ func newAgentsRenameCommand(flags *userFlags, header []string, row func(apigen.A
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&clear, "clear", false, "clear the name, so the agent is shown by its identifier")
+	cmd.Flags().BoolVar(&clear, "clear", false, "clear the name, so the bot is shown by its identifier")
 	return cmd
 }
 

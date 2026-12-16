@@ -221,7 +221,7 @@ describe("refusal", () => {
     );
     // The control: the same answer to an operation with no sentence of
     // its own for it reads the generic one.
-    expect(refusal(notFound, "approveAgentEnrollment").message).toBe(
+    expect(refusal(notFound, "approveBotEnrollment").message).toBe(
       refusal(notFound).message,
     );
   });

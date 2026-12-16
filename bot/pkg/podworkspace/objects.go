@@ -14,6 +14,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
 const (
@@ -30,9 +31,6 @@ const (
 	desiredStopped = "stopped"
 
 	containerName = "workspace"
-	helperDir     = "/.garam-bot/bin"
-	helperPath    = helperDir + "/workspacefile"
-	helperVolume  = "helper"
 	dataVolume    = "data"
 )
 
@@ -130,13 +128,7 @@ func podFor(name v1alpha1.Name, spec v1alpha1.Spec, ns, helperImage string) *cor
 			AutomountServiceAccountToken: ptr.To(false),
 			EnableServiceLinks:           ptr.To(false),
 			SecurityContext:              &corev1.PodSecurityContext{RunAsNonRoot: ptr.To(true), SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}},
-			InitContainers: []corev1.Container{{
-				Name:            "helper",
-				Image:           helperImage,
-				Command:         []string{"/workspacefile", "install", helperDir},
-				VolumeMounts:    []corev1.VolumeMount{{Name: helperVolume, MountPath: helperDir}},
-				SecurityContext: locked,
-			}},
+			InitContainers:               []corev1.Container{podguest.HelperInit(helperImage, locked)},
 			Containers: []corev1.Container{{
 				Name:      containerName,
 				Image:     spec.Image,
@@ -145,13 +137,13 @@ func podFor(name v1alpha1.Name, spec v1alpha1.Spec, ns, helperImage string) *cor
 				Resources: corev1.ResourceRequirements{Requests: resources, Limits: resources},
 				VolumeMounts: []corev1.VolumeMount{
 					{Name: dataVolume, MountPath: v1alpha1.DataPath},
-					{Name: helperVolume, MountPath: helperDir, ReadOnly: true},
+					{Name: podguest.HelperVolume, MountPath: podguest.HelperDir, ReadOnly: true},
 				},
 				SecurityContext: locked,
 			}},
 			Volumes: []corev1.Volume{
 				{Name: dataVolume, VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: string(name)}}},
-				{Name: helperVolume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+				{Name: podguest.HelperVolume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
 			},
 		},
 	}

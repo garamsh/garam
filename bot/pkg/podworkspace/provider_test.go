@@ -23,6 +23,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
 const (
@@ -40,7 +41,7 @@ type recordingGuest struct {
 	dialed   []uint16
 }
 
-func (g *recordingGuest) exec(ctx context.Context, _ string, command []string, stdin []byte) (v1alpha1.ExecResult, error) {
+func (g *recordingGuest) Exec(ctx context.Context, _ string, command []string, stdin []byte) (v1alpha1.ExecResult, error) {
 	_, g.deadline = ctx.Deadline()
 	g.commands = append(g.commands, command)
 	g.stdin = append(g.stdin, stdin)
@@ -48,7 +49,7 @@ func (g *recordingGuest) exec(ctx context.Context, _ string, command []string, s
 	return g.result, nil
 }
 
-func (g *recordingGuest) dial(_ context.Context, _ string, port uint16) (net.Conn, error) {
+func (g *recordingGuest) Dial(_ context.Context, _ string, port uint16) (net.Conn, error) {
 	g.dialed = append(g.dialed, port)
 	client, server := net.Pipe()
 	_ = server.Close()
@@ -443,10 +444,10 @@ func TestFileCallsGoThroughTheHelperAndNeverAShell(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []byte("body"), got)
 
-	assert.Equal(t, [][]string{{helperPath, "write", "/workspace/a"}, {helperPath, "read", "/workspace/a"}}, f.guest.commands)
+	assert.Equal(t, [][]string{{podguest.HelperPath, "write", "/workspace/a"}, {podguest.HelperPath, "read", "/workspace/a"}}, f.guest.commands)
 	assert.Equal(t, []byte("body"), f.guest.stdin[0], "the content goes on stdin, not into a command line")
 
-	f.guest.result = v1alpha1.ExecResult{ExitCode: exitFileNotFound}
+	f.guest.result = v1alpha1.ExecResult{ExitCode: podguest.ExitFileNotFound}
 	_, err = f.provider.ReadFile(ctx, "one", "/workspace/missing")
 	assert.ErrorIs(t, err, v1alpha1.ErrFileNotFound)
 
@@ -456,11 +457,11 @@ func TestFileCallsGoThroughTheHelperAndNeverAShell(t *testing.T) {
 	assert.False(t, errors.Is(err, v1alpha1.ErrFileNotFound))
 	assert.Contains(t, err.Error(), "disk full")
 
-	f.guest.result = v1alpha1.ExecResult{ExitCode: exitLink, Stderr: []byte("the path passes through a symbolic link")}
+	f.guest.result = v1alpha1.ExecResult{ExitCode: podguest.ExitLink, Stderr: []byte("the path passes through a symbolic link")}
 	assert.ErrorIs(t, f.provider.WriteFile(ctx, "one", "/run/garam-bot/agent/token", nil), v1alpha1.ErrInvalid,
 		"a write through a link is the caller's path refused (FILE-3)")
 
-	f.guest.result = v1alpha1.ExecResult{ExitCode: exitUnsupported, Stderr: []byte("unsupported: openat2 is not offered here")}
+	f.guest.result = v1alpha1.ExecResult{ExitCode: podguest.ExitUnsupported, Stderr: []byte("unsupported: openat2 is not offered here")}
 	err = f.provider.WriteFile(ctx, "one", "/run/garam-bot/agent/token", nil)
 	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported, "a node that cannot write without following a link says so")
 	assert.Contains(t, err.Error(), "openat2")
@@ -480,9 +481,9 @@ func TestBoundedReadGoesThroughTheHelperWithItsLimitAndMapsItsExits(t *testing.T
 	got, err := f.provider.ReadFileBounded(ctx, "one", "/workspace/MEMORY.md", 1048576)
 	require.NoError(t, err)
 	assert.Equal(t, []byte("body"), got)
-	assert.Equal(t, [][]string{{helperPath, "read", "/workspace/MEMORY.md", "1048576"}}, f.guest.commands)
+	assert.Equal(t, [][]string{{podguest.HelperPath, "read", "/workspace/MEMORY.md", "1048576"}}, f.guest.commands)
 
-	for exit, want := range map[int32]error{exitFileNotFound: v1alpha1.ErrFileNotFound, exitLink: v1alpha1.ErrInvalid, exitTooLarge: v1alpha1.ErrFileTooLarge, exitUnsupported: v1alpha1.ErrUnsupported} {
+	for exit, want := range map[int32]error{podguest.ExitFileNotFound: v1alpha1.ErrFileNotFound, podguest.ExitLink: v1alpha1.ErrInvalid, podguest.ExitTooLarge: v1alpha1.ErrFileTooLarge, podguest.ExitUnsupported: v1alpha1.ErrUnsupported} {
 		f.guest.result = v1alpha1.ExecResult{ExitCode: exit}
 		_, err = f.provider.ReadFileBounded(ctx, "one", "/workspace/MEMORY.md", 10)
 		assert.ErrorIs(t, err, want, "helper exit %d", exit)
@@ -550,7 +551,7 @@ func TestPodHoldsTheWorkspaceToItsSpec(t *testing.T) {
 	var helperMount, dataMount *corev1.VolumeMount
 	for i := range main.VolumeMounts {
 		switch main.VolumeMounts[i].MountPath {
-		case helperDir:
+		case podguest.HelperDir:
 			helperMount = &main.VolumeMounts[i]
 		case v1alpha1.DataPath:
 			dataMount = &main.VolumeMounts[i]

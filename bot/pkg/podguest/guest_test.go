@@ -1,4 +1,4 @@
-package podworkspace
+package podguest
 
 import (
 	"context"
@@ -47,21 +47,21 @@ func silentServer(t *testing.T) (string, *atomic.Int32) {
 	return listener.Addr().String(), &read
 }
 
-func silentGuest(t *testing.T, address string) *clusterGuest {
+func silentGuest(t *testing.T, address string) *Cluster {
 	t.Helper()
 	config := &rest.Config{Host: "http://" + address}
 	kube, err := kubernetes.NewForConfig(config)
 	require.NoError(t, err)
-	return &clusterGuest{rest: config, kube: kube, namespace: testNamespace}
+	return &Cluster{Rest: config, Kube: kube, Namespace: "workspaces", Container: "workspace"}
 }
 
 // dialWithin dials through guest under ctx, and fails the test where the dial is not answered
 // within 10 seconds.
-func dialWithin(t *testing.T, ctx context.Context, guest *clusterGuest) error {
+func dialWithin(t *testing.T, ctx context.Context, guest *Cluster) error {
 	t.Helper()
 	done := make(chan error, 1)
 	go func() {
-		conn, err := guest.dial(ctx, "ws-1", 7700)
+		conn, err := guest.Dial(ctx, "ws-1", 7700)
 		if conn != nil {
 			_ = conn.Close()
 		}
@@ -76,7 +76,7 @@ func dialWithin(t *testing.T, ctx context.Context, guest *clusterGuest) error {
 	}
 }
 
-func TestClusterGuestDialEndsWithItsContextWhereThePortForwardNeverAnswers(t *testing.T) {
+func TestClusterDialEndsWithItsContextWhereThePortForwardNeverAnswers(t *testing.T) {
 	address, read := silentServer(t)
 	guest := silentGuest(t, address)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -89,10 +89,10 @@ func TestClusterGuestDialEndsWithItsContextWhereThePortForwardNeverAnswers(t *te
 	assert.Positive(t, read.Load(), "the server read no upgrade request")
 }
 
-func TestClusterGuestDialEndsAtItsTimeoutWhereThePortForwardNeverAnswersAndTheContextAllowsMore(t *testing.T) {
+func TestClusterDialEndsAtItsTimeoutWhereThePortForwardNeverAnswersAndTheContextAllowsMore(t *testing.T) {
 	address, read := silentServer(t)
 	guest := silentGuest(t, address)
-	guest.dialTimeout = 200 * time.Millisecond
+	guest.DialTimeout = 200 * time.Millisecond
 
 	err := dialWithin(t, t.Context(), guest)
 	assert.ErrorIs(t, err, context.DeadlineExceeded, "the dial ends at its timeout")
@@ -125,7 +125,7 @@ func unansweringKubelet(t *testing.T) (string, *atomic.Int32) {
 	return server.Listener.Addr().String(), &upgraded
 }
 
-func TestClusterGuestDialEndsWithItsContextWhereTheKubeletNeverAnswersAStream(t *testing.T) {
+func TestClusterDialEndsWithItsContextWhereTheKubeletNeverAnswersAStream(t *testing.T) {
 	address, upgraded := unansweringKubelet(t)
 	guest := silentGuest(t, address)
 	ctx, cancel := context.WithCancel(t.Context())

@@ -20,6 +20,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
 // Config is what the place decides about its cluster.
@@ -52,7 +53,7 @@ type Provider struct {
 	kube      kubernetes.Interface
 	dynamic   dynamic.Interface
 	discovery discovery.DiscoveryInterface
-	guest     guest
+	guest     podguest.Guest
 	// pollEvery is how often Create looks at the Pod it made; zero is 250 milliseconds.
 	pollEvery time.Duration
 	// classes is what the provider last read of the cluster's storage classes.
@@ -104,7 +105,7 @@ func New(cfg Config) (*Provider, error) {
 		return nil, fmt.Errorf("podworkspace: dynamic client: %w", err)
 	}
 
-	return &Provider{cfg: cfg, kube: kube, dynamic: dyn, discovery: kube.Discovery(), guest: &clusterGuest{rest: cfg.Rest, kube: kube, namespace: cfg.Namespace}}, nil
+	return &Provider{cfg: cfg, kube: kube, dynamic: dyn, discovery: kube.Discovery(), guest: &podguest.Cluster{Rest: cfg.Rest, Kube: kube, Namespace: cfg.Namespace, Container: containerName}}, nil
 }
 
 // Capabilities reports egress as the place configured it, snapshots as the cluster serves them: the

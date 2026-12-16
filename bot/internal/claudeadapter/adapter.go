@@ -1,15 +1,3 @@
-// Package claudeadapter is the claude-code adapter of the agent interface, v1alpha1
-// (api/agent/v1alpha1): an HTTP server that runs the Claude Code CLI in a workspace, one `claude -p`
-// per task, and reports what it did as events.
-//
-// The harness is given a model gateway and tool servers by the session, and a token file for each,
-// which the interface wants read again for every request. Claude Code reads a credential once or
-// on a timer, so each of them is a loopback proxy of internal/harnessproxy's: the harness is
-// pointed at the proxy, which reads the file for each request and sets the Authorization header.
-// The harness is given no credential of its own.
-//
-// A session with model.userLogin has no model gateway: the harness runs with the user's own home and
-// configuration directory, where their login is, and is given no model credential or endpoint.
 package claudeadapter
 
 import (
@@ -198,7 +186,7 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	var home agenthome.Task
 	if s.spec.Home != nil {
 		var err error
-		home, err = agenthome.Prepare(s.cfg.DefaultDir, agenthome.ConfigFolder{Dir: s.configDir(), Harness: Harness}, s.spec.Home, task.ID)
+		home, err = agenthome.Prepare(s.cfg.DefaultDir, agenthome.ConfigFolder{Dir: s.botConfigDir(), Harness: Harness}, s.spec.Home, task.ID)
 		if err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
@@ -214,7 +202,11 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 		claudeID = s.claude
 	}
 
-	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions", "--strict-mcp-config", "--mcp-config", filepath.Join(s.dir, "mcp.json"), "--setting-sources", "user"}
+	limits, err := s.limits(home)
+	if err != nil {
+		return failed("the harness's limits cannot be written: " + err.Error())
+	}
+	args := append([]string{"-p", "--output-format", "stream-json", "--verbose"}, limits.args...)
 	if resume {
 		args = append(args, "--resume", claudeID)
 	} else {
@@ -230,6 +222,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	}
 	if s.spec.Home != nil {
 		instructions, dir = home.Prompt, home.Dir
+		if limits.claudeMD != "" {
+			instructions += "\n\n" + limits.claudeMD
+		}
 	}
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
@@ -264,9 +259,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	return failed(reason)
 }
 
-// configDir is the harness's configuration folder: the Bot's own where the user's login is used, the
-// home's .claude on the volume where the session carries `home` (ADR 0059 decision 1), and the
-// session's otherwise.
+// configDir is the harness's configuration folder: the one CLAUDE_CONFIG_DIR names where the user's
+// login is used, which the adapter never writes (botConfigDir), the home's .claude on the volume
+// where the session carries `home` (ADR 0059 decision 1), and the session's otherwise.
 func (s *session) configDir() string {
 	if s.spec.Model.UserLogin {
 		if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {

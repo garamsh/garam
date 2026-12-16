@@ -27,6 +27,9 @@ type Task struct {
 	// Prompt is the text appended to the harness's system prompt: the SOUL, the instructions, then
 	// the memory, in that order of authority.
 	Prompt string
+	// MemoryDir is the folder the prompt tells the harness to write its memory in, outside Dir. A
+	// harness that confines its file tools to its working folders is given it as one of them.
+	MemoryDir string
 }
 
 // ConfigFolder is the harness's configuration folder an adapter gives a session: where the home's
@@ -89,7 +92,7 @@ func Prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 		return Task{}, err
 	}
 
-	return Task{Dir: dir, Prompt: prompt(home, memoryDir, memory, state)}, nil
+	return Task{Dir: dir, Prompt: prompt(home, memoryDir, memory, state), MemoryDir: memoryDir}, nil
 }
 
 // replaceFile writes content at path through a file beside it renamed over it, which replaces a link

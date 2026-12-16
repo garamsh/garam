@@ -13,7 +13,7 @@ import (
 	"github.com/garamsh/garam/lib/platform-sdk-go/machine"
 )
 
-const agentGRN = "grn:garam:acme:agent/a1"
+const botGRN = "grn:garam:acme:bot/a1"
 
 // newClient points the generated client at a server answering with
 // handler, so each test reads the typed answer the client decodes.
@@ -98,11 +98,11 @@ func TestExchangeClientAssertion_ReadsUnauthorizedClient(t *testing.T) {
 	assert.Nil(t, resp.JSON200)
 }
 
-func TestMintAgentToken_ReadsAgentToken(t *testing.T) {
+func TestMintBotAccessToken_ReadsBotAccessToken(t *testing.T) {
 	audience := "grn:garam:acme:operator/op2"
 	client := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPost, r.Method)
-		assert.Equal(t, "/agents/"+agentGRN+"/tokens", r.URL.Path)
+		assert.Equal(t, "/bots/"+botGRN+"/tokens", r.URL.Path)
 		assert.Equal(t, "machine-token.v1", r.Header.Get("Garam-Contract-Version"))
 		assert.Equal(t, "Bearer garam_ot_abc", r.Header.Get("Authorization"))
 		var body machine.TokenExchange
@@ -113,7 +113,7 @@ func TestMintAgentToken_ReadsAgentToken(t *testing.T) {
 			"audience":      audience,
 			"epoch":         3,
 			"expiresAt":     "2030-01-02T03:04:05Z",
-			"grn":           agentGRN,
+			"grn":           botGRN,
 			"serverRootPem": "-----BEGIN CERTIFICATE-----",
 			"token":         "garam_at_xyz",
 		})
@@ -123,30 +123,30 @@ func TestMintAgentToken_ReadsAgentToken(t *testing.T) {
 		return nil
 	}
 
-	resp, err := client.MintAgentTokenWithResponse(
-		context.Background(), agentGRN,
-		&machine.MintAgentTokenParams{TokenContractVersion: "machine-token.v1"},
+	resp, err := client.MintBotAccessTokenWithResponse(
+		context.Background(), botGRN,
+		&machine.MintBotAccessTokenParams{TokenContractVersion: "machine-token.v1"},
 		machine.TokenExchange{Audience: &audience}, bearer)
 
 	require.NoError(t, err)
 	require.NotNil(t, resp.JSON201)
 	assert.Equal(t, "garam_at_xyz", resp.JSON201.Token)
-	assert.Equal(t, agentGRN, resp.JSON201.Grn)
+	assert.Equal(t, botGRN, resp.JSON201.Grn)
 	assert.Equal(t, 3, resp.JSON201.Epoch)
 	assert.Equal(t, 2030, resp.JSON201.ExpiresAt.Year())
 }
 
-func TestMintAgentToken_ReadsRefusal(t *testing.T) {
+func TestMintBotAccessToken_ReadsRefusal(t *testing.T) {
 	client := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, http.StatusForbidden, map[string]any{
 			"kind":    "permission_denied",
-			"message": "agent not held",
+			"message": "bot not held",
 		})
 	})
 
-	resp, err := client.MintAgentTokenWithResponse(
-		context.Background(), agentGRN,
-		&machine.MintAgentTokenParams{TokenContractVersion: "machine-token.v1"},
+	resp, err := client.MintBotAccessTokenWithResponse(
+		context.Background(), botGRN,
+		&machine.MintBotAccessTokenParams{TokenContractVersion: "machine-token.v1"},
 		machine.TokenExchange{})
 
 	require.NoError(t, err)
@@ -159,7 +159,7 @@ func TestMintAgentToken_ReadsRefusal(t *testing.T) {
 func TestReportProvisioningState_ReadsNoContent(t *testing.T) {
 	client := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPost, r.Method)
-		assert.Equal(t, "/agents/"+agentGRN+"/provisioning-state", r.URL.Path)
+		assert.Equal(t, "/bots/"+botGRN+"/provisioning-state", r.URL.Path)
 		var body machine.ProvisioningStateReport
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		assert.Equal(t, 4, body.Epoch)
@@ -168,7 +168,7 @@ func TestReportProvisioningState_ReadsNoContent(t *testing.T) {
 	})
 
 	resp, err := client.ReportProvisioningStateWithResponse(
-		context.Background(), agentGRN,
+		context.Background(), botGRN,
 		machine.ProvisioningStateReport{Epoch: 4, State: machine.ProvisioningStateReady})
 
 	require.NoError(t, err)
@@ -185,7 +185,7 @@ func TestReportProvisioningState_ReadsStaleEpoch(t *testing.T) {
 	})
 
 	resp, err := client.ReportProvisioningStateWithResponse(
-		context.Background(), agentGRN,
+		context.Background(), botGRN,
 		machine.ProvisioningStateReport{Epoch: 1, State: machine.ProvisioningStateReady})
 
 	require.NoError(t, err)

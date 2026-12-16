@@ -11,9 +11,10 @@ import (
 )
 
 // TestGaram_TheBuiltClientStartsAndExitsByKind builds the client binary
-// and runs it twice: `--help` lists the user commands, and `whoami`
-// with no credentials file ends with the exit code for "not signed in"
-// (ADR-0122), which only main's wiring of ExitCode gives the process.
+// and runs it twice: `--help` lists the user commands and not the
+// agents command bots replaced, and `whoami` with no credentials file
+// ends with the exit code for "not signed in" (ADR-0122), which only
+// main's wiring of ExitCode gives the process.
 func TestGaram_TheBuiltClientStartsAndExitsByKind(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "garam")
 	out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput()
@@ -21,10 +22,11 @@ func TestGaram_TheBuiltClientStartsAndExitsByKind(t *testing.T) {
 
 	help, err := exec.Command(bin, "--help").Output()
 	require.NoError(t, err)
-	for _, name := range []string{"login", "logout", "whoami", "orgs", "agents", "operators"} {
+	for _, name := range []string{"login", "logout", "whoami", "orgs", "bots", "operators"} {
 		assert.Contains(t, string(help), "  "+name+" ", "--help lists %s", name)
 	}
 	assert.NotContains(t, string(help), "  serve ", "the server commands are not the client's")
+	assert.NotContains(t, string(help), "  agents ", "bots replaced the agents command with no alias (ADR-0330)")
 
 	whoami := exec.Command(bin, "whoami")
 	whoami.Env = []string{"XDG_CONFIG_HOME=" + t.TempDir(), "GARAM_ENDPOINT=http://127.0.0.1:1"}

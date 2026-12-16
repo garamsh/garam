@@ -1,7 +1,7 @@
 // Package cli owns the cobra command tree for the garam client binary,
 // the one client CLI of every service (ADR-0120, ADR-0133): the user
 // commands a person signs in and reads garam's objects with —
-// `login`, `logout`, `whoami`, `orgs`, `operators`, `agents` — the
+// `login`, `logout`, `whoami`, `orgs`, `operators`, `bots` — the
 // commands derived from the platform's browser API (ADR-0122). They
 // reach the service through its SDK under lib/. Commands are
 // constructed here; cmd/garam only executes the root.
@@ -33,7 +33,7 @@ func NewRootCommand() *cobra.Command {
 	}
 	for _, user := range []*cobra.Command{
 		newLoginCommand(), newLogoutCommand(), newWhoamiCommand(),
-		newOrgsCommand(), newAgentsCommand(),
+		newOrgsCommand(), newBotsCommand(),
 	} {
 		root.AddCommand(user)
 	}

@@ -105,7 +105,7 @@ func (s *service) Host(ctx context.Context, request string) (Hosting, error) {
 	if !held {
 		h = Hosting{
 			ID: rand.Text(), Request: q.ID, Organization: q.Organization, Name: q.Name, SOUL: q.SOUL,
-			Agent: q.Bot, State: StateHosting, CreatedAt: s.now().UTC(),
+			Record: q.Bot, State: StateHosting, CreatedAt: s.now().UTC(),
 		}
 		if err := s.repository.Add(ctx, h); err != nil {
 			return Hosting{}, err
@@ -201,7 +201,7 @@ func (s *service) approve(ctx context.Context, h Hosting) (Hosting, error) {
 	if err != nil {
 		return h, err
 	}
-	h.Agent, h.Supervisor, h.EnrollmentURL, h.Approved = approved.Agent, approved.Supervisor, approved.EnrollmentURL, true
+	h.Record, h.Supervisor, h.EnrollmentURL, h.Approved = approved.Record, approved.Supervisor, approved.EnrollmentURL, true
 	return h, s.repository.Save(ctx, h)
 }
 

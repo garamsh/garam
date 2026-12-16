@@ -8,7 +8,7 @@ It holds a second client, the package `machine`
 (`github.com/garamsh/garam/lib/platform-sdk-go/machine`), generated
 from `platform/api/machine.yaml`, the machine listener's specification,
 for a caller of that listener: `exchangeClientAssertion`,
-`mintAgentToken`, `reportProvisioningState` and the rest of its
+`mintBotAccessToken`, `reportProvisioningState` and the rest of its
 operations. It is a package of its own because both specifications name
 operations and schemas alike. Its test is `machine/client_test.go`.
 

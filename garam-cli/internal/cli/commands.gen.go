@@ -139,7 +139,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrgDeletionPreview", Method: "GET", Path: "/v1/orgs/{org}/deletion-preview",
 		Words: []string{"orgs"}, Verb: "deletion-preview", Short: "What deleting the organization would destroy. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.agents", "counts.operators"},
+		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.bots", "counts.operators"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgDeletionPreviewRequest(server, path[0])
 		},
@@ -372,9 +372,9 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listAgentEvents", Method: "GET", Path: "/v1/orgs/{org}/agents/{agent}/events",
-		Words: []string{"agents", "events"}, Verb: "list", Short: "List an agent's recent changes of state. Requires the `member` role.",
-		Args: []string{"agent"}, FromOrg: true,
+		ID: "listBotEvents", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/events",
+		Words: []string{"bots", "events"}, Verb: "list", Short: "List a bot's recent changes of state. Requires the `member` role.",
+		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
@@ -382,20 +382,20 @@ var apiOperations = []apiOperation{
 		Columns: []string{"at", "kind", "state", "previous"},
 		Rows:    "events",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListAgentEventsRequest(server, path[0], path[1], nil)
+			return sdk.NewListBotEventsRequest(server, path[0], path[1], nil)
 		},
 	},
 	{
-		ID: "setAgentContact", Method: "PUT", Path: "/v1/orgs/{org}/agents/{agent}/contact",
-		Words: []string{"agents", "contact"}, Verb: "set", Short: "Make an agent's contact public or private. Requires `iam:bot.configure`.",
-		Args: []string{"agent"}, FromOrg: true,
+		ID: "setBotContact", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/contact",
+		Words: []string{"bots", "contact"}, Verb: "set", Short: "Make a bot's contact public or private. Requires `iam:bot.configure`.",
+		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "public", In: "body", Kind: "boolean", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"grn", "contactPublic", "name", "orgGrn", "provisioningState", "runtimeState", "assignment.assigneeGrn", "assignment.epoch", "assignment.since", "generation", "createdAt", "updatedAt", "provisioningSince", "runtimeSince"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewSetAgentContactRequestWithBody(server, path[0], path[1], contentType, body)
+			return sdk.NewSetBotContactRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{
@@ -731,7 +731,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "acceptBotCreationRequest", Method: "POST", Path: "/v1/me/bot-creation-requests/{request}/accept",
-		Words: []string{"me", "bot-creation-requests"}, Verb: "accept", Short: "Accept a request, which creates the bot as an agent of the organization.",
+		Words: []string{"me", "bot-creation-requests"}, Verb: "accept", Short: "Accept a request, which creates the bot in the organization.",
 		Args: []string{"request"}, FromOrg: false,
 		Columns: []string{"id", "org", "name", "soul", "state", "ownedBy", "bot", "person.grn", "person.name", "requestedBy.grn", "requestedBy.name", "createdAt", "expiresAt", "decidedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -758,7 +758,7 @@ var apiOperations = []apiOperation{
 			{Name: "secretSha256", In: "body", Kind: "string", Required: true, Help: "SHA-256 of the bootstrap secret the PC keeps."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "agentGrn", "supervisorGrn", "hostName", "expiresAt", "spent", "enrollmentUrl"},
+		Columns:  []string{"id", "botGrn", "supervisorGrn", "hostName", "expiresAt", "spent", "enrollmentUrl"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewHostBotCreationRequestRequestWithBody(server, path[0], contentType, body)
 		},

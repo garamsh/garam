@@ -38,7 +38,7 @@ func (p HostedBots) Approve(ctx context.Context, request string, a hostedbot.App
 	if err != nil {
 		return hostedbot.Approved{}, err
 	}
-	return hostedbot.Approved{Agent: e.Agent, Supervisor: e.Supervisor, EnrollmentURL: e.EnrollmentURL}, nil
+	return hostedbot.Approved{Record: e.Record, Supervisor: e.Supervisor, EnrollmentURL: e.EnrollmentURL}, nil
 }
 
 // Enroll implements hostedbot.Platform.

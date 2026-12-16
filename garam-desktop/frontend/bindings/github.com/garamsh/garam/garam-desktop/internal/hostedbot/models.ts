@@ -19,11 +19,11 @@ export interface Hosting {
     "name": string;
 
     /**
-     * Agent is the GRN of the bot the acceptance created, and
+     * Record is the GRN of the bot record the acceptance created, and
      * Supervisor the GRN of this PC's supervisor of it, both empty
      * before the approval.
      */
-    "agent": string;
+    "record": string;
     "supervisor": string;
 
     /**

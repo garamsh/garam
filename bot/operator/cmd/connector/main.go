@@ -147,15 +147,13 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("build the Kubernetes client: %w", err)
 	}
-	mvmd, err := mvmdProvider(o.mvmd, kube, o.releaseNamespace, log)
+	machines, err := mvmdProvider(o.mvmd, kube, o.releaseNamespace, log)
 	if err != nil {
 		return err
 	}
-	if mvmd != nil {
-		if err := mvmd.Establish(ctx); err != nil {
-			return fmt.Errorf("establish the mvmd Machine provider: %w", err)
-		}
-		log.Info("the mvmd Machine provider is established")
+	var mvmd *reachedProvider
+	if machines != nil {
+		mvmd = reaching(machines, reachFirst, reachLast, log)
 	}
 	objects, err := kubeobjects.New(restConfig, namespaces)
 	if err != nil {

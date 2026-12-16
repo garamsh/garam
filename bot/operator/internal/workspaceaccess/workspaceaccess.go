@@ -71,6 +71,17 @@ var (
 	errServerDials       = errors.New("the server's dials are at their cap")
 )
 
+// UnreachedError is a place's provider that cannot reach its backend now, as the mvmd Machine provider
+// answers until the connector reaches mvmd (#2981), from Create and Get. It is no refusal of the
+// workspace: an acquire or a read answers it unknown, Reason saying why and Retry-After Wait. Reason is
+// the answer's own words, so it names nothing of the backend's address or failure.
+type UnreachedError struct {
+	Reason string
+	Wait   time.Duration
+}
+
+func (e UnreachedError) Error() string { return e.Reason }
+
 // limitedError is a limit reached, with how long to wait (LIMIT-1 to LIMIT-3).
 type limitedError struct {
 	what string

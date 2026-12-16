@@ -431,13 +431,19 @@ func keys[V any](m map[string]V) []string {
 	return out
 }
 
+// apiVersion is the prefix every path of the browser API carries
+// (ADR-0327). It versions the contract and names nothing a command
+// acts on, so no command word comes from it.
+const apiVersion = "/v1"
+
 // derive names an operation's command: the nouns are the path's static
-// segments, the verb is the operationId's first word, and the path
-// parameters are its arguments. Under /orgs/{org}/..., the org is the
-// one the command acts in, read from --org or the saved default.
+// segments after the version, the verb is the operationId's first word,
+// and the path parameters are its arguments. Under /orgs/{org}/..., the
+// org is the one the command acts in, read from --org or the saved
+// default.
 func derive(o operation, cfg config) command {
 	c := command{operation: o, Verb: camel.FindString(o.ID), Secrets: cfg.Secrets[o.ID], Headers: map[string]string{}}
-	segments := strings.Split(strings.Trim(o.Path, "/"), "/")
+	segments := strings.Split(strings.Trim(strings.TrimPrefix(o.Path, apiVersion), "/"), "/")
 	for i, seg := range segments {
 		if strings.HasPrefix(seg, "{") {
 			name := strings.Trim(seg, "{}")

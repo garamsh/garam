@@ -69,22 +69,22 @@ func (f *api) installation(org string) map[string]any {
 func (f *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	switch path {
-	case "/auth/device":
+	case "/v1/auth/device":
 		reply(w, 200, map[string]any{"device_code": "d", "user_code": "ABCD", "verification_uri": "/device",
 			"verification_uri_complete": "/device", "expires_in": 600, "interval": 0})
 		return
-	case "/auth/device/token":
+	case "/v1/auth/device/token":
 		reply(w, 200, map[string]any{"access_token": "access-1", "token_type": "Bearer", "expires_in": 3600,
 			"refresh_token": "refresh-1", "refresh_token_expires_in": 86400})
 		return
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	parts := strings.Split(strings.Trim(path, "/"), "/")
-	forbidden := func() { reply(w, 403, map[string]any{"kind": "x", "message": "not allowed"}) }
-	missing := func() { reply(w, 404, map[string]any{"kind": "x", "message": "no such installation"}) }
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(path, "/v1"), "/"), "/")
+	forbidden := func() { reply(w, 403, map[string]any{"kind": "x", "detail": "not allowed"}) }
+	missing := func() { reply(w, 404, map[string]any{"kind": "x", "detail": "no such installation"}) }
 	switch {
-	case path == "/orgs":
+	case path == "/v1/orgs":
 		out := []map[string]any{}
 		for _, o := range f.orgs {
 			out = append(out, map[string]any{"grn": grn.Org(o).String(), "name": o + " Inc", "createdAt": time.Unix(0, 0)})

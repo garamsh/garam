@@ -59,7 +59,7 @@ func TestPlaceOnCluster_PlacesANewBotThenWritesItsNextGeneration(t *testing.T) {
 	var writes []string
 	for _, change := range f.changes {
 		method := strings.Fields(change)[0]
-		if strings.Contains(change, "/me/default-cluster/declarations") && method != "GET" {
+		if strings.Contains(change, "/v1/me/default-cluster/declarations") && method != "GET" {
 			writes = append(writes, method)
 		}
 	}
@@ -255,7 +255,7 @@ func TestPlaceOnClusterAt_WritesUnderTheRegisteredInstanceAndNotTheDefaultRoute(
 
 	require.NotEmpty(t, f.changes)
 	for _, change := range f.changes {
-		assert.Contains(t, change, "/me/installations/garam-bot-connector/instances/lab1/declarations", change)
+		assert.Contains(t, change, "/v1/me/installations/garam-bot-connector/instances/lab1/declarations", change)
 		assert.NotContains(t, change, "default-cluster", change)
 	}
 }

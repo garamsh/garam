@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/auth/login/{provider}": {
+    "/v1/auth/login/{provider}": {
         parameters: {
             query?: never;
             header?: never;
@@ -28,7 +28,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/callback/{provider}": {
+    "/v1/auth/callback/{provider}": {
         parameters: {
             query?: never;
             header?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Complete the OAuth authorization code flow.
-         * @description Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path the login was started with (`POST /auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+         * @description Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
          */
         get: operations["oauthCallback"];
         put?: never;
@@ -52,7 +52,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/logout": {
+    "/v1/auth/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -69,7 +69,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/handoff": {
+    "/v1/auth/handoff": {
         parameters: {
             query?: never;
             header?: never;
@@ -80,7 +80,7 @@ export interface paths {
         put?: never;
         /**
          * Hand the current sign-in to another of garam's apps.
-         * @description Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
+         * @description Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
          */
         post: operations["issueSessionHandoff"];
         delete?: never;
@@ -89,7 +89,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/handoff/redeem": {
+    "/v1/auth/handoff/redeem": {
         parameters: {
             query?: never;
             header?: never;
@@ -100,7 +100,7 @@ export interface paths {
         put?: never;
         /**
          * Redeem a handoff code for a session on this host.
-         * @description Spends a code `POST /auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
+         * @description Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
          */
         post: operations["redeemSessionHandoff"];
         delete?: never;
@@ -109,7 +109,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/providers": {
+    "/v1/auth/providers": {
         parameters: {
             query?: never;
             header?: never;
@@ -118,7 +118,7 @@ export interface paths {
         };
         /**
          * List the enabled sign-in providers.
-         * @description Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/auth/login/{provider}` is generic and answers 404 for a provider nothing registered.
+         * @description Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered.
          */
         get: operations["listProviders"];
         put?: never;
@@ -129,7 +129,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/password/register": {
+    "/v1/auth/password/register": {
         parameters: {
             query?: never;
             header?: never;
@@ -149,7 +149,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/password/login": {
+    "/v1/auth/password/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -169,7 +169,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/device": {
+    "/v1/auth/device": {
         parameters: {
             query?: never;
             header?: never;
@@ -191,7 +191,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/device/token": {
+    "/v1/auth/device/token": {
         parameters: {
             query?: never;
             header?: never;
@@ -214,7 +214,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/device/approval": {
+    "/v1/auth/device/approval": {
         parameters: {
             query?: never;
             header?: never;
@@ -295,7 +295,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/sessions": {
+    "/v1/me/sessions": {
         parameters: {
             query?: never;
             header?: never;
@@ -315,7 +315,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/sessions/{session}": {
+    "/v1/me/sessions/{session}": {
         parameters: {
             query?: never;
             header?: never;
@@ -335,7 +335,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me": {
+    "/v1/me": {
         parameters: {
             query?: never;
             header?: never;
@@ -356,7 +356,7 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
-    "/me/preferences": {
+    "/v1/me/preferences": {
         parameters: {
             query?: never;
             header?: never;
@@ -380,7 +380,7 @@ export interface paths {
         patch: operations["updateMyPreferences"];
         trace?: never;
     };
-    "/registry": {
+    "/v1/registry": {
         parameters: {
             query?: never;
             header?: never;
@@ -400,7 +400,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/registry/grn": {
+    "/v1/registry/grn": {
         parameters: {
             query?: never;
             header?: never;
@@ -420,7 +420,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs": {
+    "/v1/orgs": {
         parameters: {
             query?: never;
             header?: never;
@@ -441,7 +441,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}": {
+    "/v1/orgs/{org}": {
         parameters: {
             query?: never;
             header?: never;
@@ -460,7 +460,7 @@ export interface paths {
         patch: operations["updateOrg"];
         trace?: never;
     };
-    "/orgs/{org}/deletion-preview": {
+    "/v1/orgs/{org}/deletion-preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -482,7 +482,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/permission-checks": {
+    "/v1/orgs/{org}/permission-checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -508,7 +508,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/permission-explanation": {
+    "/v1/orgs/{org}/permission-explanation": {
         parameters: {
             query?: never;
             header?: never;
@@ -536,7 +536,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/permission-holders": {
+    "/v1/orgs/{org}/permission-holders": {
         parameters: {
             query?: never;
             header?: never;
@@ -562,7 +562,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/search": {
+    "/v1/orgs/{org}/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -586,7 +586,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/members": {
+    "/v1/orgs/{org}/members": {
         parameters: {
             query?: never;
             header?: never;
@@ -603,7 +603,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/members/{member}": {
+    "/v1/orgs/{org}/members/{member}": {
         parameters: {
             query?: never;
             header?: never;
@@ -627,7 +627,7 @@ export interface paths {
         patch: operations["updateOrgMember"];
         trace?: never;
     };
-    "/orgs/{org}/leave": {
+    "/v1/orgs/{org}/leave": {
         parameters: {
             query?: never;
             header?: never;
@@ -647,7 +647,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/transfer-ownership": {
+    "/v1/orgs/{org}/transfer-ownership": {
         parameters: {
             query?: never;
             header?: never;
@@ -667,7 +667,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/groups": {
+    "/v1/orgs/{org}/groups": {
         parameters: {
             query?: never;
             header?: never;
@@ -688,7 +688,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/groups/{group}": {
+    "/v1/orgs/{org}/groups/{group}": {
         parameters: {
             query?: never;
             header?: never;
@@ -707,7 +707,7 @@ export interface paths {
         patch: operations["updateGroup"];
         trace?: never;
     };
-    "/orgs/{org}/groups/{group}/members": {
+    "/v1/orgs/{org}/groups/{group}/members": {
         parameters: {
             query?: never;
             header?: never;
@@ -728,7 +728,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/groups/{group}/members/{member}": {
+    "/v1/orgs/{org}/groups/{group}/members/{member}": {
         parameters: {
             query?: never;
             header?: never;
@@ -748,7 +748,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/projects": {
+    "/v1/orgs/{org}/projects": {
         parameters: {
             query?: never;
             header?: never;
@@ -769,7 +769,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/projects/{project}": {
+    "/v1/orgs/{org}/projects/{project}": {
         parameters: {
             query?: never;
             header?: never;
@@ -788,7 +788,7 @@ export interface paths {
         patch: operations["updateProject"];
         trace?: never;
     };
-    "/orgs/{org}/projects/{project}/members": {
+    "/v1/orgs/{org}/projects/{project}/members": {
         parameters: {
             query?: never;
             header?: never;
@@ -809,7 +809,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/projects/{project}/members/{member}": {
+    "/v1/orgs/{org}/projects/{project}/members/{member}": {
         parameters: {
             query?: never;
             header?: never;
@@ -829,7 +829,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agents": {
+    "/v1/orgs/{org}/agents": {
         parameters: {
             query?: never;
             header?: never;
@@ -849,7 +849,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agents/{agent}/events": {
+    "/v1/orgs/{org}/agents/{agent}/events": {
         parameters: {
             query?: never;
             header?: never;
@@ -869,7 +869,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agents/{agent}": {
+    "/v1/orgs/{org}/agents/{agent}": {
         parameters: {
             query?: never;
             header?: never;
@@ -890,7 +890,7 @@ export interface paths {
         patch: operations["renameAgent"];
         trace?: never;
     };
-    "/orgs/{org}/agents/{agent}/contact": {
+    "/v1/orgs/{org}/agents/{agent}/contact": {
         parameters: {
             query?: never;
             header?: never;
@@ -910,7 +910,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agents/{agent}/watch": {
+    "/v1/orgs/{org}/agents/{agent}/watch": {
         parameters: {
             query?: never;
             header?: never;
@@ -932,7 +932,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agent-enrollments": {
+    "/v1/orgs/{org}/agent-enrollments": {
         parameters: {
             query?: never;
             header?: never;
@@ -962,7 +962,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agent-enrollments/{enrollment}": {
+    "/v1/orgs/{org}/agent-enrollments/{enrollment}": {
         parameters: {
             query?: never;
             header?: never;
@@ -982,7 +982,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agent-supervisors": {
+    "/v1/orgs/{org}/agent-supervisors": {
         parameters: {
             query?: never;
             header?: never;
@@ -1004,7 +1004,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/agent-supervisors/{supervisor}": {
+    "/v1/orgs/{org}/agent-supervisors/{supervisor}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1024,7 +1024,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/credential-events": {
+    "/v1/orgs/{org}/credential-events": {
         parameters: {
             query?: never;
             header?: never;
@@ -1050,7 +1050,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/send-events": {
+    "/v1/orgs/{org}/send-events": {
         parameters: {
             query?: never;
             header?: never;
@@ -1072,7 +1072,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/change-events": {
+    "/v1/orgs/{org}/change-events": {
         parameters: {
             query?: never;
             header?: never;
@@ -1094,7 +1094,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/apps": {
+    "/v1/orgs/{org}/apps": {
         parameters: {
             query?: never;
             header?: never;
@@ -1118,7 +1118,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/apps/{app}": {
+    "/v1/orgs/{org}/apps/{app}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1146,7 +1146,7 @@ export interface paths {
         patch: operations["updateApp"];
         trace?: never;
     };
-    "/orgs/{org}/apps/{app}/keys": {
+    "/v1/orgs/{org}/apps/{app}/keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -1170,7 +1170,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/apps/{app}/keys/{kid}": {
+    "/v1/orgs/{org}/apps/{app}/keys/{kid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1190,7 +1190,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/accept": {
+    "/v1/orgs/{org}/installations/{installation}/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1210,7 +1210,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations": {
+    "/v1/orgs/{org}/installations": {
         parameters: {
             query?: never;
             header?: never;
@@ -1234,7 +1234,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}": {
+    "/v1/orgs/{org}/installations/{installation}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1258,7 +1258,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/bot-hosting": {
+    "/v1/orgs/{org}/installations/{installation}/bot-hosting": {
         parameters: {
             query?: never;
             header?: never;
@@ -1282,7 +1282,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances": {
+    "/v1/orgs/{org}/installations/{installation}/instances": {
         parameters: {
             query?: never;
             header?: never;
@@ -1306,7 +1306,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances/{instance}": {
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1334,7 +1334,7 @@ export interface paths {
         patch: operations["updateInstance"];
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances/{instance}/registration-token": {
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}/registration-token": {
         parameters: {
             query?: never;
             header?: never;
@@ -1354,7 +1354,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances/{instance}/keys": {
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}/keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -1374,7 +1374,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances/{instance}/keys/{kid}": {
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}/keys/{kid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1394,7 +1394,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/bot-replies": {
+    "/v1/me/bot-replies": {
         parameters: {
             query?: never;
             header?: never;
@@ -1414,7 +1414,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/bot-creation-requests": {
+    "/v1/orgs/{org}/bot-creation-requests": {
         parameters: {
             query?: never;
             header?: never;
@@ -1438,7 +1438,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/bot-creation-requests/{request}/withdraw": {
+    "/v1/orgs/{org}/bot-creation-requests/{request}/withdraw": {
         parameters: {
             query?: never;
             header?: never;
@@ -1455,7 +1455,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/bot-creation-requests": {
+    "/v1/me/bot-creation-requests": {
         parameters: {
             query?: never;
             header?: never;
@@ -1475,7 +1475,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/bot-creation-requests/{request}/accept": {
+    "/v1/me/bot-creation-requests/{request}/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1495,7 +1495,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/bot-creation-requests/{request}/refuse": {
+    "/v1/me/bot-creation-requests/{request}/refuse": {
         parameters: {
             query?: never;
             header?: never;
@@ -1512,7 +1512,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/bot-creation-requests/{request}/host": {
+    "/v1/me/bot-creation-requests/{request}/host": {
         parameters: {
             query?: never;
             header?: never;
@@ -1536,7 +1536,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/bot-creation-requests/{request}/host/isolation": {
+    "/v1/me/bot-creation-requests/{request}/host/isolation": {
         parameters: {
             query?: never;
             header?: never;
@@ -1556,7 +1556,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots": {
+    "/v1/orgs/{org}/registered-bots": {
         parameters: {
             query?: never;
             header?: never;
@@ -1580,7 +1580,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/bot-registrations": {
+    "/v1/orgs/{org}/bot-registrations": {
         parameters: {
             query?: never;
             header?: never;
@@ -1604,7 +1604,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}": {
+    "/v1/orgs/{org}/registered-bots/{bot}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1628,7 +1628,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/soul": {
+    "/v1/orgs/{org}/registered-bots/{bot}/soul": {
         parameters: {
             query?: never;
             header?: never;
@@ -1648,7 +1648,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/approval": {
+    "/v1/orgs/{org}/registered-bots/{bot}/approval": {
         parameters: {
             query?: never;
             header?: never;
@@ -1668,7 +1668,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/answer": {
+    "/v1/orgs/{org}/registered-bots/{bot}/answer": {
         parameters: {
             query?: never;
             header?: never;
@@ -1688,7 +1688,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/isolation": {
+    "/v1/orgs/{org}/registered-bots/{bot}/isolation": {
         parameters: {
             query?: never;
             header?: never;
@@ -1708,7 +1708,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/runs-on": {
+    "/v1/orgs/{org}/registered-bots/{bot}/runs-on": {
         parameters: {
             query?: never;
             header?: never;
@@ -1728,7 +1728,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/mail": {
+    "/v1/orgs/{org}/registered-bots/{bot}/mail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1752,7 +1752,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/chat": {
+    "/v1/orgs/{org}/registered-bots/{bot}/chat": {
         parameters: {
             query?: never;
             header?: never;
@@ -1772,7 +1772,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/chat/messages": {
+    "/v1/orgs/{org}/registered-bots/{bot}/chat/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -1796,7 +1796,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/chat/read": {
+    "/v1/orgs/{org}/registered-bots/{bot}/chat/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -1816,7 +1816,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/credential": {
+    "/v1/orgs/{org}/registered-bots/{bot}/credential": {
         parameters: {
             query?: never;
             header?: never;
@@ -1836,7 +1836,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking": {
+    "/v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking": {
         parameters: {
             query?: never;
             header?: never;
@@ -1856,7 +1856,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply": {
+    "/v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply": {
         parameters: {
             query?: never;
             header?: never;
@@ -1876,7 +1876,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/presence": {
+    "/v1/orgs/{org}/registered-bots/{bot}/presence": {
         parameters: {
             query?: never;
             header?: never;
@@ -1896,7 +1896,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/access": {
+    "/v1/orgs/{org}/registered-bots/{bot}/access": {
         parameters: {
             query?: never;
             header?: never;
@@ -1920,7 +1920,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bot-access": {
+    "/v1/orgs/{org}/registered-bot-access": {
         parameters: {
             query?: never;
             header?: never;
@@ -1940,7 +1940,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/events": {
+    "/v1/orgs/{org}/events": {
         parameters: {
             query?: never;
             header?: never;
@@ -1960,7 +1960,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/mail": {
+    "/v1/orgs/{org}/mail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1980,7 +1980,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/org-mail": {
+    "/v1/me/org-mail": {
         parameters: {
             query?: never;
             header?: never;
@@ -2000,7 +2000,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/model-keys": {
+    "/v1/orgs/{org}/model-keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -2020,7 +2020,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/model-keys/{modelKey}": {
+    "/v1/orgs/{org}/model-keys/{modelKey}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2044,7 +2044,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/bot-usage": {
+    "/v1/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
             header?: never;
@@ -2064,7 +2064,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/bots/{bot}/availability": {
+    "/v1/orgs/{org}/bots/{bot}/availability": {
         parameters: {
             query?: never;
             header?: never;
@@ -2085,7 +2085,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/bots/{bot}/start": {
+    "/v1/orgs/{org}/bots/{bot}/start": {
         parameters: {
             query?: never;
             header?: never;
@@ -2105,7 +2105,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/bots/{bot}/permission-checks": {
+    "/v1/orgs/{org}/bots/{bot}/permission-checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -2125,7 +2125,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances/{instance}/report": {
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}/report": {
         parameters: {
             query?: never;
             header?: never;
@@ -2145,7 +2145,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances/{instance}/declarations": {
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations": {
         parameters: {
             query?: never;
             header?: never;
@@ -2169,7 +2169,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}": {
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2197,7 +2197,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/installations": {
+    "/v1/me/installations": {
         parameters: {
             query?: never;
             header?: never;
@@ -2221,7 +2221,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/installations/{installation}": {
+    "/v1/me/installations/{installation}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2245,7 +2245,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/installations/{installation}/instances": {
+    "/v1/me/installations/{installation}/instances": {
         parameters: {
             query?: never;
             header?: never;
@@ -2269,7 +2269,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/installations/{installation}/instances/{instance}": {
+    "/v1/me/installations/{installation}/instances/{instance}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2293,7 +2293,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/installations/{installation}/instances/{instance}/registration-token": {
+    "/v1/me/installations/{installation}/instances/{instance}/registration-token": {
         parameters: {
             query?: never;
             header?: never;
@@ -2313,7 +2313,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/installations/{installation}/instances/{instance}/declarations": {
+    "/v1/me/installations/{installation}/instances/{instance}/declarations": {
         parameters: {
             query?: never;
             header?: never;
@@ -2337,7 +2337,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/installations/{installation}/instances/{instance}/declarations/{declaration}": {
+    "/v1/me/installations/{installation}/instances/{instance}/declarations/{declaration}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2365,7 +2365,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/default-cluster/declarations": {
+    "/v1/me/default-cluster/declarations": {
         parameters: {
             query?: never;
             header?: never;
@@ -2389,7 +2389,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/default-cluster/declarations/{declaration}": {
+    "/v1/me/default-cluster/declarations/{declaration}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2411,7 +2411,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/operators": {
+    "/v1/orgs/{org}/operators": {
         parameters: {
             query?: never;
             header?: never;
@@ -2437,7 +2437,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/operators/{operator}": {
+    "/v1/orgs/{org}/operators/{operator}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2467,7 +2467,7 @@ export interface paths {
         patch: operations["updateOperator"];
         trace?: never;
     };
-    "/orgs/{org}/operators/{operator}/keys": {
+    "/v1/orgs/{org}/operators/{operator}/keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -2494,7 +2494,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/operators/{operator}/keys/{kid}": {
+    "/v1/orgs/{org}/operators/{operator}/keys/{kid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2514,7 +2514,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/operators/{operator}/delegation": {
+    "/v1/orgs/{org}/operators/{operator}/delegation": {
         parameters: {
             query?: never;
             header?: never;
@@ -2542,7 +2542,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/operators/{operator}/manager": {
+    "/v1/orgs/{org}/operators/{operator}/manager": {
         parameters: {
             query?: never;
             header?: never;
@@ -2562,7 +2562,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/operators/{operator}/control-endpoint": {
+    "/v1/orgs/{org}/operators/{operator}/control-endpoint": {
         parameters: {
             query?: never;
             header?: never;
@@ -2586,7 +2586,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/operation-authorities": {
+    "/v1/orgs/{org}/operation-authorities": {
         parameters: {
             query?: never;
             header?: never;
@@ -2612,7 +2612,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/iam-policies": {
+    "/v1/orgs/{org}/iam-policies": {
         parameters: {
             query?: never;
             header?: never;
@@ -2636,7 +2636,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/iam-policies/{iamPolicy}": {
+    "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2657,7 +2657,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/iam-policies/{iamPolicy}/versions": {
+    "/v1/orgs/{org}/iam-policies/{iamPolicy}/versions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2677,7 +2677,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/iam-policies/{iamPolicy}/activate": {
+    "/v1/orgs/{org}/iam-policies/{iamPolicy}/activate": {
         parameters: {
             query?: never;
             header?: never;
@@ -2697,7 +2697,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/iam-policies/{iamPolicy}/rollback": {
+    "/v1/orgs/{org}/iam-policies/{iamPolicy}/rollback": {
         parameters: {
             query?: never;
             header?: never;
@@ -2714,7 +2714,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/audit-records": {
+    "/v1/orgs/{org}/audit-records": {
         parameters: {
             query?: never;
             header?: never;
@@ -2734,7 +2734,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/invitations": {
+    "/v1/orgs/{org}/invitations": {
         parameters: {
             query?: never;
             header?: never;
@@ -2749,7 +2749,7 @@ export interface paths {
         put?: never;
         /**
          * Create an invitation. Requires the `admin` role.
-         * @description Returns an invitation token. A signed-in user who presents the token to `/invitations/{token}/accept` joins the org with the role chosen here.
+         * @description Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
          */
         post: operations["createInvitation"];
         delete?: never;
@@ -2758,7 +2758,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/invitations/{invitation}": {
+    "/v1/orgs/{org}/invitations/{invitation}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2778,7 +2778,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/invitations/{token}": {
+    "/v1/invitations/{token}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2798,7 +2798,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/invitations/{token}/accept": {
+    "/v1/invitations/{token}/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -2818,7 +2818,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/chat": {
+    "/v1/orgs/{org}/chat": {
         parameters: {
             query?: never;
             header?: never;
@@ -2838,7 +2838,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/chat/messages": {
+    "/v1/orgs/{org}/chat/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -2862,7 +2862,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/chat/read": {
+    "/v1/orgs/{org}/chat/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -2882,7 +2882,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/chat/bots": {
+    "/v1/orgs/{org}/chat/bots": {
         parameters: {
             query?: never;
             header?: never;
@@ -2902,7 +2902,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes": {
+    "/v1/orgs/{org}/cowork/nodes": {
         parameters: {
             query?: never;
             header?: never;
@@ -2926,7 +2926,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}": {
+    "/v1/orgs/{org}/cowork/nodes/{node}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2954,7 +2954,7 @@ export interface paths {
         patch: operations["changeCoworkNode"];
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/move": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/move": {
         parameters: {
             query?: never;
             header?: never;
@@ -2974,7 +2974,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/restore": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -2994,7 +2994,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/purge": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/purge": {
         parameters: {
             query?: never;
             header?: never;
@@ -3014,7 +3014,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/versions": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/versions": {
         parameters: {
             query?: never;
             header?: never;
@@ -3034,7 +3034,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/versions/{version}": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/versions/{version}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3054,7 +3054,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/file": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -3078,7 +3078,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/search": {
+    "/v1/orgs/{org}/cowork/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -3098,7 +3098,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/usage": {
+    "/v1/orgs/{org}/cowork/usage": {
         parameters: {
             query?: never;
             header?: never;
@@ -3118,7 +3118,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/backlinks": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/backlinks": {
         parameters: {
             query?: never;
             header?: never;
@@ -3138,7 +3138,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/memory/{bot}": {
+    "/v1/orgs/{org}/cowork/memory/{bot}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3162,7 +3162,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/memory/{bot}/{node}": {
+    "/v1/orgs/{org}/cowork/memory/{bot}/{node}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3190,7 +3190,7 @@ export interface paths {
         patch: operations["changeCoworkMemory"];
         trace?: never;
     };
-    "/orgs/{org}/cowork/tree": {
+    "/v1/orgs/{org}/cowork/tree": {
         parameters: {
             query?: never;
             header?: never;
@@ -3210,7 +3210,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/pins": {
+    "/v1/orgs/{org}/cowork/pins": {
         parameters: {
             query?: never;
             header?: never;
@@ -3230,7 +3230,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/pin": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/pin": {
         parameters: {
             query?: never;
             header?: never;
@@ -3254,7 +3254,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/room": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/room": {
         parameters: {
             query?: never;
             header?: never;
@@ -3274,7 +3274,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/room/members": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/room/members": {
         parameters: {
             query?: never;
             header?: never;
@@ -3294,7 +3294,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/room/messages": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/room/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -3318,7 +3318,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/room/meetings": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/room/meetings": {
         parameters: {
             query?: never;
             header?: never;
@@ -3338,7 +3338,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/end": {
         parameters: {
             query?: never;
             header?: never;
@@ -3358,7 +3358,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/room/meetings/{meeting}/todos": {
         parameters: {
             query?: never;
             header?: never;
@@ -3378,7 +3378,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages": {
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/room/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -3402,7 +3402,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/my-schedule": {
+    "/v1/orgs/{org}/cowork/my-schedule": {
         parameters: {
             query?: never;
             header?: never;
@@ -3422,7 +3422,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/my-todos": {
+    "/v1/orgs/{org}/cowork/my-todos": {
         parameters: {
             query?: never;
             header?: never;
@@ -3442,7 +3442,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs": {
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/nodes/{node}/runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -3462,7 +3462,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/sharing": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/sharing": {
         parameters: {
             query?: never;
             header?: never;
@@ -3486,7 +3486,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/publication": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/publication": {
         parameters: {
             query?: never;
             header?: never;
@@ -3510,7 +3510,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/comments": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/comments": {
         parameters: {
             query?: never;
             header?: never;
@@ -3534,7 +3534,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/export": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -3554,7 +3554,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/cowork/nodes/{node}/bot-read-checks": {
+    "/v1/orgs/{org}/cowork/nodes/{node}/bot-read-checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -3574,7 +3574,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/published/{token}": {
+    "/v1/published/{token}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3594,7 +3594,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/copies": {
+    "/v1/me/cowork/copies": {
         parameters: {
             query?: never;
             header?: never;
@@ -3614,7 +3614,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/copies/{source}": {
+    "/v1/me/cowork/copies/{source}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3639,7 +3639,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/copies/{source}/shares": {
+    "/v1/me/cowork/copies/{source}/shares": {
         parameters: {
             query?: never;
             header?: never;
@@ -3659,7 +3659,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/copies/{source}/comments": {
+    "/v1/me/cowork/copies/{source}/comments": {
         parameters: {
             query?: never;
             header?: never;
@@ -3676,7 +3676,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/recipients": {
+    "/v1/me/cowork/recipients": {
         parameters: {
             query?: never;
             header?: never;
@@ -3696,7 +3696,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/shared": {
+    "/v1/me/cowork/shared": {
         parameters: {
             query?: never;
             header?: never;
@@ -3716,7 +3716,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/shared/{share}": {
+    "/v1/me/cowork/shared/{share}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3740,7 +3740,7 @@ export interface paths {
         patch: operations["changeCoworkSharedPage"];
         trace?: never;
     };
-    "/me/cowork/shared/{share}/comments": {
+    "/v1/me/cowork/shared/{share}/comments": {
         parameters: {
             query?: never;
             header?: never;
@@ -3757,7 +3757,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/cowork/shared/{share}/export": {
+    "/v1/me/cowork/shared/{share}/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -3777,7 +3777,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/cowork/shared": {
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared": {
         parameters: {
             query?: never;
             header?: never;
@@ -3797,7 +3797,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}": {
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3818,7 +3818,7 @@ export interface paths {
         patch: operations["changeBotCoworkSharedPage"];
         trace?: never;
     };
-    "/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments": {
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments": {
         parameters: {
             query?: never;
             header?: never;
@@ -3835,7 +3835,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/presence": {
+    "/v1/orgs/{org}/presence": {
         parameters: {
             query?: never;
             header?: never;
@@ -3859,7 +3859,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/work-items": {
+    "/v1/orgs/{org}/work-items": {
         parameters: {
             query?: never;
             header?: never;
@@ -3883,7 +3883,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/work-items/{item}": {
+    "/v1/orgs/{org}/work-items/{item}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3903,7 +3903,7 @@ export interface paths {
         patch: operations["changeWorkItem"];
         trace?: never;
     };
-    "/orgs/{org}/products": {
+    "/v1/orgs/{org}/products": {
         parameters: {
             query?: never;
             header?: never;
@@ -3927,7 +3927,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/products/{product}": {
+    "/v1/orgs/{org}/products/{product}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3946,7 +3946,7 @@ export interface paths {
         patch: operations["changeProduct"];
         trace?: never;
     };
-    "/orgs/{org}/products/{product}/promotion": {
+    "/v1/orgs/{org}/products/{product}/promotion": {
         parameters: {
             query?: never;
             header?: never;
@@ -3966,7 +3966,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/products/{product}/publication": {
+    "/v1/orgs/{org}/products/{product}/publication": {
         parameters: {
             query?: never;
             header?: never;
@@ -3986,7 +3986,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/products/{product}/image": {
+    "/v1/orgs/{org}/products/{product}/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -4003,7 +4003,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/products": {
+    "/v1/store/products": {
         parameters: {
             query?: never;
             header?: never;
@@ -4023,7 +4023,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/products/{product}": {
+    "/v1/store/products/{product}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4043,7 +4043,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/products/{product}/image": {
+    "/v1/store/products/{product}/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -4060,7 +4060,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/products/{product}/orders": {
+    "/v1/store/products/{product}/orders": {
         parameters: {
             query?: never;
             header?: never;
@@ -4080,7 +4080,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/orders": {
+    "/v1/store/orders": {
         parameters: {
             query?: never;
             header?: never;
@@ -4100,7 +4100,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/orders/{order}": {
+    "/v1/store/orders/{order}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4120,7 +4120,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/orders/{order}/messages": {
+    "/v1/store/orders/{order}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -4137,7 +4137,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/orders/{order}/changes": {
+    "/v1/store/orders/{order}/changes": {
         parameters: {
             query?: never;
             header?: never;
@@ -4157,7 +4157,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/orders/{order}/withdrawal": {
+    "/v1/store/orders/{order}/withdrawal": {
         parameters: {
             query?: never;
             header?: never;
@@ -4177,7 +4177,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/products/{product}/orders": {
+    "/v1/orgs/{org}/products/{product}/orders": {
         parameters: {
             query?: never;
             header?: never;
@@ -4197,7 +4197,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/files": {
+    "/v1/store/files": {
         parameters: {
             query?: never;
             header?: never;
@@ -4217,7 +4217,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/store/orders/{order}/files/{file}": {
+    "/v1/store/orders/{order}/files/{file}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4237,7 +4237,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-orders/{order}/files": {
+    "/v1/orgs/{org}/product-orders/{order}/files": {
         parameters: {
             query?: never;
             header?: never;
@@ -4257,7 +4257,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-orders/{order}/files/{file}": {
+    "/v1/orgs/{org}/product-orders/{order}/files/{file}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4278,7 +4278,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-limits": {
+    "/v1/orgs/{org}/product-limits": {
         parameters: {
             query?: never;
             header?: never;
@@ -4302,7 +4302,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-orders/{order}": {
+    "/v1/orgs/{org}/product-orders/{order}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4319,7 +4319,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-orders/{order}/messages": {
+    "/v1/orgs/{org}/product-orders/{order}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -4336,7 +4336,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/products/{product}/board": {
+    "/v1/orgs/{org}/products/{product}/board": {
         parameters: {
             query?: never;
             header?: never;
@@ -4356,7 +4356,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/products/{product}/processes": {
+    "/v1/orgs/{org}/products/{product}/processes": {
         parameters: {
             query?: never;
             header?: never;
@@ -4376,7 +4376,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-processes/{process}": {
+    "/v1/orgs/{org}/product-processes/{process}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4397,7 +4397,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-items": {
+    "/v1/orgs/{org}/product-items": {
         parameters: {
             query?: never;
             header?: never;
@@ -4417,7 +4417,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-items/{item}": {
+    "/v1/orgs/{org}/product-items/{item}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4437,7 +4437,7 @@ export interface paths {
         patch: operations["changeProductItem"];
         trace?: never;
     };
-    "/orgs/{org}/product-items/{item}/hand-on": {
+    "/v1/orgs/{org}/product-items/{item}/hand-on": {
         parameters: {
             query?: never;
             header?: never;
@@ -4457,7 +4457,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orgs/{org}/product-items/{item}/finish": {
+    "/v1/orgs/{org}/product-items/{item}/finish": {
         parameters: {
             query?: never;
             header?: never;
@@ -4875,7 +4875,7 @@ export interface components {
             action: string;
             resource?: components["schemas"]["PermissionResource"];
         };
-        /** @description A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/orgs/{org}` name it. */
+        /** @description A resource of the organization, named by its kind and the last segment of its identifier, as the paths under `/v1/orgs/{org}` name it. */
         PermissionResource: {
             type: components["schemas"]["PermissionResourceType"];
             /** @example eng */
@@ -6237,11 +6237,21 @@ export interface components {
             operationRef: string;
             grantId: string;
         };
+        /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members. */
         Error: {
+            /** @description `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was. */
+            type: string;
+            /** @description The status's reason phrase, e.g. `Not Found`. */
+            title: string;
+            /** @description The HTTP status code of this answer. */
+            status: number;
+            /** @description What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`. */
+            detail?: string;
+            /** @description The path of the request this answers. */
+            instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            message: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `message`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -7005,7 +7015,7 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["Error"];
+                "application/problem+json": components["schemas"]["Error"];
             };
         };
         /** @description Error response of a versioned contract route. */
@@ -7015,7 +7025,7 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["Error"];
+                "application/problem+json": components["schemas"]["Error"];
             };
         };
     };
@@ -9580,7 +9590,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/problem+json": components["schemas"]["Error"];
                 };
             };
         };

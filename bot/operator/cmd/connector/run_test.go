@@ -180,3 +180,50 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 }
 
 const sixtyFourZeros = "0000000000000000000000000000000000000000000000000000000000000000"
+
+// TestRun_StaysUpAndServesTheWorkspacesWithMvmdOutOfReach runs the connector with the mvmd Machine
+// provider on and orch's address one nothing listens on: the run does not end, as it did before #2981
+// while orch was down, and interface 7, the Pod place's among them, is served.
+func TestRun_StaysUpAndServesTheWorkspacesWithMvmdOutOfReach(t *testing.T) {
+	kube := startAPIServer(t)
+	machines := completeMvmd(t)
+	machines.url = "https://" + freeAddress(t)
+	require.NoError(t, os.WriteFile(machines.tokenFile, []byte("registration-token"), 0o600))
+	_, err := kube.CoreV1().Secrets(offRelease).Create(context.Background(), &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: machines.callerSecret},
+	}, metav1.CreateOptions{})
+	require.NoError(t, err)
+	address := freeAddress(t)
+	o := options{
+		releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
+		rotationPeriod: time.Hour, identitySecret: "garam-connector-identity",
+		botTokenAddress: address, botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
+		trustConfigMap: "garam-connector-trust",
+		mvmd:           machines,
+		workspaces: workspaceOptions{
+			namespace: offWorkspaces, audience: "garam-workspace",
+			helperImage:       "registry.invalid/helper:1@sha256:" + sixtyFourZeros,
+			podEnforcesEgress: true, podModelURL: "https://gateway.invalid", podToolProxyURL: "https://tools.invalid",
+			mvmdModelURL: "https://gateway.mvmd.invalid", mvmdToolProxyURL: "https://tools.mvmd.invalid",
+			maxDials: 8,
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, o, slog.New(slog.DiscardHandler)) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+			t.Errorf("run = %v", err)
+		}
+	})
+
+	client := published(t, kube)
+	status, _ := answered(t, client, http.MethodGet, "https://"+address+access.WorkspacesPath+"main", "")
+	assert.Equal(t, http.StatusUnauthorized, status, "interface 7 is served")
+	select {
+	case err := <-done:
+		t.Fatalf("run = %v with orch out of reach, want it running", err)
+	case <-time.After(3 * reachFirst):
+	}
+}

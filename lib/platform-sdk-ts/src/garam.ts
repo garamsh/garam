@@ -13,9 +13,10 @@ import type { components } from "./api";
 
 /**
  * A non-2xx response from the backend, carrying its HTTP status and the
- * `kind` its error body named (`platform/api/openapi.yaml` `Error`).
- * The two are what a refusal is told apart by; `message` is the
- * server's English, which a person reads only through `refusal`.
+ * `kind` its error body named (`platform/api/openapi.yaml` `Error`, an
+ * RFC 9457 problem). The two are what a refusal is told apart by;
+ * `message` is the problem's `detail`, the server's English, which a
+ * person reads only through `refusal`.
  */
 export class GaramApiError extends Error {
   constructor(
@@ -146,14 +147,16 @@ export function garamClient(config: GaramClientConfig) {
    * it than the body — the `Set-Cookie` a sign-in carries.
    *
    * Server-side rendering talks to the backend directly rather than
-   * through the `/api/*` rewrite, which exists for the browser.
+   * through the `/api/*` rewrite, which exists for the browser. `path`
+   * is the route without its version: every route a caller passes is
+   * under `/v1` (ADR-0327), which is put on here and nowhere else.
    */
   async function garamRequest(
     path: string,
     init?: RequestInit,
   ): Promise<Response> {
     const session = (await cookies()).get(SESSION_COOKIE);
-    const response = await fetch(`${config.apiUrl}${path}`, {
+    const response = await fetch(`${config.apiUrl}${API_VERSION}${path}`, {
       ...init,
       headers: {
         accept: "application/json",
@@ -173,10 +176,10 @@ export function garamClient(config: GaramClientConfig) {
       throw new GaramUnreachableError();
     }
     if (!response.ok) {
-      const { message, kind, reason, path } = await errorBody(response);
+      const { detail, kind, reason, path } = await errorBody(response);
       throw new GaramApiError(
         response.status,
-        message,
+        detail ?? `${response.status} ${response.statusText}`,
         kind,
         reason === undefined ? undefined : { code: reason, path },
       );
@@ -232,19 +235,31 @@ export function garamClient(config: GaramClientConfig) {
   return { garamRequest, garamFetch, garamFetchAuthenticated };
 }
 
+/**
+ * The version every route of the backend's browser API is under
+ * (ADR-0327). The issuer's OpenID Connect paths are not, and no app
+ * calls them through this client.
+ */
+export const API_VERSION = "/v1";
+
 const ErrorBodyParser = parserFor<components["schemas"]["Error"]>()(
   z.object({
+    type: z.string(),
+    title: z.string(),
+    status: z.number(),
+    detail: z.string().optional(),
+    instance: z.string().optional(),
     kind: z.string(),
-    message: z.string(),
     reason: z.string().optional(),
     path: z.string().optional(),
+    resource: z.string().optional(),
   }),
 );
 
 /**
- * Reads the backend's `{ kind, message }` error body. An answer without
- * one — a proxy's page in front of garam — keeps its status, with the
- * kind unknown and the status line as its text.
+ * Reads the backend's RFC 9457 problem body. An answer without one — a
+ * proxy's page in front of garam — keeps its status, with the kind
+ * unknown and the status line as its detail.
  */
 async function errorBody(
   response: Response,
@@ -254,7 +269,10 @@ async function errorBody(
   );
   if (parsed.success) return parsed.data;
   return {
+    type: "about:blank",
+    title: response.statusText,
+    status: response.status,
     kind: "unknown",
-    message: `${response.status} ${response.statusText}`,
+    detail: `${response.status} ${response.statusText}`,
   };
 }

@@ -238,3 +238,27 @@ func TestAcquire_GrowsTheDataVolumeWhereTheProviderCanKeepingItsData(t *testing.
 		})
 	}
 }
+
+// TestAcquire_AnswersAnUnreachedPlacesWorkspaceUnknownWhileThePodPlaceAcquires holds that a workspace of
+// a place whose provider cannot reach its backend is answered, not refused: unknown, with the provider's
+// reason and wait, on an acquire and on a read, while the Pod place beside it acquires (#2981).
+func TestAcquire_AnswersAnUnreachedPlacesWorkspaceUnknownWhileThePodPlaceAcquires(t *testing.T) {
+	unreached := workspaceaccess.UnreachedError{Reason: "the place cannot reach its mvmd fleet now", Wait: 7 * time.Second}
+	h := newHarness(t, options{unreached: unreached})
+	declared := h.bot()
+	declared.Attachments["box"] = workspaceaccess.Attachment{Class: "machine"}
+	p := h.instance(declared)
+	box := access.WorkspacesPath + "box"
+
+	for _, method := range []string{http.MethodPut, http.MethodGet} {
+		a := p.call(method, box, nil)
+		require.Equal(t, http.StatusOK, a.status, "%s: %s", method, a.raw)
+		var answered access.Workspace
+		require.NoError(t, json.Unmarshal([]byte(a.raw), &answered))
+		assert.Equal(t, workspace.PhaseUnknown, answered.Phase, method)
+		assert.Equal(t, unreached.Reason, answered.Reason, method)
+		assert.Equal(t, "7", a.header.Get(access.HeaderRetryAfter), method)
+	}
+	// Control: the Pod place's workspace of the same Bot is acquired.
+	assert.Equal(t, workspace.PhaseRunning, acquiredPhase(t, p.acquire()))
+}

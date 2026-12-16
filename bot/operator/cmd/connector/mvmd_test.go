@@ -1,18 +1,31 @@
 package main
 
 import (
+	"context"
+	"crypto/ecdsa"
 	"encoding/pem"
+	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
+
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace"
+	"github.com/garamsh/garam/bot/pkg/naruworkspace/secret"
 )
 
 // The release namespace and the connector's Deployment the tests name.
@@ -105,4 +118,146 @@ func TestMvmdProvider_ReportsBoundedReadOnlyWhereThePlaceStatesIt(t *testing.T) 
 	caps, err = on.Capabilities(t.Context())
 	require.NoError(t, err)
 	assert.True(t, caps.BoundedRead)
+}
+
+// warnings counts the warnings logged to it, and keeps the error the last one names.
+type warnings struct {
+	n    atomic.Int64
+	last atomic.Value
+}
+
+func (w *warnings) Enabled(context.Context, slog.Level) bool { return true }
+func (w *warnings) Handle(_ context.Context, r slog.Record) error {
+	if r.Level != slog.LevelWarn {
+		return nil
+	}
+	r.Attrs(func(a slog.Attr) bool {
+		if a.Key == "error" {
+			w.last.Store(a.Value.String())
+		}
+		return true
+	})
+	w.n.Add(1)
+	return nil
+}
+func (w *warnings) WithAttrs([]slog.Attr) slog.Handler { return w }
+func (w *warnings) WithGroup(string) slog.Handler      { return w }
+
+// running runs r until the test ends, and answers what Run returned, once it has.
+func running(t *testing.T, r *reachedProvider) (context.CancelFunc, <-chan error) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- r.Run(ctx) }()
+	t.Cleanup(cancel)
+	return cancel, done
+}
+
+// requireUnreached requires Create and Get of r to answer UnreachedError, naming the connector's reason
+// and nothing of orch's address or failure.
+func requireUnreached(t *testing.T, r *reachedProvider) {
+	t.Helper()
+	_, _, err := r.Create(t.Context(), "main", workspace.Spec{})
+	unreached, ok := errors.AsType[workspaceaccess.UnreachedError](err)
+	require.True(t, ok, "Create = %v, want UnreachedError", err)
+	assert.Equal(t, unreachedReason, unreached.Reason)
+	assert.Positive(t, unreached.Wait)
+	_, err = r.Get(t.Context(), "main")
+	_, ok = errors.AsType[workspaceaccess.UnreachedError](err)
+	require.True(t, ok, "Get = %v, want UnreachedError", err)
+}
+
+func TestReachedProvider_AnswersUnreachedUntilEstablishedAndThenIsTheProviders(t *testing.T) {
+	var mu sync.Mutex
+	failures := 2
+	followed := make(chan struct{})
+	r := &reachedProvider{
+		Provider: workspacefake.New(workspace.Capabilities{}),
+		establish: func(context.Context) error {
+			mu.Lock()
+			defer mu.Unlock()
+			if failures > 0 {
+				failures--
+				return errors.New("dial tcp 10.0.0.65:7600: connection refused")
+			}
+			return nil
+		},
+		follow: func(ctx context.Context) error {
+			close(followed)
+			<-ctx.Done()
+			return ctx.Err()
+		},
+		first: time.Millisecond, last: 4 * time.Millisecond, log: quiet(),
+	}
+	r.wait.Store(int64(r.first))
+
+	requireUnreached(t, r)
+	_, done := running(t, r)
+	select {
+	case <-followed:
+	case err := <-done:
+		t.Fatalf("Run = %v before it followed the provider", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the provider was never established")
+	}
+	// Once established, each call is the provider's own: the fake refuses an empty spec, and holds no
+	// workspace of the name.
+	_, _, err := r.Create(t.Context(), "main", workspace.Spec{})
+	assert.ErrorIs(t, err, workspace.ErrInvalid, "Create is the provider's")
+	_, err = r.Get(t.Context(), "main")
+	assert.ErrorIs(t, err, workspace.ErrNotFound, "Get is the provider's")
+}
+
+// TestReachedProvider_RunsWithOrchOutOfReach runs the mvmd Machine provider the connector builds, holding
+// a caller certificate as a connector that registered before does, against an address nothing listens
+// on and a listener that drops every connection: each try reads orch's Machines and fails, Run keeps
+// trying rather than ending, which would end the connector and every provider with it, and the
+// workspaces are answered unreached (#2981).
+func TestReachedProvider_RunsWithOrchOutOfReach(t *testing.T) {
+	dropping, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = dropping.Close() })
+	go func() {
+		for {
+			conn, err := dropping.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+	addresses := map[string]string{"nothing listens": freeAddress(t), "dropping listener": dropping.Addr().String()}
+	for name, address := range addresses {
+		t.Run(name, func(t *testing.T) {
+			o := completeMvmd(t)
+			o.url = "https://" + address
+			kube := fake.NewClientset(&corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{Name: o.callerSecret, Namespace: namespace},
+			})
+			store := secret.New(kube, namespace, o.callerSecret)
+			_, err := store.Load(t.Context())
+			require.ErrorIs(t, err, naruworkspace.ErrNoCredential)
+			caller := selfSigned(t)
+			require.NoError(t, store.Save(t.Context(), naruworkspace.Credential{
+				Key: caller.PrivateKey.(*ecdsa.PrivateKey), Certificate: caller.Certificate[0],
+			}))
+			machines, err := mvmdProvider(o, kube, namespace, quiet())
+			require.NoError(t, err)
+			logged := &warnings{}
+			r := reaching(machines, time.Millisecond, 4*time.Millisecond, slog.New(logged))
+
+			cancel, done := running(t, r)
+			require.Eventually(t, func() bool { return logged.n.Load() >= 2 }, 30*time.Second, time.Millisecond,
+				"Run tries to establish the provider again")
+			assert.Contains(t, logged.last.Load(), "list the Machines", "each try reaches for orch")
+			select {
+			case err := <-done:
+				t.Fatalf("Run = %v with orch out of reach, want it running", err)
+			default:
+			}
+			requireUnreached(t, r)
+			cancel()
+			assert.ErrorIs(t, <-done, context.Canceled)
+		})
+	}
 }

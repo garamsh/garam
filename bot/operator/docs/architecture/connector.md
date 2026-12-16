@@ -141,9 +141,10 @@ These follow garam-bot's ADR 0034 and mvmd ADR 0116. The provider is garam-bot's
 - **The connector runs it where `--mvmd-url` is set.** The chart sets it under `connector.mvmd`, off by default.
   - With it set, the connector refuses to start without the other options it requires: `--mvmd-root-file`, `--mvmd-registration-token-file`, `--mvmd-caller-secret`, `--mvmd-proxy-address`, `--mvmd-root-disk-bytes` and `--connector-deployment`.
   - Any `--mvmd-*` option without `--mvmd-url` is refused too. `--mvmd-proxy-root-file` is optional, and without it the system's roots verify mvm-proxy.
-- **It is established before the connector serves.**
-  - The provider loads its caller pair from the caller Secret. With none, it registers once with the token file's token. A failure stops the start.
-  - It then follows the caller's event log, and renews the certificate in its last 30 days, for as long as the connector runs.
+- **It is established beside the connector, which starts whether or not orch answers (#2981).**
+  - The provider loads its caller pair from the caller Secret. With none, it registers once with the token file's token. It then lists the caller's Machines.
+  - A failure is the one provider's passing failure, not the connector's: the connector serves, the Pod place with it, and tries again after a wait that doubles from 1 second to 60, logging a warning each time. Until it succeeds, an acquire or a read of a mvmd workspace is answered `unknown`, its reason saying the connector has not reached the mvmd fleet yet, with `Retry-After` the wait. A configuration the connector refuses, a malformed URL or a missing root file, still stops the start.
+  - Once established, it follows the caller's event log, and renews the certificate in its last 30 days, for as long as the connector runs.
 - **The caller key and certificate stay in the caller Secret**, which the chart creates empty and the connector alone writes. They are never logged, reported or put in a workspace.
 - **A refused renewal is a Warning Event on the connector's Deployment**, reason `MvmdCallerCertificate`, and an error line in the log. The certificate then renews no more, and the operator places a new registration token before it expires. Interface 4's report carries no such warning yet (garam-bot#1248).
 - **Its egress** is the ranges and ports `connector.mvmd.egress` names, for orch and mvm-proxy.

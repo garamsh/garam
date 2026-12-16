@@ -1,0 +1,41 @@
+# What the agent-sandbox workspace provider needs in the one namespace it works
+# in, and nothing cluster-wide (bot ADR 0095 decision 5). The conformance run on
+# a cluster applies it and runs the suite as the ServiceAccount below, so a
+# right the provider uses and this Role omits fails the run.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: garam-sandbox-workspaces
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sandbox-workspace-provider
+  namespace: garam-sandbox-workspaces
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sandbox-workspace-provider
+  namespace: garam-sandbox-workspaces
+rules:
+  - apiGroups: ["agents.x-k8s.io"]
+    resources: ["sandboxes"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/exec", "pods/portforward"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sandbox-workspace-provider
+  namespace: garam-sandbox-workspaces
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sandbox-workspace-provider
+subjects:
+  - kind: ServiceAccount
+    name: sandbox-workspace-provider
+    namespace: garam-sandbox-workspaces

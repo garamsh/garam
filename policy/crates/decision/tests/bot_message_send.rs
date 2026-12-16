@@ -7,7 +7,7 @@ use decision::{Outcome, Reason};
 use fixture::{BOT, PEER, RIVAL, World, policy};
 
 #[test]
-fn an_agent_sends_inside_its_organization_with_no_policy_written() {
+fn a_bot_sends_inside_its_organization_with_no_policy_written() {
     let world = World::new();
     let policies = world.compose(&[], &[]);
 
@@ -20,7 +20,7 @@ fn an_agent_sends_inside_its_organization_with_no_policy_written() {
 }
 
 #[test]
-fn an_agent_sends_to_no_agent_of_another_organization() {
+fn a_bot_sends_to_no_bot_of_another_organization() {
     let world = World::new();
     let policies = world.compose(&[], &[]);
 

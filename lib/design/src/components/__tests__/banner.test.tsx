@@ -6,13 +6,13 @@ import { Banner } from "../banner";
 describe("Banner", () => {
   it("announces a danger banner as an alert", () => {
     render(
-      <Banner tone="danger" title="Two agents are failing">
+      <Banner tone="danger" title="Two bots are failing">
         Their operator stopped reporting.
       </Banner>,
     );
 
     const banner = screen.getByRole("alert");
-    expect(banner).toHaveTextContent("Two agents are failing");
+    expect(banner).toHaveTextContent("Two bots are failing");
     expect(banner).toHaveTextContent("Their operator stopped reporting.");
   });
 

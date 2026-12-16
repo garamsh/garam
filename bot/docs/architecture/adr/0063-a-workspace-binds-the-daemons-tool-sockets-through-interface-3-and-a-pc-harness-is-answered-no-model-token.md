@@ -1,11 +1,11 @@
 # ADR 0063: A workspace binds the daemon's tool sockets through interface 3, and a harness at a PC is answered no model token
 
-> Status: accepted
+> Status: accepted; the remake of a workspace held from before amended by ADR 0091 (garamsh/garam#2934)
 > Date: 2026-12-11
 
 ## Context
 
-ADR 0061 decision 7 has the daemon serve its client's tools on a Unix socket it binds into each workspace, and names the releases of interfaces 2, 7 and 8 that carry it. Interface 3 had no way to bind anything into a workspace, and the two providers a PC runs, the host sandbox of ADR 0220 and the container provider, share the daemon's kernel and can bind a host directory. The daemon's session tokens waited for a model gateway it does not link, so no tool token reached a workspace either, although a harness at a PC reaches its model by the owner's own login (ADR 0056, ADR 0058). Workspaces made before this change bind no socket directory, and a workspace's binds change only when it is made again, which deletes its data volume until garam-bot#1473. No Bot has a real user's data yet (owner decision of 2026-12-11, garamsh/garam#2408).
+ADR 0061 decision 7 has the daemon serve its client's tools on a Unix socket it binds into each workspace, and names the releases of interfaces 2, 7 and 8 that carry it. Interface 3 had no way to bind anything into a workspace, and the two providers a PC runs, the host sandbox of ADR 0220 and the container provider, share the daemon's kernel and can bind a host directory. The daemon's session tokens waited for a model gateway it does not link, so no tool token reached a workspace either, although a harness at a PC reaches its model by the owner's own login (ADR 0056, ADR 0058). Workspaces made before this change bind no socket directory, and a workspace's binds change only when it is made again, which deletes its data volume until ADR 0091 lets a replacement keep it. No Bot has a real user's data yet (owner decision of 2026-12-11, garamsh/garam#2408).
 
 ## Decision
 
@@ -25,6 +25,6 @@ ADR 0061 decision 7 has the daemon serve its client's tools on a Unix socket it 
 
 ## Signs the decision was wrong
 
-- An upgrade reaches a PC whose Bots hold data their owner keeps, and the remake that keeps the data volume (garam-bot#1473) is needed before it.
+- An upgrade reaches a PC whose Bots hold data their owner keeps, and the remake that keeps the data volume is needed before it (ADR 0091 grants it).
 - A workspace process other than the harness's calls a `garam` tool with a token it was not given, and the 0666 socket has to be narrowed to the workspace's own user.
 - A PC's harness needs a model the owner's login does not reach, and the daemon needs a model token there after all.

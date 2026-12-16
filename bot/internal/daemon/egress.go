@@ -277,9 +277,10 @@ func (s *service) egressConditionLocked(bot *declaration.Bot) (metav1.Condition,
 	return condition, true
 }
 
-// SetEgressRemade records that the Bot's workspace was remade to change its egress, so its
-// EgressNarrowed condition says so. The data went with the old workspace: interface 3 has no
-// operation that keeps it (garam-bot#1473).
+// SetEgressRemade records that the Bot's workspace was deleted and made again to change its egress,
+// so its EgressNarrowed condition says so. The data went with the old workspace: only the providers
+// that refuse a replacement keeping it (a naru Machine) reach this, interface 3 LIFE-7 keeping the
+// data everywhere else (ADR 0091).
 func (s *service) SetEgressRemade(name string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -1,6 +1,6 @@
 # ADR 0110: Give a default-cluster Bot's Machine its own connector credential, bound to a marker Secret the Bot controls
 
-> Status: accepted; amends ADR-0100 decision 8 and ADR-0091 decision 4, where the manager's Machines are given the connector
+> Status: superseded by garam-bot ADR 0095, which removed the manager's Machines (garam#2992); it amended ADR-0100 decision 8 and ADR-0091 decision 4 while they ran
 > Date: 2026-12-15
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

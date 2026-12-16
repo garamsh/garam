@@ -228,8 +228,9 @@ metadata: {name: allowed}
 }
 
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
-// proxy, metrics on, the release namespace watched alone, mvmd, the bots' workspaces, garam off,
-// garam's mailbox, directly and through a proxy, and the model gateway, alone and beside mvmd.
+// proxy, metrics on, the release namespace watched alone, the bots' workspaces, with the agent-sandbox
+// place too, garam off, garam's mailbox, directly and through a proxy, and the model gateway, alone and
+// beside the agent-sandbox place.
 var valueSets = map[string][]string{
 	"full":          nil,
 	"connector off": {"--set=connector.enabled=false"},
@@ -238,46 +239,29 @@ var valueSets = map[string][]string{
 		"--set=metrics.enabled=true",
 		`--set-json=metrics.from=[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"monitoring"}}}]`,
 	},
-	"release namespace alone": {releaseNamespaceAlone},
-	"mvmd":                    mvmdValues,
-	"workspaces":              workspaceValues,
-	"mvmd workspaces":         mvmdWorkspaceValues,
-	"garam off":               garamOffValues,
-	"garam off workspaces":    append(slices.Clone(garamOffValues), workspaceValues...),
-	"mailbox":                 mailboxValues,
-	"mailbox proxy":           mailboxProxyValues,
-	"model gateway":           gatewayValues,
-	"mvmd model gateway": append(slices.DeleteFunc(slices.Clone(mvmdWorkspaceValues), func(arg string) bool {
+	"release namespace alone":  {releaseNamespaceAlone},
+	"workspaces":               workspaceValues,
+	"agent-sandbox workspaces": sandboxWorkspaceValues,
+	"garam off":                garamOffValues,
+	"garam off workspaces":     append(slices.Clone(garamOffValues), workspaceValues...),
+	"mailbox":                  mailboxValues,
+	"mailbox proxy":            mailboxProxyValues,
+	"model gateway":            gatewayValues,
+	"agent-sandbox model gateway": append(slices.DeleteFunc(slices.Clone(sandboxWorkspaceValues), func(arg string) bool {
 		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
 	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
 		"--set=images.modelGateway="+gatewayImage),
-	"tool proxy":        proxyValues,
-	"machine connector": machineConnectorValues,
+	"tool proxy": proxyValues,
 	"model gateway tool proxy": append(slices.DeleteFunc(slices.Clone(proxyValues), func(arg string) bool {
 		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
 	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
 		"--set=images.modelGateway="+gatewayImage),
 }
 
-// mvmdValues turn the mvmd Machine provider on, with every value it requires.
-var mvmdValues = []string{
-	"--set=connector.mvmd.enabled=true",
-	"--set=connector.mvmd.url=https://orch.example:7600",
-	"--set=connector.mvmd.root.configMap=mvmd-root",
-	"--set=connector.mvmd.proxyAddress=proxy.example:443",
-	"--set=connector.mvmd.rootDiskBytes=4294967296",
-	`--set-json=connector.mvmd.egress=[{"cidr":"10.20.0.0/24","port":7600},{"cidr":"10.20.1.0/24","port":443}]`,
-}
-
 func TestChart_RendersNoClusterRightAndNoInboundPathFromOutside(t *testing.T) {
 	for name, args := range valueSets {
 		t.Run(name, func(t *testing.T) {
 			found := forbidden(render(t, args...))
-			if name == "machine connector" {
-				// The one path from outside the cluster, to the bot token port, from the Machines' hosts
-				// alone (operator ADR 0110), which TestChart_OpensTheBotTokenPortToTheMachinesHostsAlone checks.
-				found = slices.DeleteFunc(found, func(label string) bool { return label == "Service "+machineService })
-			}
 			if len(found) > 0 {
 				t.Fatalf("the chart renders %q", found)
 			}

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"sync"
 	"syscall"
@@ -52,6 +53,8 @@ type daemonConfig struct {
 	claudeAccountsDir string
 	// The uids the place names as its login's (T-5); none, no peer reaches a login.
 	loginUIDs []int
+	// A file whose presence turns developer mode on, read once at the start (ADR 0078).
+	developerModeFile string
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -74,17 +77,18 @@ func newDaemonCommand() *cobra.Command {
 		},
 	}
 	flags := command.Flags()
-	flags.StringVar(&cfg.apiSocket, "api-socket", v1alpha1.DefaultSocket, "the socket the local API is served on (T-2)")
+	paths := defaultDaemonPaths()
+	flags.StringVar(&cfg.apiSocket, "api-socket", filepath.Join(paths.runtime, v1alpha1.SocketName), "the socket the local API is served on (T-2); by default in $XDG_RUNTIME_DIR/garam-bot where the environment names XDG_RUNTIME_DIR, as a person's own service's does (ADR 0100)")
 	flags.IntVar(&cfg.socketGroup, "socket-group", -1, "the group the socket is shared with, mode 0660; unset, the socket is the daemon's account's alone, mode 0600 (T-3)")
 	flags.IntSliceVar(&cfg.admitUIDs, "admit-uid", nil, "a uid admitted to the socket besides the daemon's own, repeated for each (T-4)")
 	flags.StringVar(&cfg.admitDir, "admit-dir", "", "a directory of one file per admitted uid, named by the uid, read again every second; each such uid is also let reach the socket by a POSIX ACL (T-3, T-4)")
-	flags.StringVar(&cfg.options.StateDir, "state-dir", "/var/lib/garam-bot-daemon", "the directory what the place keeps across a restart is written to, the daemon's account's alone (DMN-4)")
+	flags.StringVar(&cfg.options.StateDir, "state-dir", paths.state, "the directory what the place keeps across a restart is written to, the daemon's account's alone, mode 0700 (DMN-4); by default $XDG_STATE_HOME/garam-bot where the environment names XDG_RUNTIME_DIR (ADR 0100)")
 	flags.StringVar(&cfg.options.DeclarationsDir, "declarations-dir", "/etc/garam-bot-daemon/declarations", "the directory of declaration files, one object each, read again as it changes (DMN-5)")
 	flags.StringVar(&cfg.options.BindingsDir, "bindings-dir", "/etc/garam-bot-daemon/bindings", "the directory of binding files, one JSON binding each, read again as it changes (BIND-3)")
 	flags.StringVar(&cfg.options.Namespace, "namespace", "default", "the one namespace the place holds (OBJ-1)")
 	flags.StringVar(&cfg.options.Kind, "kind", v1alpha1.PlacePC, "the place's kind: pc or mvmdHost (PLACE-1)")
-	flags.StringVar(&cfg.hostDir, "host-dir", "/run/garam-bot-daemon/host", "the directory of the host child's files: the trust and credential it reaches the daemon with, and its status; the daemon's account's alone")
-	flags.StringVar(&cfg.toolSocketDir, "tool-socket-dir", "/run/garam-bot-daemon/tools", "the directory the daemon makes each workspace's tool sockets under, a directory each that the workspace binds at /run/garam-tools, where its Bot reaches its garam-mode tools; empty, a Bot reaches none")
+	flags.StringVar(&cfg.hostDir, "host-dir", filepath.Join(paths.runtime, "host"), "the directory of the host child's files: the trust and credential it reaches the daemon with, and its status; the daemon's account's alone")
+	flags.StringVar(&cfg.toolSocketDir, "tool-socket-dir", filepath.Join(paths.runtime, "tools"), "the directory the daemon makes each workspace's tool sockets under, a directory each that the workspace binds at /run/garam-tools, where its Bot reaches its garam-mode tools; empty, a Bot reaches none")
 	flags.StringVar(&cfg.containerHost, "container-host", "", "the container engine's socket, such as unix:///run/user/1000/podman/podman.sock, that the Bots' workspaces run on")
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
@@ -96,7 +100,8 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", defaultSandboxACPEntrypoint, "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
 	flags.StringVar(&cfg.sandbox.engineLoginDir, "engine-login-dir", "", "the folder that holds the owner's own login for each of codex and opencode, one folder of the harness's name each, made with the engine's own login command (ADR 0064); a host sandbox workspace of a harness gets a private copy of its folder alone")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
-	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", defaultSandboxRuntimeDir, "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
+	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
+	flags.StringVar(&cfg.developerModeFile, "developer-mode-file", "", "a file whose presence starts the daemon in developer mode as --sandbox-developer-mode does, read once at the start; the package names the one `garam-bot developer-mode on` writes as root (ADR 0078)")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
 	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder of the further Claude accounts, one Claude Code configuration folder each that the person signs in to with `claude auth login`; a claude-code workspace of the host sandbox sees the folder of the account the daemon chose, read-write, and a Bot can move between accounts at its next start; the daemon reads, copies and renames no file in them (ADR 0070, ADR 0077); needs no --user-login-dir")
@@ -299,6 +304,14 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // made, so that a client never reaches a socket whose place is not read yet. It returns once the host
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
+	on, err := developerModeFromFile(cfg.developerModeFile)
+	if err != nil {
+		return err
+	}
+	cfg.sandbox.developerMode = cfg.sandbox.developerMode || on
+	if err := ownStateDir(cfg.options.StateDir); err != nil {
+		return err
+	}
 	opts, err := daemonOptions(cfg)
 	if err != nil {
 		return err

@@ -19,9 +19,9 @@ import type { Undoable } from "./Toast";
 
 // The reasons a stopped workspace is started again on the word of one
 // who administers the bot's organization (bot ADR 0093): its place's
-// stop for its network use, and a default-cluster Machine stopped for a
-// full disk, which is stopped again while the disk is still full
-// (garam#2941).
+// stop for its network use, and a Machine of the organization's default
+// cluster stopped for a full disk, which is stopped again while the
+// disk is still full (garam#2941).
 const STARTED_ON_A_WORD = ["EgressLimit", "DiskFull"];
 
 // Whether bot is a garam Bot whose place stopped its workspace for a

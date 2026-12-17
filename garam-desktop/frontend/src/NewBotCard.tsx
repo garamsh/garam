@@ -126,6 +126,7 @@ export function NewBotCard({
       <h1 className="text-2xl font-bold tracking-tight">
         {first ? t("newBot.title") : t("newBot.titleNew")}
       </h1>
+      <p className="text-sm text-muted-foreground">{t("newBot.keepRunning")}</p>
       <form id={form} onSubmit={submit} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("newBot.name")}

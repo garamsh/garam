@@ -13,8 +13,6 @@ export type {
     BotRequest,
     ChainLink,
     ChatBot,
-    Cluster,
-    ClusterBot,
     FileContent,
     FileUpload,
     Item,

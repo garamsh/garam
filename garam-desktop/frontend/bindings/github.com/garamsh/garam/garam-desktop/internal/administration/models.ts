@@ -84,34 +84,6 @@ export interface BotAccess {
 }
 
 /**
- * BotRequest is a bot the organization asked a member to create: the
- * name and the SOUL it starts from, which never change (#2794).
- */
-export interface BotRequest {
-    "id": string;
-    "name": string;
-    "soul": string;
-
-    /**
-     * Person is the member asked, by GRN and by name.
-     */
-    "person": string;
-    "personName": string;
-
-    /**
-     * RequestedBy is the name of the administrator who asked.
-     */
-    "requestedBy": string;
-
-    /**
-     * State is asked, accepted, refused, withdrawn or lapsed.
-     */
-    "state": string;
-    "createdAt": string;
-    "expiresAt": string;
-}
-
-/**
  * Check is one action to ask whether the person may take, on the
  * organization or on one of its resources.
  */
@@ -224,7 +196,7 @@ export interface Registration {
     "name": string;
 
     /**
-     * State is invited, requested, active, refused or ended.
+     * State is requested, active or ended.
      */
     "state": string;
 
@@ -235,12 +207,6 @@ export interface Registration {
     "ownerName": string;
 
     /**
-     * StartedBy is organization when the organization invited it and
-     * member when the member offered it.
-     */
-    "startedBy": string;
-
-    /**
      * Soul is the text of the version the organization read, answered
      * by Registration alone and not by the list.
      */
@@ -248,10 +214,9 @@ export interface Registration {
     "soulVersion": number;
 
     /**
-     * Isolation is isolated or on_this_pc; RunsOn is member_pc or
-     * cluster. Either is empty where the registration holds none yet.
+     * Isolation is isolated or on_this_pc, and empty where the
+     * registration holds none yet.
      */
     "isolation": string;
-    "runsOn": string;
     "createdAt": string;
 }

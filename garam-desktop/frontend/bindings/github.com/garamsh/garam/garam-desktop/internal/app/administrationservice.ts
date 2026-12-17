@@ -38,13 +38,6 @@ export function BotAccess(id: string): $CancellablePromise<administration$0.Acce
 }
 
 /**
- * BotRequests answers the bots the organization asked its members to create.
- */
-export function BotRequests(id: string): $CancellablePromise<administration$0.BotRequest[] | null> {
-    return $Call.ByID(2349090118, id);
-}
-
-/**
  * Check answers what the signed-in person may do in the organization,
  * one decision for each check.
  */
@@ -81,13 +74,6 @@ export function Invite(id: string, role: string): $CancellablePromise<administra
 }
 
 /**
- * InviteBot invites the member user, a GRN, to register a bot.
- */
-export function InviteBot(id: string, user: string, name: string): $CancellablePromise<administration$0.Registration> {
-    return $Call.ByID(2856944671, id, user, name);
-}
-
-/**
  * Policies answers the permission rules of the organization.
  */
 export function Policies(id: string): $CancellablePromise<administration$0.Policy[] | null> {
@@ -109,22 +95,8 @@ export function Registrations(id: string): $CancellablePromise<administration$0.
 }
 
 /**
- * RequestBot asks the member user, a GRN, to create a bot for the organization.
- */
-export function RequestBot(id: string, user: string, name: string, soul: string): $CancellablePromise<administration$0.BotRequest> {
-    return $Call.ByID(801238481, id, user, name, soul);
-}
-
-/**
  * Revoke deletes an invitation nobody used.
  */
 export function Revoke(id: string, invitation: string): $CancellablePromise<void> {
     return $Call.ByID(2739728953, id, invitation);
-}
-
-/**
- * WithdrawBotRequest takes back a request nobody answered.
- */
-export function WithdrawBotRequest(id: string, request: string): $CancellablePromise<administration$0.BotRequest> {
-    return $Call.ByID(2216894887, id, request);
 }

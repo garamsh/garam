@@ -27,30 +27,16 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
 		sent = append(sent, r.Method+" "+path)
 		person := map[string]string{"grn": "grn:root/iam/user/mina", "name": "Mina"}
-		request := map[string]any{
-			"id": "r1", "org": "acme", "name": "Translator", "soul": "translate", "state": "asked",
-			"ownedBy": "organization", "person": person, "requestedBy": map[string]string{"grn": "grn:root/iam/user/sam", "name": "sam"},
-			"createdAt": "2026-12-13T00:00:00Z", "expiresAt": "2026-12-20T00:00:00Z",
-		}
 		registered := map[string]any{
-			"grn": "grn:acme/iam/bot/painter", "name": "Painter", "state": "requested", "startedBy": "member",
-			"owner": person, "soul": "paint", "soulVersion": 2, "isolation": "on_this_pc", "runsOn": "member_pc",
+			"grn": "grn:acme/iam/bot/painter", "name": "Painter", "state": "requested",
+			"owner": person, "soul": "paint", "soulVersion": 2, "isolation": "on_this_pc",
 			"createdAt": "2026-12-13T00:00:00Z",
 		}
 		switch r.Method + " " + path {
-		case "GET /v1/orgs/acme/bot-creation-requests":
-			return answer(w, 200, map[string]any{"requests": []any{request}})
-		case "POST /v1/orgs/acme/bot-creation-requests":
-			return answer(w, 201, request)
-		case "POST /v1/orgs/acme/bot-creation-requests/r1/withdraw":
-			request["state"] = "withdrawn"
-			return answer(w, 200, request)
 		case "GET /v1/orgs/acme/bot-registrations":
 			return answer(w, 200, map[string]any{"bots": []any{registered}})
 		case "GET /v1/orgs/acme/registered-bots/painter":
 			return answer(w, 200, registered)
-		case "POST /v1/orgs/acme/bot-registrations":
-			return answer(w, 201, registered)
 		case "POST /v1/orgs/acme/registered-bots/painter/approval":
 			registered["state"] = "active"
 			return answer(w, 200, registered)
@@ -83,18 +69,6 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	c, _ := signedIn(t, f)
 	ctx := t.Context()
 
-	requests, err := c.BotRequests(ctx, "acme")
-	require.NoError(t, err)
-	require.Len(t, requests, 1)
-	assert.Equal(t, "Mina", requests[0].PersonName)
-	assert.Equal(t, "sam", requests[0].RequestedBy)
-	asked, err := c.RequestBot(ctx, "acme", "grn:root/iam/user/mina", "Translator", "translate")
-	require.NoError(t, err)
-	assert.Equal(t, "asked", asked.State)
-	withdrawn, err := c.WithdrawBotRequest(ctx, "acme", "r1")
-	require.NoError(t, err)
-	assert.Equal(t, "withdrawn", withdrawn.State)
-
 	registrations, err := c.OrgRegistrations(ctx, "acme")
 	require.NoError(t, err)
 	require.Len(t, registrations, 1)
@@ -104,8 +78,6 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, one.SoulVersion)
 	assert.Equal(t, "on_this_pc", one.Isolation)
-	_, err = c.InviteBot(ctx, "acme", "grn:root/iam/user/mina", "Painter")
-	require.NoError(t, err)
 	approved, err := c.ApproveBot(ctx, "acme", "painter", 2)
 	require.NoError(t, err)
 	assert.Equal(t, "active", approved.State)

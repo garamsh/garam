@@ -86,7 +86,7 @@ func (o *orgServer) Request(_ context.Context, _ string, offer registeredbot.Off
 }
 
 func (o *orgServer) remote() registeredbot.Remote {
-	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, StartedBy: "owner", SoulVersion: 1, SOUL: o.soul}
+	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, SoulVersion: 1, SOUL: o.soul}
 }
 
 func (o *orgServer) Registrations(context.Context, string) ([]registeredbot.Remote, error) {
@@ -99,10 +99,6 @@ func (o *orgServer) Get(context.Context, string, string) (registeredbot.Remote, 
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.remote(), nil
-}
-
-func (o *orgServer) Answer(context.Context, string, string, registeredbot.Offer) (registeredbot.Remote, error) {
-	return registeredbot.Remote{}, nil
 }
 
 func (o *orgServer) End(context.Context, string, string) error {

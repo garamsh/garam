@@ -57,8 +57,8 @@ export interface Limits {
 
 /**
  * ModelUsage is what a bot used of one model through one model key, as
- * the LLM gateway reported it. It is information only and no part of a
- * plan limit (ADR-0247).
+ * the gateway's LLM listener recorded it. It is information only and no
+ * part of a plan limit (ADR-0247).
  */
 export interface ModelUsage {
     "model": string;

@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -18,6 +19,14 @@ func (r *Repository) AddAsk(ctx context.Context, a message.Ask) error {
 	for i, c := range a.Choices {
 		choices[i] = string(c)
 	}
+	offer := ""
+	if a.Offer != nil {
+		b, err := json.Marshal(a.Offer)
+		if err != nil {
+			return errorx.Wrap(err, "keep the ask's application")
+		}
+		offer = string(b)
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return errorx.Wrap(err, "keep the ask")
@@ -28,9 +37,9 @@ func (r *Repository) AddAsk(ctx context.Context, a message.Ask) error {
 		return errorx.Wrap(err, "withdraw the bot's open asks")
 	}
 	if _, err = tx.ExecContext(ctx,
-		"INSERT INTO owner_asks (id, bot, task, question, choices, state, asked_at) "+
-			"VALUES (?, ?, NULLIF(?, ''), ?, ?, 'open', ?)",
-		a.ID, a.Bot, a.Task, a.Question, strings.Join(choices, ","), a.AskedAt.UnixMilli()); err != nil {
+		"INSERT INTO owner_asks (id, bot, task, question, choices, offer, state, asked_at) "+
+			"VALUES (?, ?, NULLIF(?, ''), ?, ?, ?, 'open', ?)",
+		a.ID, a.Bot, a.Task, a.Question, strings.Join(choices, ","), offer, a.AskedAt.UnixMilli()); err != nil {
 		return errorx.Wrap(err, "keep the ask")
 	}
 	return errorx.Wrap(tx.Commit(), "keep the ask")
@@ -49,7 +58,7 @@ func (r *Repository) ReopenAsk(ctx context.Context, id string) (bool, error) {
 	return n > 0, err
 }
 
-const asks = "SELECT id, bot, COALESCE(task, ''), question, choices, state, choice, asked_at, COALESCE(answered_at, 0) " +
+const asks = "SELECT id, bot, COALESCE(task, ''), question, choices, offer, state, choice, asked_at, COALESCE(answered_at, 0) " +
 	"FROM owner_asks WHERE state = 'open'"
 
 // Asks implements message.Repository.
@@ -95,14 +104,21 @@ func (r *Repository) AnswerAsk(ctx context.Context, a message.Ask) (bool, error)
 
 func ask(row interface{ Scan(...any) error }) (message.Ask, error) {
 	var a message.Ask
-	var choices string
+	var choices, offer string
 	var asked, answered int64
-	if err := row.Scan(&a.ID, &a.Bot, &a.Task, &a.Question, &choices, &a.State, &a.Choice, &asked, &answered); err != nil {
+	if err := row.Scan(&a.ID, &a.Bot, &a.Task, &a.Question, &choices, &offer, &a.State, &a.Choice, &asked, &answered); err != nil {
 		return message.Ask{}, err
+	}
+	if offer != "" {
+		a.Offer = &message.Offer{}
+		if err := json.Unmarshal([]byte(offer), a.Offer); err != nil {
+			return message.Ask{}, errorx.Wrap(err, "read the ask's application")
+		}
 	}
 	for _, c := range strings.Split(choices, ",") {
 		// The set is the core's: a stored word it does not know is not shown.
-		if !slices.Contains([]message.Choice{message.ChoiceRetry, message.ChoiceLeave, message.ChoiceReply}, message.Choice(c)) {
+		known := []message.Choice{message.ChoiceRetry, message.ChoiceLeave, message.ChoiceReply, message.ChoiceRegister}
+		if !slices.Contains(known, message.Choice(c)) || (message.Choice(c) == message.ChoiceRegister && a.Offer == nil) {
 			continue
 		}
 		a.Choices = append(a.Choices, message.Choice(c))

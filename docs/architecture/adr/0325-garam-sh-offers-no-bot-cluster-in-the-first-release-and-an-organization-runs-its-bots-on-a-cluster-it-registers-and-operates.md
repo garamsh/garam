@@ -1,6 +1,6 @@
 # ADR 0325: garam.sh offers no bot cluster in the first release, and an organization runs its bots on a cluster it registers and operates
 
-> Status: accepted
+> Status: accepted; superseded in part by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 > Date: 2026-12-16
 
 Drafted for #2502 and #2996. The decision is sauce's of 2026-12-16,

@@ -5,7 +5,6 @@ import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
-import * as BotRequestService from "./botrequestservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
@@ -16,7 +15,6 @@ import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
-import * as HostedBotService from "./hostedbotservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
@@ -38,7 +36,6 @@ export {
     AdministrationService,
     AutomationService,
     BotPermissionService,
-    BotRequestService,
     BotStatusService,
     ConnectorService,
     CoworkRoomService,
@@ -49,7 +46,6 @@ export {
     DocumentService,
     EngineAccountService,
     EngineService,
-    HostedBotService,
     LoginService,
     MakerService,
     MaterialService,

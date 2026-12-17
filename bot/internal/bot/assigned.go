@@ -199,7 +199,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		if present {
 			h.stopLocked(sl)
 		}
-		sl = &slot{key: w.key, binding: w.binding, HostedBot: HostedBot{File: file, Name: w.name, Generation: w.generation, Since: o.Now()}}
+		sl = &slot{key: w.key, binding: w.binding, HostSlot: HostSlot{File: file, Name: w.name, Generation: w.generation, Since: o.Now()}}
 		h.slots[file] = sl
 		if w.bot == nil {
 			sl.State, sl.Message = string(w.reason), w.message

@@ -21,6 +21,10 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "ask.title": "{name}이(가) 묻습니다",
   "ask.retry": "다시 시도",
   "ask.reply": "채팅으로 답하기",
+  "ask.register": "신청 보내기",
+  "ask.apply":
+    "{bot}을(를) {name}(이)라는 이름으로 {organization}에 등록 신청할까요? 그곳 관리자는 이 SOUL만 읽고 수락하며, 봇의 다른 것은 넘어가지 않습니다.",
+  "ask.soul": "조직이 읽을 SOUL",
   "ask.failed": "물음에 답하지 못했습니다: {reason}",
   "inbox.replyTo": "{name}에게 답장",
   "inbox.messageTo": "{name}에게 메시지",

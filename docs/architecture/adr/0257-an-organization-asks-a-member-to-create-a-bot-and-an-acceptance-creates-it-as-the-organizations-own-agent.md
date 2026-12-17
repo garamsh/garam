@@ -1,6 +1,6 @@
 # ADR 0257: An organization asks a member to create a bot, and an acceptance creates it as the organization's own agent
 
-> Status: accepted
+> Status: superseded by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 > Date: 2026-12-13
 
 Drafted for #2780. The number is reserved by no issue: 0257 is the next

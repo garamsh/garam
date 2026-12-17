@@ -13,11 +13,10 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 )
 
-// oversight is the account's side of requests, registrations, the
+// oversight is the account's side of registrations, the
 // audit trail and invitations: it answers what a test sets and records
 // what it was asked.
 type oversight struct {
-	requests      []administration.BotRequest
 	registrations []administration.Registration
 	access        []administration.BotAccess
 	invitations   []administration.Invitation
@@ -26,31 +25,12 @@ type oversight struct {
 	calls         []string
 }
 
-func (o *oversight) BotRequests(context.Context, string) ([]administration.BotRequest, error) {
-	return o.requests, o.failure
-}
-
-func (o *oversight) RequestBot(_ context.Context, _, user, name, _ string) (administration.BotRequest, error) {
-	o.calls = append(o.calls, "request "+user+" "+name)
-	return administration.BotRequest{Name: name, State: "asked"}, o.failure
-}
-
-func (o *oversight) WithdrawBotRequest(_ context.Context, _, id string) (administration.BotRequest, error) {
-	o.calls = append(o.calls, "withdraw "+id)
-	return administration.BotRequest{ID: id, State: "withdrawn"}, o.failure
-}
-
 func (o *oversight) Registrations(context.Context, string) ([]administration.Registration, error) {
 	return o.registrations, o.failure
 }
 
 func (o *oversight) Registration(_ context.Context, _, slug string) (administration.Registration, error) {
 	return administration.Registration{Slug: slug, Soul: "be kind", SoulVersion: 3}, o.failure
-}
-
-func (o *oversight) InviteBot(_ context.Context, _, user, name string) (administration.Registration, error) {
-	o.calls = append(o.calls, "invite "+user+" "+name)
-	return administration.Registration{Name: name, State: "invited"}, o.failure
 }
 
 func (o *oversight) ApproveBot(_ context.Context, _, slug string, version int) (administration.Registration, error) {
@@ -93,9 +73,7 @@ func TestOversight_SignedOutReadsNothing(t *testing.T) {
 	s := administration.NewService(&account{})
 	ctx := t.Context()
 
-	_, err := s.BotRequests(ctx, "acme")
-	assert.ErrorIs(t, err, administration.ErrSignedOut)
-	_, err = s.Registrations(ctx, "acme")
+	_, err := s.Registrations(ctx, "acme")
 	assert.ErrorIs(t, err, administration.ErrSignedOut)
 	_, err = s.BotAccess(ctx, "acme")
 	assert.ErrorIs(t, err, administration.ErrSignedOut)
@@ -111,14 +89,10 @@ func TestOversight_SignedOutReadsNothing(t *testing.T) {
 
 func TestOversight_ListsAreNewestFirst(t *testing.T) {
 	a := &account{signedIn: true}
-	a.requests = []administration.BotRequest{{ID: "old", CreatedAt: at(1)}, {ID: "new", CreatedAt: at(9)}}
 	a.registrations = []administration.Registration{{Slug: "old", CreatedAt: at(1)}, {Slug: "new", CreatedAt: at(9)}}
 	a.invitations = []administration.Invitation{{ID: "old", CreatedAt: at(1)}, {ID: "new", CreatedAt: at(9)}}
 	s := administration.NewService(a)
 
-	requests, err := s.BotRequests(t.Context(), "acme")
-	require.NoError(t, err)
-	assert.Equal(t, "new", requests[0].ID)
 	registrations, err := s.Registrations(t.Context(), "acme")
 	require.NoError(t, err)
 	assert.Equal(t, "new", registrations[0].Slug)
@@ -163,9 +137,9 @@ func TestOversight_AnswersTheOrganizationsRefusalAndNoPartialList(t *testing.T) 
 	a.registrations = []administration.Registration{{Slug: "painter", State: "active"}}
 	s := administration.NewService(a)
 
-	requests, err := s.BotRequests(t.Context(), "acme")
+	registrations, err := s.Registrations(t.Context(), "acme")
 	assert.ErrorIs(t, err, refused)
-	assert.Nil(t, requests)
+	assert.Nil(t, registrations)
 	access, err := s.BotAccess(t.Context(), "acme")
 	assert.ErrorIs(t, err, refused)
 	assert.Empty(t, access.Entries)
@@ -178,12 +152,6 @@ func TestOversight_PassesWhatTheAdministratorDecidedOn(t *testing.T) {
 	s := administration.NewService(a)
 	ctx := t.Context()
 
-	_, err := s.RequestBot(ctx, "acme", "grn:user:mina", "Translator", "soul")
-	require.NoError(t, err)
-	_, err = s.WithdrawBotRequest(ctx, "acme", "r1")
-	require.NoError(t, err)
-	_, err = s.InviteBot(ctx, "acme", "grn:user:jun", "Painter")
-	require.NoError(t, err)
 	approved, err := s.ApproveBot(ctx, "acme", "painter", 3)
 	require.NoError(t, err)
 	require.NoError(t, s.EndRegistration(ctx, "acme", "painter"))
@@ -197,7 +165,6 @@ func TestOversight_PassesWhatTheAdministratorDecidedOn(t *testing.T) {
 	assert.Equal(t, "more", page.Next)
 	assert.Equal(t, "secret", invited.Token)
 	assert.Equal(t, []string{
-		"request grn:user:mina Translator", "withdraw r1", "invite grn:user:jun Painter",
 		"approve painter 3", "end painter", "audit t1", "invite as admin", "revoke i1",
 	}, a.calls)
 }

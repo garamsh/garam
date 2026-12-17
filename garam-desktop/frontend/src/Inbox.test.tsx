@@ -814,6 +814,7 @@ const ask = (over: Partial<OwnerAsk> = {}): OwnerAsk => ({
   question: "The build failed twice.",
   choices: [Choice.ChoiceRetry, Choice.ChoiceLeave, Choice.ChoiceReply],
   state: AskState.AskOpen,
+  offer: null,
   choice: Choice.$zero,
   askedAt: "2026-12-13T09:00:00Z",
   answeredAt: "0001-01-01T00:00:00Z",
@@ -842,6 +843,42 @@ test("lists a choice a bot asks as needing the owner and answers it", async () =
 
   await waitFor(() =>
     expect(answerOwnerAsk).toHaveBeenCalledWith("a1", Choice.ChoiceRetry),
+  );
+});
+
+test("shows the SOUL of an application a bot asks to send, and sends it only on the owner's choice", async () => {
+  const answerOwnerAsk = vi.fn(async () => {});
+  const application = ask({
+    choices: [Choice.ChoiceRegister, Choice.ChoiceLeave],
+    offer: {
+      organization: "acme",
+      bot: "mira",
+      name: "Painter",
+      soul: "Paint what is asked.",
+    },
+  });
+  render(
+    <Inbox
+      core={chatOf({ ownerAsks: async () => [application], answerOwnerAsk })}
+    />,
+  );
+  const card = await openAsk();
+
+  expect(
+    within(card).getByRole("region", {
+      name: "The SOUL the organization reads",
+    }).textContent,
+  ).toContain("Paint what is asked.");
+  expect(
+    within(card).getByText(/Apply to register mira with acme as Painter/),
+  ).toBeTruthy();
+  expect(answerOwnerAsk).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(card).getByRole("button", { name: "Send the application" }),
+  );
+
+  await waitFor(() =>
+    expect(answerOwnerAsk).toHaveBeenCalledWith("a1", Choice.ChoiceRegister),
   );
 });
 

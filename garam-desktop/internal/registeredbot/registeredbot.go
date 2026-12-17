@@ -19,7 +19,6 @@ type State string
 // The states of a registration (ADR-0251 decision 3).
 const (
 	StateRequested State = "requested"
-	StateInvited   State = "invited"
 	StateActive    State = "active"
 	StateEnded     State = "ended"
 )
@@ -41,11 +40,9 @@ type Registration struct {
 	ID           string `json:"id"`
 	Organization string `json:"organization"`
 	// Slug is what the organization's paths name the bot by.
-	Slug  string `json:"slug"`
-	Name  string `json:"name"`
-	State State  `json:"state"`
-	// StartedBy is owner or organization.
-	StartedBy   string `json:"startedBy"`
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	State       State  `json:"state"`
 	SoulVersion int    `json:"soulVersion"`
 	// Bot is the local bot made on acceptance, empty before.
 	Bot       string    `json:"bot"`
@@ -72,7 +69,6 @@ type Remote struct {
 	Slug        string
 	Name        string
 	State       State
-	StartedBy   string
 	SoulVersion int
 	// SOUL is the text of the version the organization holds, answered
 	// to the owner on a read of one registration.

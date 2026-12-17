@@ -20,6 +20,7 @@ export type {
     FileInfo,
     Mail,
     Message,
+    Offer,
     Request,
     Upload
 } from "./models.js";

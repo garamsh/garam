@@ -9,9 +9,9 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { OrgBots } from "./OrgBots";
 import type { Bot } from "./place";
-import { HostingState, RegistrationState } from "./registeredBots";
+import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
-import { botRequestOf, hostingOf, registrationOf } from "./stubRegisteredBots";
+import { registrationOf } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -118,86 +118,6 @@ test("offers a bot with its name and SOUL", async () => {
   );
 });
 
-test("answers an invitation with one of the owner's bots, or declines it", async () => {
-  const answerInvitation = vi.fn(async (id: string, name: string) =>
-    registrationOf({ id, name }),
-  );
-  const endRegistered = vi.fn(async () => {});
-  const core = stubCore({
-    ...withBots(["mira"]),
-    registrations: async () => [
-      registrationOf({
-        id: "i1",
-        name: "Painter",
-        state: RegistrationState.StateInvited,
-      }),
-    ],
-    answerInvitation,
-    endRegistered,
-  });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  // The bots of this PC are read before the answer can be sent.
-  await screen.findByRole("option", { name: "mira" });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() =>
-    expect(answerInvitation).toHaveBeenCalledWith(
-      "i1",
-      "Painter",
-      "Paint.",
-      "",
-    ),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
-  await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("i1"));
-});
-
-test("shows the bot an organization asked for with its SOUL, and accepts or refuses it", async () => {
-  const acceptBotRequest = vi.fn(async (id: string) =>
-    botRequestOf({ id, state: "accepted" }),
-  );
-  const refuseBotRequest = vi.fn(async (id: string) =>
-    botRequestOf({ id, state: "refused" }),
-  );
-  const core = stubCore({
-    botRequests: async () => [
-      botRequestOf({ id: "q1", name: "Painter", soul: "Paint walls." }),
-      botRequestOf({ id: "q2", name: "Elsewhere", organization: "o2" }),
-    ],
-    acceptBotRequest,
-    refuseBotRequest,
-  });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
-  expect(screen.getByText("Paint walls.")).toBeTruthy();
-  expect(screen.queryByText("Elsewhere")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
-  await waitFor(() => expect(acceptBotRequest).toHaveBeenCalledWith("q1"));
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "Accepted. Painter belongs to Acme, and this PC hosts it.",
-  );
-  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Refuse" }));
-  await waitFor(() => expect(refuseBotRequest).toHaveBeenCalledWith("q1"));
-});
-
 test("offers a bot into the workspace kind the person chose", async () => {
   const offerBot = vi.fn(async (organization: string, name: string) =>
     registrationOf({ organization, name }),
@@ -227,46 +147,6 @@ test("offers a bot into the workspace kind the person chose", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Offer" }));
   await waitFor(() =>
     expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", "mvmd"),
-  );
-});
-
-test("answers an invitation into the workspace kind the person chose", async () => {
-  const answerInvitation = vi.fn(async (id: string, name: string) =>
-    registrationOf({ id, name }),
-  );
-  const core = stubCore({
-    ...withBots(["mira"]),
-    registrations: async () => [
-      registrationOf({
-        id: "i1",
-        name: "Painter",
-        state: RegistrationState.StateInvited,
-      }),
-    ],
-    answerInvitation,
-  });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  await screen.findByRole("option", { name: "mira" });
-  fireEvent.change(screen.getByLabelText("Where it works"), {
-    target: { value: "container" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() =>
-    expect(answerInvitation).toHaveBeenCalledWith(
-      "i1",
-      "Painter",
-      "Paint.",
-      "container",
-    ),
   );
 });
 
@@ -413,76 +293,4 @@ test("says so where this PC no longer holds the bot of an active registration", 
   );
 
   expect(await screen.findByText(/no longer/i)).toBeTruthy();
-});
-
-test("an acceptance hosts the bot on this PC, and says so where the hosting is not done yet", async () => {
-  const hostBotRequest = vi.fn(async () => {
-    throw new Error("garam.sh is not reachable");
-  });
-  const core = stubCore({
-    botRequests: async () => [botRequestOf({ id: "q1", name: "Painter" })],
-    hostBotRequest,
-  });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
-
-  await waitFor(() => expect(hostBotRequest).toHaveBeenCalledWith("q1"));
-  expect((await screen.findByRole("status")).textContent).toMatch(
-    /Accepted, but this PC couldn’t host Painter yet/,
-  );
-});
-
-test("a stopped hosted bot starts again, and is given back after asking", async () => {
-  const startHosted = vi.fn(async (id: string) => hostingOf({ id }));
-  const returnHosted = vi.fn(async (id: string) =>
-    hostingOf({ id, state: HostingState.StateReturned }),
-  );
-  const core = stubCore({
-    hostedBots: async () => [
-      hostingOf({
-        id: "h1",
-        name: "Painter",
-        state: HostingState.StateStopped,
-      }),
-      hostingOf({ id: "h2", name: "Gone", state: HostingState.StateReturned }),
-      hostingOf({ id: "h3", name: "Elsewhere", organization: "o2" }),
-    ],
-    startHosted,
-    returnHosted,
-  });
-  render(
-    <OrgBots
-      core={core}
-      org={org}
-      offering={false}
-      setOffering={() => {}}
-      botsChanged={() => {}}
-      paused={() => {}}
-    />,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
-  expect(screen.getAllByText("Stopped").length).toBeGreaterThan(0);
-  expect(screen.queryByText("Gone")).toBeNull();
-  expect(screen.queryByText("Elsewhere")).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Start" }));
-  await waitFor(() => expect(startHosted).toHaveBeenCalledWith("h1"));
-
-  fireEvent.click(screen.getByRole("button", { name: "Give back" }));
-  expect(await screen.findByText("Give Painter back to Acme?")).toBeTruthy();
-  expect(returnHosted).not.toHaveBeenCalled();
-  fireEvent.click(
-    screen.getAllByRole("button", { name: "Give back" }).at(-1) as HTMLElement,
-  );
-  await waitFor(() => expect(returnHosted).toHaveBeenCalledWith("h1"));
 });

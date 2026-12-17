@@ -10,58 +10,6 @@ import (
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-// BotRequests lists the bots org asked its members to create.
-func (c *Client) BotRequests(ctx context.Context, org string) ([]administration.BotRequest, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := api.ListBotCreationRequestsWithResponse(ctx, org)
-	if err != nil {
-		return nil, errorx.Wrap(err, "list the requests to create a bot", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
-	}
-	all := make([]administration.BotRequest, 0, len(resp.JSON200.Requests))
-	for _, r := range resp.JSON200.Requests {
-		all = append(all, adminRequest(r))
-	}
-	return all, nil
-}
-
-// RequestBot asks the member user to create a bot for org.
-func (c *Client) RequestBot(ctx context.Context, org, user, name, soul string) (administration.BotRequest, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return administration.BotRequest{}, err
-	}
-	resp, err := api.RequestBotCreationWithResponse(ctx, org, platformsdk.BotCreationAsk{User: user, Name: name, Soul: soul})
-	if err != nil {
-		return administration.BotRequest{}, errorx.Wrap(err, "ask for a bot", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return administration.BotRequest{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return adminRequest(*resp.JSON201), nil
-}
-
-// WithdrawBotRequest takes back a request nobody answered.
-func (c *Client) WithdrawBotRequest(ctx context.Context, org, id string) (administration.BotRequest, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return administration.BotRequest{}, err
-	}
-	resp, err := api.WithdrawBotCreationRequestWithResponse(ctx, org, id)
-	if err != nil {
-		return administration.BotRequest{}, errorx.Wrap(err, "withdraw the request to create a bot", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return administration.BotRequest{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return adminRequest(*resp.JSON200), nil
-}
-
 // OrgRegistrations lists every bot registration of org, ended ones too.
 func (c *Client) OrgRegistrations(ctx context.Context, org string) ([]administration.Registration, error) {
 	api, err := c.session.SignedIn(ctx)
@@ -100,22 +48,6 @@ func (c *Client) OrgRegistration(ctx context.Context, org, slug string) (adminis
 		return administration.Registration{}, refusal(resp.HTTPResponse, resp.Body)
 	}
 	return adminRegistration(*resp.JSON200)
-}
-
-// InviteBot invites the member user to register a bot named name.
-func (c *Client) InviteBot(ctx context.Context, org, user, name string) (administration.Registration, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return administration.Registration{}, err
-	}
-	resp, err := api.InviteBotRegistrationWithResponse(ctx, org, platformsdk.BotInvitation{User: user, Name: name})
-	if err != nil {
-		return administration.Registration{}, errorx.Wrap(err, "invite the member to register a bot", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return administration.Registration{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return adminRegistration(*resp.JSON201)
 }
 
 // ApproveBot accepts the member's offer, naming the SOUL version read.
@@ -268,13 +200,6 @@ func (c *Client) Revoke(ctx context.Context, org, id string) error {
 	return nil
 }
 
-func adminRequest(r platformsdk.BotCreationRequest) administration.BotRequest {
-	return administration.BotRequest{
-		ID: r.Id, Name: r.Name, Soul: r.Soul, Person: r.Person.Grn, PersonName: r.Person.Name,
-		RequestedBy: r.RequestedBy.Name, State: string(r.State), CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt,
-	}
-}
-
 func adminRegistration(b platformsdk.RegisteredBot) (administration.Registration, error) {
 	slug, err := identifier(b.Grn)
 	if err != nil {
@@ -282,7 +207,7 @@ func adminRegistration(b platformsdk.RegisteredBot) (administration.Registration
 	}
 	r := administration.Registration{
 		Slug: slug, Name: b.Name, State: string(b.State), Owner: b.Owner.Grn, OwnerName: b.Owner.Name,
-		StartedBy: string(b.StartedBy), CreatedAt: b.CreatedAt,
+		CreatedAt: b.CreatedAt,
 	}
 	if b.Soul != nil {
 		r.Soul = *b.Soul
@@ -292,9 +217,6 @@ func adminRegistration(b platformsdk.RegisteredBot) (administration.Registration
 	}
 	if b.Isolation != nil {
 		r.Isolation = string(*b.Isolation)
-	}
-	if b.RunsOn != nil {
-		r.RunsOn = string(*b.RunsOn)
 	}
 	return r, nil
 }

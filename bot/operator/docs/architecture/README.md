@@ -164,6 +164,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0115-report-the-release-of-interface-1-a-clusters-definitions-carry-read-by-name-where-its-administrator-asks.md` | Report the release of interface 1 a cluster's definitions carry, read by name where its administrator asks | accepted; amends ADR-0091 decision 1 |
 | `adr/0116-write-the-organizations-trusted-signers-to-the-clusters-trustpolicy-only-where-its-administrator-gives-the-connector-write-and-report-the-access-it-holds.md` | Write the organization's trusted signers to the cluster's TrustPolicy only where its administrator gives the connector write, and report the access it holds | accepted; amends ADR-0091 decision 1 |
 | `adr/0117-pass-the-live-channels-calls-to-mvmds-node-api-only-for-a-workspace-the-connector-made-under-its-own-credential.md` | Pass the live channel's calls to mvmd's node API only for a workspace the connector made, under its own credential | accepted; amends ADR-0091 decision 1 |
+| `adr/0118-publish-every-image-an-installation-pulls-and-the-chart-under-the-operators-release-version-pulled-anonymously.md` | Publish every image an installation pulls, and the chart, under the operator's release version, pulled anonymously | accepted; carries out ADR 0114 decision 8 |
 
 ### A note on ADR-0083
 

@@ -52,10 +52,17 @@ Keep the token in a file, `token`, and the root in `garam-root.pem`. The token i
 
 ### 2. Get the chart and the images
 
-Organizations pull both from `registry.garam.sh`, which does not serve them yet (garamsh/garam#3040). Until it does:
+Both come from `registry.garam.sh`, which serves them to anyone, so your cluster pulls with no login (operator ADR 0118). Each operator release publishes them under one version, `<version>`, such as `0.1.0-dev.14`:
 
-- **The chart:** a checkout of `garamsh/garam` at the operator's release tag; the chart is `bot/operator/deploy/charts/garam-connector`.
-- **The images**, each referenced as `<repository>:<tag>@sha256:<digest>`, which the chart requires: build them at the same tag and push them to a registry your cluster pulls from. `make build-images` here builds the manager's, the connector's and the tool proxy's; `make build-images` in `bot/` builds the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`) and the Claude Code workspace (`garam/bot/claude-code`). Take each digest from the registry after the push.
+- **The chart:** `oci://registry.garam.sh/garam/charts/garam-connector`, at `--version <version>`.
+- **The images:** the release's notes list each one as `<repository>:<version>@sha256:<digest>`, the form the chart requires: the manager, the connector and the tool proxy (`garam/bot/operator-*`), the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`) and the Claude Code workspace (`garam/bot/claude-code`). Use them as written: the digest is what your cluster runs.
+
+To check what the registry holds for a version:
+
+```sh
+helm show chart oci://registry.garam.sh/garam/charts/garam-connector --version <version>
+crane digest registry.garam.sh/garam/bot/operator-manager:<version>
+```
 
 ### 3. Create the namespaces and the Secrets
 
@@ -85,9 +92,9 @@ Give a range holding every address it prints, and the port. On a managed control
 # values.yaml
 watchNamespaces: [bots]
 images:
-  manager: <registry>/garam/bot/operator-manager:<tag>@sha256:<digest>
-  connector: <registry>/garam/bot/operator-connector:<tag>@sha256:<digest>
-  runtime: <registry>/garam/bot/runtime:<tag>@sha256:<digest>
+  manager: registry.garam.sh/garam/bot/operator-manager:<version>@sha256:<digest>
+  connector: registry.garam.sh/garam/bot/operator-connector:<version>@sha256:<digest>
+  runtime: registry.garam.sh/garam/bot/runtime:<version>@sha256:<digest>
 apiServer:
   cidr: <the range from step 4>
   port: <the port from step 4>
@@ -104,10 +111,10 @@ Your bots need their workspaces too. Add the Pod workspaces, whose model calls g
 
 ```yaml
 images:
-  workspaceHelper: <registry>/garam/bot/workspacefile:<tag>@sha256:<digest>
-  toolProxy: <registry>/garam/bot/operator-tool-proxy:<tag>@sha256:<digest>
+  workspaceHelper: registry.garam.sh/garam/bot/workspacefile:<version>@sha256:<digest>
+  toolProxy: registry.garam.sh/garam/bot/operator-tool-proxy:<version>@sha256:<digest>
   agents:
-    claude-code: <registry>/garam/bot/claude-code:<tag>@sha256:<digest>
+    claude-code: registry.garam.sh/garam/bot/claude-code:<version>@sha256:<digest>
 workspaces:
   namespace: bot-workspaces
   pod:
@@ -126,7 +133,8 @@ The chart renders `bot-workspaces`, `garam-tool-proxy` and `garam-tool-credentia
 ### 6. Install
 
 ```sh
-helm install garam bot/operator/deploy/charts/garam-connector --namespace garam-system --values values.yaml
+helm install garam oci://registry.garam.sh/garam/charts/garam-connector --version <version> \
+  --namespace garam-system --values values.yaml
 ```
 
 kubectl -n garam-system rollout status deploy/garam-connector deploy/garam-manager
@@ -146,14 +154,15 @@ From here, bots your organization places on this cluster in garam appear as `Bot
 2. Apply the release's CRDs. Helm installs `crds/` on the first install only, and never upgrades them:
 
    ```sh
-   kubectl apply --server-side --force-conflicts -f bot/operator/deploy/charts/garam-connector/crds/
+   helm pull oci://registry.garam.sh/garam/charts/garam-connector --version <version> --untar
+   kubectl apply --server-side --force-conflicts -f garam-connector/crds/
    ```
 
 3. Upgrade with the same values and the new image references:
 
    ```sh
-   helm upgrade garam bot/operator/deploy/charts/garam-connector --namespace garam-system \
-     --values values.yaml --wait
+   helm upgrade garam oci://registry.garam.sh/garam/charts/garam-connector --version <version> \
+     --namespace garam-system --values values.yaml --wait
    ```
 
 The cluster keeps its key: the chart never rewrites the identity Secret. The connector is replaced, not rolled, so the live tunnel drops for a moment while bots keep running.
@@ -197,7 +206,7 @@ Each image is published to one repository, holding its release and development i
 | Connector | `build/connector.Dockerfile` | `garam/bot/operator-connector` |
 | Tool proxy | `build/tool-proxy.Dockerfile` | `garam/bot/operator-tool-proxy` |
 
-A deployment references an image as `<repository>:<tag>@sha256:<digest>`. `docs/architecture/delivery.md` states the tag forms, how each image is published, and whether these repositories exist yet. This file claims no tag in them. `gh release list -R garamsh/garam-agent-operator` lists the releases.
+A deployment references an image as `<repository>:<tag>@sha256:<digest>`. `docs/architecture/delivery.md` states the tag forms, how each image is published, and whether these repositories exist yet. This file claims no tag in them. Each release is the `operator release` run for a `bot/operator/v<version>` tag of `garamsh/garam`, whose release notes, in the run's summary and its `release-notes` artifact, list every image it published by digest and its chart (operator ADR 0118).
 
 ## Requirements for contributing
 

@@ -13,10 +13,14 @@ const (
 	// manager and connector are two images' repositories.
 	manager   = registry + "garam/bot/operator-manager"
 	connector = registry + "garam/bot/operator-connector"
+	// chart is the connector chart's repository.
+	chart = registry + "garam/charts/garam-connector"
 	// workflows is the prefix GITHUB_WORKFLOW_REF carries for every workflow of this repository.
 	workflows = "garamsh/garam/.github/workflows/"
 	// releaseRun is GITHUB_WORKFLOW_REF in operator-release.yml's run for the tag operator/v0.1.0-dev.5.
-	releaseRun = workflows + "operator-release.yml@refs/tags/bot/operator/v0.1.0-dev.5"
+	releaseRun = workflows + "operator-release.yml@refs/tags/bot/operator/v" + releaseRunVersion
+	// releaseRunVersion is the version releaseRun publishes.
+	releaseRunVersion = "0.1.0-dev.5"
 )
 
 // releaseRunFor is GITHUB_WORKFLOW_REF in operator-release.yml's run for the git tag operator/v<version>.
@@ -138,6 +142,37 @@ func TestCheck_AppliesNoRuleOutsideThePublishingRepository(t *testing.T) {
 		_, err := check(manager+":"+tag, "")
 		assert.Error(t, err, tag)
 	}
+}
+
+func TestCheck_AcceptsTheChartOnlyAsAReleaseInItsOwnRun(t *testing.T) {
+	for _, version := range []string{releaseRunVersion, "0.1.0-rc.1", "0.1.0"} {
+		verdict, err := check(chart+":"+version, releaseRunFor(version))
+		require.NoError(t, err, version)
+		assert.Contains(t, verdict, "a release of the chart")
+	}
+
+	// Controls: each refuses because one thing the rule asks for is missing, the development form the
+	// images take among them.
+	refused := map[string]struct{ ref, workflowRef string }{
+		"outside GitHub Actions": {chart + ":" + releaseRunVersion, ""},
+		"another version's run":  {chart + ":0.1.0-dev.6", releaseRun},
+		"a branch's run":         {chart + ":" + releaseRunVersion, workflows + "operator-release.yml@refs/heads/main"},
+		"a commit hash":          {chart + ":abc123def456", releaseRun},
+		"the chart's own source": {chart + ":0.1.1", releaseRunFor("0.1.1")},
+		"no tag":                 {chart, releaseRun},
+	}
+	for name, c := range refused {
+		t.Run(name, func(t *testing.T) {
+			_, err := check(c.ref, c.workflowRef)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "ADR 0118")
+		})
+	}
+
+	// Control: a chart repository that only shares the prefix is not the chart's, so no rule applies.
+	verdict, err := check(chart+"-extra:latest", "")
+	require.NoError(t, err)
+	assert.Contains(t, verdict, "no rule applies")
 }
 
 func TestRun_ReportsTheVerdictAndExitsByIt(t *testing.T) {

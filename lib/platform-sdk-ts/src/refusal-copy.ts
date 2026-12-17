@@ -34,8 +34,6 @@ export type RefusalAnswer = {
 export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
-  | "withdrawBotEnrollment"
-  | "revokeBotSupervisor"
   | "decideDeviceCode"
   | "revokeSession"
   | "placeOrder";
@@ -50,12 +48,6 @@ const INVITATION_NOT_FOUND =
 // status and kind (`failed_precondition`), so one sentence covers both.
 const INVITATION_SPENT =
   "This invitation can no longer be used: it was already accepted or it has expired. Ask an admin of the organization for a new one.";
-
-const APPROVAL_SPENT =
-  "A host has already enrolled with this approval. End what it registered by revoking its supervisor.";
-
-const SUPERVISOR_ENDED =
-  "This supervisor is no longer current: it was revoked or replaced. Reload the page to see where it stands.";
 
 const BY_OPERATION: Record<
   RefusalOperation,
@@ -86,8 +78,6 @@ const BY_OPERATION: Record<
     "409 failed_precondition": INVITATION_SPENT,
     "409 already_exists": "That username is taken. Choose another one.",
   },
-  withdrawBotEnrollment: { "409 already_exists": APPROVAL_SPENT },
-  revokeBotSupervisor: { "404 not_found": SUPERVISOR_ENDED },
 };
 
 /**
@@ -106,8 +96,6 @@ export const REFUSAL_COPY = {
   unreachable: "garam can't be reached right now. Try again in a moment.",
   invitationNotFound: INVITATION_NOT_FOUND,
   invitationSpent: INVITATION_SPENT,
-  approvalSpent: APPROVAL_SPENT,
-  supervisorEnded: SUPERVISOR_ENDED,
 } as const;
 
 const GENERIC: Partial<Record<RefusalKey, string>> = {

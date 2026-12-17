@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,17 +52,6 @@ type fake struct {
 	// changes records the member writes the platform took, as
 	// "METHOD path body".
 	changes []string
-	// userGRN is who /me names, "grn:user:u-1" where empty.
-	userGRN string
-	// placed are the declarations the person placed on their own
-	// default-cluster instance, by id.
-	placed map[string]json.RawMessage
-	order  []string
-	// generation is how many times each placed declaration was written.
-	generation map[string]int
-	// refusePersonal answers the person's declaration routes with a
-	// status for a method ("GET", "POST", "PUT", "DELETE"), by method.
-	refusePersonal map[string]int
 }
 
 func newFake() *fake {
@@ -154,23 +142,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.nickname != "" {
 			name = f.nickname
 		}
-		who := "grn:user:u-1"
-		if f.userGRN != "" {
-			who = f.userGRN
-		}
-		send(w, map[string]any{"grn": who, "nickname": name})
-	case parts[0] == "me" && len(parts) >= 3 && parts[1] == "default-cluster" && parts[2] == "declarations":
-		f.personal(w, r, parts[3:])
-	case path == "/v1/me/installations":
-		send(w, []map[string]any{
-			{"grn": "grn:user-u1/iam/installation/garam-default-cluster", "botHosting": true},
-			{"grn": "grn:user-u1/iam/installation/garam-bot-connector", "botHosting": true},
-			{"grn": "grn:user-u1/iam/installation/notes", "botHosting": false},
-		})
-	case path == "/v1/me/installations/garam-bot-connector/instances":
-		send(w, []map[string]any{{"grn": "grn:user-u1/iam/instance/lab1", "name": "home lab"}})
-	case parts[0] == "me" && len(parts) >= 6 && parts[1] == "installations" && parts[3] == "instances" && parts[5] == "declarations":
-		f.personal(w, r, parts[6:])
+		send(w, map[string]any{"grn": "grn:user:u-1", "nickname": name})
 	case path == "/v1/orgs":
 		from, to, next := fakePage(r, len(f.orgs))
 		out := []map[string]any{}
@@ -261,60 +233,6 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(w, map[string]any{"declarations": f.decls})
 	case len(parts) == 5 && parts[2] == "bots" && parts[4] == "availability":
 		f.availability(w, r)
-	default:
-		w.WriteHeader(http.StatusNotFound)
-	}
-}
-
-// personal is the person's own default-cluster declarations (ADR-0250).
-func (f *fake) personal(w http.ResponseWriter, r *http.Request, rest []string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	body, _ := io.ReadAll(r.Body)
-	var write struct {
-		Object json.RawMessage `json:"object"`
-	}
-	_ = json.Unmarshal(body, &write)
-	f.changes = append(f.changes, r.Method+" "+r.URL.Path+" "+strings.TrimSpace(string(body)))
-	if status := f.refusePersonal[r.Method]; status != 0 {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(map[string]string{"kind": "x", "detail": "refused " + strconv.Itoa(status)})
-		return
-	}
-	if f.generation == nil {
-		f.generation = map[string]int{}
-	}
-	one := func(id string, _ int) map[string]any {
-		return map[string]any{"id": id, "instance": "grn:user-u1/iam/instance/i", "generation": f.generation[id],
-			"object": f.placed[id], "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)}
-	}
-	if f.placed == nil {
-		f.placed = map[string]json.RawMessage{}
-	}
-	switch {
-	case len(rest) == 0 && r.Method == http.MethodGet:
-		list := []map[string]any{}
-		for _, id := range f.order {
-			list = append(list, one(id, 0))
-		}
-		send(w, map[string]any{"declarations": list})
-	case len(rest) == 0 && r.Method == http.MethodPost:
-		id := "decl-" + strconv.Itoa(len(f.order)+1)
-		f.placed[id] = write.Object
-		f.generation[id] = 1
-		f.order = append(f.order, id)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(one(id, 0))
-	case len(rest) == 1 && r.Method == http.MethodPut:
-		f.placed[rest[0]] = write.Object
-		f.generation[rest[0]]++
-		send(w, one(rest[0], 0))
-	case len(rest) == 1 && r.Method == http.MethodDelete:
-		delete(f.placed, rest[0])
-		f.order = slices.DeleteFunc(f.order, func(id string) bool { return id == rest[0] })
-		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}

@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -75,22 +74,18 @@ func TestStartMvmd_AnswersTheGatewaysRefusal(t *testing.T) {
 	require.ErrorIs(t, err, secret.ErrGateway)
 }
 
-func TestMvmdService_EnableBringsTheGatewayInStepOnlyWhereMvmdIsReady(t *testing.T) {
+func TestMvmdService_EnableSetsMvmdUpAndLeavesTheGatewayAlone(t *testing.T) {
 	p := &pkexecAnswering{code: 127}
-	secrets := &secretsSyncing{}
-	s := app.NewMvmdService(hostService(t, p), secrets)
+	s := app.NewMvmdService(hostService(t, p))
 
 	host, err := s.Enable(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, mvmd.StateRefused, host.State)
-	assert.Zero(t, secrets.syncs)
 
 	p.code, p.out = 0, `{"state":"ready","machineApi":"https://127.0.0.1:7600","certificate":"/c","key":"/k","ca":"/a","notAfter":"2027-03-11T07:00:00Z"}`
-	secrets.err = errors.New("mvmd did not answer")
 	host, err = s.Enable(t.Context())
+	require.NoError(t, err)
 	assert.Equal(t, mvmd.StateReady, host.State)
-	require.EqualError(t, err, "mvmd did not answer")
-	assert.Equal(t, 1, secrets.syncs)
 	read, err := s.Host(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, mvmd.StateReady, read.State)

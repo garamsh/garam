@@ -17,6 +17,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
@@ -94,7 +95,6 @@ func main() {
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
 			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
-			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(chats),
@@ -102,8 +102,8 @@ func main() {
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
-			application.NewService(app.NewMvmdService(hub.Mvmd, hub.Secrets)),
-			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, usage: hub.LLMUsage}),
+			application.NewService(app.NewMvmdService(hub.Mvmd)),
+			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, gateway: gatewayProcess(), usage: hub.LLMUsage}),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
 			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, hosted: hub.Hosted, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
@@ -202,6 +202,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge, Login: current.Username,
 		Registered: account.RegisteredBots{Client: signedIn}, Hosted: account.HostedBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
+		EgressDir: egresssocket.DefaultDir(),
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

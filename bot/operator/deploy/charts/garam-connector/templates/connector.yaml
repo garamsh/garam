@@ -4,6 +4,8 @@
 {{- $c := .Values.connector -}}
 {{- $garam := include "garam-connector.garamOn" . -}}
 {{- $tools := include "garam-connector.toolProxyOn" . -}}
+{{- $sandbox := .Values.workspaces.agentSandbox -}}
+{{- $node := and $garam .Values.workspaces.namespace $sandbox.namespace $sandbox.nodeAPI.caConfigMap.name -}}
 {{- $mounts := or $garam $tools -}}
 apiVersion: v1
 kind: ServiceAccount
@@ -113,6 +115,10 @@ spec:
             - --agent-sandbox-stop-grace={{ required "workspaces.agentSandbox.stopGrace is required where workspaces.agentSandbox.namespace is set" .stopGrace }}
             - --agent-sandbox-model-gateway-url={{ required "workspaces.agentSandbox.modelGatewayURL is required where workspaces.agentSandbox.namespace is set" .modelGatewayURL }}
             - --agent-sandbox-tool-proxy-url={{ required "workspaces.agentSandbox.toolProxyURL is required where workspaces.agentSandbox.namespace is set" .toolProxyURL }}
+            {{- if $node }}
+            - --agent-sandbox-node-api-credential-file=/var/run/secrets/mvmd-node-api/token
+            - --agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/{{ required "workspaces.agentSandbox.nodeAPI.caConfigMap.key is required where the node API is on" .nodeAPI.caConfigMap.key }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- end }}
@@ -147,6 +153,14 @@ spec:
               mountPath: /var/run/secrets/garam-tool-proxy
               readOnly: true
             {{- end }}
+            {{- if $node }}
+            - name: node-api-credential
+              mountPath: /var/run/secrets/mvmd-node-api
+              readOnly: true
+            - name: node-api-roots
+              mountPath: /etc/garam-connector/node-api-roots
+              readOnly: true
+            {{- end }}
           {{- end }}
       {{- if $mounts }}
       volumes:
@@ -171,6 +185,21 @@ spec:
                   audience: {{ include "garam-connector.toolProxyAudience" . }}
                   expirationSeconds: 600
                   path: token
+        {{- end }}
+        {{- if $node }}
+        # The credential the live channel calls mvmd's node API with (operator ADR 0116): a projected
+        # token of the connector's ServiceAccount, of the node API's audience, bound to this Pod, which
+        # kubelet replaces before it ends. The roots the node agents are verified against are yours.
+        - name: node-api-credential
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ required "workspaces.agentSandbox.nodeAPI.audience is required where the node API is on" $sandbox.nodeAPI.audience }}
+                  expirationSeconds: 600
+                  path: token
+        - name: node-api-roots
+          configMap:
+            name: {{ $sandbox.nodeAPI.caConfigMap.name }}
         {{- end }}
       {{- end }}
 ---
@@ -248,6 +277,15 @@ spec:
       ports:
         - protocol: TCP
           port: {{ include "garam-connector.toolProxyIssuePort" . }}
+    {{- end }}
+    {{- if $node }}
+    # The node agents, which the live channel's calls are passed to (operator ADR 0116).
+    - to:
+        - ipBlock:
+            cidr: {{ required "workspaces.agentSandbox.nodeAPI.cidr is required where the node API is on" $sandbox.nodeAPI.cidr }}
+      ports:
+        - protocol: TCP
+          port: {{ $sandbox.nodeAPI.port }}
     {{- end }}
     {{- include "garam-connector.dnsEgress" . | nindent 4 }}
     {{- include "garam-connector.apiServerEgress" . | nindent 4 }}

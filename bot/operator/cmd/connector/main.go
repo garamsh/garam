@@ -26,6 +26,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
@@ -35,6 +36,7 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	kubeobjects "github.com/garamsh/garam/bot/operator/internal/declaration/kube"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
+	"github.com/garamsh/garam/bot/operator/internal/livechannel"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	workspacekube "github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
 )
@@ -188,7 +190,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	}
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {
-		env := garamEnv{http: garam, kube: kube, objects: objects, namespaces: namespaces, log: log}
+		env := garamEnv{http: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
+			release: release, log: log}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -246,7 +249,10 @@ type garamEnv struct {
 	kube       kubernetes.Interface
 	objects    *kubeobjects.Objects
 	namespaces []string
-	log        *slog.Logger
+	// rest and release build the live channel's Sandbox reads and name the workspaces it serves.
+	rest    *rest.Config
+	release workspaceaccess.Release
+	log     *slog.Logger
 }
 
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
@@ -284,12 +290,31 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	tokens.TokenURL = connection.TokenURL
 	tokens.Actor = connection.Token
 	tokens.Invalidate = connection.Invalidate
+	channel, err := liveChannel(o.workspaces, liveChannelEnv{
+		rest: env.rest, release: env.release, declarations: declarations, baseURL: o.garamURL, garam: env.http,
+		token: connection.Token, invalidate: connection.Invalidate,
+	})
+	if err != nil {
+		return err
+	}
 	group.Go(func() error { return connection.Run(ctx) })
 	group.Go(func() error {
 		if !env.objects.WaitForCacheSync(ctx) {
 			return ctx.Err()
 		}
 		return declarations.Run(ctx)
+	})
+	if channel == nil {
+		env.log.Info("the live channel is off: the agent-sandbox place has no node API credential")
+		return nil
+	}
+	channel.Log = env.log
+	group.Go(func() error {
+		if !env.objects.WaitForCacheSync(ctx) {
+			return ctx.Err()
+		}
+		// The channel ends only with ctx: its failures are logged and it opens again (CH-12).
+		return livechannel.Run(ctx, *channel)
 	})
 	return nil
 }

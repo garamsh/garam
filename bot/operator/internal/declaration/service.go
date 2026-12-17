@@ -54,6 +54,11 @@ type Service interface {
 	// tombstoned, and one another writer made in the place of the object the connector made. What an
 	// object's own marker says is not read.
 	Bot(namespace, name string) (AppliedBot, bool)
+	// BotOf answers, by declaration identifier, the Bot this record applied for a declaration still
+	// held, with the namespace and name it stands at, as Bot answers it there, and false for any other
+	// identifier: one no declaration held names, one of another kind, and one whose Bot the last pass
+	// did not find applied.
+	BotOf(declarationID string) (Ref, AppliedBot, bool)
 }
 
 type service struct {
@@ -123,6 +128,20 @@ func (s *service) Bot(namespace, name string) (AppliedBot, bool) {
 		return AppliedBot{}, false
 	}
 	return bot, true
+}
+
+func (s *service) BotOf(declarationID string) (Ref, AppliedBot, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	held, live := s.held[declarationID]
+	if !live || held.ref.Kind != kindBot {
+		return Ref{}, AppliedBot{}, false
+	}
+	bot, ok := s.bots[held.ref]
+	if !ok || bot.DeclarationID != declarationID {
+		return Ref{}, AppliedBot{}, false
+	}
+	return held.ref, bot, true
 }
 
 func (s *service) Status() (Status, bool) {

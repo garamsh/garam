@@ -373,3 +373,55 @@ func TestChart_GivesTheManagerTheConnectorAndTheWorkspaceAudienceTheConnectorChe
 		t.Errorf("with the connector off the manager is given %v, so every Bot would wait for its trust", got)
 	}
 }
+
+// nodeAPIValues turn the node API on at the agent-sandbox place (operator ADR 0116).
+var nodeAPIValues = append(slices.Clone(sandboxWorkspaceValues),
+	"--set=workspaces.agentSandbox.nodeAPI.caConfigMap.name=mvmd-node-roots",
+	"--set=workspaces.agentSandbox.nodeAPI.cidr=10.0.0.0/16",
+)
+
+func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
+	off := render(t, sandboxWorkspaceValues...)
+	if args := workspaceArgs(t, off); slices.ContainsFunc(args, func(arg string) bool {
+		return strings.HasPrefix(arg, "--agent-sandbox-node-api-")
+	}) {
+		t.Errorf("with no node API roots the connector is given %v", args)
+	}
+	for _, object := range off {
+		if object.GetName() == releaseName+"-connector-node-api" {
+			t.Errorf("with no node API roots %s %s is rendered", object.GetKind(), object.GetName())
+		}
+	}
+
+	objects := render(t, nodeAPIValues...)
+	got := workspaceArgs(t, objects)
+	for _, arg := range []string{
+		"--agent-sandbox-node-api-credential-file=/var/run/secrets/mvmd-node-api/token",
+		"--agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/ca.crt",
+	} {
+		if !slices.Contains(got, arg) {
+			t.Errorf("the connector's workspace arguments %v lack %s", got, arg)
+		}
+	}
+	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+	var audience string
+	for _, volume := range connector.Spec.Template.Spec.Volumes {
+		if volume.Name == "node-api-credential" && volume.Projected != nil {
+			audience = volume.Projected.Sources[0].ServiceAccountToken.Audience
+		}
+	}
+	if audience != "mvmd-node-api" {
+		t.Errorf("the node API credential is projected for %q, want mvmd-node-api", audience)
+	}
+	binding := named[rbacv1.RoleBinding](t, objects, "RoleBinding", sandboxNamespace, releaseName+"-connector-node-api")
+	if binding.RoleRef.Kind != "ClusterRole" || binding.RoleRef.Name != "mvmd-node-api" || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the node API RoleBinding binds %s %s to %+v, want mvmd-node-api to the connector alone",
+			binding.RoleRef.Kind, binding.RoleRef.Name, binding.Subjects)
+	}
+	if _, err := template(t, slices.DeleteFunc(slices.Clone(nodeAPIValues), func(arg string) bool {
+		return strings.Contains(arg, "nodeAPI.cidr")
+	})...); err == nil {
+		t.Error("the node API is rendered without the nodes' CIDR its egress needs")
+	}
+}

@@ -134,5 +134,27 @@ subjects:
   - kind: ServiceAccount
     name: {{ $.Release.Name }}-connector
     namespace: {{ $.Release.Namespace }}
+{{- if and (include "garam-connector.garamOn" $) $.Values.workspaces.agentSandbox.nodeAPI.caConfigMap.name }}
+---
+# mvmd's node API rights, in this namespace alone (operator ADR 0116, mvmd ADR 0125 item 7): wake,
+# pause, the terminal, files and ports of its Sandboxes, which the live channel passes garam's calls to.
+# mvmd ships the ClusterRole bound to nobody; exec and restart are in it, and the connector passes
+# neither.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $.Release.Name }}-connector-node-api
+  namespace: {{ . }}
+  labels:
+    {{- include "garam-connector.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ required "workspaces.agentSandbox.nodeAPI.clusterRole is required where the node API is on" $.Values.workspaces.agentSandbox.nodeAPI.clusterRole }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $.Release.Name }}-connector
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
 {{- end }}
 {{- end }}

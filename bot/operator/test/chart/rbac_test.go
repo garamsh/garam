@@ -266,6 +266,11 @@ func TestChart_BindsEachRoleToItsProgramAlone(t *testing.T) {
 	known := roles(t, objects)
 	for _, binding := range typed[rbacv1.RoleBinding](t, objects, "RoleBinding") {
 		key := binding.Namespace + "/" + binding.Name
+		// mvmd's node API rights are mvmd's ClusterRole, which TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed
+		// checks (operator ADR 0116).
+		if binding.Name == releaseName+"-connector-node-api" {
+			continue
+		}
 		if binding.RoleRef.Kind != "Role" || binding.RoleRef.Name != binding.Name {
 			t.Errorf("RoleBinding %s binds %s %s", key, binding.RoleRef.Kind, binding.RoleRef.Name)
 		}

@@ -256,7 +256,14 @@ export function fakeCowork(
         ...(change.body !== null ? { body: change.body } : {}),
         ...(change.schedule ? { schedule: change.schedule } : {}),
         ...(change.todo
-          ? { todo: { ...change.todo, runs: n.todo?.runs ?? [] } }
+          ? {
+              todo: {
+                ...change.todo,
+                accountable:
+                  change.todo.accountable || change.todo.assignee || me,
+                runs: n.todo?.runs ?? [],
+              },
+            }
           : {}),
         version: n.version + 1,
       };

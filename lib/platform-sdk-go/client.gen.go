@@ -604,16 +604,16 @@ func (e BotSupervisorState) Valid() bool {
 
 // Defines values for BotUsageNoticesKind.
 const (
-	DiskFull    BotUsageNoticesKind = "disk-full"
-	EgressLimit BotUsageNoticesKind = "egress-limit"
+	BotUsageNoticesKindDiskFull    BotUsageNoticesKind = "disk-full"
+	BotUsageNoticesKindEgressLimit BotUsageNoticesKind = "egress-limit"
 )
 
 // Valid indicates whether the value is a known member of the BotUsageNoticesKind enum.
 func (e BotUsageNoticesKind) Valid() bool {
 	switch e {
-	case DiskFull:
+	case BotUsageNoticesKindDiskFull:
 		return true
-	case EgressLimit:
+	case BotUsageNoticesKindEgressLimit:
 		return true
 	default:
 		return false

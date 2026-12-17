@@ -1,15 +1,3 @@
-// Package claudeadapter is the claude-code adapter of the agent interface, v1alpha1
-// (api/agent/v1alpha1): an HTTP server that runs the Claude Code CLI in a workspace, one `claude -p`
-// per task, and reports what it did as events.
-//
-// The harness is given a model gateway and tool servers by the session, and a token file for each,
-// which the interface wants read again for every request. Claude Code reads a credential once or
-// on a timer, so each of them is a loopback proxy of internal/harnessproxy's: the harness is
-// pointed at the proxy, which reads the file for each request and sets the Authorization header.
-// The harness is given no credential of its own.
-//
-// A session with model.userLogin has no model gateway: the harness runs with the user's own home and
-// configuration directory, where their login is, and is given no model credential or endpoint.
 package claudeadapter
 
 import (
@@ -167,6 +155,9 @@ func (s *session) start() (err error) {
 	if err := os.WriteFile(filepath.Join(s.dir, "mcp.json"), raw, 0o600); err != nil {
 		return err
 	}
+	if err := s.writeSettings(); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -214,7 +205,8 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 		claudeID = s.claude
 	}
 
-	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions", "--strict-mcp-config", "--mcp-config", filepath.Join(s.dir, "mcp.json"), "--setting-sources", "user"}
+	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
+	args = append(args, limitArgs(s.settingsPath(), filepath.Join(s.dir, "mcp.json"))...)
 	if resume {
 		args = append(args, "--resume", claudeID)
 	} else {
@@ -230,6 +222,10 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	}
 	if s.spec.Home != nil {
 		instructions, dir = home.Prompt, home.Dir
+		// --restricted confines the file tools to the working directories, and the home's memory
+		// folder and MEMORY.md, which the prompt tells the harness to write, sit beside the task's
+		// worktree under the home's root, so the root is one of them.
+		args = append(args, "--add-dir", s.cfg.DefaultDir)
 	}
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
@@ -294,6 +290,9 @@ func (s *session) homeDir() string {
 // credential or model endpoint in it reaches the harness (MODEL-1). Through the gateway, the harness
 // has a home of the session's, the proxy's address and the placeholder. With the user's login, it has
 // the user's home and configuration directory, and their names, which a system keychain is read by.
+//
+// No limit of garam#3004 is an environment variable, here or anywhere else: the limits are the
+// arguments of the one run and the Bot's own settings file.
 //
 // The task's environment comes first, so a variable of the adapter's own of the same name wins: the
 // last of a name is the one a process is given (ENV-1). It is the task's alone, and the next task is

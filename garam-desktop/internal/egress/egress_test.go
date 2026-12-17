@@ -1,0 +1,168 @@
+package egress_test
+
+import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/json"
+	"net"
+	"net/http"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/garamsh/sluice/egressapi"
+	"github.com/garamsh/sluice/sealed"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+)
+
+// control is a gateway's control API on its socket in dir: it answers
+// key's public half, keeps the last table it took and answers records.
+type control struct {
+	table   egressapi.Table
+	records egressapi.Records
+	forgot  string
+}
+
+func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	l, err := net.Listen("unix", egresssocket.Control(dir))
+	require.NoError(t, err)
+	c := &control{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(egressapi.Health{}) })
+	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, _ *http.Request) {
+		pub := key.PublicKey().Bytes()
+		_ = json.NewEncoder(w).Encode(egressapi.Keys{Keys: []egressapi.Key{{ID: sealed.KeyID(pub), PublicKey: pub}}})
+	})
+	mux.HandleFunc("PUT /v1/table", func(w http.ResponseWriter, r *http.Request) {
+		var tb egressapi.Table
+		if err := json.NewDecoder(r.Body).Decode(&tb); err != nil {
+			http.Error(w, `{"message":"bad"}`, http.StatusBadRequest)
+			return
+		}
+		if _, err := tb.Check(); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(egressapi.ErrorAnswer{Message: err.Error()})
+			return
+		}
+		c.table = tb
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /v1/records", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(c.records) })
+	mux.HandleFunc("DELETE /v1/records", func(w http.ResponseWriter, r *http.Request) {
+		c.forgot = r.URL.Query().Get("epoch") + "@" + r.URL.Query().Get("through")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: time.Second}
+	go func() { _ = srv.Serve(l) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return c
+}
+
+func gatewayDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "eg")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
+func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+	g := egress.New(dir)
+	ready, err := g.Ready(t.Context())
+	require.NoError(t, err)
+	require.True(t, ready)
+	require.NoError(t, egresssocket.WriteHosts(dir, "gone", []string{"old.example.com"}))
+
+	gh := secret.Binding{Secret: "github", Gateway: secret.GatewayName("github", "ann"), Placeholder: secret.StandIn("github", "ann"), Sites: []string{"api.github.com"}}
+	model := secret.Binding{Secret: "claude", Gateway: secret.GatewayName("claude", "ann"), Placeholder: secret.StandIn("claude", "ann"),
+		Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic}
+	require.NoError(t, g.Set(t.Context(), []secret.Copy{
+		{Bot: "ann", Binding: gh, Value: "ghp_value"},
+		{Bot: "ann", Binding: model, Value: "sk-ant", LLM: &secret.LLM{Provider: secret.ProviderAnthropic,
+			AllowedModels: []string{"claude-sonnet", "claude-opus"}, Limits: secret.Limits{TokensPerDay: 1000}}},
+	}))
+
+	require.Len(t, c.table.Workspaces, 1)
+	w := c.table.Workspaces[0]
+	assert.Equal(t, egresssocket.ID("ann"), w.ID)
+	assert.Equal(t, egresssocket.Proxy(dir, "ann"), w.Socket)
+	assert.Equal(t, egresssocket.LLM(dir, "ann"), w.LLMSocket)
+	assert.Equal(t, []string{"api.github.com"}, w.Hosts, "a model key's host is not the proxy's")
+	assert.Equal(t, []egressapi.Binding{
+		{Placeholder: gh.Placeholder, Secret: egressapi.SecretRef{Caller: egress.Caller, Name: gh.Gateway}},
+		{Placeholder: model.Placeholder, Secret: egressapi.SecretRef{Caller: egress.Caller, Name: model.Gateway}},
+	}, w.Bindings)
+	require.Len(t, c.table.Secrets, 2)
+	for i, want := range []string{"ghp_value", "sk-ant"} {
+		s := c.table.Secrets[i]
+		info, err := s.Fields().Info(sealed.ValueLabel)
+		require.NoError(t, err)
+		opened, err := sealed.Open(key, info, s.Sealed)
+		require.NoError(t, err)
+		assert.Equal(t, want, string(opened))
+	}
+	llm := c.table.Secrets[1]
+	assert.Equal(t, egressapi.ProviderLLM, llm.Provider)
+	assert.Equal(t, []string{"claude-opus", "claude-sonnet"}, llm.LLM.AllowedModels)
+	assert.Equal(t, int64(1000), llm.LLM.Limits.TokensPerDay)
+
+	hosts, err := egresssocket.ReadHosts(dir, "ann")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"api.github.com"}, hosts)
+	gone, err := egresssocket.ReadHosts(dir, "gone")
+	require.NoError(t, err)
+	assert.Empty(t, gone, "a bot the table no longer holds has no destination list")
+}
+
+func TestSet_RefusesASiteThatIsAnAddressBeforeSendingAnything(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+
+	err = egress.New(dir).Set(t.Context(), []secret.Copy{{Bot: "ann", Value: "v",
+		Binding: secret.Binding{Gateway: "g1", Placeholder: "p1", Sites: []string{"10.0.0.1"}}}})
+
+	require.ErrorIs(t, err, egress.ErrSite)
+	assert.Empty(t, c.table.Workspaces)
+}
+
+func TestUsage_ReadsTheModelRecordsOfGaramsSecretsAndForgets(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+	minute := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	ref := egressapi.SecretRef{Caller: egress.Caller, Name: "g1"}
+	c.records = egressapi.Records{Epoch: "e1", Records: []egressapi.Record{
+		{Seq: 4, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: ref, Model: "m", Minute: minute, Requests: 2, InputTokens: 10, OutputTokens: 5}},
+		{Seq: 5, LLMLimit: &egressapi.LLMLimit{Workspace: "w", Secret: ref, Model: "m", Limit: egressapi.LimitTokensPerDay, At: minute}},
+		{Seq: 6, SecretUse: &egressapi.SecretUse{Workspace: "w", Secret: ref, Host: "api.github.com", Minute: minute, Count: 1}},
+		{Seq: 7, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: egressapi.SecretRef{Caller: "other", Name: "g1"}, Model: "m", Requests: 9}},
+	}}
+	g := egress.New(dir)
+
+	page, err := g.Usage(t.Context(), "", 0)
+	require.NoError(t, err)
+
+	assert.Equal(t, "e1", page.Epoch)
+	assert.Equal(t, int64(7), page.Through)
+	assert.True(t, page.More)
+	assert.Equal(t, []secret.UsageEvent{
+		{Workspace: "w", At: minute, Binding: "g1", Model: "m", Requests: 2, InputTokens: 10, OutputTokens: 5},
+		{Workspace: "w", At: minute, Binding: "g1", Model: "m", Reached: true, Limit: egressapi.LimitTokensPerDay},
+	}, page.Events)
+	require.NoError(t, g.Forget(t.Context(), page.Epoch, page.Through))
+	assert.Equal(t, "e1@7", c.forgot)
+}

@@ -11,7 +11,6 @@ import { DaemonSection } from "./DaemonSection";
 import {
   type DaemonStatus,
   DeveloperOutcome,
-  EngineLoginOutcome,
   ListingState,
   StartOutcome,
 } from "./place";
@@ -46,10 +45,6 @@ const core = (status: () => Promise<DaemonStatus>) => ({
     outcome: StartOutcome.Started,
     detail: "",
   })),
-  importEngineLogin: async () => ({
-    outcome: EngineLoginOutcome.EngineLoginImported,
-    detail: "",
-  }),
   setDeveloperMode: vi.fn(async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",

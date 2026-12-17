@@ -31,7 +31,6 @@ import { stubWorkspace } from "./workspaceKind";
 import {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   type Bot,
   type Core,
   Fault,
@@ -119,10 +118,6 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     detail: "",
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
-  importEngineLogin: async () => ({
-    outcome: EngineLoginOutcome.EngineLoginImported,
-    detail: "",
-  }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",

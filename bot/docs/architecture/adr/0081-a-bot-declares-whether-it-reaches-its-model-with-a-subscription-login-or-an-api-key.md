@@ -1,6 +1,6 @@
 # ADR 0081: A Bot declares whether it reaches its model with a subscription login or an API key
 
-> Status: accepted; amends ADR 0079 (its consequence on a Bot's auth kind) and ADR 0058 decision 6
+> Status: accepted; amends ADR 0079 (its consequence on a Bot's auth kind) and ADR 0058 decision 6; ADR 0097 decision 4: an organization's Bot is made with `auth: apiKey` by default, and the key is put in by the egress gateway
 > Date: 2026-12-13
 
 Decided for garamsh/garam#2755, which ADR 0079 left open on 2026-12-12.

@@ -143,8 +143,8 @@ type Agent struct {
 	Accounts []string `json:"accounts,omitempty"`
 
 	// Auth says how the harness reaches its model: subscription, a login of an account the person
-	// signed in, or apiKey, a key the place holds. Absent, the place decides from its own login for
-	// the harness (AUTH-1). Added in release 0.10.0.
+	// signed in, or apiKey, a key the place holds. Absent, a PC decides from its own login for the
+	// harness, and an organization's cluster uses an API key (AUTH-1). Added in release 0.10.0.
 	// +optional
 	Auth AgentAuth `json:"auth,omitempty"`
 

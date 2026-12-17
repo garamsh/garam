@@ -12,7 +12,6 @@ import { LanguageProvider } from "./i18n";
 import {
   type DaemonStatus,
   DeveloperOutcome,
-  EngineLoginOutcome,
   ListingState,
   StartOutcome,
 } from "./place";
@@ -48,10 +47,6 @@ const core = (first: DaemonStatus, then: DaemonStatus = first) => {
       outcome: StartOutcome.Started,
       detail: "",
     })),
-    importEngineLogin: async () => ({
-      outcome: EngineLoginOutcome.EngineLoginImported,
-      detail: "",
-    }),
     setDeveloperMode: vi.fn(async (_on: boolean) => {
       asked = true;
       return { outcome: DeveloperOutcome.DeveloperChanged, detail: "" };

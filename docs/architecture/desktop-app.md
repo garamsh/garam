@@ -448,19 +448,12 @@ Claude accounts.
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
 replacing it. For an engine the owner signs in to with its own command
-(codex, opencode), the card says the command and the
-`garam-bot engine-login import` that hands the daemon that login, and
-beside it a button that runs the import. The core reads the login as the
-person, Codex's `auth.json` in `$CODEX_HOME` (`~/.codex` by default) or
-what `opencode auth export` prints, and hands it on standard input to
-`pkexec garam-bot engine-login import <engine>` under the package's
-polkit action `sh.garam.bot.engine-login`, which asks for an
-administrator's password once and writes the daemon's own folder as its
-account (garam-bot ADR 0089). The card says what that came to as the
-admit does: done, refused, no pkexec, failed with what garam-bot said,
-and, where the person has not signed in with the engine's command yet,
-that command. The login is passed through and never logged, shown or
-kept (ADR-0306, #2702).
+(codex, opencode), the card says the bot uses this PC's own login of
+the engine, as the person uses it, and names that command for a PC not
+signed in yet. The app hands the daemon no login: the engine runs on
+the PC's own login folder (garam-bot ADR 0099), and garam keeps, copies
+and puts in no subscription token (garam-bot ADR 0097, which supersedes
+ADR-0306, #2994).
 
 A bot made where the PC's default workspace is a container or a mvmd
 machine works inside that workspace, so its Claude Code signs in there

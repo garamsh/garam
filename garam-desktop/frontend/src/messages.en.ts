@@ -99,21 +99,9 @@ export const en = {
   "claude.invalid": "The code is not one line of text. Check it and try again.",
   "accountSignIn.detail": "The daemon says: {message}",
   "aiAccounts.command":
-    "Not signed in with the app: sign in on this PC with “{command}”, then run “garam-bot engine-login import {engine}”.",
+    "Not signed in with the app: sign in on this PC with “{command}”. Every bot on this engine runs on that login.",
   "newBot.engineLogin":
-    "Sign in on this PC with “{command}”, then give the daemon that login with “garam-bot engine-login import {engine}”. Every bot on this engine uses it.",
-  "newBot.engineImport": "Give the daemon this PC’s {engine} login",
-  "newBot.engineImporting": "Waiting for the password…",
-  "newBot.engineImported":
-    "The daemon has this PC’s {engine} login. Every bot on {engine} uses it.",
-  "newBot.engineImportNone":
-    "This account has no {engine} login yet: sign in with “{command}” first, then try again.",
-  "newBot.engineImportNoPkexec":
-    "This PC has no pkexec to ask for the password: run the command above in a terminal.",
-  "newBot.engineImportRefused":
-    "The password was not given, so the daemon did not get the login.",
-  "newBot.engineImportFailed":
-    "The login was not given to the daemon: {reason}",
+    "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",
   "settings.notifications": "Notifications",
   "settings.look": "Look and language",
   "settings.join": "Join / Create",

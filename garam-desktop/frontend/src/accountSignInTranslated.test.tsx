@@ -90,7 +90,7 @@ test("the accounts' sign-in says its buttons and states in Korean", async () => 
   expect(screen.getByRole("button", { name: "취소" })).toBeTruthy();
   expect(
     await screen.findByText(
-      /앱에서 로그인하지 않습니다\. 이 PC에서 “codex login”로 로그인한 뒤/,
+      /앱에서 로그인하지 않습니다\. 이 PC에서 “codex login”로 로그인하세요\./,
     ),
   ).toBeTruthy();
 });
@@ -112,7 +112,7 @@ test("the first-run card tells a command engine's login in Korean", async () => 
   await waitFor(() =>
     expect(
       screen.getByText(
-        /이 PC에서 “codex login”로 로그인한 뒤 “garam-bot engine-login import codex”로 데몬에 그 로그인을 넘기세요/,
+        /이 봇은 직접 쓰실 때와 같은 이 PC의 Codex 로그인을 씁니다/,
       ),
     ).toBeTruthy(),
   );

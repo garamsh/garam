@@ -5,7 +5,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { LanguageProvider } from "./i18n";
 import { NewBotCard } from "./NewBotCard";
-import { type Core, EngineLoginOutcome, LoginState } from "./place";
+import { type Core, LoginState } from "./place";
 import { stubCore } from "./stubCore";
 import { catalog } from "./stubSettings";
 
@@ -79,90 +79,23 @@ function codexCard(core: Core, language = "en") {
 
 const codexOnly = async () => catalog.filter((each) => each.id === "codex");
 
-test("gives the daemon this PC's Codex login beside the command", async () => {
-  const importEngineLogin = vi.fn<Core["importEngineLogin"]>(async () => ({
-    outcome: EngineLoginOutcome.EngineLoginImported,
-    detail: "",
-  }));
-  codexCard(stubCore({ engines: codexOnly, importEngineLogin }));
+test("says the bot runs on this PC's own Codex login, with nothing to hand over", async () => {
+  codexCard(stubCore({ engines: codexOnly }));
 
-  expect(
-    await screen.findByText(/garam-bot engine-login import codex/),
-  ).toBeDefined();
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: "Give the daemon this PC’s Codex login",
-    }),
-  );
-
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "The daemon has this PC’s Codex login. Every bot on Codex uses it.",
-  );
-  expect(importEngineLogin).toHaveBeenCalledWith("codex");
-  expect(
-    screen.queryByRole("button", {
-      name: "Give the daemon this PC’s Codex login",
-    }),
-  ).toBeNull();
-});
-
-test("says what kept the daemon from the login, and asks again", async () => {
-  const importEngineLogin = vi
-    .fn<Core["importEngineLogin"]>()
-    .mockResolvedValueOnce({
-      outcome: EngineLoginOutcome.EngineLoginNone,
-      detail: "",
-    })
-    .mockResolvedValueOnce({
-      outcome: EngineLoginOutcome.EngineLoginRefused,
-      detail: "",
-    })
-    .mockResolvedValueOnce({
-      outcome: EngineLoginOutcome.EngineLoginFailed,
-      detail: 'garam-bot: unknown command "engine-login"',
-    });
-  codexCard(stubCore({ engines: codexOnly, importEngineLogin }));
-  const button = await screen.findByRole("button", {
-    name: "Give the daemon this PC’s Codex login",
-  });
-
-  fireEvent.click(button);
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "This account has no Codex login yet: sign in with “codex login” first, then try again.",
-  );
-  fireEvent.click(button);
   expect(
     await screen.findByText(
-      "The password was not given, so the daemon did not get the login.",
+      "This bot uses this PC’s own Codex login, as you use it yourself. If you have not signed in yet, run “codex login” on this PC.",
     ),
   ).toBeDefined();
-  fireEvent.click(button);
-  expect(
-    await screen.findByText(
-      'The login was not given to the daemon: garam-bot: unknown command "engine-login"',
-    ),
-  ).toBeDefined();
+  expect(screen.queryByText(/engine-login/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /login$/ })).toBeNull();
 });
 
-test("offers the import in Korean, and not for an engine the daemon imports no login of", async () => {
+test("says the same in Korean", async () => {
   codexCard(stubCore({ engines: codexOnly }), "ko");
   expect(
-    await screen.findByRole("button", {
-      name: "이 PC의 Codex 로그인을 데몬에 넘기기",
-    }),
+    await screen.findByText(
+      "이 봇은 직접 쓰실 때와 같은 이 PC의 Codex 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “codex login”를 실행하세요.",
+    ),
   ).toBeDefined();
-  cleanup();
-
-  codexCard(
-    stubCore({
-      engines: async () =>
-        catalog
-          .filter((each) => each.id === "pi")
-          .map((each) => ({ ...each, installed: true })),
-    }),
-  );
-  expect(
-    await screen.findByText(/garam-bot engine-login import pi/),
-  ).toBeDefined();
-  expect(screen.queryByRole("button", { name: /login$/ })).toBeNull();
 });

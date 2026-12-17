@@ -497,7 +497,8 @@ Responsibility documents:
   the signature on every message garam hands out
 - [audit.md](./audit.md) — the record garam keeps of what it decided,
   which holds message sends alone
-- [grn-model.md](./grn-model.md) — the GRN resource naming model
+- [grn-model.md](./grn-model.md) — the GRN resource naming model, the
+  format's single reference
 - [authz.md](./authz.md) — the authorization policy domain: the rules
   that decide what a subject may do, and the engine that decides
 - [api-surface.md](./api-surface.md) — the listeners garam serves on,
@@ -1285,12 +1286,11 @@ ADRs:
   worked-example answers 4 and 5 are superseded by 0142 and again by
   0149, and §5 and §13, on how the list of services is held, by 0143
 - [0142](./adr/0142-a-grn-names-its-organization-its-service-and-a-path-of-type-and-id-pairs-with-a-locator-the-service-reads.md)
-  — a GRN is `grn:<org>/<service>/<type>/<id>` with further `type/id`
-  pairs and an optional `#<locator>` the owning service reads, an RFC
-  3986 URI; the platform's types sit under `iam`, an identifier is
-  immutable and never reused, one grammar replaces the five-segment
-  form; supersedes 0001 in part, on the format and `default`, and 0141
-  in part, on the GRN forms of answers 4 and 5
+  — the GRN format, held as one reference in
+  [grn-model.md](./grn-model.md); an identifier is immutable and
+  never reused, one grammar replaces the five-segment form; supersedes
+  0001 in part, on the format and `default`, and 0141 in part, on the
+  GRN forms of answers 4 and 5
 - [0143](./adr/0143-a-service-is-declared-by-one-manifest-that-is-its-cedar-schema-and-garam-serves-what-the-manifests-say.md)
   — a service is declared by one manifest, its Cedar schema file
   `policy/schema/<service>.cedarschema` with one namespace (`Iam`,

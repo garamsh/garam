@@ -116,6 +116,11 @@ type sandboxSpec struct {
 	argv []string
 	// noLandlock leaves Landlock off.
 	noLandlock bool
+	// placeholders are the host paths bubblewrap makes as the mount points of the missing
+	// configuration entries, removed once the sandbox has ended (removePlaceholders).
+	placeholders []string
+	// loginHosts are the engine's own sign-in and model hosts its egress proxy lets through.
+	loginHosts []string
 	// unsandboxed is developer mode: no namespace but the user's, the mounts' and the network's, and
 	// folders are its files whole, the system paths not laid out beneath them.
 	unsandboxed bool

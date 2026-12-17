@@ -8,7 +8,6 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
-	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -31,8 +30,6 @@ type sandboxConfig struct {
 	// acpEntrypoint is the ACP adapter the other harnesses' workspaces start, given the harness's
 	// name.
 	acpEntrypoint string
-	// engineLoginDir holds the owner's login for each of those harnesses, in a folder of its name.
-	engineLoginDir string
 	// readOnly are host paths each workspace sees read-only at the same path, such as the folder
 	// the harness is installed in.
 	readOnly []string
@@ -57,15 +54,22 @@ func hostImages() map[string]string {
 	return images
 }
 
-// hostEngines is each other harness's adapter, and where the place keeps the owner's login for it
-// where --engine-login-dir is given (ADR 0064).
-func hostEngines(sb sandboxConfig) map[string]hostworkspace.Engine {
+// hostEngines is each other harness's adapter and, where the place runs on the person's own login
+// (--user-login-dir), the engine's login folder in their home that its Profile names, where it
+// exists: a workspace of the engine binds it read-write and renews the login there (ADR 0099). The
+// daemon runs as the person (ADR 0100), so their home is its own.
+func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
+	home, err := os.UserHomeDir()
+	if cfg.userLoginDir == "" {
+		err = errors.New("the place runs on no login of the person's")
+	}
 	engines := map[string]hostworkspace.Engine{}
 	for _, h := range engineHarnesses {
-		e := hostworkspace.Engine{Entrypoint: []string{sb.acpEntrypoint, h}}
-		if where, ok := hostworkspace.EnginePath[h]; ok && sb.engineLoginDir != "" {
-			e.Login = &hostworkspace.EngineLogin{Harness: h, Store: filepath.Join(sb.engineLoginDir, h), Path: where.Path, Files: where.Files, Account: where.Account,
-				Accounts: accounts.Open(sb.engineLoginDir, nil).Dir(h)}
+		e := hostworkspace.Engine{Entrypoint: []string{cfg.sandbox.acpEntrypoint, h}}
+		if login := hostworkspace.Profiles[h].Login; err == nil && login != "" {
+			if info, statErr := os.Stat(filepath.Join(home, login)); statErr == nil && info.IsDir() {
+				e.LoginDir = filepath.Join(home, login)
+			}
 		}
 		engines[h] = e
 	}
@@ -132,7 +136,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			RuntimeDir:     sb.runtimeDir,
 			HelperArgs:     []string{guestCommand},
 			Entrypoint:     []string{sb.entrypoint},
-			Engines:        hostEngines(sb),
+			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
 			PublicNetwork:  network,
 			LoginDir:       cfg.userLoginDir,

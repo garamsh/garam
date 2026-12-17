@@ -168,7 +168,7 @@ The standards are ADR 0037's.
 
 ### Workspaces and agents
 
-- **Decided, not built: the desktop and a cluster run an engine differently on purpose** ([ADR 0099](./adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md)). On a PC the engine installed for the person runs unmodified on their own login, whole in an OS sandbox that `pkg/hostworkspace` makes. On an organization's cluster the engine runs inside a microVM on an API key the egress gateway puts in. MCP servers are given the same way in both. A microVM on the desktop is for the release after the first (garam#3007).
+- **The desktop and a cluster run an engine differently on purpose** ([ADR 0099](./adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md)). On a PC the engine installed for the person runs unmodified on their own login, whole in an OS sandbox that `pkg/hostworkspace` makes (built on Linux, garam#3005). On an organization's cluster the engine runs inside a microVM on an API key the egress gateway puts in. MCP servers are given the same way in both. A microVM on the desktop is for the release after the first (garam#3007).
 - **One workspace interface, many implementations** (ADR 0034). Interface 3 is the Go driver interface `Provider`, `api/workspace/v1alpha1/` (garam-bot#1206):
   - its operations are create, get, list, start, stop, delete, exec, files, dial and snapshot;
   - its specification maps every operation, phase and error onto naru's `machines/v1alpha1`;

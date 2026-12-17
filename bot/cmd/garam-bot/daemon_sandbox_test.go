@@ -87,27 +87,23 @@ func TestHostImages_NameEveryHarnessTheHostSandboxRuns(t *testing.T) {
 	assert.Equal(t, map[string]string{"claude-code": "", "codex": "", "opencode": "", "antigravity": ""}, hostImages())
 }
 
-func TestHostEngines_RunTheACPAdapterWithTheHarnessAndKeepEachLoginApart(t *testing.T) {
-	sb := sandboxConfig{acpEntrypoint: defaultSandboxACPEntrypoint, engineLoginDir: "/var/lib/garam-bot/engines"}
-	engines := hostEngines(sb)
+func TestHostEngines_BindThePersonsOwnLoginFolderOfEachEngine(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".codex"), 0o700))
+	cfg := daemonConfig{userLoginDir: filepath.Join(home, ".claude"), sandbox: sandboxConfig{acpEntrypoint: defaultSandboxACPEntrypoint}}
+	engines := hostEngines(cfg)
 	require.Len(t, engines, 3)
-	stores := map[string]bool{}
 	for h, e := range engines {
 		assert.Equal(t, []string{defaultSandboxACPEntrypoint, h}, e.Entrypoint)
-		if h == "antigravity" {
-			assert.Nil(t, e.Login, "its login location is not known, so none is copied")
-			continue
-		}
-		require.NotNil(t, e.Login)
-		assert.Equal(t, "/var/lib/garam-bot/engines/"+h, e.Login.Store)
-		assert.Equal(t, []string{"auth.json"}, e.Login.Files)
-		assert.Equal(t, "/var/lib/garam-bot/engines/accounts/"+h, e.Login.Accounts, "the accounts are the daemon's own, beside the store")
-		stores[e.Login.Store] = true
 	}
-	assert.Len(t, stores, 2, "no two harnesses share a store")
+	assert.Equal(t, filepath.Join(home, ".codex"), engines["codex"].LoginDir, "the folder the engine renews its login in, as when the person runs it (ADR 0099)")
+	assert.Empty(t, engines["opencode"].LoginDir, "no folder, no login")
+	assert.Empty(t, engines["antigravity"].LoginDir, "its login is in the OS keyring")
 
-	for _, e := range hostEngines(sandboxConfig{acpEntrypoint: "/a"}) {
-		assert.Nil(t, e.Login, "no login folder, no login")
+	cfg.userLoginDir = ""
+	for _, e := range hostEngines(cfg) {
+		assert.Empty(t, e.LoginDir, "a place that runs on no login of the person's binds none")
 	}
 }
 

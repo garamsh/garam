@@ -103,12 +103,12 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0061` — A Bot's tool calls reach the daemon's owner client over interface 12, which serves the tools a Bot declares in controller mode
 - `0062` — The place's Claude login is signed in on the host, in a sandbox of its own, wherever the daemon runs the host sandbox
 - `0063` — A workspace binds the daemon's tool sockets through interface 3, and a harness at a PC is answered no model token
-- `0064` — A host sandbox workspace of Codex, opencode or Antigravity runs the ACP adapter on a private copy of the owner's engine login
+- `0064` — removed by garam#3005: an engine runs on the PC's own login, which it renews itself (ADR 0099) (was: a host sandbox workspace of Codex, opencode or Antigravity runs the ACP adapter on a private copy of the owner's engine login)
 - `0065` — The daemon reads a Bot's memory for its owner and changes or forgets one line of it, in the Bot's home through interface 3
 - `0066` — A Bot's harness is given the secrets its owner granted with a variable as its task's environment, held in memory alone
 - `0067` — A Bot declares the model its harness runs, and a harness that cannot choose one refuses a name
-- `0068` — The daemon runs Codex's and opencode's own device sign-in and keeps the login they make in the engine login store
-- `0069` — The daemon performs an engine's login refresh and no workspace holds a refresh token
+- `0068` — removed by garam#3005: an engine runs on the PC's own login, which it renews itself (ADR 0099) (was: the daemon runs Codex's and opencode's own device sign-in and keeps the login they make in the engine login store)
+- `0069` — removed by garam#3005: an engine runs on the PC's own login, which it renews itself (ADR 0099) (was: the daemon performs an engine's login refresh and no workspace holds a refresh token)
 - `0070` — The daemon keeps more than one login of an engine and moves a Bot to the next at a usage limit or a refusal
 - `0071` — A Bot declares the model its tasks run on, and the task carries it to the harness
 - `0072` — A task that failed at an engine account's limit runs again on the next account in the same turn
@@ -128,7 +128,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0086` — A PC's daemon runs its mvmd provider as the caller certificate the desktop hub hands it in memory, and binds each Bot's secrets from the same link
 - `0087` — The reserved environment names cover every loader, interpreter and tool hook and may grow as a fix, and a grant kept under one is refused and shown
 - `0088` — A Bot's host reports the workers and subagents its task's harness runs as items of the task, and the daemon keeps them as the Bot's activity
-- `0089` — An administrator gives the packaged daemon the owner's Codex or opencode login through a polkit action that takes the login on standard input
+- `0089` — removed by garam#3005: an engine runs on the PC's own login, which it renews itself (ADR 0099) (was: an administrator gives the packaged daemon the owner's Codex or opencode login through a polkit action that takes the login on standard input)
 - `0090` — A workspace its place stopped on its own stays stopped, and its caller learns why from the reason it already reads
 - `0091` — A create under another workload replaces it and keeps the data volume, and only another data volume is refused
 - `0093` — A workspace its place stopped runs again once, on a word in the Bot's spec given after the stop

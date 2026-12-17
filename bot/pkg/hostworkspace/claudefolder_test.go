@@ -30,14 +30,17 @@ func TestClaudeFolder_AWorkspaceSeesOnlyTheFolderOfTheAccountItsLabelNames(t *te
 		return v1alpha1.Spec{Labels: map[string]string{LabelAccount: account}}
 	}
 
+	target := filepath.Join(homePath, ".claude")
 	def := p.sandbox("w", spec(DefaultAccount), p.layout("w", false))
-	assert.Equal(t, []string{"--bind", p.cfg.LoginDir, AccountPath}, def.binds)
-	assert.Equal(t, AccountPath, def.env[0]["CLAUDE_CONFIG_DIR"])
+	require.NoError(t, def.err)
+	assert.Equal(t, []string{"--bind", p.cfg.LoginDir, target}, def.binds[:3])
+	assert.NotContains(t, def.environment(), "CLAUDE_CONFIG_DIR", "the engine finds its login where it looks when the person runs it")
 
 	second := p.sandbox("w", spec("second"), p.layout("w", false))
-	assert.Equal(t, []string{"--bind", filepath.Join(p.cfg.ClaudeAccounts, "second"), AccountPath}, second.binds)
+	require.NoError(t, second.err)
+	assert.Equal(t, []string{"--bind", filepath.Join(p.cfg.ClaudeAccounts, "second"), target}, second.binds[:3])
 	assert.NotContains(t, second.binds, p.cfg.LoginDir, "no other folder of the place is in view")
-	assert.NotContains(t, second.env[0], "CLAUDE_CODE_OAUTH_TOKEN_FILE")
+	assert.NotContains(t, second.environment(), "CLAUDE_CODE_OAUTH_TOKEN")
 }
 
 func TestClaudeFolder_RefusesAnAccountThePlaceDoesNotKeep(t *testing.T) {

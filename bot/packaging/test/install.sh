@@ -68,7 +68,7 @@ daemon_args | grep -q -- --developer-mode-file=/etc/garam-bot/developer-mode || 
 ! daemon_args | grep -Eq -- '--socket-group|--admit-dir' || fail "the daemon shares its socket"
 
 # Each polkit action is one polkitd reads, bound to its own subcommand, asking for an administrator.
-for action in admit developer-mode engine-login system-state; do
+for action in admit developer-mode system-state; do
 	pkaction --action-id "sh.garam.bot.$action" --verbose >/tmp/action || fail "polkit does not list sh.garam.bot.$action"
 	grep -q "exec.path -> /usr/bin/garam-bot$" /tmp/action || fail "sh.garam.bot.$action names another program"
 	grep -q "exec.argv1 -> $action$" /tmp/action || fail "sh.garam.bot.$action is not bound to its subcommand"

@@ -18,6 +18,9 @@ const (
 	egressSocketName = "egress.sock"
 	// homePath is the workspace's HOME, on its folder, so that it outlives a stop.
 	homePath = v1alpha1.DataPath + "/.home"
+	// workFolder is the Bot's repository below DataPath (bot ADR 0059), the work folder whose
+	// configuration the sandbox keeps read-only.
+	workFolder = "repo"
 	// agentRunDir is the folder the agent interface's token file is written to (api/agent), the
 	// workspace's alone.
 	agentRunDir = "/run/garam-bot"
@@ -35,6 +38,7 @@ type layout struct {
 	run     string // at /run, empty at each start
 	egress  string // the egress proxy's socket folder, empty when the workspace sends nothing out
 	control string // the helper's socket
+	empty   string // the empty file and folder a missing configuration entry is bound from
 }
 
 func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
@@ -44,6 +48,7 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 		tmp:     filepath.Join(dir, "scratch", "tmp"),
 		run:     filepath.Join(dir, "scratch", "run"),
 		control: p.cfg.controlSocket(name),
+		empty:   filepath.Join(dir, "scratch", "empty"),
 	}
 	if egress {
 		l.egress = p.cfg.egressDir(name)
@@ -56,7 +61,16 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 // place gives a rule-less workspace the public network (NET-1), or the place is in developer mode,
 // where it sends anywhere.
 func (p *Provider) sendsOut(spec v1alpha1.Spec) bool {
-	return p.cfg.Unsandboxed || len(spec.Egress) > 0 || p.cfg.PublicNetwork
+	return p.cfg.Unsandboxed || len(spec.Egress) > 0 || p.cfg.PublicNetwork || p.reachesLogin(spec)
+}
+
+// reachesLogin reports whether a workspace of spec runs on the person's login for its engine, and so
+// reaches the engine's own hosts whatever its rules say.
+func (p *Provider) reachesLogin(spec v1alpha1.Spec) bool {
+	profile := profileOf(spec)
+	dir, err := p.loginFolder(spec)
+
+	return err == nil && dir != "" && profile.Login != "" && len(profile.Hosts) > 0
 }
 
 // sandbox is the workspace's sandbox: its folders, its socket directories, the login folder and
@@ -65,7 +79,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
-		env:       []map[string]string{p.loginEnv(spec), p.cfg.Env, spec.Env},
+		env:       []map[string]string{p.cfg.Env, spec.Env},
 		egressDir: l.egress,
 		folders: []string{
 			"--bind", l.data, v1alpha1.DataPath,
@@ -88,28 +102,61 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		s.binds = append(s.binds, "--ro-bind", d.Host, d.Path)
 		s.stage = append(s.stage, "--socket-dir", d.Path)
 	}
-	if p.claudeFolders() && p.engine(spec) == nil {
-		if dir, err := p.claudeAccountFolder(spec.Labels[LabelAccount]); err != nil {
-			s.err = err
-		} else {
-			s.binds = append(s.binds, "--bind", dir, AccountPath)
-		}
-	}
 	for _, path := range p.cfg.ReadOnly {
 		s.binds = append(s.binds, "--ro-bind", path, path)
+	}
+	if err := p.loginMounts(&s, spec, l); err != nil {
+		s.err = err
 	}
 
 	return s
 }
 
-// loginEnv points Claude Code at the account folder bound at AccountPath, where the place keeps
-// Claude accounts, and sets nothing where it keeps none.
-func (p *Provider) loginEnv(spec v1alpha1.Spec) map[string]string {
-	if !p.claudeFolders() || p.engine(spec) != nil {
-		return nil
+// loginMounts binds the engine's login folder read-write at its path below the workspace's HOME,
+// with its configuration read-only over it (bot ADR 0099), and the configuration of the work folder,
+// the Bot's repository, read-only. The engine finds its login where it looks for it when the
+// person runs it, so no variable points it elsewhere, and the HOME's other files, such as Claude
+// Code's global configuration beside the folder, are the Bot's own. The login is the engine's: the
+// provider reads no file in it.
+func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error {
+	profile := profileOf(spec)
+	repo := filepath.Join(l.data, workFolder)
+	if info, err := os.Lstat(repo); err == nil && info.IsDir() {
+		binds, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
+		if err != nil {
+			return err
+		}
+		s.binds = append(s.binds, binds...)
+	}
+	dir, err := p.loginFolder(spec)
+	if err != nil || dir == "" || profile.Login == "" {
+		return err
+	}
+	target := filepath.Join(homePath, profile.Login)
+	binds, placeholders, err := configMounts(dir, target, profile.Config, l.empty, !p.cfg.Unsandboxed)
+	if err != nil {
+		return err
+	}
+	s.binds = append(s.binds, "--bind", dir, target)
+	s.binds = append(s.binds, binds...)
+	s.placeholders = placeholders
+	s.loginHosts = profile.Hosts
+
+	return nil
+}
+
+// loginFolder is the host folder of the spec's engine login, empty where the place keeps none for
+// its engine: for claude-code the account folder its LabelAccount label names (bot ADR 0077), and
+// for another engine its Engine.LoginDir.
+func (p *Provider) loginFolder(spec v1alpha1.Spec) (string, error) {
+	if e := p.engine(spec); e != nil {
+		return e.LoginDir, nil
+	}
+	if !p.claudeFolders() {
+		return "", nil
 	}
 
-	return map[string]string{"CLAUDE_CONFIG_DIR": AccountPath}
+	return p.claudeAccountFolder(spec.Labels[LabelAccount])
 }
 
 // unsandboxedMounts lays developer mode's files out: the host's as they are, devices and all, with
@@ -150,6 +197,16 @@ func hostEntries(dir string, except ...string) []string {
 	}
 
 	return out
+}
+
+// Engine is one other harness's adapter, and the person's login folder for that engine.
+type Engine struct {
+	// Entrypoint is the command each workspace of the harness starts.
+	Entrypoint []string
+	// LoginDir is the host folder of the person's own login for the engine, the one its Profile
+	// names below their home, bound read-write into each workspace of the harness (bot ADR 0099).
+	// Empty, a workspace has no login of the person's.
+	LoginDir string
 }
 
 // engine is the other harness's adapter the spec names, nil for claude-code's.

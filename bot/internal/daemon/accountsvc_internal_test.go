@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -17,7 +16,6 @@ import (
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // switchRecorder is a workspace provider that records the seedings it was asked for.
@@ -39,28 +37,17 @@ func (r *switchRecorder) seen() []string {
 	return append([]string(nil), r.moved...)
 }
 
-// codexFolder is a Codex login folder of the person sub.
-func codexFolder(t *testing.T, sub string) string {
-	t.Helper()
-	enc := base64.RawURLEncoding.EncodeToString
-	id := enc([]byte(`{"alg":"none"}`)) + "." + enc([]byte(`{"iss":"https://auth.example","sub":"`+sub+`"}`)) + "." + enc([]byte("sig"))
-	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "auth.json"),
-		[]byte(`{"tokens":{"id_token":"`+id+`","refresh_token":"secret-`+sub+`"}}`), 0o600))
-	return dir
-}
-
-// accountPlace is a place whose codex login holds the default account and one more, "second", with a
-// Bot "mira" on codex and its running host.
+// accountPlace is a place whose Claude accounts are the PC's folder, the default, and one more,
+// "second", with a Bot "mira" on claude-code and its running host.
 func accountPlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, *time.Time, string) {
 	t.Helper()
 	dir := t.TempDir()
 	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	engines := filepath.Join(dir, "engines")
-	require.NoError(t, hostworkspace.ImportLogin("codex", codexFolder(t, "owner"), engines))
-	store := accounts.Open(engines, clock)
-	second, err := store.Add("codex", codexFolder(t, "second"), "Second")
+	login := filepath.Join(dir, "login")
+	require.NoError(t, os.MkdirAll(login, 0o700))
+	store := accounts.Open(clock).WithClaude(login, filepath.Join(dir, "claude"))
+	second, err := store.Create("Second")
 	require.NoError(t, err)
 
 	recorder := &switchRecorder{}
@@ -79,7 +66,7 @@ func accountPlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, *ti
 	s := svc.(*service)
 	s.SetAccountSwitchers([]AccountSwitcher{recorder})
 	_, _, err = s.PutObject(v1alpha1.KindBot, "mira", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot",`+
-		`"metadata":{"name":"mira"},"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"codex"}}}`), Precondition{})
+		`"metadata":{"name":"mira"},"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"}}}`), Precondition{})
 	require.NoError(t, err)
 	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
 	return s, store, recorder, &now, second.ID
@@ -153,7 +140,7 @@ func TestAccountFailed_AUsageLimitRestsTheAccountAndTheBotMovesToTheNext(t *test
 
 	failTask(t, s, "mira", "m1", "You've hit your usage limit. Try again in 2 hours.")
 
-	list, err := store.List("codex")
+	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	require.Len(t, list, 2)
 	assert.Equal(t, accounts.StateResting, list[0].State)
@@ -172,7 +159,7 @@ func TestAccountFailed_AFailureThatIsNoLimitLeavesTheAccountsAlone(t *testing.T)
 
 	failTask(t, s, "mira", "m1", "the tests failed: 3 of 40")
 
-	list, err := store.List("codex")
+	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	for _, a := range list {
 		assert.Equal(t, accounts.StateReady, a.State)
@@ -185,9 +172,9 @@ func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotMovesOn(t *testing
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 
-	failTask(t, s, "mira", "m1", "Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again.")
+	failTask(t, s, "mira", "m1", "OAuth token has expired. Please run /login")
 
-	list, err := store.List("codex")
+	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.StateExpired, list[0].State)
 	assert.Equal(t, []string{"mira=" + second}, recorder.seen())
@@ -200,14 +187,14 @@ func TestAccountFailed_ATaskIsChargedToTheAccountItStartedOnAndNotTheOneTheBotUs
 	startTask(t, s, "mira", "m1")
 
 	// The owner puts the second account first while the task runs: the Bot moves to it.
-	require.NoError(t, s.SetAccountOrder("codex", []string{second, accounts.DefaultID}))
+	require.NoError(t, s.SetAccountOrder("claude-code", []string{second, accounts.DefaultID}))
 	got, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 	require.Equal(t, second, got.ID)
 
 	endTask(t, s, "mira", "m1", "You've hit your usage limit. Try again in 2 hours.")
 
-	list, err := store.List("codex")
+	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	byID := map[string]accounts.State{}
 	for _, a := range list {
@@ -224,7 +211,7 @@ func TestAccountFailed_AFailureOfATaskThatNeverStartedHereChargesNothing(t *test
 
 	endTask(t, s, "mira", "m1", "You've hit your usage limit. Try again in 2 hours.")
 
-	list, err := store.List("codex")
+	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.StateReady, list[0].State, "no start was seen, so the daemon does not guess an account")
 }
@@ -234,7 +221,7 @@ func TestAccountFailed_AFailureOfABotThatHasChosenNoAccountRestsNothing(t *testi
 
 	failTask(t, s, "mira", "m1", "You've hit your usage limit. Try again in 2 hours.")
 
-	list, err := store.List("codex")
+	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.StateReady, list[0].State, "a limit is charged to the account the Bot ran on, and it ran on none")
 }
@@ -243,7 +230,7 @@ func TestAvailable_AllAccountsRestingSaysWhenTheFirstResumesAndAcquireWaits(t *t
 	s, store, _, now, second := accountPlace(t)
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
-	require.NoError(t, store.Rest("codex", second, now.Add(5*time.Hour)))
+	require.NoError(t, store.Rest("claude-code", second, now.Add(5*time.Hour)))
 
 	failTask(t, s, "mira", "m1", "You've hit your usage limit. Try again in 2 hours.")
 
@@ -266,28 +253,28 @@ func TestAvailable_AllAccountsRestingSaysWhenTheFirstResumesAndAcquireWaits(t *t
 func TestAccountsAPI_ListsOrdersRenamesAndRemovesAndRefusesTheDefaultAndAnUnknownEngine(t *testing.T) {
 	s, _, _, _, second := accountPlace(t)
 
-	list, err := s.Accounts("codex")
+	list, err := s.Accounts("claude-code")
 	require.NoError(t, err)
 	require.Len(t, list, 2)
 	assert.Equal(t, accounts.DefaultID, list[0].ID)
 
-	require.NoError(t, s.SetAccountOrder("codex", []string{second, accounts.DefaultID}))
-	list, err = s.Accounts("codex")
+	require.NoError(t, s.SetAccountOrder("claude-code", []string{second, accounts.DefaultID}))
+	list, err = s.Accounts("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, second, list[0].ID)
 	got, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 	assert.Equal(t, second, got.ID, "the new order is the one the Bot follows")
 
-	require.NoError(t, s.SetAccountLabel("codex", second, "Work"))
-	list, err = s.Accounts("codex")
+	require.NoError(t, s.SetAccountLabel("claude-code", second, "Work"))
+	list, err = s.Accounts("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, "Work", list[0].Label)
 
-	assert.ErrorIs(t, s.RemoveAccount("codex", accounts.DefaultID), ErrInvalidRequest)
-	assert.ErrorIs(t, s.RemoveAccount("codex", "nope"), ErrNotFound)
-	assert.ErrorIs(t, s.SetAccountOrder("codex", []string{second}), ErrInvalidRequest, "an order names every account")
-	require.NoError(t, s.RemoveAccount("codex", second))
+	assert.ErrorIs(t, s.RemoveAccount("claude-code", accounts.DefaultID), ErrInvalidRequest)
+	assert.ErrorIs(t, s.RemoveAccount("claude-code", "nope"), ErrNotFound)
+	assert.ErrorIs(t, s.SetAccountOrder("claude-code", []string{second}), ErrInvalidRequest, "an order names every account")
+	require.NoError(t, s.RemoveAccount("claude-code", second))
 	_, err = s.Accounts("antigravity")
 	assert.ErrorIs(t, err, ErrNotFound)
 }
@@ -355,7 +342,7 @@ func claudePlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, stri
 	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
 	login := filepath.Join(dir, "login")
 	require.NoError(t, os.MkdirAll(login, 0o700))
-	store := accounts.Open("", func() time.Time { return now }).WithClaude(login, filepath.Join(dir, "claude"))
+	store := accounts.Open(func() time.Time { return now }).WithClaude(login, filepath.Join(dir, "claude"))
 	second, err := store.Create("Second")
 	require.NoError(t, err)
 

@@ -17,21 +17,12 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "state.unresponsive": "응답 없음",
   "state.failed": "시작하지 못함",
 
-  "usage.title": "봇 사용량",
-  "usage.used": "사용한 봇 시간",
-  "usage.hours": "이번 달 {limit}시간 중 {used}시간",
-  "usage.usedUp":
-    "이번 달 실행 시간을 모두 사용해 다음 달까지 봇이 중지됩니다. 한도를 올리려면 운영자에게 요청하세요.",
-  "usage.close": "한도에 가까워졌습니다.",
+  "usage.title": "봇 멈춤",
+  "usage.none": "이번 달에 멈춘 봇 작업 공간이 없습니다.",
   "usage.notices": "알림",
-  "usage.warning": "경고",
-  "usage.limit": "한도에 도달함",
-  "usage.stopped": "봇 중지됨: 이번 달 실행 시간을 모두 사용함",
-  "usage.concurrentBotCap":
-    "{bot} 실행 거부됨: 요금제의 동시 실행 봇 수를 넘음",
   "usage.egressLimit": "{bot} 작업 공간 중지됨: 허용된 네트워크 사용량을 넘음",
-  "usage.diskFull": "{bot} 작업 공간 중지됨: 요금제가 주는 디스크를 가득 채움",
-  "usage.readFailed": "봇 사용량을 읽지 못했습니다: {reason}",
+  "usage.diskFull": "{bot} 작업 공간 중지됨: 디스크를 가득 채움",
+  "usage.readFailed": "봇 멈춤을 읽지 못했습니다: {reason}",
 
   "botConnectors.title": "커넥터",
   "botConnectors.none": "아직 커넥터가 없습니다.",

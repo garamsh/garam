@@ -81,13 +81,13 @@ func usageRun(t *testing.T, orgs *usageOrgs, told app.UsageTold, send func(app.N
 }
 
 func stop(at time.Time) []organization.UsageNotice {
-	return []organization.UsageNotice{{Kind: "warning", At: at.Add(-time.Hour)}, {Kind: "stopped", At: at}}
+	return []organization.UsageNotice{{Kind: "egress-limit", At: at, Bot: "rev"}}
 }
 
 var stoppedAt = time.Now().UTC().Add(time.Hour).Truncate(time.Second)
 
 func TestUsageNotifier_TellsAnAdministratorOfEachNewStopOnce(t *testing.T) {
-	old := []organization.UsageNotice{{Kind: "stopped", At: stoppedAt.Add(-48 * time.Hour)}}
+	old := []organization.UsageNotice{{Kind: "egress-limit", At: stoppedAt.Add(-48 * time.Hour), Bot: "rev"}}
 	orgs := &usageOrgs{
 		joined: []organization.Joined{{ID: "acme", Name: "Acme"}, {ID: "beta", Name: "Beta"}, {ID: "gamma", Name: "Gamma"}},
 		roles:  map[string]string{"acme": "admin", "beta": "member", "gamma": "owner"},
@@ -102,8 +102,7 @@ func TestUsageNotifier_TellsAnAdministratorOfEachNewStopOnce(t *testing.T) {
 
 	assert.Empty(t, failed)
 	require.Len(t, sent, 1)
-	assert.Equal(t, "Acme bots stopped", sent[0].Title)
-	assert.Equal(t, "The month's run time on the default bot cluster is used up. Ask your operator to raise the limit.", sent[0].Body)
+	assert.Equal(t, "rev's workspace stopped in Acme", sent[0].Title)
 }
 
 func TestUsageNotifier_TellsAStopThatCameWhileTheAppWasClosed(t *testing.T) {
@@ -135,7 +134,7 @@ func TestUsageNotifier_OneFailingOrganizationDoesNotSilenceTheOthers(t *testing.
 	sent, failed := usageRun(t, orgs, toldStore{}, nil)
 
 	require.Len(t, sent, 1)
-	assert.Equal(t, "Acme bots stopped", sent[0].Title)
+	assert.Equal(t, "rev's workspace stopped in Acme", sent[0].Title)
 	assert.Len(t, failed, 4) // two organizations read twice
 }
 
@@ -207,27 +206,6 @@ func (failingOrgs) Overview(context.Context) (organization.Overview, error) {
 	return organization.Overview{}, errors.New("down")
 }
 
-func TestUsageNotifier_WordsAStopInKorean(t *testing.T) {
-	orgs := &usageOrgs{
-		joined: []organization.Joined{{ID: "acme", Name: "Acme"}},
-		roles:  map[string]string{"acme": "admin"},
-		reads:  []map[string]usageRead{{"acme": {notices: stop(stoppedAt)}}},
-	}
-	speech := app.NewSpeech(func(context.Context) (account.Language, error) { return "ko", nil }, "en_US.UTF-8")
-	var sent []app.Notification
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	sleep := func(context.Context, time.Duration) error { cancel(); return ctx.Err() }
-	told := toldStore{"acme": stoppedAt.Add(-time.Hour)}
-
-	app.NewUsageNotifier(orgs, told, func(n app.Notification) error { sent = append(sent, n); return nil }, sleep, speech).
-		Run(ctx, func(err error) { t.Error(err) })
-
-	require.Len(t, sent, 1)
-	assert.Equal(t, "Acme 봇 중지됨", sent[0].Title)
-	assert.Contains(t, sent[0].Body, "운영자에게 요청하세요")
-}
-
 func TestUsageNotifier_TellsEachStopOfABotsWorkspaceForItsEgressOnce(t *testing.T) {
 	first := organization.UsageNotice{Kind: "egress-limit", At: stoppedAt, Bot: "rev"}
 	second := organization.UsageNotice{Kind: "egress-limit", At: stoppedAt.Add(time.Minute), Bot: "mira"}
@@ -276,28 +254,21 @@ func TestUsageNotifier_WordsAStopForEgressInKorean(t *testing.T) {
 	assert.Contains(t, sent[0].Body, "네트워크 사용량")
 }
 
-func TestUsageNotifier_TellsEachRefusalPastThePlansCapOnceAndInKorean(t *testing.T) {
-	refused := organization.UsageNotice{Kind: "concurrent-bot-cap", At: stoppedAt, Bot: "rev"}
+func TestUsageNotifier_TellsNothingOfRunTimeOrAPlansCap(t *testing.T) {
 	orgs := &usageOrgs{
 		joined: []organization.Joined{{ID: "acme", Name: "Acme"}},
 		roles:  map[string]string{"acme": "admin"},
-		reads: []map[string]usageRead{
-			{"acme": {notices: []organization.UsageNotice{refused}}},
-			{"acme": {notices: []organization.UsageNotice{refused}}},
-		},
+		reads: []map[string]usageRead{{"acme": {notices: []organization.UsageNotice{
+			{Kind: "warning", At: stoppedAt}, {Kind: "limit", At: stoppedAt},
+			{Kind: "stopped", At: stoppedAt}, {Kind: "concurrent-bot-cap", At: stoppedAt, Bot: "rev"},
+		}}}},
 	}
 	told := toldStore{"acme": stoppedAt.Add(-time.Hour)}
 
 	sent, failed := usageRun(t, orgs, told, nil)
 
 	assert.Empty(t, failed)
-	require.Len(t, sent, 1, "one refusal is told once")
-	assert.Equal(t, "rev refused in Acme", sent[0].Title)
-	assert.Contains(t, sent[0].Body, "no more concurrent bots")
-	assert.Contains(t, sent[0].ID, "concurrent-bot-cap")
-	title, body := app.ConcurrentBotCapWords(app.Korean, "Acme", "rev")
-	assert.Equal(t, "Acme의 rev 실행 거부됨", title)
-	assert.Contains(t, body, "동시 실행 봇 수")
+	assert.Empty(t, sent, "garam has no plan or run-time limit to tell of (ADR-0326)")
 }
 
 func TestUsageNotifier_TellsEachStopForAFullDiskOnceAndInKorean(t *testing.T) {
@@ -317,7 +288,7 @@ func TestUsageNotifier_TellsEachStopForAFullDiskOnceAndInKorean(t *testing.T) {
 	assert.Empty(t, failed)
 	require.Len(t, sent, 1, "one stop is told once")
 	assert.Equal(t, "rev's workspace stopped in Acme", sent[0].Title)
-	assert.Contains(t, sent[0].Body, "filled the disk")
+	assert.Contains(t, sent[0].Body, "filled its disk")
 	assert.Contains(t, sent[0].ID, "disk-full")
 	title, body := app.DiskFullWords(app.Korean, "Acme", "rev")
 	assert.Equal(t, "Acme의 rev 작업 공간 중지됨", title)

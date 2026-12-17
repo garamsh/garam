@@ -74,9 +74,8 @@ func (s *OrganizationService) Role(ctx context.Context, id string) (string, erro
 	return s.organizations.Role(ctx, id)
 }
 
-// BotUsage answers the organization's use of the default bot cluster
-// this month: the bot-hours used, the limit, where that stands and
-// what the organization was told.
+// BotUsage answers the stops of the organization's bots this month,
+// as the notices the organization was told.
 func (s *OrganizationService) BotUsage(ctx context.Context, id string) (organization.BotUsage, error) {
 	return s.organizations.BotUsage(ctx, id)
 }
@@ -173,7 +172,7 @@ func (a AccountOrganizations) BotUsage(ctx context.Context, id string) (organiza
 		notices = append(notices, organization.UsageNotice{Kind: n.Kind, At: n.At, Bot: n.Bot})
 	}
 	return organization.BotUsage{
-		Period: usage.Period, Hours: usage.Hours, Limit: usage.Limit, State: usage.State, Notices: notices,
+		Period: usage.Period, Notices: notices,
 	}, nil
 }
 

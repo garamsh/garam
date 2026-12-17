@@ -22,7 +22,7 @@ type Account interface {
 	// Role answers the role the account holds in id, empty while the
 	// organization does not list it.
 	Role(ctx context.Context, id string) (string, error)
-	// BotUsage answers id's use of the default bot cluster this month.
+	// BotUsage answers the stops of id's bots this month.
 	BotUsage(ctx context.Context, id string) (BotUsage, error)
 	// Members answers id's people with their roles.
 	Members(ctx context.Context, id string) ([]Member, error)
@@ -74,8 +74,8 @@ type Service interface {
 	// Role answers the role the signed-in account holds in id: owner,
 	// admin or member, empty while the organization does not list it.
 	Role(ctx context.Context, id string) (string, error)
-	// BotUsage answers id's use of the default bot cluster this month,
-	// for a signed-in account that belongs to it.
+	// BotUsage answers the stops of id's bots this month, for a
+	// signed-in account that belongs to it.
 	BotUsage(ctx context.Context, id string) (BotUsage, error)
 	// Members answers id's people with their roles, for a signed-in
 	// account that belongs to it.

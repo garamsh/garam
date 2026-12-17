@@ -1,15 +1,12 @@
 // Package clustertest holds an in-memory defaultcluster.Cluster for
-// tests: it keeps what is written, holds each namespace to its owner
-// and refuses an object past the ResourceQuota the way the API server
-// does, so no test reaches a real cluster.
+// tests: it keeps what is written and holds each namespace to its
+// owner, so no test reaches a real cluster.
 package clustertest
 
 import (
 	"context"
 	"encoding/json"
 	"sync"
-
-	"k8s.io/apimachinery/pkg/api/resource"
 
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
@@ -39,7 +36,6 @@ type Memory struct {
 type namespace struct {
 	org     string
 	claim   string
-	quota   map[string]resource.Quantity
 	objects map[string]map[string]any // kind/name -> object
 }
 
@@ -64,16 +60,6 @@ func (m *Memory) Namespaces() []string {
 		names = append(names, name)
 	}
 	return names
-}
-
-// Quota answers the hard limits of the namespace's quota.
-func (m *Memory) Quota(name string) map[string]resource.Quantity {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if n := m.namespaces[name]; n != nil {
-		return n.quota
-	}
-	return nil
 }
 
 // Count answers how many objects of kind the namespace holds.
@@ -132,8 +118,7 @@ func (m *Memory) SeedClaim(name, org, release string) {
 	n.claim = release
 }
 
-// Seed puts an object into the namespace as written by another owner,
-// past the quota's check.
+// Seed puts an object into the namespace as written by another owner.
 func (m *Memory) Seed(name, org, kind, objectName string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -179,37 +164,13 @@ func (m *Memory) EnsureClaim(_ context.Context, name, holder string) error {
 	return nil
 }
 
-// EnsureQuota implements defaultcluster.Cluster.
-func (m *Memory) EnsureQuota(_ context.Context, name string,
-	hard map[string]resource.Quantity) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.record("quota " + name)
-	m.namespaces[name].quota = hard
-	return nil
-}
-
-// Put implements defaultcluster.Cluster. An object that would pass the
-// quota's count of its kind is refused with ErrQuota.
+// Put implements defaultcluster.Cluster.
 func (m *Memory) Put(_ context.Context, name, kind, objectName string, object []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.record("put " + name + "/" + kind + "/" + objectName)
 	n := m.namespaces[name]
 	key := kind + "/" + objectName
-	if _, exists := n.objects[key]; !exists && kind == "Bot" {
-		if hard, ok := n.quota["count/bots.bot.garam.sh"]; ok {
-			count := 0
-			for held := range n.objects {
-				if held[:4] == "Bot/" {
-					count++
-				}
-			}
-			if int64(count) >= hard.Value() {
-				return defaultcluster.ErrQuota
-			}
-		}
-	}
 	var stored map[string]any
 	if err := json.Unmarshal(object, &stored); err != nil {
 		return err

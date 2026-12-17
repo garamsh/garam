@@ -6,7 +6,7 @@
 Drafted for #2998. The issue named ADR-0327 for this record; that number
 was already taken by the browser API's `/v1` record, so this record takes
 0338. The connector's side is garam-bot-operator
-[ADR 0116](../../../bot/operator/docs/architecture/adr/0116-pass-the-live-channels-calls-to-mvmds-node-api-only-for-a-workspace-the-connector-made-under-its-own-credential.md).
+[ADR 0117](../../../bot/operator/docs/architecture/adr/0117-pass-the-live-channels-calls-to-mvmds-node-api-only-for-a-workspace-the-connector-made-under-its-own-credential.md).
 The wire is `bot/api/cluster-connection/v1alpha2/README.md`.
 
 ## Context

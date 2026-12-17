@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"io"
 	"net/http"
 	"net/url"
@@ -45,6 +46,8 @@ type page struct {
 	Full    bool     `json:"full"`
 	More    bool     `json:"more"`
 	Changes []change `json:"changes"`
+	// TrustPolicy is the organization's trusted signers (DECL-17), nil where it keeps none.
+	TrustPolicy *connection.TrustPolicySpec `json:"trustPolicy"`
 }
 
 // errCursorExpired is DECL-6's 410: the full set is read again.
@@ -97,6 +100,7 @@ func (s *service) feed(ctx context.Context) error {
 			continue
 		}
 		wait = firstBackoff
+		s.holdTrustPolicy(got.TrustPolicy)
 		if cursor == "" && staged == nil {
 			staged = map[string]declared{}
 		}

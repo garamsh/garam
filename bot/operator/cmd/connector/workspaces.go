@@ -54,7 +54,7 @@ type workspaceOptions struct {
 	sandboxToolProxyURL string
 	// sandboxNodeCredentialFile is the connector's projected ServiceAccount token for mvmd's node API,
 	// and sandboxNodeCAFile the roots its node agents are verified against: given together, the live
-	// channel is served on the place's workspaces (operator ADR 0116).
+	// channel is served on the place's workspaces (operator ADR 0117).
 	sandboxNodeCredentialFile string
 	sandboxNodeCAFile         string
 	// toolCredentialFile is the Pod place's tool issuer's credential, podToolIssueURL the base URL of

@@ -80,6 +80,15 @@ connector:
   # renders no cluster right for it, the reports name no release, and garam takes the cluster's release
   # as unknown. It needs garam on.
   readDefinitions: false
+  trustPolicy:
+    # access is the connector's right on the cluster's TrustPolicy (mvmd.garam.sh/v1alpha1, named default),
+    # the trusted signers of workspace plugins and images mvmd enforces: none, read or write (operator ADR
+    # 0116, cluster-connection REP-13). The policy is yours as the cluster's administrator. none, the
+    # default, renders no right and the connector reports none. read renders get, list and watch on
+    # trustpolicies cluster-wide, and the connector reports the policy to garam, which shows it as yours.
+    # write adds create and update, and the connector writes the organization's trusted signers garam
+    # sends (DECL-17), so garam lets your organization's administrators edit them. It needs garam on.
+    access: none
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:
@@ -158,7 +167,7 @@ workspaces:
     toolProxyURL: ""
     # nodeAPI is mvmd's node API, which the connector passes the calls of garam's live channel to: a
     # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here
-    # (operator ADR 0116). On where garam is on and caConfigMap.name is set; off, the connector opens no
+    # (operator ADR 0117). On where garam is on and caConfigMap.name is set; off, the connector opens no
     # live channel. The connector calls each Sandbox's node agent at the address its
     # mvmd.garam.sh/node-endpoint annotation names, with its ServiceAccount token projected for audience,
     # and verifies the agent against the roots under caConfigMap.key of the ConfigMap caConfigMap.name in

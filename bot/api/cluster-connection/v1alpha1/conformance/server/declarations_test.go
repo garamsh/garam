@@ -214,3 +214,22 @@ func refusesImage(t *testing.T) {
 func lastCursor(pages []wire.Page) string {
 	return pages[len(pages)-1].Cursor
 }
+
+func carriesOrganizationsTrustPolicy(t *testing.T) {
+	record, bearer := target.Connect(t)
+	target.MustDeclare(t, record.Cluster, "", bot("a"))
+	cursor := lastCursor(target.FullSet(t, bearer))
+	assert.Nil(t, target.Poll(t, bearer, cursor, 0).Page(t).TrustPolicy,
+		"DECL-17: no trustPolicy where the organization keeps none")
+
+	target.SetTrustPolicy(t, record.Cluster, trustPolicy)
+
+	for _, page := range target.FullSet(t, bearer) {
+		assert.Equal(t, trustPolicy, page.TrustPolicy, "DECL-17: each page of the full set carries it")
+	}
+	assert.Equal(t, trustPolicy, target.Poll(t, bearer, cursor, 0).Page(t).TrustPolicy,
+		"DECL-17: an answer with no change carries it")
+	target.SetTrustPolicy(t, record.Cluster, nil)
+	assert.Nil(t, target.Poll(t, bearer, cursor, 0).Page(t).TrustPolicy,
+		"DECL-17: left out once the organization keeps none")
+}

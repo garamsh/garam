@@ -73,6 +73,7 @@ spec:
             - --garam-root-file=/etc/garam-connector/garam-root/{{ $c.garamRoot.key }}
             - --registration-token-file=/etc/garam-connector/registration/{{ $c.registrationToken.key }}
             - --report-only={{ $c.reportOnly }}
+            - --trust-policy-access={{ include "garam-connector.trustPolicyAccess" . }}
             - --rotation-period={{ $c.rotationPeriod }}
             - --identity-secret={{ include "garam-connector.identitySecret" . }}
             {{- end }}
@@ -187,7 +188,7 @@ spec:
                   path: token
         {{- end }}
         {{- if $node }}
-        # The credential the live channel calls mvmd's node API with (operator ADR 0116): a projected
+        # The credential the live channel calls mvmd's node API with (operator ADR 0117): a projected
         # token of the connector's ServiceAccount, of the node API's audience, bound to this Pod, which
         # kubelet replaces before it ends. The roots the node agents are verified against are yours.
         - name: node-api-credential
@@ -279,7 +280,7 @@ spec:
           port: {{ include "garam-connector.toolProxyIssuePort" . }}
     {{- end }}
     {{- if $node }}
-    # The node agents, which the live channel's calls are passed to (operator ADR 0116).
+    # The node agents, which the live channel's calls are passed to (operator ADR 0117).
     - to:
         - ipBlock:
             cidr: {{ required "workspaces.agentSandbox.nodeAPI.cidr is required where the node API is on" $sandbox.nodeAPI.cidr }}

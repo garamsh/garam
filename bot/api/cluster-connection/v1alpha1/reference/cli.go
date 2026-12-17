@@ -247,6 +247,15 @@ func fixtureRequest(name string, args []string) (FixtureRequest, error) {
 			return FixtureRequest{}, usageError("revoke-key takes a cluster and a kid")
 		}
 		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), KID: strings.TrimSpace(args[1])}, nil
+	case name == "trust-policy":
+		if len(args) != 2 {
+			return FixtureRequest{}, usageError("trust-policy takes a cluster and a file")
+		}
+		read, err := os.ReadFile(args[1])
+		if err != nil {
+			return FixtureRequest{}, fmt.Errorf("read %s: %w", args[1], err)
+		}
+		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), TrustPolicy: read}, nil
 	case len(args) != 1:
 		return FixtureRequest{}, usageError(fmt.Sprintf("%s takes one argument", name))
 	case name == "declare":

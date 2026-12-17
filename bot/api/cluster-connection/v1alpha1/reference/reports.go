@@ -39,6 +39,10 @@ type ReportConnector struct {
 	ContactInterval  *int     `json:"contactInterval,omitempty"`
 	// Definitions is the cluster's definitions of interface 1 (REP-12), nil where the client could not read them.
 	Definitions *Definitions `json:"definitions,omitempty"`
+	// TrustPolicyAccess is the client's right on its cluster's TrustPolicy (REP-13), empty where it sent none.
+	TrustPolicyAccess string `json:"trustPolicyAccess,omitempty"`
+	// TrustPolicy is the spec of the cluster's TrustPolicy as the client read it (REP-13), kept as display data.
+	TrustPolicy json.RawMessage `json:"trustPolicy,omitempty"`
 }
 
 // Definitions is a report's connector.definitions (REP-12).
@@ -120,6 +124,11 @@ func checkReport(report Report) error {
 		return invalid("REP-11: connector.contactInterval is not from %d to %d seconds", minContactInterval, maxContactInterval)
 	case report.Connector.Definitions != nil && !release.MatchString(report.Connector.Definitions.Release):
 		return invalid("REP-12: connector.definitions.release is not a release <major>.<minor>.<patch>")
+	case !slices.Contains([]string{"", "none", "read", "write"}, report.Connector.TrustPolicyAccess):
+		return invalid("REP-13: connector.trustPolicyAccess is not none, read or write")
+	case len(report.Connector.TrustPolicy) > 0 &&
+		(report.Connector.TrustPolicyAccess == "" || report.Connector.TrustPolicyAccess == "none"):
+		return invalid("REP-13: connector.trustPolicy is sent with no access to read it")
 	case report.ObjectsOmitted != nil && (*report.ObjectsOmitted < 1 || len(report.Objects) > 0):
 		return invalid("REP-6: objectsOmitted is 1 or more, and a report that carries it carries no object")
 	case report.Connector.Namespaces == nil || report.Declarations == nil || report.Objects == nil:

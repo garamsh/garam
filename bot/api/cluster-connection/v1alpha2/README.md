@@ -1,6 +1,6 @@
 # cluster-connection v1alpha2
 
-v1alpha2 is v1alpha1 and the **live channel**: a connection the connector opens to garam and keeps open, over which garam sends the calls a person makes on a bot's workspace (its terminal, its files, its ports and their preview, waking and pausing it) and the connector passes each to the workspace's node, mvmd's node API. Decided in garam root ADR-0338 and garam-bot-operator ADR 0116 (garamsh/garam#2998). This directory's Go package holds the channel's paths, its calls, its problems and the server's end of the channel.
+v1alpha2 is v1alpha1 and the **live channel**: a connection the connector opens to garam and keeps open, over which garam sends the calls a person makes on a bot's workspace (its terminal, its files, its ports and their preview, waking and pausing it) and the connector passes each to the workspace's node, mvmd's node API. Decided in garam root ADR-0338 and garam-bot-operator ADR 0117 (garamsh/garam#2998). This directory's Go package holds the channel's paths, its calls, its problems and the server's end of the channel.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them.
 

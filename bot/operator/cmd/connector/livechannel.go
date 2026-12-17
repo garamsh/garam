@@ -35,7 +35,7 @@ type liveChannelEnv struct {
 	invalidate   func(token string)
 }
 
-// liveChannel builds the live channel's configuration (operator ADR 0116), or answers nil where it is
+// liveChannel builds the live channel's configuration (operator ADR 0117), or answers nil where it is
 // off: the agent-sandbox place off, or no node API credential given. The node API's two files are
 // given together or not at all.
 func liveChannel(o workspaceOptions, env liveChannelEnv) (*livechannel.Config, error) {

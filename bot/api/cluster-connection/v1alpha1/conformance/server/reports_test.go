@@ -350,3 +350,48 @@ func resendsNoTombstoneForOrphanNeverDeleted(t *testing.T) {
 	assert.Equal(t, []string{"delete:" + deleted}, target.Poll(t, bearer, cursor, 0).Page(t).Ops(),
 		"control: the orphan of a deleted declaration")
 }
+
+// trustPolicy is a TrustPolicy spec of one cosign key (DECL-17, REP-13).
+var trustPolicy = map[string]any{"requireSignature": true,
+	"cosign": map[string]any{"publicKeys": []any{"-----BEGIN PUBLIC KEY-----\nconformance\n-----END PUBLIC KEY-----\n"}}}
+
+// withTrustPolicy is a report whose connector member carries access and, where it is not nil, policy (REP-13).
+func withTrustPolicy(access any, policy map[string]any) map[string]any {
+	r := emptyReport()
+	connector := r["connector"].(map[string]any)
+	connector["trustPolicyAccess"] = access
+	if policy != nil {
+		connector["trustPolicy"] = policy
+	}
+	return r
+}
+
+func keepsTrustPolicyAccess(t *testing.T) {
+	record, bearer := target.Connect(t)
+
+	got := target.Post(t, reportsPath, bearer, withTrustPolicy("read", trustPolicy))
+
+	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
+	connector, _ := latest(t, record.Cluster)["connector"].(map[string]any)
+	assert.Equal(t, "read", connector["trustPolicyAccess"], "REP-13: the access is kept")
+	assert.Equal(t, trustPolicy, connector["trustPolicy"], "REP-13: the cluster's policy is kept as sent")
+}
+
+func refusesUnknownTrustPolicyAccess(t *testing.T) {
+	record, bearer := target.Connect(t)
+	for name, report := range map[string]map[string]any{
+		"an access it does not name":         withTrustPolicy("admin", nil),
+		"an access that is not a string":     withTrustPolicy(true, nil),
+		"a policy with no access to read it": withTrustPolicy("none", trustPolicy),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := target.Post(t, reportsPath, bearer, report)
+
+			assert.Equal(t, http.StatusBadRequest, got.Status, string(got.Body))
+			assert.Equal(t, "invalid_request", got.ErrorCode(t))
+		})
+	}
+	assert.Nil(t, latest(t, record.Cluster), "no refused report is kept")
+	assert.Equal(t, http.StatusNoContent, target.Post(t, reportsPath, bearer, withTrustPolicy("write", nil)).Status,
+		"control: write, with no policy read")
+}

@@ -1,4 +1,4 @@
-# ADR 0116: Pass the live channel's calls to mvmd's node API only for a workspace the connector made, under its own credential
+# ADR 0117: Pass the live channel's calls to mvmd's node API only for a workspace the connector made, under its own credential
 
 > Status: accepted; amends ADR-0091 decision 1
 > Date: 2026-12-17

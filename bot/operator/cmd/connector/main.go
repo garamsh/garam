@@ -13,6 +13,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"log/slog"
 	"net"
 	"net/http"
@@ -57,6 +58,7 @@ type options struct {
 	identitySecret   string
 	watchNamespaces  string
 	reportOnly       bool
+	trustPolicy      string
 	rotationPeriod   time.Duration
 	botTokenAddress  string
 	botTokenService  string
@@ -84,6 +86,9 @@ func main() {
 	flag.StringVar(&o.watchNamespaces, "watch-namespaces", "",
 		"Comma-separated namespaces the connector watches, applies declarations to, and caches. Nothing else is read.")
 	flag.BoolVar(&o.reportOnly, "report-only", false, "Apply and delete nothing, and still report (DECL-15).")
+	flag.StringVar(&o.trustPolicy, "trust-policy-access", connection.TrustPolicyAccessNone,
+		"The right the chart gave the connector on the cluster's TrustPolicy: none, read or write. It is reported "+
+			"to garam, and only write lets the connector write the organization's trusted signers (REP-13, DECL-17).")
 	flag.DurationVar(&o.rotationPeriod, "rotation-period", 30*24*time.Hour,
 		"How long the cluster's key signs before the connector rotates it, more than 0 (ADR 0094).")
 	flag.StringVar(&o.identitySecret, "identity-secret", "garam-connector-identity",
@@ -125,6 +130,13 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		return err
 	}
 	dnsNames := serviceNames(o.botTokenService, o.releaseNamespace)
+	switch o.trustPolicy {
+	case "":
+		o.trustPolicy = connection.TrustPolicyAccessNone
+	case connection.TrustPolicyAccessNone, connection.TrustPolicyAccessRead, connection.TrustPolicyAccessWrite:
+	default:
+		return fmt.Errorf("--trust-policy-access is %q, and must be none, read or write", o.trustPolicy)
+	}
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
 	}
@@ -274,15 +286,16 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	}
 	env.log.Info("connected", "cluster", connection.Cluster())
 	declarations := declaration.NewService(declaration.Config{
-		BaseURL:    o.garamURL,
-		HTTP:       connection.Client(),
-		Record:     string(connection.Cluster()),
-		Release:    o.releaseNamespace + "/" + o.releaseName,
-		Namespaces: env.namespaces,
-		ReportOnly: o.reportOnly,
-		Version:    version,
-		Objects:    env.objects,
-		Log:        env.log,
+		BaseURL:           o.garamURL,
+		HTTP:              connection.Client(),
+		Record:            string(connection.Cluster()),
+		Release:           o.releaseNamespace + "/" + o.releaseName,
+		Namespaces:        env.namespaces,
+		ReportOnly:        o.reportOnly,
+		TrustPolicyAccess: o.trustPolicy,
+		Version:           version,
+		Objects:           env.objects,
+		Log:               env.log,
 	})
 	tokens.Record = string(connection.Cluster())
 	tokens.Bots = appliedBots{declarations}

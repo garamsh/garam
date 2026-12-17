@@ -374,7 +374,7 @@ func TestChart_GivesTheManagerTheConnectorAndTheWorkspaceAudienceTheConnectorChe
 	}
 }
 
-// nodeAPIValues turn the node API on at the agent-sandbox place (operator ADR 0116).
+// nodeAPIValues turn the node API on at the agent-sandbox place (operator ADR 0117).
 var nodeAPIValues = append(slices.Clone(sandboxWorkspaceValues),
 	"--set=workspaces.agentSandbox.nodeAPI.caConfigMap.name=mvmd-node-roots",
 	"--set=workspaces.agentSandbox.nodeAPI.cidr=10.0.0.0/16",

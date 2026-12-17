@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -53,7 +54,7 @@ func run(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	env.CRDs = definitions
+	env.CRDs = append(definitions, trustPolicyDefinition())
 	if cfg, err = env.Start(); err != nil {
 		fmt.Fprintln(os.Stderr, "start envtest:", err)
 		return 1
@@ -169,4 +170,26 @@ func firstEnvTestBinaryDir() string {
 		}
 	}
 	return ""
+}
+
+// trustPolicyDefinition is a stand-in for mvmd's TrustPolicy CustomResourceDefinition (mvmd ADR 0149):
+// its group, kind and scope, with a spec whose fields are kept as written.
+func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
+	preserve := true
+	return &apiextv1.CustomResourceDefinition{
+		ObjectMeta: metav1.ObjectMeta{Name: "trustpolicies.mvmd.garam.sh"},
+		Spec: apiextv1.CustomResourceDefinitionSpec{
+			Group: "mvmd.garam.sh",
+			Scope: apiextv1.ClusterScoped,
+			Names: apiextv1.CustomResourceDefinitionNames{Kind: "TrustPolicy", ListKind: "TrustPolicyList",
+				Plural: "trustpolicies", Singular: "trustpolicy"},
+			Versions: []apiextv1.CustomResourceDefinitionVersion{{Name: "v1alpha1", Served: true, Storage: true,
+				Schema: &apiextv1.CustomResourceValidation{OpenAPIV3Schema: &apiextv1.JSONSchemaProps{
+					Type: "object",
+					Properties: map[string]apiextv1.JSONSchemaProps{
+						"spec": {Type: "object", XPreserveUnknownFields: &preserve},
+					},
+				}}}},
+		},
+	}
 }

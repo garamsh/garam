@@ -166,7 +166,7 @@ func TestGaramGiven_TakesTheGaramFlagsTogetherOrNotAtAll(t *testing.T) {
 	}
 }
 
-func TestRun_RequiresTheReleaseAndWatchedNamespacesWithGaramOff(t *testing.T) {
+func TestRun_RequiresTheReleaseAndWatchedNamespacesApartWithGaramOff(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	for name, o := range map[string]options{
 		"no release namespace": {releaseName: offReleaseName, watchNamespaces: offWatched},
@@ -177,8 +177,11 @@ func TestRun_RequiresTheReleaseAndWatchedNamespacesWithGaramOff(t *testing.T) {
 			require.ErrorContains(t, run(context.Background(), o, log), "are all required")
 		})
 	}
-	// Control: given them, garam off passes the flag checks and stops only at the rotation period.
 	err := run(context.Background(), options{releaseNamespace: offRelease, releaseName: offReleaseName,
+		watchNamespaces: offWatched + "," + offRelease}, log)
+	require.ErrorContains(t, err, "holds the release namespace "+offRelease)
+	// Control: given them, garam off passes the flag checks and stops only at the rotation period.
+	err = run(context.Background(), options{releaseNamespace: offRelease, releaseName: offReleaseName,
 		watchNamespaces: offWatched}, log)
 	require.ErrorContains(t, err, "--rotation-period")
 }

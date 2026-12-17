@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,6 +139,22 @@ func byObject(options cache.Options, object client.Object) (cache.ByObject, bool
 		}
 	}
 	return cache.ByObject{}, false
+}
+
+func TestCheckBotOptions_RefusesAWatchedReleaseNamespace(t *testing.T) {
+	const release = "garam-system"
+	bots := botOptions{image: "runtime", releaseNamespace: release, releaseName: "garam",
+		watchNamespaces: "game-team, " + release}
+	if err := checkBotOptions(bots); err == nil || !strings.Contains(err.Error(), "holds the release namespace "+release) {
+		t.Fatalf("checkBotOptions watching %q = %v, want the release namespace refused", bots.watchNamespaces, err)
+	}
+	// Control: the same flags watching other namespaces, or every one, pass.
+	for _, watched := range []string{"game-team, ops-team", ""} {
+		bots.watchNamespaces = watched
+		if err := checkBotOptions(bots); err != nil {
+			t.Fatalf("checkBotOptions watching %q = %v, want nil", watched, err)
+		}
+	}
 }
 
 // TestCacheOptions_ReadsOnlyWhatTheChartsRolesName checks the cache the manager starts with against

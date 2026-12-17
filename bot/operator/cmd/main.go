@@ -83,8 +83,8 @@ func main() {
 	flag.StringVar(&bots.image, "bot-image", "",
 		"The garam-bot runtime image every Bot's Pod runs, by digest. Required wherever the Bot kind is served.")
 	flag.StringVar(&bots.watchNamespaces, "watch-namespaces", "",
-		"Comma-separated namespaces the manager caches and acts in, beside release-namespace. Unset caches "+
-			"every namespace.")
+		"Comma-separated namespaces the manager caches and acts in, beside release-namespace, which it "+
+			"refuses among them. Unset caches every namespace.")
 	flag.StringVar(&bots.releaseNamespace, "release-namespace", "",
 		"The connector chart's release namespace, where the connector publishes its trust bundle. Required "+
 			"wherever the Bot kind is served.")
@@ -327,11 +327,27 @@ func cacheOptions(bots botOptions) cache.Options {
 	return options
 }
 
-// setupBots sets the Bot reconciler up with mgr. It needs no garam address or key (ADR 0090 decision 1).
-func setupBots(mgr ctrl.Manager, bots botOptions) error {
+// checkBotOptions refuses flags the Bot reconciler cannot run on: a missing image or release, and a
+// watched release namespace, where the manager's rights would let it run a Pod as the connector and take
+// its credential (operator ADR 0114).
+func checkBotOptions(bots botOptions) error {
 	if bots.image == "" || bots.releaseNamespace == "" || bots.releaseName == "" {
 		return errors.New("bot-image, release-namespace and release-name are required wherever the Bot kind " +
 			"is served")
+	}
+	for name := range strings.SplitSeq(bots.watchNamespaces, ",") {
+		if strings.TrimSpace(name) == bots.releaseNamespace {
+			return fmt.Errorf("watch-namespaces holds the release namespace %s: the manager could run a Pod "+
+				"there as the connector and take its credential", bots.releaseNamespace)
+		}
+	}
+	return nil
+}
+
+// setupBots sets the Bot reconciler up with mgr. It needs no garam address or key (ADR 0090 decision 1).
+func setupBots(mgr ctrl.Manager, bots botOptions) error {
+	if err := checkBotOptions(bots); err != nil {
+		return err
 	}
 	var bindings []controller.ControllerBinding
 	if bots.bindingsFile != "" {

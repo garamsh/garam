@@ -497,10 +497,6 @@ func TestChart_RefusesAnIncompleteModelGateway(t *testing.T) {
 			[]string{"--set=modelGateway.namespace=game-team"},
 			overlapRefusal,
 		},
-		"where the release namespace is watched, as by default": {
-			[]string{releaseNamespaceAlone},
-			"modelGateway.enabled needs watchNamespaces that leave out the release namespace",
-		},
 		"in the workspace namespace": {
 			[]string{"--set=modelGateway.namespace=" + workspaceNamespace},
 			overlapRefusal,

@@ -2,10 +2,12 @@
 # secret: the registration token is read from a Secret you create, named here.
 
 # watchNamespaces are the namespaces the manager runs Bots in and the connector applies garam's
-# declarations to. Each must exist before install. The chart claims each one for this release with the
-# Lease garam-connector-claim, and gives both programs a Role there. Empty watches the release
-# namespace alone. Each program can read and write what its Role names in every watched namespace, so
-# a watched namespace holds the bots' objects and nothing you would not hand these two programs.
+# declarations to. At least one is required, and each must exist before install. The chart claims each
+# one for this release with the Lease garam-connector-claim, and gives both programs a Role there. It
+# refuses the release namespace among them: the manager's rights there would let it run a Pod as the
+# connector and take its credential (operator ADR 0114). Each program can read and write what its Role
+# names in every watched namespace, so a watched namespace holds the bots' objects and nothing you would
+# not hand these two programs.
 watchNamespaces: []
 
 # images are pinned by digest, as <repository>:<tag>@sha256:<digest>. The chart refuses another form.

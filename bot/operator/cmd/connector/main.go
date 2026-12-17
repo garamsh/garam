@@ -114,6 +114,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if o.releaseNamespace == "" || o.releaseName == "" || len(namespaces) == 0 {
 		return errors.New("--release-namespace, --release-name and --watch-namespaces are all required")
 	}
+	if slices.Contains(namespaces, o.releaseNamespace) {
+		return fmt.Errorf("--watch-namespaces holds the release namespace %s: the manager's rights there would "+
+			"let it run a Pod as the connector and take its credential (operator ADR 0114)", o.releaseNamespace)
+	}
 	garamOn, err := garamGiven(o)
 	if err != nil {
 		return err

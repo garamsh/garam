@@ -19,9 +19,9 @@ func TestIsolationOf(t *testing.T) {
 	}{
 		{"mvmd", KindMvmd, known, true, true, []Gap{}},
 		{"container", KindContainer, known, false, true, []Gap{GapSharedKernel}},
-		{"host sandbox", KindHostSandbox, known, false, true, []Gap{GapSharedKernel}},
-		{"host sandbox in developer mode", KindHostSandbox, dev, false, false, []Gap{GapSharedKernel, GapDeveloperMode}},
-		{"host sandbox on a daemon that does not say", KindHostSandbox, DaemonStatus{}, false, false, []Gap{GapSharedKernel, GapUnknown}},
+		{"host sandbox", KindHostSandbox, known, false, true, []Gap{GapSharedKernel, GapShellReadsLogin}},
+		{"host sandbox in developer mode", KindHostSandbox, dev, false, false, []Gap{GapSharedKernel, GapShellReadsLogin, GapDeveloperMode}},
+		{"host sandbox on a daemon that does not say", KindHostSandbox, DaemonStatus{}, false, false, []Gap{GapSharedKernel, GapShellReadsLogin, GapUnknown}},
 		{"a container is not in developer mode", KindContainer, dev, false, true, []Gap{GapSharedKernel}},
 	}
 	for _, tt := range tests {

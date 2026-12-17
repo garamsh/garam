@@ -197,6 +197,8 @@ export const botsEn = {
   "isolation.asIs": "On this PC as is: it shares this PC with other bots.",
   "isolation.unknown": "Unknown: this PC can’t say how it is held apart.",
   "isolation.sharedKernel": "It shares this PC’s kernel.",
+  "isolation.shellReadsLogin":
+    "Its shell can read the engine’s sign-in on this PC: the engine’s own shell sandbox can’t run inside this PC’s sandbox.",
   "isolation.developerMode":
     "Developer mode is on: it can see the PC’s files, other bots’ folders included.",
   "isolation.developerModeUnknown":

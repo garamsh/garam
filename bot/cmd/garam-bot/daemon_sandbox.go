@@ -110,7 +110,7 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	}
 	// One sandbox built as a workspace's is, so that a kernel or a unit that refuses it is reported
 	// at the daemon's start and not at a workspace's.
-	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{RuntimeDir: sb.runtimeDir, HelperArgs: []string{guestCommand}})
+	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return err.Error()
 	}

@@ -49,57 +49,12 @@ func TestEgressRules_Allows(t *testing.T) {
 	}
 }
 
-// TestEgressRules_Hosts holds what a Command's host names let it reach: a listed name or a
-// subdomain of a "*." domain, on port 443 at a public address alone.
-func TestEgressRules_Hosts(t *testing.T) {
-	rules := hostRules([]string{"claude.ai", "*.anthropic.com"})
-	names := []struct {
-		host string
-		want bool
-	}{
-		{"claude.ai", true},
-		{"CLAUDE.AI.", true},
-		{"api.anthropic.com", true},
-		{"a.b.anthropic.com", true},
-		{"anthropic.com", false},
-		{"evilanthropic.com", false},
-		{"anthropic.com.evil.example", false},
-		{"www.claude.ai", false},
-		{"160.79.104.10", false},
-	}
-	for _, c := range names {
-		if got := rules.allowsHost(c.host); got != c.want {
-			t.Errorf("allowsHost(%q) = %t, want %t", c.host, got, c.want)
-		}
-	}
-	if !newEgressRules(nil, true).allowsHost("anything.example") {
-		t.Error("rules with no host names refuse a name; the addresses should decide")
-	}
-	addrs := []struct {
-		addr string
-		port uint16
-		want bool
-	}{
-		{"160.79.104.10", 443, true},
-		{"160.79.104.10", 80, false},
-		{"10.0.0.1", 443, false},
-		{"127.0.0.1", 443, false},
-		{"169.254.169.254", 443, false},
-	}
-	for _, c := range addrs {
-		if got := rules.allows(netip.MustParseAddr(c.addr), c.port); got != c.want {
-			t.Errorf("allows(%s, %d) = %t, want %t", c.addr, c.port, got, c.want)
-		}
-	}
-}
-
-// TestEgressRules_RefusesWhatIsNoPublicServers holds a rule-less workspace on the public network,
-// and a Command's host names, to publicaddr's rule: netip calls each of these addresses global
-// unicast and not private, and the daemon and the tool proxy refuse each.
+// TestEgressRules_RefusesWhatIsNoPublicServers holds a rule-less workspace on the public network to
+// publicaddr's rule: netip calls each of these addresses global unicast and not private, and the
+// daemon and the tool proxy refuse each.
 func TestEgressRules_RefusesWhatIsNoPublicServers(t *testing.T) {
 	for name, rules := range map[string]egressRules{
 		"a rule-less workspace": newEgressRules(nil, true),
-		"a Command's hosts":     hostRules([]string{"claude.ai"}),
 	} {
 		for _, addr := range []string{
 			"240.0.0.1",      // reserved

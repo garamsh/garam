@@ -113,9 +113,7 @@ func TestRun_RegistersTheInstanceAndAppliesItsDeclarationInItsOrganizationsNames
 	t.Setenv(connector.EnvOperator, operatorGRN)
 	t.Setenv(connector.EnvOperatorKeyFile, keyFile)
 	limits := filepath.Join(dir, "limits.json")
-	require.NoError(t, os.WriteFile(limits, []byte(`{"workspaceProvider": "mvmd",
-		"defaultPlan": "free", "plans": {"free": {"concurrentBots": 1,
-		"cpu": "1", "memory": "2Gi", "disk": "10Gi"}}}`), 0o600))
+	require.NoError(t, os.WriteFile(limits, []byte(`{"workspaceProvider": "mvmd"}`), 0o600))
 	t.Setenv(connector.EnvLimitsFile, limits)
 	t.Setenv(connector.EnvManagerRelease, "garam-system/garam")
 	kube := clustertest.New()

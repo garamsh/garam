@@ -1920,8 +1920,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the organization's use of the default bot cluster this month. Requires the `member` role.
-         * @description The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902) and each bot refused past the plan's cap of concurrent bots (garam#2744). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+         * Read the stops of the organization's bots this month. Requires the `member` role.
+         * @description The notices the organization was told this calendar month (UTC): each stop of a bot's workspace for its egress (garam#2902) and each stop because the workspace filled its disk (garam#2747). garam counts no bot run time and sets no limit on it (ADR-0326). Authorized as `iam:bot.read` on the organization.
          */
         get: operations["getBotUsage"];
         put?: never;
@@ -5784,30 +5784,21 @@ export interface components {
             };
             enabled: boolean;
         };
-        /** @description An organization's month of the default bot cluster (ADR-0237). */
+        /** @description An organization's month of stops of its bots' workspaces (ADR-0326). */
         BotUsage: {
             /**
              * Format: date
              * @description The first day of the month, UTC.
              */
             period: string;
-            /** @description Bot-hours counted this month. */
-            hours: number;
-            /** @description The bot-hours the month allows: the organization's own limit, else the deployment's configured default. */
-            limit: number;
-            /**
-             * @description `warning` from the configured share of the limit, `limit` once the month's hours are all used and the next exchange is refused.
-             * @enum {string}
-             */
-            state: "ok" | "warning" | "limit";
-            /** @description What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), `concurrent-bot-cap` once for each bot its place refused past the cap of concurrent bots the plan admits (garam#2744), and `disk-full` once for each stop of a bot's workspace that its place made because the workspace filled the disk the plan gives it (garam#2747). */
+            /** @description What the organization was told this month, oldest first: `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), and `disk-full` once for each stop of a bot's workspace that its place made because the workspace filled its disk (garam#2747). */
             notices: {
                 /** @enum {string} */
-                kind: "warning" | "limit" | "stopped" | "egress-limit" | "concurrent-bot-cap" | "disk-full";
+                kind: "egress-limit" | "disk-full";
                 /** Format: date-time */
                 at: string;
-                /** @description The GRN of the bot the notice names, on an `egress-limit`, `concurrent-bot-cap` or `disk-full` notice alone. */
-                bot?: string;
+                /** @description The GRN of the bot the notice names. */
+                bot: string;
             }[];
         };
         /** @description Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197). */
@@ -10498,7 +10489,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The month's usage. */
+            /** @description The month's notices. */
             200: {
                 headers: {
                     [name: string]: unknown;

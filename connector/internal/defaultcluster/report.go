@@ -46,7 +46,7 @@ func compose(version string, at time.Time, outcomes map[string]declaration.Outco
 		}
 		out.Declarations = append(out.Declarations, report.Outcome{ID: id,
 			Generation: outcome.Generation, Outcome: string(outcome.Result),
-			Message: string(message), Reason: outcome.Reason})
+			Message: string(message)})
 	}
 	encoded, err := json.Marshal(out)
 	if err != nil {

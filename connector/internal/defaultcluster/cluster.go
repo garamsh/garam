@@ -4,15 +4,10 @@ import (
 	"context"
 	"encoding/json"
 
-	"k8s.io/apimachinery/pkg/api/resource"
-
 	"github.com/garamsh/garam/lib/errorx"
 )
 
 var (
-	// ErrQuota is a write the namespace's ResourceQuota refuses.
-	ErrQuota = errorx.New(errorx.KindResourceExhausted,
-		"defaultcluster: the namespace's quota refuses the object")
 	// ErrNamespaceHeld is a namespace another organization holds, or
 	// one claimed for another release of the connector chart.
 	ErrNamespaceHeld = errorx.New(errorx.KindAlreadyExists,
@@ -31,12 +26,7 @@ type Cluster interface {
 	// (garam-bot operator CLAIM-2), or answers the claim already made;
 	// where it names another release the error wraps ErrNamespaceHeld.
 	EnsureClaim(ctx context.Context, namespace, holder string) error
-	// EnsureQuota makes the namespace's ResourceQuota hold hard, and
-	// no more.
-	EnsureQuota(ctx context.Context, namespace string,
-		hard map[string]resource.Quantity) error
-	// Put creates or replaces the object; a write the quota refuses
-	// wraps ErrQuota.
+	// Put creates or replaces the object.
 	Put(ctx context.Context, namespace, kind, name string, object []byte) error
 	// Delete deletes the object; one already gone is deleted.
 	Delete(ctx context.Context, namespace, kind, name string) error

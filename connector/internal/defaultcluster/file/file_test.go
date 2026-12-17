@@ -51,8 +51,8 @@ func TestStore_KeepsEachInstancesKeyRecordCursorAndOutcomes(t *testing.T) {
 					Key: key, KeySince: since}},
 				Outcomes: map[string]declaration.Outcome{"bot": {Generation: 4,
 					Result: declaration.NamespaceNotWatched, Message: "why"},
-					"second": {Generation: 1, Result: declaration.Refused, Message: "past the cap",
-						Reason: declaration.ReasonConcurrentBotCap}}},
+					"second": {Generation: 1, Result: declaration.Refused,
+						Message: "a pod does not run a bot"}}},
 			"grn:b/iam/instance/2": {Org: "grn:b",
 				Outcomes: map[string]declaration.Outcome{}},
 		}}

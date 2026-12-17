@@ -72,19 +72,21 @@ func setenvs(argv []string) map[string]string {
 	return env
 }
 
-// TestBubblewrap_BoundsAWorkspaceAndACommandAlike holds both sandboxes the host sandbox builds, a
-// workspace's and a Command's, to the same bounds through the command lines their callers build, so a
-// bound dropped from either fails here.
-func TestBubblewrap_BoundsAWorkspaceAndACommandAlike(t *testing.T) {
+// TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike holds both sandboxes the host sandbox builds, a
+// workspace's and the one Sandbox.Check runs, to the same bounds through the command lines their
+// callers build, so a bound dropped from either fails here, and the check, which runs a workspace's
+// bounds to see that the host builds them, checks no fewer.
+func TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike(t *testing.T) {
 	t.Setenv("GARAM_BOT_HOST_ONLY", "the host's")
 	box := bubblewrap{path: "/usr/bin/bwrap", helper: "/usr/lib/garam-bot/garam-bot", helperArgs: []string{"sandbox-guest"}}
 	cfg := Config{Place: "test", StateDir: "/var/lib/garam-bot", RuntimeDir: "/run/garam-bot", Entrypoint: []string{"/adapter"}}
 	p := &Provider{cfg: cfg, bubblewrap: box}
-	s := &Sandbox{cfg: SandboxConfig{RuntimeDir: "/run/garam-bot"}, bubblewrap: box}
+	s := &Sandbox{bubblewrap: box}
 	spec := v1alpha1.Spec{Egress: []v1alpha1.EgressRule{{Protocol: v1alpha1.ProtocolTCP}}}
+	workspace := p.bubblewrap.args(p.sandbox("ws", spec, p.layout("ws", p.sendsOut(spec))))
 	sandboxes := map[string][]string{
-		"a workspace's": p.bubblewrap.args(p.sandbox("ws", spec, p.layout("ws", p.sendsOut(spec)))),
-		"a Command's":   s.bubblewrap.args(s.sandbox(Command{Argv: []string{"claude"}, Hosts: []string{"claude.ai"}}, "/run/garam-bot/cmd-1")),
+		"a workspace's": workspace,
+		"the check's":   s.bubblewrap.args(s.sandbox([]string{"true"})),
 	}
 	for name, argv := range sandboxes {
 		if missing := missingBounds(argv, box); len(missing) > 0 {
@@ -94,14 +96,18 @@ func TestBubblewrap_BoundsAWorkspaceAndACommandAlike(t *testing.T) {
 		if _, ok := env["GARAM_BOT_HOST_ONLY"]; ok {
 			t.Errorf("%s sandbox's environment carries the caller's own", name)
 		}
-		for _, k := range []string{"PATH", "HOME", "TMPDIR", "LANG", "HTTPS_PROXY", "NO_PROXY"} {
+		for _, k := range []string{"PATH", "HOME", "TMPDIR", "LANG"} {
 			if env[k] == "" {
 				t.Errorf("%s sandbox's environment lacks %s: %v", name, k, env)
 			}
 		}
-		if !containsRun(argv, []string{"--egress", egressMount + "/" + egressSocketName}) {
-			t.Errorf("%s sandbox's helper is not given the egress proxy's socket: %q", name, argv)
-		}
+	}
+	// A workspace that sends out is given the egress proxy; the check sends nothing out.
+	if env := setenvs(workspace); env["HTTPS_PROXY"] == "" || env["NO_PROXY"] == "" {
+		t.Errorf("a workspace that sends out lacks its proxy's variables: %v", env)
+	}
+	if !containsRun(workspace, []string{"--egress", egressMount + "/" + egressSocketName}) {
+		t.Errorf("a workspace's helper is not given the egress proxy's socket: %q", workspace)
 	}
 
 	// The control: developer mode's workspace drops the bounds, and missingBounds says so, so the

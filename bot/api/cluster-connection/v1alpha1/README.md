@@ -87,7 +87,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **DECL-9.** A declaration's object MUST NOT name a container image. Images are the cluster's configuration.
 - **DECL-10.** Applying is idempotent by `(id, generation)`. The client MUST NOT apply a generation lower than the one it has applied for that identifier, and MAY skip one it has already applied.
 - **DECL-11.** The client applies an `apply` change as an object of the controller binding `garam` (interface 1's OWN-1, release 0.14.0), marked so: `bot.garam.sh/managed-by` `garam`; `bot.garam.sh/source` the object's record at garam, `grn:<org>/iam/<kind, lower case>/<declaration identifier>`, `<org>` its own record's organization, which for a Bot is the bot's GRN; `bot.garam.sh/source-generation` the declaration's generation; and garam's own annotation `garam.sh/cluster`, its own record's GRN. An object holds a declaration's identifier only where all four read so (release 0.8.0). It MUST NOT apply one whose namespace and name are held by any object other than its own garam-owned object for that identifier. That covers a cluster-owned object and a garam-owned object of another record. It reports the change as `conflict` instead.
-- **DECL-12.** The client MUST NOT apply a change that breaks DECL-7, DECL-8 or DECL-9, and reports it as `invalid`. It also reports a change for a namespace it does not watch as `namespaceNotWatched`, and a change it declines for a reason of the place it serves, such as a plan's cap of bots or a workspace provider that cannot host the bot, as `refused` with the reason in the message. A server MUST accept `refused` as an outcome (release 0.6.0). A `refused` outcome MAY carry `reason`, one of the values this document names, for a refusal a server acts on: `concurrentBotCap`, a Bot past the cap of concurrent bots its organization's plan admits (release 0.7.0). A server MUST act on a `refused` outcome whose `reason` it does not know as on one with none, and MUST NOT read `reason` on any other outcome.
+- **DECL-12.** The client MUST NOT apply a change that breaks DECL-7, DECL-8 or DECL-9, and reports it as `invalid`. It also reports a change for a namespace it does not watch as `namespaceNotWatched`, and a change it declines for a reason of the place it serves, such as a workspace provider that cannot host the bot, as `refused` with the reason in the message. A server MUST accept `refused` as an outcome (release 0.6.0). A `refused` outcome MAY carry `reason`, one of the values this document names, for a refusal a server acts on (release 0.7.0); this release names none. A server MUST act on a `refused` outcome whose `reason` it does not know as on one with none, and MUST NOT read `reason` on any other outcome.
 - **DECL-13.** The client deletes a garam-owned object only on a `delete` change for its identifier. It MUST NOT delete an object because a full set does not name it. It reports such an object as `orphaned` instead.
 - **DECL-14.** The client MUST NOT change or delete a cluster-owned object, or a garam-owned object of another record, on any change.
 - **DECL-15.** A client configured to report only applies nothing and deletes nothing, and still reports.
@@ -123,6 +123,10 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046).
 
+Release 0.9.0 (garamsh/garam#2997, root ADR-0326):
+
+- **DECL-12 and REP-11, a breaking change before the first release.** The `reason` value `concurrentBotCap` and REP-11's verdict `False`, `ConcurrentBotCap` are removed: no plan caps the bots of a place. A server of 0.9.0 acts on a `refused` outcome that still carries `concurrentBotCap` as on one with no reason, as DECL-12 has it for a value it does not know, so a client of 0.7.0 or 0.8.0 still reaches it.
+
 Release 0.8.0 (garamsh/garam#2276, #2277):
 
 - **DECL-11, a breaking change before the first release.** The marker is interface 1's of release 0.14.0, naming the controller binding `garam`, with the declaration in `bot.garam.sh/source` and the record in `garam.sh/cluster`, where it was `bot.garam.sh/cluster`, `bot.garam.sh/declaration` and `bot.garam.sh/declaration-generation`. No client or server of an earlier release is installed, so neither form is read beside the other.
@@ -156,7 +160,6 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 - **REP-11.** A client MAY send `connector.contactInterval`, a whole number of seconds from 30 to 300. A client that sends it MUST make an authenticated request at least that often while it runs. A server that answers availability MUST derive it from its own clock alone, in this order:
   - `Unknown`, reason `PlaceUnreachable`, once its clock is past `lastContactAt` (REP-5) by more than `contactInterval` plus 60 seconds, with a `contactInterval` of 300 seconds where the latest report sent none;
   - `Unknown`, reason `ReportStale`, once its clock is past the latest report's arrival by more than 360 seconds;
-  - `False`, reason `ConcurrentBotCap`, where the latest report holds no `Available` condition for the bot and its declaration's outcome is `refused` with `reason` `concurrentBotCap` (release 0.7.0);
   - `Unknown`, reason `NotReported`, where the latest report holds no `Available` condition for the bot;
   - otherwise the reported condition's `status` and `reason`.
 

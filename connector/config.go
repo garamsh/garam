@@ -71,7 +71,8 @@ type DefaultConfig struct {
 	// OperatorTokenURL is the endpoint the operator's client assertion
 	// is exchanged at.
 	OperatorTokenURL string
-	// LimitsFile holds the plans (LoadLimits reads it).
+	// LimitsFile holds what the default cluster admits (LoadLimits
+	// reads it).
 	LimitsFile string
 	// ManagerRelease is the release each organization's namespace is
 	// claimed for, <release-namespace>/<release-name>.

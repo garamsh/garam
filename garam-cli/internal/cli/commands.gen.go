@@ -1054,7 +1054,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "getBotUsage", Method: "GET", Path: "/v1/orgs/{org}/bot-usage",
-		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
+		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the stops of the organization's bots this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
 		Columns: []string{"kind", "at", "bot"},
 		Rows:    "notices",

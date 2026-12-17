@@ -370,7 +370,8 @@ func TestOverview_FailsWithAnAccountThatFailsToList(t *testing.T) {
 
 func TestBotUsage_IsTheAccountsAndNeedsASignedInAccount(t *testing.T) {
 	h := newHub(t, noa)
-	h.account.usage = organization.BotUsage{Period: "2026-12-01", Hours: 85, Limit: 100, State: "warning"}
+	h.account.usage = organization.BotUsage{Period: "2026-12-01",
+		Notices: []organization.UsageNotice{{Kind: "disk-full", At: time.Unix(60, 0).UTC(), Bot: "rev"}}}
 	got, err := h.BotUsage(t.Context(), "acme")
 	require.NoError(t, err)
 	assert.Equal(t, h.account.usage, got)

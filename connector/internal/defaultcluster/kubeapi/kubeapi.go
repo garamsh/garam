@@ -16,8 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"k8s.io/apimachinery/pkg/api/resource"
-
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/connector/internal/declaration"
@@ -29,9 +27,6 @@ import (
 const (
 	// fieldManager owns the fields the connector writes.
 	fieldManager = "garam-default-connector"
-	// quotaName is the one ResourceQuota the connector keeps in each
-	// namespace.
-	quotaName = "garam-bots"
 	// claimName is the Lease that claims a namespace for one release of
 	// the connector chart, whose manager hosts the namespace's bots only
 	// while its holder names that release (garam-bot operator CLAIM-1,
@@ -248,26 +243,6 @@ func (c *Client) apply(ctx context.Context, path string, object []byte) (int, []
 		"application/apply-patch+yaml", object)
 }
 
-// EnsureQuota implements defaultcluster.Cluster.
-func (c *Client) EnsureQuota(ctx context.Context, namespace string,
-	hard map[string]resource.Quantity) error {
-	limits := make(map[string]string, len(hard))
-	for name, quantity := range hard {
-		limits[name] = quantity.String()
-	}
-	object, _ := json.Marshal(map[string]any{"apiVersion": "v1", "kind": "ResourceQuota",
-		"metadata": map[string]any{"name": quotaName, "namespace": namespace},
-		"spec":     map[string]any{"hard": limits}})
-	code, body, err := c.apply(ctx, namespacePath(namespace)+"/resourcequotas/"+quotaName, object)
-	if err != nil {
-		return err
-	}
-	if code != http.StatusOK && code != http.StatusCreated {
-		return fail("make the quota", code, body)
-	}
-	return nil
-}
-
 func plural(kind string) (string, error) {
 	for _, r := range resources {
 		if r.kind == kind {
@@ -292,11 +267,8 @@ func (c *Client) Put(ctx context.Context, namespace, kind, name string, object [
 	if err != nil {
 		return err
 	}
-	switch {
-	case code == http.StatusOK || code == http.StatusCreated:
+	if code == http.StatusOK || code == http.StatusCreated {
 		return nil
-	case code == http.StatusForbidden && strings.Contains(string(body), "exceeded quota"):
-		return defaultcluster.ErrQuota
 	}
 	return fail("write the "+kind, code, body)
 }

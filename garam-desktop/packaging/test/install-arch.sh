@@ -34,8 +34,7 @@ info=$(pacman -Qip "$package")
 for dep in gtk4 webkitgtk-6.0 libsoup3; do
 	printf '%s\n' "$info" | grep -q "$dep" || fail "$dep is not a dependency"
 done
-for opt in garam-bot-daemon garam-connector; do
-	printf '%s\n' "$info" | grep -q "$opt" || fail "$opt is not an optional dependency"
-done
+printf '%s\n' "$info" | grep -q garam-bot-daemon || fail "garam-bot-daemon is not an optional dependency"
+! printf '%s\n' "$info" | grep -q garam-connector || fail "garam-connector is an optional dependency"
 
 echo "install test: $package passed"

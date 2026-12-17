@@ -59,13 +59,14 @@ Beside it:
   its binary. Its image runs in the local stack, the chart deploys it,
   and a release publishes it.
 - **`connector/`**, built in part: garam's connectors, one module,
-  `github.com/garamsh/garam/connector`. It holds the PC or mvmd-host
-  place's (`cmd/host`); the cluster's (`cmd/cluster`) is not built
-  (#2133), nor are its tags `connector/vX.Y.Z` and their
-  `connector-release.yml`, apart from garam's `vX.Y.Z`. It requires
-  `bot/api` through a `replace` to `bot/api` and no other `bot/` module
-  ([ADR-0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md),
-  [ADR-0210](./adr/0210-the-host-connector-starts-the-module-connector-before-the-import-on-garam-bots-cluster-connection-release.md)).
+  `github.com/garamsh/garam/connector`. It holds the default cluster's
+  (`cmd/default`); garam ships no PC connector
+  ([ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)),
+  and the cluster's (`cmd/cluster`) is not built (#2133), nor are its
+  tags `connector/vX.Y.Z` and their `connector-release.yml`, apart from
+  garam's `vX.Y.Z`. It requires `bot/api` through a `replace` to
+  `bot/api` and no other `bot/` module
+  ([ADR-0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md)).
 - **`bot/`**, garam-bot's tree, merged with its history (ADR-0218): the
   runtime and `garam-bot daemon` (the root module
   `github.com/garamsh/garam/bot`, interface 12's server), the published

@@ -14,9 +14,9 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   | Side | Production | Reference |
   |---|---|---|
   | Server | `garam-bot daemon` (goal 5.4) | An in-memory server in `reference/` beside this file, which serves a fixture place |
-  | Client | The PC app (garam#2128), garam's host connector (garam#2134), the `garam-bot` CLI | `ReferenceClient` in `conformance/client/`, the client suite's own control |
+  | Client | The PC app (garam#2128), the `garam-bot` CLI | `ReferenceClient` in `conformance/client/`, the client suite's own control |
 
-  The two references are built and pass their suites. The production server, `garam-bot daemon` (`internal/daemon/`), serves release 0.5.0 and passes the server suite for it, the login cases included, running the harness's own login in its image and writing the token it prints to the place's store once an authenticated call of the harness with it succeeds; it starts its host child and serves it no workspace yet (goal 5.4). No production client is built. A controller's connector, garam's host connector included, is admitted for everything but a login, which the place owner's uids alone reach (T-5).
+  The two references are built and pass their suites. The production server, `garam-bot daemon` (`internal/daemon/`), serves release 0.5.0 and passes the server suite for it, the login cases included, running the harness's own login in its image and writing the token it prints to the place's store once an authenticated call of the harness with it succeeds; it starts its host child and serves it no workspace yet (goal 5.4). No production client is built. A controller's connector is admitted for everything but a login, which the place owner's uids alone reach (T-5).
 
 - **What `v1` needs:** two server implementations and two production client implementations that pass the suites.
 
@@ -567,7 +567,7 @@ The API needs no garam and no garam-bot library:
   4. follows `changes` and reads their status;
   5. verifies its Bots' place credentials as CRED-4 says.
 
-  garam's host connector (garam#2134) is one such connector, and the PC app (garam#2128) is a client that creates registrations, reads the state, and starts and stops Bots and shows their activity.
+  garam's host connector (garam#2134) was one such connector until garam ADR-0331 removed it, and the PC app (garam#2128) is a client that creates registrations, reads the state, and starts and stops Bots and shows their activity.
 
 ## Open questions
 

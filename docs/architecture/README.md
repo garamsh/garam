@@ -1870,7 +1870,7 @@ ADRs:
 - [0210](./adr/0210-the-host-connector-starts-the-module-connector-before-the-import-on-garam-bots-cluster-connection-release.md)
   — the host connector starts `connector/` before the import, on
   garam-bot's released interface 4; accepted, built in part (#2207);
-  supersedes ADR-0196 in part
+  supersedes ADR-0196 in part; superseded by 0331
 - [0211](./adr/0211-the-desktop-app-requires-interface-12-0-1-or-later-and-0-2-to-stop-a-bot-after-its-task.md)
   — the desktop app requires interface 12 `v1alpha1` 0.1 or later
   within major 0, and 0.2 to stop a bot after its current task;
@@ -1880,11 +1880,12 @@ ADRs:
   connector's packages and depend on neither, as the connector's
   recommends the daemon's; the Arch package names them as optdepends
   (0216); supersedes that sentence of ADR-0202
-  decision 8; accepted, built (#2207)
+  decision 8; accepted, built (#2207); the connector's package
+  superseded by 0331
 - [0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)
   — the host connector serves interface 6 on one loopback address under
   a root it makes per start, for the audience `garam-connector`;
-  accepted, built (#2207)
+  accepted, built (#2207); superseded by 0331
 - [0214](./adr/0214-the-token-endpoint-is-also-accepted-and-answered-under-the-machine-issuer.md)
   — the token endpoint also takes `aud`, DPoP `htu` and a rotation's
   `aud` under the machine issuer, and a registration answers the
@@ -1908,7 +1909,7 @@ ADRs:
   (ADR-0218), and enables and starts both services on install; the three
   separate packages stay for headless installs and ADR-0212 governs
   them; the bundle replaces and conflicts with them; accepted, built
-  (#2235)
+  (#2235); what it says of the connector superseded by 0331
 - [0218](./adr/0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md)
   — garam-bot merges into garam under `bot/` with its history, its
   modules take `github.com/garamsh/garam/bot` paths, and the daemon's
@@ -2608,3 +2609,9 @@ ADRs:
   runtime and control service stay; server and Operator deploy
   together and a registered cluster or PC registers again; supersedes
   decision 5 of 0203; accepted (#2160, #2161)
+- [0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)
+  — a PC is not a place garam places an organization's bots on: garam
+  ships no host connector, the desktop has no Connect, and the `garam`
+  package carries the app and the daemon and replaces `garam-connector`;
+  supersedes ADR-0210 and ADR-0213, and ADR-0212 and ADR-0217 in part;
+  accepted, built (#3017)

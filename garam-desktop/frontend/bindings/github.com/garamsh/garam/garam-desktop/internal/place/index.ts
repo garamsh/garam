@@ -4,7 +4,6 @@
 export {
     Fault,
     Gap,
-    RegistrationState,
     StopMode,
     WorkspaceKind
 } from "./models.js";
@@ -20,6 +19,5 @@ export type {
     GaramBot,
     Isolation,
     Login,
-    Registration,
     Settings
 } from "./models.js";

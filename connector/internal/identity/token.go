@@ -101,8 +101,7 @@ func (s *service) Token(ctx context.Context) (string, error) {
 }
 
 // forget clears the record whose key garam withdrew, so the connector
-// stops acting as one garam does not know. The daemon's binding is the
-// declaration service's to drop.
+// stops acting as one garam does not know.
 func (s *service) forget(ctx context.Context) {
 	s.writing.Lock()
 	defer s.writing.Unlock()

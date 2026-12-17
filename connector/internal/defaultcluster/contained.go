@@ -80,9 +80,9 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 	if reason := c.refusal(kind, change.Object); reason != "" {
 		return outcome(declaration.Refused, "%s", reason)
 	}
-	// The namespace's annotation holds the owner, an organization or a
-	// person, in the one canonical form, whichever the platform wrote.
-	organization, err := grn.CanonicalOwner(instance.Org)
+	// The namespace's annotation holds the organization in the one
+	// canonical form, whichever the platform wrote.
+	organization, err := grn.CanonicalOrganization(instance.Org)
 	if err != nil {
 		return outcome(declaration.Invalid, "%s", err.Error())
 	}

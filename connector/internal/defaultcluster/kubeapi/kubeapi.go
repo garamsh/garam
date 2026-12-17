@@ -335,8 +335,8 @@ func (c *Client) List(ctx context.Context, namespace string) ([]defaultcluster.S
 // organization, each read in either form of its GRN, so a namespace an
 // earlier connector annotated `grn:<id>` is still its organization's.
 func sameOrganization(held, org string) bool {
-	a, errA := grn.CanonicalOwner(held)
-	b, errB := grn.CanonicalOwner(org)
+	a, errA := grn.CanonicalOrganization(held)
+	b, errB := grn.CanonicalOrganization(org)
 	if errA != nil || errB != nil {
 		return held == org
 	}

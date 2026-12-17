@@ -1884,7 +1884,7 @@ export interface paths {
         get: operations["getTrustPolicy"];
         /**
          * Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
-         * @description Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+         * @description Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
          */
         put: operations["putTrustPolicy"];
         post?: never;
@@ -5679,15 +5679,17 @@ export interface components {
             trustPolicy: components["schemas"]["TrustPolicySpec"] | null;
             /** @description Whether an instance of the organization last reported `trustPolicyAccess` `write`, so the setting reaches a cluster. A screen offers editing only where it is true; elsewhere it shows each cluster's policy as set by the cluster's operator. */
             editable: boolean;
-            /** @description The organization's instances, each as its latest report says. */
+            /** @description The organization's instances that have reported, each as its latest report says. */
             instances: components["schemas"]["InstanceTrustPolicy"][];
         };
         /** @description One instance's access to its cluster's TrustPolicy and the policy it read, as its latest report says (cluster-connection REP-13). */
         InstanceTrustPolicy: {
             /** @description The instance's GRN. */
             instance: string;
+            /** @description The instance's name. */
+            name: string;
             /**
-             * @description The connector's right on its cluster's TrustPolicy; `none` where the instance has reported none or its report does not say.
+             * @description The connector's right on its cluster's TrustPolicy; `none` where its report does not say.
              * @enum {string}
              */
             access: "none" | "read" | "write";
@@ -10464,6 +10466,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     putTrustPolicy: {
@@ -10495,6 +10498,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     deleteTrustPolicy: {
@@ -10519,6 +10523,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getBotUsage: {

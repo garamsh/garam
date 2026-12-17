@@ -1088,7 +1088,7 @@ var apiOperations = []apiOperation{
 		ID: "getTrustPolicy", Method: "GET", Path: "/v1/orgs/{org}/trust-policy",
 		Words: []string{"trust-policy"}, Verb: "get", Short: "Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"instance", "access", "trustPolicy.requireSignature"},
+		Columns: []string{"instance", "name", "access", "trustPolicy.requireSignature"},
 		Rows:    "instances",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetTrustPolicyRequest(server, path[0])
@@ -1104,7 +1104,7 @@ var apiOperations = []apiOperation{
 			{Name: "notation", In: "body", Kind: "json", Required: false, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"instance", "access", "trustPolicy.requireSignature"},
+		Columns:  []string{"instance", "name", "access", "trustPolicy.requireSignature"},
 		Rows:     "instances",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutTrustPolicyRequestWithBody(server, path[0], contentType, body)

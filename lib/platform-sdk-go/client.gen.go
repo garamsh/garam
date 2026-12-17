@@ -3813,17 +3813,20 @@ type InstanceReportView struct {
 
 // InstanceTrustPolicy One instance's access to its cluster's TrustPolicy and the policy it read, as its latest report says (cluster-connection REP-13).
 type InstanceTrustPolicy struct {
-	// Access The connector's right on its cluster's TrustPolicy; `none` where the instance has reported none or its report does not say.
+	// Access The connector's right on its cluster's TrustPolicy; `none` where its report does not say.
 	Access InstanceTrustPolicyAccess `json:"access"`
 
 	// Instance The instance's GRN.
 	Instance string `json:"instance"`
 
+	// Name The instance's name.
+	Name string `json:"name"`
+
 	// TrustPolicy The cluster's policy as the connector read it, display data. Absent where the access is `none` or the cluster holds none.
 	TrustPolicy *TrustPolicySpec `json:"trustPolicy,omitempty"`
 }
 
-// InstanceTrustPolicyAccess The connector's right on its cluster's TrustPolicy; `none` where the instance has reported none or its report does not say.
+// InstanceTrustPolicyAccess The connector's right on its cluster's TrustPolicy; `none` where its report does not say.
 type InstanceTrustPolicyAccess string
 
 // Invitation defines model for Invitation.
@@ -5349,7 +5352,7 @@ type TrustPolicyView struct {
 	// Editable Whether an instance of the organization last reported `trustPolicyAccess` `write`, so the setting reaches a cluster. A screen offers editing only where it is true; elsewhere it shows each cluster's policy as set by the cluster's operator.
 	Editable bool `json:"editable"`
 
-	// Instances The organization's instances, each as its latest report says.
+	// Instances The organization's instances that have reported, each as its latest report says.
 	Instances []InstanceTrustPolicy `json:"instances"`
 
 	// TrustPolicy The organization's trusted signers; null where it keeps none.
@@ -9099,7 +9102,7 @@ type ClientInterface interface {
 
 	// PutTrustPolicyWithBody Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9108,7 +9111,7 @@ type ClientInterface interface {
 
 	// PutTrustPolicy Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15580,7 +15583,7 @@ func (c *Client) GetTrustPolicy(ctx context.Context, org Org, reqEditors ...Requ
 
 // PutTrustPolicyWithBody Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15599,7 +15602,7 @@ func (c *Client) PutTrustPolicyWithBody(ctx context.Context, org Org, contentTyp
 
 // PutTrustPolicy Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -32351,7 +32354,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutTrustPolicyWithBodyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32360,7 +32363,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutTrustPolicyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50224,6 +50227,8 @@ type DeleteTrustPolicyResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -50239,6 +50244,11 @@ func (r DeleteTrustPolicyResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r DeleteTrustPolicyResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteTrustPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -50281,6 +50291,8 @@ type GetTrustPolicyResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -50301,6 +50313,11 @@ func (r GetTrustPolicyResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r GetTrustPolicyResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetTrustPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -50345,6 +50362,8 @@ type PutTrustPolicyResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -50370,6 +50389,11 @@ func (r PutTrustPolicyResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r PutTrustPolicyResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutTrustPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -56732,7 +56756,7 @@ func (c *ClientWithResponses) GetTrustPolicyWithResponse(ctx context.Context, or
 
 // PutTrustPolicyWithBodyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -56747,7 +56771,7 @@ func (c *ClientWithResponses) PutTrustPolicyWithBodyWithResponse(ctx context.Con
 
 // PutTrustPolicyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key, certificate or trusted root is kept as given and not parsed; an identity naming neither an issuer nor a subject answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -71351,6 +71375,13 @@ func ParseDeleteTrustPolicyResponse(rsp *http.Response) (*DeleteTrustPolicyRespo
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
 	}
 
 	return response, nil
@@ -71397,6 +71428,13 @@ func ParseGetTrustPolicyResponse(rsp *http.Response) (*GetTrustPolicyResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -71451,6 +71489,13 @@ func ParsePutTrustPolicyResponse(rsp *http.Response) (*PutTrustPolicyResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

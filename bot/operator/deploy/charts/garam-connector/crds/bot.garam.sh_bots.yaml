@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.14.0
+    bot.garam.sh/spec-release.v1alpha1: 0.15.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: bots.bot.garam.sh
 spec:
@@ -365,11 +365,71 @@ spec:
                 - Shared
                 - Dedicated
                 type: string
+              plugins:
+                description: |-
+                  Plugins are the extension layers the bot's workspaces carry over their image, each a built
+                  devcontainer Feature named once (PLUG-1, bot ADR 0098). Added in release 0.15.0.
+                items:
+                  description: |-
+                    Plugin is one extension layer a bot's workspaces carry: a devcontainer Feature built into a plugin
+                    artifact, named by its digest, and whether it is on (PLUG-1, bot ADR 0098).
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled is whether the plugin is on. Turning it off, or leaving the plugin out, takes it off the
+                        workspaces.
+                      type: boolean
+                    name:
+                      description: Name is the Feature's id, as the plugin's config
+                        blob names it. It is unique within the bot.
+                      maxLength: 64
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9_.]*[a-z0-9])?$
+                      type: string
+                    options:
+                      additionalProperties:
+                        type: string
+                      description: Options are the Feature's option values, by the
+                        option's name.
+                      maxProperties: 32
+                      type: object
+                    ref:
+                      description: |-
+                        Ref is the built plugin's OCI reference, pinned by its manifest's digest:
+                        <registry>/<repository>@sha256:<64 hex digits>. A tag is resolved to it when the bot is saved.
+                      maxLength: 512
+                      pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]+([._-][a-z0-9]+)*)+@sha256:[0-9a-f]{64}$
+                      type: string
+                    version:
+                      description: |-
+                        Version is the tag that was chosen, which Ref's digest was resolved from. It is shown and kept;
+                        the place reads Ref alone.
+                      maxLength: 128
+                      pattern: ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$
+                      type: string
+                  required:
+                  - enabled
+                  - name
+                  - ref
+                  - version
+                  type: object
+                maxItems: 16
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               pool:
                 description: Pool names the BotPool, in the bot's namespace, whose
                   pods a Shared bot runs in.
                 maxLength: 253
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              workspaceRestart:
+                description: |-
+                  WorkspaceRestart is when someone answerable for the bot last asked that its workspaces restart,
+                  so a plugin that waits for a restart is applied (PLUG-3). The place restarts a workspace once
+                  for each value and never on its own. Added in release 0.15.0.
+                format: date-time
                 type: string
               workspaceStart:
                 description: |-
@@ -519,6 +579,53 @@ spec:
                   status describes.
                 format: int64
                 type: integer
+              plugins:
+                description: |-
+                  Plugins are the state of each plugin in each of the bot's workspaces, as the place last read it
+                  (PLUG-2). Added in release 0.15.0.
+                items:
+                  description: PluginStatus is one plugin's state in one of the bot's
+                    workspaces.
+                  properties:
+                    attachment:
+                      description: Attachment is the workspace's attachment name in
+                        spec.workspaces.
+                      type: string
+                    digest:
+                      description: Digest is the digest of the plugin the workspace
+                        holds.
+                      type: string
+                    message:
+                      type: string
+                    name:
+                      description: Name is the plugin's name in spec.plugins.
+                      type: string
+                    reason:
+                      description: |-
+                        Reason is a CamelCase word that says why the plugin is in its state, and Message the place's
+                        display text.
+                      type: string
+                    since:
+                      description: Since is when the plugin entered its state.
+                      format: date-time
+                      type: string
+                    state:
+                      description: PluginState is what a place answers of one plugin
+                        in one workspace (PLUG-2).
+                      type: string
+                  required:
+                  - attachment
+                  - name
+                  - state
+                  type: object
+                maxItems: 256
+                type: array
+              workspaceRestartObserved:
+                description: |-
+                  WorkspaceRestartObserved is the latest spec.workspaceRestart every workspace of the bot has
+                  restarted for (PLUG-3). Added in release 0.15.0.
+                format: date-time
+                type: string
             type: object
         required:
         - spec

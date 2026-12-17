@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -28,6 +29,10 @@ type Declared struct {
 	// WorkspaceStart is when someone answerable for it last asked that a workspace its place stopped
 	// on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
+	// Plugins are its plugins, and WorkspaceRestart when someone answerable for it last asked that its
+	// workspaces restart, zero where nobody did (interface 1 PLUG-1, PLUG-3).
+	Plugins          []botv1.Plugin
+	WorkspaceRestart time.Time
 }
 
 // Attachment is one workspace a Bot attaches.

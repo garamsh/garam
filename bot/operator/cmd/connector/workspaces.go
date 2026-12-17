@@ -143,6 +143,8 @@ type workspaceEnv struct {
 	bots       workspaceaccess.Bots
 	liveBots   workspaceaccess.LiveBots
 	pods       workspaceaccess.Pods
+	// pluginStatus writes the Bots' plugin states (bot ADR 0098).
+	pluginStatus workspaceaccess.PluginStatusWriter
 	// service and address are the bot token server's Service and listen address, whose names and port
 	// are the origins a proof names.
 	service string
@@ -201,7 +203,7 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 		Release: env.release, Namespaces: env.namespaces, Audience: o.audience, Origins: origins,
 		PlaceAudiences: placeAudiences(o, env),
 		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Places: places, Images: images,
-		MaxDials: o.maxDials, Log: env.log,
+		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus,
 	})
 }
 
@@ -267,9 +269,14 @@ func placesOf(
 		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-model-gateway-url and " +
 			"--agent-sandbox-tool-proxy-url are required")
 	}
-	places[sandboxworkspace.Name] = workspaceaccess.Place{
+	sandboxPlace := workspaceaccess.Place{
 		Provider: sandboxes, ModelURL: o.sandboxModelURL, ToolProxyURL: o.sandboxToolProxyURL,
 	}
+	// mvmd carries a Bot's plugins on its Sandboxes (bot ADR 0098).
+	if host, ok := sandboxes.(workspaceaccess.PluginHost); ok {
+		sandboxPlace.Plugins = host
+	}
+	places[sandboxworkspace.Name] = sandboxPlace
 	return places, nil
 }
 

@@ -49,6 +49,10 @@ Beside it:
   because a second module needed them. The platform's
   module requires them through a `replace` to their folders and
   imports them directly.
+- **`lib/pluginregistry/`**, a library module that reads a workspace
+  plugin's versions from its OCI registry and holds garam's default
+  plugin list (garam#3002, garam-bot ADR 0098), for the server that
+  lists and pins the plugins of an organization's bot.
 - **`lib/platform-sdk-go/`**, the Go client generated from
   `api/openapi.yaml` (`lib/platform-sdk-go/machine` is the
   platform module's second client, generated from

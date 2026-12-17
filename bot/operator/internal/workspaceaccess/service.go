@@ -38,6 +38,9 @@ type Place struct {
 	// without Tools answers a Bot that declares tools so (TOK-1).
 	Model ModelIssuer
 	Tools ToolIssuer
+	// Plugins carries the Bots' plugins on its workspaces, and is nil at a place that carries none
+	// (bot ADR 0098).
+	Plugins PluginHost
 }
 
 // Config is what a Service is built from.
@@ -73,6 +76,11 @@ type Config struct {
 	BindingFresh time.Duration
 	Recheck      time.Duration
 	SweepEvery   time.Duration
+	// PluginStatus writes what the places read of each Bot's plugins to its status, and PluginsEvery
+	// is how often the plugin lists are given and read, 15 seconds by default. Without PluginStatus
+	// the lists are given and nothing is written (PLUG-1, PLUG-2).
+	PluginStatus PluginStatusWriter
+	PluginsEvery time.Duration
 	// DialTimeout is how long a dial waits for its provider to connect, 30 seconds by default.
 	DialTimeout time.Duration
 }
@@ -126,6 +134,9 @@ func NewService(cfg Config) (Service, error) {
 	}
 	if cfg.DialTimeout <= 0 {
 		cfg.DialTimeout = defaultDialTimeout
+	}
+	if cfg.PluginsEvery <= 0 {
+		cfg.PluginsEvery = defaultPluginsEvery
 	}
 	if cfg.SweepEvery <= 0 {
 		cfg.SweepEvery = defaultSweepEvery
@@ -182,6 +193,7 @@ func (s *service) Run(ctx context.Context) error {
 	every(s.cfg.Recheck, bounded(s.cfg.Recheck, s.recheckDials))
 	every(s.cfg.Recheck, bounded(s.cfg.Recheck, s.recheckPins))
 	every(s.cfg.SweepEvery, bounded(s.cfg.SweepEvery, func(ctx context.Context) { s.sweep(ctx, 0) }))
+	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncPlugins))
 	<-ctx.Done()
 	loops.Wait()
 	return ctx.Err()

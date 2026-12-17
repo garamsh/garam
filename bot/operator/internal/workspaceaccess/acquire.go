@@ -75,6 +75,12 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return conflictError(ctx, t, spec, providerError(err))
 	}
+	// Its plugins are given before it starts, so a workspace started again comes up with its list; one
+	// the place cannot take now is given again by the plugin pass (PLUG-1).
+	if err := s.givePlugins(ctx, t, c.declared); err != nil {
+		s.cfg.Log.Warn("the workspace's plugins are not given yet", "namespace", c.bot.Namespace, "bot", c.bot.Name,
+			"attachment", c.attachment, "error", err)
+	}
 	switch {
 	case ws.Status.StoppedByPlace() && c.declared.WorkspaceStart.After(ws.Status.StoppedAt):
 		// Someone answerable for the Bot asked after the stop that it run again: the start clears the

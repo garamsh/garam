@@ -1,6 +1,5 @@
-// Package loginrun runs an engine's own device sign-in, and a minimal authenticated call of it, on the
-// host in a sandbox of its own, and keeps the login in the engine's folder of --engine-login-dir (bot
-// ADR 0068; interface 12 LOGIN-2 to LOGIN-8). It is the production daemon.LoginHarness of codex and
-// opencode. It runs no Claude login: a Claude account is a Claude Code configuration folder the
-// person signs in to, and the daemon keeps no token (bot ADR 0077).
+// Package loginrun runs Claude Code's own sign-in, `claude auth login`, into the folder of a further
+// Claude account on the host (bot ADR 0077); Claude Code writes the login and the daemon keeps no
+// token. Another engine's login is the PC's own folder, which the engine renews itself in the host
+// sandbox (bot ADR 0099), so nothing here signs another engine in or keeps its login.
 package loginrun

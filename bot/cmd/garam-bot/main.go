@@ -72,7 +72,7 @@ func NewRootCommand() *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.AddCommand(newRunCommand(), newProbeCommand(), newSendCommand(), newStatusCommand(), newWorkspaceCommand(), newDaemonCommand(), newAdmitCommand(), newDeveloperModeCommand(),
-		newSystemStateCommand(), newEngineLoginCommand(), newDiskCommand())
+		newSystemStateCommand(), newDiskCommand())
 
 	return root
 }

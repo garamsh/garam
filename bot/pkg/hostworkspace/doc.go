@@ -40,5 +40,5 @@
 // A Sandbox runs one Command outside any workspace, in a sandbox built by the code that builds a
 // workspace's, on its caller's standard streams, a terminal among them: the guest helper's run stage
 // takes the serve stage's place. It sends out only to the host names it lists, on port 443, through
-// a proxy of its own. The daemon's login run on the host is its one caller (bot ADR 0062).
+// a proxy of its own. The daemon builds one at its start to check that the host can make a workspace.
 package hostworkspace

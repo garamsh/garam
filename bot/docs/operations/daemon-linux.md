@@ -18,7 +18,7 @@ The packages are built from a checkout of this repository and installed on a mac
 | `/etc/garam-bot/bindings/` | The daemon's bindings directory, empty |
 | `/etc/garam-bot/admit.d/` | Who a system daemon admits: one file per uid; a person's own daemon reads none |
 | `/usr/lib/tmpfiles.d/garam-bot.conf` | The directories under `/etc` `systemd-tmpfiles` makes |
-| `/usr/share/polkit-1/actions/sh.garam.bot.admit.policy` | The polkit actions that let `pkexec` run `garam-bot admit`, `developer-mode`, `engine-login` and `system-state` |
+| `/usr/share/polkit-1/actions/sh.garam.bot.admit.policy` | The polkit actions that let `pkexec` run `garam-bot admit`, `developer-mode` and `system-state` |
 
 The daemon is the signed-in person's own `systemd --user` service ([ADR 0100](../architecture/adr/0100-the-pc-daemon-runs-as-the-signed-in-users-own-service.md)), so the package makes no account. It keeps its state in `$XDG_STATE_HOME/garam-bot` (`~/.local/state/garam-bot`) and serves interface 12 on `$XDG_RUNTIME_DIR/garam-bot/api.sock`, each folder mode 0700, and its socket admits the person's own uid alone (T-3, T-4). A Bot's engine runs on the person's own login, and each Bot's host sandbox, not the daemon's account, keeps the rest of their home from it. Bots run while the person's session does, unless they turn lingering on (`loginctl enable-linger`).
 

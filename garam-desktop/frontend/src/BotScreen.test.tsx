@@ -25,7 +25,6 @@ import { RegistrationState } from "./registeredBots";
 import {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   type Bot,
   type Core,
   Fault,
@@ -126,10 +125,6 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       detail: "",
     })),
     admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
-    importEngineLogin: async () => ({
-      outcome: EngineLoginOutcome.EngineLoginImported,
-      detail: "",
-    }),
     setDeveloperMode: async () => ({
       outcome: DeveloperOutcome.DeveloperChanged,
       detail: "",

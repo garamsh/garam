@@ -22,7 +22,6 @@ import { stubRegisteredBots } from "./stubRegisteredBots";
 import {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   type Core,
   type DaemonStart,
   Fault,
@@ -86,10 +85,6 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
       detail: "",
     }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
-    importEngineLogin: async () => ({
-      outcome: EngineLoginOutcome.EngineLoginImported,
-      detail: "",
-    }),
     setDeveloperMode: async () => ({
       outcome: DeveloperOutcome.DeveloperChanged,
       detail: "",

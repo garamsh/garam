@@ -7,9 +7,9 @@ import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import type { AccountsAnswer, Core, EngineAccount } from "./place";
 
-// The engines a place keeps accounts for: the ones whose login the
-// daemon copies into a workspace (ADR 0070), and Claude Code where the
-// daemon keeps further tokens of it (ADR 0073).
+// The engines the panel shows: Claude Code, whose further accounts are
+// folders the person signs in to (ADR 0077), and Codex and opencode,
+// which run on the PC's one login of their own (ADR 0099).
 const HARNESSES = ["claude-code", "codex", "opencode"];
 
 // The engine whose accounts the app signs in itself, over the daemon's

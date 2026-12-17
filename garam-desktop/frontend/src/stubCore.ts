@@ -2,7 +2,6 @@ import type { Core } from "./place";
 import {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   ListingState,
   MemoryState,
   StartOutcome,
@@ -60,10 +59,6 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
-    detail: "",
-  }),
-  importEngineLogin: async () => ({
-    outcome: EngineLoginOutcome.EngineLoginImported,
     detail: "",
   }),
   onOpenBot: () => () => {},

@@ -1,6 +1,6 @@
 # ADR 0079: A login session of Claude Code may name a Bot and sign in that Bot's workspace through the daemon
 
-> Status: accepted; amends ADR 0077 decision 7; ADR 0081 decides a Bot's auth kind
+> Status: accepted; amends ADR 0077 decision 7; ADR 0081 decides a Bot's auth kind; ADR 0097 decision 3: on an organization's cluster the person signs in from the workspace's own terminal, and nothing of garam relays the sign-in
 > Date: 2026-12-12
 
 Decided for garamsh/garam#2748, part of #2733; the decision is the lead's comment on #2748 (sauce, 2026-12-12).

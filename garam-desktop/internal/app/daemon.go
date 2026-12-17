@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -19,8 +18,8 @@ const daemonUnit = "garam-bot-daemon.service"
 
 // daemonCommand is the daemon's own program, which the package's
 // polkit actions let pkexec run to admit a person (garam-bot ADR 0057),
-// set developer mode (ADR 0078), import an engine login (ADR 0089) and
-// move an earlier release's system service state (ADR 0100).
+// set developer mode (ADR 0078) and move an earlier release's system
+// service state (ADR 0100).
 const daemonCommand = "garam-bot"
 
 // systemStateDir is where the system service of a release before
@@ -42,8 +41,6 @@ const (
 // Runner runs a program and answers its combined output.
 type Runner interface {
 	Run(ctx context.Context, name string, args ...string) ([]byte, error)
-	// RunInput is Run with input on the program's standard input.
-	RunInput(ctx context.Context, input []byte, name string, args ...string) ([]byte, error)
 }
 
 // ExecRunner is the Runner of the system's programs.
@@ -52,13 +49,6 @@ type ExecRunner struct{}
 // Run implements Runner.
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
-}
-
-// RunInput implements Runner.
-func (ExecRunner) RunInput(ctx context.Context, input []byte, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Stdin = bytes.NewReader(input)
-	return cmd.CombinedOutput()
 }
 
 // ask is what one pkexec run came to, before a caller names it for its
@@ -197,19 +187,17 @@ func UserDaemonFolders() DaemonFolders {
 // its client cannot reach while it is down, moves an earlier system
 // service's state to it once the person agrees, admits this account to
 // a daemon run as a system service, sets whether it runs the host
-// sandbox's workspaces in developer mode, and gives it this account's
-// own login of an engine.
+// sandbox's workspaces in developer mode. It gives the daemon no login:
+// a bot's engine runs on the PC's own login (garam-bot ADR 0099).
 type DaemonService struct {
 	runner  Runner
-	logins  EngineLogins
 	folders DaemonFolders
 }
 
-// NewDaemonService returns the service over runner, which reads this
-// account's engine logins from logins and keeps the daemon's state in
-// folders.
-func NewDaemonService(runner Runner, logins EngineLogins, folders DaemonFolders) *DaemonService {
-	return &DaemonService{runner: runner, logins: logins, folders: folders}
+// NewDaemonService returns the service over runner, which keeps the
+// daemon's state in folders.
+func NewDaemonService(runner Runner, folders DaemonFolders) *DaemonService {
+	return &DaemonService{runner: runner, folders: folders}
 }
 
 // Start enables and starts the person's own daemon, which needs no

@@ -1,6 +1,6 @@
 # ADR 0306: The desktop reads the person's own Codex or opencode login and hands it to garam-bot's engine-login import through pkexec
 
-> Status: accepted
+> Status: superseded by garam-bot ADR 0097 and ADR 0099 (#2994): a bot's engine runs on the PC's own login, and the desktop hands the daemon none
 > Date: 2026-12-14
 
 Drafted for #2702.

@@ -604,49 +604,16 @@ func (e BotSupervisorState) Valid() bool {
 
 // Defines values for BotUsageNoticesKind.
 const (
-	BotUsageNoticesKindConcurrentBotCap BotUsageNoticesKind = "concurrent-bot-cap"
-	BotUsageNoticesKindDiskFull         BotUsageNoticesKind = "disk-full"
-	BotUsageNoticesKindEgressLimit      BotUsageNoticesKind = "egress-limit"
-	BotUsageNoticesKindLimit            BotUsageNoticesKind = "limit"
-	BotUsageNoticesKindStopped          BotUsageNoticesKind = "stopped"
-	BotUsageNoticesKindWarning          BotUsageNoticesKind = "warning"
+	DiskFull    BotUsageNoticesKind = "disk-full"
+	EgressLimit BotUsageNoticesKind = "egress-limit"
 )
 
 // Valid indicates whether the value is a known member of the BotUsageNoticesKind enum.
 func (e BotUsageNoticesKind) Valid() bool {
 	switch e {
-	case BotUsageNoticesKindConcurrentBotCap:
+	case DiskFull:
 		return true
-	case BotUsageNoticesKindDiskFull:
-		return true
-	case BotUsageNoticesKindEgressLimit:
-		return true
-	case BotUsageNoticesKindLimit:
-		return true
-	case BotUsageNoticesKindStopped:
-		return true
-	case BotUsageNoticesKindWarning:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotUsageState.
-const (
-	BotUsageStateLimit   BotUsageState = "limit"
-	BotUsageStateOk      BotUsageState = "ok"
-	BotUsageStateWarning BotUsageState = "warning"
-)
-
-// Valid indicates whether the value is a known member of the BotUsageState enum.
-func (e BotUsageState) Valid() bool {
-	switch e {
-	case BotUsageStateLimit:
-		return true
-	case BotUsageStateOk:
-		return true
-	case BotUsageStateWarning:
+	case EgressLimit:
 		return true
 	default:
 		return false
@@ -2891,35 +2858,23 @@ type BotSupervisorPage struct {
 	Supervisors   []BotSupervisor `json:"supervisors"`
 }
 
-// BotUsage An organization's month of the default bot cluster (ADR-0237).
+// BotUsage An organization's month of stops of its bots' workspaces (ADR-0326).
 type BotUsage struct {
-	// Hours Bot-hours counted this month.
-	Hours int `json:"hours"`
-
-	// Limit The bot-hours the month allows: the organization's own limit, else the deployment's configured default.
-	Limit int `json:"limit"`
-
-	// Notices What the organization was told this month, oldest first: `warning`, `limit` and `stopped` once each, and `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), `concurrent-bot-cap` once for each bot its place refused past the cap of concurrent bots the plan admits (garam#2744), and `disk-full` once for each stop of a bot's workspace that its place made because the workspace filled the disk the plan gives it (garam#2747).
+	// Notices What the organization was told this month, oldest first: `egress-limit` once for each stop of a bot's workspace that its place made for the workspace's egress, until an administrator starts it again (garam#2902), and `disk-full` once for each stop of a bot's workspace that its place made because the workspace filled its disk (garam#2747).
 	Notices []struct {
 		At time.Time `json:"at"`
 
-		// Bot The GRN of the bot the notice names, on an `egress-limit`, `concurrent-bot-cap` or `disk-full` notice alone.
-		Bot  *string             `json:"bot,omitempty"`
+		// Bot The GRN of the bot the notice names.
+		Bot  string              `json:"bot"`
 		Kind BotUsageNoticesKind `json:"kind"`
 	} `json:"notices"`
 
 	// Period The first day of the month, UTC.
 	Period openapi_types.Date `json:"period"`
-
-	// State `warning` from the configured share of the limit, `limit` once the month's hours are all used and the next exchange is refused.
-	State BotUsageState `json:"state"`
 }
 
 // BotUsageNoticesKind defines model for BotUsage.Notices.Kind.
 type BotUsageNoticesKind string
-
-// BotUsageState `warning` from the configured share of the limit, `limit` once the month's hours are all used and the next exchange is refused.
-type BotUsageState string
 
 // ChangeEvent defines model for ChangeEvent.
 type ChangeEvent struct {
@@ -7506,9 +7461,9 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/bot-supervisors/{supervisor} (the `RevokeBotSupervisor` operationId).
 	RevokeBotSupervisor(ctx context.Context, org Org, supervisorSlug string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetBotUsage Read the organization's use of the default bot cluster this month. Requires the `member` role.
+	// GetBotUsage Read the stops of the organization's bots this month. Requires the `member` role.
 	//
-	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902) and each bot refused past the plan's cap of concurrent bots (garam#2744). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+	// The notices the organization was told this calendar month (UTC): each stop of a bot's workspace for its egress (garam#2902) and each stop because the workspace filled its disk (garam#2747). garam counts no bot run time and sets no limit on it (ADR-0326). Authorized as `iam:bot.read` on the organization.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-usage (the `GetBotUsage` operationId).
 	GetBotUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11976,9 +11931,9 @@ func (c *Client) RevokeBotSupervisor(ctx context.Context, org Org, supervisorSlu
 	return c.Client.Do(req)
 }
 
-// GetBotUsage Read the organization's use of the default bot cluster this month. Requires the `member` role.
+// GetBotUsage Read the stops of the organization's bots this month. Requires the `member` role.
 //
-// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902) and each bot refused past the plan's cap of concurrent bots (garam#2744). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+// The notices the organization was told this calendar month (UTC): each stop of a bot's workspace for its egress (garam#2902) and each stop because the workspace filled its disk (garam#2747). garam counts no bot run time and sets no limit on it (ADR-0326). Authorized as `iam:bot.read` on the organization.
 //
 // Corresponds with GET /v1/orgs/{org}/bot-usage (the `GetBotUsage` operationId).
 func (c *Client) GetBotUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -32452,9 +32407,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/bot-supervisors/{supervisor} (the `RevokeBotSupervisor` operationId).
 	RevokeBotSupervisorWithResponse(ctx context.Context, org Org, supervisorSlug string, reqEditors ...RequestEditorFn) (*RevokeBotSupervisorResponse, error)
 
-	// GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
+	// GetBotUsageWithResponse Read the stops of the organization's bots this month. Requires the `member` role.
 	//
-	// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902) and each bot refused past the plan's cap of concurrent bots (garam#2744). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+	// The notices the organization was told this calendar month (UTC): each stop of a bot's workspace for its egress (garam#2902) and each stop because the workspace filled its disk (garam#2747). garam counts no bot run time and sets no limit on it (ADR-0326). Authorized as `iam:bot.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -57399,9 +57354,9 @@ func (c *ClientWithResponses) RevokeBotSupervisorWithResponse(ctx context.Contex
 	return ParseRevokeBotSupervisorResponse(rsp)
 }
 
-// GetBotUsageWithResponse Read the organization's use of the default bot cluster this month. Requires the `member` role.
+// GetBotUsageWithResponse Read the stops of the organization's bots this month. Requires the `member` role.
 //
-// The bot-hours the organization's bots used on the default bot cluster this calendar month (UTC), the limit it has, where that stands (`ok`, `warning` or `limit`) and the notices it was told (ADR-0237), with each stop of a bot's workspace for its egress (garam#2902) and each bot refused past the plan's cap of concurrent bots (garam#2744). A bot-hour is counted when a bot's token is exchanged. Authorized as `iam:bot.read` on the organization.
+// The notices the organization was told this calendar month (UTC): each stop of a bot's workspace for its egress (garam#2902) and each stop because the workspace filled its disk (garam#2747). garam counts no bot run time and sets no limit on it (ADR-0326). Authorized as `iam:bot.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //

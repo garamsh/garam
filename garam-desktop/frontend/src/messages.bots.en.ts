@@ -15,23 +15,13 @@ export const botsEn = {
   "state.unresponsive": "Not responding",
   "state.failed": "Failed to start",
 
-  "usage.title": "Bot usage",
-  "usage.used": "Bot hours used",
-  "usage.hours": "{used} of {limit} hours this month",
-  "usage.usedUp":
-    "The month’s run time is used up, so the bots are stopped until next month. Ask your operator to raise the limit.",
-  "usage.close": "Close to the limit.",
+  "usage.title": "Bot stops",
+  "usage.none": "No bot’s workspace was stopped this month.",
   "usage.notices": "Notices",
-  "usage.warning": "Warning",
-  "usage.limit": "Limit reached",
-  "usage.stopped": "Bots stopped: the month’s run time was used up",
-  "usage.concurrentBotCap":
-    "{bot} was not run: the plan admits no more concurrent bots",
   "usage.egressLimit":
     "{bot}’s workspace stopped: it went past the network use its place allows",
-  "usage.diskFull":
-    "{bot}’s workspace stopped: it filled the disk the plan gives it",
-  "usage.readFailed": "Couldn’t read the bot usage: {reason}",
+  "usage.diskFull": "{bot}’s workspace stopped: it filled its disk",
+  "usage.readFailed": "Couldn’t read the bot stops: {reason}",
 
   "botConnectors.title": "Connectors",
   "botConnectors.none": "No connectors yet.",

@@ -45,24 +45,16 @@ const (
 	Invalid             Result = "invalid"
 	NamespaceNotWatched Result = "namespaceNotWatched"
 	// Refused is a declaration the connector will not carry out for a
-	// reason of the place it serves: a plan's cap, or a workspace
-	// provider that cannot host the bot.
+	// reason of the place it serves, such as a workspace provider that
+	// cannot host the bot.
 	Refused Result = "refused"
 )
-
-// ReasonConcurrentBotCap is the reason of a Refused outcome for a Bot
-// past the cap of concurrent bots its organization's plan admits,
-// which garam acts on (interface 4 DECL-12, release 0.7.0).
-const ReasonConcurrentBotCap = "concurrentBotCap"
 
 // Outcome is one declaration's result at a generation.
 type Outcome struct {
 	Generation int64
 	Result     Result
 	Message    string
-	// Reason is why a Refused outcome was refused, for garam to act on,
-	// and empty for any other outcome or a refusal garam does not act on.
-	Reason string
 }
 
 // Marker is the declaration a garam-owned object was applied from.

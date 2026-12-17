@@ -315,15 +315,9 @@ test("says so when the registrations could not be read", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("refused");
 });
 
-test("shows the organization's bot usage", async () => {
+test("shows the stops of the organization's bots", async () => {
   const core = stubCore({
-    botUsage: async () => ({
-      period: "2026-12-01",
-      hours: 12,
-      limit: 100,
-      state: "ok",
-      notices: [],
-    }),
+    botUsage: async () => ({ period: "2026-12-01", notices: [] }),
   });
   render(
     <OrgBots
@@ -335,7 +329,9 @@ test("shows the organization's bot usage", async () => {
       paused={() => {}}
     />,
   );
-  expect(await screen.findByRole("progressbar")).toBeDefined();
+  expect(
+    await screen.findByRole("region", { name: "Bot stops" }),
+  ).toBeDefined();
 });
 
 test("an active registration shows the bot's own screen, and a pause is the shell's to undo", async () => {

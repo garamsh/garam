@@ -220,7 +220,7 @@ components:
         generation: { type: integer, minimum: 1 }
         outcome: { enum: [applied, conflict, invalid, namespaceNotWatched, refused] }
         message: { type: string, maxLength: 1024 }
-        reason: { type: string, description: "On a refused outcome alone, why the place refused it, for a server to act on: concurrentBotCap (DECL-12, release 0.7.0). A server acts on a value it does not know as on none." }
+        reason: { type: string, description: "On a refused outcome alone, why the place refused it, for a server to act on, one of the values DECL-12 names (release 0.7.0). A server acts on a value it does not know as on none." }
     ReportedObject:
       type: object
       required: [apiVersion, kind, namespace, name, uid, owner, generation, status]

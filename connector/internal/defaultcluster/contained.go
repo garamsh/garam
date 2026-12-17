@@ -8,22 +8,13 @@ import (
 	"strings"
 	"sync"
 
-	"k8s.io/apimachinery/pkg/api/resource"
-
 	"github.com/garamsh/garam/connector"
 	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/report"
 	"github.com/garamsh/garam/lib/grn"
 )
 
-const (
-	// quotaBots and quotaStorage are the ResourceQuota's hard limits:
-	// the count of Bot objects, and the storage the cap's machines add
-	// up to (ADR-0246 decision 5).
-	quotaBots    = "count/bots.bot.garam.sh"
-	quotaStorage = "requests.storage"
-	kindBot      = "Bot"
-)
+const kindBot = "Bot"
 
 var (
 	// errPods is why a BotPool, and a Bot naming one, are refused: no
@@ -39,9 +30,10 @@ func NamespaceOf(org string) (string, error) {
 }
 
 // Contained is the Applier of the default cluster: each organization's
-// declarations are applied in a namespace of its own, under a quota at
-// its plan's cap, and a bot's process is the workspace provider's
-// machine, which the manager's controller makes.
+// declarations are applied in a namespace of its own, and a bot's
+// process is the workspace provider's machine, which the manager's
+// controller makes. No plan caps an organization's bots or sizes their
+// machines (ADR-0326).
 type Contained struct {
 	cluster Cluster
 	limits  connector.Limits
@@ -49,12 +41,9 @@ type Contained struct {
 	// claimed for, so that its manager hosts the namespace's bots once
 	// the namespace is made, with no restart (ADR-0313).
 	release string
-	// noCountCheck turns off the connector's own check of the plan's
-	// cap, so that a test shows the quota refuses alone.
-	noCountCheck bool
 
 	mu sync.Mutex
-	// ensured is the quota each namespace was last made with.
+	// ensured is the owner each namespace was last made for.
 	ensured map[string]string
 }
 
@@ -91,27 +80,17 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 	if reason := c.refusal(kind, change.Object); reason != "" {
 		return outcome(declaration.Refused, "%s", reason)
 	}
-	plan := c.limits.PlanOf(instance.Org)
 	// The namespace's annotation holds the owner, an organization or a
 	// person, in the one canonical form, whichever the platform wrote.
 	organization, err := grn.CanonicalOwner(instance.Org)
 	if err != nil {
 		return outcome(declaration.Invalid, "%s", err.Error())
 	}
-	if err := c.ensure(ctx, namespace, organization, plan); err != nil {
+	if err := c.ensure(ctx, namespace, organization); err != nil {
 		if errors.Is(err, ErrNamespaceHeld) {
 			return outcome(declaration.Conflict, "%s", err.Error())
 		}
 		return declaration.Outcome{}, err
-	}
-	if kind == kindBot && !c.noCountCheck {
-		stored, err := c.cluster.List(ctx, namespace)
-		if err != nil {
-			return declaration.Outcome{}, err
-		}
-		if reason := capReached(stored, name, plan.ConcurrentBots); reason != "" {
-			return pastCap(outcome(declaration.Refused, "%s", reason))
-		}
 	}
 	object := change.Object
 	if kind == kindBot {
@@ -128,63 +107,11 @@ func (c *Contained) Apply(ctx context.Context, instance Instance,
 	if err != nil {
 		return outcome(declaration.Invalid, "%s", err.Error())
 	}
-	if kind == kindBot {
-		if marked, err = withMachineSize(marked, plan); err != nil {
-			return outcome(declaration.Invalid, "%s", err.Error())
-		}
-	}
-	switch err := c.cluster.Put(ctx, namespace, kind, name, marked); {
-	case errors.Is(err, ErrQuota):
-		return pastCap(outcome(declaration.Refused, "the organization's plan admits "+
-			"%d concurrent bots and the namespace's quota refuses another",
-			plan.ConcurrentBots))
-	case err != nil:
+	if err := c.cluster.Put(ctx, namespace, kind, name, marked); err != nil {
 		c.forget(namespace)
 		return declaration.Outcome{}, err
 	}
 	return outcome(declaration.Applied, "")
-}
-
-// pastCap marks a refusal as one of the plan's cap of concurrent bots,
-// which garam keeps as a notice to the organization (garam#2744).
-func pastCap(refused declaration.Outcome, err error) (declaration.Outcome, error) {
-	refused.Reason = declaration.ReasonConcurrentBotCap
-	return refused, err
-}
-
-// The annotations a Bot carries for the size of the machine the organization's plan gives it, which
-// the manager's Workspace controller reads when it makes the Bot's machine.
-const (
-	annotationMachineCPU    = "bot.garam.sh/machine-cpu"
-	annotationMachineMemory = "bot.garam.sh/machine-memory"
-	annotationMachineDisk   = "bot.garam.sh/machine-disk"
-)
-
-// withMachineSize answers the marked Bot with the plan's machine size in its annotations, set after
-// the declaration's own so that a declaration cannot ask for a larger machine than its plan.
-func withMachineSize(object []byte, plan connector.Plan) ([]byte, error) {
-	var parsed map[string]any
-	if err := json.Unmarshal(object, &parsed); err != nil {
-		return nil, fmt.Errorf("read the Bot: %w", err)
-	}
-	metadata, _ := parsed["metadata"].(map[string]any)
-	if metadata == nil {
-		metadata = map[string]any{}
-		parsed["metadata"] = metadata
-	}
-	annotations, _ := metadata["annotations"].(map[string]any)
-	if annotations == nil {
-		annotations = map[string]any{}
-		metadata["annotations"] = annotations
-	}
-	annotations[annotationMachineCPU] = plan.CPU.String()
-	annotations[annotationMachineMemory] = plan.Memory.String()
-	annotations[annotationMachineDisk] = plan.Disk.String()
-	out, err := json.Marshal(parsed)
-	if err != nil {
-		return nil, fmt.Errorf("write the Bot: %w", err)
-	}
-	return out, nil
 }
 
 // refusal says why the connector will not carry the declaration out on
@@ -210,39 +137,11 @@ func (c *Contained) refusal(kind string, object json.RawMessage) string {
 	return ""
 }
 
-// capReached says the plan's cap is reached where the namespace holds
-// that many Bots and name is not one of them.
-func capReached(stored []Stored, name string, limit int64) string {
-	var count int64
-	for _, object := range stored {
-		if object.Kind != kindBot {
-			continue
-		}
-		if object.Name == name {
-			return ""
-		}
-		count++
-	}
-	if count >= limit {
-		return fmt.Sprintf("the organization's plan admits %d concurrent "+
-			"bots and the namespace holds %d", limit, count)
-	}
-	return ""
-}
-
-// ensure makes the organization's namespace, its claim for the
-// manager's release and its quota, once for each plan the organization
-// holds.
-func (c *Contained) ensure(ctx context.Context, namespace, org string,
-	plan connector.Plan) error {
-	bots := *resource.NewQuantity(plan.ConcurrentBots, resource.DecimalSI)
-	hard := map[string]resource.Quantity{quotaBots: bots}
-	storage := *resource.NewQuantity(plan.Disk.Value()*plan.ConcurrentBots,
-		resource.BinarySI)
-	hard[quotaStorage] = storage
-	key := org + "|" + bots.String() + "|" + storage.String()
+// ensure makes the organization's namespace and its claim for the
+// manager's release, once.
+func (c *Contained) ensure(ctx context.Context, namespace, org string) error {
 	c.mu.Lock()
-	done := c.ensured[namespace] == key
+	done := c.ensured[namespace] == org
 	c.mu.Unlock()
 	if done {
 		return nil
@@ -253,16 +152,13 @@ func (c *Contained) ensure(ctx context.Context, namespace, org string,
 	if err := c.cluster.EnsureClaim(ctx, namespace, c.release); err != nil {
 		return err
 	}
-	if err := c.cluster.EnsureQuota(ctx, namespace, hard); err != nil {
-		return err
-	}
 	c.mu.Lock()
-	c.ensured[namespace] = key
+	c.ensured[namespace] = org
 	c.mu.Unlock()
 	return nil
 }
 
-// forget makes the next Apply make the namespace and its quota again,
+// forget makes the next Apply make the namespace and its claim again,
 // since a write that failed may have found them gone.
 func (c *Contained) forget(namespace string) {
 	c.mu.Lock()

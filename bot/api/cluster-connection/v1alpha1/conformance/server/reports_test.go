@@ -95,7 +95,7 @@ func acceptsRefusedOutcome(t *testing.T) {
 	id := target.MustDeclare(t, record.Cluster, "", bot("a"))
 
 	got := target.Post(t, reportsPath, bearer, report(time.Now(),
-		[]map[string]any{{"id": id, "generation": 1, "outcome": "refused", "message": "the plan's cap is reached"}}, nil))
+		[]map[string]any{{"id": id, "generation": 1, "outcome": "refused", "message": "a pod does not run a bot here"}}, nil))
 
 	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
 	assert.Equal(t, []string{id}, names(t, latest(t, record.Cluster), "declarations", "id"))

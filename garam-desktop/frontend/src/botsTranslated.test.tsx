@@ -42,25 +42,25 @@ test("the bots' list says each state in Korean", () => {
   expect(screen.getByText("알 수 없음")).toBeTruthy();
 });
 
-test("the bot usage is in Korean, with the notice's date in Korean", async () => {
+test("the bot stops are in Korean, with the notice's date in Korean", async () => {
   korean(
     <BotUsage
       org="o"
       core={{
         botUsage: async () => ({
           period: "2026-03",
-          hours: 9,
-          limit: 10,
-          state: "warning" as const,
-          notices: [{ kind: "warning", at: "2026-03-04T12:00:00Z" }],
+          notices: [
+            { kind: "disk-full", at: "2026-03-04T12:00:00Z", bot: "rev" },
+          ],
         }),
       }}
     />,
   );
 
-  expect(await screen.findByText("이번 달 10시간 중 9시간")).toBeTruthy();
-  expect(screen.getByText("한도에 가까워졌습니다.")).toBeTruthy();
-  expect(screen.getByText(/경고 · 3월 4일/)).toBeTruthy();
+  expect(await screen.findByText("봇 멈춤")).toBeTruthy();
+  expect(
+    screen.getByText(/rev 작업 공간 중지됨: 디스크를 가득 채움 · 3월 4일/),
+  ).toBeTruthy();
 });
 
 test("a bot's connectors are in Korean", async () => {

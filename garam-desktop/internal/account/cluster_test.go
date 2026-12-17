@@ -146,7 +146,7 @@ func TestRemoveFromCluster_DeletesEveryDeclarationOfTheName(t *testing.T) {
 }
 
 // Each route the person's placement takes, refused as the platform
-// refuses: by a policy, by a plan's cap or the platform's own limits,
+// refuses: by a policy, by the platform's own limits,
 // and by being down. The kind is the one the page words.
 func TestCluster_EveryRouteAnswersARefusalWithItsKind(t *testing.T) {
 	routes := map[string]func(c *account.Client) error{

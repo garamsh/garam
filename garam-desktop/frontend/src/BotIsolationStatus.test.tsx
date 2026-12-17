@@ -128,6 +128,29 @@ test("shows a container as on this PC as is", async () => {
   screen.getByText(/shares this PC’s kernel/);
 });
 
+test("says the shell of a host sandbox bot can read the PC's engine login", async () => {
+  render(
+    <BotIsolationStatus
+      core={{
+        botIsolation: async () => ({
+          state: IsolationState.IsolationAsIs,
+          isolation: {
+            kind: WorkspaceKind.KindHostSandbox,
+            isolated: false,
+            ownWorkspaceOnly: true,
+            gaps: [Gap.GapSharedKernel, Gap.GapShellReadsLogin],
+          },
+        }),
+        botMixed: async () => ({ count: 0, mixed: false }),
+      }}
+      bot="ada"
+    />,
+  );
+  await waitFor(() =>
+    screen.getByText(/Its shell can read the engine’s sign-in/),
+  );
+});
+
 test("says so where the mix of organizations cannot be read", async () => {
   render(
     <BotIsolationStatus

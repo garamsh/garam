@@ -30,6 +30,20 @@ Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the ho
 - **The proxy lets an engine's hosts through on port 443 whatever the spec's egress rules**, to a public address that is not the host's own, as a CONNECT tunnel it never opens. A workspace on the person's login sends out through the proxy for that reason even with no rule.
 - The daemon's copies, imports and renewals of logins, its device sign-in of Codex and opencode, `garam-bot engine-login` and `--engine-login-dir` are removed, with ADR 0064, 0068, 0069 and 0089. Codex and opencode keep no further account: the accounts of ADR 0070 are Claude's alone (ADR 0077).
 
+- **The engine's own shell sandbox does not run inside this sandbox**
+  (checked on 2026-12-18 with Claude Code 2.1.348 and opencode v2.4.6,
+  garam#3043). The guest helper's Landlock domain refuses the
+  mount-namespace calls that bubblewrap makes, so a bubblewrap run
+  inside the workspace stops at "Failed to make / slave: Operation not
+  permitted", and the same run succeeds with Landlock off; Claude Code's
+  Bash sandbox also needs `socat`, which this PC lacks, and refuses to
+  start with `sandbox.failIfUnavailable` on. opencode has no sandbox
+  option. The bot's settings therefore do not turn `sandbox.enabled` on,
+  and the shell children of Claude Code and opencode can read the login
+  folder: the "on this PC as it is" label shows it, as the status of the
+  bot's isolation's `shell-reads-login` gap. Codex was not checked,
+  because it was not on the test PC; it is checked before the release.
+
 ## Consequences
 
 - The shell the engine starts shares the engine's sandbox, so a tricked bot can read the login files and the hosts of decision 5 are a way out for them. Where an engine can put its shell children behind a further read denial, garam configures it; where it cannot, the bot's screen shows the "on this PC as it is" label of ADR 0077 decision 6.

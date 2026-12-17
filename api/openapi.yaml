@@ -3824,6 +3824,107 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/plugin-registry-credentials:
+    get:
+      operationId: listPluginRegistryCredentials
+      tags: [bot]
+      summary: List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.
+      description: >-
+        Each registry host the organization set a credential for with
+        `putPluginRegistryCredential`, and each host one of its plugin
+        repositories names, by host (garam-server ADR 0335). `set` says
+        whether a credential is set; no answer holds one, sealed or not,
+        nor its user name. A host with a credential is read with it when
+        `listPluginVersions` lists a repository there and when a bot's
+        plugin tag there is resolved; any other is read anonymously.
+        Authorized as `iam:org.read` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The hosts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginRegistryCredentialList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/plugin-registry-credentials/{registryHost}:
+    put:
+      operationId: putPluginRegistryCredential
+      tags: [bot]
+      summary: Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+      description: >-
+        garam seals the user name and password at once under a key the
+        platform holds for registry credentials alone, keeps only the
+        sealed value, and opens it only to read this organization's
+        plugins from this host: it is sent to no other host and used
+        for no other organization, and no answer carries it
+        (garam-server ADR 0335). A registry that takes a token takes it
+        as the password. The credential is used from the next read; a
+        listing kept from before is answered until it is read again.
+        Where the platform holds no key for registry credentials, 503.
+        Authorized as `iam:org.update` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registryHost'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginRegistryCredentialWrite'
+      responses:
+        '200':
+          description: The credential replaced.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginRegistryCredential'
+        '201':
+          description: The credential set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginRegistryCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deletePluginRegistryCredential
+      tags: [bot]
+      summary: Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+      description: >-
+        Deletes the sealed credential; the host is read anonymously
+        from the next read on. A host with no credential answers 404.
+        Authorized as `iam:org.update` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registryHost'
+      responses:
+        '204':
+          description: The credential is removed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bot-usage:
     get:
       operationId: getBotUsage
@@ -8773,6 +8874,18 @@ components:
         type: string
         maxLength: 63
         pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+    registryHost:
+      name: registryHost
+      in: path
+      required: true
+      description: >-
+        An OCI registry's host as a plugin reference names it, in lower
+        case, with its port where the reference names one, such as
+        `ghcr.io` or `registry.example.com:5000`.
+      schema:
+        type: string
+        maxLength: 259
+        pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]{1,5})?$'
     app:
       name: app
       in: path
@@ -11577,6 +11690,47 @@ components:
             them, by name: each one's type, default, description and
             proposals.
           additionalProperties: true
+    PluginRegistryCredentialList:
+      type: object
+      required: [credentials]
+      properties:
+        credentials:
+          type: array
+          description: By host.
+          items:
+            $ref: '#/components/schemas/PluginRegistryCredential'
+    PluginRegistryCredential:
+      type: object
+      description: >-
+        A registry the organization's plugins are read from (garam-server
+        ADR 0335). It never carries the credential, sealed or not.
+      required: [host, set]
+      properties:
+        host:
+          type: string
+          description: The registry's host, with its port where it has one.
+        set:
+          type: boolean
+          description: Whether the organization set a credential for the host.
+    PluginRegistryCredentialWrite:
+      type: object
+      description: >-
+        A registry credential as the organization enters it. Both fields
+        are read once, sealed and never answered.
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 256
+          description: The registry's user name; a registry that takes a token alone takes any.
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 8192
+          description: The password, or the access token a registry takes in its place.
     BotPlugins:
       type: object
       description: A bot's workspace plugins and their state (garam-bot ADR 0098).

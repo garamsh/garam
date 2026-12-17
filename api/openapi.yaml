@@ -4082,8 +4082,11 @@ paths:
         reference that is not a built plugin answers 422, as does a
         Feature named twice; a registry that cannot be reached answers
         503 and writes nothing. Only an organization's bot carries
-        plugins. The bot's `workspaceStart` and `workspaceRestart` are
-        kept. Authorized as `iam:bot.read` on the organization, then
+        plugins. A list naming a plugin, for a bot whose place is not
+        known to carry interface 1 release 0.15.0, answers 409
+        `plugins_unsupported` and writes nothing (`pluginsSupported`);
+        an empty list is taken. The bot's `workspaceStart` and
+        `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then
         `iam:bot.place` on the instance the bot is placed on.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -4109,6 +4112,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
         '503':
@@ -4123,7 +4128,9 @@ paths:
         (interface 1's PLUG-3, garam-bot ADR 0098), the next generation
         of its declaration, which garam keeps on later writes of the bot
         that do not name it. The place restarts each workspace once for
-        the value, keeping its disk, and never on its own. A bot of
+        the value, keeping its disk, and never on its own. A bot whose
+        place is not known to carry interface 1 release 0.15.0 answers
+        409 `plugins_unsupported` and nothing is written. A bot of
         another organization and one that does not exist are both 404.
         Authorized as `iam:bot.read` on the organization, then
         `iam:bot.place` on the instance the bot is placed on.
@@ -4138,6 +4145,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
@@ -4259,7 +4268,14 @@ paths:
         garam-bot's interface 1 refuses, or one with no namespace,
         answers 422 naming what was refused: the connector would hold
         it as invalid. garam keeps only the members a declared object
-        has. Authorized as `iam:bot.place` on the instance, of an instance whose
+        has. An organization's new Bot that names no `spec.agent.auth`
+        is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on
+        the default cluster that reaches its model by a key and names no
+        account answers 409 `no_model_route` where the organization
+        holds no model key for the cluster. A Bot naming `spec.plugins`
+        or `spec.workspaceRestart` on an instance not known to carry
+        interface 1 release 0.15.0 answers 409 `plugins_unsupported`.
+        Authorized as `iam:bot.place` on the instance, of an instance whose
         installation hosts bots (`iam:bot.host`); one whose installation
         does not answers 403.
       parameters:
@@ -11734,7 +11750,7 @@ components:
     BotPlugins:
       type: object
       description: A bot's workspace plugins and their state (garam-bot ADR 0098).
-      required: [plugins, restartRequired]
+      required: [plugins, restartRequired, pluginsSupported]
       properties:
         plugins:
           type: array
@@ -11753,6 +11769,23 @@ components:
           description: >-
             Whether a plugin is `RestartRequired` in a workspace and no
             restart was asked since the latest one observed.
+        pluginsSupported:
+          type: boolean
+          description: >-
+            Whether the cluster of the bot's place is known to carry
+            interface 1 release 0.15.0, whose definitions name
+            `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098). A
+            cluster with older definitions refuses a Bot naming either
+            (SCH-3), so where this is false garam writes neither: setting
+            a plugin, asking a restart, and saving a declaration that
+            names either are refused 409 `plugins_unsupported`, and a
+            screen turns installing off. Setting an empty list, which
+            names no plugin, is still taken.
+        pluginsUnsupportedReason:
+          type: string
+          description: >-
+            Why the cluster is not known to carry 0.15.0, display text.
+            Absent where `pluginsSupported` is true.
     BotPlugin:
       type: object
       required: [name, ref, repository, version, enabled, states]
@@ -12256,6 +12289,14 @@ components:
             Operator keys: `key_issuance_unconfigured`, on the 409 that
             refuses issuing one where this garam has no token endpoint
             configured.
+            Bots: `no_model_route`, on the 409 that refuses making a bot
+            on the default cluster that reaches its model by a key and
+            names none, for an organization that holds no model key for
+            the cluster: a screen says to register a model route and its
+            key on the cluster first. `plugins_unsupported`, on the 409
+            that refuses writing a bot's plugins or a restart of its
+            workspaces where its place is not known to carry interface 1
+            release 0.15.0 (`BotPlugins.pluginsSupported`).
             Role links: `change_not_applied`, on the 503 that answers a
             request which changed what the policy service decides from
             (an organization, its membership, a group or project and

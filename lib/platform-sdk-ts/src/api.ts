@@ -1945,7 +1945,7 @@ export interface paths {
         get: operations["getBotPlugins"];
         /**
          * Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
-         * @description Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+         * @description Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
          */
         put: operations["putBotPlugins"];
         post?: never;
@@ -1966,7 +1966,7 @@ export interface paths {
         put?: never;
         /**
          * Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
-         * @description Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+         * @description Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
          */
         post: operations["restartBotWorkspaces"];
         delete?: never;
@@ -2030,7 +2030,7 @@ export interface paths {
         put?: never;
         /**
          * Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
-         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
          */
         post: operations["createInstanceDeclaration"];
         delete?: never;
@@ -5636,6 +5636,10 @@ export interface components {
             workspaceRestartObserved?: string;
             /** @description Whether a plugin is `RestartRequired` in a workspace and no restart was asked since the latest one observed. */
             restartRequired: boolean;
+            /** @description Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098). A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken. */
+            pluginsSupported: boolean;
+            /** @description Why the cluster is not known to carry 0.15.0, display text. Absent where `pluginsSupported` is true. */
+            pluginsUnsupportedReason?: string;
         };
         BotPlugin: {
             /** @description The Feature's id. */
@@ -5896,7 +5900,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot on the default cluster that reaches its model by a key and names none, for an organization that holds no model key for the cluster: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -10503,6 +10507,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -10531,6 +10536,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };

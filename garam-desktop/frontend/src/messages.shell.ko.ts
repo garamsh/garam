@@ -20,13 +20,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.checking": "확인하는 중…",
   "shell.tryAgain": "다시 시도",
   "shell.checkingBots": "이 PC의 봇을 확인하는 중입니다",
-  "shell.emptyConnected":
-    "이 PC가 연결되어 있습니다. garam에서 이 PC에 봇을 올려 주세요.",
-  "shell.emptyNotConnected":
-    "이 PC를 garam에 연결한 뒤 garam에서 이 PC에 봇을 올려 주세요",
-  "shell.connectPc": "이 PC 연결",
-  "shell.alreadyConnected":
-    "이미 이 PC를 연결하셨나요? 다시 연결하지 마시고 garam에서 이 PC에 봇을 올려 주세요.",
+  "shell.emptyDetail": "여기서 만들면 이 PC에서 실행됩니다.",
 
   "toast.undo": "되돌리기",
 
@@ -43,49 +37,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "signIn.cancel": "취소",
   "signIn.title": "garam에 로그인",
   "signIn.why":
-    "로그인하면 이 PC를 연결하고 봇을 올릴 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
+    "로그인하면 조직에 들어가고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
   "signIn.failed": "로그인하지 못했습니다: {reason}",
   "signIn.starting": "시작하는 중…",
   "signIn.signIn": "로그인",
   "signIn.notNow": "나중에",
-
-  "connect.settingUp": "이 PC에 준비하는 중: {place}",
-  "connect.creating": "garam에 만드는 중: {name}",
-  "connect.thisPc": "이 PC",
-  "connect.noOrgTitle": "아직 조직에 속해 있지 않습니다",
-  "connect.noOrgBody":
-    "PC는 조직에 연결되는데, 아직 속한 조직이 없습니다. garam에서 조직을 만들거나 초대를 요청한 뒤 다시 시도해 주세요.",
-  "connect.notAllowedTitle": "PC를 연결할 수 없습니다",
-  "connect.notAllowedBody":
-    "속한 조직 중 내 PC에서 봇을 실행하도록 허용한 곳이 없습니다. 조직의 소유자에게 허용을 요청한 뒤 다시 시도해 주세요.",
-  "connect.title": "이 PC 연결",
-  "connect.about":
-    "여기에 올린 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
-  "connect.orgsFailed": "조직을 읽지 못했습니다: {reason}",
-  "connect.organization": "조직",
-  "connect.loading": "불러오는 중…",
-  "connect.name": "이 PC의 이름",
-  "connect.namePlaceholder": "이 PC의 호스트 이름",
-  "connect.failed": "이 PC를 연결하지 못했습니다. 다시 시도해 주세요.",
-  "connect.details": "자세히",
-  "connect.cancel": "취소",
-  "connect.close": "닫기",
-  "connect.tryAgain": "다시 시도",
-  "connect.connect": "연결",
-  "connect.connecting": "이 PC를 연결하는 중",
-  "connect.checkFailed": "지금은 확인하지 못했습니다: {reason}",
-  "connect.connectedTitle": "이 PC가 연결되었습니다",
-  "connect.connectedBody": "garam에서 {place}에 봇을 올려 주세요.",
-  "connect.failedTitle": "이 PC를 연결하지 못했습니다",
-  "connect.failedBody":
-    "이 PC의 garam 봇 서비스를 확인한 뒤 다시 시도해 주세요.",
-  "connect.expiredTitle": "요청 시간이 지났습니다",
-  "connect.expiredBody":
-    "이 PC에서 요청을 받은 곳이 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
-  "connect.unknownTitle": "아직 연결하는 중입니다",
-  "connect.unknownBody":
-    "garam 봇 서비스가 이 앱이 알지 못하는 단계를 알려 왔습니다. garam을 업데이트하면 확인할 수 있습니다.",
-  "connect.openGaram": "garam 열기",
 
   "error.sign_in.not_started": "시작된 로그인이 없습니다. 다시 시작해 주세요.",
   "error.organization.signed_out": "조직을 읽으려면 로그인해 주세요.",
@@ -308,8 +264,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.product.unknown_product": "그런 제품이 없습니다.",
   "error.product.unknown_process": "그런 프로세스가 없습니다.",
   "error.product.unknown_item": "그런 항목이 없습니다.",
-  "error.registration.token_not_delivered":
-    "장소 {name}을(를) 만들었지만 토큰이 데몬에 전달되지 않았습니다.",
   "error.document.canvas_line":
     "이 캔버스의 {line}번째 줄은 보관할 수 있는 페이지나 요소가 아닙니다.",
   "error.document.image_id":
@@ -320,6 +274,4 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.document.image_mismatch":
     "이미지 내용이 표시된 형식과 다릅니다. 파일을 다시 고르세요.",
   "error.document.image_not_canvas": "이미지는 캔버스에만 넣을 수 있습니다.",
-  "error.registration.host_name":
-    "이 PC의 이름을 읽을 수 없습니다. 장소의 이름을 직접 정해 주세요.",
 };

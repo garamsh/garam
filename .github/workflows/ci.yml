@@ -174,9 +174,9 @@ jobs:
         run: make -C garam-desktop package test-package-arch VERSION="$VERSION"
 
   # Builds the one-install `garam` package and installs it, as a check
-  # (ADR-0217). It carries the desktop app, the connector and
-  # garam-bot's daemon, so it runs when either module is affected, and
-  # builds garam-bot's daemon from the pinned module. It uploads
+  # (ADR-0217, ADR-0331). It carries the desktop app and garam-bot's
+  # daemon, so it runs when the desktop module is affected, and builds
+  # garam-bot's daemon from the pinned module. It uploads
   # nothing. The Arch package is installed in an unprivileged Arch
   # container by test-package-arch, and the .deb and .rpm in
   # unprivileged Debian and Fedora containers by test-packages — over
@@ -185,7 +185,7 @@ jobs:
   # systemd.
   bundle-package:
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.ci), 'garam-desktop') || contains(fromJSON(needs.changes.outputs.ci), 'connector')
+    if: contains(fromJSON(needs.changes.outputs.ci), 'garam-desktop')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -219,5 +219,5 @@ jobs:
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.suites == '[]' && 'suites,' || '' }}${{ !contains(fromJSON(needs.changes.outputs.ci || '[]'), 'garam-desktop') && 'desktop-package,' || '' }}${{ (contains(fromJSON(needs.changes.outputs.ci || '[]'), 'garam-desktop') || contains(fromJSON(needs.changes.outputs.ci || '[]'), 'connector')) && '' || 'bundle-package' }}
+          allowed-skips: ${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.suites == '[]' && 'suites,' || '' }}${{ !contains(fromJSON(needs.changes.outputs.ci || '[]'), 'garam-desktop') && 'desktop-package,' || '' }}${{ contains(fromJSON(needs.changes.outputs.ci || '[]'), 'garam-desktop') && '' || 'bundle-package' }}
           jobs: ${{ toJSON(needs) }}

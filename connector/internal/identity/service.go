@@ -36,11 +36,6 @@ type Service interface {
 	// answers, replacing any binding held. On failure the binding
 	// held stays.
 	Register(ctx context.Context, token RegistrationToken) (Record, error)
-	// LastClaim answers the claim stored.
-	LastClaim() Claim
-	// RecordClaim stores claim in place of the one held. A Register
-	// that succeeds sets its GRN in the write that stores the record.
-	RecordClaim(ctx context.Context, claim Claim) error
 	// Registration answers the record bound, false where none is, and
 	// a count that changes with each Register that succeeds.
 	Registration() (Record, uint64, bool)
@@ -140,19 +135,6 @@ func (s *service) Registration() (Record, uint64, bool) {
 		return Record{}, s.registrations, false
 	}
 	return s.state.Binding.Record, s.registrations, true
-}
-
-func (s *service) LastClaim() Claim {
-	state, _ := s.current()
-	return state.Claim
-}
-
-func (s *service) RecordClaim(ctx context.Context, claim Claim) error {
-	s.writing.Lock()
-	defer s.writing.Unlock()
-	state, _ := s.current()
-	state.Claim = claim
-	return s.save(ctx, state)
 }
 
 // save stores state, then holds it.

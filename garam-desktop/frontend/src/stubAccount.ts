@@ -1,7 +1,6 @@
-import { OrgsState } from "./account";
 import type { Core } from "./place";
 
-// A signed-in account that connects nothing, for a test to override.
+// A signed-in account, for a test to override.
 export const stubAccount: Pick<
   Core,
   | "signedIn"
@@ -16,11 +15,6 @@ export const stubAccount: Pick<
   | "setNotification"
   | "web"
   | "startWorkspace"
-  | "orgs"
-  | "defaultName"
-  | "connect"
-  | "connected"
-  | "progress"
 > = {
   signedIn: async () => true,
   startSignIn: async () => ({ url: "", userCode: "", expiresIn: 600 }),
@@ -38,9 +32,4 @@ export const stubAccount: Pick<
   }),
   web: async () => "https://garam.example",
   startWorkspace: async () => {},
-  orgs: async () => ({ state: OrgsState.OrgsAllowed, orgs: [] }),
-  defaultName: async () => "",
-  connect: () => new Promise(() => {}),
-  connected: async () => false,
-  progress: () => new Promise(() => {}),
 };

@@ -302,41 +302,6 @@ export interface Isolation {
 export type Login = v1alpha1$0.Login;
 
 /**
- * Registration is a token's handover as the daemon holds it. It never
- * carries the token.
- */
-export interface Registration {
-    "id": string;
-    "state": RegistrationState;
-
-    /**
-     * Message is what the connector reported, for a person to read.
-     */
-    "message": string;
-}
-
-/**
- * RegistrationState is how far a registration has come (REG-1).
- */
-export enum RegistrationState {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The states of a registration, and unknown for one a later daemon
-     * adds (VER-5).
-     */
-    RegistrationPending = "Pending",
-    RegistrationClaimed = "Claimed",
-    RegistrationRegistered = "Registered",
-    RegistrationFailed = "Failed",
-    RegistrationExpired = "Expired",
-    RegistrationUnknown = "unknown",
-};
-
-/**
  * Settings is what the New bot and Settings forms edit.
  */
 export interface Settings {

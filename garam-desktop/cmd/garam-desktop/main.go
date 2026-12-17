@@ -29,7 +29,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
-	"github.com/garamsh/garam/garam-desktop/internal/registration"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
@@ -95,7 +94,6 @@ func main() {
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
 			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
-			application.NewService(app.NewRegistrationService(registration.New(signedIn, local))),
 			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),

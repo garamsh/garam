@@ -39,13 +39,6 @@ var _ identity.Store = (*Store)(nil)
 type stored struct {
 	Binding   *storedBinding `json:"binding,omitempty"`
 	Presented string         `json:"presented,omitempty"`
-	Claim     storedClaim    `json:"claim,omitzero"`
-}
-
-type storedClaim struct {
-	Registration string `json:"registration"`
-	GRN          string `json:"grn,omitempty"`
-	Failure      string `json:"failure,omitempty"`
 }
 
 type storedBinding struct {
@@ -131,8 +124,7 @@ func Unmarshal(data []byte) (identity.State, error) {
 		// The decoder's error can quote the file, which holds keys.
 		return identity.State{}, corrupt()
 	}
-	state := identity.State{Presented: read.Presented,
-		Claim: identity.Claim(read.Claim)}
+	state := identity.State{Presented: read.Presented}
 	if b := read.Binding; b != nil {
 		binding := &identity.Binding{
 			Record: identity.Record{
@@ -169,8 +161,7 @@ func (s *Store) Save(_ context.Context, state identity.State) error {
 
 // Marshal encodes a State, its keys included.
 func Marshal(state identity.State) (data []byte, err error) {
-	out := stored{Presented: state.Presented,
-		Claim: storedClaim(state.Claim)}
+	out := stored{Presented: state.Presented}
 	if b := state.Binding; b != nil {
 		out.Binding = &storedBinding{GRN: b.Record.GRN,
 			ClientID: b.Record.ClientID, TokenURL: b.Record.TokenURL,

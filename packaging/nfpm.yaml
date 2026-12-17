@@ -1,11 +1,10 @@
 # The .deb, the .rpm and the Arch package of `garam`, built by
 # `make package` at the repository root (ADR-0217), which stages the
-# files the three parts install under packaging/out/ and builds
+# files the two parts install under packaging/out/ and builds
 # garam-bot's daemon from the in-tree module under bot/. It
-# carries the desktop app, garam's host connector and garam-bot's
-# daemon together; the three separate packages stay for headless
-# installs, and the bundle replaces them. Nothing uploads what it
-# builds.
+# carries the desktop app and garam-bot's daemon together, and replaces
+# the separate packages, the host connector's included, which no
+# release carries any more (ADR-0331). Nothing uploads what it builds.
 name: garam
 arch: amd64
 platform: linux
@@ -19,7 +18,7 @@ epoch: 0
 section: utils
 maintainer: garam
 vendor: garam
-description: The garam desktop app with its host connector and the garam-bot daemon
+description: The garam desktop app and the garam-bot daemon
 homepage: https://garam.sh
 license: Proprietary
 contents:
@@ -34,30 +33,6 @@ contents:
       mode: 0644
   - src: packaging/out/files/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
     dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
-    file_info:
-      mode: 0644
-  # garam's host connector.
-  - src: packaging/out/files/usr/bin/garam-connector
-    dst: /usr/bin/garam-connector
-    file_info:
-      mode: 0755
-  - src: connector/packaging/garam-connector.service
-    dst: /usr/lib/systemd/system/garam-connector.service
-    file_info:
-      mode: 0644
-  - src: connector/packaging/connector.env
-    dst: /etc/garam/connector.env
-    type: config|noreplace
-    file_info:
-      mode: 0644
-  - src: connector/packaging/sysusers/garam-connector.conf
-    dst: /usr/lib/sysusers.d/garam-connector.conf
-    file_info:
-      mode: 0644
-  # garam's server root, the connector's default CA for the default
-  # machine endpoint (garam#2235 decision 2, #2250).
-  - src: connector/packaging/server-root.crt
-    dst: /etc/garam/server-root.crt
     file_info:
       mode: 0644
   # garam-bot's daemon, whose files `make package` takes from the pinned
@@ -123,22 +98,23 @@ scripts:
   postinstall: packaging/postinstall.sh
   preremove: packaging/preremove.sh
   postremove: packaging/postremove.sh
-# Depends: the union of the three packages': systemd for both services,
-# the account tools for the connector, and the libraries the app
-# links. Recommends: bubblewrap, which runs every bot's workspace in the
-# host sandbox (ADR-0220), the engine a bot whose class is `container`
-# runs in, and pkexec, through which a desktop sets developer mode and
-# moves an earlier release's system service (ADR 0100), as
-# garam-bot-daemon recommends them. Replaces and Conflicts:
-# the three packages it carries, so installing the bundle removes any of
-# them already present — deb `Replaces`/`Conflicts`, rpm `Obsoletes` and
-# Arch `replaces` — and the bundle and one of them are alternatives and
-# not a layering (ADR-0217 decision 3).
+# Depends: systemd for the daemon's user service, and the libraries
+# the app links. Recommends: bubblewrap, which runs every bot's
+# workspace in the host sandbox (ADR-0220), the engine a bot whose
+# class is `container` runs in, and pkexec, through which a desktop
+# sets developer mode and moves an earlier release's system service
+# (ADR 0100), as garam-bot-daemon recommends them. Replaces and
+# Conflicts: the separate packages, so installing the bundle removes
+# any of them already present — deb `Replaces`/`Conflicts`, rpm
+# `Obsoletes` and Arch `replaces` — and the bundle and one of them are
+# alternatives and not a layering (ADR-0217 decision 3).
+# `garam-connector` stays among them though the bundle no longer
+# carries the host connector, so a host connector left installed is
+# removed with it (ADR-0331).
 overrides:
   deb:
     depends:
       - systemd
-      - passwd
       - ca-certificates
       - libgtk-4-1
       - libwebkitgtk-6.0-4
@@ -158,7 +134,6 @@ overrides:
   rpm:
     depends:
       - systemd
-      - shadow-utils
       - ca-certificates
       - gtk4
       - webkitgtk6.0
@@ -178,7 +153,6 @@ overrides:
   archlinux:
     depends:
       - systemd
-      - shadow
       - ca-certificates
       - gtk4
       - webkitgtk-6.0

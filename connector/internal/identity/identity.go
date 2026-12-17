@@ -49,17 +49,6 @@ type Binding struct {
 	SuccessorRefused bool
 }
 
-// Claim is the last daemon registration this connector claimed, and how
-// it ended, so a restart reports it and no other.
-type Claim struct {
-	// Registration is the daemon's identifier, empty where none.
-	Registration string
-	// GRN is set once the claim's registration bound a record.
-	GRN string
-	// Failure is the message of a claim that ended without a record.
-	Failure string
-}
-
 // State is what the Store keeps.
 type State struct {
 	// Binding is nil until a registration has succeeded.
@@ -68,7 +57,6 @@ type State struct {
 	// presented, so it is never presented again (REG-7). It holds no
 	// token.
 	Presented string
-	Claim     Claim
 }
 
 // Signer is what an exchange signs as.

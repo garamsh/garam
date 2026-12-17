@@ -1,20 +1,14 @@
-// Package mvmd sets this PC up to run mvmd for garam and keeps the
-// owner's HTTP secrets in mvmd's egress gateway (#2467, ADR-0263). The
-// first time the app starts with mvmd installed it runs mvmd's one
+// Package mvmd sets this PC up to run mvmd for garam (#2467, ADR-0263).
+// The first time the app starts with mvmd installed it runs mvmd's one
 // setup command as root, through pkexec, which asks the owner for admin
 // rights once; a PC whose owner refuses, or that has no KVM, runs
-// without mvmd as before. A PC set up keeps the caller certificate the
-// setup issued, renews it in its last 30 days, and puts each HTTP
-// secret, with its sites, in the caller's secrets of mvmd's Machine API,
-// sealed to the gateway key the setup gave garam where the Machine API
-// takes sealed values only (mvmd ADR 0081, 0083, 0089, 0104 and 0113).
+// without mvmd as before. The owner's HTTP secrets and model keys no
+// longer go through mvmd's Machine API: the app runs the egress gateway
+// on its own (package egress, bot ADR 0096), so it calls no Machine API
+// and holds no caller certificate to renew (decision 7).
 package mvmd
 
-import (
-	"time"
-
-	"github.com/garamsh/garam/lib/errorx"
-)
+import "time"
 
 // Mvmctl is the program that sets a host up, where mvmd's packages put
 // it.
@@ -89,33 +83,3 @@ type Host struct {
 
 // Ready reports whether h reaches a Machine API.
 func (h Host) Ready() bool { return h.State == StateReady }
-
-var (
-	// ErrNotReady is a step that needs a Machine API on a PC that has
-	// none for garam.
-	ErrNotReady = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.not_ready",
-		"this PC does not run mvmd for garam", nil)
-	// ErrRelease is a Machine API older than the release a step needs:
-	// 4, which keeps a caller's secrets, or 12 for a model key, which
-	// mvmd's LLM gateway takes. What wraps it names the release.
-	ErrRelease = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.release",
-		"this PC's mvmd is older than the Machine API release this needs; update mvmd", nil)
-	// ErrSite is a secret's site the egress gateway does not take: an
-	// address rather than a host name.
-	ErrSite = errorx.NewWithCode(errorx.KindInvalidArgument, "mvmd.site",
-		"mvmd's egress gateway takes a host name with an optional port, and no address", nil)
-	// ErrRefused is a change the Machine API refused.
-	ErrRefused = errorx.NewWithCode(errorx.KindInvalidArgument, "mvmd.refused", "mvmd refused the change", nil)
-	// ErrUnreachable is a Machine API that did not answer, or whose
-	// answer could not be read.
-	ErrUnreachable = errorx.NewWithCode(errorx.KindUnavailable, "mvmd.unreachable", "mvmd's Machine API did not answer", nil)
-	// ErrGatewayKey is a Machine API of the release that takes sealed
-	// values only, where the hub has no gateway key to seal to that the
-	// Machine API lists as the setup gave it.
-	ErrGatewayKey = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.gateway_key",
-		"this PC's mvmd lists no gateway key garam's setup gave it to seal secrets to; turn mvmd on again", nil)
-	// ErrCredential is a caller certificate, key or authority file that
-	// could not be read or does not parse.
-	ErrCredential = errorx.NewWithCode(errorx.KindFailedPrecondition, "mvmd.credential",
-		"garam's mvmd caller files could not be read; turn mvmd on again", nil)
-)

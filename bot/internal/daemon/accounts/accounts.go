@@ -86,16 +86,12 @@ type meta struct {
 	Pending bool `json:"pending,omitempty"`
 }
 
-// Store is a place's accounts. engines is the folder of the engines' own login stores
-// (--engine-login-dir), whose `<harness>` folder is each engine's default account, and the accounts
-// of an engine are in `<engines>/accounts/<harness>/`.
-//
-// The Claude login is not an engine's folder: its default account is the PC's own Claude Code
-// configuration folder (--user-login-dir), where one is named, and its further accounts are the
-// folders of the accounts folder (--claude-accounts-dir), each a configuration folder the person
-// signs in to (bot ADR 0077). WithClaude sets both; the accounts folder alone keeps accounts.
+// Store is a place's Claude accounts. Its default account is the PC's own Claude Code configuration
+// folder (--user-login-dir), where one is named, and its further accounts are the folders of the
+// accounts folder (--claude-accounts-dir), each a configuration folder the person signs in to (bot
+// ADR 0077). WithClaude sets both; the accounts folder alone keeps accounts. Another engine has one
+// login, the PC's own folder its sandbox binds (bot ADR 0099), and no accounts here.
 type Store struct {
-	engines string
 	// claudeLogin is the PC's Claude Code folder, the default Claude account, empty where the place
 	// names none, and claudeDir the folder of the further ones, empty where the place keeps none.
 	claudeLogin, claudeDir string
@@ -103,13 +99,13 @@ type Store struct {
 	mu                     sync.Mutex
 }
 
-// Open returns the store of the engines' login folder. now is the clock; nil, time.Now.
-func Open(engines string, now func() time.Time) *Store {
+// Open returns an empty store. now is the clock; nil, time.Now.
+func Open(now func() time.Time) *Store {
 	if now == nil {
 		now = time.Now
 	}
 
-	return &Store{engines: engines, now: now}
+	return &Store{now: now}
 }
 
 // WithClaude makes the store keep Claude accounts too: login is the PC's own Claude Code folder, the
@@ -121,24 +117,18 @@ func (s *Store) WithClaude(login, dir string) *Store {
 	return s
 }
 
-// Dir is the folder the accounts of the harness are in, which the provider seeds a workspace from.
+// Dir is the folder the further accounts of the harness are in, empty for a harness with none.
 func (s *Store) Dir(harness string) string {
 	if harness == hostworkspace.ClaudeHarness {
 		return s.claudeDir
 	}
 
-	return filepath.Join(s.engines, "accounts", harness)
+	return ""
 }
 
-// Keeps reports whether the store keeps accounts of the harness: an engine of the engines' folder, or
-// Claude where WithClaude was given.
+// Keeps reports whether the store keeps accounts of the harness: Claude, where WithClaude was given.
 func (s *Store) Keeps(harness string) bool {
-	if harness == hostworkspace.ClaudeHarness {
-		return s.claudeLogin != "" || s.claudeDir != ""
-	}
-	_, ok := hostworkspace.EnginePath[harness]
-
-	return ok && s.engines != ""
+	return harness == hostworkspace.ClaudeHarness && (s.claudeLogin != "" || s.claudeDir != "")
 }
 
 func (s *Store) known(harness string) error {
@@ -149,20 +139,14 @@ func (s *Store) known(harness string) error {
 	return nil
 }
 
-// defaultAccount is whose login the engine's own store holds: the account reader's answer for an
-// engine. The default Claude account is the PC's folder, which names no account, so it is a fixed
-// name.
+// defaultAccount names the default Claude account, the PC's folder, which names no account, so it is
+// a fixed name.
 func (s *Store) defaultAccount(harness string) (string, error) {
-	if harness == hostworkspace.ClaudeHarness {
-		if s.claudeLogin == "" {
-			return "", ErrNotFound
-		}
-
-		return "claude/default", nil
+	if harness != hostworkspace.ClaudeHarness || s.claudeLogin == "" {
+		return "", ErrNotFound
 	}
-	_, account, err := hostworkspace.ReadLogin(harness, s.engines)
 
-	return account, err
+	return "claude/default", nil
 }
 
 // idOf names an account by a digest of the account the login proves, so one account is one folder
@@ -246,12 +230,6 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 			continue
 		}
 		account := "claude/" + e.Name()
-		if harness != hostworkspace.ClaudeHarness {
-			var err error
-			if account, err = hostworkspace.AccountOf(harness, filepath.Join(s.Dir(harness), e.Name())); err != nil {
-				continue
-			}
-		}
 		m := s.readMeta(harness, e.Name())
 		if m.Pending {
 			continue
@@ -294,87 +272,6 @@ func (s *Store) List(harness string) ([]Account, error) {
 	defer s.mu.Unlock()
 
 	return s.listLocked(harness)
-}
-
-// Add registers the account the login files in from hold, under label, and answers it. The files
-// are read as an import reads them (links and unprovable logins are refused). An account the place
-// already holds is refused, whatever its state: a login that stopped working is replaced with
-// Replace.
-func (s *Store) Add(harness, from, label string) (Account, error) {
-	return s.add(harness, from, label, false, "")
-}
-
-// Replace is Add for an account the place holds: it replaces the account's login and makes it ready.
-func (s *Store) Replace(harness, from string) (Account, error) {
-	return s.add(harness, from, "", true, "")
-}
-
-// ReplaceAccount is Replace for the account id: a login of another account is refused and nothing
-// changes, so a sign-in of one account cannot overwrite another; an account removed since is not
-// brought back (ErrNotFound).
-func (s *Store) ReplaceAccount(harness, id, from string) (Account, error) {
-	return s.add(harness, from, "", true, id)
-}
-
-func (s *Store) add(harness, from, label string, replace bool, want string) (Account, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.known(harness); err != nil {
-		return Account{}, err
-	}
-	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
-		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
-	}
-	account, err := hostworkspace.AccountOf(harness, from)
-	if err != nil {
-		return Account{}, fmt.Errorf("%w: the folder holds no login of the engine's: %v", ErrInvalid, err)
-	}
-	id := idOf(account)
-	if held, err := s.defaultAccount(harness); err == nil && held == account {
-		id = DefaultID
-	}
-	if want != "" && id != want {
-		return Account{}, fmt.Errorf("%w: the login is of another account than the one signed in again", ErrInvalid)
-	}
-	_, statErr := os.Lstat(filepath.Join(s.Dir(harness), id))
-	if want != "" && id != DefaultID && statErr != nil {
-		return Account{}, fmt.Errorf("%w: the account %q was removed", ErrNotFound, want)
-	}
-	switch {
-	case id == DefaultID && !replace:
-		return Account{}, ErrDuplicate
-	case statErr == nil && !replace:
-		return Account{}, ErrDuplicate
-	case id == DefaultID:
-		if err := hostworkspace.ImportLoginFrom(harness, from, s.engines); err != nil {
-			return Account{}, err
-		}
-	default:
-		if err := hostworkspace.ImportAccount(harness, from, s.Dir(harness), id); err != nil {
-			return Account{}, err
-		}
-	}
-	m := s.readMeta(harness, id)
-	if label != "" {
-		m.Label = label
-	}
-	m.State, m.RestUntil = StateReady, nil
-	if id != DefaultID {
-		if err := s.writeMeta(harness, id, m); err != nil {
-			return Account{}, err
-		}
-	}
-	list, err := s.listLocked(harness)
-	if err != nil {
-		return Account{}, err
-	}
-	for _, a := range list {
-		if a.ID == id {
-			return a, nil
-		}
-	}
-
-	return Account{}, ErrNotFound
 }
 
 // Create makes the folder of a further Claude account, mode 0700, named by a random id with no dot, and

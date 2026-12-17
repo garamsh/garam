@@ -1,0 +1,10 @@
+{
+  "plugins": [
+    {"id": "node", "description": {"en": "Node.js, npm and the JavaScript toolchain", "ko": "Node.js, npm과 자바스크립트 도구"}},
+    {"id": "python", "description": {"en": "Python 3, pip and venv", "ko": "Python 3, pip, venv"}},
+    {"id": "go", "description": {"en": "The Go toolchain", "ko": "Go 도구 모음"}},
+    {"id": "rust", "description": {"en": "Rust with rustup and cargo", "ko": "rustup과 cargo를 갖춘 Rust"}},
+    {"id": "docker", "description": {"en": "Docker with its daemon, in the workspace", "ko": "작업 공간 안의 Docker와 데몬"}, "baked": true},
+    {"id": "display", "description": {"en": "A virtual display reached over VNC", "ko": "VNC로 보는 가상 화면"}, "baked": true}
+  ]
+}

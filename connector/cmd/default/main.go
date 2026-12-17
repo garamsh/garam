@@ -2,7 +2,7 @@
 // by garam that holds an identity for every organization's default
 // instance, reads each one's declarations and reports on each
 // (ADR-0246 decision 3). It applies each organization's declarations in
-// a namespace of its own under a quota at the organization's plan.
+// a namespace of its own.
 package main
 
 import (

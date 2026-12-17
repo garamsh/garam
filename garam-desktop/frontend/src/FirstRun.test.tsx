@@ -343,7 +343,7 @@ test("tells where a command engine's login comes from and how the daemon gets it
 
   expect(
     await screen.findByText(
-      /Sign in on this PC with “codex login”, then give the daemon that login with “garam-bot engine-login import codex”/,
+      /This bot uses this PC’s own Codex login, as you use it yourself\. If you have not signed in yet, run “codex login” on this PC\./,
     ),
   ).toBeDefined();
   expect(

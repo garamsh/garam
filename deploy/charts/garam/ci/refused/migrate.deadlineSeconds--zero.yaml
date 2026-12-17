@@ -1,4 +1,0 @@
-# The migration Jobs' deadline of zero must be refused by name.
-# expects: 0 is refused
-migrate:
-  deadlineSeconds: 0

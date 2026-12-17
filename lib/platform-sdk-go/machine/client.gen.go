@@ -463,24 +463,6 @@ func (e RuntimeState) Valid() bool {
 	}
 }
 
-// Defines values for StandaloneEnrollmentPlacement.
-const (
-	StandaloneEnrollmentPlacementDirect     StandaloneEnrollmentPlacement = "direct"
-	StandaloneEnrollmentPlacementStandalone StandaloneEnrollmentPlacement = "standalone"
-)
-
-// Valid indicates whether the value is a known member of the StandaloneEnrollmentPlacement enum.
-func (e StandaloneEnrollmentPlacement) Valid() bool {
-	switch e {
-	case StandaloneEnrollmentPlacementDirect:
-		return true
-	case StandaloneEnrollmentPlacementStandalone:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for TokenRequestActorTokenType.
 const (
 	TokenRequestActorTokenTypeUrnIetfParamsOauthTokenTypeAccessToken TokenRequestActorTokenType = "urn:ietf:params:oauth:token-type:access_token"
@@ -839,11 +821,8 @@ type DefaultClusterInstance struct {
 	// Grn The instance's GRN.
 	Grn string `json:"grn"`
 
-	// OrgGrn The organization it belongs to, absent for a person's own instance.
-	OrgGrn *string `json:"orgGrn,omitempty"`
-
-	// UserGrn The person it belongs to, absent for an organization's instance.
-	UserGrn *string `json:"userGrn,omitempty"`
+	// OrgGrn The organization it belongs to.
+	OrgGrn string `json:"orgGrn"`
 }
 
 // DefaultClusterInstances defines model for DefaultClusterInstances.
@@ -1195,38 +1174,6 @@ type RuntimeStateReport struct {
 	State RuntimeState `json:"state"`
 }
 
-// StandaloneEnrollment The supervisor's credential and the garam server root the host verifies garam by (ADR-0100).
-type StandaloneEnrollment struct {
-	// Credential The supervisor's credential, prefixed `garam_sc_`, answered by this call alone. garam stores only its hash, and a retry re-issues it.
-	Credential string `json:"credential"`
-
-	// Epoch Opaque. The assignment epoch the supervisor holds the bot at.
-	Epoch string `json:"epoch"`
-
-	// Grn The bot's GRN.
-	Grn     string             `json:"grn"`
-	Lineage openapi_types.UUID `json:"lineage"`
-
-	// Placement Where the host runs its bot's runtime, as the approval named it: started by the supervisor, or attached to (ADR-0111).
-	Placement StandaloneEnrollmentPlacement `json:"placement"`
-
-	// ReplacesActivationId Under a replacement alone: the bot's most recent activation as the replacement found it, current or ended, read under the execution lock the move held. The new supervisor's first `activateBot` names it as `replacesActivationId`, which garam requires, and a host whose supervisor has never activated has no other way to learn it. A replay answers the same one. Absent for a new bot and for a bot never activated.
-	ReplacesActivationId *openapi_types.UUID `json:"replacesActivationId,omitempty"`
-
-	// ServerRootPem The garam server root, which the host verifies garam's listener against (ADR-0040).
-	ServerRootPem string `json:"serverRootPem"`
-	SupervisorGrn string `json:"supervisorGrn"`
-}
-
-// StandaloneEnrollmentPlacement Where the host runs its bot's runtime, as the approval named it: started by the supervisor, or attached to (ADR-0111).
-type StandaloneEnrollmentPlacement string
-
-// StandaloneEnrollmentRequest defines model for StandaloneEnrollmentRequest.
-type StandaloneEnrollmentRequest struct {
-	// RequestId The identifier the host chose and the administrator approved.
-	RequestId string `json:"requestId"`
-}
-
 // TokenExchange What an exchange asks for. A supervisor's token is garam's alone, so the body names nothing.
 type TokenExchange struct {
 	// Audience Refused with 400: a supervisor's token is shown to no hosted operator.
@@ -1330,9 +1277,6 @@ type MessageId = string
 // OperationRef defines model for ref.
 type OperationRef = string
 
-// StandaloneContractVersion defines model for standaloneContractVersion.
-type StandaloneContractVersion = string
-
 // TokenContractVersion defines model for tokenContractVersion.
 type TokenContractVersion = string
 
@@ -1357,9 +1301,6 @@ type ExecutionContractError = Error
 // IntrospectionError RFC 6749's error response (ADR-0102).
 type IntrospectionError = OAuthError
 
-// StandaloneContractError defines model for StandaloneContractError.
-type StandaloneContractError = Error
-
 // TokenContractError defines model for TokenContractError.
 type TokenContractError = Error
 
@@ -1373,12 +1314,6 @@ type PrepareBotEnrollmentParams struct {
 type AdmitBotEnrollmentParams struct {
 	// BotEnrollmentContractVersion `agent-enrollment.v1`, presented beside a token (ADR-0102); any other value is refused with 400 naming it.
 	BotEnrollmentContractVersion BotEnrollmentContractVersion `json:"Garam-Contract-Version"`
-}
-
-// EnrollStandaloneBotParams defines parameters for EnrollStandaloneBot.
-type EnrollStandaloneBotParams struct {
-	// StandaloneContractVersion `standalone-enrollment.v2` (ADR-0100, ADR-0118); any other value is refused with 400 naming it.
-	StandaloneContractVersion StandaloneContractVersion `json:"Garam-Contract-Version"`
 }
 
 // ActivateBotParams defines parameters for ActivateBot.
@@ -1482,9 +1417,6 @@ type PrepareBotEnrollmentJSONRequestBody = BotEnrollmentBinding
 
 // AdmitBotEnrollmentJSONRequestBody defines body for AdmitBotEnrollment for application/json ContentType.
 type AdmitBotEnrollmentJSONRequestBody = BotEnrollmentBinding
-
-// EnrollStandaloneBotJSONRequestBody defines body for EnrollStandaloneBot for application/json ContentType.
-type EnrollStandaloneBotJSONRequestBody = StandaloneEnrollmentRequest
 
 // ActivateBotJSONRequestBody defines body for ActivateBot for application/json ContentType.
 type ActivateBotJSONRequestBody = ActivationRequest
@@ -1616,7 +1548,7 @@ type ClientInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1631,7 +1563,7 @@ type ClientInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1671,44 +1603,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /bot-enrollment-approvals/{approval}/admission (the `AdmitBotEnrollment` operationId).
 	AdmitBotEnrollment(ctx context.Context, approvalId ApprovalId, params *AdmitBotEnrollmentParams, body AdmitBotEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// EnrollStandaloneBotWithBody Spend an administrator's approval and obtain a supervisor's credential.
-	//
-	// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-	//
-	// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-	//
-	// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-	//
-	// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-	//
-	// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-	//
-	// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-	EnrollStandaloneBotWithBody(ctx context.Context, params *EnrollStandaloneBotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// EnrollStandaloneBot Spend an administrator's approval and obtain a supervisor's credential.
-	//
-	// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-	//
-	// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-	//
-	// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-	//
-	// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-	//
-	// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-	//
-	// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-	EnrollStandaloneBot(ctx context.Context, params *EnrollStandaloneBotParams, body EnrollStandaloneBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ActivateBotWithBody Admit a runtime generation of a bot, and issue the token its calls carry.
 	//
@@ -2052,8 +1946,8 @@ type ClientInterface interface {
 	// The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 	// A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -2069,8 +1963,8 @@ type ClientInterface interface {
 	// The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 	// A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -2179,7 +2073,7 @@ type ClientInterface interface {
 
 	// ExchangeTokenWithBody Exchange a supervisor's credential for a short-lived token.
 	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 	//
@@ -2190,7 +2084,7 @@ type ClientInterface interface {
 
 	// ExchangeToken Exchange a supervisor's credential for a short-lived token.
 	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 	//
@@ -2208,7 +2102,7 @@ type ClientInterface interface {
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 //
 // Takes any type of body and a specified content type.
 //
@@ -2233,7 +2127,7 @@ func (c *Client) PrepareBotEnrollmentWithBody(ctx context.Context, params *Prepa
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2294,64 +2188,6 @@ func (c *Client) AdmitBotEnrollmentWithBody(ctx context.Context, approvalId Appr
 // Corresponds with POST /bot-enrollment-approvals/{approval}/admission (the `AdmitBotEnrollment` operationId).
 func (c *Client) AdmitBotEnrollment(ctx context.Context, approvalId ApprovalId, params *AdmitBotEnrollmentParams, body AdmitBotEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAdmitBotEnrollmentRequest(c.Server, approvalId, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// EnrollStandaloneBotWithBody Spend an administrator's approval and obtain a supervisor's credential.
-//
-// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-//
-// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-//
-// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-//
-// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-//
-// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-//
-// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-func (c *Client) EnrollStandaloneBotWithBody(ctx context.Context, params *EnrollStandaloneBotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewEnrollStandaloneBotRequestWithBody(c.Server, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// EnrollStandaloneBot Spend an administrator's approval and obtain a supervisor's credential.
-//
-// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-//
-// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-//
-// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-//
-// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-//
-// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-//
-// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-func (c *Client) EnrollStandaloneBot(ctx context.Context, params *EnrollStandaloneBotParams, body EnrollStandaloneBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewEnrollStandaloneBotRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3024,8 +2860,8 @@ func (c *Client) IntrospectIssuedTokenWithFormdataBody(ctx context.Context, body
 // The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 // A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -3051,8 +2887,8 @@ func (c *Client) ExchangeClientAssertionWithBody(ctx context.Context, contentTyp
 // The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 // A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -3261,7 +3097,7 @@ func (c *Client) PostOutboxMessage(ctx context.Context, params *PostOutboxMessag
 
 // ExchangeTokenWithBody Exchange a supervisor's credential for a short-lived token.
 //
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 // A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 // An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 //
@@ -3282,7 +3118,7 @@ func (c *Client) ExchangeTokenWithBody(ctx context.Context, params *ExchangeToke
 
 // ExchangeToken Exchange a supervisor's credential for a short-lived token.
 //
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 // A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 // An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 //
@@ -3403,59 +3239,6 @@ func NewAdmitBotEnrollmentRequestWithBody(server string, approvalId ApprovalId, 
 		var headerParam0 string
 
 		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Garam-Contract-Version", params.BotEnrollmentContractVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("Garam-Contract-Version", headerParam0)
-
-	}
-
-	return req, nil
-}
-
-// NewEnrollStandaloneBotRequest calls the generic EnrollStandaloneBot builder with application/json body
-func NewEnrollStandaloneBotRequest(server string, params *EnrollStandaloneBotParams, body EnrollStandaloneBotJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewEnrollStandaloneBotRequestWithBody(server, params, "application/json", bodyReader)
-}
-
-// NewEnrollStandaloneBotRequestWithBody constructs an http.Request for the EnrollStandaloneBot method, with any body, and a specified content type
-func NewEnrollStandaloneBotRequestWithBody(server string, params *EnrollStandaloneBotParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/bot-enrollments"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		var headerParam0 string
-
-		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Garam-Contract-Version", params.StandaloneContractVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
 			return nil, err
 		}
@@ -4942,7 +4725,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4957,7 +4740,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4997,44 +4780,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /bot-enrollment-approvals/{approval}/admission (the `AdmitBotEnrollment` operationId).
 	AdmitBotEnrollmentWithResponse(ctx context.Context, approvalId ApprovalId, params *AdmitBotEnrollmentParams, body AdmitBotEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*AdmitBotEnrollmentResponse, error)
-
-	// EnrollStandaloneBotWithBodyWithResponse Spend an administrator's approval and obtain a supervisor's credential.
-	//
-	// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-	//
-	// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-	//
-	// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-	//
-	// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-	//
-	// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-	//
-	// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-	EnrollStandaloneBotWithBodyWithResponse(ctx context.Context, params *EnrollStandaloneBotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnrollStandaloneBotResponse, error)
-
-	// EnrollStandaloneBotWithResponse Spend an administrator's approval and obtain a supervisor's credential.
-	//
-	// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-	//
-	// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-	//
-	// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-	//
-	// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-	//
-	// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-	//
-	// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-	EnrollStandaloneBotWithResponse(ctx context.Context, params *EnrollStandaloneBotParams, body EnrollStandaloneBotJSONRequestBody, reqEditors ...RequestEditorFn) (*EnrollStandaloneBotResponse, error)
 
 	// ActivateBotWithBodyWithResponse Admit a runtime generation of a bot, and issue the token its calls carry.
 	//
@@ -5402,8 +5147,8 @@ type ClientWithResponsesInterface interface {
 	// The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 	// A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -5419,8 +5164,8 @@ type ClientWithResponsesInterface interface {
 	// The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 	// A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -5531,7 +5276,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExchangeTokenWithBodyWithResponse Exchange a supervisor's credential for a short-lived token.
 	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 	//
@@ -5542,7 +5287,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExchangeTokenWithResponse Exchange a supervisor's credential for a short-lived token.
 	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 	//
@@ -5824,152 +5569,6 @@ func (r AdmitBotEnrollmentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AdmitBotEnrollmentResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-// EnrollStandaloneBotResponse200Headers the declared response headers of an HTTP 200 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse200Headers struct {
-	GaramContractVersion *string
-}
-
-// EnrollStandaloneBotResponse201Headers the declared response headers of an HTTP 201 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse201Headers struct {
-	GaramContractVersion *string
-}
-
-// EnrollStandaloneBotResponse400Headers the declared response headers of an HTTP 400 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse400Headers struct {
-	GaramContractVersion *string
-}
-
-// EnrollStandaloneBotResponse401Headers the declared response headers of an HTTP 401 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse401Headers struct {
-	GaramContractVersion *string
-}
-
-// EnrollStandaloneBotResponse403Headers the declared response headers of an HTTP 403 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse403Headers struct {
-	GaramContractVersion *string
-}
-
-// EnrollStandaloneBotResponse409Headers the declared response headers of an HTTP 409 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse409Headers struct {
-	GaramContractVersion *string
-}
-
-// EnrollStandaloneBotResponse422Headers the declared response headers of an HTTP 422 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse422Headers struct {
-	GaramContractVersion *string
-}
-
-// EnrollStandaloneBotResponse503Headers the declared response headers of an HTTP 503 response for EnrollStandaloneBot
-type EnrollStandaloneBotResponse503Headers struct {
-	GaramContractVersion *string
-}
-
-type EnrollStandaloneBotResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *StandaloneEnrollment
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *StandaloneEnrollment
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *StandaloneContractError
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *StandaloneContractError
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *StandaloneContractError
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *StandaloneContractError
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *StandaloneContractError
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *StandaloneContractError
-	// Headers200 the parsed response headers for an HTTP 200 response
-	Headers200 *EnrollStandaloneBotResponse200Headers
-	// Headers201 the parsed response headers for an HTTP 201 response
-	Headers201 *EnrollStandaloneBotResponse201Headers
-	// Headers400 the parsed response headers for an HTTP 400 response
-	Headers400 *EnrollStandaloneBotResponse400Headers
-	// Headers401 the parsed response headers for an HTTP 401 response
-	Headers401 *EnrollStandaloneBotResponse401Headers
-	// Headers403 the parsed response headers for an HTTP 403 response
-	Headers403 *EnrollStandaloneBotResponse403Headers
-	// Headers409 the parsed response headers for an HTTP 409 response
-	Headers409 *EnrollStandaloneBotResponse409Headers
-	// Headers422 the parsed response headers for an HTTP 422 response
-	Headers422 *EnrollStandaloneBotResponse422Headers
-	// Headers503 the parsed response headers for an HTTP 503 response
-	Headers503 *EnrollStandaloneBotResponse503Headers
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON200() *StandaloneEnrollment {
-	return r.JSON200
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON201() *StandaloneEnrollment {
-	return r.JSON201
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON400() *StandaloneContractError {
-	return r.JSON400
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON401() *StandaloneContractError {
-	return r.JSON401
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON403() *StandaloneContractError {
-	return r.JSON403
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON409() *StandaloneContractError {
-	return r.JSON409
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON422() *StandaloneContractError {
-	return r.JSON422
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r EnrollStandaloneBotResponse) GetJSON503() *StandaloneContractError {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r EnrollStandaloneBotResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r EnrollStandaloneBotResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r EnrollStandaloneBotResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r EnrollStandaloneBotResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8529,7 +8128,7 @@ func (r ExchangeTokenResponse) ContentType() string {
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -8550,7 +8149,7 @@ func (c *ClientWithResponses) PrepareBotEnrollmentWithBodyWithResponse(ctx conte
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111). The browser surface's `approveBotEnrollment` with `placement: direct` is that approval, and the host spends it with `enrollStandaloneBot` under `standalone-enrollment.v2`.
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -8607,56 +8206,6 @@ func (c *ClientWithResponses) AdmitBotEnrollmentWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseAdmitBotEnrollmentResponse(rsp)
-}
-
-// EnrollStandaloneBotWithBodyWithResponse Spend an administrator's approval and obtain a supervisor's credential.
-//
-// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-//
-// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-//
-// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-//
-// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-//
-// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-//
-// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-func (c *ClientWithResponses) EnrollStandaloneBotWithBodyWithResponse(ctx context.Context, params *EnrollStandaloneBotParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnrollStandaloneBotResponse, error) {
-	rsp, err := c.EnrollStandaloneBotWithBody(ctx, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseEnrollStandaloneBotResponse(rsp)
-}
-
-// EnrollStandaloneBotWithResponse Spend an administrator's approval and obtain a supervisor's credential.
-//
-// Authenticated by `Authorization: Garam-Bootstrap <secret>`, whose SHA-256 an administrator approved with `approveBotEnrollment` together with the `requestId` this body carries. An unknown, withdrawn or expired secret, and one of another organization's approval, are one 401. The approving administrator's `iam:bot.enroll` is read again from current state on every call: denied is 403, and authority garam cannot read as current is 503. An approval a member made of their own PC with `hostBotCreationRequest` asks no role: its request must still be accepted and its member still a member of the organization, read on every call under the membership's lock, or the call is 403 (ADR-0315). It binds the bot the request created, taken at epoch 1 while no one held it or at the next epoch from a supervisor whose registration ended, and is 409 while anything else holds it.
-//
-// A new bot is created with an execution fenced from birth, assigned to the supervisor at epoch 1, in a new credential lineage. A replacement moves the bot from exactly the supervisor and epoch the approval named to the new supervisor at the next epoch, ends the replaced registration and the bot's activation, and starts a new lineage, so every earlier token of the bot is fenced; the bot's GRN is unchanged and garam holds none of its memory. Where the assignment has moved since the approval, the call is 409 and writes nothing.
-//
-// Nothing is signed. The supervisor is registered, and the answer names `credential`, the supervisor's credential, beside the bot, the supervisor, the epoch, the lineage and the garam server root (ADR-0100, ADR-0118). garam stores the credential's hash alone, so an identical retry while the registration still holds the bot re-issues it: the credential answered before, and every token it was exchanged for, is refused from then on. The supervisor exchanges the credential for hour-long tokens with `exchangeToken`, mints its bot's access tokens with `mintBotAccessToken`, and presents its token on the execution routes it holds authority on.
-//
-// The first answer is 201. The same secret and the same exact body answer the stored public result with 200 while the approval is unexpired and its registration still holds the bot at the recorded epoch; once a later replacement or a revocation has ended it, the replay is 409 and discloses nothing. Any other body once the approval is spent is 409.
-//
-// The answer names the `placement` the administrator approved. `standalone` is a host whose supervisor starts the runtime, its workspace and the adapter as three containers (ADR-0085). `direct` is a host whose supervisor attaches to a runtime already running there and starts nothing (ADR-0111). garam places, registers and fences both alike.
-//
-// An answer that creates a bot, or replays its creation, waits until the policy service holds the bot (ADR-0165); a 503 on that wait means the bot is stored and not yet applied, and an identical retry answers it. A replacement raises nothing and is answered at once.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /bot-enrollments (the `EnrollStandaloneBot` operationId).
-func (c *ClientWithResponses) EnrollStandaloneBotWithResponse(ctx context.Context, params *EnrollStandaloneBotParams, body EnrollStandaloneBotJSONRequestBody, reqEditors ...RequestEditorFn) (*EnrollStandaloneBotResponse, error) {
-	rsp, err := c.EnrollStandaloneBot(ctx, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseEnrollStandaloneBotResponse(rsp)
 }
 
 // ActivateBotWithBodyWithResponse Admit a runtime generation of a bot, and issue the token its calls carry.
@@ -9217,8 +8766,8 @@ func (c *ClientWithResponses) IntrospectIssuedTokenWithFormdataBodyWithResponse(
 // The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 // A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -9240,8 +8789,8 @@ func (c *ClientWithResponses) ExchangeClientAssertionWithBodyWithResponse(ctx co
 // The form carries each parameter once: `grant_type` `client_credentials`, `client_id` the operator's canonical GRN, `client_assertion_type` `urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, and `client_assertion` one compact JWT. Its protected header holds `alg` `RS256`, `kid` the key's base64url SHA-256 RFC 7638 thumbprint, `typ` `JWT` and nothing else. Its claims hold `iss` and `sub` both equal to `client_id`; `aud` one string equal byte for byte to the configured token endpoint URL, the same endpoint under the machine issuer (`<issuer>/oauth/token`), or the machine issuer (ADR-0214); integer `iat` and `exp` at most 60 seconds apart; a `jti` of 22 to 128 base64url characters; and optionally an integer `nbf` no later than `exp`. garam allows 30 seconds of skew against its database's clock. No member repeats, in the header, the claims or any object inside them. The optional `audience` names another operator of the same organization — a hosted control service — the token is minted to be shown to, absent, the token is garam's. A `scope` is `invalid_scope`, a `client_secret` and any other grant are refused, and unrecognised parameters are ignored.
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
-// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
-// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
+// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
 // A bad signature, a key that is unknown, withdrawn or past its rollover, a wrong identity, audience or time, and a replay are one refusal, `invalid_client` with 400, which says nothing about which registrations or keys exist. One case is told apart: an assertion of an installation that is signed by a key configured for its app and is timely, whose `client_id` names an organization garam holds none of, answers 400 `unauthorized_client`, so a service that serves many organizations tells a refusal of one request from a key that is wrong. It is given only after the signature verified, so a caller without the service's key learns of no organization. A principal gone from an organization that exists is not this case and stays `invalid_client`. An assertion of an instance that names a record garam still holds, and is signed by a key it withdrew, is `invalid_client` with `reason` `client_revoked`, which the connector reads as a registration to replace rather than retry. A token is refused from the next request once its key is withdrawn. A process answers at most 60 exchanges per client address, counted before anything is read, and 10 verified ones per `client_id`, each per minute, and 429 with `Retry-After` past either: a flood from one address holds back no other, and an assertion that fails to verify spends no operator's budget. An unconfigured token endpoint, or a database that cannot be read, answers 503 and issues nothing; a defect answers 500 `server_error`.
@@ -9412,7 +8961,7 @@ func (c *ClientWithResponses) PostOutboxMessageWithResponse(ctx context.Context,
 
 // ExchangeTokenWithBodyWithResponse Exchange a supervisor's credential for a short-lived token.
 //
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 // A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 // An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 //
@@ -9429,7 +8978,7 @@ func (c *ClientWithResponses) ExchangeTokenWithBodyWithResponse(ctx context.Cont
 
 // ExchangeTokenWithResponse Exchange a supervisor's credential for a short-lived token.
 //
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`: the credential `enrollStandaloneBot` answered it under `standalone-enrollment.v2`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
+// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
 // A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
 // An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
 //
@@ -9730,164 +9279,6 @@ func ParseAdmitBotEnrollmentResponse(rsp *http.Response) (*AdmitBotEnrollmentRes
 		response.Headers409 = &headers
 	case rsp.StatusCode == 503:
 		var headers AdmitBotEnrollmentResponse503Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers503 = &headers
-	}
-
-	return response, nil
-}
-
-// ParseEnrollStandaloneBotResponse parses an HTTP response from a EnrollStandaloneBotWithResponse call
-func ParseEnrollStandaloneBotResponse(rsp *http.Response) (*EnrollStandaloneBotResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &EnrollStandaloneBotResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest StandaloneEnrollment
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest StandaloneEnrollment
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest StandaloneContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest StandaloneContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest StandaloneContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest StandaloneContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest StandaloneContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest StandaloneContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	switch {
-	case rsp.StatusCode == 200:
-		var headers EnrollStandaloneBotResponse200Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers200 = &headers
-	case rsp.StatusCode == 201:
-		var headers EnrollStandaloneBotResponse201Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers201 = &headers
-	case rsp.StatusCode == 400:
-		var headers EnrollStandaloneBotResponse400Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers400 = &headers
-	case rsp.StatusCode == 401:
-		var headers EnrollStandaloneBotResponse401Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers401 = &headers
-	case rsp.StatusCode == 403:
-		var headers EnrollStandaloneBotResponse403Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers403 = &headers
-	case rsp.StatusCode == 409:
-		var headers EnrollStandaloneBotResponse409Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers409 = &headers
-	case rsp.StatusCode == 422:
-		var headers EnrollStandaloneBotResponse422Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers422 = &headers
-	case rsp.StatusCode == 503:
-		var headers EnrollStandaloneBotResponse503Headers
 		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

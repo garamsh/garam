@@ -3,9 +3,8 @@
 {{- $selector := dict "root" . "program" "connector" -}}
 {{- $c := .Values.connector -}}
 {{- $garam := include "garam-connector.garamOn" . -}}
-{{- $gateway := include "garam-connector.modelGatewayOn" . -}}
 {{- $tools := include "garam-connector.toolProxyOn" . -}}
-{{- $mounts := or $garam $gateway $tools -}}
+{{- $mounts := or $garam $tools -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -92,15 +91,7 @@ spec:
             - --workspace-helper-image={{ include "garam-connector.image" (dict "name" "workspaceHelper" "ref" $.Values.images.workspaceHelper) }}
             - --max-dials={{ .maxDials | int }}
             - --pod-workspace-enforces-egress={{ .pod.enforcesNetworkPolicy }}
-            {{- if $gateway }}
-            {{- $host := printf "%s.%s.svc" (include "garam-connector.modelGatewayService" $) $.Values.modelGateway.namespace }}
-            - --pod-model-gateway-url=https://{{ $host }}
-            - --pod-model-gateway-issue-url=https://{{ $host }}:{{ include "garam-connector.modelGatewayIssuePort" $ }}
-            - --pod-model-gateway-trust-configmap={{ $.Values.modelGateway.namespace }}/{{ include "garam-connector.modelGatewayTrustConfigMap" $ }}
-            - --model-gateway-credential-file=/var/run/secrets/garam-model-gateway/token
-            {{- else }}
-            - --pod-model-gateway-url={{ required "workspaces.pod.modelGatewayURL is required where workspaces.namespace is set and modelGateway is off" .pod.modelGatewayURL }}
-            {{- end }}
+            - --pod-model-gateway-url={{ required "workspaces.pod.modelGatewayURL is required where workspaces.namespace is set" .pod.modelGatewayURL }}
             {{- if $tools }}
             {{- $host := printf "%s.%s.svc" (include "garam-connector.toolProxyService" $) $.Values.toolProxy.namespace }}
             - --pod-tool-proxy-url=https://{{ $host }}
@@ -151,11 +142,6 @@ spec:
               mountPath: /etc/garam-connector/registration
               readOnly: true
             {{- end }}
-            {{- if $gateway }}
-            - name: model-gateway-credential
-              mountPath: /var/run/secrets/garam-model-gateway
-              readOnly: true
-            {{- end }}
             {{- if $tools }}
             - name: tool-proxy-credential
               mountPath: /var/run/secrets/garam-tool-proxy
@@ -173,17 +159,6 @@ spec:
           secret:
             secretName: {{ $c.registrationToken.secret }}
             optional: true
-        {{- end }}
-        {{- if $gateway }}
-        # The credential each place's issuer obtains its Bots' model tokens with (ISS-1): a projected
-        # token of the connector's ServiceAccount, of the gateway's audience, bound to this Pod.
-        - name: model-gateway-credential
-          projected:
-            sources:
-              - serviceAccountToken:
-                  audience: {{ include "garam-connector.modelGatewayAudience" . }}
-                  expirationSeconds: 600
-                  path: token
         {{- end }}
         {{- if $tools }}
         # The credential the Pod place's tool issuer obtains its Bots' tool tokens with (ISS-1): a
@@ -218,7 +193,7 @@ spec:
 ---
 # The connector admits the bots' processes of the watched namespaces on its bot token port alone, and
 # reaches garam where it is on, through the proxy where one is set, cluster DNS and the API server (ADR 0091 decision
-# 4, ADR 0097 decision 4), and the chart's model gateway's issue surface where it is on (ADR 0100).
+# 4, ADR 0097 decision 4).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -261,18 +236,6 @@ spec:
       ports:
         - protocol: TCP
           port: 443
-    {{- end }}
-    {{- if $gateway }}
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.modelGateway.namespace }}
-          podSelector:
-            matchLabels:
-              {{- include "garam-connector.selector" (dict "root" . "program" "model-gateway") | nindent 14 }}
-      ports:
-        - protocol: TCP
-          port: {{ include "garam-connector.modelGatewayIssuePort" . }}
     {{- end }}
     {{- if $tools }}
     - to:

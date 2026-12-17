@@ -35,21 +35,6 @@ func (s *AdministrationService) Computers(ctx context.Context, id string) (admin
 	return s.administration.Computers(ctx, id)
 }
 
-// BotRequests answers the bots the organization asked its members to create.
-func (s *AdministrationService) BotRequests(ctx context.Context, id string) ([]administration.BotRequest, error) {
-	return s.administration.BotRequests(ctx, id)
-}
-
-// RequestBot asks the member user, a GRN, to create a bot for the organization.
-func (s *AdministrationService) RequestBot(ctx context.Context, id, user, name, soul string) (administration.BotRequest, error) {
-	return s.administration.RequestBot(ctx, id, user, name, soul)
-}
-
-// WithdrawBotRequest takes back a request nobody answered.
-func (s *AdministrationService) WithdrawBotRequest(ctx context.Context, id, request string) (administration.BotRequest, error) {
-	return s.administration.WithdrawBotRequest(ctx, id, request)
-}
-
 // Registrations answers the organization's bot registrations in every state.
 func (s *AdministrationService) Registrations(ctx context.Context, id string) ([]administration.Registration, error) {
 	return s.administration.Registrations(ctx, id)
@@ -58,11 +43,6 @@ func (s *AdministrationService) Registrations(ctx context.Context, id string) ([
 // Registration answers one registration with the SOUL it carries.
 func (s *AdministrationService) Registration(ctx context.Context, id, slug string) (administration.Registration, error) {
 	return s.administration.Registration(ctx, id, slug)
-}
-
-// InviteBot invites the member user, a GRN, to register a bot.
-func (s *AdministrationService) InviteBot(ctx context.Context, id, user, name string) (administration.Registration, error) {
-	return s.administration.InviteBot(ctx, id, user, name)
 }
 
 // ApproveBot accepts a member's offer, naming the SOUL version read.
@@ -186,30 +166,6 @@ func (a AccountAdministration) Bots(ctx context.Context, org string) ([]administ
 	return out, nil
 }
 
-// BotRequests implements administration.Account.
-func (a AccountAdministration) BotRequests(ctx context.Context, org string) ([]administration.BotRequest, error) {
-	if a.Client == nil {
-		return nil, administration.ErrSignedOut
-	}
-	return a.Client.BotRequests(ctx, org)
-}
-
-// RequestBot implements administration.Account.
-func (a AccountAdministration) RequestBot(ctx context.Context, org, user, name, soul string) (administration.BotRequest, error) {
-	if a.Client == nil {
-		return administration.BotRequest{}, administration.ErrSignedOut
-	}
-	return a.Client.RequestBot(ctx, org, user, name, soul)
-}
-
-// WithdrawBotRequest implements administration.Account.
-func (a AccountAdministration) WithdrawBotRequest(ctx context.Context, org, id string) (administration.BotRequest, error) {
-	if a.Client == nil {
-		return administration.BotRequest{}, administration.ErrSignedOut
-	}
-	return a.Client.WithdrawBotRequest(ctx, org, id)
-}
-
 // Registrations implements administration.Account.
 func (a AccountAdministration) Registrations(ctx context.Context, org string) ([]administration.Registration, error) {
 	if a.Client == nil {
@@ -224,14 +180,6 @@ func (a AccountAdministration) Registration(ctx context.Context, org, slug strin
 		return administration.Registration{}, administration.ErrSignedOut
 	}
 	return a.Client.OrgRegistration(ctx, org, slug)
-}
-
-// InviteBot implements administration.Account.
-func (a AccountAdministration) InviteBot(ctx context.Context, org, user, name string) (administration.Registration, error) {
-	if a.Client == nil {
-		return administration.Registration{}, administration.ErrSignedOut
-	}
-	return a.Client.InviteBot(ctx, org, user, name)
 }
 
 // ApproveBot implements administration.Account.

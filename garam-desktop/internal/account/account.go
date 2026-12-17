@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -377,14 +378,12 @@ func (c *Client) LeaveOrg(ctx context.Context, org string) error {
 	return nil
 }
 
-// Notice is one thing an organization was told about its bot usage.
+// Notice is one stop of a bot's workspace an organization was told of.
 type Notice struct {
-	// Kind is warning, limit, stopped, egress-limit, concurrent-bot-cap
-	// or disk-full.
+	// Kind is egress-limit or disk-full.
 	Kind string
 	At   time.Time
-	// Bot is the identifier of the bot the notice names, on an
-	// egress-limit, concurrent-bot-cap or disk-full notice alone.
+	// Bot is the identifier of the bot the notice names.
 	Bot string
 }
 
@@ -392,16 +391,12 @@ type Notice struct {
 // (ADR-0237).
 type BotUsage struct {
 	// Period is the first day of the month, UTC, as 2006-01-02.
-	Period string
-	Hours  int
-	Limit  int
-	// State is ok, warning or limit.
-	State   string
+	Period  string
 	Notices []Notice
 }
 
-// BotUsage reads org's use of the default bot cluster this month. The
-// route needs the member role; a refusal is the error.
+// BotUsage reads the stops of org's bots this month. The route needs
+// the member role; a refusal is the error.
 func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -414,16 +409,11 @@ func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 	if resp.JSON200 == nil {
 		return BotUsage{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	usage := BotUsage{
-		Period: resp.JSON200.Period.Format("2006-01-02"), Hours: resp.JSON200.Hours,
-		Limit: resp.JSON200.Limit, State: string(resp.JSON200.State),
-	}
+	usage := BotUsage{Period: resp.JSON200.Period.Format("2006-01-02")}
 	for _, n := range resp.JSON200.Notices {
 		notice := Notice{Kind: string(n.Kind), At: n.At}
-		if n.Bot != nil {
-			if g, err := grn.Parse(*n.Bot); err == nil {
-				notice.Bot = g.Identifier
-			}
+		if g, err := grn.Parse(n.Bot); err == nil {
+			notice.Bot = g.Identifier
 		}
 		usage.Notices = append(usage.Notices, notice)
 	}
@@ -638,6 +628,10 @@ func identifier(raw string) (string, error) {
 	}
 	return g.Identifier, nil
 }
+
+// lastSegment is the identifier at the end of the GRN g, what follows
+// its last slash.
+func lastSegment(g string) string { return g[strings.LastIndex(g, "/")+1:] }
 
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.

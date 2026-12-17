@@ -16,22 +16,14 @@ import (
 	"github.com/garamsh/garam/lib/grn"
 )
 
-const plans = `{
-  "workspaceProvider": "mvmd",
-  "defaultPlan": "free",
-  "plans": {
-    "free": {"concurrentBots": 1, "cpu": "1", "memory": "2Gi", "disk": "10Gi"},
-    "team": {"concurrentBots": 3, "cpu": "2", "memory": "4Gi", "disk": "20Gi"}
-  },
-  "organizations": {"grn:b": "team"}
-}`
+const limitsFile = `{"workspaceProvider": "mvmd"}`
 
 // managerRelease is the connector chart's release whose manager hosts the default cluster's bots.
 const managerRelease = "garam-system/garam"
 
 func limits(t *testing.T) connector.Limits {
 	t.Helper()
-	l, err := connector.ParseLimits(strings.NewReader(plans))
+	l, err := connector.ParseLimits(strings.NewReader(limitsFile))
 	require.NoError(t, err)
 	return l
 }
@@ -86,7 +78,7 @@ func TestContained_EachOrganizationAppliesOnlyInItsNamespaceAndReportsOnlyItsObj
 	}
 }
 
-func TestContained_APersonAppliesOnlyInTheirOwnNamespaceUnderThePersonalPlan(t *testing.T) {
+func TestContained_APersonAppliesOnlyInTheirOwnNamespace(t *testing.T) {
 	kube := clustertest.New()
 	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	ada := defaultcluster.Instance{GRN: "grn:user-ada/iam/instance/1", Org: "grn:root/iam/user/ada"}
@@ -94,8 +86,6 @@ func TestContained_APersonAppliesOnlyInTheirOwnNamespaceUnderThePersonalPlan(t *
 	assert.Equal(t, declaration.Applied,
 		apply(t, applier, ada, "id", object(t, "Bot", "user-ada", "bot", nil)).Result)
 	assert.Equal(t, 1, kube.Count("user-ada", "Bot"))
-	refused := apply(t, applier, ada, "id2", object(t, "Bot", "user-ada", "second", nil))
-	assert.Equal(t, declaration.Refused, refused.Result, "the free plan admits one bot")
 	conflict := apply(t, applier, ada, "id3", object(t, "Bot", "org-a", "other", nil))
 	assert.Equal(t, declaration.Conflict, conflict.Result)
 	assert.Contains(t, conflict.Message, `"user-ada"`)
@@ -120,78 +110,33 @@ func TestContained_NeitherOrganizationTouchesTheOthersNamespace(t *testing.T) {
 	assert.Equal(t, 1, kube.Count("org-b", "Bot"), "a does not take back b's object")
 }
 
-func TestContained_TheQuotaHoldsThePlansCapAndItsStorage(t *testing.T) {
+func TestContained_AdmitsEveryBotAndLeavesItsMachineAsDeclared(t *testing.T) {
 	kube := clustertest.New()
 	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
-
-	apply(t, applier, a, "id-a", object(t, "Bot", "org-a", "bot", nil))
-	apply(t, applier, b, "id-b", object(t, "Bot", "org-b", "bot", nil))
-
-	value := func(org, name string) int64 {
-		quantity := kube.Quota(org)[name]
-		return quantity.Value()
-	}
-	assert.EqualValues(t, 1, value("org-a", "count/bots.bot.garam.sh"))
-	assert.EqualValues(t, 10<<30, value("org-a", "requests.storage"))
-	assert.EqualValues(t, 3, value("org-b", "count/bots.bot.garam.sh"))
-	assert.EqualValues(t, 3*20<<30, value("org-b", "requests.storage"))
-}
-
-func TestContained_EachBotCarriesTheMachineSizeOfItsOrganizationsPlanWhateverItsDeclarationAsks(t *testing.T) {
-	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
-	asked := object(t, "Bot", "org-b", "bot", nil)
+	asked := object(t, "Bot", "org-a", "bot-0", nil)
 	var parsed map[string]any
 	require.NoError(t, json.Unmarshal(asked, &parsed))
-	parsed["metadata"].(map[string]any)["annotations"] = map[string]any{
-		"bot.garam.sh/machine-memory": "64Gi", "keep": "this"}
+	parsed["metadata"].(map[string]any)["annotations"] = map[string]any{"keep": "this"}
 	asked, err := json.Marshal(parsed)
 	require.NoError(t, err)
 
-	apply(t, applier, a, "id-a", object(t, "Bot", "org-a", "bot", nil))
-	apply(t, applier, b, "id-b", asked)
+	require.Equal(t, declaration.Applied, apply(t, applier, a, "id-0", asked).Result)
+	for n := 1; n < 5; n++ {
+		name := "bot-" + strconv.Itoa(n)
+		require.Equal(t, declaration.Applied,
+			apply(t, applier, a, "id-"+name, object(t, "Bot", "org-a", name, nil)).Result,
+			"no plan caps the organization's bots (ADR-0326)")
+	}
 
-	assert.Equal(t, "1", kube.Annotations("org-a", "Bot", "bot")["bot.garam.sh/machine-cpu"])
-	assert.Equal(t, "2Gi", kube.Annotations("org-a", "Bot", "bot")["bot.garam.sh/machine-memory"])
-	assert.Equal(t, "10Gi", kube.Annotations("org-a", "Bot", "bot")["bot.garam.sh/machine-disk"])
-	team := kube.Annotations("org-b", "Bot", "bot")
-	assert.Equal(t, "2", team["bot.garam.sh/machine-cpu"])
-	assert.Equal(t, "4Gi", team["bot.garam.sh/machine-memory"], "the plan's size replaces what the declaration asked")
-	assert.Equal(t, "20Gi", team["bot.garam.sh/machine-disk"])
-	assert.Equal(t, "this", team["keep"], "another annotation is kept")
-}
-
-func TestContained_ABotPastTheCapIsRefusedAndTheOthersKeepRunning(t *testing.T) {
-	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
-	require.Equal(t, declaration.Applied,
-		apply(t, applier, a, "id-1", object(t, "Bot", "org-a", "first", nil)).Result)
-
-	outcome := apply(t, applier, a, "id-2", object(t, "Bot", "org-a", "second", nil))
-
-	assert.Equal(t, declaration.Refused, outcome.Result)
-	assert.Contains(t, outcome.Message, "1 concurrent bots")
-	assert.Equal(t, declaration.ReasonConcurrentBotCap, outcome.Reason, "garam acts on the reason, not the message")
-	assert.Equal(t, 1, kube.Count("org-a", "Bot"))
-	again := apply(t, applier, a, "id-1", object(t, "Bot", "org-a", "first", nil))
-	assert.Equal(t, declaration.Applied, again.Result, "the bot already held is changed, not counted twice")
-}
-
-func TestContained_TheQuotaRefusesAlongWhereTheConnectorsCheckIsOff(t *testing.T) {
-	kube := clustertest.New()
-	applier := defaultcluster.NewContained(kube, limits(t), managerRelease).WithoutCountCheck()
-	require.Equal(t, declaration.Applied,
-		apply(t, applier, a, "id-1", object(t, "Bot", "org-a", "first", nil)).Result)
-
-	outcome := apply(t, applier, a, "id-2", object(t, "Bot", "org-a", "second", nil))
-
-	assert.Equal(t, declaration.Refused, outcome.Result)
-	assert.Contains(t, outcome.Message, "quota refuses")
-	assert.Equal(t, declaration.ReasonConcurrentBotCap, outcome.Reason)
-	assert.Equal(t, 1, kube.Count("org-a", "Bot"))
-	assert.Equal(t, declaration.Applied,
-		apply(t, applier, b, "id-3", object(t, "Bot", "org-b", "bot", nil)).Result,
-		"another organization is not held by it")
+	assert.Equal(t, 5, kube.Count("org-a", "Bot"))
+	annotations := kube.Annotations("org-a", "Bot", "bot-0")
+	assert.Equal(t, "this", annotations["keep"])
+	for key := range annotations {
+		assert.NotContains(t, key, "machine-", "no plan sizes the bot's machine")
+	}
+	for _, call := range kube.Calls() {
+		assert.NotContains(t, call, "quota")
+	}
 }
 
 func TestContained_RefusesWhereNoMachineCanHostTheBot(t *testing.T) {
@@ -259,8 +204,8 @@ func TestNamespaceOf(t *testing.T) {
 
 // TestContained_TheOrganizationAsThePlatformNamesItIsTheSameOrganization
 // feeds the connector the form the platform answers `orgGrn` in
-// (grn.Org, `grn:root/iam/org/b`) and reads it as the short `grn:b`:
-// the namespace, and the plan the limits file keys by either form.
+// (grn.Org, `grn:root/iam/org/b`) and reads it as the short `grn:b`'s
+// namespace.
 func TestContained_TheOrganizationAsThePlatformNamesItIsTheSameOrganization(t *testing.T) {
 	kube := clustertest.New()
 	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
@@ -270,8 +215,6 @@ func TestContained_TheOrganizationAsThePlatformNamesItIsTheSameOrganization(t *t
 		apply(t, applier, platform, "id-b", object(t, "Bot", "org-b", "bot", nil)).Result)
 
 	assert.Equal(t, 1, kube.Count("org-b", "Bot"))
-	quantity := kube.Quota("org-b")["count/bots.bot.garam.sh"]
-	assert.EqualValues(t, 3, quantity.Value(), "the plan keyed by grn:b")
 	outcome := apply(t, applier, platform, "id-x", object(t, "Bot", "team-a", "other", nil))
 	assert.Equal(t, declaration.Conflict, outcome.Result)
 	assert.Contains(t, outcome.Message, `"org-b"`)
@@ -284,7 +227,7 @@ func TestContained_ClaimsEachNamespaceItMakesForTheManagersRelease(t *testing.T)
 	assert.Equal(t, declaration.Applied, apply(t, applier, a, "id", object(t, "Bot", "org-a", "bot", nil)).Result)
 
 	assert.Equal(t, managerRelease, kube.Claim("org-a"))
-	assert.Equal(t, []string{"namespace org-a", "claim org-a", "quota org-a"}, kube.Calls()[:3],
+	assert.Equal(t, []string{"namespace org-a", "claim org-a", "put org-a/Bot/bot"}, kube.Calls()[:3],
 		"the namespace is claimed before anything is written in it")
 }
 

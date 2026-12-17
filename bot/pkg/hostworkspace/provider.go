@@ -47,17 +47,25 @@ type Config struct {
 	// proxy, and nothing private, link-local or of the host (NET-1). Off, such a workspace sends
 	// nothing out.
 	PublicNetwork bool
+	// EgressGateway is the folder of the PC's egress gateway, sluice run on its own by the desktop
+	// app (package egresssocket, bot ADR 0096 decision 5). Set, a workspace whose spec names its Bot
+	// sends each destination the gateway serves for that Bot through the Bot's proxy socket, and an
+	// absolute http URL of the host egresssocket.LLMHost to the Bot's LLM socket; every other
+	// destination is held to the rules above as without it. Empty, no workspace reaches a gateway.
+	EgressGateway string
 	// LoginDir is the PC's own Claude Code configuration folder, the default account (bot ADR 0077).
-	// The daemon writes nothing to it and reads nothing in it.
+	// A claude-code workspace sees its account's folder read-write at .claude below its HOME, with
+	// the configuration in it read-only (bot ADR 0099). The daemon writes nothing to it and reads
+	// nothing in it.
 	LoginDir string
 	// ClaudeAccounts is a folder of the host holding one Claude Code configuration folder for each
 	// further Claude account, each named by a random id with no dot. It does not need LoginDir: a
 	// place may keep further accounts only. A claude-code workspace sees the folder its LabelAccount
-	// label names, read-write, at AccountPath, with CLAUDE_CONFIG_DIR set to it; a switch changes
+	// label names in LoginDir's place; a switch changes
 	// the label the next start reads.
 	ClaudeAccounts string
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
-	// with the owner's login for that engine where there is one. A spec with no label is
+	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
 	// claude-code's, which Entrypoint and LoginDir serve.
 	Engines map[string]Engine
 	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
@@ -78,11 +86,6 @@ type Provider struct {
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
-	// copies are the engine login copies of the running workspaces, guarded by storeMu.
-	copies map[v1alpha1.Name]liveCopy
-	// stopRenew ends the loop that renews the engines' logins, and renewed closes when it has.
-	stopRenew context.CancelFunc
-	renewed   chan struct{}
 }
 
 var _ v1alpha1.Provider = (*Provider)(nil)
@@ -114,10 +117,8 @@ func New(cfg Config) (*Provider, error) {
 		if harness == ClaudeHarness || len(e.Entrypoint) == 0 {
 			return nil, fmt.Errorf("hostworkspace: engine %q is claude-code's or has no entrypoint", harness)
 		}
-		if e.Login != nil {
-			if err := e.Login.valid(); err != nil {
-				return nil, fmt.Errorf("hostworkspace: engine %q: %w", harness, err)
-			}
+		if e.LoginDir != "" && (!filepath.IsAbs(e.LoginDir) || filepath.Clean(e.LoginDir) != e.LoginDir || e.LoginDir == "/") {
+			return nil, fmt.Errorf("hostworkspace: engine %q: login folder %q is not a clean absolute path below the root", harness, e.LoginDir)
 		}
 	}
 	for _, p := range cfg.ReadOnly {
@@ -136,18 +137,12 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, copies: map[v1alpha1.Name]liveCopy{}}
+	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}
 	if err := p.resume(); err != nil {
 		return nil, err
-	}
-	if p.copiesLogin() {
-		var ctx context.Context
-		ctx, p.stopRenew = context.WithCancel(context.Background())
-		p.renewed = make(chan struct{})
-		go p.renewLoop(ctx, p.renewed)
 	}
 
 	return p, nil
@@ -156,10 +151,6 @@ func New(cfg Config) (*Provider, error) {
 // Close ends every workspace's processes and keeps their records, so a provider made again starts
 // those recorded as running.
 func (p *Provider) Close() error {
-	if p.stopRenew != nil {
-		p.stopRenew()
-		<-p.renewed
-	}
 	p.mu.Lock()
 	procs := make([]*process, 0, len(p.live))
 	for _, proc := range p.live {

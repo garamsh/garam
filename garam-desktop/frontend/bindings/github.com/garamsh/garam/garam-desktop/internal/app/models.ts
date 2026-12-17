@@ -3,9 +3,6 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as account$0 from "../account/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as connectors$0 from "../connectors/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -238,19 +235,6 @@ export interface DaemonDeveloperMode {
 }
 
 /**
- * DaemonEngineLogin is the answer of an engine login's import.
- */
-export interface DaemonEngineLogin {
-    "outcome": EngineLoginOutcome;
-
-    /**
-     * Detail is what the programs said, where Outcome is failed. It
-     * holds no login: garam-bot prints none.
-     */
-    "detail": string;
-}
-
-/**
  * DaemonStart is the answer of a start.
  */
 export interface DaemonStart {
@@ -339,44 +323,6 @@ export enum DeveloperOutcome {
      * DeveloperFailed is a change that was allowed and did not work.
      */
     DeveloperFailed = "failed",
-};
-
-/**
- * EngineLoginOutcome says what asking for the daemon to take this
- * account's login of an engine came to.
- */
-export enum EngineLoginOutcome {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The outcomes of an engine login's import.
-     */
-    EngineLoginImported = "imported",
-
-    /**
-     * EngineLoginNone is an account that holds no login of the engine,
-     * so nothing was asked.
-     */
-    EngineLoginNone = "noLogin",
-
-    /**
-     * EngineLoginNoPkexec is a PC without pkexec, so nothing was asked.
-     */
-    EngineLoginNoPkexec = "noPkexec",
-
-    /**
-     * EngineLoginRefused is a password not given or not accepted.
-     */
-    EngineLoginRefused = "refused",
-
-    /**
-     * EngineLoginFailed is an import that was allowed and did not work,
-     * or a login that could not be read.
-     */
-    EngineLoginFailed = "failed",
 };
 
 /**
@@ -692,18 +638,6 @@ export interface OrganizationDecisions {
      * tab to show.
      */
     "labels": { [_ in string]?: string } | null;
-}
-
-/**
- * Placed is a bot as the default cluster now holds it.
- */
-export interface Placed {
-    "bot": account$0.ClusterBot;
-
-    /**
-     * NotHosted names what stayed on this PC, from place.NotHosted*.
-     */
-    "notHosted": string[] | null;
 }
 
 /**

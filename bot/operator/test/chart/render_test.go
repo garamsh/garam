@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -36,8 +37,6 @@ const (
 	anyIPv6AddressOn443 = "::/0[] TCP/443"
 	// withoutWorkspaces names a refusal case whose values leave the bots' workspaces off.
 	withoutWorkspaces = "without the workspaces"
-	// releaseNamespaceAlone watches the release namespace alone, as by default.
-	releaseNamespaceAlone = "--set-json=watchNamespaces=[]"
 )
 
 // chartDir is the chart, from this package's directory.
@@ -229,9 +228,9 @@ metadata: {name: allowed}
 }
 
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
-// proxy, metrics on, the release namespace watched alone, the bots' workspaces, with the agent-sandbox
+// proxy, metrics on, the bots' workspaces, with the agent-sandbox
 // place too, garam off, garam's mailbox, directly and through a proxy, a controller binding of the
-// place's own, and the model gateway, alone and beside the agent-sandbox place.
+// place's own, and the tool proxy.
 var valueSets = map[string][]string{
 	"full":          nil,
 	"connector off": {"--set=connector.enabled=false"},
@@ -240,7 +239,6 @@ var valueSets = map[string][]string{
 		"--set=metrics.enabled=true",
 		`--set-json=metrics.from=[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"monitoring"}}}]`,
 	},
-	"release namespace alone":  {releaseNamespaceAlone},
 	"workspaces":               workspaceValues,
 	"agent-sandbox workspaces": sandboxWorkspaceValues,
 	"garam off":                garamOffValues,
@@ -248,16 +246,7 @@ var valueSets = map[string][]string{
 	"mailbox":                  mailboxValues,
 	"mailbox proxy":            mailboxProxyValues,
 	"controllers":              controllerValues,
-	"model gateway":            gatewayValues,
-	"agent-sandbox model gateway": append(slices.DeleteFunc(slices.Clone(sandboxWorkspaceValues), func(arg string) bool {
-		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
-	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
-		"--set=images.modelGateway="+gatewayImage),
-	"tool proxy": proxyValues,
-	"model gateway tool proxy": append(slices.DeleteFunc(slices.Clone(proxyValues), func(arg string) bool {
-		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
-	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
-		"--set=images.modelGateway="+gatewayImage),
+	"tool proxy":               proxyValues,
 }
 
 func TestChart_RendersNoClusterRightAndNoInboundPathFromOutside(t *testing.T) {
@@ -489,29 +478,91 @@ func TestChart_SendsTheConnectorToGaramThroughTheProxyWhereOneIsSet(t *testing.T
 }
 
 func TestChart_ClaimsEachWatchedNamespaceForItsRelease(t *testing.T) {
+	var claimed []string
+	for _, lease := range render(t) {
+		if lease.GetKind() != leaseKind {
+			continue
+		}
+		holder, _, _ := unstructured.NestedString(lease.Object, "spec", "holderIdentity")
+		if lease.GetName() != claimName || holder != releaseNamespace+"/"+releaseName {
+			t.Errorf("Lease %s/%s held by %q, want %s held by %s/%s",
+				lease.GetNamespace(), lease.GetName(), holder, claimName, releaseNamespace, releaseName)
+		}
+		claimed = append(claimed, lease.GetNamespace())
+	}
+	if strings.Join(claimed, ",") != strings.Join(watched, ",") {
+		t.Errorf("claimed %v, want %v", claimed, watched)
+	}
+}
+
+// TestChart_RequiresWatchedNamespacesThatLeaveOutTheReleaseNamespace holds operator ADR 0114 decision 4
+// (#2288): by default, and wherever the release namespace is watched, the manager's rights there would let
+// it run a Pod as the connector and take its credential, so the chart renders nothing.
+func TestChart_RequiresWatchedNamespacesThatLeaveOutTheReleaseNamespace(t *testing.T) {
 	for name, test := range map[string]struct {
-		args       []string
-		namespaces []string
+		args []string
+		want string
 	}{
-		"watched":                 {nil, watched},
-		"release namespace alone": {valueSets["release namespace alone"], []string{releaseNamespace}},
+		"by default": {[]string{"--set-json=watchNamespaces=[]"}, "watchNamespaces is required"},
+		"the release namespace alone": {
+			[]string{`--set-json=watchNamespaces=["` + releaseNamespace + `"]`},
+			"watchNamespaces holds the release namespace " + releaseNamespace,
+		},
+		"the release namespace among others": {
+			[]string{`--set-json=watchNamespaces=["` + watched[0] + `","` + releaseNamespace + `"]`},
+			"watchNamespaces holds the release namespace " + releaseNamespace,
+		},
+		"the release namespace with the connector off": {
+			[]string{"--set=connector.enabled=false", `--set-json=watchNamespaces=["` + releaseNamespace + `"]`},
+			"watchNamespaces holds the release namespace " + releaseNamespace,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var claimed []string
-			for _, lease := range render(t, test.args...) {
-				if lease.GetKind() != leaseKind {
-					continue
-				}
-				holder, _, _ := unstructured.NestedString(lease.Object, "spec", "holderIdentity")
-				if lease.GetName() != claimName || holder != releaseNamespace+"/"+releaseName {
-					t.Errorf("Lease %s/%s held by %q, want %s held by %s/%s",
-						lease.GetNamespace(), lease.GetName(), holder, claimName, releaseNamespace, releaseName)
-				}
-				claimed = append(claimed, lease.GetNamespace())
-			}
-			if strings.Join(claimed, ",") != strings.Join(test.namespaces, ",") {
-				t.Errorf("claimed %v, want %v", claimed, test.namespaces)
+			_, err := template(t, test.args...)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("helm template = %v, want %q", err, test.want)
 			}
 		})
+	}
+	// The control: the chart's own default, rendered with no values file at all, is refused too, so a
+	// default install never watches the release namespace.
+	cmd := exec.Command(helm, "template", releaseName, chartDir, "--namespace", releaseNamespace)
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "watchNamespaces is required") {
+		t.Fatalf("helm template with the chart's defaults = %v, %s; want watchNamespaces required", err, out)
+	}
+}
+
+// TestChart_SupportsTheThreeKubernetesMinorsItsClientIsBuiltFor holds operator ADR 0114 decision 5: the
+// chart's kubeVersion admits the minor of the k8s.io/api this module pins and the two before it, and
+// helm refuses an older cluster.
+func TestChart_SupportsTheThreeKubernetesMinorsItsClientIsBuiltFor(t *testing.T) {
+	module, err := os.ReadFile(filepath.Join("..", "..", "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned := regexp.MustCompile(`(?m)^\s*k8s\.io/api v0\.(\d+)\.\d+`).FindSubmatch(module)
+	if pinned == nil {
+		t.Fatal("go.mod pins no k8s.io/api")
+	}
+	newest, err := strconv.Atoi(string(pinned[1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chart, err := os.ReadFile(filepath.Join(chartDir, "Chart.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("kubeVersion: \">= 1.%d.0-0\"", newest-2)
+	if !strings.Contains(string(chart), want) {
+		t.Fatalf("Chart.yaml lacks %s, the floor of the three minors ending at 1.%d", want, newest)
+	}
+	for minor, admitted := range map[int]bool{newest - 3: false, newest - 2: true, newest: true} {
+		_, err := template(t, fmt.Sprintf("--kube-version=1.%d.0", minor))
+		if admitted && err != nil {
+			t.Errorf("helm template for Kubernetes 1.%d = %v, want rendered", minor, err)
+		}
+		if !admitted && (err == nil || !strings.Contains(err.Error(), "kubeVersion")) {
+			t.Errorf("helm template for Kubernetes 1.%d = %v, want refused by kubeVersion", minor, err)
+		}
 	}
 }

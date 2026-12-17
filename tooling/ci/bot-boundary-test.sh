@@ -11,17 +11,17 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT INT TERM
 
 repo=$scratch/repo
-mkdir -p "$repo/tooling/ci" "$repo/bot/api" "$repo/bot/internal" "$repo/platform"
+mkdir -p "$repo/tooling/ci" "$repo/bot/api" "$repo/bot/internal" "$repo/connector"
 cp tooling/ci/bot-boundary.sh "$repo/tooling/ci/"
 g() { command git -C "$repo" -c user.name=test -c user.email=test@invalid "$@"; }
 
 M=github.com/garamsh/garam
 clean() {
-	rm -f "$repo"/bot/internal/*.go "$repo"/platform/*.go
+	rm -f "$repo"/bot/internal/*.go "$repo"/connector/*.go
 	printf 'module %s/bot\n\nrequire %s/bot/api v0.0.0\n' "$M" "$M" >"$repo/bot/go.mod"
-	printf 'module %s/platform\n\nrequire %s/bot/api v0.0.0\n' "$M" "$M" >"$repo/platform/go.mod"
+	printf 'module %s/connector\n\nrequire %s/bot/api v0.0.0\n' "$M" "$M" >"$repo/connector/go.mod"
 	printf 'package a\n\nimport "%s/bot/api"\n' "$M" >"$repo/bot/internal/a.go"
-	printf 'package p\n\nimport (\n\tx "%s/bot/api/agent/v1"\n)\n' "$M" >"$repo/platform/p.go"
+	printf 'package p\n\nimport (\n\tx "%s/bot/api/agent/v1"\n)\n' "$M" >"$repo/connector/p.go"
 }
 
 cases=0
@@ -56,17 +56,17 @@ expect fail 'bot/go.mod requires garam outside bot/'
 for form in 'import "%s/bot/internal/x"' 'import _ "%s/bot/operator"' 'import g "%s/bot"' 'import (\n\t_ "%s/bot/operator/pkg"\n)'; do
 	clean
 	# shellcheck disable=SC2059
-	printf "package p\n\n$form\n" "$M" >"$repo/platform/q.go"
+	printf "package p\n\n$form\n" "$M" >"$repo/connector/q.go"
 	expect fail "garam imports bot/ beyond bot/api: $form"
 done
 clean
-printf 'module %s/platform\n\nrequire %s/bot/operator v0.0.0\n' "$M" "$M" >"$repo/platform/go.mod"
-expect fail 'platform/go.mod requires bot/operator'
+printf 'module %s/connector\n\nrequire %s/bot/operator v0.0.0\n' "$M" "$M" >"$repo/connector/go.mod"
+expect fail 'connector/go.mod requires bot/operator'
 
 # A module path boundary is exact: bot/apix is not bot/api, and botx is
 # not under bot/.
 clean
-printf 'package p\n\nimport _ "%s/bot/apix"\n' "$M" >"$repo/platform/q.go"
+printf 'package p\n\nimport _ "%s/bot/apix"\n' "$M" >"$repo/connector/q.go"
 expect fail 'bot/apix passed as bot/api'
 clean
 printf 'package a\n\nimport _ "%s/botx/y"\n' "$M" >"$repo/bot/internal/b.go"

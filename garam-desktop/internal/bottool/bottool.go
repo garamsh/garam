@@ -114,6 +114,9 @@ type service struct {
 	// automations holds the task of an automation's firing to what it
 	// allows; nil holds none.
 	automations Automations
+	// applications makes the owner's asks to send an application; nil
+	// makes none.
+	applications Applications
 }
 
 // Automations says what the task of an automation's firing may call.

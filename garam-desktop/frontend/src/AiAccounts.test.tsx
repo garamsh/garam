@@ -395,7 +395,7 @@ test("offers no sign-in for an engine signed in with its own command, and tells 
   expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
   expect(
     screen.getByText(
-      /sign in on this PC with “codex login”, then run “garam-bot engine-login import codex”/,
+      /sign in on this PC with “codex login”\. Every bot on this engine runs on that login\./,
     ),
   ).toBeDefined();
 });

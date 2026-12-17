@@ -1,7 +1,7 @@
 /**
  * The sentences a person reads when garam refuses a request or cannot
  * be reached, and the one place they are written. A refusal is matched
- * by the fields `platform/api/openapi.yaml` gives every error a stable
+ * by the fields `api/openapi.yaml` gives every error a stable
  * meaning — the HTTP status and the `kind` beside it — never by the
  * English of `message`, which garam may reword at any release.
  *
@@ -15,7 +15,7 @@
 
 /**
  * An error answer as the seam received it. `reason` and `path` are the
- * optional stable code and JSON Pointer `platform/api/openapi.yaml`
+ * optional stable code and JSON Pointer `api/openapi.yaml`
  * `Error` carries where the kind alone does not say which refusal it
  * was.
  */
@@ -34,7 +34,6 @@ export type RefusalAnswer = {
 export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
-  | "approveBotEnrollment"
   | "withdrawBotEnrollment"
   | "revokeBotSupervisor"
   | "decideDeviceCode"
@@ -51,14 +50,6 @@ const INVITATION_NOT_FOUND =
 // status and kind (`failed_precondition`), so one sentence covers both.
 const INVITATION_SPENT =
   "This invitation can no longer be used: it was already accepted or it has expired. Ask an admin of the organization for a new one.";
-
-const APPROVAL_REQUEST_TAKEN =
-  "garam already holds this request identifier with other values. The host needs a fresh preparation.";
-
-// garam answers an approval withdrawn or expired, and a replacement
-// whose assignment moved, with the same status and kind.
-const APPROVAL_NO_LONGER_APPLIES =
-  "garam refused it: this request's approval was withdrawn or expired, or, for a replacement, the bot has moved since this page read it. Reload to see where the bot stands; a withdrawn or expired request needs a fresh preparation.";
 
 const APPROVAL_SPENT =
   "A host has already enrolled with this approval. End what it registered by revoking its supervisor.";
@@ -95,10 +86,6 @@ const BY_OPERATION: Record<
     "409 failed_precondition": INVITATION_SPENT,
     "409 already_exists": "That username is taken. Choose another one.",
   },
-  approveBotEnrollment: {
-    "409 already_exists": APPROVAL_REQUEST_TAKEN,
-    "409 failed_precondition": APPROVAL_NO_LONGER_APPLIES,
-  },
   withdrawBotEnrollment: { "409 already_exists": APPROVAL_SPENT },
   revokeBotSupervisor: { "404 not_found": SUPERVISOR_ENDED },
 };
@@ -119,8 +106,6 @@ export const REFUSAL_COPY = {
   unreachable: "garam can't be reached right now. Try again in a moment.",
   invitationNotFound: INVITATION_NOT_FOUND,
   invitationSpent: INVITATION_SPENT,
-  approvalRequestTaken: APPROVAL_REQUEST_TAKEN,
-  approvalNoLongerApplies: APPROVAL_NO_LONGER_APPLIES,
   approvalSpent: APPROVAL_SPENT,
   supervisorEnded: SUPERVISOR_ENDED,
 } as const;

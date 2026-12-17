@@ -132,3 +132,43 @@ func TestParse_RefusesAPersonaPastItsBounds(t *testing.T) {
 	_, err := manifest.Parse([]byte(persona("a\tb\nc\r\n", "", "x", many[:64]...)))
 	require.NoError(t, err)
 }
+
+const nodeRef = "ghcr.io/garamsh/plugins/node@sha256:" +
+	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func TestParse_PLUG1_AdmitsPluginsPinnedByDigest(t *testing.T) {
+	object, err := manifest.Parse([]byte(mira + `  plugins:
+  - {name: node, ref: "` + nodeRef + `", version: 1.2.0-debian-12-amd64, options: {version: lts}, enabled: true}
+  - {name: python, ref: "ghcr.io/garamsh/plugins/python@sha256:` + strings.Repeat("a", 64) + `", version: "3", enabled: false}
+  workspaceRestart: "2026-12-17T10:00:00Z"
+`))
+	require.NoError(t, err)
+	bot := object.(*v1alpha1.Bot)
+	require.Len(t, bot.Spec.Plugins, 2)
+	assert.Equal(t, "lts", bot.Spec.Plugins[0].Options["version"])
+	assert.False(t, bot.Spec.Plugins[1].Enabled)
+	require.NotNil(t, bot.Spec.WorkspaceRestart)
+}
+
+func TestParse_PLUG1_RefusesAPluginTheContractDoesNot(t *testing.T) {
+	for name, entry := range map[string]string{
+		"a ref by tag":           `{name: node, ref: "ghcr.io/garamsh/plugins/node:1", version: "1", enabled: true}`,
+		"a ref with no repo":     `{name: node, ref: "node@sha256:` + strings.Repeat("a", 64) + `", version: "1", enabled: true}`,
+		"no enabled":             `{name: node, ref: "` + nodeRef + `", version: "1"}`,
+		"an upper-case name":     `{name: Node, ref: "` + nodeRef + `", version: "1", enabled: true}`,
+		"a version with a slash": `{name: node, ref: "` + nodeRef + `", version: "1/2", enabled: true}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := manifest.Parse([]byte(mira + "  plugins:\n  - " + entry + "\n"))
+			require.ErrorIs(t, err, manifest.ErrInvalid)
+		})
+	}
+}
+
+func TestParse_PLUG1_RefusesAPluginNamedTwice(t *testing.T) {
+	entry := `  - {name: node, ref: "` + nodeRef + `", version: "1", enabled: true}` + "\n"
+	_, err := manifest.Parse([]byte(mira + "  plugins:\n" + entry))
+	require.NoError(t, err)
+	_, err = manifest.Parse([]byte(mira + "  plugins:\n" + entry + entry))
+	require.ErrorIs(t, err, manifest.ErrInvalid)
+}

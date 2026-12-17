@@ -3,8 +3,9 @@
 
 /**
  * MvmdService is whether this PC runs mvmd for garam, and turning it on
- * (#2485, ADR-0263). On a PC that does, the owner's HTTP secrets are
- * kept in mvmd's egress gateway beside the keyring.
+ * (#2485, ADR-0263). The owner's HTTP secrets are kept in the egress
+ * gateway the app runs on its own, whether or not the PC runs mvmd (bot
+ * ADR 0096).
  * @module
  */
 
@@ -17,10 +18,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as mvmd$0 from "../mvmd/models.js";
 
 /**
- * Enable sets mvmd up now, asking the owner for admin rights once, and
- * on a PC it is ready on puts the owner's HTTP secrets in its egress
- * gateway. A refusal, no KVM or a failed setup is an answer, and garam
- * goes on without mvmd.
+ * Enable sets mvmd up now, asking the owner for admin rights once. A
+ * refusal, no KVM or a failed setup is an answer, and garam goes on
+ * without mvmd.
  */
 export function Enable(): $CancellablePromise<mvmd$0.Host> {
     return $Call.ByID(1280272608);

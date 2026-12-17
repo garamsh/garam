@@ -1,6 +1,6 @@
 # ADR 0315: A member's acceptance of a bot request approves their PC as its host, and leaving the organization revokes it
 
-> Status: accepted
+> Status: superseded by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 > Date: 2026-12-15
 
 Drafted for #2837, under #2794. It widens

@@ -1,6 +1,6 @@
 # How the browser API's operations reach the garam CLI (ADR-0122).
 #
-# Every operation in platform/api/openapi.yaml becomes a command named
+# Every operation in api/openapi.yaml becomes a command named
 # from its path and operationId unless this file says otherwise. cligen
 # reads both files and writes commands.gen.go; an operation it can
 # place nowhere fails the generation, and a name below that is not an
@@ -66,7 +66,6 @@ pending:
   - getBot
   - renameBot
   - listBotEnrollments
-  - approveBotEnrollment
   - withdrawBotEnrollment
   - listBotSupervisors
   - revokeBotSupervisor

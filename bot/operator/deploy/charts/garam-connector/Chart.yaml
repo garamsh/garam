@@ -1,6 +1,9 @@
 apiVersion: v2
 name: garam-connector
-description: Connects a cluster to garam. It installs interface 1's CRDs, the manager, which runs each Bot, and the connector, which holds the cluster's garam identity (ADR 0087, ADR 0090).
+description: garam's operator, which an organization installs on its own cluster to run its bots there and connect the cluster to garam. It installs interface 1's CRDs, the manager, which runs each Bot, and the connector, which holds the cluster's garam identity and dials garam (ADR 0087, ADR 0090, ADR 0114).
 type: application
+# kubeVersion admits the minor of the k8s.io/api the module pins and the two before it (operator ADR
+# 0114); test/chart fails where the two drift apart.
+kubeVersion: ">= 1.35.0-0"
 version: 0.1.0
 appVersion: "0.1.0"

@@ -41,7 +41,7 @@ grep -qx 'WantedBy=default.target' "$unit" || fail "$unit is not a user service"
 grep -q -- '--developer-mode-file=/etc/garam-bot/developer-mode' "$unit" || fail "$unit does not read the developer mode file"
 pacman -Qip "$package" | grep -q bubblewrap || fail "bubblewrap is not an optional dependency"
 
-for action in developer-mode engine-login system-state; do
+for action in developer-mode system-state; do
 	grep -q "id=\"sh.garam.bot.$action\"" "$policy" || fail "the polkit policy holds no action sh.garam.bot.$action"
 done
 # Developer mode does not outlast the package: a reinstall starts with the sandbox on.

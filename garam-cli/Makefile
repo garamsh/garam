@@ -34,8 +34,10 @@ build:
 gen:
 	go run ./internal/cli/cligen
 
-# The output cligen owns, read from its source, on the terms
-# platform/Makefile states for its own.
+# The output cligen owns, read from its source, since cligen does not
+# delete what it stops producing. The path is literal rather than a
+# glob: a glob expands against the working tree, so a deleted generated
+# file would fall outside it and read as clean (#360).
 GEN_PATHS := $(shell sed -n 's|^\t[a-z]*OutPath *= "\(.*\)"$$|\1|p' internal/cli/cligen/main.go)
 
 check-gen:

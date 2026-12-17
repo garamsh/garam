@@ -387,45 +387,36 @@ The app around them is [desktop-app.md](./desktop-app.md).
   names them (migration 0046); a PC without mvmd is `notInstalled` and
   keeps nothing.
   No state is asked again at a start; `MvmdService.Enable`, which the
-  owner turns protection on with, runs setup again. A caller
-  certificate in its last 30 days renews at the start. On a PC set up,
-  `Gateway` keeps a copy of each HTTP secret for each bot given and
-  allowed it, as a caller-owned secret of the Machine API named by
-  `secret.GatewayName`, its sites as the hosts, the value substituted
-  in headers only (ADR-0296); `internal/secret/` brings the gateway in
-  step after an add, a change, a removal, a give and a take-back, so a
-  take-back deletes that bot's copy at once, answers a step the
-  gateway did not take as `gatewayRefused` with the hub's step kept,
-  and `SyncGateway` brings the gateway in step at every start. A bot on
-  mvmd is given `secret.StandIn` in its variable in place of the
-  value. A site
-  that is an address is refused before anything is sent; a secret of
-  another kind is not put. A model key, which names 1 to 64 models, is
-  kept for each bot given and allowed it as an llm secret of the
-  Machine API, `provider: llm` with its model API, models and limits
-  bound into the seal, for mvmd's LLM gateway alone, from spec release
-  12 (`mvmd.ErrRelease` before it); a model key kept from before a key
-  had to name its models has no copy, and `SyncGateway` answers
-  `secret.ErrNoModels` naming it. A bot on mvmd is given no model key
-  in its variable: its binding names the model API and no stand-in,
-  the daemon draws one for each Machine and hands the bot's engine the
-  gateway's URL with it as its model token, and the key never enters
-  the Machine (ADR-0314, garam-bot ADR 0092). On a PC not set
-  up, the hub asks nothing of the gateway. To a Machine API of spec
-  release 7 or later each value is sealed to the gateway key the setup
-  names (`gatewayKey`, kept as `mvmd_host.gateway_key`): the hub reads
-  its public half at each put and seals only where the Machine API
-  lists that key with the same bytes, else it sends nothing and answers
-  `gatewayRefused`; a setup run again rotates the key, and the next
-  start or Enable seals every secret to it (ADR-0297). To an earlier
-  release a value goes in plaintext over mutual TLS to the PC.
-  Interface 3's release 0.12.0 lets a Machine bind a stand-in to such
-  a secret by name, so its value stays in the gateway
-  (garam-bot ADR 0085). The hub hands the daemon no link to mvmd any
-  more: the daemon's mvmd provider and interface 12's
-  `PUT .../providers/mvmd/link` are removed with mvmd's Machine API
-  (garam-bot ADR 0095), so no bot on this PC runs in a Machine, and
-  the caller certificate is renewed at the app's start alone.
+  owner turns protection on with, runs setup again. The app calls no
+  Machine API and holds no caller certificate to renew any more
+  (garam-bot ADR 0096 decision 7).
+- `internal/egress/` runs the PC's egress gateway, `sluice`, on its own
+  as the owner's process (garam-bot ADR 0096 decision 5), from the
+  program beside the app's or on PATH, of the release whose `egressapi`
+  and `sealed` modules the app links. Its folder is
+  `$XDG_STATE_HOME/garam/egress` (`bot/api/egresssocket`), mode 0700
+  with `keys/` and `sock/`, and the gateway makes its key there the
+  first time (`--create-key`). `Gateway` sets the gateway's whole table
+  on its control socket (`PUT /v1/table`): each bot given and allowed
+  an HTTP secret or a model key is a workspace known by its own proxy
+  and LLM sockets in `sock/`, each copy a secret of the caller `garam`
+  named by `secret.GatewayName`, its value sealed with `sealed` to the
+  first key `GET /v1/keys` answers, under every other field of it; a
+  model key is an `llm` secret with its model API, models and limits.
+  Each bot binds `secret.StandIn` to each copy, which the bot sends in
+  place of the value, and its engine as its model key. It then writes
+  each bot's destination list in `sock/` (the HTTP secrets' sites),
+  which the daemon's host sandbox sends through the bot's proxy socket
+  (`hostworkspace.Config.EgressGateway`). `internal/secret/` sets the
+  table after an add, a change, a removal, a give and a take-back, so
+  a take-back drops that bot's copy at once, answers a table the
+  gateway refused as `gatewayRefused` with the hub's step kept, and
+  `SyncGateway` sets it at every start. A site that is an address is
+  refused before anything is sent; a secret of another kind is not
+  put; a model key kept from before a key had to name its models has
+  no copy, and `SyncGateway` answers `secret.ErrNoModels` naming it.
+  Where the app finds no gateway program, the hub asks nothing of a
+  gateway.
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside
@@ -438,21 +429,20 @@ The app around them is [desktop-app.md](./desktop-app.md).
   once the owner confirms; it changes no name and no value, and gives
   and takes back none. Under each bot given a model key it shows, by
   model, the requests, the tokens in and out and the requests refused
-  that mvmd's LLM gateway reported for that bot's binding, since when,
+  that the egress gateway recorded for that bot's binding, since when,
   and the last limit it reached, as information that never counts
   toward a plan; a bot with no report shows nothing (ADR-0304).
-- `mvmd.Events` reads the `machine.llm-usage` and `machine.llm-limit`
-  events from the Machine API's event log (`GET .../events`) as
-  garam's caller, reading the log's JSON itself since the client
-  library skips the gateway's fields; a binding is the copy name
-  `secret.GatewayName` of one bot's model key. `app.LLMUsage` reads
-  the whole log at the app's start and each minute after, beside the
-  daemon's link, into `secret.Ledger`, which sums each binding's usage
-  by model in memory and keeps the last limit reached; a cursor the log
-  no longer keeps starts it again from the log's start, so nothing is
-  counted twice. `secret.Service.List` puts each bot's usage on its use
-  of a model key. Nothing of it reaches `hub.db` or a plan limit
-  (ADR-0304).
+- `egress.Gateway.Usage` reads the gateway's records (`GET
+  /v1/records`, by epoch and the last sequence kept) and keeps their
+  `llmUsage` and `llmLimit` records of the caller `garam`; a binding
+  is the copy name `secret.GatewayName` of one bot's model key.
+  `app.LLMUsage` reads them at the app's start and each minute after
+  into `secret.Ledger`, which sums each binding's usage by model in
+  memory and keeps the last limit reached, and has the gateway forget
+  each page it kept (`DELETE /v1/records`); a gateway started again
+  numbers its records anew under another epoch, so nothing is counted
+  twice. `secret.Service.List` puts each bot's usage on its use of a
+  model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
   `list_secrets`, `send_with_secret`,
@@ -746,19 +736,12 @@ platform's, in [organizations.md](./organizations.md) and
   amending ADR 0225 and 0249; ADR 0258).
 - Leaving forgets the row, its registered bots and, where it was
   current, the choice; this PC's bots, chats and documents stay.
-- A bot an organization asked the person to create is hosted on this PC
-  once they accept (ADR-0315). `internal/hostedbot/` keeps each hosting
-  and its state (hosting, stopped, returned), with its SQLite code in
-  `sqlite/`; it approves the PC, makes the local bot from the request's
-  SOUL alone, tags and contains it, spends the approval for the
-  supervisor credential, which the keyring alone holds next to the
-  bootstrap secret until that is spent, and reports the isolation, in
-  the registered bots' order, so a retry makes no second bot. A stop
-  halts the bot and keeps its supervisor; giving it back revokes the
-  supervisor and removes the bot, its tag and its keyring entries.
-  Leaving an organization gives its hosted bots back. A hosted bot
-  stands as an active registered bot in the rule table, the permission
-  rule, the owner's tools and the material records.
+- No organization's bot is hosted on this PC: an organization asks no
+  member for a bot, and the owner applies to register their own ([ADR-0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)).
+  An owner's bot may ask for that with the hub tool
+  `apply_to_register`, which keeps an owner ask showing the SOUL; the
+  application is sent through `RegisteredBotService.Request` only when
+  the owner chooses to send it.
 - `internal/app/`'s `OrganizationService` binds the overview (current,
   joined, joinable while signed in), joining, choosing, ending a bot's registration and leaving. It reads the account
   through `AccountOrganizations`, over `internal/account/`, which the
@@ -803,7 +786,7 @@ platform's, in [organizations.md](./organizations.md) and
   the folders a PC shares with an
   organization wait for document folders (#2503).
 
-- `internal/registeredbot/` keeps each registration (requested, invited,
+- `internal/registeredbot/` keeps each registration (requested,
   active, ended) and carries it: accepting makes a second local bot
   seeded with the SOUL alone, issues the bot's credential last and
   keeps it in the keyring under `registered-bot/<id>`; a carrier

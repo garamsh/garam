@@ -47,6 +47,9 @@ type daemonConfig struct {
 	// The host folder of the further Claude accounts, one Claude Code configuration folder each,
 	// which the person signs in to (ADR 0077); it needs no userLoginDir.
 	claudeAccountsDir string
+	// The folder of the PC's egress gateway, which the desktop app runs (bot ADR 0096 decision 5);
+	// at a PC, empty is egresssocket.DefaultDir().
+	egressGatewayDir string
 	// The uids the place names as its login's (T-5); none, no peer reaches a login.
 	loginUIDs []int
 	// A file whose presence turns developer mode on, read once at the start (ADR 0078).
@@ -92,13 +95,13 @@ func newDaemonCommand() *cobra.Command {
 	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
 	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", defaultSandboxEntrypoint, "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
 	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", defaultSandboxACPEntrypoint, "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
-	flags.StringVar(&cfg.sandbox.engineLoginDir, "engine-login-dir", "", "the folder that holds the owner's own login for each of codex and opencode, one folder of the harness's name each, made with the engine's own login command (ADR 0064); a host sandbox workspace of a harness gets a private copy of its folder alone")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
 	flags.StringVar(&cfg.developerModeFile, "developer-mode-file", "", "a file whose presence starts the daemon in developer mode as --sandbox-developer-mode does, read once at the start; the package names the one `garam-bot developer-mode on` writes as root (ADR 0078)")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
 	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder of the further Claude accounts, one Claude Code configuration folder each that the person signs in to with `claude auth login`; a claude-code workspace of the host sandbox sees the folder of the account the daemon chose, read-write, and a Bot can move between accounts at its next start; the daemon reads, copies and renames no file in them (ADR 0070, ADR 0077); needs no --user-login-dir")
+	flags.StringVar(&cfg.egressGatewayDir, "egress-gateway-dir", "", "the folder of the PC's egress gateway, sluice run by the desktop app: a host sandbox workspace sends each destination the gateway serves for its Bot through the Bot's socket there (bot ADR 0096); at a pc, empty is $XDG_STATE_HOME/garam/egress; only at a pc")
 	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc")
 	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused")
 
@@ -268,29 +271,19 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 		return daemon.Options{}, err
 	}
 	opts.LoginOwners = cfg.loginUIDs
-	// The host sandbox's engines are signed in with the engine's own device login, into the folder
-	// --engine-login-dir names (ADR 0068).
+	// Another engine runs on the PC's own login folder, which it renews itself (ADR 0099): the
+	// daemon signs none in and keeps no account of it.
 	if cfg.claudeAccountsDir != "" {
 		if err := checkClaudeAccountsDir(cfg.claudeAccountsDir); err != nil {
 			return daemon.Options{}, err
 		}
 	}
-	if cfg.claudeAccountsDir != "" || (sandbox && cfg.sandbox.engineLoginDir != "") {
-		opts.Accounts = accounts.Open(cfg.sandbox.engineLoginDir, nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
+	if cfg.claudeAccountsDir != "" {
+		opts.Accounts = accounts.Open(nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
 		if opts.Accounts.Keeps(hostworkspace.ClaudeHarness) {
 			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{})
 		}
-		if sandbox && cfg.sandbox.engineLoginDir != "" {
-			for _, h := range engineLoginHarnesses {
-				runner, err := engineLoginRunner(cfg, h)
-				if err != nil {
-					return daemon.Options{}, err
-				}
-				opts.LoginHarnesses = append(opts.LoginHarnesses, runner)
-			}
-		}
 	}
-	opts.LoginChecks = len(opts.LoginHarnesses) > 0
 	return opts, nil
 }
 

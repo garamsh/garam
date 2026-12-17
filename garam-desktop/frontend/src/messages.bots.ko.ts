@@ -17,21 +17,12 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "state.unresponsive": "응답 없음",
   "state.failed": "시작하지 못함",
 
-  "usage.title": "봇 사용량",
-  "usage.used": "사용한 봇 시간",
-  "usage.hours": "이번 달 {limit}시간 중 {used}시간",
-  "usage.usedUp":
-    "이번 달 실행 시간을 모두 사용해 다음 달까지 봇이 중지됩니다. 한도를 올리려면 운영자에게 요청하세요.",
-  "usage.close": "한도에 가까워졌습니다.",
+  "usage.title": "봇 멈춤",
+  "usage.none": "이번 달에 멈춘 봇 작업 공간이 없습니다.",
   "usage.notices": "알림",
-  "usage.warning": "경고",
-  "usage.limit": "한도에 도달함",
-  "usage.stopped": "봇 중지됨: 이번 달 실행 시간을 모두 사용함",
-  "usage.concurrentBotCap":
-    "{bot} 실행 거부됨: 요금제의 동시 실행 봇 수를 넘음",
   "usage.egressLimit": "{bot} 작업 공간 중지됨: 허용된 네트워크 사용량을 넘음",
-  "usage.diskFull": "{bot} 작업 공간 중지됨: 요금제가 주는 디스크를 가득 채움",
-  "usage.readFailed": "봇 사용량을 읽지 못했습니다: {reason}",
+  "usage.diskFull": "{bot} 작업 공간 중지됨: 디스크를 가득 채움",
+  "usage.readFailed": "봇 멈춤을 읽지 못했습니다: {reason}",
 
   "botConnectors.title": "커넥터",
   "botConnectors.none": "아직 커넥터가 없습니다.",
@@ -43,44 +34,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",
   "botConnectors.readFailed": "커넥터를 읽지 못했습니다: {reason}",
 
-  "botCluster.title": "있는 곳",
-  "botCluster.pc": "이 PC에 있습니다. 그대로 실행됩니다.",
-  "botCluster.cluster":
-    "기본 클러스터에 격리되어 선언되어 있습니다. 마지막으로 보낸 설정 그대로입니다.",
-  "botCluster.signIn": "이 봇을 기본 클러스터에 올리려면 로그인하세요.",
-  "botCluster.place": "기본 클러스터에 올리기",
-  "botCluster.update": "현재 설정을 클러스터에 보내기",
-  "botCluster.remove": "기본 클러스터에서 내리기",
-  "botCluster.placed": "기본 클러스터에 올렸습니다.",
-  "botCluster.removed":
-    "기본 클러스터에서 내렸습니다. 봇은 이 PC에 남아 있습니다.",
-  "botCluster.keeps":
-    "이 PC의 봇은 그대로이며 기억, 받은 편지함, 파일도 남습니다. 클러스터에는 봇의 정체, 에이전트, 접속할 수 있는 사이트가 갑니다.",
-  "botCluster.stayed": "클러스터가 담을 수 없어 이 PC에 남은 것:",
-  "botCluster.hub": "허브의 도구",
-  "botCluster.tools": "이 PC에서 제공하는 도구",
-  "botCluster.secrets": "이 PC에 보관된 비밀",
-  "botCluster.services": "이 PC의 서비스",
-  "botCluster.accounts": "이 PC에 로그인된 하네스 계정",
-  "botCluster.workspace":
-    "클러스터가 정하는 홈 작업 공간의 크기와 파일 보존 기간",
-  "botCluster.leftTitle": "아직 기본 클러스터에 있는 봇",
-  "botCluster.left":
-    "{name}은(는) 기본 클러스터에 선언되어 있지만 이 PC에는 그 이름의 봇이 없습니다.",
-  "botCluster.leftTakeOff": "기본 클러스터에서 {name} 내리기",
-  "botCluster.where": "올릴 곳",
-  "botCluster.default": "기본 클러스터",
-  "botCluster.clusterAt":
-    "직접 등록한 클러스터 {cluster}에 선언되어 있습니다. 마지막으로 보낸 설정 그대로입니다.",
-  "botCluster.placeAt": "{cluster}에 올리기",
-  "botCluster.removeAt": "{cluster}에서 내리기",
-  "botCluster.placedAt": "{cluster}에 올렸습니다.",
-  "botCluster.removedAt":
-    "{cluster}에서 내렸습니다. 봇은 이 PC에 남아 있습니다.",
-  "botCluster.readFailedAt": "{cluster}을(를) 읽지 못했습니다: {reason}",
-  "botCluster.placeFailed": "올리지 못했습니다: {reason}",
-  "botCluster.removeFailed": "내리지 못했습니다: {reason}",
-  "botCluster.readFailed": "기본 클러스터를 읽지 못했습니다: {reason}",
   "botPermissions.title": "권한",
   "botPermissions.senders": "{name}에게 닿을 수 있는 대상",
   "botPermissions.noSenders": "상시 허용한 대상이 아직 없습니다.",
@@ -137,6 +90,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
 
   "newBot.title": "개인 비서를 만듭니다",
   "newBot.titleNew": "새 봇",
+  "newBot.keepRunning":
+    "계속 켜 두려면 조직 봇으로 만드세요(혼자인 조직도 됩니다).",
   "newBot.name": "이름",
   "newBot.purpose": "무엇을 위한 봇인가요?",
   "newBot.purposeHint": "한 주의 일정을 정리해 줍니다",

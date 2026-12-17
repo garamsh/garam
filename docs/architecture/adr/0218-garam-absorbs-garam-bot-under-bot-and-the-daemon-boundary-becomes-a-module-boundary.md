@@ -1,6 +1,8 @@
 # ADR 0218: garam absorbs garam-bot under bot/ and the daemon boundary becomes a module boundary
 
-> Status: accepted
+> Status: accepted; the repository boundary is superseded by
+> [ADR-0334](./0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md),
+> which moves the server to garam-server
 > Date: 2026-12-08
 
 The owner's direction of 2026-12-08 (sauce). Reverses the 2026-11-24 and

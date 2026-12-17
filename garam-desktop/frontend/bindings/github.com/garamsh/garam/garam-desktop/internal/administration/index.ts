@@ -7,7 +7,6 @@ export type {
     AuditRecord,
     Bot,
     BotAccess,
-    BotRequest,
     Check,
     Cluster,
     Computers,

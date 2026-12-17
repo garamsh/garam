@@ -1,0 +1,22 @@
+# lib/pluginregistry
+
+Reads a workspace plugin's versions from its OCI registry, for the screen
+that installs plugins on an organization's bot (garam#3002, garam-bot ADR
+0098). A plugin is a devcontainer Feature built by mvmd into an OCI
+artifact (mvmd ADR 0122): its config blob carries the Feature's id,
+version and option schema.
+
+- `Registry.Versions` lists a repository's tags (`tags/list`) and reads
+  each tag's manifest and config blob, newest version first. A tag whose
+  manifest is not a plugin, such as a signature's, is left out.
+- `Registry.Resolve` reads one tag, so the bot's declaration pins its
+  digest when it is saved.
+- `Cache` keeps a read for a few minutes and answers the last read,
+  marked stale, where the registry cannot be reached.
+- `Defaults` is garam's list (`defaults.json`): node, python, go, rust,
+  and docker and display, which the template image holds and which are
+  shown as included. The registry the defaults are published under is a
+  setting of the caller, `Default.Repository(prefix)`.
+
+It pulls no layer and verifies no signature; mvmd does both. Run
+`make -C lib/pluginregistry ci`.

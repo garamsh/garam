@@ -18,20 +18,11 @@ type Service interface {
 	// name.
 	Computers(ctx context.Context, id string) (Computers, error)
 
-	// BotRequests answers the bots id asked its members to create,
-	// newest first.
-	BotRequests(ctx context.Context, id string) ([]BotRequest, error)
-	// RequestBot asks the member user (a GRN) to create a bot.
-	RequestBot(ctx context.Context, id, user, name, soul string) (BotRequest, error)
-	// WithdrawBotRequest takes back a request nobody answered.
-	WithdrawBotRequest(ctx context.Context, id, request string) (BotRequest, error)
 	// Registrations answers the bot registrations of id in every
 	// state, newest first.
 	Registrations(ctx context.Context, id string) ([]Registration, error)
 	// Registration answers one registration with the SOUL it carries.
 	Registration(ctx context.Context, id, slug string) (Registration, error)
-	// InviteBot invites the member user (a GRN) to register a bot.
-	InviteBot(ctx context.Context, id, user, name string) (Registration, error)
 	// ApproveBot accepts a member's offer: soulVersion is the version
 	// the administrator read, and the organization refuses another.
 	ApproveBot(ctx context.Context, id, slug string, soulVersion int) (Registration, error)
@@ -102,32 +93,6 @@ func (s *service) Computers(ctx context.Context, id string) (Computers, error) {
 	return Computers{Clusters: clusters, Bots: bots}, nil
 }
 
-func (s *service) BotRequests(ctx context.Context, id string) ([]BotRequest, error) {
-	if !s.account.SignedIn(ctx) {
-		return nil, ErrSignedOut
-	}
-	all, err := s.account.BotRequests(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].CreatedAt.After(all[j].CreatedAt) })
-	return all, nil
-}
-
-func (s *service) RequestBot(ctx context.Context, id, user, name, soul string) (BotRequest, error) {
-	if !s.account.SignedIn(ctx) {
-		return BotRequest{}, ErrSignedOut
-	}
-	return s.account.RequestBot(ctx, id, user, name, soul)
-}
-
-func (s *service) WithdrawBotRequest(ctx context.Context, id, request string) (BotRequest, error) {
-	if !s.account.SignedIn(ctx) {
-		return BotRequest{}, ErrSignedOut
-	}
-	return s.account.WithdrawBotRequest(ctx, id, request)
-}
-
 func (s *service) Registrations(ctx context.Context, id string) ([]Registration, error) {
 	if !s.account.SignedIn(ctx) {
 		return nil, ErrSignedOut
@@ -145,13 +110,6 @@ func (s *service) Registration(ctx context.Context, id, slug string) (Registrati
 		return Registration{}, ErrSignedOut
 	}
 	return s.account.Registration(ctx, id, slug)
-}
-
-func (s *service) InviteBot(ctx context.Context, id, user, name string) (Registration, error) {
-	if !s.account.SignedIn(ctx) {
-		return Registration{}, ErrSignedOut
-	}
-	return s.account.InviteBot(ctx, id, user, name)
 }
 
 func (s *service) ApproveBot(ctx context.Context, id, slug string, soulVersion int) (Registration, error) {

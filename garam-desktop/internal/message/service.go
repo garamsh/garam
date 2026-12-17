@@ -106,6 +106,11 @@ type Service interface {
 	// gives the bot its task again as the owner's chat. An ask answered
 	// before is ErrUnknown.
 	AnswerAsk(ctx context.Context, id string, choice Choice) (Ask, error)
+	// AskToRegister keeps bot's ask that the owner send o, an
+	// application to register one of the owner's bots with an
+	// organization. Nothing is sent until the owner answers it with
+	// ChoiceRegister, with the SOUL in view (ADR-0335).
+	AskToRegister(ctx context.Context, bot string, o Offer) (Ask, error)
 
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
@@ -130,18 +135,34 @@ type service struct {
 	participants Participants
 	permission   Permission
 	bots         Bots
-	now          func() time.Time
+	// registrar sends an application the owner confirmed; nil sends
+	// none.
+	registrar Registrar
+	now       func() time.Time
+}
+
+// Option sets what a service is given beyond NewService's arguments.
+type Option func(*service)
+
+// WithRegistrar has the service send through r the applications the
+// owner confirms.
+func WithRegistrar(r Registrar) Option {
+	return func(s *service) { s.registrar = r }
 }
 
 // NewService returns the Service over its parts, which tells the time
 // by now.
 func NewService(
 	repository Repository, participants Participants, permission Permission, bots Bots,
-	now func() time.Time,
+	now func() time.Time, options ...Option,
 ) Service {
-	return &service{
+	s := &service{
 		repository: repository, participants: participants, permission: permission, bots: bots, now: now,
 	}
+	for _, o := range options {
+		o(s)
+	}
+	return s
 }
 
 func (s *service) Send(ctx context.Context, d Draft) (Message, error) {

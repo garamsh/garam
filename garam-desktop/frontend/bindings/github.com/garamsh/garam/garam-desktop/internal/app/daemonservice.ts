@@ -6,8 +6,8 @@
  * its client cannot reach while it is down, moves an earlier system
  * service's state to it once the person agrees, admits this account to
  * a daemon run as a system service, sets whether it runs the host
- * sandbox's workspaces in developer mode, and gives it this account's
- * own login of an engine.
+ * sandbox's workspaces in developer mode. It gives the daemon no login:
+ * a bot's engine runs on the PC's own login (garam-bot ADR 0099).
  * @module
  */
 
@@ -27,20 +27,6 @@ import * as $models from "./models.js";
  */
 export function Admit(): $CancellablePromise<$models.DaemonAdmit> {
     return $Call.ByID(3055182182);
-}
-
-/**
- * ImportEngineLogin gives the PC's daemon this account's own login of
- * harness, codex or opencode, which the person signed in to with the
- * engine's own command. The app reads the login as this account and
- * hands it to `garam-bot engine-login import` on its standard input,
- * through pkexec, which asks for the person's password once; the
- * daemon's folder is its account's, which the app cannot write
- * (garam-bot ADR 0089, ADR-0306). Neither the login nor any part of it
- * is logged or answered.
- */
-export function ImportEngineLogin(harness: string): $CancellablePromise<$models.DaemonEngineLogin> {
-    return $Call.ByID(2577188199, harness);
 }
 
 /**

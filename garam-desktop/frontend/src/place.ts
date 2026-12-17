@@ -16,7 +16,6 @@ import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop
 import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
-import { clusterCore } from "./cluster";
 import { coworkCore } from "./cowork";
 import { organizationCore } from "./organization";
 import { registeredBotCore } from "./registeredBots";
@@ -28,7 +27,6 @@ import { workspaceCore } from "./workspaceKind";
 export {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   ListingState,
   AccountsState,
   LoginState,
@@ -50,7 +48,6 @@ export type DaemonStart = app.DaemonStart;
 export type MemoryView = app.MemoryView;
 export type DaemonAdmit = app.DaemonAdmit;
 export type DaemonDeveloperMode = app.DaemonDeveloperMode;
-export type DaemonEngineLogin = app.DaemonEngineLogin;
 export type StopAnswer = app.StopAnswer;
 // A Bot of the place read whole, which a change is written from.
 export type BotSettings = place.Described;
@@ -117,7 +114,6 @@ export const core = {
   ...organizationCore,
   ...coworkCore,
   ...registeredBotCore,
-  ...clusterCore,
   ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),
   // What the PC's daemon says of itself, or why it says nothing.
@@ -136,11 +132,6 @@ export const core = {
   // mode or no longer, and restarts it.
   setDeveloperMode: async (on: boolean) =>
     await DaemonService.SetDeveloperMode(on),
-  // Asks, with the person's password, for the daemon to take this
-  // account's own login of the engine, codex or opencode, which the
-  // core reads and the page never sees.
-  importEngineLogin: async (harness: string) =>
-    await DaemonService.ImportEngineLogin(harness),
   // Calls open with the Bot a clicked notification names, and answers
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>

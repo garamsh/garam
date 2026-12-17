@@ -2,13 +2,11 @@ import type { Core } from "./place";
 import {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   ListingState,
   MemoryState,
   StartOutcome,
 } from "./place";
 import { stubAccount } from "./stubAccount";
-import { stubCluster } from "./stubCluster";
 import { stubCowork } from "./stubCowork";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
@@ -26,7 +24,6 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   ...stubOrganization,
   ...stubCowork,
   ...stubRegisteredBots,
-  ...stubCluster,
   ...stubWorkspace,
   listBots: async () => ({
     state: ListingState.ListingRead,
@@ -60,10 +57,6 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
-    detail: "",
-  }),
-  importEngineLogin: async () => ({
-    outcome: EngineLoginOutcome.EngineLoginImported,
     detail: "",
   }),
   onOpenBot: () => () => {},

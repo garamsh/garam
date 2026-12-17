@@ -68,7 +68,7 @@ describe("garamFetch", () => {
     );
 
     // A dependency garam needs being unreachable arrives as a status
-    // and not as a connection failure (`platform/api/openapi.yaml`
+    // and not as a connection failure (`api/openapi.yaml`
     // §info), and its body names no cause: it is the same outage to a
     // caller.
     server.use(
@@ -221,7 +221,7 @@ describe("refusal", () => {
     );
     // The control: the same answer to an operation with no sentence of
     // its own for it reads the generic one.
-    expect(refusal(notFound, "approveBotEnrollment").message).toBe(
+    expect(refusal(notFound, "withdrawBotEnrollment").message).toBe(
       refusal(notFound).message,
     );
   });

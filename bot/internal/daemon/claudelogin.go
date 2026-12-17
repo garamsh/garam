@@ -23,7 +23,7 @@ const claudeLoginMessage = "a Claude account is a Claude Code configuration fold
 // (bot ADR 0077).
 type ClaudeSigner interface {
 	// SignInFolder starts the sign-in in dir. The run it answers is a LoginDeviceSignIn that shows no
-	// code, and whose Wait answers an empty digest. An error means no sign-in started.
+	// code. An error means no sign-in started.
 	SignInFolder(ctx context.Context, dir string) (LoginSignIn, error)
 }
 
@@ -87,10 +87,10 @@ type codelessRun struct{ LoginSignIn }
 
 func (codelessRun) UserCode() string { return "" }
 
-func (c codelessRun) Wait(func()) (string, error) {
+func (c codelessRun) Wait(func()) error {
 	c.End()
 
-	return "", errors.New("the sign-in is not one that ends by itself")
+	return errors.New("the sign-in is not one that ends by itself")
 }
 
 // claudeAccountRun is a Claude sign-in in an account's folder. An account the run made is removed
@@ -107,36 +107,33 @@ type claudeAccountRun struct {
 	done bool
 }
 
-// Wait waits for the person to finish the login and answers no digest: the daemon reads no login
-// (bot ADR 0077). A sign-in that does not complete removes the folder it made.
-func (c *claudeAccountRun) Wait(verifying func()) (string, error) {
-	_, err := c.LoginDeviceSignIn.Wait(verifying)
-	if err != nil {
+// Wait waits for the person to finish the login: the daemon reads no login (bot ADR 0077, ADR 0097).
+// A sign-in that does not complete removes the folder it made.
+func (c *claudeAccountRun) Wait(verifying func()) error {
+	if err := c.LoginDeviceSignIn.Wait(verifying); err != nil {
 		c.discard()
-		return "", err
+		return err
 	}
 	c.mu.Lock()
 	if c.made != "" {
 		if err := c.store.Complete(c.harness, c.made); err != nil {
 			c.mu.Unlock()
 			c.discard()
-			return "", errors.New("the account could not be listed after its sign-in")
+			return errors.New("the account could not be listed after its sign-in")
 		}
 	}
 	c.done = true
 	c.mu.Unlock()
 	c.s.afterAccountChange(c.harness)
 
-	return "", nil
+	return nil
 }
 
 // End ends the run and removes the folder it made unless the sign-in completed. It takes no lock of
 // the service: the session's end announces the change (LOGIN-8).
-func (c *claudeAccountRun) End() bool {
-	ended := c.LoginDeviceSignIn.End()
+func (c *claudeAccountRun) End() {
+	c.LoginDeviceSignIn.End()
 	c.discard()
-
-	return ended
 }
 
 func (c *claudeAccountRun) discard() {

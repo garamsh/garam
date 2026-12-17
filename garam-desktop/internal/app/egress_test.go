@@ -84,7 +84,7 @@ func TestEgressNarrower_DeniesTheHostsTheOrganizationDeniesOfARegisteredBotAlone
 	registered := listed{all: []registeredbot.Registration{
 		active("Reviewer", "reg"),
 		active("Not yet made", "missing"),
-		{Name: "Waiting", Bot: "waiting", State: registeredbot.StateInvited},
+		{Name: "Waiting", Bot: "waiting", State: registeredbot.StateRequested},
 		{Name: "Ended", Bot: "gone", State: registeredbot.StateEnded},
 	}}
 	// "personal" is no registered bot: no registration lists it, so it is

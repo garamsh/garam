@@ -34,7 +34,7 @@ const ClaudeCode = "claude-code"
 // The refusals of a login a caller acts on (LOGIN-1 to LOGIN-8, T-5).
 var (
 	// ErrNoLogin is a place that keeps no login for the harness: a
-	// daemon started without a login store (LOGIN-1).
+	// daemon that runs no sign-in of it (LOGIN-1).
 	ErrNoLogin = errorx.New(errorx.KindNotFound,
 		"the place keeps no login for the harness")
 	// ErrLoginForbidden is a login the daemon serves to another account
@@ -100,7 +100,7 @@ func (c *Client) StartBotLogin(ctx context.Context, harness, bot string) (Login,
 }
 
 // AnswerLogin hands the session id the code the person pasted and
-// answers the login once the daemon has verified it (LOGIN-6). The code
+// answers the login once the sign-in has taken it (LOGIN-6). The code
 // is sent once and held nowhere: it is in no error this returns.
 func (c *Client) AnswerLogin(ctx context.Context, harness, id, code string) (Login, error) {
 	body, err := json.Marshal(v1alpha1.LoginCode{ID: id, Code: code})

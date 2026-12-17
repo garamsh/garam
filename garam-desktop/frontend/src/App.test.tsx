@@ -24,14 +24,12 @@ import { toMenu } from "./shellTesting";
 import { stubCowork } from "./stubCowork";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
-import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubWorkspace } from "./workspaceKind";
 import {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   type Bot,
   type Core,
   Fault,
@@ -88,7 +86,6 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubOrganization,
   ...stubCowork,
   ...stubRegisteredBots,
-  ...stubCluster,
   listBots: async () => ({
     state: ListingState.ListingRead,
     bots: await listBots(),
@@ -119,10 +116,6 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     detail: "",
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
-  importEngineLogin: async () => ({
-    outcome: EngineLoginOutcome.EngineLoginImported,
-    detail: "",
-  }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",
@@ -159,29 +152,6 @@ const rows = () =>
       "list",
     ).children,
   ].map((row) => row.textContent);
-
-test("lists a bot left on the default cluster that this PC no longer holds", async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-  render(
-    <App
-      core={{
-        ...coreOf(async () => [bot("helper")]),
-        clusterBots: async () => [
-          { name: "helper", generation: 1 },
-          { name: "gone", generation: 2 },
-        ],
-      }}
-    />,
-  );
-  toBots();
-
-  expect(
-    await screen.findByText(/gone is declared on the default cluster/),
-  ).toBeTruthy();
-  expect(
-    screen.queryByText(/helper is declared on the default cluster/),
-  ).toBeNull();
-});
 
 test("lists each bot with one state word", async () => {
   await show([

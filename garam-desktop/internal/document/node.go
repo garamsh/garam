@@ -17,7 +17,8 @@ import (
 // A personal space's Cowork is a tree of nodes kept on this PC
 // (ADR-0290), in the format of an organization's (platform ADR-0287),
 // whose rules this file copies: platform/internal is the platform
-// module's own and the desktop module cannot import it. Every node is a
+// module's own, in garam-server, and the desktop module cannot import
+// it. Every node is a
 // markdown body plus properties, and its path, the names from the top
 // joined by "/", is its key. Only a drawer holds children; a drawer is a
 // folder and a database at once, whose fields its children's properties

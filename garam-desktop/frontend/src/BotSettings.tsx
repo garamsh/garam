@@ -3,7 +3,6 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Automations } from "./Automations";
-import { BotCluster } from "./BotCluster";
 import { BotConnectors } from "./BotConnectors";
 import { BotInstructions } from "./BotInstructions";
 import { BotIsolationStatus } from "./BotIsolationStatus";
@@ -75,7 +74,6 @@ export function BotSettings({
           changed={changed}
         />
         <BotIsolationStatus key={`isolation-${name}`} core={core} bot={name} />
-        <BotCluster core={core} bot={name} />
       </Section>
       <Section title={t("settings.connectors")}>
         <BotConnectors core={core} bot={name} />

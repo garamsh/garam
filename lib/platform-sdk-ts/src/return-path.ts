@@ -42,10 +42,9 @@ export const DEFAULT_RETURN_PATH: Record<HandoffApp, string> = {
  * an absolute path with no host, inside `/console` for the console,
  * well-formed and at most `MAX_RETURN_PATH_BYTES` in UTF-8, with no
  * backslash, control character or dot segment.
- * `platform/internal/api/return_path.go` holds the same rule for the
- * provider sign-in, and
- * `platform/internal/api/testdata/return-path-vectors.json` is the
- * table both are tested against.
+ * garam-server's `platform/internal/api/return_path.go` holds the same
+ * rule for the provider sign-in, and `api/return-path-vectors.json` is
+ * the table both are tested against.
  */
 export function safeReturnPath(
   value: unknown,
@@ -74,8 +73,8 @@ export function safeReturnPath(
 /**
  * Whether `path` holds a `.` or `..` segment before its query, written
  * plainly or percent-encoded, which a browser's URL parser resolves. A
- * fragment counts as path, as `platform/internal/api/return_path.go`
- * states.
+ * fragment counts as path, as garam-server's
+ * `platform/internal/api/return_path.go` states.
  */
 function hasDotSegment(path: string): boolean {
   return path

@@ -11,8 +11,9 @@ import (
 // LoginService signs the place's Bots in to Claude: it reads and drives
 // the place's claude-code login over interface 12 (LOGIN-1 to LOGIN-8).
 // The code the person pastes passes through it to the daemon once and
-// is kept nowhere; the token the sign-in makes never reaches the app,
-// since the daemon writes it to the place's store (LOGIN-7, ADR 0058).
+// is kept nowhere; the login the sign-in makes reaches neither the app
+// nor the daemon, since Claude Code writes it into its own folder and
+// nothing of garam reads it (LOGIN-7, bot ADR 0077 and 0097).
 type LoginService struct {
 	client *place.Client
 }
@@ -35,8 +36,8 @@ const (
 	LoginRead LoginState = "read"
 	// LoginDaemonOlder is a daemon older than the logins' release.
 	LoginDaemonOlder LoginState = "daemonOlder"
-	// LoginNone is a place that keeps no login: a daemon started
-	// without a login store.
+	// LoginNone is a place that keeps no login: a daemon that runs no
+	// Claude sign-in.
 	LoginNone LoginState = "none"
 	// LoginForbidden is a login the daemon serves to another account,
 	// or to none.
@@ -77,7 +78,7 @@ func (s *LoginService) Start(ctx context.Context) (LoginAnswer, error) {
 }
 
 // Answer hands the sign-in id the code the person pasted, and answers
-// the login once the daemon has verified it.
+// the login once Claude Code reports itself signed in.
 func (s *LoginService) Answer(ctx context.Context, id, code string) (LoginAnswer, error) {
 	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
 		return s.client.AnswerLogin(ctx, place.ClaudeCode, id, code)

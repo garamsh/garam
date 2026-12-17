@@ -4,6 +4,14 @@ Current architecture of the system and the decisions behind it. This
 file is the index; workers read it before touching code, the PM keeps it
 honest.
 
+> **The server is garam-server's.** Since
+> [ADR-0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)
+> the folders `platform/`, `platform-web/`, `site-web/`, `policy/`,
+> `deploy/` and `lib/policy-sdk-go/` are in the private repository
+> garamsh/garam-server, and the API specifications are this
+> repository's `api/`. Where this document names one of those folders,
+> it describes garam-server's tree; #3047 rewrites it for this one.
+
 ## Structure
 
 - **Responsibility documents** (one `.md` per domain or concern, e.g.
@@ -369,8 +377,8 @@ on hosted runners.
   Dockerfile, which record the pair as
   `org.opencontainers.image.revision` and `…version` — so
   `docker image inspect -f '{{json .Config.Labels}}'` names the
-  commit whose `platform/api/openapi.yaml` and
-  `platform/api/machine.yaml` a caller of that deployment meets. **A
+  commit whose `api/openapi.yaml` and
+  `api/machine.yaml` a caller of that deployment meets. **A
   label is what the build claimed and not a property of the bytes.**
   Nothing derives it from the layers, so this replaces an unenforced
   step with a readable one rather than removing it: a release tag is
@@ -409,8 +417,8 @@ on hosted runners.
   accounted for below. A runner with four cores has a third of those and
   slower ones. `platform/internal/` holds 33 of the module's 40 Go
   packages; the seven outside it are `platform/cmd/garam`, the three
-  generated from `platform/api/openapi.yaml`,
-  `platform/api/machine.yaml` and `platform/proto/`, and `migrations`,
+  generated from `api/openapi.yaml`,
+  `api/machine.yaml` and `platform/proto/`, and `migrations`,
   `platform/tests/e2e` and `platform/tests/integration`, which hold test
   files only (`go list ./... | grep -v /internal/`). So triggering on
   changes under it would exclude a pull request that changes Go outside
@@ -1122,7 +1130,7 @@ ADRs:
   naming a certificate authority; supersedes 0118's kept-rows clause
 - [0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)
   — the CLI derives a command for every browser API operation from
-  `platform/api/openapi.yaml`, with one grammar, output contract and set
+  `api/openapi.yaml`, with one grammar, output contract and set
   of exit codes, and writes a secret answer to a file at mode 0600 alone
 - [0123](./adr/0123-an-agent-calls-the-browser-api-and-the-cli-as-itself-authorized-by-its-own-policies.md)
   — a bot calls the browser API and the garam CLI as itself, with a
@@ -2143,12 +2151,10 @@ ADRs:
   built in part (#2765)
 - [0250](./adr/0250-a-person-has-a-default-cluster-instance-of-their-own-in-a-namespace-user-id-under-the-same-plan-table.md)
   — a person has a default-cluster instance of their own, written on
-  their first placement and owned through `user_grn`; their bots run in
-  the namespace `user-<id>` that the one `grn.NamespaceOf` gives, under
-  the plan table's personal plan (tentative, settings only), placed
-  through `/me/default-cluster/declarations`; amends 0246 and 0247
-  where they say only organizations hold one; accepted, built in part
-  (#2766; own cluster 0254, desktop #2772)
+  their first placement and owned through the person, their bots in a
+  namespace of their own under the plan table's personal plan; amends
+  0246 and 0247 where they say only organizations hold one; superseded
+  by 0323, and removed (#2988)
 - [0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md)
   — a registered personal bot is a SOUL its owner hands an organization
   by a handshake (requested, invited, active, ended) and nothing else
@@ -2161,12 +2167,11 @@ ADRs:
   part 1)
 - [0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster from the
-  bot's screen through `/me/default-cluster/declarations`, writing the
-  Bot object in the person's `user-<id>` namespace with who the bot is
-  and its bot and hosts, leaving out and saying what a cluster cannot
-  host (the hub, PC-served tools, secrets, services, harness accounts,
-  the home workspace), the bot of this PC unchanged; accepted, built
-  (#2772)
+  bot's screen, writing the Bot object in the person's namespace with
+  who the bot is and its bot and hosts, leaving out and saying what a
+  cluster cannot host (the hub, PC-served tools, secrets, services,
+  harness accounts, the home workspace), the bot of this PC unchanged;
+  superseded by 0323, and removed (#2989)
 - [0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
   — a bot reaches no other principal's workspace by path in any
   workspace kind: the host sandbox refuses a read-only path or socket
@@ -2175,10 +2180,10 @@ ADRs:
   accepted (#2778; display #2779, owner's access #2781)
 - [0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)
   — a person registers a cluster of their own by installing
-  `garam-bot-connector` for themselves under `/me/installations`, makes
-  its instances and places a personal bot on one in any namespace,
-  decided by the person with no policy asked, so only an app that
-  requests no action; adds to 0250; accepted (#2771; desktop placement #2787)
+  `garam-bot-connector` for themselves, makes its instances and places
+  a personal bot on one in any namespace, decided by the person with no
+  policy asked, so only an app that requests no action; adds to 0250;
+  superseded by 0323, and removed (#2988)
 - [0255](./adr/0255-a-registered-bot-reads-and-answers-its-mail-with-a-credential-of-its-own-and-the-organization-reads-who-opened-it.md)
   — a registered bot reads, takes and answers its mail with a credential
   of its own (`garam_rbt_`, garam keeps its hash, the owner collects it
@@ -2199,17 +2204,14 @@ ADRs:
   writes once; the member reads it and accepts or refuses; accepting
   creates the bot as a bot of the organization in the transaction
   that records it, kept when the member leaves and listed as the
-  organization's; asking is `iam:bot.request`; accepted, built in part:
-  the platform routes and the organization's screens (#2780; the
-  member's side on the desktop is #2794)
+  organization's; asking is `iam:bot.request`; superseded by ADR-0335
 - [0315](./adr/0315-a-members-acceptance-of-a-bot-request-approves-their-pc-as-its-host-and-leaving-the-organization-revokes-it.md)
   — a member's acceptance of a bot request is the approval of their own
   PC as the bot's host, read again under the membership's lock on every
   enrollment; removing the member revokes their hosts and the bot stays
   the organization's with no host; the supervisor carries its isolation;
-  a stop keeps the supervisor and giving back revokes it; accepted,
-  built in part: the platform, the console and the desktop's hosting
-  (#2837; the acceptance screen is #2794)
+  a stop keeps the supervisor and giving back revokes it; superseded by
+  ADR-0335
 - [0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — accepting a registration makes a second local bot seeded with the
   SOUL alone, its credential in the keyring and its mail carried every
@@ -2489,7 +2491,9 @@ ADRs:
   standard input to `pkexec garam-bot engine-login import <engine>`
   under the package's action `sh.garam.bot.engine-login` (garam-bot ADR
   0089), answering done, no login, refused, no pkexec or failed, and
-  never logging it; accepted (#2702)
+  never logging it; superseded by garam-bot ADR 0097 and ADR 0099: the
+  engine runs on the PC's own login and the desktop hands the daemon
+  none (#2994)
 - [0314](./adr/0314-the-desktop-keeps-a-model-key-for-each-bot-given-it-as-an-llm-secret-of-mvmds-machine-api-and-the-daemon-hands-the-bots-engine-the-llm-gateway-and-a-placeholder-drawn-for-its-machine.md)
   — a model key names 1 to 64 models; the hub keeps a copy of it for
   each bot given it as an llm secret of the Machine API, from spec
@@ -2565,9 +2569,9 @@ ADRs:
 - [0323](./adr/0323-a-personal-bot-runs-only-on-its-owners-pc-and-servers-and-clusters-hold-an-organizations-things-alone.md)
   — a personal bot runs only on its owner's PC, and only an
   organization owns an installation, an instance, a cluster and a
-  declaration on one; the `/me` cluster routes and the namespace
-  `user-<id>` are removed (#2988, #2989); supersedes 0250, 0252 and
-  0254; accepted (#2481)
+  declaration on one; the routes by which a person held a cluster and
+  their bots' namespace on it are removed (#2988, #2989); supersedes
+  0250, 0252 and 0254; accepted (#2481)
 - [0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md)
   — garam.sh offers no bot cluster in the first release: an
   organization's bot runs on a cluster it registered and operates or on
@@ -2585,7 +2589,7 @@ ADRs:
   `about:blank`, `detail` for what `message` was, `kind` and `reason`
   as extensions); a deprecated path answers with `Deprecation` and
   `Sunset` at least ninety days; supersedes 0049 for
-  `platform/api/openapi.yaml`; accepted (#2951)
+  `api/openapi.yaml`; accepted (#2951)
 - [0328](./adr/0328-garam-ships-no-standalone-host-and-a-pc-hosts-a-bot-only-through-a-members-enrollment.md)
   — garam ships no standalone host: `garam standalone`,
   `garam copy-memory`, `internal/workload`, the two Docker suites, the
@@ -2622,3 +2626,17 @@ ADRs:
   garam's own annotation `garam.sh/cluster` the cluster record;
   interface 4's DECL-11 states it (release 0.8.0), and the desktop
   reads the bot from the source; accepted, built (#2276, #2277)
+- [0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)
+  — garam is the public repository of what runs on a user's side and
+  garam-server, the private one, takes it by version; the
+  specifications and the return-path vectors are garam's, in the Go
+  module `api/`, and the Go tools are `tooling/go.mod`'s; replaces the
+  repository boundary of ADR-0125 and ADR-0218; accepted, built (#3014)
+- [0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
+  — an organization asks no member for a bot: an owner applies to
+  register their own and an administrator approves; the creation
+  requests, invitations, `runsOn`, the member-hosted supervisor and
+  standalone enrollment go, and an assistant's `apply_to_register`
+  sends nothing until the owner chooses to on an ask; supersedes
+  ADR-0257 and ADR-0315, and ADR-0251, ADR-0271, ADR-0273, ADR-0323,
+  ADR-0325 and ADR-0328 in part; accepted, built in garam (#2794)

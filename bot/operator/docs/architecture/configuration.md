@@ -20,9 +20,9 @@ How this project's binaries are configured, and which repository owns each value
 | `--bot-image` | The garam-bot runtime image every Bot's Pod runs, by digest. |
 | `--release-namespace`, `--release-name` | The chart's release. A Bot is built only in a namespace whose claim names `<release-namespace>/<release-name>`, and the connector publishes its trust bundle in the release namespace. |
 | `--connector-url` | The connector's bot token server as a Bot's runtime reaches it, the Service in the release namespace. |
-| `--watch-namespaces` | The namespaces the manager caches and acts in. In the release namespace, unless it is one of them, it caches the trust ConfigMap alone, so the chart's Roles name all it reads. Unset caches every namespace, as the manager does in our own system. Among Leases it caches the claim alone either way. |
+| `--watch-namespaces` | The namespaces the manager caches and acts in. In the release namespace, unless it is one of them, it caches the trust ConfigMap alone, so the chart's Roles name all it reads. The chart requires at least one and never the release namespace, and the manager refuses to start with the release namespace among them ([ADR 0114](adr/0114-ship-the-operator-as-a-product-an-organization-installs-on-its-own-cluster-and-watch-no-release-namespace.md)). Unset caches every namespace, as `config/`'s development deployment runs it. Among Leases it caches the claim alone either way. |
 | `--tool-credentials-namespace` | The tool proxy's credentials namespace, `toolProxy.credentialsNamespace`, where the manager writes each Bot's tool Secret and catalog and sweeps a removed Bot's. The chart sets it only where `toolProxy.enabled` is set, and unset the manager copies no tool ([ADR 0105](adr/0105-copy-each-bots-tools-into-its-tool-secret-and-catalog-from-the-manager-and-sweep-a-removed-bots-on-owner-evidence.md)). |
-| `--api-audience` | Repeatable: an audience the API server accepts besides its ServiceAccount issuer, `toolProxy.apiAudiences`, the connector's list. The manager mounts no subject for a federated tool of one, nor of its own `--workspace-audience` or `--bot-token-audience`, the model gateway's or the tool proxy's ([ADR 0106](adr/0106-mount-each-bots-federated-tool-subjects-in-its-pod-and-refuse-the-places-own-audiences-from-one-shared-set.md)). |
+| `--api-audience` | Repeatable: an audience the API server accepts besides its ServiceAccount issuer, `toolProxy.apiAudiences`, the connector's list. The manager mounts no subject for a federated tool of one, nor of its own `--workspace-audience` or `--bot-token-audience`, or the tool proxy's ([ADR 0106](adr/0106-mount-each-bots-federated-tool-subjects-in-its-pod-and-refuse-the-places-own-audiences-from-one-shared-set.md)). |
 | `--controller-bindings-file` | The place's controller bindings, a JSON array of `{name, messageSourceUrl, messageOrigin, trust: {configMap, key}, httpsProxy, noProxy}`, which the chart renders from `controllers` and garam's `connector.garamMachine` into the ConfigMap `<release>-controllers`. A Bot whose `bot.garam.sh/managed-by` names one is given its binding and trust, and any other runs on its inbox. Unset, the place holds no binding ([ADR 0113](adr/0113-give-each-bot-of-a-controller-binding-the-binding-and-its-trust-from-the-charts-controllers.md)). |
 
 - **The overlay for a cluster belongs in the repository that reconciles that cluster; where nothing reconciles it, the overlay lives here under `config/overlays/<environment>/`, and it is removed when something takes it.** A repository that reconciles a cluster does not thereby reconcile this operator in it, and `garamsh/gitops` did not until `garamsh/gitops#239` landed. It does now, so `admin@garam-dev`'s values are that repository's and this repository holds no overlay. Read on `admin@garam-dev` on 2026-09-05: an Argo CD `Application` named `gagent-operator` tracks this repository's `config/default` by path and revision, reports `Synced` and `Healthy`, and holds the manager's Deployment in its resource tree, where `argocd.argoproj.io/tracking-id` names that `Application`. On 2026-09-28 the `Application` tracking it is named `garam-agent-operator`. The annotation is what tells an owner from an applier; `app.kubernetes.io/managed-by: kustomize` is not, because Argo CD renders the same `config/` with the same kustomize and the label is present under either.
@@ -54,29 +54,6 @@ How this project's binaries are configured, and which repository owns each value
 | `--bot-token-service` | The Service in the release namespace the bots' processes reach that server by. The serving certificate names `<service>.<release-namespace>.svc` and `<service>.<release-namespace>.svc.cluster.local` | `garam-connector` |
 | `--bot-token-audience` | The audience a Bot's projected ServiceAccount token names for that server | `garam-connector` |
 | `--trust-configmap` | The ConfigMap in the release namespace the serving certificates are published to, under `ca.crt`. It must exist: the chart creates it empty, and the connector never creates it | `garam-connector-trust` |
-
-### The model gateway
-
-- **The model gateway is configured by flags, and by nothing else.** `cmd/model-gateway/main.go` declares every flag and its default. The connector chart sets them from its release and `modelGateway` values (ADR 0100).
-- **No secret value is a flag.** The provider key is read from the file `--provider-key-file` names, which the chart mounts from the installer's Secret, and is never logged. The signing key is generated by the gateway and kept in the Secret `--signing-key-secret` names.
-
-| Flag | What it names | Default |
-|---|---|---|
-| `--listen-address` | The address of the model surface, and of the issue surface too where `--issue-address` is empty | `:8443` |
-| `--issue-address` | The address of the issue surface, apart from the model surface (T-2) | none |
-| `--namespace` | The gateway's namespace, which holds its signing key's and serving Secrets and its trust ConfigMap | none |
-| `--service` | The Service in `--namespace` the workspaces reach the gateway by, which the serving certificate names | `garam-model-gateway` |
-| `--serving-secret` | The Secret every replica's serving certificate and key are shared in | `garam-model-gateway-serving` |
-| `--trust-configmap` | The ConfigMap the serving certificates are published to | `garam-model-gateway-trust` |
-| `--signing-key-secret` | The Secret the gateway writes its signing key to once | `garam-model-gateway-signing-key` |
-| `--base-path` | The path of the gateway's base URL, below which both surfaces are | none, the root |
-| `--upstream-url` | The provider's API the model surface forwards to | `https://api.anthropic.com` |
-| `--provider-key-file` | The file holding the organization's own provider key | none |
-| `--issuer` | The one ServiceAccount, `<namespace>/<name>`, whose projected token obtains model tokens: the connector's | none |
-| `--bot-burst`, `--bot-every` | Each bot's limit on the model surface | `60`, `1s` |
-| `--issuer-burst`, `--issuer-every` | The issuer's limit on the issue surface | `60`, `1s` |
-| `--bot-calls`, `--calls` | The model calls one bot, and the gateway in all, hold at once | `8`, `32` |
-| `--metrics-address` | The address of the plain HTTP metrics, apart from the TLS surfaces | `:9090` |
 
 ### The tool proxy
 

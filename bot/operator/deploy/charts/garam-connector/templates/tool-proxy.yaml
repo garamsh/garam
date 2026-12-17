@@ -6,7 +6,7 @@
 {{- $credentials := $p.credentialsNamespace -}}
 # Interface 8's tool proxy, which the Pod workspaces call their tools through with their tool tokens and
 # the connector obtains those tokens from (operator ADR 0101). It runs in a namespace of its own, apart
-# from the connector, the manager and the model gateway, so a tool's credential, its signing key and the
+# from the connector and the manager, so a tool's credential, its signing key and the
 # roots it publishes are reachable by no right the chart gives another program. The namespace and the
 # objects the proxy writes are kept on uninstall, so a reinstall keeps every workspace's tool token and
 # trust.
@@ -419,7 +419,7 @@ spec:
     {{- include "garam-connector.dnsEgress" . | nindent 4 }}
     {{- include "garam-connector.apiServerEgress" . | nindent 4 }}
 ---
-# The Pod workspaces' way to the proxy's tool surface (ADR 0101), as to the model gateway's (ADR 0100).
+# The Pod workspaces' way to the proxy's tool surface (ADR 0101).
 # Policies add up, so this one admits that egress beside every workspace's own, and narrows nothing.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

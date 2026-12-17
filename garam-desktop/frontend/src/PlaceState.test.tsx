@@ -15,14 +15,12 @@ import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
-import { stubCluster } from "./stubCluster";
 import { stubOrganization } from "./stubOrganization";
 import { stubCowork } from "./stubCowork";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import {
   AdmitOutcome,
   DeveloperOutcome,
-  EngineLoginOutcome,
   type Core,
   type DaemonStart,
   Fault,
@@ -61,7 +59,6 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubOrganization,
     ...stubCowork,
     ...stubRegisteredBots,
-    ...stubCluster,
     listBots: async () => listing,
     daemonStatus: async () => ({
       state: listing.state,
@@ -86,10 +83,6 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
       detail: "",
     }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
-    importEngineLogin: async () => ({
-      outcome: EngineLoginOutcome.EngineLoginImported,
-      detail: "",
-    }),
     setDeveloperMode: async () => ({
       outcome: DeveloperOutcome.DeveloperChanged,
       detail: "",

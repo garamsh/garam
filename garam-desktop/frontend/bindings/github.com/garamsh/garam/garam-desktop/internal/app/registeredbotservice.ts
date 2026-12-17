@@ -3,8 +3,7 @@
 
 /**
  * RegisteredBotService is what the page does with the bots this PC runs
- * for organizations: it offers one by its SOUL, answers an invitation,
- * reads the record of who opened one, and ends one (ADR-0258).
+ * for organizations: it offers one by its SOUL, reads the record of who opened one, and ends one (ADR-0258).
  * @module
  */
 
@@ -41,25 +40,11 @@ export function AccessStatus(bot: string): $CancellablePromise<botaccess$0.Queue
 }
 
 /**
- * Answer answers an invitation with the SOUL of a bot.
- */
-export function Answer(id: string, o: $models.Offer): $CancellablePromise<registeredbot$0.Registration> {
-    return $Call.ByID(2990455538, id, o);
-}
-
-/**
  * End ends the registration with the organization. The bot is removed
  * from this PC: what it built belongs to the organization.
  */
 export function End(id: string): $CancellablePromise<void> {
     return $Call.ByID(928447645, id);
-}
-
-/**
- * Invitations lists the organizations' invitations to the owner.
- */
-export function Invitations(): $CancellablePromise<registeredbot$0.Registration[] | null> {
-    return $Call.ByID(2229947940);
 }
 
 /**

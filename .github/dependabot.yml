@@ -9,32 +9,22 @@
 # repository — a published component, container image or tool version.
 # A reference to something this repository builds itself is not one:
 # nothing published it, so there is no upstream release for a mover to
-# propose. That is what leaves the garam:local and garam-web:local
-# images in deploy/local/minikube/garam.yaml and migrate-job.yaml off
-# the list, correctly recording nothing, while the alpine image beside
-# them in the same file is on it.
+# propose. The server's pins went to garam-server with its folders
+# (ADR-0334).
 #
-# Fifteen pins meet both tests. Twelve record the absence at their own
-# site, so the list is checked against the tree rather than trusted:
+# Nine pins meet both tests. Six record the absence at their own site,
+# so the list is checked against the tree rather than trusted:
 #
-#   - HELM in deploy/charts/Makefile and CNPG_MANIFEST in
-#     deploy/local/Makefile
-#   - machine.copyImage in deploy/charts/garam/values.yaml, the one pin
-#     in that file: image.server.tag and image.web.tag are empty
-#   - the key-material container's image in
-#     deploy/local/minikube/garam.yaml
-#   - imageName in deploy/local/minikube/postgres.yaml
-#   - CVC5_VERSION and its digests in policy/Makefile
 #   - NFPM, linuxdeploy and the AppImage runtime, the last two with a
 #     digest, in garam-desktop/Makefile, and the Arch, Debian and Fedora
 #     test images, each with a digest, in tooling/make/test-images.mk
 #
 # Each says at the pin that no bot proposes a bump and no scheduled
 # review is named, so it is the PM's to move under AGENTS.md §Roles. A
-# thirteenth such record, or a pin without one, is what this list going
+# seventh such record, or a pin without one, is what this list going
 # stale looks like.
 #
-# Three record it here instead: platform/go.mod's `go` directive, which
+# Three record it here instead: tooling/go.mod's `go` directive, which
 # the gomod entry never edits; `packageManager`, pinned to pnpm@11.11.0
 # in the root package.json and in each web package's, a file JSON gives
 # no comment syntax; and pnpm-lock.yaml at the root, which is generated.
@@ -53,73 +43,16 @@
 # at commit 98786d7814bb4f7199ca3cdb08350b6180b82983.
 version: 2
 updates:
-  # deploy/local/Dockerfile, Dockerfile.policy and
-  # Dockerfile.web.
-  #
-  # Covers a newer tag for each, rewriting the tag and the digest
-  # together.
-  #
-  # Does not cover: a CVE with no newer tag, because the docker
-  # ecosystem receives version updates and not security updates; a base
-  # republished under the same tag, which can be treated as already
-  # current while the tag is unchanged; deploy/local/docker-compose.yml,
-  # which is kept only if it parses as a Kubernetes resource and it does
-  # not; and deploy/local/minikube/, which is a subdirectory and is not
-  # searched.
-  #
-  # It also moves only the FROM line. platform/go.mod's `go` directive
-  # names the same Go version Dockerfile does, policy/rust-toolchain.toml's channel the same
-  # Rust version as Dockerfile.policy, and platform-web/.nvmrc the same
-  # Node major as Dockerfile.web, so every bump this proposes arrives
-  # half-done and splits the container's toolchain from the repository's
-  # declared version unless the other half lands with it.
-  # `make -C tooling check-toolchain` fails on that split (#803); it
-  # reads the pairs and not why they are pairs, which is what this
-  # paragraph is for.
-  - package-ecosystem: "docker"
-    directory: "/deploy/local"
-    schedule:
-      interval: "weekly"
-
-  # platform/tests/testprincipal/Dockerfile, the test image (ADR-0092),
-  # whose build stage takes the golang base deploy/local/Dockerfile
-  # does.
-  #
-  # Covers and does not cover what the entry above states, and its bump
-  # arrives half-done the same way: `make -C tooling check-toolchain`
-  # holds this file's tag against go.mod too.
-  - package-ecosystem: "docker"
-    directory: "/platform/tests/testprincipal"
-    schedule:
-      interval: "weekly"
-
-  # deploy/local/docker-compose.yml's images — postgres, openbao
-  # and the alpine policy-tls runs — which the entry above does not
-  # read.
-  #
-  # Covers a newer tag, rewriting the tag and the digest together. It
-  # runs the docker ecosystem's own update checker, so the two cases
-  # that entry does not cover are not covered here either.
-  #
-  # Proposes no postgres major: the minikube cluster and the deployments
-  # run the major this file pins, and a bump crossing it moves them all
-  # together (the comment at the pin), which no pull request here can do.
-  - package-ecosystem: "docker-compose"
-    directory: "/deploy/local"
-    schedule:
-      interval: "weekly"
-    ignore:
-      - dependency-name: "postgres"
-        update-types: ["version-update:semver-major"]
-
   # bot/build/*.Dockerfile, bot/operator/Dockerfile and
   # bot/operator/build/*.Dockerfile (ADR-0218), the images the bot
   # release publishes, and bot/operator/test/e2e/connector/peers.Dockerfile,
   # the end-to-end suite's stand-ins, which no release carries.
   #
-  # Covers and does not cover what the first docker entry states: the
-  # tag-moved case only, with no security-update channel and no
-  # guaranteed digest refresh under an unchanged tag
+  # Covers a newer tag for each, rewriting the tag and the digest
+  # together. Does not cover a CVE with no newer tag, because the docker
+  # ecosystem receives version updates and not security updates, or a
+  # base republished under the same tag, which can be treated as already
+  # current while the tag is unchanged
   # (bot/docs/architecture/deployment.md §Images and tags carries the
   # gap). Each directory is its own, because the ecosystem does not
   # search subdirectories.
@@ -152,15 +85,13 @@ updates:
     schedule:
       interval: "weekly"
 
-  # platform/go.mod's requirements, the seven generator pins, the two
-  # linter pins and the mutation tester among them.
+  # tooling/go.mod's tool directives (ADR-0334): oapi-codegen, the one
+  # generator, goimports and the two linter pins.
   #
-  # Covers a newer version for every direct requirement, and for each
-  # tool-directive module named below. Go marks a tool directive's
-  # module `// indirect`, because no package here imports it, and the
-  # default rule reaches direct requirements only — so each is named.
-  # protoc-gen-go needs no name: it ships in google.golang.org/protobuf,
-  # which this module requires directly.
+  # Covers a newer version for each tool-directive module named below.
+  # Go marks a tool directive's module `// indirect`, because no package
+  # here imports it, and the default rule reaches direct requirements
+  # only — so each is named.
   #
   # Does not cover: every other indirect requirement, including the ones
   # a named tool brings, which move only when that tool's own bump moves
@@ -168,52 +99,34 @@ updates:
   # a tool directive added later, which is reached only once its module
   # is named here.
   #
-  # It also edits manifests and runs no generator. Bumping a module the
-  # tool block names moves the generator itself, so what `make gen`
-  # writes can stop matching the committed output and the bump arrives
-  # half-done: google.golang.org/protobuf 1.36.11 to 1.36.12 (#682)
-  # moved protoc-gen-go's version stamp in two files under
-  # platform/proto/gen/, while mockery 3.7.3 to 3.7.4 (#681) moved
-  # nothing. The bump itself does not say which of the two it is;
-  # `make check-gen` does, and the regenerated output belongs in the
-  # same change as the bump.
-  #
-  # The two linter pins are outside that: actionlint and shfmt write no
-  # output this repository commits, so `check-gen` says nothing about a
-  # bump of either and what reads it is `make lint` (#840). gremlins is
-  # outside it for the same reason, and further outside still: no
-  # whole-set name runs it, so what reads a bump of it is
-  # `make -C platform mutation`, which a person invokes (#875).
+  # It also edits manifests and runs no generator. Bumping oapi-codegen
+  # moves the generator itself, so what `make gen` writes can stop
+  # matching the committed output; `make check-gen` says whether it did,
+  # and the regenerated output belongs in the same change as the bump.
+  # actionlint and shfmt write no output this repository commits, so
+  # `check-gen` says nothing about a bump of either and what reads it is
+  # `make lint` (#840).
   - package-ecosystem: "gomod"
-    directory: "/platform"
+    directory: "/tooling"
     schedule:
       interval: "weekly"
     allow:
-      - dependency-type: "direct"
-      - dependency-name: "github.com/bufbuild/buf"
-      - dependency-name: "github.com/go-gremlins/gremlins"
       - dependency-name: "github.com/oapi-codegen/oapi-codegen/v2"
       - dependency-name: "github.com/rhysd/actionlint"
-      - dependency-name: "github.com/sqlc-dev/sqlc"
-      - dependency-name: "github.com/vektra/mockery/v3"
       - dependency-name: "golang.org/x/tools"
-      - dependency-name: "google.golang.org/grpc/cmd/protoc-gen-go-grpc"
       - dependency-name: "mvdan.cc/sh/v3"
 
   # The requirements of the Go libraries under lib/, of connector, of garam-cli
   # (ADR-0132, ADR-0133): the tests' assertion library, the generated
   # clients' runtime, and the client CLI's command, YAML and MCP
-  # libraries. The platform module replaces each library it imports
-  # with its folder and requires several of the same modules itself, so
-  # this entry and the one above move them apart; whichever lands
-  # second takes the other's version with `go work sync`.
+  # libraries.
   - package-ecosystem: "gomod"
     directories:
       - "/connector"
       - "/lib/errorx"
       - "/lib/grn"
+      - "/lib/pluginregistry"
       - "/lib/platform-sdk-go"
-      - "/lib/policy-sdk-go"
       - "/lib/session"
       - "/garam-cli"
     schedule:
@@ -240,37 +153,3 @@ updates:
       go-modules:
         patterns:
           - "*"
-
-  # policy/Cargo.toml's [workspace.dependencies], with the Cargo.lock
-  # beside it.
-  #
-  # Does not cover a dependency only Cargo.lock names, which moves when
-  # what requires it moves, under the default rule that reaches direct
-  # dependencies alone.
-  #
-  # cedar-policy-symcc requires one exact cedar-policy, so the group
-  # moves the two in one pull request or neither resolves.
-  - package-ecosystem: "cargo"
-    directory: "/policy"
-    schedule:
-      interval: "weekly"
-    groups:
-      cedar:
-        patterns:
-          - "cedar-policy*"
-
-  # The channel policy/rust-toolchain.toml pins. The ecosystem is read
-  # from data/reusables/dependabot/supported-package-managers.md in
-  # github/docs at commit 5ecebc9f4d708c7cfda4d3ba80224815dd6a7f1d, and
-  # the file it reads from rust_toolchain/lib/dependabot/rust_toolchain/
-  # file_fetcher.rb in dependabot/dependabot-core at commit
-  # fdbe8b342118a62ac97da47e824666df11046fec.
-  #
-  # Does not cover what names the same version elsewhere:
-  # docs/convention/stack-rust.md's "Checked against" line, and
-  # deploy/local/Dockerfile.policy's FROM line, which the docker entry
-  # above moves and `make -C tooling check-toolchain` holds against it.
-  - package-ecosystem: "rust-toolchain"
-    directory: "/policy"
-    schedule:
-      interval: "weekly"

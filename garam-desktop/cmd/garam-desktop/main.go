@@ -17,6 +17,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
@@ -78,6 +79,10 @@ func main() {
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	chats := app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn)
+	// The page's offers, and the ones the owner sends from the Inbox at a
+	// bot's ask, go through one service (ADR-0335).
+	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
+	hub.Applications.Through(registeredBots)
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -94,7 +99,6 @@ func main() {
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
 			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
-			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(chats),
@@ -102,10 +106,10 @@ func main() {
 			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			application.NewService(app.NewConnectorService(hub.Connectors)),
 			application.NewService(app.NewSecretService(hub.Secrets)),
-			application.NewService(app.NewMvmdService(hub.Mvmd, hub.Secrets)),
-			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, usage: hub.LLMUsage}),
+			application.NewService(app.NewMvmdService(hub.Mvmd)),
+			application.NewService(&mvmdStart{host: hub.Mvmd, secrets: hub.Secrets, gateway: gatewayProcess(), usage: hub.LLMUsage}),
 			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
-			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, hosted: hub.Hosted, access: hub.Access,
+			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local)}),
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations, automations)),
@@ -123,17 +127,15 @@ func main() {
 			})),
 			application.NewService(app.NewOrgCoworkService(signedIn)),
 			application.NewService(app.NewDocumentAskService(documentask.New(cowork, hub.Registered, chats, signedIn, signedIn))),
-			application.NewService(app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))),
-			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, app.Leaving(hub.Registered, hub.Hosted))),
-			application.NewService(app.NewBotRequestService(signedIn)),
-			application.NewService(app.NewHostedBotService(hub.Hosted)),
+			application.NewService(registeredBots),
+			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			application.NewService(app.NewOrgMailService(signedIn)),
 			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			application.NewService(app.NewShopService(signedIn)),
 			application.NewService(app.NewMakerService(signedIn)),
 			application.NewService(&scheduler{automations: hub.Automations}),
 			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
-			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.HomeEngineLogins{}, app.UserDaemonFolders())),
+			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
 			application.NewService(botNotes),
 		},
 		Assets: application.AssetOptions{
@@ -200,8 +202,9 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge, Login: current.Username,
-		Registered: account.RegisteredBots{Client: signedIn}, Hosted: account.HostedBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
+		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
+		EgressDir: egresssocket.DefaultDir(),
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

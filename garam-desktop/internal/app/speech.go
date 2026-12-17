@@ -119,15 +119,6 @@ func startWords(t Tongue, bot string) (title, body string) {
 	return bot + " couldn't start", "Open garam to see why."
 }
 
-// usageStopWords words the stop of an organization's bots on the
-// default bot cluster for the month's run time.
-func usageStopWords(t Tongue, org string) (title, body string) {
-	if t == Korean {
-		return org + " 봇 중지됨", "이번 달 실행 시간을 모두 사용해 기본 봇 클러스터의 봇이 중지되었습니다. 한도를 올리려면 운영자에게 요청하세요."
-	}
-	return org + " bots stopped", "The month's run time on the default bot cluster is used up. Ask your operator to raise the limit."
-}
-
 // egressStopWords words the stop of bot's workspace in org, which its
 // place made for the workspace's egress and keeps until an
 // administrator starts it again (garam#2902).
@@ -139,24 +130,13 @@ func egressStopWords(t Tongue, org, bot string) (title, body string) {
 }
 
 // diskFullWords words the stop of bot's workspace in org, which its
-// place made because the workspace filled the disk the organization's
-// plan gives it, and keeps until an administrator starts it again
-// (garam#2747).
+// place made because the workspace filled its disk, and keeps until an
+// administrator starts it again (garam#2747).
 func diskFullWords(t Tongue, org, bot string) (title, body string) {
 	if t == Korean {
-		return org + "의 " + bot + " 작업 공간 중지됨", "작업 공간이 요금제가 주는 디스크를 가득 채워 중지되었습니다. 봇 페이지에서 확인하세요."
+		return org + "의 " + bot + " 작업 공간 중지됨", "작업 공간이 디스크를 가득 채워 중지되었습니다. 봇 페이지에서 확인하세요."
 	}
-	return bot + "'s workspace stopped in " + org, "Its workspace filled the disk the organization's plan gives it and was stopped. Check it on the bot page."
-}
-
-// concurrentBotCapWords words the refusal of bot in org past the cap of
-// concurrent bots the organization's plan admits on the default bot
-// cluster (garam#2744).
-func concurrentBotCapWords(t Tongue, org, bot string) (title, body string) {
-	if t == Korean {
-		return org + "의 " + bot + " 실행 거부됨", "조직의 요금제가 허용하는 동시 실행 봇 수를 넘어 기본 봇 클러스터가 이 봇을 실행하지 않았습니다. 다른 봇을 지우거나 요금제를 올리세요."
-	}
-	return bot + " refused in " + org, "The organization's plan admits no more concurrent bots on the default bot cluster, so this bot was not run. Delete another bot or raise the plan."
+	return bot + "'s workspace stopped in " + org, "Its workspace filled its disk and was stopped. Check it on the bot page."
 }
 
 // chatWords words a chat from sender, a reply when replied.

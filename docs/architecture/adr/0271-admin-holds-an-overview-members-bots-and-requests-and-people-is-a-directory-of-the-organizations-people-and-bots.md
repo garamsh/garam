@@ -1,6 +1,6 @@
 # ADR 0271: Admin holds an overview, members, bots and requests, and People is a directory of the organization's people and bots
 
-> Status: accepted
+> Status: accepted; superseded in part by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 > Date: 2026-12-13
 
 Drafted for #2809 (the rest of it after ADR-0260's shell), which Part of

@@ -65,7 +65,7 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	now := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	repository := &kept{all: map[string]registeredbot.Registration{
 		"r1": {ID: "r1", Organization: "acme", Name: "Ada", State: registeredbot.StateActive, Bot: "b1", Credentialed: true},
-		"r2": {ID: "r2", Organization: "acme", Name: "Invited", State: registeredbot.StateInvited},
+		"r2": {ID: "r2", Organization: "acme", Name: "Waiting", State: registeredbot.StateRequested},
 		"r3": {ID: "r3", Organization: "beta", Name: "Other", State: registeredbot.StateActive, Bot: "b3"},
 		"r4": {ID: "r4", Organization: "acme", Name: "Done", State: registeredbot.StateEnded, Removed: true},
 	}}
@@ -85,6 +85,6 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	assert.Equal(t, registeredbot.StateActive, repository.all["r3"].State, "another organization's registration stays")
 	assert.Equal(t, []string{"acme/b1"}, h.untagged)
 	assert.Equal(t, []string{"b1"}, h.removed)
-	assert.ElementsMatch(t, []string{"acme/Ada", "acme/Invited"}, h.ended, "the owner is told of each, and not again of the one that ended before")
+	assert.ElementsMatch(t, []string{"acme/Ada", "acme/Waiting"}, h.ended, "the owner is told of each, and not again of the one that ended before")
 	assert.ElementsMatch(t, []string{"r1", "r2"}, creds.deleted)
 }

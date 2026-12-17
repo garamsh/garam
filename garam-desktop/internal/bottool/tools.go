@@ -117,6 +117,7 @@ var tools = append([]Tool{
 			`"required":["connector"],"additionalProperties":false}`),
 	},
 	askOwnerTool,
+	applyTool,
 }, slices.Concat(secretTools[:], documentTools[:], coworkTools[:])...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
@@ -229,6 +230,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.askOwner(ctx, c)
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
+	case ApplyToRegister:
+		value, err = s.applyToRegister(ctx, c)
 	case ListSecrets:
 		value, err = s.listSecrets(ctx, c)
 	case SendWithSecret:

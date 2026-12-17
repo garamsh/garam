@@ -251,9 +251,6 @@ func (signedOutPlatform) Registrations(context.Context, string) ([]registeredbot
 func (signedOutPlatform) Get(context.Context, string, string) (registeredbot.Remote, error) {
 	return registeredbot.Remote{}, errSignedOut
 }
-func (signedOutPlatform) Answer(context.Context, string, string, registeredbot.Offer) (registeredbot.Remote, error) {
-	return registeredbot.Remote{}, errSignedOut
-}
 func (signedOutPlatform) End(context.Context, string, string) error { return errSignedOut }
 func (signedOutPlatform) SetIsolation(context.Context, string, string, string) error {
 	return errSignedOut
@@ -318,8 +315,8 @@ type standings interface {
 
 // lateRegistrations is orgpolicy.Registered over registrations that are
 // made after the service asking for them. An organization's decisions
-// bind a registered bot by its registration; the standing of every bot
-// of an organization, the hosted ones too, is standing's.
+// bind a registered bot by its registration, and standing tells where
+// it stands.
 type lateRegistrations struct {
 	registered registeredbot.Service
 	standing   standings
@@ -365,8 +362,7 @@ func (l *lateRegistrations) Standing(ctx context.Context, bot string) (permissio
 }
 
 // RegisteredBotService is what the page does with the bots this PC runs
-// for organizations: it offers one by its SOUL, answers an invitation,
-// reads the record of who opened one, and ends one (ADR-0258).
+// for organizations: it offers one by its SOUL, reads the record of who opened one, and ends one (ADR-0258).
 type RegisteredBotService struct {
 	registered registeredbot.Service
 	access     botaccess.Service
@@ -400,16 +396,6 @@ type Offer struct {
 // administrator reads it and accepts or refuses.
 func (s *RegisteredBotService) Request(ctx context.Context, org string, o Offer) (registeredbot.Registration, error) {
 	return s.registered.Request(ctx, org, s.offer(ctx, o))
-}
-
-// Invitations lists the organizations' invitations to the owner.
-func (s *RegisteredBotService) Invitations(ctx context.Context) ([]registeredbot.Registration, error) {
-	return s.registered.Invitations(ctx)
-}
-
-// Answer answers an invitation with the SOUL of a bot.
-func (s *RegisteredBotService) Answer(ctx context.Context, id string, o Offer) (registeredbot.Registration, error) {
-	return s.registered.Answer(ctx, id, s.offer(ctx, o))
 }
 
 // List answers this PC's registrations, with the state the organization
@@ -489,8 +475,8 @@ type registeredBots struct {
 	registered standings
 }
 
-// Registered says whether bot is one registered with an organization or
-// hosted for one, in whatever state. The tools of the owner's
+// Registered says whether bot is one registered with an organization,
+// in whatever state. The tools of the owner's
 // documents, products, orders, connectors and secrets are not served it.
 func (r registeredBots) Registered(ctx context.Context, bot string) (bool, error) {
 	_, _, found, err := r.registered.Standing(ctx, bot)

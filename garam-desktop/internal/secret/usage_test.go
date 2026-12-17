@@ -35,9 +35,6 @@ func TestLedger_SumsEachBindingsUsageByModel(t *testing.T) {
 		},
 	}, l.Of("b1"))
 	assert.Equal(t, []secret.ModelUsage{}, l.Of("b3"), "a binding no event named has no usage")
-
-	l.Reset()
-	assert.Equal(t, []secret.ModelUsage{}, l.Of("b1"), "a reset forgets every count")
 }
 
 // A model key lists, on each bot given it, the usage of that bot's own

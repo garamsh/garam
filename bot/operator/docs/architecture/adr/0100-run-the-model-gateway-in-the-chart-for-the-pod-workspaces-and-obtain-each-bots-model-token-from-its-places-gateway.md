@@ -1,6 +1,6 @@
 # ADR 0100: Run the model gateway in the chart for the Pod workspaces, and obtain each Bot's model token from its place's gateway
 
-> Status: accepted; decision 7's Pod place with no tool issuer superseded in part by ADR-0103
+> Status: replaced by garam-bot ADR 0096 (garam#2993): garam runs no model gateway, and the chart renders none
 > Date: 2026-11-29
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

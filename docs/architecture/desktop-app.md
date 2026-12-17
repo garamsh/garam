@@ -448,19 +448,12 @@ Claude accounts.
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
 replacing it. For an engine the owner signs in to with its own command
-(codex, opencode), the card says the command and the
-`garam-bot engine-login import` that hands the daemon that login, and
-beside it a button that runs the import. The core reads the login as the
-person, Codex's `auth.json` in `$CODEX_HOME` (`~/.codex` by default) or
-what `opencode auth export` prints, and hands it on standard input to
-`pkexec garam-bot engine-login import <engine>` under the package's
-polkit action `sh.garam.bot.engine-login`, which asks for an
-administrator's password once and writes the daemon's own folder as its
-account (garam-bot ADR 0089). The card says what that came to as the
-admit does: done, refused, no pkexec, failed with what garam-bot said,
-and, where the person has not signed in with the engine's command yet,
-that command. The login is passed through and never logged, shown or
-kept (ADR-0306, #2702).
+(codex, opencode), the card says the bot uses this PC's own login of
+the engine, as the person uses it, and names that command for a PC not
+signed in yet. The app hands the daemon no login: the engine runs on
+the PC's own login folder (garam-bot ADR 0099), and garam keeps, copies
+and puts in no subscription token (garam-bot ADR 0097, which supersedes
+ADR-0306, #2994).
 
 A bot made where the PC's default workspace is a container or a mvmd
 machine works inside that workspace, so its Claude Code signs in there
@@ -540,40 +533,21 @@ choices. The app sets that choice per bot and for the PC.
 
 ## Where a bot lives
 
-A personal bot lives on its owner's PC alone, and the choice of a
-cluster below is in the code until #2989 removes it
+A personal bot lives on its owner's PC alone
 ([ADR-0323](./adr/0323-a-personal-bot-runs-only-on-its-owners-pc-and-servers-and-clusters-hold-an-organizations-things-alone.md)).
 An organization's bot lives on a cluster the organization registered or
 on a desktop connected to it, with no default cluster offered
 ([ADR-0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md),
 #2996).
 
-A bot lives on this PC, and a signed-in person may also place it on
-their own instance of the default cluster
-([ADR-0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md))
-or on a cluster they registered, which the bot's screen offers in a
-choice beside the default cluster once there is one
-([ADR-0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)).
-A bot placed on a registered cluster is written under
-`/v1/me/installations/<installation>/instances/<instance>/declarations`
-in the same namespace `user-<id>`.
-
-- The bot's screen has a tab, Where it lives. It says the bot is on this
-  PC as it is, and, once placed, on the default cluster, isolated.
-- Placing writes a Bot object in the namespace `user-<id>` that the
-  platform names the person with, through
-  `/v1/me/default-cluster/declarations`, and sending the settings again
-  writes its next generation. Taking the bot off deletes the
-  declaration. The bot of this PC is never changed by either.
-- The object carries the persona, the bot and the hosts the bot may
-  reach. The hub's tools, other tools served from the PC, secrets,
-  services, harness accounts and the home workspace stay on this PC, and
-  the screen says which of them stayed after each placement.
-- The core keeps no record of placements: the list the platform answers
-  is where a bot is said to live. A placement whose bot is no longer on
-  this PC is listed under the bots, with a button that takes it off. A
-  placement settles the bot's name to one declaration, and a take-off
-  deletes every declaration of it.
+- A bot made on this PC runs on this PC, and its screen offers no other
+  place: the platform has no route that places a person's bot on a
+  cluster (garam-server#24).
+- The new bot card says that a bot kept running is an organization's,
+  and that an organization of one will do.
+- The core keeps no record of where a bot lived. A placement made by an
+  earlier release was the platform's, which deleted it with the routes,
+  so nothing on this PC is moved back.
 
 ## What it holds and what it must not
 

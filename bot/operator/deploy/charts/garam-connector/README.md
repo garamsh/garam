@@ -9,7 +9,8 @@ The chart of garam's operator, which an organization installs on its own cluster
 ```sh
 kubectl -n garam-system create secret generic garam-connector-registration --from-file=token=<token-file>
 kubectl -n garam-system create configmap garam-root --from-file=ca.crt=<garam-root.pem>
-helm install garam bot/operator/deploy/charts/garam-connector --namespace garam-system \
+helm install garam oci://registry.garam.sh/garam/charts/garam-connector --version <version> \
+  --namespace garam-system \
   --set-json 'watchNamespaces=["game-team"]' \
   --set images.manager=<repository>:<tag>@sha256:<digest> \
   --set images.connector=<repository>:<tag>@sha256:<digest> \
@@ -18,6 +19,8 @@ helm install garam bot/operator/deploy/charts/garam-connector --namespace garam-
   --set connector.garamURL=<garam's base URL> \
   --set connector.garamRoot.configMap=garam-root
 ```
+
+The chart and every image are published to `registry.garam.sh` under the operator's release version, pulled with no login, and the release's notes list each image as `<repository>:<version>@sha256:<digest>` (operator ADR 0118). From a checkout, the chart is `bot/operator/deploy/charts/garam-connector`.
 
 `values.yaml` describes every value. The chart refuses an image not given as `<repository>:<tag>@sha256:<digest>`, and a cluster older than `kubeVersion` in `Chart.yaml`.
 

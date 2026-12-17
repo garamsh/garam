@@ -170,7 +170,7 @@ The workspace traps `SIGTERM` and `SIGINT` and calls `GracefulStop`, which waits
 
 Registry: **ECR, `ap-northeast-2`, account `486152169996`.** Each image has one repository, named `<publishing repository>/<image>` (garamsh/aurora ADR 0033, "A repository in `image_publishers` is named `<publishing repository>/<image>`", at `90d9ba9921f27eccb2f517f487cbb74ad412e0bd`), so this project's images are in `garam-bot/<image>` (ADR 0041). Each holds its image's releases and development builds alike, and the tag pattern tells them apart (ADR 0020):
 
-- **Release.** A `v`-prefixed git tag triggers the release workflow, which strips the `v` and pushes the resulting semver (e.g., `0.1.0`). A semver tag is pushed by the release workflow and by nothing else.
+- **Release.** A `v`-prefixed git tag triggers the release workflow, which strips the `v` and pushes the resulting semver (e.g., `0.1.0`). A semver tag is pushed by the release workflow and by nothing else. The operator's release workflow also pushes `runtime`, `workspacefile` and `claude-code` under the operator's version (`0.1.0-dev.N`, `0.1.0-rc.N`, `0.1.0`), beside the images of its own, so one version names everything one installation of its chart pulls (operator ADR 0118); it refuses a version a repository already holds, so the two releases never overwrite each other.
 - **Development.** A contributor builds and pushes by hand to the same repositories, with a tag of the build's commit short SHA (`git rev-parse --short=12`, as `837b80afe272`), never a semver. A semver holds two dots and a short SHA none, so the two patterns cannot meet.
 
 | Image | Local name | Built from | Repository | Role |

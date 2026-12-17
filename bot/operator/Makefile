@@ -405,6 +405,44 @@ chart-check: helm setup-envtest ## Render and install the connector chart, and c
 	HELM="$(HELM)" KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
 		go test -tags chart -count=1 ./test/chart/
 
+# The connector chart as a release publishes it (ADR 0118): packaged under the release's version as both
+# its version and its appVersion, so one version names the chart and the images its release notes list.
+# Chart.yaml's own version is the source's and is not what is published.
+CHART_VERSION ?=
+CHART_PACKAGE_DIR ?= $(LOCALBIN)/chart
+
+.PHONY: chart-package
+chart-package: helm ## Package the connector chart under CHART_VERSION into bin/chart, and push nothing.
+	@test -n "$(CHART_VERSION)" || { echo "chart-package: CHART_VERSION is empty; pass the release version: make chart-package CHART_VERSION=0.1.0-dev.N"; exit 1; }
+	rm -rf "$(CHART_PACKAGE_DIR)"
+	mkdir -p "$(CHART_PACKAGE_DIR)"
+	"$(HELM)" package $(CHART) --version "$(CHART_VERSION)" --app-version "$(CHART_VERSION)" --destination "$(CHART_PACKAGE_DIR)"
+
+# Pushes the connector chart to <CHART_REGISTRY>/garam/charts/garam-connector:<CHART_VERSION> (ADR 0118),
+# after verify-image-ref accepts that reference, which it does only in operator-release.yml's run for that
+# version. CHART_REGISTRY is the configured OCI_REGISTRY, host or host/prefix, and helm pushes with the
+# login the caller left in the docker config. The digest helm reports is compared with the one the
+# registry answers for the tag, read with the standard manifest read, since what a cluster resolves is
+# what the registry stores.
+.PHONY: chart-publish
+chart-publish: ## Push the connector chart under CHART_VERSION to CHART_REGISTRY, and check the digest the registry holds.
+	@test -n "$(CHART_REGISTRY)" || { echo "chart-publish: CHART_REGISTRY is empty; pass the registry, host or host/prefix; nothing pushed"; exit 1; }
+	$(MAKE) verify-image-ref IMAGE_REF='$(CHART_REGISTRY)/garam/charts/garam-connector:$(CHART_VERSION)'
+	$(MAKE) chart-package CHART_VERSION='$(CHART_VERSION)'
+	@set -eu; \
+		ref='$(CHART_REGISTRY)/garam/charts/garam-connector:$(CHART_VERSION)'; \
+		if ! push="$$("$(HELM)" push "$(CHART_PACKAGE_DIR)/garam-connector-$(CHART_VERSION).tgz" 'oci://$(CHART_REGISTRY)/garam/charts' 2>&1)"; then \
+			echo "$$push" >&2; echo "chart-publish: helm push of $$ref failed" >&2; exit 1; \
+		fi; \
+		echo "$$push"; \
+		digest="$$(printf '%s\n' "$$push" | sed -n 's/^Digest: *//p')"; \
+		printf '%s' "$$digest" | grep -Eq '^sha256:[0-9a-f]{64}$$' \
+			|| { echo "chart-publish: helm push answered no sha256 digest for $$ref; read: '$$digest'" >&2; exit 1; }; \
+		stored="$$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$$ref")"; \
+		test "$$stored" = "$$digest" \
+			|| { echo "chart-publish: $$ref holds $$stored in the registry, and helm push reported $$digest" >&2; exit 1; }; \
+		echo "chart-publish: $$ref@$$digest"
+
 ##@ Build
 
 .PHONY: build
@@ -468,11 +506,12 @@ build-images: ## Build the manager's, the connector's and the tool proxy's image
 # Refuses IMAGE_REF where ADR 0078's tag rule forbids its push: under
 # garam/bot/operator-<image>, a release version tag (0.1.0-dev.N, 0.1.0-rc.N or 0.1.0, ADR 0081)
 # outside operator-release.yml's run for that version, and any tag but those or the 12-hex commit
-# hash (#401). Every target that pushes runs it
+# hash (#401). Under garam/charts/garam-connector it refuses everything but a release version in its
+# release run (ADR 0118). Every target that pushes runs it
 # first, and so does operator-release.yml. It stops mistakes, not a determined pusher, since a
 # local shell can export GITHUB_WORKFLOW_REF; IAM stops the rest.
 .PHONY: verify-image-ref
-verify-image-ref: ## Refuse an IMAGE_REF under garam/bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.0-dev.N, 0.1.0-rc.N, 0.1.0) in its release run.
+verify-image-ref: ## Refuse an IMAGE_REF under garam/bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.0-dev.N, 0.1.0-rc.N, 0.1.0) in its release run; under garam/charts/garam-connector, unless it is the latter.
 	go run ./hack/imageref "$(IMAGE_REF)"
 
 # Departs from the scaffold, and a regeneration restores the scaffold's form: it

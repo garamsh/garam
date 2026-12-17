@@ -1,13 +1,18 @@
 name: operator release
 
-# Publishes a release: the manager's image to garam/bot/operator-manager, the
-# connector's to garam/bot/operator-connector and the tool proxy's to
-# garam/bot/operator-tool-proxy (garam-bot ADR 0041), each tagged with the version
-# its git tag names without the bot/operator/v, from a bot/operator/v0.1.0-dev.N,
-# bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0 tag on main (operator ADR 0051, ADR 0081,
-# operator/docs/architecture/delivery.md). Modelled on the in-house agent's release
-# workflow (garamsh/garam-bot@b3c05c2:.github/workflows/release.yml), which garam's
-# shares (garamsh/garam@9a3f8a6:.github/workflows/release.yml, its ADR-0039).
+# Publishes a release to the configured registry, registry.garam.sh where it is deployed (operator ADR
+# 0114 decision 8, ADR 0118), so an organization installs from it alone: the manager's image to
+# garam/bot/operator-manager, the connector's to garam/bot/operator-connector and the tool proxy's to
+# garam/bot/operator-tool-proxy (garam-bot ADR 0041); the bot runtime, the workspace helper and the
+# Claude Code workspace the chart names to garam/bot/runtime, garam/bot/workspacefile and
+# garam/bot/claude-code; and the connector chart to garam/charts/garam-connector. Every one is
+# tagged with the version its git tag names without the bot/operator/v, from a
+# bot/operator/v0.1.0-dev.N, bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0 tag on main (operator
+# ADR 0051, ADR 0081, operator/docs/architecture/delivery.md). Then it creates the tag's release,
+# whose notes list each image as <repository>:<tag>@sha256:<digest> and the chart's reference and
+# digest. Modelled on the in-house agent's release workflow
+# (garamsh/garam-bot@b3c05c2:.github/workflows/release.yml), which garam's shares
+# (garamsh/garam@9a3f8a6:.github/workflows/release.yml, its ADR-0039).
 #
 # Action pins are a full commit SHA with the version it resolved to as the line's
 # last word (ci.md §Verify a pinned dependency before adopting it);
@@ -47,6 +52,12 @@ defaults:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    outputs:
+      # The release notes' list, one `<repository>:<tag>@sha256:<digest>` line per image and one for
+      # the chart, as the read-back step wrote it from the registry.
+      references: ${{ steps.read-back.outputs.references }}
+      version: ${{ steps.version.outputs.version }}
+      registry: ${{ steps.registry.outputs.registry }}
     env:
       # The images this release publishes, by the name that follows
       # garam/bot/operator-: the one list the tag-and-verify, push and read-back
@@ -54,6 +65,12 @@ jobs:
       # also be one `make build-images` builds, since a name with no local image
       # fails at `docker tag` before anything is pushed.
       OPERATOR_IMAGES: manager connector tool-proxy
+      # The bot's images the connector chart names (images.runtime, images.workspaceHelper,
+      # images.agents.claude-code), by the name that follows garam/bot/ and garam-bot-: `make
+      # build-images` in bot/ writes each as garam-bot-<name>:<revision>, and the release pushes it to
+      # garam/bot/<name> under the operator's version, so one version names every image an
+      # installation pulls (ADR 0118).
+      BOT_IMAGES: runtime workspacefile claude-code
     permissions:
       # A job's block replaces the workflow's rather than adding to it. This job
       # writes nothing back to the repository (ci.md §Security baseline).
@@ -118,10 +135,12 @@ jobs:
           exit 1
 
       # Every image is built before any is pushed, through the one entry point
-      # a person also uses (ci.md §One entry point per task); the Makefile owns the
-      # commands and pushes nothing. Each is one linux/amd64 manifest, labelled
-      # with the commit the tag names.
+      # a person also uses (ci.md §One entry point per task); the Makefiles own the
+      # commands and push nothing. Each is one linux/amd64 manifest, labelled
+      # with the commit the tag names. bot/'s target builds the bot's images,
+      # among them the three BOT_IMAGES names.
       - run: make build-images REVISION="$GITHUB_SHA"
+      - run: make -C .. build-images REVISION="$GITHUB_SHA"
 
       # Every step above is reversible, so the registry login comes after them: a
       # build that fails, on any image, fails before anything can be pushed.
@@ -131,50 +150,101 @@ jobs:
           username: ${{ secrets.OCI_REGISTRY_USERNAME }}
           password: ${{ secrets.OCI_REGISTRY_PASSWORD }}
 
-      # The only irreversible step. Every reference passes the rule every push here
-      # passes (#325) and every image is renamed first, so a reference that cannot
-      # be formed or is refused fails before any upload begins. The local names are
-      # the ones build-images writes; a rename there leaves `docker tag` with no
-      # such image, which fails here rather than pushing something else.
+      # Still reversible: before the first push, each repository, the chart's
+      # included, is asked for the version's tag, and only the answer "no such
+      # tag" lets the run go on (ADR 0232 decision 3). A version a repository
+      # already holds, such as a bot/v release of the same name in a bot
+      # repository, and any other answer (the registry unreachable, a read
+      # refused), each stop the run while nothing is published.
       - env:
           REGISTRY: ${{ steps.registry.outputs.registry }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          set -uo pipefail
+          repositories="garam/charts/garam-connector"
+          for image in $OPERATOR_IMAGES; do repositories="$repositories garam/bot/operator-$image"; done
+          for image in $BOT_IMAGES; do repositories="$repositories garam/bot/$image"; done
+          for repository in $repositories; do
+            ref="$REGISTRY/$repository:$VERSION"
+            if answer=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$ref" 2>&1); then
+              echo "$ref: already published as $answer: nothing was published" >&2
+              exit 1
+            fi
+            if ! printf '%s' "$answer" | grep -Eqi 'not found|manifest unknown|name unknown|no such manifest|404'; then
+              echo "$ref: the registry did not answer that the tag does not exist, so nothing was published: $answer" >&2
+              exit 1
+            fi
+          done
+
+      # The irreversible steps. Every reference passes the rule every push here
+      # passes (#325) and every image is renamed first, so a reference that cannot
+      # be formed or is refused fails before any upload begins. The local names are
+      # the ones the two build-images targets write; a rename there leaves `docker
+      # tag` with no such image, which fails here rather than pushing something
+      # else.
+      - id: push
+        env:
+          REGISTRY: ${{ steps.registry.outputs.registry }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
           set -euo pipefail
-          read -ra images <<<"$OPERATOR_IMAGES"
-          for image in "${images[@]}"; do
+          for image in $OPERATOR_IMAGES; do
             make verify-image-ref IMAGE_REF="$REGISTRY/garam/bot/operator-$image:$VERSION"
             docker tag "garam-bot/operator-$image:$GITHUB_SHA" "$REGISTRY/garam/bot/operator-$image:$VERSION"
           done
-          for image in "${images[@]}"; do
+          for image in $BOT_IMAGES; do
+            docker tag "garam-bot-$image:$GITHUB_SHA" "$REGISTRY/garam/bot/$image:$VERSION"
+          done
+          for image in $OPERATOR_IMAGES; do
             docker push "$REGISTRY/garam/bot/operator-$image:$VERSION"
           done
+          for image in $BOT_IMAGES; do
+            docker push "$REGISTRY/garam/bot/$image:$VERSION"
+          done
+
+      # The chart goes last, once every image it is installed with is in the
+      # registry. Its version and appVersion are the release's (ADR 0118), and
+      # the target checks the digest helm reports against the registry's.
+      - id: chart
+        env:
+          REGISTRY: ${{ steps.registry.outputs.registry }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: make chart-publish CHART_REGISTRY="$REGISTRY" CHART_VERSION="$VERSION"
 
       # What the registry holds, read back from the registry: the digest each
       # reference resolves to, which is what a deployment pins (delivery.md), and
       # that the object behind it is one manifest and not an index, so the digest
-      # names the image. It runs after the irreversible step because there is
-      # nothing to read before it, so a failure here means the registry does not
-      # hold what this run meant to publish, never that nothing was published.
+      # names the image or the chart. It runs after the irreversible steps because
+      # there is nothing to read before them, so a failure here means the registry
+      # does not hold what this run meant to publish, never that nothing was
+      # published. It runs whenever a push ran and the run was not cancelled, a
+      # failed push included, so what an earlier push placed is still recorded;
+      # the first reference that holds nothing fails the step there.
       #
       # The read is the standard OCI manifest read, `docker buildx imagetools
       # inspect`. A tag that resolves to nothing fails it, so a missing digest is
       # refused before the media type is read.
-      - env:
+      - id: read-back
+        if: ${{ !cancelled() && (steps.push.outcome == 'success' || steps.push.outcome == 'failure') }}
+        env:
           REGISTRY: ${{ steps.registry.outputs.registry }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          read -ra images <<<"$OPERATOR_IMAGES"
-          for image in "${images[@]}"; do
-            ref="$REGISTRY/garam/bot/operator-$image:$VERSION"
+          repositories=""
+          for image in $OPERATOR_IMAGES; do repositories="$repositories garam/bot/operator-$image"; done
+          for image in $BOT_IMAGES; do repositories="$repositories garam/bot/$image"; done
+          repositories="$repositories garam/charts/garam-connector"
+          references=""
+          for repository in $repositories; do
+            ref="$REGISTRY/$repository:$VERSION"
             if ! fields=$(docker buildx imagetools inspect --format '{{.Manifest.MediaType}} {{.Manifest.Digest}}' "$ref"); then
               echo "$ref: the registry could not be read for that tag" >&2
               exit 1
             fi
             read -r media digest <<<"$fields"
             if ! printf '%s' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
-              echo "$ref: the registry returned no image for that tag" >&2
+              echo "$ref: the registry returned no manifest for that tag" >&2
               exit 1
             fi
             case "$media" in
@@ -186,4 +256,42 @@ jobs:
             esac
             printf '%s@%s\n' "$ref" "$digest"
             printf -- '- `%s@%s`\n' "$ref" "$digest" >> "$GITHUB_STEP_SUMMARY"
+            references="$references- \`$ref@$digest\`"$'\n'
           done
+          {
+            echo 'references<<REFERENCES_END'
+            printf '%s' "$references"
+            echo 'REFERENCES_END'
+          } >> "$GITHUB_OUTPUT"
+
+  # The release notes: each reference the registry answered, so an organization installs from the
+  # notes and the registry alone (ADR 0118). A job of its own, because it is the only thing that
+  # writes back to the repository. It runs only once every image and the chart are published and read
+  # back. A -dev.N or -rc.N release is a pre-release, and no operator release is marked latest, which
+  # is garam's own `v*` release's place.
+  release:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - id: marks
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          prerelease: ${{ steps.marks.outputs.prerelease }}
+          make_latest: false
+          body: |
+            The operator ${{ needs.publish.outputs.version }}, installed from the registry by
+            `helm install <release> oci://${{ needs.publish.outputs.registry }}/garam/charts/garam-connector --version ${{ needs.publish.outputs.version }}`
+            with these references as the chart's `images` values (bot/operator/README.md):
+
+            ${{ needs.publish.outputs.references }}

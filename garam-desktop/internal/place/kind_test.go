@@ -216,3 +216,28 @@ func TestOnMvmd_ReportsABotWhoseHomeIsOfTheMvmdKindAlone(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, on)
 }
+
+func TestThroughGateway_ReportsABotOfTheHostSandboxOrMvmdAndNotOfAContainer(t *testing.T) {
+	serveProviders(t,
+		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
+		v1alpha1.Provider{Name: "container", Ready: true},
+		v1alpha1.Provider{Name: "mvmd", Ready: true},
+	)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+
+	through, err := client.ThroughGateway(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, through, "a bot of the host sandbox")
+
+	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindContainer))
+	through, err = client.ThroughGateway(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, through, "a bot of a container")
+
+	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindMvmd))
+	through, err = client.ThroughGateway(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, through, "a bot of mvmd")
+}

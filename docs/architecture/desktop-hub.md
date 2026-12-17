@@ -391,9 +391,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   Machine API and holds no caller certificate to renew any more
   (garam-bot ADR 0096 decision 7).
 - `internal/egress/` runs the PC's egress gateway, `sluice`, on its own
-  as the owner's process (garam-bot ADR 0096 decision 5), from the
-  program beside the app's or on PATH, of the release whose `egressapi`
-  and `sealed` modules the app links. Its folder is
+  as the owner's process (garam-bot ADR 0096 decision 5), of the
+  release whose `egressapi` and `sealed` modules the app links, which
+  go.mod names as a tool. Every package carries it at
+  `/usr/lib/garam/sluice`, the AppImage at that path in its AppDir, and
+  `FindBinary` looks there, beside the app, then on PATH, in that
+  order. Its folder is
   `$XDG_STATE_HOME/garam/egress` (`bot/api/egresssocket`), mode 0700
   with `keys/` and `sock/`, and the gateway makes its key there the
   first time (`--create-key`). `Gateway` sets the gateway's whole table
@@ -404,10 +407,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   first key `GET /v1/keys` answers, under every other field of it; a
   model key is an `llm` secret with its model API, models and limits.
   Each bot binds `secret.StandIn` to each copy, which the bot sends in
-  place of the value, and its engine as its model key. It then writes
-  each bot's destination list in `sock/` (the HTTP secrets' sites),
-  which the daemon's host sandbox sends through the bot's proxy socket
-  (`hostworkspace.Config.EgressGateway`). `internal/secret/` sets the
+  place of the value, and its engine as its model key; a bot in the
+  host sandbox or on mvmd gets each HTTP secret's stand-in in its
+  environment, a model key's never. It then writes three files of each
+  bot in `sock/`, which the daemon reads
+  (`hostworkspace.Config.EgressGateway`, garam#3059): its destination
+  list (the HTTP secrets' sites), which the host sandbox sends through
+  the bot's proxy socket; the gateway's certificate authority of its
+  workspace (`GET /v1/workspaces/{id}/ca`), which the host sandbox
+  puts beside the host's roots in a bundle the workspace's TLS
+  variables name, so a client there trusts the certificate the gateway
+  makes for a secret's site; and its model keys, each with its model
+  API, copy and stand-in, of which the daemon answers the one of the
+  bot's harness's model API to interface 7, the listener's base URL
+  and the stand-in as the model's key, unless the bot declares a
+  subscription. A file of a bot the table no longer names is removed.
+  `internal/secret/` sets the
   table after an add, a change, a removal, a give and a take-back, so
   a take-back drops that bot's copy at once, answers a table the
   gateway refused as `gatewayRefused` with the hub's step kept, and

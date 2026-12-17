@@ -36,6 +36,7 @@ require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
+	github.com/garamsh/sluice v0.1.0-dev.2 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
@@ -98,3 +99,5 @@ replace (
 	github.com/garamsh/garam/lib/platform-sdk-go => ../lib/platform-sdk-go
 	github.com/garamsh/garam/lib/session => ../lib/session
 )
+
+tool github.com/garamsh/sluice/cmd/sluice

@@ -137,6 +137,7 @@ type ErrorBody struct {
 var Codes = []Code{
 	CodeInvalid, CodeInvalidCredential, CodeInvalidDPoPProof, CodeInvalidKey, CodeUnknownBot, CodeNotFound,
 	CodeNotRunning, CodeDeleting, CodeUnsupported, CodeWaitingForGateway, CodeTemporarilyUnavailable,
+	CodeMachineLimit,
 }
 
 // CheckTokenPath refuses a path FILE-1 does not take: one that is not clean, not under TokenDir, or

@@ -108,6 +108,12 @@ func TestAvailabilityOf_NamesEachReasonFromTheStateTheBotIsDrivenInto(t *testing
 			return withSession(w.Status(), driver.Status())
 		},
 	}, {
+		name: "a workspace the cluster's cap holds", reason: bot.AvailabilityQueued, source: true,
+		status: func(*testing.T) bot.Status {
+			return withSession(bot.WorkspaceStatus{MachineLimited: true},
+				bot.SessionStatus{Reason: bot.ReasonWaitingForWorkspace})
+		},
+	}, {
 		name: "a bot with no workspace", reason: bot.AvailabilityNoWorkspace, source: true,
 		status: func(*testing.T) bot.Status { return bot.Status{State: bot.StateRunning} },
 	}, {

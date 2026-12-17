@@ -5,7 +5,7 @@
 package v1alpha1
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.11.0"
+const SpecRelease = "0.12.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "workspace-access/v1alpha1"
@@ -56,4 +56,7 @@ const (
 	CodeWaitingForGateway Code = "waiting_for_gateway"
 	// CodeTemporarilyUnavailable is a 429 past a limit, or a 503 the server cannot answer now.
 	CodeTemporarilyUnavailable Code = "temporarily_unavailable"
+	// CodeMachineLimit is a place whose cluster holds the workspaces it allows at most, so a create
+	// waits for a slot to free (#2869).
+	CodeMachineLimit Code = "machine_limit"
 )

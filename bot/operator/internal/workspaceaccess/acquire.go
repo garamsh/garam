@@ -197,6 +197,8 @@ func providerError(err error) error {
 		return fmt.Errorf("%w: %w", errNotRunning, err)
 	case errors.Is(err, workspace.ErrInvalid), errors.Is(err, workspace.ErrUnsupported):
 		return fmt.Errorf("%w: %w", errUnsupported, err)
+	case errors.Is(err, workspace.ErrMachineLimit):
+		return fmt.Errorf("%w: %w", errMachineLimit, err)
 	}
 	// ErrConflict among them: the server's names are its own, so a conflict is the server's to cure.
 	return err

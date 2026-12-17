@@ -72,6 +72,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 | 413 | `invalid` | The files' content is above 64 KiB (FILE-1) |
 | 422 | `unsupported` | The server cannot serve the attachment as declared: its form, its class or its harness (WS-1) |
 | 429 | `temporarily_unavailable` | A limit of the bot or of its instance is reached: try again after `Retry-After` (LIMIT-1 to LIMIT-3) |
+| 429 | `machine_limit` | The place's cluster holds the workspaces it allows at most, so the create waits for a slot to free (#2869); try again, the back-off increasing |
 | 503 | `waiting_for_gateway` | The place has no issuer of session tokens, holds no view yet of the tools of a bot that declares tools, or the call carries no subject for a tool WS-1's answer names `federated` (WS-1, WS-2, TOK-1) |
 | 503 | `temporarily_unavailable` | The server, a provider or an issuer cannot answer now: try again after `Retry-After` where it is given |
 
@@ -86,6 +87,7 @@ Interface 3's errors reach the client so:
 | `ErrNotRunning` | 409 `not_running` |
 | `ErrNotFound` | 404 `not_found` on a read, acquire creates |
 | `ErrFileNotFound`, `ErrSnapshotNotFound` | not reachable: interface 7 reads no file and restores no snapshot |
+| `ErrMachineLimit` | 429 `machine_limit` (#2869) |
 | any other failure | 503 `temporarily_unavailable` |
 
 ## Authentication
@@ -272,6 +274,7 @@ Interface 3's errors reach the client so:
 - **A stop by the place** of WS-1 is release 0.8.0: a server answers a workspace its place stopped on its own `stopped` with the place's reason, and starts it no longer. A client of an earlier release reads it as any stopped workspace and acquires it again, which a server of this release answers the same, so it waits as it does for a pending one; a client of this release learns why it waits from `reason`.
 - **A start on a word** of WS-1 is release 0.10.0: a server starts a workspace its place stopped on its own where the Bot's `spec.workspaceStart` is after the stop, and leaves it stopped otherwise, as before. No member is added, and a client reads the started workspace as any other.
 - **The egress gateway** is release 0.11.0 (bot ADR 0096): WS-1's `model.baseUrl` is the gateway's LLM listener, TOK-1's `model` is the placeholder of the place's model route, and `model.trust` is removed. The removal is made before the first release, where the rule above would otherwise ask a new version: no place runs interface 5's model gateway any more, so no server had a trust to answer, and every client is built in this repository. A client of an earlier release writes the placeholder as it wrote the model's token, and its harness sends it to the listener as it sent the token to the gateway.
+- **`machine_limit`** is release 0.12.0 (#2869): a create the place's cluster refuses at its workspace cap is answered 429 `machine_limit`, so a client waits and tries again with an increasing back-off instead of answering the limit as `temporarily_unavailable`. A client of an earlier release acts on the 429 as it does any `temporarily_unavailable` one, waiting and trying again, and loses nothing but the word.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

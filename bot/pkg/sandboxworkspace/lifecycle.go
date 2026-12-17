@@ -52,12 +52,29 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		if apierrors.IsAlreadyExists(err) {
 			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s was made by another creator", v1alpha1.ErrConflict, name)
 		}
+		if isMachineLimit(err) {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s: %w", v1alpha1.ErrMachineLimit, name, err)
+		}
 
 		return v1alpha1.Workspace{}, false, fmt.Errorf("create sandbox %s: %w", name, err)
 	}
 	ws, err := p.Get(ctx, name)
 
 	return ws, err == nil, err
+}
+
+// isMachineLimit says whether err is the place refusing a create with its 429: the cluster's
+// webhook (mvmd#1079) answers metav1.Status{Code: 429, Reason: "machine-limit"} when the cluster
+// holds the workspaces it allows at most, and the create waits until a slot frees (#2869). Other
+// 429s and every other error are not it.
+func isMachineLimit(err error) bool {
+	var status *apierrors.StatusError
+	if !errors.As(err, &status) {
+		return false
+	}
+	s := status.Status()
+
+	return s.Code == 429 && s.Reason == metav1.StatusReason("machine-limit")
 }
 
 // refuseUnserved refuses what Capabilities excludes, and the label the provider marks its Sandboxes

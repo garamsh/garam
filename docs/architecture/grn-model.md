@@ -1,6 +1,7 @@
 # GRN Model
 
 Garam Resource Names — one identifier for every resource in garam.
+This document is the single reference for the GRN format.
 Implementation:
 [`lib/grn/grn.go`](../../lib/grn/grn.go), whose doc
 comments are authoritative for constructing, rendering,
@@ -19,6 +20,7 @@ to its owning service, and refuses the five-segment form of
 - identifier
 - Locator
 - Earlier names
+- Decided
 - Open questions
 
 ## Format
@@ -53,11 +55,19 @@ Examples:
 
 | Case | Name |
 |------|------|
-| a platform type | `grn:acme/iam/user/alice` |
+| a person | `grn:acme/iam/user/alice` |
+| a bot | `grn:acme/iam/bot/decl-0a1b2c3d4e5f6071` |
 | an organization | `grn:root/iam/org/acme` |
 | a project-scoped resource | `grn:acme/docs/project/frontend/doc/readme` |
 | a nested resource | `grn:acme/codehub/project/frontend/repo/general` |
 | a locator | `grn:acme/codehub/repo/home#section-2` |
+
+A GRN is also the `sub` of a token garam issues for a machine: a bot's
+token exchange resolves the bot's GRN to the token's subject
+([machine-identity.md](./machine-identity.md)), and
+[garamsh/mvmd#1071](https://github.com/garamsh/mvmd/issues/1071) is
+the mvm-side design where a node API verifies caller tokens against
+garam as issuer.
 
 ## Ownership
 
@@ -109,21 +119,22 @@ type's names.
 | `iam` | `project` | unit of work | `grn:acme/iam/project/frontend` |
 | `iam` | `operator` | provisions bots from outside (ADR-0012); registered by its organization, which supplies the identifier (ADR-0045) | `grn:acme/iam/operator/field-one` |
 | `iam` | `supervisor` | runs one bot on a standalone host; garam mints the identifier and registers it for that bot on an administrator's approval (ADR-0082) | `grn:acme/iam/supervisor/0a1b2c3d4e5f6071` |
-| `iam` | `cluster` | retired: a connected cluster's record is an `instance` of the connector app (ADR-0192, #2081), and no GRN of this type is stored or declared | `grn:acme/iam/cluster/5f60710a1b2c3d4e` |
 | `iam` | `app` | a system that connects to garam, registered by the platform under `root` or by an organization, its identifier a slug unique across every owner (built, `platform/internal/app`, ADR-0192; registration by an organization planned, #2083) | `grn:root/iam/app/garam-bot-connector` |
 | `iam` | `installation` | one app installed in one organization, its identifier the app's slug; the principal of the grants its install wrote (the record built, `platform/internal/app`; its grants planned, ADR-0192) | `grn:acme/iam/installation/garam-bot-connector` |
 | `iam` | `instance` | one running copy of an installation's app, registered with a one-time token and a key it generated; garam mints the identifier, and its installation is its parent in policy (built, `platform/internal/app`, ADR-0192) | `grn:acme/iam/instance/5f60710a1b2c3d4e` |
 | `iam` | `bot` | a bot garam declares, its identifier the declaration's; the bot records ADR-0179 renamed, which share its identifier space (its token exchange built, `platform/internal/bot/bot.go`; the bot records moved here by migration 000100, ADR-0203) | `grn:acme/iam/bot/decl-0a1b2c3d4e5f6071` |
-| `iam` | `tool` | an MCP server a bot may call (planned, ADR-0189) | `grn:acme/iam/tool/github` |
-| `iam` | `model-provider` | a provider a bot's model calls reach through ai-gateway (planned, ADR-0189) | `grn:acme/iam/model-provider/openrouter` |
-| `iam` | `workspace` | the workspace a bot runs in (planned, ADR-0189, ADR-0180) | `grn:acme/iam/workspace/game-team` |
 | `iam` | `policy` | stored policy document | `grn:acme/iam/policy/a1b2c3d4` |
 | `codehub` | `repo` | a repository codehub stores, owned by an organization, or by a project as `project/<id>/repo/<id>` once that step is taken (ADR-0141, ADR-0149; declared by the `Codehub` manifest) | `grn:acme/codehub/repo/4821` |
-| not decided | `doc` | permissioned document (planned) | `grn:acme/docs/project/frontend/doc/readme` |
-| not decided | `secret` | reference to a value an external store holds, never the value (planned, ADR-0036) | `grn:acme/iam/secret/model-api-key` |
 
-The owner of `doc` and `secret` is not decided, so the service names
-in their examples are illustrative.
+The table holds exactly the types the catalogue declares, so a type
+is added here when a manifest declares one. Types the documents name
+but no manifest declares keep their status here: `cluster` is
+retired — a connected cluster's record is an `instance` of the
+connector app (ADR-0192, #2081) — and `tool`, `model-provider` and
+`workspace` are planned under `iam` (ADR-0189, ADR-0180). The owner
+of `doc` and `secret` is not decided (both planned; a `secret` is a
+reference to a value an external store holds, never the value,
+ADR-0036), so any service name written for them is illustrative.
 
 **Built, and not built.**
 [ADR-0143](./adr/0143-a-service-is-declared-by-one-manifest-that-is-its-cedar-schema-and-garam-serves-what-the-manifests-say.md)
@@ -208,19 +219,36 @@ stored `iam/agent` name to `iam/bot`, and the old name is refused
 after them. No manifest declares the type, so neither the platform nor
 the policy service reads one.
 
+## Decided
+
+Each item names the ADR that decides it.
+
+- **The per-service manifest and the served registry of types** are
+  built: a service's Cedar schema file is its manifest, the catalogue
+  in `lib/grn` is generated from them, and `GET /v1/registry` serves
+  both (ADR-0143, #1788).
+- **How an action's name reads once types belong to services:**
+  `<service>:<type>.<verb>` (ADR-0145, which replaced ADR-0143's
+  hyphen), so an action's name does change.
+- **The policy service's caller name and the feed's `sub`** stay
+  `platform`: the caller list is closed, and `platform` alone until
+  cowork calls (ADR-0140).
+- **A Cedar entity identifier is the whole name before `#`**
+  (ADR-0143, on ADR-0142's settled identifier), which answers the
+  derivation from a nested name ADR-0142 left open.
+
 ## Open questions
 
-The per-service manifest and the served registry of types are built
-(ADR-0143, #1788), and ADR-0143 also settles how an action
-reads once types belong to services: `<service>:<type>.<verb>`
-(ADR-0145, which replaced ADR-0143's hyphen), so an action's name does
-change. Left open there: a service an organization defines, and a
-served registry of locator shapes. Settled for the
-implementation: the policy service's caller name and the feed's `sub`
-stay `platform`; a Cedar entity identifier is the whole name before
-`#`; a `*` in a policy pattern matches as it did, `/` included, so an
-organization's scope is `grn:<org>/*`. Open in ADR-0142: whether an
-organization is better named inside itself than by `root`; the context
-key a locator arrives under; how a wildcard treats `#`; which service
-owns `doc` and `secret`; and what keeps an identifier from being
-reused.
+- A service an organization defines, and a served registry of locator
+  shapes (left open by ADR-0143).
+- Whether an organization is better named inside itself than by
+  `root` (ADR-0142).
+- The context key a locator arrives under (ADR-0142); codehub's
+  `path` is settled (ADR-0149).
+- How a `*` in a policy pattern treats `/` and `#` (ADR-0142 leaves
+  both open; an organization's scope is written `grn:<org>/*`, and
+  ADR-0145 names `/` only as a premise of its reasoning).
+- Which service owns `doc` and `secret` (ADR-0142).
+- What keeps an identifier from being reused (ADR-0142).
+- Whether the caller name `platform` follows the service name `iam`
+  (left open by ADR-0142 item 2, restated by ADR-0143).

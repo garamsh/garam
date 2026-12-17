@@ -46,26 +46,12 @@ const registration = (over: Record<string, unknown> = {}) => ({
   state: "requested",
   owner: "grn:root/iam/user/mina",
   ownerName: "Mina",
-  startedBy: "member",
   soul: "Paint what is asked.",
   soulVersion: 4,
   isolation: "on_this_pc",
-  runsOn: "member_pc",
   createdAt: "2026-12-13T08:00:00Z",
   ...over,
 });
-
-const asked = {
-  id: "r1",
-  name: "Translator",
-  soul: "Translate.",
-  person: "grn:root/iam/user/mina",
-  personName: "Mina",
-  requestedBy: "Sam",
-  state: "asked",
-  createdAt: "2026-12-13T08:00:00Z",
-  expiresAt: "2026-12-20T08:00:00Z",
-};
 
 test("an administrator reads an application's instructions, then accepts the version read", async () => {
   const approveBot = vi.fn(async () => registration({ state: "active" }));
@@ -89,36 +75,28 @@ test("an administrator reads an application's instructions, then accepts the ver
   );
 });
 
-test("declining an application and withdrawing an ask are the organization's acts", async () => {
+test("declining an application is the organization's act, and only applications wait", async () => {
   const endOrgRegistration = vi.fn(async () => {});
-  const withdrawAskedBot = vi.fn(async () => ({
-    ...asked,
-    state: "withdrawn",
-  }));
   const core = stubCore({
     orgRegistrations: async () => [
       registration(),
-      registration({ slug: "scribe", name: "Scribe", state: "invited" }),
       registration({ slug: "gone", name: "Gone", state: "ended" }),
     ],
-    askedBots: async () => [asked],
     endOrgRegistration,
-    withdrawAskedBot,
   });
   render(<OrgRequests core={core} org="o1" />);
 
   expect(
-    await screen.findByText("Mina was asked to create Translator"),
+    await screen.findByText("Mina applied to register Painter"),
   ).toBeDefined();
-  expect(screen.getByText("Mina was invited to register Scribe")).toBeDefined();
   expect(screen.queryByText(/Gone/)).toBeNull();
+  // The organization asks no member for a bot and invites none to
+  // register one (ADR-0335): there is no form to reach a member.
+  expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   await waitFor(() =>
     expect(endOrgRegistration).toHaveBeenCalledWith("o1", "painter"),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
-  await waitFor(() =>
-    expect(withdrawAskedBot).toHaveBeenCalledWith("o1", "r1"),
   );
 });
 
@@ -135,65 +113,6 @@ test("a refusal of the organization is shown and nothing is claimed done", async
 
   expect((await screen.findByRole("alert")).textContent).toContain(
     "not an administrator",
-  );
-});
-
-test("a member is invited to register a bot, or asked to create one with instructions", async () => {
-  const inviteBot = vi.fn(async () => registration({ state: "invited" }));
-  const askBot = vi.fn(async () => asked);
-  const core = stubCore({
-    members: async () => [
-      {
-        id: "grn:root/iam/user/sam",
-        name: "Sam",
-        role: "owner",
-        since: "",
-        you: true,
-      },
-      {
-        id: "grn:root/iam/user/mina",
-        name: "Mina",
-        role: "member",
-        since: "",
-        you: false,
-      },
-    ],
-    inviteBot,
-    askBot,
-  });
-  render(<OrgRequests core={core} org="o1" />);
-
-  await screen.findByRole("option", { name: "Mina" });
-  expect(screen.queryByRole("option", { name: "Sam" })).toBeNull();
-  fireEvent.change(screen.getByLabelText("Bot name"), {
-    target: { value: "Painter" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Invite" }));
-  await waitFor(() =>
-    expect(inviteBot).toHaveBeenCalledWith(
-      "o1",
-      "grn:root/iam/user/mina",
-      "Painter",
-    ),
-  );
-  fireEvent.change(screen.getByLabelText("Bot name"), {
-    target: { value: "Translator" },
-  });
-  fireEvent.change(screen.getByLabelText("Instructions it starts from"), {
-    target: { value: "Translate." },
-  });
-  expect(
-    (screen.getByRole("button", { name: "Invite" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-  await waitFor(() =>
-    expect(askBot).toHaveBeenCalledWith(
-      "o1",
-      "grn:root/iam/user/mina",
-      "Translator",
-      "Translate.",
-    ),
   );
 });
 
@@ -361,7 +280,6 @@ test.each([
     };
     const core = stubCore({
       orgRegistrations: refused,
-      askedBots: refused,
       botAccess: refused,
       auditRecords: refused,
       orgInvitations: refused,

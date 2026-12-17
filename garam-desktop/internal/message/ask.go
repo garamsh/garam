@@ -27,7 +27,29 @@ const (
 	// ChoiceReply closes the ask and leaves the owner to answer in the
 	// chat with the bot, which the screen opens.
 	ChoiceReply Choice = "reply"
+	// ChoiceRegister sends the application the ask carries to its
+	// organization (ADR-0335). Only an ask the core made for an offer
+	// offers it: a bot cannot offer it with AskOwner.
+	ChoiceRegister Choice = "register"
 )
+
+// Offer is an application to register one of the owner's bots with an
+// organization, which a bot asked the owner to send. SOUL is the text
+// the organization would read, shown to the owner before it is sent.
+type Offer struct {
+	Organization string `json:"organization"`
+	// Bot is the owner's bot the application is for, and Name what the
+	// organization would list it by.
+	Bot  string `json:"bot"`
+	Name string `json:"name"`
+	SOUL string `json:"soul"`
+}
+
+// Registrar sends an application the owner confirmed.
+// registeredbot's offer through the app is it.
+type Registrar interface {
+	Register(ctx context.Context, o Offer) error
+}
 
 // AskState says whether the owner answered an ask.
 type AskState string
@@ -54,6 +76,9 @@ type Ask struct {
 	Question string   `json:"question"`
 	Choices  []Choice `json:"choices"`
 	State    AskState `json:"state"`
+	// Offer is the application a register choice sends, absent from
+	// every other ask.
+	Offer *Offer `json:"offer"`
 	// Choice is the answer, empty while the ask is open.
 	Choice     Choice    `json:"choice"`
 	AskedAt    time.Time `json:"askedAt"`
@@ -73,7 +98,34 @@ var (
 	// was not written by the owner; the ask is left open.
 	ErrTaskGone = errorx.NewWithCode(errorx.KindFailedPrecondition, "message.ask_task_gone",
 		"the task is no longer in hand, so it cannot be tried again", nil)
+	// ErrOffer is an application with no organization, bot, name or
+	// SOUL.
+	ErrOffer = errorx.NewWithCode(errorx.KindInvalidArgument, "message.ask_offer",
+		"an application names the organization, the bot, its name there and its SOUL", nil)
+	// errNoRegistrar is a register choice where nothing sends one.
+	errNoRegistrar = errorx.New(errorx.KindUnavailable, "this PC cannot send an application now")
 )
+
+// AskToRegister implements Service.
+func (s *service) AskToRegister(ctx context.Context, bot string, o Offer) (Ask, error) {
+	o.Organization, o.Bot, o.Name = strings.TrimSpace(o.Organization), strings.TrimSpace(o.Bot), strings.TrimSpace(o.Name)
+	if o.Organization == "" || o.Bot == "" || o.Name == "" || strings.TrimSpace(o.SOUL) == "" {
+		return Ask{}, ErrOffer
+	}
+	question := fmt.Sprintf("Apply to register %s with %s as %s? The organization reads this SOUL, and nothing else of the bot.",
+		o.Bot, o.Organization, o.Name)
+	if n := len([]rune(question)); n > MaxQuestionRunes {
+		return Ask{}, ErrQuestion
+	}
+	a := Ask{
+		ID: rand.Text(), Bot: bot, Question: question, Offer: &o, State: AskOpen,
+		Choices: []Choice{ChoiceRegister, ChoiceLeave}, AskedAt: s.now().UTC().Truncate(time.Millisecond),
+	}
+	if err := s.repository.AddAsk(ctx, a); err != nil {
+		return Ask{}, err
+	}
+	return a, nil
+}
 
 // AskOwner implements Service.
 func (s *service) AskOwner(ctx context.Context, bot, question string, choices []Choice) (Ask, error) {
@@ -139,8 +191,15 @@ func (s *service) AnswerAsk(ctx context.Context, id string, choice Choice) (Ask,
 	if !closed {
 		return a, ErrUnknown
 	}
-	if choice == ChoiceRetry {
-		if err := s.retry(ctx, a); err != nil {
+	var act func(context.Context, Ask) error
+	switch choice {
+	case ChoiceRetry:
+		act = s.retry
+	case ChoiceRegister:
+		act = s.register
+	}
+	if act != nil {
+		if err := act(ctx, a); err != nil {
 			if reopened, rerr := s.repository.ReopenAsk(ctx, a.ID); rerr != nil || !reopened {
 				slog.WarnContext(ctx, "the ask was not opened again", "ask", a.ID, "error", rerr)
 			}
@@ -148,6 +207,21 @@ func (s *service) AnswerAsk(ctx context.Context, id string, choice Choice) (Ask,
 		}
 	}
 	return a, nil
+}
+
+// register sends the application a carries, which the owner just
+// confirmed with the SOUL in view.
+func (s *service) register(ctx context.Context, a Ask) error {
+	if a.Offer == nil {
+		return ErrChoice
+	}
+	if s.registrar == nil {
+		return errNoRegistrar
+	}
+	if err := s.registrar.Register(ctx, *a.Offer); err != nil {
+		return errorx.Wrap(err, "send the application")
+	}
+	return nil
 }
 
 // retry gives the bot the task of a again as the owner's chat, if that

@@ -21,7 +21,7 @@ func hostOfSeveral(t *testing.T, adaState string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "status.json")
 	now := time.Now()
-	data, err := json.Marshal(bot.HostStatus{State: bot.StateRunning, Heartbeat: now, Namespace: "game-team", Bots: []bot.HostedBot{
+	data, err := json.Marshal(bot.HostStatus{State: bot.StateRunning, Heartbeat: now, Namespace: "game-team", Bots: []bot.HostSlot{
 		{File: "ada.yaml", Name: "ada", State: adaState, Since: now},
 		{File: "mira.yaml", Name: "mira", State: bot.PartRunning, Since: now},
 	}})

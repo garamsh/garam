@@ -2,43 +2,22 @@ package administration
 
 import "time"
 
-// BotRequest is a bot the organization asked a member to create: the
-// name and the SOUL it starts from, which never change (#2794).
-type BotRequest struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Soul string `json:"soul"`
-	// Person is the member asked, by GRN and by name.
-	Person     string `json:"person"`
-	PersonName string `json:"personName"`
-	// RequestedBy is the name of the administrator who asked.
-	RequestedBy string `json:"requestedBy"`
-	// State is asked, accepted, refused, withdrawn or lapsed.
-	State     string    `json:"state"`
-	CreatedAt time.Time `json:"createdAt"`
-	ExpiresAt time.Time `json:"expiresAt"`
-}
-
 // Registration is a member's bot the organization holds or was offered.
 type Registration struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
-	// State is invited, requested, active, refused or ended.
+	// State is requested, active or ended.
 	State string `json:"state"`
 	// Owner is the member's GRN and OwnerName their name.
 	Owner     string `json:"owner"`
 	OwnerName string `json:"ownerName"`
-	// StartedBy is organization when the organization invited it and
-	// member when the member offered it.
-	StartedBy string `json:"startedBy"`
 	// Soul is the text of the version the organization read, answered
 	// by Registration alone and not by the list.
 	Soul        string `json:"soul"`
 	SoulVersion int    `json:"soulVersion"`
-	// Isolation is isolated or on_this_pc; RunsOn is member_pc or
-	// cluster. Either is empty where the registration holds none yet.
+	// Isolation is isolated or on_this_pc, and empty where the
+	// registration holds none yet.
 	Isolation string    `json:"isolation"`
-	RunsOn    string    `json:"runsOn"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 

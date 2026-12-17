@@ -36,17 +36,17 @@ const (
 // Bot file it read with the state of its part. Probe reads its state and heartbeat as it reads a host
 // of one's.
 type HostStatus struct {
-	State     State       `json:"state"`
-	Heartbeat time.Time   `json:"heartbeat"`
-	Namespace string      `json:"namespace"`
-	Bots      []HostedBot `json:"bots"`
+	State     State      `json:"state"`
+	Heartbeat time.Time  `json:"heartbeat"`
+	Namespace string     `json:"namespace"`
+	Bots      []HostSlot `json:"bots"`
 	// AwaitingAssignment is a host of an assignment that has read none yet.
 	AwaitingAssignment bool `json:"awaitingAssignment,omitempty"`
 }
 
-// HostedBot is one file of a host of several's directory and the part that runs its Bot. For a host of
+// HostSlot is one file of a host of several's directory and the part that runs its Bot. For a host of
 // an assignment, File is the assigned Bot's name, or its place in the assignment where it has none.
-type HostedBot struct {
+type HostSlot struct {
 	File       string `json:"file"`
 	Name       string `json:"name,omitempty"`
 	Generation int64  `json:"generation,omitempty"`
@@ -180,7 +180,7 @@ type host struct {
 type slot struct {
 	// binding is the Bot's controller binding, which a host of an assignment has alone.
 	binding json.RawMessage
-	HostedBot
+	HostSlot
 	// key is what the file was read as: the Bot as interface 1 states it, or the file's content where
 	// it holds no Bot. A slot whose key is unchanged is left as it is.
 	key string
@@ -223,7 +223,7 @@ func (h *host) reload(ctx context.Context) {
 		if present {
 			h.stopLocked(sl)
 		}
-		sl = &slot{key: v.key, HostedBot: HostedBot{File: file, Since: o.Now()}}
+		sl = &slot{key: v.key, HostSlot: HostSlot{File: file, Since: o.Now()}}
 		h.slots[file] = sl
 		if v.bot == nil {
 			sl.State, sl.Message = string(v.reason), v.message
@@ -376,9 +376,9 @@ func (h *host) markLocked(sl *slot, state, message string) {
 // write replaces the host's status file.
 func (h *host) write(state State) error {
 	h.mu.Lock()
-	status := HostStatus{State: state, Heartbeat: h.options.Now(), Namespace: h.options.Namespace, Bots: []HostedBot{}, AwaitingAssignment: h.awaiting}
+	status := HostStatus{State: state, Heartbeat: h.options.Now(), Namespace: h.options.Namespace, Bots: []HostSlot{}, AwaitingAssignment: h.awaiting}
 	for _, file := range slices.Sorted(maps.Keys(h.slots)) {
-		status.Bots = append(status.Bots, h.slots[file].HostedBot)
+		status.Bots = append(status.Bots, h.slots[file].HostSlot)
 	}
 	h.mu.Unlock()
 
@@ -419,7 +419,7 @@ func ProbeHosting(path string, now time.Time) error {
 	if _, err := probe(path, now); err != nil {
 		return err
 	}
-	bots, several, err := hostedBots(path)
+	bots, several, err := slotsOf(path)
 	if err != nil || !several {
 		return err
 	}
@@ -451,7 +451,7 @@ func ProbeHosting(path string, now time.Time) error {
 // status file and refuses an empty name with ErrBotNotNamed. A host of one answers it for its one bot,
 // and an empty name is that bot.
 func ProbeBotAvailable(path, name string, now time.Time) error {
-	_, several, err := hostedBots(path)
+	_, several, err := slotsOf(path)
 	if err != nil {
 		return err
 	}
@@ -477,14 +477,14 @@ func ProbeBotAvailable(path, name string, now time.Time) error {
 	return ProbeAvailable(file, now)
 }
 
-// hostedBots reads the status file at path and answers its bots, and whether it is a host of several's.
-func hostedBots(path string) ([]HostedBot, bool, error) {
+// slotsOf reads the status file at path and answers its bots, and whether it is a host of several's.
+func slotsOf(path string) ([]HostSlot, bool, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, false, fmt.Errorf("%w: no status: %w", ErrNotRunning, err)
 	}
 	var status struct {
-		Bots *[]HostedBot `json:"bots"`
+		Bots *[]HostSlot `json:"bots"`
 	}
 	if err := json.Unmarshal(data, &status); err != nil {
 		return nil, false, fmt.Errorf("%w: status unreadable: %w", ErrNotRunning, err)

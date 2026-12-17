@@ -495,7 +495,7 @@ export interface paths {
          * Ask whether the signed-in caller may take each of a list of actions. Requires membership.
          * @description Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
          *
-         *     Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+         *     Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
          *
          *     A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
          *
@@ -949,13 +949,7 @@ export interface paths {
          */
         get: operations["listBotEnrollments"];
         put?: never;
-        /**
-         * Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-         * @description Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-         *     A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-         *     Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-         */
-        post: operations["approveBotEnrollment"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1414,148 +1408,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/orgs/{org}/bot-creation-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the bots an organization asked its members to create. Requires `iam:bot.request`.
-         * @description Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which belongs to the organization: `ownedBy` is always `organization` (ADR-0257).
-         */
-        get: operations["listBotCreationRequests"];
-        put?: never;
-        /**
-         * Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-         * @description Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-         */
-        post: operations["requestBotCreation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-creation-requests/{request}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Take back a request the member has not answered. Requires `iam:bot.request`. */
-        post: operations["withdrawBotCreationRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/bot-creation-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the requests organizations made of the signed-in person.
-         * @description The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
-         */
-        get: operations["listMyBotCreationRequests"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/bot-creation-requests/{request}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Accept a request, which creates the bot in the organization.
-         * @description The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
-         */
-        post: operations["acceptBotCreationRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/bot-creation-requests/{request}/refuse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Refuse a request. Nothing is created. */
-        post: operations["refuseBotCreationRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/bot-creation-requests/{request}/host": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-         * @description The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-         */
-        post: operations["hostBotCreationRequest"];
-        /**
-         * Give back the bot the signed-in person's PC hosts for an accepted request.
-         * @description Revokes the supervisor the person's approval registered, as `revokeBotSupervisor` does (ADR-0082): its credential and tokens are refused from the next request and the bot's activation ends. The bot stays the organization's, held by no host, and a later approval of this or another member's host takes it at the next epoch (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-         */
-        delete: operations["unhostBotCreationRequest"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/bot-creation-requests/{request}/host/isolation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-         * @description The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-         */
-        put: operations["setBotCreationRequestHostIsolation"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/orgs/{org}/registered-bots": {
         parameters: {
             query?: never;
@@ -1565,13 +1417,13 @@ export interface paths {
         };
         /**
          * List the personal bots registered with an organization. Requires the `member` role.
-         * @description The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+         * @description The active registrations of the organization, each with its owner, its isolation and a `notice` that it runs on its owner's PC, where the owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
          */
         get: operations["listRegisteredBots"];
         put?: never;
         /**
          * Offer a personal bot to an organization. Requires membership of it.
-         * @description The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+         * @description The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
          */
         post: operations["requestBotRegistration"];
         delete?: never;
@@ -1593,11 +1445,7 @@ export interface paths {
          */
         get: operations["listBotRegistrations"];
         put?: never;
-        /**
-         * Invite a member to register a personal bot. Requires `iam:bot.register`.
-         * @description The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-         */
-        post: operations["inviteBotRegistration"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1668,26 +1516,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/orgs/{org}/registered-bots/{bot}/answer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-         * @description Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-         */
-        post: operations["answerBotInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/orgs/{org}/registered-bots/{bot}/isolation": {
         parameters: {
             query?: never;
@@ -1701,26 +1529,6 @@ export interface paths {
          * @description The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
          */
         put: operations["setBotIsolation"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/registered-bots/{bot}/runs-on": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set where a registered bot runs. Requires being its owner.
-         * @description The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-         */
-        put: operations["setBotRunsOn"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5242,60 +5050,6 @@ export interface components {
          * @enum {string}
          */
         BotRuntimeState: "unknown" | "connected" | "disconnected";
-        /** @description An approval the host spends under `standalone-enrollment.v2`, answered a supervisor credential (ADR-0100, ADR-0118). */
-        BotEnrollmentApproval: {
-            /**
-             * @description Where the host runs its bot's runtime. `standalone` is three containers the host's supervisor starts (ADR-0085). `direct` is a runtime already running on the host, which the supervisor attaches to and starts nothing of (ADR-0111). This approval is the only way garam admits a direct bot: `agent-enrollment.v1` refuses direct placement to an operator.
-             * @default standalone
-             * @enum {string}
-             */
-            placement: "standalone" | "direct";
-            /** @description The host's own identifier for this request. */
-            requestId: string;
-            /** @description What the organization calls the host; trimmed, 1 to 100 characters. */
-            hostName: string;
-            /**
-             * Format: date-time
-             * @description When the approval stops being spendable; within the next 24 hours.
-             */
-            expiresAt: string;
-            /** @description SHA-256 of the bootstrap secret the host keeps. */
-            secretSha256: string;
-            replaces?: components["schemas"]["BotEnrollmentReplacement"];
-        };
-        /** @description A member's approval of their PC as a bot's host, and where the PC spends it (ADR-0315). */
-        BotCreationHostEnrollment: {
-            /** Format: uuid */
-            id: string;
-            /** @description The bot the request created. */
-            botGrn: string;
-            supervisorGrn: string;
-            hostName: string;
-            /** Format: date-time */
-            expiresAt: string;
-            /** @description Whether the PC has enrolled with it. */
-            spent: boolean;
-            /**
-             * Format: uri
-             * @description The machine listener's `enrollStandaloneBot` address, which the PC presents its bootstrap secret to.
-             * @example https://machine.garam.example/bot-enrollments
-             */
-            enrollmentUrl: string;
-        };
-        /** @description What a member's PC prepared to host the bot of an accepted request, which it spends under `standalone-enrollment.v2` (ADR-0315). */
-        BotCreationHostApproval: {
-            /** @description The host's own identifier for this approval. */
-            requestId: string;
-            /** @description What the organization calls the PC; trimmed, 1 to 100 characters. */
-            hostName: string;
-            /**
-             * Format: date-time
-             * @description When the approval stops being spendable; within the next 24 hours.
-             */
-            expiresAt: string;
-            /** @description SHA-256 of the bootstrap secret the PC keeps. */
-            secretSha256: string;
-        };
         /** @description The assignment a replacement replaces, exactly as it stands when approved. */
         BotEnrollmentReplacement: {
             botGrn: string;
@@ -5369,8 +5123,6 @@ export interface components {
              * @enum {string}
              */
             isolation: "isolated" | "on_this_pc" | "unknown";
-            /** @description The member whose PC hosts the bot by their acceptance of the organization's request; absent for a host an administrator approved (ADR-0315). */
-            hostedBy?: components["schemas"]["BotCreationPerson"];
         };
         /** @description What holds a bot, at the epoch that binding is on: an operator, or the supervisor of a standalone host (ADR-0082). Every assignment raises the epoch and fences the assignee it replaced. */
         BotAssignment: {
@@ -5824,17 +5576,11 @@ export interface components {
         DeclarationList: {
             declarations: components["schemas"]["Declaration"][];
         };
-        /** @description What a registration hands over, the bot's SOUL and where and how it runs, and nothing else of the bot. */
+        /** @description What a registration hands over, the bot's SOUL and how its owner's PC isolates it, and nothing else of the bot. */
         BotOffer: {
             name: string;
             soul: string;
-            runsOn: components["schemas"]["BotRunsOn"];
             isolation: components["schemas"]["BotIsolation"];
-        };
-        BotInvitation: {
-            /** @description The invited member's GRN. */
-            user: string;
-            name: string;
         };
         BotSoul: {
             soul: string;
@@ -5844,25 +5590,17 @@ export interface components {
             soulVersion: number;
         };
         /** @enum {string} */
-        BotRunsOn: "member_pc" | "cluster";
-        /** @enum {string} */
         BotIsolation: "isolated" | "on_this_pc";
         BotIsolationBody: {
             isolation: components["schemas"]["BotIsolation"];
-        };
-        BotRunsOnBody: {
-            runsOn: components["schemas"]["BotRunsOn"];
         };
         RegisteredBot: {
             grn: string;
             name: string;
             /** @enum {string} */
-            state: "requested" | "invited" | "active" | "ended";
-            /** @enum {string} */
-            startedBy: "owner" | "organization";
-            runsOn?: components["schemas"]["BotRunsOn"];
+            state: "requested" | "active" | "ended";
             isolation?: components["schemas"]["BotIsolation"];
-            /** @description For a bot on a member's PC: that the PC's owner and their personal bot can open it. */
+            /** @description That the bot runs on its owner's PC, where the owner and their personal bot can open it. */
             notice?: string;
             /** @description The SOUL text. Only `getBotRegistration` answers it. */
             soul?: string;
@@ -5877,7 +5615,7 @@ export interface components {
             decidedAt?: string;
             /**
              * Format: date-time
-             * @description When where the bot runs or its isolation last changed while active.
+             * @description When its isolation last changed while active.
              */
             placeChangedAt?: string;
             /**
@@ -5887,50 +5625,6 @@ export interface components {
             traceFullAt?: string;
             /** Format: date-time */
             endedAt?: string;
-        };
-        BotCreationAsk: {
-            /** @description The GRN of the member asked to create the bot. */
-            user: string;
-            name: string;
-            soul: string;
-        };
-        BotCreationRequest: {
-            id: string;
-            /** @description The organization's slug. */
-            org: string;
-            name: string;
-            /** @description What the organization wants the bot to start from. It never changes. */
-            soul: string;
-            /**
-             * @description lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
-             * @enum {string}
-             */
-            state: "asked" | "accepted" | "refused" | "withdrawn" | "lapsed";
-            /**
-             * @description A bot made by request belongs to the organization, never to the person.
-             * @enum {string}
-             */
-            ownedBy: "organization";
-            /** @description The GRN of the bot an acceptance created. */
-            bot?: string;
-            person: components["schemas"]["BotCreationPerson"];
-            requestedBy: components["schemas"]["BotCreationPerson"];
-            /** Format: date-time */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description When an unanswered request lapses, 30 days after it was made.
-             */
-            expiresAt: string;
-            /** Format: date-time */
-            decidedAt?: string;
-        };
-        BotCreationPerson: {
-            grn: string;
-            name: string;
-        };
-        BotCreationRequestList: {
-            requests: components["schemas"]["BotCreationRequest"][];
         };
         RegisteredBotList: {
             bots: components["schemas"]["RegisteredBot"][];
@@ -7142,8 +6836,6 @@ export interface components {
         productProcess: string;
         /** @description A product item's identifier. */
         productItem: string;
-        /** @description A bot creation request's identifier. */
-        botCreationRequest: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
         /** @description Organization identifier (the last GRN segment). */
@@ -8933,46 +8625,6 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
-    approveBotEnrollment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotEnrollmentApproval"];
-            };
-        };
-        responses: {
-            /** @description The approval this `requestId` already recorded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotEnrollment"];
-                };
-            };
-            /** @description Approval recorded. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotEnrollment"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
     withdrawBotEnrollment: {
         parameters: {
             query?: never;
@@ -9890,266 +9542,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    listBotCreationRequests: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requests. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationRequestList"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    requestBotCreation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotCreationAsk"];
-            };
-        };
-        responses: {
-            /** @description The request, as `asked`. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationRequest"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            429: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    withdrawBotCreationRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A bot creation request's identifier. */
-                request: components["parameters"]["botCreationRequest"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The request, as `withdrawn`. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationRequest"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    listMyBotCreationRequests: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requests. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationRequestList"];
-                };
-            };
-            401: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    acceptBotCreationRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A bot creation request's identifier. */
-                request: components["parameters"]["botCreationRequest"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The request, as `accepted`, naming the bot. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationRequest"];
-                };
-            };
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    refuseBotCreationRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A bot creation request's identifier. */
-                request: components["parameters"]["botCreationRequest"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The request, as `refused`. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationRequest"];
-                };
-            };
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    hostBotCreationRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A bot creation request's identifier. */
-                request: components["parameters"]["botCreationRequest"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotCreationHostApproval"];
-            };
-        };
-        responses: {
-            /** @description The approval an identical retry answered. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationHostEnrollment"];
-                };
-            };
-            /** @description The approval. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotCreationHostEnrollment"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    unhostBotCreationRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A bot creation request's identifier. */
-                request: components["parameters"]["botCreationRequest"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The host was revoked. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    setBotCreationRequestHostIsolation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A bot creation request's identifier. */
-                request: components["parameters"]["botCreationRequest"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotIsolationBody"];
-            };
-        };
-        responses: {
-            /** @description The isolation was recorded. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     listRegisteredBots: {
         parameters: {
             query?: never;
@@ -10234,39 +9626,6 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    inviteBotRegistration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotInvitation"];
-            };
-        };
-        responses: {
-            /** @description The registration, as `invited`. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisteredBot"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10396,41 +9755,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    answerBotInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A registered bot's identifier (the last GRN segment). */
-                bot: components["parameters"]["registeredBotSlug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotOffer"];
-            };
-        };
-        responses: {
-            /** @description The active registration. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisteredBot"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     setBotIsolation: {
         parameters: {
             query?: never;
@@ -10446,41 +9770,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BotIsolationBody"];
-            };
-        };
-        responses: {
-            /** @description The registration. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisteredBot"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    setBotRunsOn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description A registered bot's identifier (the last GRN segment). */
-                bot: components["parameters"]["registeredBotSlug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BotRunsOnBody"];
             };
         };
         responses: {

@@ -123,9 +123,8 @@ garam's retired templates and the browser's `operatorGrn`
   (ADR-0100).
   No operator, grant or hosted service is involved. An administrator's
   approving, withdrawing and revoking are `iam:bot.enroll`;
-  [bot-records.md](./bot-records.md) §A PC's supervisor holds the rest. The
-  desktop's `internal/hostedbot` is the host; garam ships no host
-  runner (ADR-0328).
+  [bot-records.md](./bot-records.md) §A PC's supervisor holds the rest. No new
+  host enrolls and garam ships no host runner (ADR-0328, [ADR-0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)).
 - Messages addressed to a bot are held in a queue one reader at a
   time claims from, stored once per sender key and claimable again when
   a reader dies holding one (ADR-0013). A message is bounded by an

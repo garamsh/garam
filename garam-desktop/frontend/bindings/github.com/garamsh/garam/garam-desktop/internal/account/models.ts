@@ -57,38 +57,6 @@ export interface Bot {
 }
 
 /**
- * BotRequest is a bot an organization asked a person to create: the
- * name and the SOUL it starts from, which never change (#2794).
- */
-export interface BotRequest {
-    "id": string;
-
-    /**
-     * Organization is the organization's slug.
-     */
-    "organization": string;
-    "name": string;
-    "soul": string;
-
-    /**
-     * RequestedBy is the name of the administrator who asked.
-     */
-    "requestedBy": string;
-
-    /**
-     * State is asked, accepted, refused, withdrawn or lapsed.
-     */
-    "state": string;
-
-    /**
-     * Bot is the GRN of the bot an acceptance created, empty before.
-     */
-    "bot": string;
-    "createdAt": string;
-    "expiresAt": string;
-}
-
-/**
  * ChainLink is a process of how a product is made, with those that may
  * follow it.
  */

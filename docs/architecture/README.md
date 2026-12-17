@@ -2207,17 +2207,14 @@ ADRs:
   writes once; the member reads it and accepts or refuses; accepting
   creates the bot as a bot of the organization in the transaction
   that records it, kept when the member leaves and listed as the
-  organization's; asking is `iam:bot.request`; accepted, built in part:
-  the platform routes and the organization's screens (#2780; the
-  member's side on the desktop is #2794)
+  organization's; asking is `iam:bot.request`; superseded by ADR-0335
 - [0315](./adr/0315-a-members-acceptance-of-a-bot-request-approves-their-pc-as-its-host-and-leaving-the-organization-revokes-it.md)
   — a member's acceptance of a bot request is the approval of their own
   PC as the bot's host, read again under the membership's lock on every
   enrollment; removing the member revokes their hosts and the bot stays
   the organization's with no host; the supervisor carries its isolation;
-  a stop keeps the supervisor and giving back revokes it; accepted,
-  built in part: the platform, the console and the desktop's hosting
-  (#2837; the acceptance screen is #2794)
+  a stop keeps the supervisor and giving back revokes it; superseded by
+  ADR-0335
 - [0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — accepting a registration makes a second local bot seeded with the
   SOUL alone, its credential in the keyring and its mail carried every
@@ -2638,3 +2635,11 @@ ADRs:
   specifications and the return-path vectors are garam's, in the Go
   module `api/`, and the Go tools are `tooling/go.mod`'s; replaces the
   repository boundary of ADR-0125 and ADR-0218; accepted, built (#3014)
+- [0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
+  — an organization asks no member for a bot: an owner applies to
+  register their own and an administrator approves; the creation
+  requests, invitations, `runsOn`, the member-hosted supervisor and
+  standalone enrollment go, and an assistant's `apply_to_register`
+  sends nothing until the owner chooses to on an ask; supersedes
+  ADR-0257 and ADR-0315, and ADR-0251, ADR-0271, ADR-0273, ADR-0323,
+  ADR-0325 and ADR-0328 in part; accepted, built in garam (#2794)

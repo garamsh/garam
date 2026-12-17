@@ -1,7 +1,8 @@
 # Organizations
 
 The tenant hierarchy: the top-level tenant, what is grouped inside it,
-and who belongs to one. Implemented by `platform/internal/org`.
+and who belongs to one. Implemented by garam-server's
+`platform/internal/org`.
 
 **A `Group`'s and a `Project`'s `policies` are built in part.** Each
 carries them as data and stores them, and nothing collects them into a
@@ -24,10 +25,10 @@ aggregate**
 ([ADR-0069](./adr/0069-the-aggregates-are-data-carriers-so-the-driver-leaves-the-domain-package.md)),
 which supersedes the accessor ADR-0051 chose. `Organization`, `Group`,
 `Project`, `Membership` and `Invitation` carry exported fields, and the
-store sits in `platform/internal/org/postgres/`, so `go list -deps` on
-`platform/internal/org` reports no `jackc/pgx`. The rule that a Group or
-Project member another org owns is refused stays in the domain as
-`CheckMemberOrg`, which the store calls.
+store sits in garam-server's `platform/internal/org/postgres/`, so
+`go list -deps` on garam-server's `platform/internal/org` reports no
+`jackc/pgx`. The rule that a Group or Project member another org owns is
+refused stays in the domain as `CheckMemberOrg`, which the store calls.
 
 | Type | Responsibility |
 |------|----------------|
@@ -49,12 +50,12 @@ acceptance, not open signup.
 **A registered personal bot is a SOUL its owner hands the organization
 by a handshake, and nothing else of it crosses**
 ([ADR-0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md)).
-`platform/internal/registration` keeps it as a record of its own: not
-a bot, which an operator provisions and ADR-0014 keeps out of the
-members, and not a declaration. The record holds a name, its owner, a
-state (`requested`, `active`, `ended`), its isolation (`isolated` or
-`on_this_pc`, shown and never refusing), and the SOUL text with its
-version. There is no representative and no desktop in it.
+garam-server's `platform/internal/registration` keeps it as a record of
+its own: not a bot, which an operator provisions and ADR-0014 keeps out
+of the members, and not a declaration. The record holds a name, its
+owner, a state (`requested`, `active`, `ended`), its isolation
+(`isolated` or `on_this_pc`, shown and never refusing), and the SOUL
+text with its version. There is no representative and no desktop in it.
 The owner requests (`requestBotRegistration`, `reviseBotSoul`) and an
 administrator accepts (`approveBotRegistration`, naming the SOUL
 version read). Only the owner offers a bot: an organization asks no
@@ -98,7 +99,8 @@ person** ([ADR-0309](./adr/0309-a-registered-bot-is-a-principal-of-its-organizat
   `addProjectMember` give it the roles a group or project carries.
 - Ending the registration, and the owner's leaving, remove its group
   and project memberships in the same transaction
-  (`platform/migrations/000139_registered_bot_principal.up.sql`);
+  (garam-server's
+  `platform/migrations/000139_registered_bot_principal.up.sql`);
   approval, end and a member's removal answer once the policy service
   holds the change.
 - It leads as a product's manager or a process's owner, as a member
@@ -107,7 +109,8 @@ person** ([ADR-0309](./adr/0309-a-registered-bot-is-a-principal-of-its-organizat
   and changes only its own bots.
 - The console shows its owner beside it in the people directory and in
   a team's and a project's members, and its owner ends an active
-  registration on garam.sh as on the desktop ([web-app.md](./web-app.md)).
+  registration on garam.sh as on the desktop (garam-server's
+  `web-app.md`).
 
 **Members are changed by four operations and an organization always
 keeps an owner** ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
@@ -171,13 +174,14 @@ every row that goes does so through a foreign key declared `ON DELETE
 CASCADE`, so what is taken is fixed by the migrations rather than by any
 code path. Directly: this domain's groups, projects, memberships and
 invitations, the bots
-`platform/internal/bot` owns, and the operators
-`platform/internal/operator` registers. Through those:
+garam-server's `platform/internal/bot` owns, and the operators
+garam-server's `platform/internal/operator` registers. Through those:
 a group's and a project's members, a policy's versions and attachments,
 a bot's assignment, and an operator's keys and the tokens exchanged
-under them. Before the cascade, `platform/migrations/000047`'s trigger
-on `orgs` holds the bots' execution rows and then the operators'
-registrations, in the orders [bot-records.md](./bot-records.md) and
+under them. Before the cascade, garam-server's
+`platform/migrations/000047`'s trigger on `orgs` holds the bots'
+execution rows and then the operators' registrations, in the orders
+[bot-records.md](./bot-records.md) and
 [machine-identity.md](./machine-identity.md) state.
 
 One of those reaches further than one organization. A consent
@@ -199,30 +203,31 @@ This domain owns its action constants (`ActionOrgRead`,
 including the policy management actions, which the api server enforces
 before it relays the write to the policy service, the consent
 management actions (ADR-0035), which it enforces over the relation
-`platform/internal/message` stores, and reading an organization's
-bots, which it enforces without `platform/internal/bot` importing
-this package back — and `Role.Actions` maps each role to the action
-patterns it grants; `ActionsFor` does the same for the role names a
-`Group` or `Project` carries as data. No role holds a wildcard over
-bots, and none holds one over operators: ADR-0012 keeps provisioning
-outside garam, so each bot action a role grants is granted by name and
-a later one is a decision rather than an increment, and an operator's
-three are named the same way — a wildcard would have granted deleting an
-operator before anybody decided it (ADR-0045, ADR-0070).
-`iam:bot.watch` is granted by no role at all, which is that reason
-carried further — ADR-0022 separates watching from reading so an
+garam-server's `platform/internal/message` stores, and reading an
+organization's bots, which it enforces without garam-server's
+`platform/internal/bot` importing this package back — and `Role.Actions`
+maps each role to the action patterns it grants; `ActionsFor` does the
+same for the role names a `Group` or `Project` carries as data. No role
+holds a wildcard over bots, and none holds one over operators: ADR-0012
+keeps provisioning outside garam, so each bot action a role grants is
+granted by name and a later one is a decision rather than an increment,
+and an operator's three are named the same way — a wildcard would have
+granted deleting an operator before anybody decided it (ADR-0045,
+ADR-0070). `iam:bot.watch` is granted by no role at all, which is that
+reason carried further — ADR-0022 separates watching from reading so an
 organization may withhold it, and a role naming it would settle that for
 every organization instead. The authz evaluator decides (decided, not
 built: [ADR-0146](./adr/0146-the-platform-decides-through-the-policy-service-which-stores-an-organizations-policies-and-holds-its-role-links.md) has the policy service decide, and a role
 becomes a role link the platform writes from the membership). Groups and
 projects are addressed under their organization's HTTP paths, and their
 GRNs carry the owning org in the organization segment, so a group or
-project role is scoped to that resource alone ([authz.md](./authz.md)
+project role is scoped to that resource alone (garam-server's `authz.md`
 §Role-derived statements).
 
 ## Products
 
-An organization keeps the products it makes in `platform/internal/product`
+An organization keeps the products it makes in garam-server's
+`platform/internal/product`
 ([ADR-0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)),
 with the words the desktop uses for its own: a product has a manager,
 processes (each with an owner and the processes that may follow it), items
@@ -240,8 +245,8 @@ that are open, waiting or done, and a promotion the Store shows.
   group that owns it) and the product's manager; an administrator holding
   `iam:product.manage` may act for either.
 - `api/openapi.yaml` (tag `product`) is authoritative for the
-  routes, and `platform/migrations/000114_org_products.up.sql` for the
-  tables.
+  routes, and garam-server's
+  `platform/migrations/000114_org_products.up.sql` for the tables.
 
 ### Chat
 
@@ -395,10 +400,12 @@ to do ([ADR-0278](./adr/0278-an-organization-shows-whether-its-members-and-bots-
   member who joins later does not read it, one who leaves keeps what they
   were sent, and a member reads their own mail from every organization
   without a permission, in the desktop Inbox and in the console's Mail screen
-([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). The access log of every registered bot of the
+([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)).
+The access log of every registered bot of the
   organization is one read under `iam:bot.register`, newest first with a
   limit of 100 at most
-  ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)). Owners and administrators hold the two actions; a member is
+  ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)).
+  Owners and administrators hold the two actions; a member is
   refused with 403.
 - `iam:presence.read`, `iam:presence.report`, `iam:work.read`,
   `iam:work.give` and `iam:work.update` decide; owners, administrators
@@ -425,7 +432,8 @@ an order against it is an item at its first process plus a record
   handed over, kept as bytes in the platform's database behind
   `product.Market` and read only as downloads: at most 8 MiB a file, 10
   attached and 20 handed over an order, a name without a path
-  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). `turn` says whose move an open order waits for: the
+  ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)).
+  `turn` says whose move an open order waits for: the
   orderer's when the maker spoke last, the maker's otherwise, and none
   once it is delivered or withdrawn. A file over 8 MiB is refused with a
   413 and one of a type the platform does not take with a 415; the
@@ -454,5 +462,5 @@ an order against it is an item at its first process plus a record
   bots; the listing answers neither, and filters by `kind`.
 - `api/openapi.yaml` (tag `product`) is authoritative for the
   routes under `/v1/store` and `/v1/orgs/{org}/product-orders`, and
-  `platform/migrations/000115_store_orders.up.sql` and
+  garam-server's `platform/migrations/000115_store_orders.up.sql` and
   `000120_store_files.up.sql` and `000132_org_order_limits.up.sql` and `000133_org_bot_hours.up.sql` for the tables.

@@ -63,14 +63,14 @@ How other products answer the same questions, read on 2026-10-18:
 What garam already holds that Roster rests on:
 - **Explain.** The policy engine's `Explain` RPC reports which
   statements matched a request. Nothing calls it: no specification
-  carries the operation ([authz.md](../authz.md) §Explain).
+  carries the operation (garam-server's `authz.md` §Explain).
 - **The permission check.** `checkPermissions` answers a list of
   actions in one request. Each answer is allow or deny, never why,
   and names no statement or policy (`api/openapi.yaml`).
 - **No holder lookup.** No operation answers which principals hold an
   action.
 - **Audit.** It records message sends alone, and nothing reads them
-  through garam ([audit.md](../audit.md),
+  through garam (garam-server's `audit.md`,
   [ADR-0106](./0106-every-message-send-is-recorded-as-an-audit-event-in-the-transaction-of-its-outcome-and-garam-stays-the-only-route.md)).
 - **Watch.** Watching an agent is best effort and never a record. It
   replays nothing and marks no gap
@@ -79,7 +79,7 @@ What garam already holds that Roster rests on:
   ([ADR-0072](./0072-the-console-presents-a-group-as-a-team-with-a-page-of-its-own.md)).
 - **Who defined an agent.** An agent definition carries `definedBy`
   (`api/openapi.yaml`, `AgentDefinition`). An agent a control service
-  created has no definition in garam ([web-app.md](../web-app.md)
+  created has no definition in garam (garam-server's `web-app.md`
   §What it serves, Agents).
 
 ## Decision
@@ -198,7 +198,7 @@ timeline. None of them exists yet.
 
 **Navigation and the page model are replaced.**
 - Every console route moves into Roster's navigation.
-- The table of sections in [web-app.md](../web-app.md) is rewritten
+- The table of sections in garam-server's `web-app.md` is rewritten
   when the first Roster route lands.
 - ADR-0103's grouped sidebar is retired then, not now. Until Roster is
   built, the console stays as web-app.md describes it.

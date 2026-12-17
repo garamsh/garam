@@ -15,7 +15,7 @@ policy service's half of the issue: what the first half
 ([ADR-0160](./0160-a-role-link-the-policy-service-refuses-for-good-is-set-aside-and-the-members-links-are-removed.md))
 left open, that the platform names a member's link by an identifier
 anyone with a writer's right can also write under.
-[authz.md](../authz.md) §Role links states the result as built.
+garam-server's `authz.md` §Role links states the result as built.
 
 ## Context
 

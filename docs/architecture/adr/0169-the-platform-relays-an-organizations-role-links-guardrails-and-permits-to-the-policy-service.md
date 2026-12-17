@@ -8,7 +8,7 @@
 Drafted for #1969, which reserves this number, under #1796. It builds
 item 3 of [ADR-0146](./0146-the-platform-decides-through-the-policy-service-which-stores-an-organizations-policies-and-holds-its-role-links.md)
 on the browser API: what the platform serves, and what it still keeps.
-[authz.md](../authz.md) and [api-surface.md](../api-surface.md) state
+garam-server's `authz.md` and [api-surface.md](../api-surface.md) state
 the rule beside the code it governs.
 
 ## Context

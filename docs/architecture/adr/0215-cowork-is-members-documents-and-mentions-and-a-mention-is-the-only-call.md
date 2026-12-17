@@ -11,7 +11,7 @@ Drafted for #2238, which reserves no number. garam is read at
 
 cowork holds pages, channels, tasks and artifacts as separate things,
 and keeps a mention as a list of names on a message
-([cowork.md](../../../cowork/docs/cowork.md)). sauce decided that it
+(`cowork.md`). sauce decided that it
 is
 [members, documents and mentions](https://github.com/garamsh/discussions/discussions/6#discussioncomment-20172278),
 picked the mockup that puts mentions first, with the organisation
@@ -25,7 +25,7 @@ What the code says today:
   a session alone. **`/mcp` takes no bot token.** The platform can
   issue a bot a JWT for an app's deployment
   ([ADR-0209](./0209-a-bots-token-for-an-apps-deployment-is-an-unbound-jwt-of-garams-issuer.md),
-  [ADR-0207](./0207-an-organizations-deployment-of-an-app-is-the-installation-it-holds-and-the-platforms-configuration-says-where-it-runs.md)),
+  [ADR-0207](./0207-where-an-app-runs-is-the-platforms-configuration-read-through-each-installation.md)),
   and cowork verifies none.
 - **A platform group can hold a bot**: a membership is checked for its
   organization alone. A group carries role links and has no lead.
@@ -104,7 +104,7 @@ nobody.**
    goes to the inbox alone: no email and no push.
 7. **A bot's mention is delivered, with a receipt.** cowork posts it
    from an outbox to the bot's mailbox
-   ([ADR-0194](./0194-a-bot-receives-the-messages-addressed-to-its-grn-by-long-polling-the-queue-with-its-own-token.md))
+   ([ADR-0194](./0194-a-bots-process-long-polls-the-messages-addressed-to-its-grn-with-its-own-token-and-acknowledges-each-by-its-next-polls-cursor.md))
    under its organization's installation
    ([ADR-0129](./0129-cowork-acts-in-each-organization-as-a-principal-the-platform-issues-with-it-proving-one-deployment-key.md)),
    once per mention, and reads `getMessageStatus`.
@@ -157,7 +157,7 @@ page links to the console, and cowork builds nothing for them.
 ## Consequences
 
 - Messaging, tasks and delivery in
-  [cowork.md](../../../cowork/docs/cowork.md) are rewritten, and it
+  `cowork.md` are rewritten, and it
   says which of the two models is built.
 - It supersedes
   [ADR-0127](./0127-cowork-is-a-service-where-people-and-agents-co-edit-message-and-work-through-tools-an-ai-can-use.md)

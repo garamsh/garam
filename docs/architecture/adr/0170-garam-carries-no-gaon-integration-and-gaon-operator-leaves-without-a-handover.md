@@ -87,8 +87,8 @@ status naming this one.
   covers one module fewer.
 - [operators.md](../operators.md), [agents.md](../bot-records.md),
   [structure.md](../structure.md),
-  [deployment-contract.md](../deployment-contract.md),
-  [deployment-needs.md](../deployment-needs.md) and the index describe
+  garam-server's `deployment-contract.md`,
+  garam-server's `deployment-needs.md` and the index describe
   no gaon deployment.
 - No published image or ECR repository is deleted: no release
   published a gaon image since ADR-0158.

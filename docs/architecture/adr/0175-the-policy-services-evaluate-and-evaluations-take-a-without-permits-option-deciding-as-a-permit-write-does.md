@@ -9,7 +9,7 @@
 Drafted for #1983, which reserves this number, under #1796. This is
 the policy service's half; the platform's half, `checkPermissions`
 asking this way, is a later change.
-[authz.md](../authz.md) states the rule beside the code it governs.
+garam-server's `authz.md` states the rule beside the code it governs.
 
 ## Context
 

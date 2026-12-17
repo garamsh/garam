@@ -35,6 +35,7 @@ for file in \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/claude-adapter \
 	/usr/lib/garam-bot/acp-adapter \
+	/usr/lib/garam/sluice \
 	"$daemon_unit" \
 	/etc/garam-bot/daemon.env \
 	/etc/garam-bot/declarations/workspaceclass-standard.yaml \
@@ -66,6 +67,7 @@ done
 
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
+mode /usr/lib/garam/sluice "755 root:root"
 
 systemd-analyze --user verify "$daemon_unit" || fail "$daemon_unit does not verify"
 grep -qx 'WantedBy=default.target' "$daemon_unit" || fail "$daemon_unit is not a user service"

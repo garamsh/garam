@@ -17,24 +17,25 @@ workflow last. Each tier depends only on the tier below it.
 
 - GRN value type, `errorx`, domain types and `Store` interfaces for
   `org` / `user`.
-- `platform/internal/authn/` — OAuth provider abstraction (OIDC) with
-  Google as the first provider; more providers plug in later without
-  touching call sites.
+- garam-server's `platform/internal/authn/` — OAuth provider abstraction
+  (OIDC) with Google as the first provider; more providers plug in later
+  without touching call sites.
 - `org` gains an `Invitation` aggregate: orgs grow by invitation and
   acceptance, not open signup. Minimal org roles (`owner`, `admin`,
   `member`) on membership, expressed as IAM-style policy statements
   and enforced by the authz service (ADR-0002).
-- Single cobra CLI (`platform/cmd/garam`): `serve api` (OpenAPI HTTP)
-  and `serve authz` (gRPC policy engine) run as independent packages
-  (ADR-0003).
+- Single cobra CLI (garam-server's `platform/cmd/garam`): `serve api`
+  (OpenAPI HTTP) and `serve authz` (gRPC policy engine) run as
+  independent packages (ADR-0003).
 - The `bot` domain stayed excluded, and was decided after this tier
   (ADR-0012, ADR-0013, ADR-0026, ADR-0033).
 - Postgres-backed `Store` implementations via sqlc. No in-memory
   domain stores.
 - OpenAPI spec as the source of truth for the HTTP API; server code
   generated from the spec (oapi-codegen, stdlib `net/http`).
-- Migrations under `platform/migrations/` (golang-migrate). Dockerised
-  Postgres for dev; e2e store round-trips against real Postgres.
+- Migrations under garam-server's `platform/migrations/`
+  (golang-migrate). Dockerised Postgres for dev; e2e store round-trips
+  against real Postgres.
 
 ## P1 — authz engine (done, and removed)
 
@@ -71,16 +72,16 @@ The tables and the cache this tier built are removed with the engine
 Not a tier in the dependency stack — a surface over what P1 and P2
 already expose, built in parallel rather than gating P3.
 
-- `platform-web/`: Next.js App Router, Tailwind v4, shadcn/ui, three
-  test layers (ADR-0009). Its own toolchain and gate,
-  `make -C platform-web ci`, which `make ci` runs.
+- garam-server's `platform-web/`: Next.js App Router, Tailwind v4,
+  shadcn/ui, three test layers (ADR-0009). Its own toolchain and gate,
+  garam-server's `make -C platform-web ci`, which `make ci` runs.
 - A public landing page at `/`, sign-in at `/login`, and the signed-in
   application under `/console`.
 - Sign-in with a username and a password beside Google, registered
   from an invitation (ADR-0041).
 - What each section of an organization reads and writes — Teams,
   People, Bots, Projects, Operators, Consents and Permissions — is
-  [web-app.md](../architecture/web-app.md) §What it serves.
+  garam-server's `web-app.md` §What it serves.
 
 ## P3 — Workflow core (not started)
 
@@ -100,11 +101,11 @@ already expose, built in parallel rather than gating P3.
   Spans are minted and propagated but not exported: there is nowhere to
   ship them yet.
 - Container image and a minimal deploy path — built. The images come
-  from `deploy/local/Dockerfile` and `Dockerfile.web`, and the chart at
-  `deploy/charts/garam/` is the description of a deployment (ADR-0042),
-  checked by `make -C deploy/charts ci` inside `make ci`. What a
-  deployment must plan for is
-  [deployment-contract.md](../architecture/deployment-contract.md).
+  from garam-server's `deploy/local/Dockerfile` and `Dockerfile.web`,
+  and the chart at garam-server's `deploy/charts/garam/` is the
+  description of a deployment (ADR-0042), checked by garam-server's
+  `make -C deploy/charts ci` inside `make ci`. What a deployment must
+  plan for is garam-server's `deployment-contract.md`.
   Publishing is built and exercised: `.github/workflows/release.yml`
   publishes the images on a release tag push under the tag rule
   ADR-0039 fixed, which until launch is ADR-0157's, and
@@ -128,7 +129,8 @@ model configuration. #1655 records the decisions and orders the work.
 
 - The repository becomes a monorepo of services (ADR-0125). #1659
   moves today's tree, #1661 runs CI per affected module, and #1660
-  splits the web app into `site-web/` and `platform-web/`.
+  splits the web app into garam-server's `site-web/` and garam-server's
+  `platform-web/`.
 - Bots reach models through an AI gateway (#1658).
 - `ai-gateway/` is filed once that decision is recorded. Product
   management has no design yet.

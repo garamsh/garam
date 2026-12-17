@@ -13,9 +13,9 @@ enrollment token and the shared-secret credential are gone
 ([ADR-0117](./adr/0117-garam-keeps-no-legacy-path-no-live-deployment-uses.md)),
 and garam issues an operator no certificate
 ([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)).
-Implemented by `platform/internal/operator`, which persists through
-`platform/internal/operator/postgres` (ADR-0069): its records, keys,
-tokens, grants and authorities.
+Implemented by garam-server's `platform/internal/operator`, which
+persists through garam-server's `platform/internal/operator/postgres`
+(ADR-0069): its records, keys, tokens, grants and authorities.
 
 | Type | Responsibility |
 |------|----------------|
@@ -78,8 +78,8 @@ bounds are `api/openapi.yaml` §OperatorName and
 §OperatorDescription, which is authoritative for them, and 000025 holds
 the same ones. There is a delete, and it is the one write here that
 takes something away (ADR-0070). It leaves the identifier holding
-nothing: its keys and their tokens go by `platform/migrations/000043`'s
-foreign keys.
+nothing: its keys and their tokens go by garam-server's
+`platform/migrations/000043`'s foreign keys.
 
 The record's surface is the browser-facing listener, on the
 organization's own paths: it registers, reads and renames one, links
@@ -123,11 +123,11 @@ among them, to these terms.
   organization's deletion does (#1424). A link holds the record
   `FOR UPDATE`, which waits for a registration holding it as a cluster
   manager, and holds the two rows in GRN byte order.
-- **It names the identity.** `platform/migrations/000062` holds the
-  column unique, without a foreign key, and naming a record of the same
-  organization other than the row. Deleting a cluster manager leaves its
-  control service naming it, and registering that identifier again
-  rejoins them.
+- **It names the identity.** garam-server's `platform/migrations/000062`
+  holds the column unique, without a foreign key, and naming a record of
+  the same organization other than the row. Deleting a cluster manager
+  leaves its control service naming it, and registering that identifier
+  again rejoins them.
 - **It is read on the list.** `ListByOrg` answers every record with
   its manager, and the console joins them:
   - each record naming no manager is an Operator;
@@ -175,11 +175,12 @@ ADR-0068).
   from the write.
 - **garam answers the private key once and keeps the public JWK.** The
   key is RSA 3072 as PKCS#8 `PRIVATE KEY` PEM, answered with
-  `Cache-Control: no-store`; `platform/migrations/000043`'s
-  `operator_keys` holds the JWK, algorithm, RFC 7638 thumbprint `kid`,
-  issuer and state. The PEM exists in the generating process and the
-  answer and in no column, log or metric. A lost answer is replaced with
-  `rotation` `immediate`, never read back.
+  `Cache-Control: no-store`; garam-server's
+  `platform/migrations/000043`'s `operator_keys` holds the JWK,
+  algorithm, RFC 7638 thumbprint `kid`, issuer and state. The PEM exists
+  in the generating process and the answer and in no column, log or
+  metric. A lost answer is replaced with `rotation` `immediate`, never
+  read back.
 - **The answer carries `tokenUrl`, the configured
   `GARAM_MACHINE_TOKEN_URL`.** An assertion's `aud` may also name the
   endpoint under the machine issuer, or the issuer
@@ -192,7 +193,8 @@ ADR-0068).
   `failed_precondition` and the reason `key_issuance_unconfigured`,
   since the state holds until the deployment sets the URL rather than
   being a fault (#1394), and the exchange answers 503
-  (`deployment-contract.md` §Operator key and enrollment rollout).
+  (garam-server's `deployment-contract.md` §Operator key and enrollment
+  rollout).
 - **Planned rotation holds two live keys.** The predecessor reads
   `retiring` for `RolloverWindow`, 24 hours, and is then withdrawn
   without a write; a third live key is refused. `immediate` withdraws
@@ -204,12 +206,12 @@ ADR-0068).
   controller proof and assignment checks apply to them. Replacing a
   key recovers no bot lineage.
 - **One process issues at most 3 keys per registered operator identity
-  and 30 in all per minute** (`platform/internal/operator`
-  `KeyIssuancesPerOperator`), and answers 429 with `Retry-After` past
-  either; generating the key is the costliest thing a member asks of the
-  browser-facing listener. Each bound is per replica, so at the
-  balancer in front of N replicas the ceiling is N times it: 3N per
-  operator and 30N in all
+  and 30 in all per minute** (garam-server's
+  `platform/internal/operator` `KeyIssuancesPerOperator`), and answers
+  429 with `Retry-After` past either; generating the key is the
+  costliest thing a member asks of the browser-facing listener. Each
+  bound is per replica, so at the balancer in front of N replicas the
+  ceiling is N times it: 3N per operator and 30N in all
   ([ADR-0178](./adr/0178-every-workload-runs-two-replicas-spread-across-nodes-and-the-database-stays-the-coordinator.md)
   §The per-replica rate limiters).
 - **The Operator's half is unbuilt.** One external writer supplies the
@@ -236,9 +238,9 @@ hash beside the key it was exchanged under.
   organization registered, a hosted control service it is to be shown
   to — and garam accepts such a token on no route; it reads one only
   when that audience forwards it for a controller proof
-  (§Controller proof). `platform/migrations/000041`'s foreign key
-  refuses an audience nobody registered, and deleting that operator
-  takes the tokens minted to be shown to it.
+  (§Controller proof). garam-server's `platform/migrations/000041`'s
+  foreign key refuses an audience nobody registered, and deleting that
+  operator takes the tokens minted to be shown to it.
 - **Revocation is a read on every request.** The machine listener
   resolves a presented token by its row joined to the registration and
   to its key while that key is live, so deleting the operator, which
@@ -339,8 +341,9 @@ anything. Create,
 configure and recover bind none and refuse one, so their authority is
 what it was. Publishing execution profiles stays with the deployment
 and no operation here grants it. The role defaults are the one
-`machineActions` table in `platform/internal/org/role.go`, which is
-authoritative for which role holds what.
+`machineActions` table in garam-server's
+`platform/internal/org/role.go`, which is authoritative for which role
+holds what.
 
 **Reading what the Operator reports about the organization's
 operators is `iam:operator.read`** (#1374, #1047). The operation is
@@ -360,7 +363,7 @@ An absent `reportedAt` or `lastContactAt` means never reported or
 never contacted, never now. A service answers only for the controllers
 that reached it, so the console asks every hosted operator whose grant
 carries the read and merges the answers by GRN
-([web-app.md](./web-app.md) §What it serves, Operators).
+(garam-server's `web-app.md` §What it serves, Operators).
 
 **The registered control endpoint is where the console sends an
 authority, and only the delegating act moves it.** Each operator may
@@ -454,13 +457,13 @@ on the request:
   organization that forbids it denies it. The service being
   unreachable is unavailable, never an allowance.
 
-The caller's identity is `platform/internal/machine`'s to read again
-([machine-identity.md](./machine-identity.md)) and a controller's token
-is this domain's, which issued it (`Service.VerifyShown`); this domain
-decides the grant, the placement and the policy on GRNs. A read that
-cannot be made is unavailable, never an answer from something older. The
-proof holds as of its reads and is no transaction with the caller's
-store.
+The caller's identity is garam-server's `platform/internal/machine`'s to
+read again ([machine-identity.md](./machine-identity.md)) and a
+controller's token is this domain's, which issued it
+(`Service.VerifyShown`); this domain decides the grant, the placement
+and the policy on GRNs. A read that cannot be made is unavailable, never
+an answer from something older. The proof holds as of its reads and is
+no transaction with the caller's store.
 
 **A session proof releases no bot.** Before releasing a bot's
 desired content or deciding its placement — the calls a controller

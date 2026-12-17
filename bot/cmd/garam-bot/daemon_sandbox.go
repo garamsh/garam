@@ -151,7 +151,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages()}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg)}
 	if cfg.workspaceNetwork && !sb.developerMode {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {

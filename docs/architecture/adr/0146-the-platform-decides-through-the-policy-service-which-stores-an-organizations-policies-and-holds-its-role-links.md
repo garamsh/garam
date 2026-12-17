@@ -48,7 +48,7 @@ no revision holds for it.
   from statements the callers collect: role-derived at the api server,
   identity-derived at the machine listener, and persisted IAM
   documents attached to a user, an agent or a group
-  ([authz.md](../authz.md) §Statement collection, §Policy attachment).
+  (garam-server's `authz.md` §Statement collection, §Policy attachment).
   The policy service decides Cedar over the manifests and serves
   `Evaluate`, `Evaluations` and `ApplyEntityChanges`; cowork asks it
   directly (ADR-0141).
@@ -108,7 +108,7 @@ no revision holds for it.
    §Reading one's own write below.
 6. **Each present capability has a place in the model.** The
    inventory below is that list; every row is read off the code at
-   the revision above or off [authz.md](../authz.md).
+   the revision above or off garam-server's `authz.md`.
 7. **The console's editor.** A role assignment is a form. A guardrail
    and a `permit` are Cedar text, validated against the manifests
    before they are stored, with the registry's types and actions
@@ -247,7 +247,7 @@ table, and the wake is an optimization that the polling does not need.
   link, delivered with the entities under the same sequence; the
   backfill, `garam policy-feed start`, writes links as well.
 - **Unbuilt at merge.** Until the implementation lands, the earlier
-  evaluator decides as [authz.md](../authz.md) §Evaluation states.
+  evaluator decides as garam-server's `authz.md` §Evaluation states.
 
 ## Signs the decision was wrong
 

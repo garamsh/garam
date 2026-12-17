@@ -51,7 +51,8 @@ type Config struct {
 	// app (package egresssocket, bot ADR 0096 decision 5). Set, a workspace whose spec names its Bot
 	// sends each destination the gateway serves for that Bot through the Bot's proxy socket, and an
 	// absolute http URL of the host egresssocket.LLMHost to the Bot's LLM socket; every other
-	// destination is held to the rules above as without it. Empty, no workspace reaches a gateway.
+	// destination is held to the rules above as without it. Its tools trust the CA the gateway makes
+	// for the Bot (egresssocket.CAFile) beside the host's roots. Empty, no workspace reaches a gateway.
 	EgressGateway string
 	// LoginDir is the PC's own Claude Code configuration folder, the default account (bot ADR 0077).
 	// A claude-code workspace sees its account's folder read-write at .claude below its HOME, with

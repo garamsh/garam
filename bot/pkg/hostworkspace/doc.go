@@ -23,7 +23,10 @@
 // gateway, sluice run on its own by the desktop app (bot ADR 0096): a destination on the list the
 // desktop wrote for the Bot goes, by CONNECT, through the Bot's proxy socket, which puts in a secret
 // bound for it or tunnels it, and an absolute http URL of the host "egress" goes to the Bot's LLM
-// socket. Every other destination is held to the rules above.
+// socket. Every other destination is held to the rules above. Such a workspace has its proxy whatever
+// else it reaches, and its tools trust the host's roots and the CA the gateway makes for its Bot,
+// which the desktop writes beside the Bot's sockets: SSL_CERT_FILE and the like name a file of both in
+// the proxy's folder, written again when the CA changes.
 //
 // A workspace runs its engine on the person's own login for it (bot ADR 0099): the engine's login
 // folder, as its Profile names it, is bound read-write at the same path below the workspace's HOME,

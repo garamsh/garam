@@ -41,7 +41,7 @@ so the 7 is a filter returning a small set out of a large one and not
 a search that matched nothing.
 
 **A window costs more than an omission, and two of these four show
-it.** At `01395db`, [authz.md](../authz.md) still carried the line
+it.** At `01395db`, garam-server's `authz.md` still carried the line
 "An unattached policy's scope is the caller's obligation, not the
 engine's", an obligation ADR-0038 had just moved to the engine. At
 `741bb0e`, [adapter.md](../adapter.md) §Not decided still carried

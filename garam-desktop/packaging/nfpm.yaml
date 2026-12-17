@@ -21,6 +21,12 @@ contents:
     dst: /usr/bin/garam-desktop
     file_info:
       mode: 0755
+  # The egress gateway the app runs (garam-bot ADR 0096 decision 5),
+  # off PATH, where internal/egress.FindBinary looks first.
+  - src: packaging/out/sluice
+    dst: /usr/lib/garam/sluice
+    file_info:
+      mode: 0755
   - src: packaging/garam-desktop.desktop
     dst: /usr/share/applications/garam-desktop.desktop
   - src: packaging/out/garam-desktop.svg

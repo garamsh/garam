@@ -174,6 +174,19 @@ func kindClass(kind WorkspaceKind) declared.WorkspaceClass {
 	return class
 }
 
+// ThroughGateway reports whether the bot name's requests go through a
+// gateway that puts its secrets in: a bot of the host sandbox, whose
+// proxy sends them to the PC's egress gateway (bot ADR 0096), or of
+// mvmd. A bot of a container sends them straight out.
+func (c *Client) ThroughGateway(ctx context.Context, name string) (bool, error) {
+	bot, err := c.Describe(ctx, name)
+	if err != nil {
+		return false, err
+	}
+	kind := KindOfClass(bot.Settings.Environment.Size)
+	return kind == KindHostSandbox || kind == KindMvmd, nil
+}
+
 // OnMvmd reports whether the bot name works in a workspace of mvmd.
 func (c *Client) OnMvmd(ctx context.Context, name string) (bool, error) {
 	bot, err := c.Describe(ctx, name)

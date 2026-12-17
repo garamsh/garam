@@ -35,6 +35,12 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
     file_info:
       mode: 0644
+  # The egress gateway the app runs (garam-bot ADR 0096 decision 5), off
+  # PATH, where garam-desktop's internal/egress.FindBinary looks first.
+  - src: packaging/out/files/usr/lib/garam/sluice
+    dst: /usr/lib/garam/sluice
+    file_info:
+      mode: 0755
   # garam-bot's daemon, whose files `make package` takes from the pinned
   # module's packaging/ (ADR-0217 decision 4).
   - src: packaging/out/files/usr/bin/garam-bot

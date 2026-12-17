@@ -6,7 +6,7 @@
 Drafted for #1980, which reserves this number, under #1796. It builds
 the console's share of
 [ADR-0169](./0169-the-platform-relays-an-organizations-role-links-guardrails-and-permits-to-the-policy-service.md):
-the writes its routes accept. [web-app.md](../web-app.md) states the
+the writes its routes accept. garam-server's `web-app.md` states the
 rule beside the pages it governs.
 
 ## Context

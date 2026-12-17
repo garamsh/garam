@@ -12,7 +12,7 @@ Drafted for #1905, which reserves this number, under #1796 (decision
 1 of its plan). It records the policy service's half: the shape of the
 entity a supervisor is, who feeds it, and the one system policy that
 decides what it may do.
-[authz.md](../authz.md) §Every present capability has a place states
+garam-server's `authz.md` §Every present capability has a place states
 the result as built.
 
 ## Context

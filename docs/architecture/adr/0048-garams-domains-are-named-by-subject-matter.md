@@ -28,7 +28,7 @@ It moved nothing and named no domain. Which subject matters those are
 was left to whatever the tree happened to hold, and what the tree holds
 is a Go package list.
 
-[domains.md](../domains.md) took that list as the map. Its section
+garam-server's `domains.md` took that list as the map. Its section
 headings were `internal/…` paths, and six of them named a technical
 role rather than a subject: error mapping, Postgres error
 classification, file reading, a paging struct, a wire format and a
@@ -155,7 +155,7 @@ afterwards is that document's open question and is not settled here.
 ### This ADR is where the classification lives
 
 A later reader asking which folders are domains reads this decision and
-[domains.md](../domains.md), which carries the present state under
+garam-server's `domains.md`, which carries the present state under
 rule 1. The classification does not belong in a stack convention file:
 `docs/convention/README.md` §Independence gives each artifact one
 territory, and this one is architecture's.
@@ -185,7 +185,7 @@ territory, and this one is architecture's.
 
 ## Consequences
 
-- **A section heading in [domains.md](../domains.md) is a subject, and
+- **A section heading in garam-server's `domains.md` is a subject, and
   a folder path is not one.** A heading naming `internal/…` is a defect
   a reviewer can cite this decision against.
 - **A package that is not a domain is documented as what it is.** The
@@ -237,7 +237,7 @@ territory, and this one is architecture's.
   six.** Rejected as premature: the count is of concepts in a package,
   and whether they are one subject or several is a question about the
   subject rather than about the file. It stays an open question in
-  [domains.md](../domains.md) rather than being answered by a
+  garam-server's `domains.md` rather than being answered by a
   measurement that was not asked to answer it.
 - **Fold `keyfile` into `ca` and `health` into the serving surfaces as
   part of this decision.** Both are moves, and this ADR moves nothing.
@@ -265,7 +265,7 @@ territory, and this one is architecture's.
   `pgxerr`, eight of them domains and `internal/watch` the ninth, and
   three of `listfilter`, two of them domains and `internal/api` the
   delivery surface; run against `5a70c6c` it returns the 6 and the 3 the
-  table has. [domains.md](../domains.md) §Shared code below the domains
+  table has. garam-server's `domains.md` §Shared code below the domains
   states the same rule beside the current counts and carries
   the query. This entry corrects the two counts only: what standing a
   count of 2 earns `listfilter` is not decided here, and the Standing

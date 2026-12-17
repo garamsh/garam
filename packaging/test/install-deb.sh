@@ -43,6 +43,7 @@ for file in \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/claude-adapter \
 	/usr/lib/garam-bot/acp-adapter \
+	/usr/lib/garam/sluice \
 	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/usr/lib/systemd/user/garam-bot-daemon.service \
 	/etc/garam-bot/daemon.env
@@ -60,6 +61,7 @@ done
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
+mode /usr/lib/garam/sluice "755 root:root"
 dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap is not recommended"
 
 # The bundle also installs where none of them is present.

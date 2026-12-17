@@ -18,8 +18,11 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/garamsh/garam/bot/api/egresssocket"
 )
 
 // Proxy is a loopback-only reverse proxy of one upstream. It exists because a harness reads a
@@ -58,9 +61,18 @@ type Proxy struct {
 // network reaches, as a request to it is sent to the socket alone.
 const socketUpstream = "http://localhost/"
 
-// Start listens on a port the kernel picks, on 127.0.0.1 only, and serves until close.
+// Start listens on a port the kernel picks, on 127.0.0.1 only, and serves until close. An upstream
+// of plain http at egresssocket.LLMHost, the PC's egress gateway's LLM listener, is reached through
+// the proxy the environment names, which sends it to the Bot's LLM socket (bot ADR 0096): that name
+// resolves nowhere else. Every other upstream is reached directly.
 func Start(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) (*Proxy, error) {
-	return listenProxy(&Proxy{tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log}, upstream)
+	p := &Proxy{tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log}
+	if u, err := url.Parse(upstream); err == nil && u.Scheme == "http" && strings.EqualFold(u.Host, egresssocket.LLMHost) {
+		carrier := transport.Clone()
+		carrier.Proxy = http.ProxyFromEnvironment
+		p.carrier = carrier
+	}
+	return listenProxy(p, upstream)
 }
 
 // StartSocket is a proxy of the MCP server at the Unix socket path, its endpoint the socket's
@@ -208,10 +220,14 @@ var transport = &http.Transport{
 // sandbox sets, since its network has nothing but loopback and its proxy (ADR 0220).
 var proxyNames = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"}
 
-// EgressEnv is the adapter's proxy variables, to pass on to its harness so it and the tools it runs
-// reach what the workspace may reach. A proxy address that carries a user's name or password is
-// not passed on, since nothing that is a credential reaches the harness from the adapter's own
-// environment (MODEL-1).
+// trustNames are the variables that name the file of roots a workspace's tools trust, which the
+// host sandbox sets where the workspace reaches the PC's egress gateway, whose CA is among them.
+var trustNames = []string{"SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NODE_EXTRA_CA_CERTS"}
+
+// EgressEnv is the adapter's proxy variables and the variables that name the roots its tools trust,
+// to pass on to its harness so it and the tools it runs reach what the workspace may reach. A proxy
+// address that carries a user's name or password is not passed on, since nothing that is a
+// credential reaches the harness from the adapter's own environment (MODEL-1).
 func EgressEnv() []string {
 	var env []string
 	for _, name := range proxyNames {
@@ -223,6 +239,11 @@ func EgressEnv() []string {
 			continue
 		}
 		env = append(env, name+"="+value)
+	}
+	for _, name := range trustNames {
+		if value := os.Getenv(name); value != "" {
+			env = append(env, name+"="+value)
+		}
 	}
 
 	return env

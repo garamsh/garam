@@ -113,7 +113,7 @@ api` still reads no key-encryption key and still opens nothing.
   specification's prose and in the response's shape, rather than
   sitting among counts that are all re-creatable.
 - **The browser listener now reaches a certificate authority, for one
-  question.** [domains.md](../domains.md) said it reached none and is
+  question.** garam-server's `domains.md` said it reached none and is
   corrected in the same pull request. The seam is what keeps that
   reach to presence: widening it is a change to a declared interface
   rather than an edit inside a handler.
@@ -154,7 +154,7 @@ api` still reads no key-encryption key and still opens nothing.
 - **Give `internal/api` the `ca.Store` directly.** Fewer moving parts
   than a seam. It puts sealed key material in the process that has no
   key to open it and no business holding it, and it makes the listener
-  import a domain that [domains.md](../domains.md) records it as not
+  import a domain that garam-server's `domains.md` records it as not
   importing — a wider change than the question asked needs.
 - **Authorize the preview on `org:read`.** It is a read, and the shape
   is the obvious one. It publishes the size of an organization to

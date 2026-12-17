@@ -10,8 +10,7 @@ import (
 )
 
 // stubModelIssuer is the Pod place's model issuer in the end-to-end suite's connector image, where no
-// model gateway runs: the chart's gateway needs an https provider, which a suite without a provider
-// cannot give. It exists in the build tag e2e alone, which no release build sets (ADR 0099, ADR 0100),
+// model route is bound: it stands in for the egress gateway's placeholder of one (bot ADR 0096). It exists in the build tag e2e alone, which no release build sets (ADR 0099, ADR 0100),
 // so a released connector cannot carry it.
 func init() { stubModelIssuer = func() workspaceaccess.ModelIssuer { return stubIssuer{} } }
 

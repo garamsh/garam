@@ -1,6 +1,6 @@
 # garam-bot-operator
 
-garam's operator, which an organization installs on its own Kubernetes cluster to run its bots there: a manager reconciles each `Bot` into a workload, and the connector, the model gateway and the tool proxy serve it. The connector connects the cluster to garam by dialing out.
+garam's operator, which an organization installs on its own Kubernetes cluster to run its bots there: a manager reconciles each `Bot` into a workload, and the connector and the tool proxy serve it. The connector connects the cluster to garam by dialing out.
 
 ## Contents
 - Scope
@@ -55,7 +55,7 @@ Keep the token in a file, `token`, and the root in `garam-root.pem`. The token i
 Organizations pull both from `registry.garam.sh`, which does not serve them yet (garamsh/garam#3040). Until it does:
 
 - **The chart:** a checkout of `garamsh/garam` at the operator's release tag; the chart is `bot/operator/deploy/charts/garam-connector`.
-- **The images**, each referenced as `<repository>:<tag>@sha256:<digest>`, which the chart requires: build them at the same tag and push them to a registry your cluster pulls from. `make build-images` here builds the manager's, the connector's, the model gateway's and the tool proxy's; `make build-images` in `bot/` builds the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`) and the Claude Code workspace (`garam/bot/claude-code`). Take each digest from the registry after the push.
+- **The images**, each referenced as `<repository>:<tag>@sha256:<digest>`, which the chart requires: build them at the same tag and push them to a registry your cluster pulls from. `make build-images` here builds the manager's, the connector's and the tool proxy's; `make build-images` in `bot/` builds the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`) and the Claude Code workspace (`garam/bot/claude-code`). Take each digest from the registry after the push.
 
 ### 3. Create the namespaces and the Secrets
 
@@ -100,12 +100,11 @@ connector:
     origin: <garam's machine origin>
 ```
 
-Your bots need their workspaces too. Add the Pod workspaces, with the model gateway, which holds your organization's model provider key so no workspace does, and the tool proxy, which holds your tools' credentials the same way:
+Your bots need their workspaces too. Add the Pod workspaces, whose model calls go to your cluster's egress gateway (garam runs no model gateway, garam-bot ADR 0096), with the tool proxy, which holds your organization's model provider key so no workspace does, and the tool proxy, which holds your tools' credentials the same way:
 
 ```yaml
 images:
   workspaceHelper: <registry>/garam/bot/workspacefile:<tag>@sha256:<digest>
-  modelGateway: <registry>/garam/bot/operator-model-gateway:<tag>@sha256:<digest>
   toolProxy: <registry>/garam/bot/operator-tool-proxy:<tag>@sha256:<digest>
   agents:
     claude-code: <registry>/garam/bot/claude-code:<tag>@sha256:<digest>
@@ -115,9 +114,6 @@ workspaces:
     egress:
       - {cidr: 0.0.0.0/0, protocol: udp, port: 53}
       - {cidr: 0.0.0.0/0, protocol: tcp, port: 53}
-modelGateway:
-  enabled: true
-  namespace: garam-model-gateway
 toolProxy:
   enabled: true
   namespace: garam-tool-proxy
@@ -125,7 +121,7 @@ toolProxy:
   ownRanges: [<your Service CIDR>, <your Pod CIDR>]
 ```
 
-The chart renders `bot-workspaces`, `garam-model-gateway`, `garam-tool-proxy` and `garam-tool-credentials` itself, so do not create them. `deploy/charts/garam-connector/README.md` gives the microVM workspaces, a proxy to garam, metrics and the rest.
+The chart renders `bot-workspaces`, `garam-tool-proxy` and `garam-tool-credentials` itself, so do not create them. `deploy/charts/garam-connector/README.md` gives the microVM workspaces, a proxy to garam, metrics and the rest.
 
 ### 6. Install
 
@@ -133,12 +129,7 @@ The chart renders `bot-workspaces`, `garam-model-gateway`, `garam-tool-proxy` an
 helm install garam bot/operator/deploy/charts/garam-connector --namespace garam-system --values values.yaml
 ```
 
-The model gateway waits for its provider key, which goes in the namespace the chart just rendered:
-
-```sh
-kubectl -n garam-model-gateway create secret generic garam-model-gateway-provider-key --from-file=key=<key-file>
 kubectl -n garam-system rollout status deploy/garam-connector deploy/garam-manager
-kubectl -n garam-model-gateway rollout status deploy/garam-model-gateway
 ```
 
 ### 7. Check the connection
@@ -172,7 +163,7 @@ The cluster keeps its key: the chart never rewrites the identity Secret. The con
 1. Delete your bots first, so the manager removes what it built for each: `kubectl -n bots delete bots,botpools,workspaces --all`.
 2. `helm uninstall garam --namespace garam-system`. It deletes the programs, their rights, the claims, the workspace namespace with every workspace in it, and the identity Secret, with the cluster's key.
 3. Delete the cluster in garam, which revokes its keys. A later install registers again with a new token.
-4. What stays until you delete it: interface 1's CRDs, the model gateway's and the tool proxy's namespaces with their keys, the tool Secrets' namespace, and the namespaces you created.
+4. What stays until you delete it: interface 1's CRDs, the tool proxy's namespace with its keys, the tool Secrets' namespace, and the namespaces you created.
 
    ```sh
    kubectl delete crd bots.bot.garam.sh botpools.bot.garam.sh workspaces.bot.garam.sh workspaceclasses.bot.garam.sh
@@ -186,7 +177,6 @@ The repository builds four binaries:
 |---|---|---|
 | Manager | `cmd/main.go`, `internal/controller/`, `internal/workload/` | Reconciles each `Bot` into a StatefulSet of one in the cluster |
 | Connector | `cmd/connector/` | Holds the cluster's identity, syncs declarations with `garam`, and serves every Bot's workspace |
-| Model gateway | `cmd/model-gateway/` | Serves the bots' model calls |
 | Tool proxy | `cmd/tool-proxy/` | Serves the bots' tools |
 
 `docs/architecture/connector.md` is the record of the manager and the connector. The manager holds no `garam` identity and calls no `garam` route; the connector is the only program that talks to `garam`.
@@ -205,7 +195,6 @@ Each image is published to one repository, holding its release and development i
 |---|---|---|
 | Manager | `Dockerfile` | `garam/bot/operator-manager` |
 | Connector | `build/connector.Dockerfile` | `garam/bot/operator-connector` |
-| Model gateway | `build/model-gateway.Dockerfile` | `garam/bot/operator-model-gateway` |
 | Tool proxy | `build/tool-proxy.Dockerfile` | `garam/bot/operator-tool-proxy` |
 
 A deployment references an image as `<repository>:<tag>@sha256:<digest>`. `docs/architecture/delivery.md` states the tag forms, how each image is published, and whether these repositories exist yet. This file claims no tag in them. `gh release list -R garamsh/garam-agent-operator` lists the releases.
@@ -248,7 +237,7 @@ make deploy IMG=<registry>/<repository>:<tag>
 
 `docker-push` runs `make verify-image-ref` first, which, outside a release run, refuses a reference under `garam/bot/operator-<image>` unless its tag is a 12-hex commit hash. `make build-installer IMG=<image>` writes a single applyable YAML to `dist/install.yaml`. `docs/architecture/delivery.md` states the procedure for publishing a development image.
 
-`make build` builds `bin/manager`, `bin/connector`, `bin/model-gateway` and `bin/tool-proxy`.
+`make build` builds `bin/manager`, `bin/connector` and `bin/tool-proxy`.
 
 ## Rules
 

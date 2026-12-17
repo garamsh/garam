@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -24,7 +23,6 @@ import (
 	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 
-	modelgateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
@@ -44,8 +42,6 @@ const (
 	gatewayURL  = "https://gateway.invalid"
 	// toolProxyURL is the Pod workspaces' tool proxy.
 	toolProxyURL = "https://tools.invalid"
-	// gatewayNamespace is the model gateway's namespace.
-	gatewayNamespace = "garam-model-gateway"
 	// defaultAccount is the ServiceAccount every namespace is given.
 	defaultAccount = "default"
 )
@@ -193,9 +189,6 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 			*o = withSandboxes(*o)
 			o.sandboxToolProxyURL = ""
 		}},
-		{"the gateway's roots without the issuers' credential", func(o *workspaceOptions) {
-			o.podGatewayTrust = gatewayNamespace + "/garam-model-gateway-trust"
-		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -208,44 +201,17 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 	}
 }
 
-func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *testing.T) {
-	issued := 0
-	gateway := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		issued++
-		assert.Equal(t, modelgateway.TokensPath, r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"token":"model-token","expiresIn":60}`))
-	}))
-	t.Cleanup(gateway.Close)
-	encoded, err := os.ReadFile(rootOf(t, gateway))
-	require.NoError(t, err)
-	root := string(encoded)
-	credential := filepath.Join(t.TempDir(), "token")
-	require.NoError(t, os.WriteFile(credential, []byte("connector-credential"), 0o600))
-	env := workspaceEnv{
-		kube: kubefake.NewClientset(&corev1.ConfigMap{
-			Namespace: gatewayNamespace, Name: "garam-model-gateway-trust",
-			Data: map[string]string{servingkube.TrustKey: root},
-		}),
-	}
+func TestPlacesOf_GivesNoPlaceAModelIssuer(t *testing.T) {
 	with := workspaceOptions{
 		podModelURL: gatewayURL, podToolProxyURL: toolProxyURL,
 		sandboxModelURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
-		gatewayCredentialFile: credential, podIssueURL: gateway.URL,
-		podGatewayTrust: gatewayNamespace + "/garam-model-gateway-trust",
 	}
 
-	places, err := placesOf(with, env, nil, nil, sandboxStub{})
+	places, err := placesOf(with, workspaceEnv{}, nil, nil, sandboxStub{})
 	require.NoError(t, err)
 	pod := places["pod"]
-	require.NotNil(t, pod.Model, "with the credential, the Pod place's issuer is the chart's gateway's")
-	trust, err := pod.Model.Trust(context.Background())
-	require.NoError(t, err)
-	assert.Equal(t, root, trust, "the Pod place's trust is the roots its gateway publishes")
-	token, err := pod.Model.ModelToken(context.Background(), workspaceaccess.Bot{Namespace: watchedTeam, Name: "a"}, "u")
-	require.NoError(t, err)
-	assert.Equal(t, "model-token", token.Token)
-	assert.Equal(t, 1, issued, "the issuer calls the issue surface's base URL, not the model surface's")
+	assert.Equal(t, gatewayURL, pod.ModelURL)
+	assert.Nil(t, pod.Model, "garam runs no model gateway, so the Pod place issues no model token (bot ADR 0096)")
 	assert.Nil(t, pod.Tools, "no place has a tool issuer before the tool proxy (G6)")
 	sandboxes, ok := places[sandboxworkspace.Name]
 	require.True(t, ok, "a WorkspaceClass's spec.provider names the place agent-sandbox")
@@ -253,30 +219,13 @@ func TestPlacesOf_GivesThePodPlaceAloneAnIssuerAtItsGatewaysIssueSurface(t *test
 	assert.Equal(t, sandboxGatewayURL, sandboxes.ModelURL)
 	assert.Equal(t, sandboxToolsURL, sandboxes.ToolProxyURL)
 	assert.Empty(t, sandboxes.Egress, "its provider refuses every egress rule until mvmd's EgressPolicy has a schema")
-	assert.Nil(t, sandboxes.Model, "the agent-sandbox place has no issuer in v1, so the credential never leaves the chart")
+	assert.Nil(t, sandboxes.Model)
 	assert.Nil(t, sandboxes.Tools)
 
 	without, err := placesOf(workspaceOptions{podModelURL: gatewayURL, podToolProxyURL: toolProxyURL},
 		workspaceEnv{}, nil, nil, nil)
 	require.NoError(t, err)
-	assert.Nil(t, without["pod"].Model, "with no credential, the Pod place has no issuer and its Bots wait for one")
 	assert.NotContains(t, without, sandboxworkspace.Name, "without its provider there is no agent-sandbox place")
-
-	for name, change := range map[string]func(*workspaceOptions){
-		"the trust without the credential": func(o *workspaceOptions) { o.gatewayCredentialFile = "" },
-		"the credential without the trust": func(o *workspaceOptions) { o.podGatewayTrust = "" },
-		"no issue URL":                     func(o *workspaceOptions) { o.podIssueURL = "" },
-		"a trust with no namespace":        func(o *workspaceOptions) { o.podGatewayTrust = "garam-model-gateway-trust" },
-		"a trust with an empty name":       func(o *workspaceOptions) { o.podGatewayTrust = gatewayNamespace + "/" },
-		"a trust of three parts":           func(o *workspaceOptions) { o.podGatewayTrust = "a/b/c" },
-	} {
-		t.Run(name, func(t *testing.T) {
-			o := with
-			change(&o)
-			_, err := placesOf(o, env, nil, nil, sandboxStub{})
-			assert.Error(t, err)
-		})
-	}
 }
 
 // sandboxStub is the agent-sandbox provider, which building the places calls nothing of.
@@ -437,7 +386,7 @@ func TestPlaceAudiences_AreTheSharedSetOfInterface7sTheBotTokenServersAndTheAPIS
 	}
 	audiences := placeAudiences(o, workspaceEnv{botTokenAudience: bottoken.DefaultAudience})
 	assert.Equal(t, []string{
-		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-model-gateway", "garam-tool-proxy",
+		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-tool-proxy",
 		"https://kubernetes.default.svc", "api",
 	}, audiences)
 	// The manager reads the same set (ADR 0106), so the two refuse one list.

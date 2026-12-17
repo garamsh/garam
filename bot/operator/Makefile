@@ -176,39 +176,6 @@ conformance-workspace-access: ## Run interface 7's server suite against the conn
 	test "$$passed" -gt 0 || exit 1; \
 	exit $$status
 
-# Interface 5's server suite (api/model-gateway/v1alpha1/conformance.md) against the cluster's model
-# gateway, internal/modelgateway, served by test/modelgateway over stand-ins for the API server's keys
-# and Secrets, with gatewayfake's provider as its upstream. It runs once per profile (PRO-1, PRO-2):
-# the place profile with the base URL below a path of its own, and the model profile at the root
-# (T-2). A third run is the place profile with the issue surface apart, on a listener of its own, as
-# the chart serves it (T-2). The harness is built under the e2e tag, and no release carries it.
-MODEL_GATEWAY_HARNESS ?= $(LOCALBIN)/modelgateway-harness
-model_gateway_base_place = /gateway
-model_gateway_base_model =
-model_gateway_base_apart = /gateway
-model_gateway_profile_place = place
-model_gateway_profile_model = model
-model_gateway_profile_apart = place
-model_gateway_serve_apart = --issue-apart
-.PHONY: conformance-model-gateway conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart
-conformance-model-gateway: conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart ## Run interface 5's server suite against the cluster's model gateway, in each profile, and with the issue surface apart.
-conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart: conformance-model-gateway-%:
-	go build -tags e2e -o "$(MODEL_GATEWAY_HARNESS)" ./test/modelgateway
-	@dir=$$(mktemp -d); status=0; \
-	"$(MODEL_GATEWAY_HARNESS)" --dir "$$dir" serve --base-path "$(model_gateway_base_$*)" $(model_gateway_serve_$*) >"$$dir/ready" 2>"$$dir/server.log" & pid=$$!; \
-	trap 'kill $$pid 2>/dev/null; rm -r -- "$${dir:?}"' EXIT; \
-	for _ in $$(seq 100); do [ -s "$$dir/ready" ] && break; sleep 0.1; done; \
-	[ -s "$$dir/ready" ] || { cat "$$dir/server.log" >&2; exit 1; }; \
-	cd $(CONFORMANCE_MODULE) || exit 1; \
-	CONFORMANCE_PROFILE=$(model_gateway_profile_$*) CONFORMANCE_BASE_URL="$$(cat "$$dir/url")" CONFORMANCE_TRUST_FILE="$$dir/ca.pem" \
-	CONFORMANCE_ISSUE_BASE_URL="$$(cat "$$dir/issue-url" 2>/dev/null)" CONFORMANCE_FIXTURE="$(MODEL_GATEWAY_HARNESS) --dir $$dir" \
-		go test -tags=conformance ./model-gateway/v1alpha1/conformance/server/ -v -count=1 2>&1 | tee "$$dir/log" || status=$$?; \
-	passed=$$(grep -c '^    --- PASS' "$$dir/log"); \
-	echo "conformance-model-gateway: interface 5's server suite, against internal/modelgateway, run $*, profile $(model_gateway_profile_$*), base path '$(model_gateway_base_$*)':" \
-		"$$passed passed, $$(grep -c '^    --- FAIL' "$$dir/log") failed, $$(grep -c '^    --- SKIP' "$$dir/log") skipped"; \
-	test "$$passed" -gt 0 || exit 1; \
-	exit $$status
-
 # Interface 6's server suite (api/bot-token/v1alpha1/conformance.md) against the connector's
 # internal/bottoken, served by test/bottoken over stand-ins for the API server's keys and Pods, the
 # applied Bots and garam. The harness is built under the e2e tag, and no release carries it. The skips
@@ -420,7 +387,7 @@ verify-build-context: ## Fail when .dockerignore leaves out a file Go source emb
 # it is the one step that needs the network, and a contributor who cannot reach
 # github.com cannot push what the rest of the set just cleared either.
 .PHONY: ci
-ci: verify-tidy lint-config lint fmt test build verify-build-context chart-check conformance-bot-token conformance-workspace-access conformance-model-gateway verify-pins ## Run the whole check set — module tidiness, lint, format, test, build, the image build context, the connector chart, interface 6's and 7's server suites against the connector, interface 5's against the model gateway, the action pins.
+ci: verify-tidy lint-config lint fmt test build verify-build-context chart-check conformance-bot-token conformance-workspace-access verify-pins ## Run the whole check set — module tidiness, lint, format, test, build, the image build context, the connector chart, interface 6's and 7's server suites against the connector, the action pins.
 
 # The connector chart. Its crds/ are interface 1's CRDs, copied from the api module go.mod pins, so
 # `helm install --skip-crds` leaves them out; chart-check fails where the copies differ.
@@ -441,10 +408,9 @@ chart-check: helm setup-envtest ## Render and install the connector chart, and c
 ##@ Build
 
 .PHONY: build
-build: manifests generate fmt vet ## Build the manager, connector, model gateway and tool proxy binaries.
+build: manifests generate fmt vet ## Build the manager, connector and tool proxy binaries.
 	go build -o bin/manager ./cmd
 	go build -o bin/connector ./cmd/connector
-	go build -o bin/model-gateway ./cmd/model-gateway
 	go build -o bin/tool-proxy ./cmd/tool-proxy
 
 .PHONY: run
@@ -468,24 +434,16 @@ CONNECTOR_IMG ?= connector:latest
 docker-build-connector: ## Build docker image with the connector.
 	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/connector.Dockerfile -t ${CONNECTOR_IMG} ..
 
-# The model gateway's image, from build/model-gateway.Dockerfile, built as the connector's is.
-MODEL_GATEWAY_IMG ?= model-gateway:latest
-
-.PHONY: docker-build-model-gateway
-docker-build-model-gateway: ## Build docker image with the model gateway.
-	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/model-gateway.Dockerfile -t ${MODEL_GATEWAY_IMG} ..
-
-# The tool proxy's image, from build/tool-proxy.Dockerfile, built as the model gateway's is.
+# The tool proxy's image, from build/tool-proxy.Dockerfile, built as the connector's is.
 TOOL_PROXY_IMG ?= tool-proxy:latest
 
 .PHONY: docker-build-tool-proxy
 docker-build-tool-proxy: ## Build docker image with the tool proxy.
 	$(CONTAINER_TOOL) build --build-arg REVISION=$$(git rev-parse HEAD) -f build/tool-proxy.Dockerfile -t ${TOOL_PROXY_IMG} ..
 
-# The four images this project publishes, built for publishing and pushed by nothing
+# The three images this project publishes, built for publishing and pushed by nothing
 # here (delivery.md, ADR 0051): the manager's from Dockerfile, the connector's from
-# build/connector.Dockerfile, the model gateway's from build/model-gateway.Dockerfile
-# and the tool proxy's from build/tool-proxy.Dockerfile, each one linux/amd64
+# build/connector.Dockerfile and the tool proxy's from build/tool-proxy.Dockerfile, each one linux/amd64
 # manifest, tagged locally garam/bot/operator-<image>:<REVISION> and labelled with
 # REVISION. The release workflow and the manual procedure for a
 # development image both build through this target, then tag and push what it built.
@@ -501,11 +459,10 @@ REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
 IMAGE_PLATFORM = linux/amd64
 
 .PHONY: build-images
-build-images: ## Build the manager's, the connector's, the model gateway's and the tool proxy's images to publish, one linux/amd64 manifest each, and push nothing.
+build-images: ## Build the manager's, the connector's and the tool proxy's images to publish, one linux/amd64 manifest each, and push nothing.
 	@test -n "$(REVISION)" || { echo "build-images: REVISION is empty; pass one: make build-images REVISION=<commit>"; exit 1; }
 	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f Dockerfile -t garam-bot/operator-manager:$(REVISION) ..
 	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/connector.Dockerfile -t garam-bot/operator-connector:$(REVISION) ..
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/model-gateway.Dockerfile -t garam-bot/operator-model-gateway:$(REVISION) ..
 	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/tool-proxy.Dockerfile -t garam-bot/operator-tool-proxy:$(REVISION) ..
 
 # Refuses IMAGE_REF where ADR 0078's tag rule forbids its push: under

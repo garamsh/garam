@@ -67,8 +67,8 @@ func TestChart_Install(t *testing.T) {
 // restricted: once with --skip-crds, then a second release watching a namespace the first claimed,
 // then a release claiming a namespace of its own, then one with a workspace namespace and another
 // naming the same one.
-// fourthNamespace is the release namespace of the release with a workspace namespace, the model
-// gateway and the tool proxy.
+// fourthNamespace is the release namespace of the release with a workspace namespace and the tool
+// proxy.
 const fourthNamespace = "fourth-system"
 
 var _ = Describe("The connector chart installed into an API server", Ordered, func() {
@@ -150,7 +150,7 @@ var _ = Describe("The connector chart installed into an API server", Ordered, fu
 
 	It("installs a release's workspace namespace, and refuses a second release naming it", func() {
 		out, err := install("fourth", fourthNamespace,
-			append([]string{"--set-json", `watchNamespaces=["fourth-team"]`}, valueSets["model gateway tool proxy"]...)...)
+			append([]string{"--set-json", `watchNamespaces=["fourth-team"]`}, valueSets["tool proxy"]...)...)
 		Expect(err).NotTo(HaveOccurred(), out)
 		var namespace corev1.Namespace
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: workspaceNamespace}, &namespace)).To(Succeed())
@@ -165,16 +165,14 @@ var _ = Describe("The connector chart installed into an API server", Ordered, fu
 	})
 
 	It("runs each program's Pod as a namespace enforcing PodSecurity restricted admits it", func() {
-		var deployments, fourth, gateway, proxy appsv1.DeploymentList
+		var deployments, fourth, proxy appsv1.DeploymentList
 		Expect(k8sClient.List(ctx, &deployments, client.InNamespace(releaseNamespace))).To(Succeed())
 		Expect(deployments.Items).To(HaveLen(2))
 		Expect(k8sClient.List(ctx, &fourth, client.InNamespace(fourthNamespace))).To(Succeed())
 		Expect(fourth.Items).To(HaveLen(2), "the manager and the connector")
-		Expect(k8sClient.List(ctx, &gateway, client.InNamespace(gatewayNamespace))).To(Succeed())
-		Expect(gateway.Items).To(HaveLen(1), "the model gateway, in its own namespace")
 		Expect(k8sClient.List(ctx, &proxy, client.InNamespace(proxyNamespace))).To(Succeed())
 		Expect(proxy.Items).To(HaveLen(1), "the tool proxy, in its own namespace")
-		for _, deployment := range slices.Concat(deployments.Items, fourth.Items, gateway.Items, proxy.Items) {
+		for _, deployment := range slices.Concat(deployments.Items, fourth.Items, proxy.Items) {
 			pod := &corev1.Pod{
 				Name: deployment.Name, Namespace: deployment.Namespace,
 				Spec: deployment.Spec.Template.Spec,
@@ -192,21 +190,13 @@ var _ = Describe("The connector chart installed into an API server", Ordered, fu
 		}
 	})
 
-	It("keeps the gateway's and the proxy's namespaces, keys, pairs and roots, and the credentials' namespace", func() {
+	It("keeps the proxy's namespace, keys, pair and roots, and the credentials' namespace", func() {
 		cmd := exec.Command(helm, "uninstall", "fourth", "--namespace", fourthNamespace, "--kubeconfig", kubeconfig)
 		cmd.Env = append(os.Environ(), "HELM_CACHE_HOME="+GinkgoT().TempDir(),
 			"HELM_CONFIG_HOME="+GinkgoT().TempDir(), "HELM_DATA_HOME="+GinkgoT().TempDir())
 		out, err := cmd.CombinedOutput()
 		Expect(err).NotTo(HaveOccurred(), string(out))
 		var namespace corev1.Namespace
-		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: gatewayNamespace}, &namespace)).To(Succeed())
-		Expect(namespace.DeletionTimestamp).To(BeNil(), "the gateway's namespace is being deleted")
-		for _, name := range []string{gatewaySigningSecret, gatewayServingSecret} {
-			Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: gatewayNamespace, Name: name}, &corev1.Secret{})).
-				To(Succeed(), name)
-		}
-		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: gatewayNamespace, Name: gatewayTrust}, &corev1.ConfigMap{})).
-			To(Succeed())
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: proxyNamespace}, &namespace)).To(Succeed())
 		Expect(namespace.DeletionTimestamp).To(BeNil(), "the proxy's namespace is being deleted")
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: credentialsNamespace}, &namespace)).To(Succeed())
@@ -218,9 +208,7 @@ var _ = Describe("The connector chart installed into an API server", Ordered, fu
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: proxyNamespace, Name: proxyTrust}, &corev1.ConfigMap{})).
 			To(Succeed())
 		// The control: the release's other objects are gone.
-		for _, deployment := range []client.ObjectKey{
-			{Namespace: gatewayNamespace, Name: "fourth-model-gateway"}, {Namespace: proxyNamespace, Name: "fourth-tool-proxy"},
-		} {
+		for _, deployment := range []client.ObjectKey{{Namespace: proxyNamespace, Name: "fourth-tool-proxy"}} {
 			err = k8sClient.Get(ctx, deployment, &appsv1.Deployment{})
 			Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the Deployment %s: %v", deployment, err)
 		}

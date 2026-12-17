@@ -125,6 +125,7 @@ updates:
       - "/connector"
       - "/lib/errorx"
       - "/lib/grn"
+      - "/lib/pluginregistry"
       - "/lib/platform-sdk-go"
       - "/lib/session"
       - "/garam-cli"

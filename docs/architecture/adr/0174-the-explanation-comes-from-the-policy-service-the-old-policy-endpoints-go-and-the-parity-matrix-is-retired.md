@@ -14,8 +14,8 @@ after it nothing on that listener asks `s.evaluator`, the platform's
 engine's decision. Two reads on it still go to the engine's
 `PolicyService`: `searchPolicies` and the count the organization
 deletion makes; #1990 moves both to the relay.
-[authz.md](../authz.md), [api-surface.md](../api-surface.md) and
-[web-app.md](../web-app.md) state the rules beside what they govern.
+garam-server's `authz.md`, [api-surface.md](../api-surface.md) and
+garam-server's `web-app.md` state the rules beside what they govern.
 
 ## Context
 

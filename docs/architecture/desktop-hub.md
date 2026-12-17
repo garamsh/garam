@@ -629,7 +629,8 @@ A product belongs to one organization and is kept by the platform, not
 by the hub ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The rules of who acts, how an item is
 handed on, split and finished, and what an order carries are the
 platform's, in [organizations.md](./organizations.md) and
-[authz.md](./authz.md). What the hub decides is how a bot reaches them:
+garam-server's `authz.md`. What the hub decides is how a bot reaches
+them:
 
 - **As itself.** A registered bot calls the platform's products and
   orders routes with the bearer of its own credential, so the organization's

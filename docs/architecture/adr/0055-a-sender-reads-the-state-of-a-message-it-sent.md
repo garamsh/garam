@@ -26,7 +26,7 @@ Everything else is silent. A message no agent claims, or one that spends
 its attempts, sits until the sweep deletes it thirty days later
 ([ADR-0034](./0034-a-delivered-message-keeps-its-key-and-drops-its-body.md)),
 and nothing tells its sender in that time.
-[messaging.md](../messaging.md) opens with that under rule 9 and
+garam-server's `messaging.md` opens with that under rule 9 and
 [overview.md](../overview.md) §Out of scope (today) names the exhaustion
 half.
 

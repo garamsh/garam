@@ -15,7 +15,7 @@
 Drafted for #1896, which reserves this number. It records the
 platform's half of the scoped link whose identifier
 [ADR-0163](./0163-the-platform-alone-writes-under-the-identifier-of-the-scoped-link-it-derives-from-a-groups-or-a-projects-roles.md)
-reserves. [authz.md](../authz.md) §Role links states the result as
+reserves. garam-server's `authz.md` §Role links states the result as
 built.
 
 ## Context

@@ -14,7 +14,7 @@
 ## Context
 
 garam is partitioned by domain and no decision records it.
-[domains.md](../domains.md) describes the partitioning that exists and
+garam-server's `domains.md` describes the partitioning that exists and
 [overview.md](../overview.md) §Module boundaries lists it folder by
 folder; the rules it imposes are in `docs/convention/arch-domain.md`,
 selected through `docs/convention/README.md` §Architecture.
@@ -40,7 +40,7 @@ It was taken anyway, in the tree, and the record of it is two packages.
   comment gives the reason it exists: "a domain may not import a
   sibling to borrow the type, so it lives here once." That is the
   Separate Ways branch stated outright, and
-  [domains.md](../domains.md) restates it. Three domains page their
+  garam-server's `domains.md` restates it. Three domains page their
   lists with the type — `org`, `agent` and `user` — so the threshold
   above accounts for where it sits; the reason recorded beside it does
   not come from the threshold.
@@ -136,7 +136,7 @@ could close a cycle; one that permits it holds the direction instead.
   prohibition its comment names is not garam's rule. The type does not
   move — three domains page with it and the threshold puts it below
   them — but the sentence is now wrong in the package comment and in
-  [domains.md](../domains.md)'s entry for it.
+  garam-server's `domains.md`'s entry for it.
 - **A review has one question about a reference between domains**:
   does the sibling declare what is being reached? A review asking
   whether a domain may reach a sibling at all is arguing a settled
@@ -209,7 +209,7 @@ could close a cycle; one that permits it holds the direction instead.
   follows: at two the threshold does not put the type below the
   domains, so the sentence gives a reason the type does not move that
   the count stopped supporting. Where the type belongs is not settled
-  by this correction — [domains.md](../domains.md) §Open questions
+  by this correction — garam-server's `domains.md` §Open questions
   holds it, beside `internal/keyfile` and `internal/health`. The
   decision is untouched: a domain still reaches a sibling through the
   surface that sibling declares, and the clause that would extract a

@@ -19,7 +19,7 @@ request that builds it, in the order of #1366's plan.
 
 At `dev` `9a808d6` the console's plumbing holds: one seam to garam, one
 to a control service, parsed reads, and the UX rules
-[web-app.md](../web-app.md) records. What is not designed is the visual
+garam-server's `web-app.md` records. What is not designed is the visual
 and interaction layer. #1366 records four research tracks from
 2026-10-14. Where a fact below is about this repository, it names the
 path that shows it.
@@ -304,7 +304,7 @@ the libraries and no versions.
 **The console asks the server whether the caller may perform an
 action, and hides or disables what the server answers is denied.** It
 asks through a permission-check API backed by authz `Check`
-([authz.md](../authz.md)). The server still enforces every write, so a
+(garam-server's `authz.md`). The server still enforces every write, so a
 stale or skipped answer can show a control the server then refuses, but
 it cannot let a write through.
 

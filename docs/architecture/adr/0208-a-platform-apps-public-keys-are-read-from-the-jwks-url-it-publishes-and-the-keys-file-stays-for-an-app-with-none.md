@@ -21,7 +21,7 @@ garam reads a platform app's public keys from a JSON Web Key Set at an
 https URL the deployment names for the app's slug; a slug with no URL is
 read from the keys file. What is admitted from a set, and how long a set
 is held, is stated in
-[deployment-contract.md](../deployment-contract.md) §The identity issuer
+garam-server's `deployment-contract.md` §The identity issuer
 is off until it is named.
 
 ## Consequences

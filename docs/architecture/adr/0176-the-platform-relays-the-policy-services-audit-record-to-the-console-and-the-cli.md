@@ -8,7 +8,7 @@
 Drafted for #1991, which reserves this number, under #1796 and
 completing #1785. The policy service's half, `ListAuditRecords`, is
 built; this is the platform's, the console's and the CLI's.
-[audit.md](../audit.md) §The policy service's record states the rule
+garam-server's `audit.md` §The policy service's record states the rule
 beside the code it governs.
 
 ## Context

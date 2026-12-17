@@ -136,27 +136,22 @@ to the layout hold.
   explicitly public.
 - `pkg/` is for code other modules import. Most services don't need it.
 
-This project adds six directories the layout above does not name.
+This project adds four directories the layout above does not name.
 Each bullet names the ADR that owns its directory where one does;
-`migrations/`, `tests/` and `docs/` are owned by none.
+`tests/` and `docs/` are owned by none.
 
-- `api/` — the OpenAPI specifications and the servers generated from
-  them. There are two, one per surface: `openapi.yaml` for the browser
-  (ADR-0004) and `machine.yaml` for the machine listener (ADR-0019).
-- `migrations/` — SQL migrations; the schema's source of truth. The Go
-  file beside them tests the migrations and declares no schema.
+- `api/` — the root module holding the OpenAPI specifications, one per
+  surface: `openapi.yaml` for the browser (ADR-0004) and
+  `machine.yaml` for the machine listener (ADR-0019). The clients here
+  generate from them; garam-server, which serves them, takes the
+  module by version (ADR-0334).
 - `tests/` — black-box tests and test-only code, one directory per
   subject. A suite needing what CI does not hold has its own `make`
   target, named by no whole-set target or workflow, whose comment
   names what it needs.
-- `web/` — the frontend, which is not Go, so this file does not govern
-  it (ADR-0009).
-- `deploy/` — `local/` is what is needed to run the built images
-  locally, and `charts/garam/` is the chart that describes a garam
-  deployment (ADR-0042, superseding ADR-0020). garam publishes two
-  images and a contract; the chart now stands beside them, so what a
-  cluster deploys does live here. `deploy/charts/garam/README.md`
-  describes what it renders.
+- `frontend/` and `engine/` under `garam-desktop/` — the desktop app's
+  page and engine bundle, which are not Go, so this file does not
+  govern them (ADR-0202).
 - `docs/` — the conventions, the architecture documents and the plans;
   `docs/README.md` is the index.
 
@@ -306,19 +301,16 @@ as unknown.
 - **Do not add kinds.** The kinds are gRPC's status codes
   (`lib/errorx/errorx.go`), and the table below maps each one, so a
   new kind is a code that table does not answer.
-- **Both HTTP surfaces read one kind-to-status table, in
-  `internal/wire`.** This applies "Each transport translates in one
-  place" above: its two examples, an HTTP server and a gRPC service,
-  make a transport a protocol, so garam's two HTTP surfaces are one
-  transport with one translation
-  (`docs/architecture/overview.md` §Non-functional goals,
-  `docs/architecture/domains.md` §Shared code below the domains). It
-  is stated here because the table is one of `errorx` kinds, which
-  this file's rules give every error. The one exception is a status an
-  interface pins to a sentinel no kind maps to, which the transport's
-  one translator names by the sentinel, as
-  `platform/internal/machineapi/message.go:95-99` answers
-  `ErrSubmissionExpired` 410.
+- **A module's HTTP surfaces read one kind-to-status table.** This
+  applies "Each transport translates in one place" above: its two
+  examples, an HTTP server and a gRPC service, make a transport a
+  protocol, so a module's HTTP surfaces are one transport with one
+  translation. It is stated here because the table is one of `errorx`
+  kinds, which this file's rules give every error. The one exception
+  is a status an interface pins to a sentinel no kind maps to, which
+  the transport's one translator names by the sentinel. A client is
+  the same rule read the other way: `connector/internal/declaration`
+  maps the interface's 410 to its own `ErrCursorExpired` in one place.
 
 ## 5. Logging & observability
 
@@ -365,10 +357,11 @@ project says otherwise).
   multiple domains. Separate binary.
 - **In-process integration test client:** `httptest.NewServer`.
 - **E2E tooling:** the binary under test is what `go build` produces.
-- **Real services:** they come from containers. This project brings
-  them up from `deploy/local/docker-compose.yml` rather than from
-  `testcontainers-go`, so one compose project serves the dev stack and
-  each suite that needs a real service.
+- **Real services:** they come from containers, which the suite's
+  module brings up through its `stack-up` target
+  (`docs/convention/ci.md` §Entry points as a Makefile) rather than
+  through `testcontainers-go`, so one place in the module names each
+  service a suite needs.
 
 Within `internal/<domain>/`:
 

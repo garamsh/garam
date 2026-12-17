@@ -27,7 +27,7 @@ revision holds for it. No implementation ships in this change.
   to cowork", a new kind of machine principal built in #1664. #1666's
   task-assignment notices take the same path. Until it exists, cowork
   keeps a message's agent mentions and answers them as
-  `undeliveredMentions` ([cowork.md](../../../cowork/docs/cowork.md)
+  `undeliveredMentions` (`cowork.md`
   §What it asks of the platform).
 - **Every other act in cowork is the caller's.** cowork asks the
   platform `checkPermissions` with the caller's own credential before
@@ -43,7 +43,7 @@ revision holds for it. No implementation ships in this change.
   signature on every hand-out names that sender as the one garam
   vouches for
   ([ADR-0101](./0101-garam-signs-every-message-it-delivers-and-the-agent-verifies-it-alone.md),
-  [messaging.md](../messaging.md)). The listener asks the engine
+  garam-server's `messaging.md`). The listener asks the engine
   `message:send` about every recipient of the caller's organization,
   on an Allow the caller's own GRN grants it there, and refuses a
   recipient of another organization before it asks
@@ -207,11 +207,11 @@ the key and revokes the principal.**
 - `grn-model.md` gains the `service` type. A later first-party service
   takes a principal of the same form, under an ADR of its own.
 - The responsibility documents this changes are paired in this pull
-  request: [cowork.md](../../../cowork/docs/cowork.md),
+  request: `cowork.md`,
   [machine-identity.md](../machine-identity.md),
   [organizations.md](../organizations.md),
-  [authz.md](../authz.md), [messaging.md](../messaging.md),
-  [audit.md](../audit.md), [api-surface.md](../api-surface.md) and
+  garam-server's `authz.md`, garam-server's `messaging.md`,
+  garam-server's `audit.md`, [api-surface.md](../api-surface.md) and
   [grn-model.md](../grn-model.md).
 
 ## Signs the decision was wrong

@@ -4,7 +4,7 @@ What the one client CLI, the `garam` binary `garam-cli/` builds, is
 responsible for: how a person signs one in, how a bot runs it, what
 it keeps between runs, what it calls, and what it does not decide. The
 server binaries' commands are [overview.md](./overview.md)'s module
-list, and [deployment-contract.md](./deployment-contract.md)'s.
+list, and garam-server's `deployment-contract.md`'s.
 
 ## Contents
 - What it is
@@ -21,7 +21,7 @@ list, and [deployment-contract.md](./deployment-contract.md)'s.
 
 `garam-cli/internal/cli` implements it, and
 `garam-cli/cmd/garam` builds it into a client binary apart from the
-server's `platform/cmd/garam`
+server's garam-server's `platform/cmd/garam`
 ([ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md),
 [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)).
 Both binaries are named `garam`; the client carries no server command
@@ -101,8 +101,8 @@ the interval the answer carries, and keeps polling through a failed
 request until the code's expiry, as RFC 8628 §3.5 has a client do. The
 page is answered as the path `/device` and joined to the endpoint the
 command talks to; the console serves it
-([web-app.md](./web-app.md) §What it serves). What the server does
-with each request is [sign-in.md](./sign-in.md) §The CLI's session.
+(garam-server's `web-app.md` §What it serves). What the server does
+with each request is garam-server's `sign-in.md` §The CLI's session.
 
 A command presents the access token as a bearer. Where it lapses within
 a minute, the command spends the refresh token for a new pair first,
@@ -171,7 +171,7 @@ grant and the refresh, and the bearer every command presents
   else `https://garam.sh`, and is an origin. It is `https`, or `http` to
   a loopback address alone, because a session's tokens cross it. The
   API is reached under it at `/api`, behind the console's rewrite
-  ([web-app.md](./web-app.md) §How it reaches garam).
+  (garam-server's `web-app.md` §How it reaches garam).
 - **The organization.** It comes from `--org`, else the saved one, and a
   command that needs one refuses rather than guessing. `garam orgs use`
   reads the organization before saving it, so what is saved is one the

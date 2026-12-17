@@ -170,10 +170,11 @@ every rule.
 Every module keeps its own `Makefile`, and every one answers the same
 verbs, leaving out a verb it has no use for: `ci`, its fast gate, which
 needs no Docker; `install`, `format`, `lint`, `test`, `build`, `gen` and
-`check-gen`; `stack-up`, which brings up the stack its suites need;
-and `suites`, which runs them — `integration` and `e2e`. So
-`make -C platform-web e2e` and `make -C platform integration` are the
-same verbs in two modules.
+`check-gen`. So `make -C garam-cli test` and `make -C lib/grn test` are
+the same verb in two modules. A module whose tests need a running
+stack adds `stack-up`, which brings it up, and `suites`, which runs
+them; no module listed in `tooling/ci/modules` has one now, since the
+server's stack and suites are garam-server's (ADR-0334).
 The modules and the edges between them that no workspace file declares
 are listed in `tooling/ci/modules`.
 
@@ -182,25 +183,16 @@ is the whole set over both toolchains. The rest:
 
 - `make affected BASE=<ref>` prints the modules a change since `<ref>`
   can affect, each with its reason (§One entry point per task).
-- `db-up`, `db-down`, `db-prune` and `backend-up` are
-  `deploy/local`'s: the dockerised Postgres and OpenBao the Go
-  suites need, and the backend the browser suites drive.
-  `GARAM_DB_PORT` moves the one Postgres server's host port, default
-  25432, and `db-prune` drops the per-worktree test databases for
-  worktrees that are gone.
-- `e2e` and `web-e2e` are the platform's and the console's `e2e`, by
-  the names they had before each module had its own `Makefile`.
-- `image-build` builds the images a release publishes, each from what
-  the release workflow says it is built from, and `web-image-e2e` runs
-  `platform/tests/image/`'s checks against the web one rather than
-  against the app.
+- `package` builds the `garam` package, and `test-package-arch` and
+  `test-packages` install the built packages in unprivileged
+  containers (ADR-0217, `packaging/README.md`).
+- `template-diff` compares this repository with the conventions
+  template, and `search Q=<phrase>` finds a phrase in every tracked
+  text file, across the hard wraps grep misses.
 
-Locally the suites are `make db-up integration e2e`,
-`make -C platform stack-up policy-service`, `make backend-up web-e2e` and `make web-image-e2e`. CI
-runs `make -C <module> ci` and `make -C <module> stack-up suites` for
-each module `make affected` selects; the image check builds two images
-before it checks one, so it runs from a workflow of its own that a
-documentation-only pull request does not start.
+`bot/` keeps its own `Makefile` and its own workflows (ADR-0218). CI
+runs `make -C <module> ci` for each module `make affected` selects, and
+the package jobs when the desktop app is among them.
 
 ### GitHub Actions specifics
 

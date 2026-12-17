@@ -268,7 +268,7 @@ is forged, altered, addressed elsewhere or expired.
      attempts are spent, keeps an undelivered one thirty days from
      storage, and still hands one out past that until the sweep reaches
      it ([ADR-0034](./0034-a-delivered-message-keeps-its-key-and-drops-its-body.md),
-     [messaging.md](../messaging.md)). A verifier that keeps a committed
+     garam-server's `messaging.md`). A verifier that keeps a committed
      identifier for less than that whole window can run a message's
      turn twice.
 
@@ -369,14 +369,14 @@ and a release accepts it. Step 3 is where an unsigned message starts
 being refused.
 
 - **Responsibility documents paired by the pull request that implements
-  each step** (rule 3): [messaging.md](../messaging.md) for signing at
+  each step** (rule 3): garam-server's `messaging.md` for signing at
   each hand-out and the keys it signs with;
   adapter.md §The delivery loop and §Stable identifiers and the outbox,
   for content the adapter forwards and no longer encodes, and
   §Foreign facts this rests on for Sherlock's verification once a
   release carries it; api-surface.md §What admits a caller, for a third
   operation a caller with no certificate reaches;
-  [deployment-contract.md](../deployment-contract.md) for the issuer a
+  garam-server's `deployment-contract.md` for the issuer a
   deployment sets and for the key-encryption key now sealing message
   keys as well.
 - **ADRs this touches and does not supersede:** ADR-0013, whose

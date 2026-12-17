@@ -26,7 +26,7 @@ carries this rule, which `#824` moved there verbatim under rule 6:
 **Every other bullet in that section is stated over boundaries.** This
 one is stated over domains, and garam has boundaries that are not
 domains: `internal/watch` and `internal/delivery`.
-[domains.md](../domains.md)
+garam-server's `domains.md`
 §Sub-responsibilities in a boundary of their own holds each in a
 boundary of its own and says of the pair, outright,
 "Neither is a domain". So whether the rule binds those two is not
@@ -116,7 +116,7 @@ a reader to derive it from §The shape.
 ## What this does not decide
 
 - **Whether `internal/watch` or `internal/delivery` should be
-  domains.** [domains.md](../domains.md)
+  domains.** garam-server's `domains.md`
   §Sub-responsibilities in a boundary of their own says they are not,
   with a reason recorded for each, and nothing here reopens it.
 - **Where the rule lives.** `#824` settled that under rule 6 and this

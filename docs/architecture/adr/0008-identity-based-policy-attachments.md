@@ -15,7 +15,7 @@ group.
 
 AWS IAM attaches identity-based policies to users and groups and
 evaluates the union of everything applicable, deny-overrides. Group
-membership is org data ([domains.md](../domains.md)) and the engine is
+membership is org data (garam-server's `domains.md`) and the engine is
 domain-free ([ADR-0003](./0003-single-cli-topology.md)), so the engine
 cannot resolve a subject's groups itself.
 

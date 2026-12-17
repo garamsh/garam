@@ -83,7 +83,7 @@ landed in, and this ADR does not restate them.
   domain package only where a neighbouring package can construct the
   aggregate. Garam keeps `<technology>/` as the name. That narrows the
   template's rule and does not contradict it. The PM decided that name
-  on #1087, and #1089 wrote it. So [domains.md](../domains.md) and
+  on #1087, and #1089 wrote it. So garam-server's `domains.md` and
   [structure.md](../structure.md), which say `postgres/` is what §1
   requires, stay true.
 - **The checked-against headers of `stack-go.md`, `stack-nextjs.md`
@@ -152,7 +152,7 @@ taken, declined with a reason, or lands on a file Garam does not keep.
 
 - **Taking the template's `<pkg>/` verbatim.** It would undo #1089 in a
   sync rather than in a decision about naming, and it would make
-  [domains.md](../domains.md) false without anyone deciding that.
+  garam-server's `domains.md` false without anyone deciding that.
 - **Taking the headers and re-checking every adapted claim in this pull
   request.** That is a measurement of three files against three
   toolchains, and it is not a sync. It would hold up the range it

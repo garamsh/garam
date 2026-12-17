@@ -8,7 +8,7 @@
 > Date: 2026-11-17
 
 Drafted for #2000, which reserves this number, as round 14 of #1796.
-[authz.md](../authz.md) states the rule beside the code it governs.
+garam-server's `authz.md` states the rule beside the code it governs.
 
 ## Context
 
@@ -66,8 +66,8 @@ package after it.
    no longer starts the engine; where it asserted an engine policy's
    effect, the policy service's own suite and the `policyservice`-tagged
    suite hold that boundary.
-6. **The documents say so.** [authz.md](../authz.md),
-   [deployment-needs.md](../deployment-needs.md),
+6. **The documents say so.** garam-server's `authz.md`,
+   garam-server's `deployment-needs.md`,
    [overview.md](../overview.md) and the documents that named the
    engine state it as removed, and ADR-0003's status says what this
    supersedes.

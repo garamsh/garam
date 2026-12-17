@@ -5,29 +5,30 @@ installed in an organization and authenticated, and what each app's
 settings decide
 ([ADR-0192](./adr/0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md)).
 
-**Built in part (#2081).** The core runs: `platform/internal/app`
-holds the three records, persisted through
-`platform/internal/app/postgres`, and an instance's registration,
-exchange, rotation and revocation, which were a connected cluster's.
-An install writes its `permit`s, an uninstall purges the policies
-naming what it removed, and an installation exchanges an app key's
-assertion for the issuer's token. `garam-bot-connector` is the one
-app, seeded by `platform/migrations/000088_apps.up.sql`. The console
-pages are built (`platform-web/src/app/console/orgs/[org]/apps`, under
-Organization in the sidebar): the apps an organization may install,
-installing with the requested actions and the scope shown first,
-an installation's instances with their last contact, a registration
-token shown once, key revocation, uninstalling, and the owner's grant
-or withdrawal of bot hosting for an app that asks for it (#2082).
-Organizations register, change and delete apps, publication and a
-public app's revisions are reviewed by server commands, and an owner
-sets app keys (#2083). Not yet built, and described below as decided:
-the events feed, webhooks and the console pages of registration
-(#2083). `codehub` is a platform app, installed
-automatically in every organization with its fixed policies, seeded by
+**Built in part (#2081).** The core runs: garam-server's
+`platform/internal/app` holds the three records, persisted through
+garam-server's `platform/internal/app/postgres`, and an instance's
+registration, exchange, rotation and revocation, which were a connected
+cluster's. An install writes its `permit`s, an uninstall purges the
+policies naming what it removed, and an installation exchanges an app
+key's assertion for the issuer's token. `garam-bot-connector` is the one
+app, seeded by garam-server's `platform/migrations/000088_apps.up.sql`.
+The console pages are built (garam-server's
+`platform-web/src/app/console/orgs/[org]/apps`, under Organization in
+the sidebar): the apps an organization may install, installing with the
+requested actions and the scope shown first, an installation's instances
+with their last contact, a registration token shown once, key
+revocation, uninstalling, and the owner's grant or withdrawal of bot
+hosting for an app that asks for it (#2082). Organizations register,
+change and delete apps, publication and a public app's revisions are
+reviewed by server commands, and an owner sets app keys (#2083). Not yet
+built, and described below as decided: the events feed, webhooks and the
+console pages of registration (#2083). `codehub` is a platform app,
+installed automatically in every organization with its fixed policies,
+seeded by garam-server's
 `platform/migrations/000097_platform_apps_cowork_codehub.up.sql`
 ([machine-identity.md](./machine-identity.md)). `garam-default-cluster`
-is the platform app of ADR-0246 decision 1, seeded by
+is the platform app of ADR-0246 decision 1, seeded by garam-server's
 `platform/migrations/000106_default_cluster.up.sql` and installed
 automatically in every organization with the fixed policy
 `iam:bot.host`; it allows one instance, and `CreateOrg` and the
@@ -152,9 +153,9 @@ installation, since no member made them.
   ([ADR-0207](./adr/0207-where-an-app-runs-is-the-platforms-configuration-read-through-each-installation.md)).
   `GARAM_APP_DEPLOYMENTS` on `serve machine` names, by app slug, one
   deployment's server URL and the audience of its tokens
-  (`deploy/charts/garam/README.md` is authoritative for the value). A
-  deployment is registered in an organization while the organization
-  holds an installation of its app that is not revoked
+  (garam-server's `deploy/charts/garam/README.md` is authoritative for
+  the value). A deployment is registered in an organization while the
+  organization holds an installation of its app that is not revoked
   (`app.Deployments.Registered`), and no organization writes one. No
   audience is `policy` or the message issuer, and no two apps share
   one. A bot's exchange for a service token asks it
@@ -191,7 +192,7 @@ installation, since no member made them.
   and no other's. Every role holds the three `.read`s, the owner alone
   `iam:installation.create` and `.update`, and the owner and the
   administrator the rest.
-  `platform/internal/org/role.go` §machineActions and
+  garam-server's `platform/internal/org/role.go` §machineActions and
   `policy/schema/iam.cedarschema` are authoritative for the grants.
   Placing a declaration is the bot domain's `iam:bot.place` on the
   instance ([bots.md](./bots.md)).
@@ -212,7 +213,8 @@ installation, since no member made them.
   ([ADR-0323](./adr/0323-a-personal-bot-runs-only-on-its-owners-pc-and-servers-and-clusters-hold-an-organizations-things-alone.md)).
   No person installs an app or holds an instance, so there is no route
   under `/v1/me` for either, and both tables require `org_grn`
-  (`platform/migrations/000144_personal_ownership_removed.up.sql`, which
+  (garam-server's
+  `platform/migrations/000144_personal_ownership_removed.up.sql`, which
   removed what a person held under ADR-0250 and ADR-0254).
 - **The records are held by the tables, not by the code alone.**
   000088 holds one installation per app and organization, an
@@ -230,8 +232,8 @@ installation, since no member made them.
   organization, whose cascade deletes the rows.
 - **A slug is taken for good.** Every app's insertion writes its slug
   to `app_slugs`, which references nothing, in the same transaction
-  (`platform/migrations/000099_app_registration.up.sql`). No
-  organization registers `garam` or a slug starting `garam-`, which
+  (garam-server's `platform/migrations/000099_app_registration.up.sql`).
+  No organization registers `garam` or a slug starting `garam-`, which
   leaves them to platform apps seeded later.
 - **A deletion first retires the app.** A retiring app is installable
   nowhere, so none lands behind the uninstalls, and a delete that
@@ -272,9 +274,9 @@ installation, since no member made them.
   as `Iam::Installation` in its organization's `Iam::OrgMembers` beside
   its `Iam::Org`, and `Iam::Instance` in its installation, each with
   its organization
-  (`platform/migrations/000089_policy_outbox_apps.up.sql`).
-  Creating and deleting either waits for the service to hold the
-  change (ADR-0165).
+  (garam-server's
+  `platform/migrations/000089_policy_outbox_apps.up.sql`). Creating and
+  deleting either waits for the service to hold the change (ADR-0165).
 - **A token reaches the machine operations its app lists, read on
   every request.** An instance's token is resolved joined to its
   installation and its app, and `machineapi.ConfineApps` admits it on
@@ -356,8 +358,9 @@ installation, since no member made them.
   tokens are revoked and the declarations stay.
 - **Registration is throttled per source address** at
   `GARAM_INSTANCE_REGISTRATION_LIMIT` a minute, ten unless set
-  (`deploy/charts/garam/README.md` is authoritative for the value),
-  on the terms [clusters.md](./clusters.md) states for a cluster.
+  (garam-server's `deploy/charts/garam/README.md` is authoritative for
+  the value), on the terms [clusters.md](./clusters.md) states for a
+  cluster.
 
 ## Rationale
 

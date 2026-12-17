@@ -26,7 +26,7 @@ take that path. ADR-0184's rejected alternatives name an issued key for
 a cluster, the way an operator holds one, and refuse it.
 
 garam's own deployment on aurora reaches garam today by that rejected
-shape. [deployment-contract.md](../deployment-contract.md) §Operator
+shape. garam-server's `deployment-contract.md` §Operator
 key and enrollment rollout records that aurora's operator
 "authenticates by key" (aurora#664). That key is the PEM
 `issueOperatorKey` generates in garam and answers once (ADR-0102,

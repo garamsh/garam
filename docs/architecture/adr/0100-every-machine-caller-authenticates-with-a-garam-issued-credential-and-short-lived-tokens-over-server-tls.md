@@ -9,7 +9,7 @@ issue; this record states it, justifies it and plans the move. It was
 proposed in #1254 and accepted at `003311e` by the PM on 2026-10-09,
 under the owner's delegation, and it lands with step G1 of the
 migration plan,
-[docs/plans/2026-10-09-machine-identity-migration.md](../../plans/2026-10-09-machine-identity-migration.md).
+`docs/plans/2026-10-09-machine-identity-migration.md`.
 
 Facts about garam hold at `a7148f8`. Facts about the Operator hold at
 `garamsh/garam-agent-operator@792f1d4fe65af33ddd32356bf014a71cd72f26d8`
@@ -468,10 +468,10 @@ here.
   [machine-identity.md](../machine-identity.md),
   [operators.md](../operators.md), [agents.md](../bot-records.md),
   [adapter.md](../adapter.md), [api-surface.md](../api-surface.md),
-  [deployment-contract.md](../deployment-contract.md),
-  [overview.md](../overview.md), [domains.md](../domains.md),
+  garam-server's `deployment-contract.md`,
+  [overview.md](../overview.md), garam-server's `domains.md`,
   [organizations.md](../organizations.md),
-  [web-app.md](../web-app.md), and
+  garam-server's `web-app.md`, and
   [certificate-authorities.md](https://github.com/garamsh/garam/blob/c551f13ef50301340a755bee6350c2d446287965/docs/architecture/certificate-authorities.md), which
   is deleted with the authorities (rule 5).
 

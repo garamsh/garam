@@ -6,15 +6,17 @@ and authenticates as that record
 ([ADR-0184](./adr/0184-a-connected-cluster-is-a-machine-identity-that-registers-once-with-a-one-time-token-and-a-key-it-generates.md)).
 The record is an instance of the organization's installation of the
 `garam-bot-connector` app, `grn:<org>/iam/instance/<id>`, and what it
-authenticates with is every instance's, in `platform/internal/app`
-([apps.md](./apps.md)), superseding ADR-0184 decisions 1, 2 and 9
+authenticates with is every instance's, in garam-server's
+`platform/internal/app` ([apps.md](./apps.md)), superseding ADR-0184
+decisions 1, 2 and 9
 ([ADR-0192](./adr/0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md)).
 What garam declares for it, what it reports and its bots' tokens are
-the bot domain's, `platform/internal/bot` ([bots.md](./bots.md)). The
-wire between garam and the connector is
+the bot domain's, garam-server's `platform/internal/bot`
+([bots.md](./bots.md)). The wire between garam and the connector is
 `garamsh/garam-bot-operator`'s interface
 `interfaces/cluster-connection/v1alpha1/`, whose server garam owes and
-serves from `platform/internal/machineapi` §ClusterConnection.
+serves from garam-server's `platform/internal/machineapi`
+§ClusterConnection.
 
 No package is a cluster's own: this document holds what is true of an
 instance because it is a connected cluster, and the terms the
@@ -68,8 +70,8 @@ instance, first met here.
   unless set, past which a request is answered 429 and spends
   nothing. The binary refuses `0`, so no deployment runs without the
   bound, and a conformance run raises it
-  (`deploy/charts/garam/README.md` is authoritative for the value).
-  A listener with no token endpoint configured serves no
+  (garam-server's `deploy/charts/garam/README.md` is authoritative for
+  the value). A listener with no token endpoint configured serves no
   registration, since it would have no `tokenUrl` to answer.
 - **`tokenUrl` is the one a caller outside the cluster reaches**
   ([ADR-0214](./adr/0214-the-token-endpoint-is-also-accepted-and-answered-under-the-machine-issuer.md)): `<GARAM_MACHINE_ISSUER>/oauth/token` where
@@ -92,7 +94,7 @@ instance, first met here.
   as a hash, and read on every request joined to the record and the
   key it was exchanged under, so a deleted record or a withdrawn key
   refuses it on the next request (AUTH-2). The listener's token
-  resolution is `platform/internal/cli/machine_token.go`
+  resolution is garam-server's `platform/internal/cli/machine_token.go`
   §identityTokens.
 - **A cluster's token reaches the cluster-connection routes alone**
   (AUTH-4): `machineapi.ConfineApps` refuses an instance's token on
@@ -128,9 +130,9 @@ instance, first met here.
   with its state.
 - **`lastContactAt` is the time a record's token last resolved**, to
   within a second (ADR-0188 decision 4). The query that resolves an
-  instance's token, in `platform/internal/app/postgres`, records it in
-  `instance_contacts` and skips the write while the kept time is under
-  a second old, so a busy record writes once a second.
+  instance's token, in garam-server's `platform/internal/app/postgres`,
+  records it in `instance_contacts` and skips the write while the kept
+  time is under a second old, so a busy record writes once a second.
 - **The wire is the interface's own specification, read in place**
   ([ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md),
   superseded in part by ADR-0196).
@@ -157,7 +159,8 @@ instance, first met here.
   `connector/v*` tags, and garam-bot ships none.
 - **Built in part, decided in the rest: every organization has a
   default-cluster instance, served by one connector garam runs**
-  ([ADR-0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-a-platform-app-of-its-own-that-one-connector-run-by-garam-serves.md), #2502). A platform app,
+  ([ADR-0246](./adr/0246-every-organization-has-a-default-cluster-instance-of-a-platform-app-of-its-own-that-one-connector-run-by-garam-serves.md),
+  #2502). A platform app,
   `garam-default-cluster`, is installed automatically in every
   organization with the fixed policy `iam:bot.host`, and its one
   instance; both are written with the organization and by
@@ -355,9 +358,9 @@ instance, first met here.
   (garam#2084).
 - Not yet built, each its own issue: the server conformance suite in
   CI (#2047), which waits for garam-bot-operator#439 to build it. The
-  fixture the suite will run, `platform/tests/clusterfixture` (its
-  `README.md` is the contract), carries every subcommand the suite
-  names.
+  fixture the suite will run, garam-server's
+  `platform/tests/clusterfixture` (its `README.md` is the contract),
+  carries every subcommand the suite names.
 - A rotation from a key already retiring answers that key's earlier
   deadline, which can be under ROT-3's 24 hours; the interface's
   answer for that case is garam-bot-operator#451's.

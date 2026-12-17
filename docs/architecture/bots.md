@@ -4,14 +4,14 @@ garam's bot domain: what garam declares for an app's instances to
 apply, what they report back, and the tokens a connector exchanges
 for the bots placed on its instance, each keyed by the instance's GRN
 ([ADR-0192](./adr/0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md)
-decision 10). It is `platform/internal/bot`, which persists through
-`platform/internal/bot/postgres`. The instance itself, its
-registration, its keys and its last contact are the app system's
-([apps.md](./apps.md)); a connected cluster is one such instance
-([clusters.md](./clusters.md)). The wire between garam and the
+decision 10). It is garam-server's `platform/internal/bot`, which
+persists through garam-server's `platform/internal/bot/postgres`. The
+instance itself, its registration, its keys and its last contact are the
+app system's ([apps.md](./apps.md)); a connected cluster is one such
+instance ([clusters.md](./clusters.md)). The wire between garam and the
 connector is `garamsh/garam-bot-operator`'s interface
 `interfaces/cluster-connection/v1alpha1/`, served from
-`platform/internal/machineapi` §ClusterConnection.
+garam-server's `platform/internal/machineapi` §ClusterConnection.
 
 | Type | Responsibility |
 |------|----------------|
@@ -47,7 +47,7 @@ connector is `garamsh/garam-bot-operator`'s interface
   held by the owner and the administrator (ADR-0192 decision 10,
   superseding ADR-0187 decision 1), and reading the declarations and
   the report is `iam:instance.read` on the installation.
-  `platform/internal/org/role.go` §machineActions and
+  garam-server's `platform/internal/org/role.go` §machineActions and
   `policy/schema/iam.cedarschema` are authoritative for the grants.
 - **`iam:cluster.declare` is withdrawn without a mapping.** No action
   takes its place for a grant an organization wrote, so policy
@@ -99,9 +99,10 @@ connector is `garamsh/garam-bot-operator`'s interface
 - **A declared object is refused at the write unless the connector
   would admit it**, and is stored as admitted:
   - interface 1's own parser, `manifest.Parse` of
-    `github.com/garamsh/garam-bot/api` at the version `platform/go.mod`
-    pins, admits it, which refuses an unknown field, an image (DECL-9)
-    and a secret named other than as `<secret-name>/<key>` (DECL-8);
+    `github.com/garamsh/garam-bot/api` at the version garam-server's
+    `platform/go.mod` pins, admits it, which refuses an unknown field,
+    an image (DECL-9) and a secret named other than as
+    `<secret-name>/<key>` (DECL-8);
   - it has a namespace;
   - it is at most 64 KiB once kept;
   - DECL-7's members alone are kept, numbers as written.
@@ -114,12 +115,13 @@ connector is `garamsh/garam-bot-operator`'s interface
   `bot.ParseDeclaredObject` is the check. Two live declarations of an
   instance never name one object, and the index
   `bot_declarations_live_object_idx` holds that too (created by
+  garam-server's
   `platform/migrations/000085_cluster_declarations.up.sql` and renamed
-  by `000091_bot_domain.up.sql`). A declaration of a kind, namespace
-  and name the instance's kept report shows held by a cluster-owned
-  object is refused 409, whether it is new or a next
-  generation moved onto that name. That refusal is a courtesy, read in
-  the write's transaction: the connector's `conflict` is what holds
+  by `000091_bot_domain.up.sql`). A declaration of a kind, namespace and
+  name the instance's kept report shows held by a cluster-owned object
+  is refused 409, whether it is new or a next generation moved onto that
+  name. That refusal is a courtesy, read in the write's transaction: the
+  connector's `conflict` is what holds
   ([ADR-0188](./adr/0188-garam-keeps-a-connected-clusters-latest-report-as-untrusted-display-data-and-its-last-contact-from-its-token.md)
   decision 6).
 - **An identifier names one declaration, once, across every
@@ -173,20 +175,21 @@ connector is `garamsh/garam-bot-operator`'s interface
   moments; ADR-0188 makes both display data. Every `spec`, `status`
   and `message` is kept as sent, and read only as the next bullet
   says.
-  `platform/migrations/000091_bot_domain.up.sql` holds the rows'
-  current names.
+  garam-server's `platform/migrations/000091_bot_domain.up.sql` holds
+  the rows' current names.
 - **A bot's availability is judged from its place's report by garam's
   clock** (ADR-0197). It reads one Bot condition, `Available`, and
   `connector.contactInterval`, and answers `Unknown` with the reason
   `PlaceUnreachable`, `ReportStale` or `NotReported` before the
   reported condition, in REP-11's order. It judges on each report, on
   each read and every 30 seconds, and keeps a row only where status or
-  reason changed (`platform/migrations/000094_bot_availability.up.sql`).
+  reason changed (garam-server's
+  `platform/migrations/000094_bot_availability.up.sql`).
   `getBotAvailability` is a long poll over that row's version, woken
   through the Postgres channel `garam_bot_availability`. A person with
-  `iam:bot.read` on the organization reads it on `serve api`, and a
-  bot of the organization on `serve machine`; a bot as caller is not
-  built (#2137).
+  `iam:bot.read` on the organization reads it on `serve api`, and a bot
+  of the organization on `serve machine`; a bot as caller is not built
+  (#2137).
 - **A workspace the place stopped on its own runs again on a word in
   the Bot's spec.** `startBotWorkspace` (`POST
   /orgs/{org}/bots/{bot}/start`) writes the time into the Bot
@@ -208,7 +211,7 @@ connector is `garamsh/garam-bot-operator`'s interface
   instance (#2049). ADR-0189's "garam's audience" is that endpoint's
   URL. Each instance's exchanges are bounded, and a withdrawn instance
   key takes the bot tokens minted under it, through
-  `platform/migrations/000091_bot_domain.up.sql`
+  garam-server's `platform/migrations/000091_bot_domain.up.sql`
   §instance_key_withdrawn
   ([ADR-0189](./adr/0189-a-bot-garam-declares-is-an-iam-principal-whose-connector-exchanges-for-its-token-and-one-cedar-policy-decides-what-it-may-do.md)
   decision 2, [machine-identity.md](./machine-identity.md) §A declared
@@ -218,7 +221,7 @@ connector is `garamsh/garam-bot-operator`'s interface
   the domain its key's thumbprint, which `MintBotToken` refuses to be
   without and keeps as the token's `cnf.jkt`
   ([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md),
-  [domains.md](./domains.md) §A token bound to its holder's key).
+  garam-server's `domains.md` §A token bound to its holder's key).
 - **A bot's token is exchanged for an app's service token**, the one
   unbound token of a bot. The domain reads the live declaration's
   `permissions.services` against the deployment the audience names, by

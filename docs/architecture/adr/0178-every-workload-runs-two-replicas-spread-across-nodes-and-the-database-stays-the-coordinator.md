@@ -3,7 +3,7 @@
 > Status: accepted; not built (#2015); builds goal #2012 and
 > supersedes the "replica safety above one is not established"
 > position of
-> [deployment-contract.md](../deployment-contract.md) §Not established
+> garam-server's `deployment-contract.md` §Not established
 > Date: 2026-11-21
 
 Drafted for #2015 under goal #2012, "with one Node lost, garam keeps
@@ -37,7 +37,7 @@ PodDisruptionBudget, spread constraint or affinity exists in the
 chart. Losing the Node that carries a pod is therefore an outage of
 that workload until the pod is rescheduled, and every upgrade is one.
 
-[deployment-contract.md](../deployment-contract.md) §Not established
+garam-server's `deployment-contract.md` §Not established
 says why the chart stops at one: no leader election exists, "whether
 that makes a second replica safe or unsafe is not answered". This ADR
 answers it from the source, for each place a second replica could

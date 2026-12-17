@@ -10,8 +10,6 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
-
 	"github.com/garamsh/garam/connector"
 	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/report"
@@ -314,7 +312,7 @@ func (c *Contained) Observe(ctx context.Context, instance Instance) (Observation
 		objects = append(objects, report.ReportedObject{
 			APIVersion: object.APIVersion, Kind: object.Kind,
 			Namespace: namespace, Name: object.Name, UID: object.UID,
-			Owner: string(declared.OwnerGaram), Generation: object.Generation,
+			Owner: declaration.Controller, Generation: object.Generation,
 			Cluster: object.Cluster, DeclarationID: object.DeclarationID,
 			Orphaned: &orphaned, Status: nonEmpty(object.Status)})
 	}

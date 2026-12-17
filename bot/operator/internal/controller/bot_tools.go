@@ -160,7 +160,7 @@ func (r *BotReconciler) toolsOf(ctx context.Context, bot *botv1.Bot) (toolsecret
 	held := toolsecret.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: string(bot.UID), Tools: []toolsecret.Tool{}}
 	credentials := map[string]string{}
 	for _, tool := range bot.Spec.Permissions.Tools {
-		copied := toolsecret.Tool{Name: tool.Name, Server: tool.Server, Mode: toolsecret.ModeGaram}
+		copied := toolsecret.Tool{Name: tool.Name, Server: tool.Server, Mode: toolsecret.ModeController}
 		switch {
 		case tool.Federated != nil:
 			copied.Mode = toolsecret.ModeFederated
@@ -211,7 +211,7 @@ func (r *BotReconciler) credentialOf(ctx context.Context, bot *botv1.Bot, tool b
 }
 
 // catalogOf is the catalog of held: each federated tool with its audience, and each secretRef tool the
-// place holds a credential for. A garam tool and a secretRef tool of no credential are held unavailable,
+// place holds a credential for. A controller-mode tool and a secretRef tool of no credential are held unavailable,
 // so neither is listed. A federated tool of an audience of the place's own is listed, and the connector
 // holds it unavailable, as only the connector knows its place's audiences (ADR 0103 decision 3).
 func catalogOf(held toolsecret.Bot, credentials map[string]string) toolcatalog.Catalog {

@@ -215,7 +215,7 @@ components:
       properties:
         name: { type: string }
         url: { type: string, description: "The tool's MCP URL, at the tool proxy this workspace reaches. Absent for a tool answered at a socket (WS-1)." }
-        socket: { type: string, description: "The absolute path in the workspace of the Unix socket a garam tool is served at, its MCP endpoint at its root (WS-1, release 0.7.0). Absent for a tool answered at a URL." }
+        socket: { type: string, description: "The absolute path in the workspace of the Unix socket a controller-mode tool is served at, its MCP endpoint at its root (WS-1, release 0.7.0). Absent for a tool answered at a URL." }
         trust: { type: string, maxLength: 16384, description: "The PEM CERTIFICATE blocks the tool proxy's certificate chains to (TRUST-1)." }
         federated: { $ref: "#/components/schemas/Federated" }
     Federated:

@@ -56,13 +56,14 @@ connector:
     key: ca.crt
   # garamEgressCIDR is the address range garam is reached at on 443 where no proxy is set.
   garamEgressCIDR: 0.0.0.0/0
-  # garamMachine is garam's machine listener, where a garam-owned Bot long-polls its mailbox for its
-  # tasks (garam's pollBotMailbox): url as a Bot's Pod dials it, and origin garam's machine origin, which
-  # every proof and message signature names. The manager gives them, and garamRoot, to garam-owned Bots
-  # alone, through proxy where it is set. The chart refuses one set without the other, and either with
-  # garam or the connector off. origin is https://<lowercase host>[:<port>], with no path or trailing
-  # slash, as garam's issuer is spelled; proxy.url then carries no credential. Unset, a garam-owned Bot
-  # is given no task.
+  # garamMachine is garam's machine listener, where a Bot of garam's controller binding, named garam,
+  # long-polls its mailbox for its tasks (garam's pollBotMailbox): url as a Bot's Pod dials it, and origin
+  # garam's machine origin, which every proof and message signature names. Set, the chart renders garam's
+  # binding beside controllers, its trust garamRoot and its proxy proxy.url, and the manager gives it to
+  # each Bot garam's connector applied (operator ADR 0113). The chart refuses one set without the other,
+  # and either with garam or the connector off. origin is https://<lowercase host>[:<port>], with no path
+  # or trailing slash, as garam's issuer is spelled; proxy.url then carries no credential. Unset, a Bot
+  # of garam's binding runs on its inbox.
   garamMachine:
     url: ""
     origin: ""
@@ -81,6 +82,17 @@ connector:
       memory: 64Mi
     limits:
       memory: 256Mi
+
+# controllers are the place's controller bindings beside garam's (operator ADR 0113). A Bot whose
+# bot.garam.sh/managed-by names one is given its controller's token through the connector (interface 6)
+# and long-polls the binding's message source for its tasks; any other Bot runs on its inbox. Each is
+# {name, messageSourceUrl, messageOrigin, trust: {configMap, key}, httpsProxy, noProxy}: name a DNS
+# label other than cluster, and other than garam where connector.garamMachine is set; messageSourceUrl
+# the source as a Bot's Pod dials it, https; messageOrigin the origin every proof and message signature
+# names; trust a ConfigMap you create in the release namespace holding the PEM roots the controller's
+# certificate chains to, under key (ca.crt by default); httpsProxy and noProxy, optional, the proxy a
+# Bot's Pod reaches the controller through and what it reaches directly. Needs the connector.
+controllers: []
 
 manager:
   resources:
@@ -227,8 +239,8 @@ toolProxy:
       memory: 512Mi
 
 # proxy is the forward proxy the connector reaches garam through. Where url is set, the connector's
-# egress to garam goes to cidr:port alone, and a garam-owned Bot's Pod reaches garam's mailbox through it
-# too, and the connector's Service and the cluster's own names directly.
+# egress to garam goes to cidr:port alone, and the Pod of a Bot of garam's binding reaches garam's mailbox
+# through it too, and the connector's Service and the cluster's own names directly.
 proxy:
   url: ""
   cidr: ""

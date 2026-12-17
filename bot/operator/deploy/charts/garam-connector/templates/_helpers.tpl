@@ -175,8 +175,8 @@ true
 {{- end -}}
 
 {{/*
-mailboxOn answers "true" where a garam-owned Bot long-polls its garam mailbox: connector.garamMachine.url
-and .origin are set together, with garam and the connector on. One without the other, or either with
+mailboxOn answers "true" where a Bot of garam's controller binding long-polls its garam mailbox:
+connector.garamMachine.url and .origin are set together, with garam and the connector on. One without the other, or either with
 garam or the connector off, is refused. So is an origin of another spelling than garam's issuer, which
 would refuse every message, and a proxy.url carrying a credential, which every such Bot's Pod would
 hold.
@@ -191,7 +191,7 @@ hold.
 {{- else if not (regexMatch "^https://([a-z0-9.-]+|\\[[0-9a-f:.]+\\])(:[0-9]+)?$" $m.origin) -}}
 {{- fail "connector.garamMachine.origin is https://<lowercase host>[:<port>], with no path or trailing slash" -}}
 {{- else if regexMatch "^[^/]*//[^/]*@" .Values.proxy.url -}}
-{{- fail "proxy.url carries a credential, which every garam-owned Bot's Pod would hold, where connector.garamMachine is set" -}}
+{{- fail "proxy.url carries a credential, which every Pod of a Bot of garam's binding would hold, where connector.garamMachine is set" -}}
 {{- end -}}
 true
 {{- else if or $m.url $m.origin -}}
@@ -200,7 +200,53 @@ true
 {{- end -}}
 
 {{/*
-botNoProxy is what a garam-owned Bot's Pod reaches directly where it reaches garam through proxy.url:
+controllers answers, as a JSON array, the place's controller bindings the manager reads in
+--controller-bindings-file (operator ADR 0113): the controllers value, and garam's binding, named garam,
+where garam's mailbox is on, its trust garam's root and its proxy proxy.url. A binding needs the
+connector, which serves each Bot of one its controller's token, and a name of its own, a DNS label other
+than cluster; one named garam is refused where garam's binding is rendered.
+*/}}
+{{- define "garam-connector.controllers" -}}
+{{- $bindings := list -}}
+{{- $names := dict -}}
+{{- range .Values.controllers -}}
+{{- if not $.Values.connector.enabled -}}
+{{- fail "controllers is set where the connector is off: a Bot of a binding reaches no controller token without it" -}}
+{{- end -}}
+{{- if or (eq (toString .name) "cluster") (not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" (toString .name))) -}}
+{{- fail (printf "controllers: %q is not a DNS label other than cluster" (toString .name)) -}}
+{{- end -}}
+{{- if hasKey $names .name -}}
+{{- fail (printf "controllers: the binding %s is named twice, or is garam's" .name) -}}
+{{- end -}}
+{{- $_ := set $names .name true -}}
+{{- $trust := required (printf "controllers: the binding %s needs trust.configMap" .name) (dig "trust" "configMap" "" .) -}}
+{{- $binding := dict "name" .name
+    "messageSourceUrl" (required (printf "controllers: the binding %s needs messageSourceUrl" .name) .messageSourceUrl)
+    "messageOrigin" (required (printf "controllers: the binding %s needs messageOrigin" .name) .messageOrigin)
+    "trust" (dict "configMap" $trust "key" (dig "trust" "key" "ca.crt" .)) -}}
+{{- with .httpsProxy }}{{ $_ := set $binding "httpsProxy" . }}{{ end -}}
+{{- with .noProxy }}{{ $_ := set $binding "noProxy" . }}{{ end -}}
+{{- $bindings = append $bindings $binding -}}
+{{- end -}}
+{{- if include "garam-connector.mailboxOn" . -}}
+{{- if hasKey $names "garam" -}}
+{{- fail "controllers: the binding garam is named twice, or is garam's" -}}
+{{- end -}}
+{{- $m := .Values.connector.garamMachine -}}
+{{- $garam := dict "name" "garam" "messageSourceUrl" $m.url "messageOrigin" $m.origin
+    "trust" (dict "configMap" .Values.connector.garamRoot.configMap "key" .Values.connector.garamRoot.key) -}}
+{{- if .Values.proxy.url -}}
+{{- $_ := set $garam "httpsProxy" .Values.proxy.url -}}
+{{- $_ := set $garam "noProxy" (include "garam-connector.botNoProxy" .) -}}
+{{- end -}}
+{{- $bindings = append $bindings $garam -}}
+{{- end -}}
+{{- toJson $bindings -}}
+{{- end -}}
+
+{{/*
+botNoProxy is what a Pod of a Bot of garam's binding reaches directly where it reaches garam through proxy.url:
 the connector's Service and the cluster's own names.
 */}}
 {{- define "garam-connector.botNoProxy" -}}

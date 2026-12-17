@@ -23,7 +23,7 @@ func (h *handler) toolOwner(owners []int, next http.HandlerFunc) http.HandlerFun
 	}
 }
 
-// putToolList gives a Bot's garam-mode entry its list (TOOLS-1).
+// putToolList gives a Bot's controller-mode entry its list (TOOLS-1).
 func (h *handler) putToolList(w http.ResponseWriter, r *http.Request) {
 	var list v1alpha1.ToolList
 	if err := decode(r, &list); err != nil {

@@ -3,7 +3,8 @@ package controller
 import (
 	"context"
 	"fmt"
-	"strings"
+	"maps"
+	"slices"
 	"sync"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -12,10 +13,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
@@ -49,16 +48,14 @@ type BotReconciler struct {
 	// interface 7 (garam-bot-operator ADR 0099 decision 12).
 	WorkspaceAudience string
 	// ConnectorURL is the connector, as the runtime reaches it, and empty where the chart runs none, so
-	// no Bot reaches one. Audience is the audience of interface 6's token, projected for a garam-owned
-	// Bot alone.
+	// no Bot reaches one. Audience is the audience of interface 6's token, projected for a Bot of a
+	// controller binding alone.
 	ConnectorURL string
 	Audience     string
-	// Mailbox is garam's mailbox a garam-owned Bot long-polls for its tasks, and nil where the release
-	// configures none, so a garam-owned Bot is given no task. RootCache, under RootCacheOptions, holds
-	// garam's root alone, which the manager's cache does not: the root is read through it, and every
-	// Bot is woken by its change. It is set wherever Mailbox is.
-	Mailbox   *Mailbox
-	RootCache cache.Cache
+	// Bindings are the place's controller bindings by name (operator ADR 0113). A Bot whose
+	// bot.garam.sh/managed-by names one is given its controller's token and the binding's message
+	// source; any other runs on its inbox with no controller token (ADR 0051 decision 2).
+	Bindings map[string]*ControllerBinding
 
 	// Tools is where each Bot's tools are copied for the chart's tool proxy, and nil where the proxy is
 	// off. Where it is set, every claimed Bot is reconciled again each toolRefresh.
@@ -70,34 +67,6 @@ type BotReconciler struct {
 	// refused holds each Bot's federated tool already logged as of an audience of the place's own, by
 	// the Bot's UID and the tool's name, so it is logged once while that lasts.
 	refused sync.Map
-}
-
-// Mailbox is what a garam-owned Bot is given to long-poll its garam mailbox (garam's pollBotMailbox).
-type Mailbox struct {
-	// URL is garam's machine listener as a Bot's Pod dials it, and Origin garam's machine origin.
-	URL    string
-	Origin string
-	// RootConfigMap and RootKey name, in TrustNamespace, the ConfigMap holding garam's root.
-	RootConfigMap string
-	RootKey       string
-	// Proxy is the HTTPS proxy a Bot's Pod reaches garam through, empty for none, and NoProxy what it
-	// reaches directly.
-	Proxy   string
-	NoProxy string
-}
-
-// RootCacheOptions narrow the cache of garam's root to the ConfigMap name of namespace, by a field
-// selector on its name, which RBAC applies resourceNames to.
-func RootCacheOptions(namespace, name string) cache.Options {
-	return cache.Options{DefaultNamespaces: map[string]cache.Config{namespace: {
-		FieldSelector: fields.OneTermEqualSelector("metadata.name", name),
-	}}}
-}
-
-// botMailbox is what one Bot is given of the mailbox: its GRN, and garam's root as last read.
-type botMailbox struct {
-	grn  string
-	root string
 }
 
 // +kubebuilder:rbac:groups=bot.garam.sh,resources=bots,verbs=get;list;watch
@@ -154,8 +123,8 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		return ctrl.Result{}, err
 	}
 
-	// Every Bot reaches the connector for its workspace, so each waits for its trust; only a garam-owned
-	// one also has a garam identity (garam-bot-operator ADR 0099 decision 12). With no connector, a Bot
+	// Every Bot reaches the connector for its workspace, so each waits for its trust; only a Bot of a
+	// controller binding also has a controller token (garam-bot-operator ADR 0099 decision 12). With no connector, a Bot
 	// reaches none.
 	bundle := ""
 	if r.ConnectorURL != "" {
@@ -170,20 +139,20 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 			return r.refresh(), r.writeBotStatus(ctx, bot)
 		}
 	}
-	management, err := botv1.ManagementOf(bot)
-	garamOwned := err == nil && management.Owner() == botv1.OwnerGaram
-	var mailbox *botMailbox
-	if garamOwned && r.Mailbox != nil && r.ConnectorURL != "" {
-		if mailbox, err = r.mailboxOf(ctx, management); err != nil {
+	// A label grants nothing: the token server resolves the Bot from what its controller applied
+	// (interface 6's BOT-1), so a Bot marked by hand obtains no token from the binding it names.
+	var controller *botController
+	if binding := r.bindingOf(bot); binding != nil && r.ConnectorURL != "" {
+		if controller, err = r.controllerOf(ctx, binding); err != nil {
 			return ctrl.Result{}, err
 		}
-		if mailbox == nil {
-			setBotCondition(bot, metav1.ConditionFalse, reasonWaitingForGaramRoot,
-				"The release has published no garam root in "+r.TrustNamespace+"/"+r.Mailbox.RootConfigMap+" yet.")
+		if controller == nil {
+			setBotCondition(bot, metav1.ConditionFalse, reasonWaitingForTrust, "The release has published no trust of the "+
+				"controller binding "+binding.Name+" in "+r.TrustNamespace+"/"+binding.Trust.ConfigMap+" yet.")
 			return r.refresh(), r.writeBotStatus(ctx, bot)
 		}
 	}
-	set, err := r.reconcileObjects(ctx, bot, bundle, garamOwned, mailbox, subjects)
+	set, err := r.reconcileObjects(ctx, bot, bundle, controller, subjects)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -211,36 +180,33 @@ func (r *BotReconciler) refresh() ctrl.Result {
 	return ctrl.Result{RequeueAfter: toolRefresh}
 }
 
-// mailboxOf is what the garam-owned Bot management names is given of the mailbox, and nil while
-// garam's root is not published.
-func (r *BotReconciler) mailboxOf(ctx context.Context, management botv1.Management) (*botMailbox, error) {
-	declaration, _ := management.Garam()
-	grn, err := botGRN(declaration.Cluster, declaration.ID)
+// bindingOf answers the place's controller binding bot's marker names, nil for a Bot of the place
+// itself, of a binding the place does not hold, or whose marker is malformed (OWN-4).
+func (r *BotReconciler) bindingOf(bot *botv1.Bot) *ControllerBinding {
+	management, err := botv1.ManagementOf(bot)
 	if err != nil {
-		return nil, err
+		return nil
 	}
-	root := &corev1.ConfigMap{}
-	err = r.RootCache.Get(ctx, client.ObjectKey{Namespace: r.TrustNamespace, Name: r.Mailbox.RootConfigMap}, root)
+	return r.Bindings[management.Controller()]
+}
+
+// controllerOf is what a Bot of binding is given of it, nil while its trust is not published.
+func (r *BotReconciler) controllerOf(ctx context.Context, binding *ControllerBinding) (*botController, error) {
+	trust := &corev1.ConfigMap{}
+	err := binding.Cache.Get(ctx, client.ObjectKey{Namespace: r.TrustNamespace, Name: binding.Trust.ConfigMap}, trust)
 	switch {
 	case apierrors.IsNotFound(err):
 		return nil, nil
 	case err != nil:
-		return nil, fmt.Errorf("read garam's root: %w", err)
-	case root.Data[r.Mailbox.RootKey] == "":
+		return nil, fmt.Errorf("read the trust of the controller binding %s: %w", binding.Name, err)
+	case trust.Data[binding.Trust.Key] == "":
 		return nil, nil
 	}
-	return &botMailbox{grn: grn, root: root.Data[r.Mailbox.RootKey]}, nil
-}
-
-// botGRN is the GRN of the bot declared by id in the organization of the cluster record, whose GRN is
-// grn:<org>/iam/<type>/<id> and is read for its organization alone.
-func botGRN(record, id string) (string, error) {
-	rest, ok := strings.CutPrefix(record, "grn:")
-	org, resource, found := strings.Cut(rest, "/")
-	if !ok || !found || org == "" || !strings.HasPrefix(resource, "iam/") {
-		return "", fmt.Errorf("the record %q is not a record GRN", record)
+	file, err := binding.runtimeFile()
+	if err != nil {
+		return nil, err
 	}
-	return "grn:" + org + "/iam/bot/" + id, nil
+	return &botController{binding: binding, file: file, trust: trust.Data[binding.Trust.Key]}, nil
 }
 
 // claimed reports whether namespace's claim names Release, and the holder it names.
@@ -260,11 +226,11 @@ func (r *BotReconciler) claimed(ctx context.Context, namespace string) (bool, st
 
 // reconcileObjects creates or brings back each object the Bot runs on, every one controlled by the Bot,
 // and answers the StatefulSet as the API server now holds it. bundle is the connector's trust bundle,
-// and empty where the manager has no connector, so the Bot gets no trust copy. garamOwned gives the Bot
-// interface 6's credential too, mailbox its garam mailbox, with garam's root in the trust copy, and
-// subjects its federated tools' subjects.
-func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bundle string, garamOwned bool,
-	mailbox *botMailbox, subjects []toolSubject,
+// and empty where the manager has no connector, so the Bot gets no trust copy. controller, where it is
+// given, gives the Bot interface 6's credential too and its controller binding, in the Bot file's
+// ConfigMap with the binding's trust in the trust copy, and subjects its federated tools' subjects.
+func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bundle string,
+	controller *botController, subjects []toolSubject,
 ) (
 	*appsv1.StatefulSet, error,
 ) {
@@ -286,18 +252,21 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 		{botConfig, func() {
 			botConfig.Labels = botLabels(bot)
 			botConfig.Data = map[string]string{botFileName: string(file)}
+			if controller != nil {
+				botConfig.Data[bindingFileName] = string(controller.file)
+			}
 		}},
 	}
 	if bundle != "" {
 		objects = append(objects, owned{trustCopy, func() {
 			trustCopy.Labels = botLabels(bot)
 			trustCopy.Data = map[string]string{r.TrustKey: bundle}
-			if mailbox != nil {
-				trustCopy.Data[garamRootName] = mailbox.root
+			if controller != nil {
+				trustCopy.Data[controllerTrustName] = controller.trust
 			}
 		}})
 	}
-	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", garamOwned, mailbox, subjects) }})
+	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", controller, subjects) }})
 	for _, object := range objects {
 		operation, err := controllerutil.CreateOrUpdate(ctx, r.Client, object.object, func() error {
 			object.apply()
@@ -324,15 +293,15 @@ func (r *BotReconciler) writeBotStatus(ctx context.Context, bot *botv1.Bot) erro
 }
 
 // SetupWithManager sets the reconciler up with mgr. A Bot is woken by its namespace's claim, by what it
-// owns, by its Pod, and by the connector's trust bundle and garam's root, whose every change is copied
-// out.
+// owns, by its Pod, and by the connector's trust bundle and each controller binding's trust, whose
+// every change is copied out.
 func (r *BotReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	builder := ctrl.NewControllerManagedBy(mgr).
 		For(&botv1.Bot{}).
 		Watches(&coordinationv1.Lease{}, handler.EnqueueRequestsFromMapFunc(r.botsOfClaim)).
 		Named("bot")
-	if r.RootCache != nil {
-		builder = builder.WatchesRawSource(source.Kind(r.RootCache, client.Object(&corev1.ConfigMap{}),
+	for _, name := range slices.Sorted(maps.Keys(r.Bindings)) {
+		builder = builder.WatchesRawSource(source.Kind(r.Bindings[name].Cache, client.Object(&corev1.ConfigMap{}),
 			handler.EnqueueRequestsFromMapFunc(r.botsOfTrust)))
 	}
 	return builder.
@@ -363,12 +332,14 @@ func (r *BotReconciler) botsOfClaim(ctx context.Context, lease client.Object) []
 	return r.botsIn(ctx, client.InNamespace(lease.GetNamespace()))
 }
 
-// botsOfTrust maps the connector's trust bundle, and garam's root where a mailbox is given, to every
-// Bot, so a replaced certificate reaches each Bot's copy.
+// botsOfTrust maps the connector's trust bundle, and each controller binding's trust, to every Bot, so
+// a replaced certificate reaches each Bot's copy.
 func (r *BotReconciler) botsOfTrust(ctx context.Context, configMap client.Object) []reconcile.Request {
 	name := configMap.GetName()
-	root := r.Mailbox != nil && name == r.Mailbox.RootConfigMap
-	if configMap.GetNamespace() != r.TrustNamespace || (name != r.TrustConfigMap && !root) {
+	bound := slices.ContainsFunc(slices.Collect(maps.Values(r.Bindings)), func(b *ControllerBinding) bool {
+		return b.Trust.ConfigMap == name
+	})
+	if configMap.GetNamespace() != r.TrustNamespace || (name != r.TrustConfigMap && !bound) {
 		return nil
 	}
 	return r.botsIn(ctx)

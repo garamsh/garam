@@ -15,8 +15,8 @@ func botEntry(metadata string) v1alpha1.Entry {
 
 func TestBotOf_NamesTheGaramDeclarationABotIsAppliedFrom(t *testing.T) {
 	bot, ok := botOf(botEntry(`{"name":"mira","labels":{"bot.garam.sh/managed-by":"garam"},
-		"annotations":{"bot.garam.sh/cluster":"grn:acme/iam/instance/lab1","bot.garam.sh/declaration":"d-7",
-		"bot.garam.sh/declaration-generation":"3"}}`))
+		"annotations":{"bot.garam.sh/source":"grn:acme/iam/bot/d-7","bot.garam.sh/source-generation":"3",
+		"garam.sh/cluster":"grn:acme/iam/instance/lab1"}}`))
 
 	require.True(t, ok)
 	assert.Equal(t, &GaramBot{Org: "acme", ID: "d-7"}, bot.Garam)
@@ -30,7 +30,11 @@ func TestBotOf_NamesNoDeclarationForThePlacesOwnBot(t *testing.T) {
 		"unmarked":      `{"name":"mira"}`,
 		"cluster-owned": `{"name":"mira","labels":{"bot.garam.sh/managed-by":"cluster"}}`,
 		"malformed": `{"name":"mira","labels":{"bot.garam.sh/managed-by":"garam"},
-			"annotations":{"bot.garam.sh/cluster":"grn:acme/iam/instance/lab1"}}`,
+			"annotations":{"garam.sh/cluster":"grn:acme/iam/instance/lab1"}}`,
+		"another controller's": `{"name":"mira","labels":{"bot.garam.sh/managed-by":"example"},
+			"annotations":{"bot.garam.sh/source":"grn:acme/iam/bot/d-7","bot.garam.sh/source-generation":"3"}}`,
+		"garam's, its source no bot": `{"name":"mira","labels":{"bot.garam.sh/managed-by":"garam"},
+			"annotations":{"bot.garam.sh/source":"grn:acme/iam/instance/lab1","bot.garam.sh/source-generation":"3"}}`,
 	} {
 		bot, ok := botOf(botEntry(metadata))
 

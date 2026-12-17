@@ -19,16 +19,21 @@ import (
 	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
 )
 
-// marked requires o to be garam-owned, marked as the record's object for id at generation.
+// marked requires o to be garam-owned, marked as the record's object for id at generation: interface
+// 1's marker naming the controller binding garam, its source the object's record at garam, and garam's
+// record annotation naming the record (DECL-11).
 func marked(t *testing.T, o *unstructured.Unstructured, record reference.GRN, id string, generation int64) {
 	t.Helper()
 	management, err := botv1.ManagementOf(o)
 	require.NoError(t, err, "DECL-11: the marker is interface 1's")
-	declared, garamOwned := management.Garam()
-	require.True(t, garamOwned, "DECL-11: owned by garam")
-	assert.Equal(t, string(record), declared.Cluster, "DECL-11: the marker names the record")
-	assert.Equal(t, id, declared.ID, "DECL-11: and the declaration")
-	assert.Equal(t, generation, declared.Generation, "DECL-11: and its generation")
+	source, controlled := management.Source()
+	require.True(t, controlled, "DECL-11: owned by a controller")
+	assert.Equal(t, "garam", source.Controller, "DECL-11: by garam's binding")
+	org, _, _ := strings.Cut(strings.TrimPrefix(string(record), "grn:"), "/")
+	assert.Equal(t, "grn:"+org+"/iam/"+strings.ToLower(o.GetKind())+"/"+id, source.Record,
+		"DECL-11: the source names the declaration in the record's organization")
+	assert.Equal(t, generation, source.Generation, "DECL-11: and its generation")
+	assert.Equal(t, string(record), o.GetAnnotations()["garam.sh/cluster"], "DECL-11: the marker names the record")
 }
 
 func markedBy(record string) func(*unstructured.Unstructured) { return ownedBy(record, "theirs") }
@@ -36,9 +41,16 @@ func markedBy(record string) func(*unstructured.Unstructured) { return ownedBy(r
 // ownedBy marks an object as record's, for its declaration id at generation 1.
 func ownedBy(record, id string) func(*unstructured.Unstructured) {
 	return func(o *unstructured.Unstructured) {
-		if err := botv1.MarkGaramOwned(o, botv1.GaramDeclaration{Cluster: record, ID: id, Generation: 1}); err != nil {
+		org, _, _ := strings.Cut(strings.TrimPrefix(record, "grn:"), "/")
+		err := botv1.MarkControlled(o, botv1.Source{
+			Controller: "garam", Record: "grn:" + org + "/iam/" + strings.ToLower(o.GetKind()) + "/" + id, Generation: 1,
+		})
+		if err != nil {
 			panic(err)
 		}
+		annotations := o.GetAnnotations()
+		annotations["garam.sh/cluster"] = record
+		o.SetAnnotations(annotations)
 	}
 }
 

@@ -133,8 +133,8 @@ func TestClient_ListsTheDeclaredKindsWithTheirMarkers(t *testing.T) {
 		"items": []map[string]any{{"metadata": map[string]any{
 			"name": "x", "uid": "u", "generation": 4,
 			"labels": map[string]string{"bot.garam.sh/managed-by": "garam"},
-			"annotations": map[string]string{"bot.garam.sh/cluster": "grn:a/iam/instance/1",
-				"bot.garam.sh/declaration": "id-1"}},
+			"annotations": map[string]string{"garam.sh/cluster": "grn:a/iam/instance/1",
+				"bot.garam.sh/source": "grn:a/iam/bot/id-1", "bot.garam.sh/source-generation": "4"}},
 			"status": map[string]any{"phase": "Ready"}}}})
 	fake.answers["GET /apis/bot.garam.sh/v1alpha1/namespaces/org-a/workspaces"] = `{"items":[]}`
 	fake.answers["GET /apis/bot.garam.sh/v1alpha1/namespaces/org-a/workspaceclasses"] = `{"items":[]}`

@@ -2615,3 +2615,10 @@ ADRs:
   package carries the app and the daemon and replaces `garam-connector`;
   supersedes ADR-0210 and ADR-0213, and ADR-0212 and ADR-0217 in part;
   accepted, built (#3017)
+- [0332](./adr/0332-garams-connector-marks-what-it-applies-as-the-controller-binding-garam-with-the-records-grn-as-its-source.md)
+  — garam's connectors mark what they apply as the controller binding
+  `garam`: `bot.garam.sh/source` the object's record at garam,
+  `grn:<org>/iam/<kind>/<declaration id>`, a Bot's being its GRN, and
+  garam's own annotation `garam.sh/cluster` the cluster record;
+  interface 4's DECL-11 states it (release 0.8.0), and the desktop
+  reads the bot from the source; accepted, built (#2276, #2277)

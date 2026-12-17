@@ -202,7 +202,7 @@ func TestHost_RefusesAConfigurationItCannotHost(t *testing.T) {
 		{name: "no namespace", want: "needs --namespace", edit: func(o *bot.Options) { o.Namespace = "" }},
 		{name: "a namespace no Bot can hold", want: "Game Team", edit: func(o *bot.Options) { o.Namespace = "Game Team" }},
 		{name: "a directory that is absent", want: "read --bots-dir", edit: func(o *bot.Options) { o.BotsDir += "-absent" }},
-		{name: "one bot's mailbox", want: "--mailbox-url", edit: func(o *bot.Options) { o.BotGRN = "grn:acme/iam/bot/d1" }},
+		{name: "one bot's controller binding", want: "--controller-binding-file", edit: func(o *bot.Options) { o.ControllerBindingFile = "/binding.json" }},
 		{name: "one bot's tool subjects", want: "--tool-subject-dir", edit: func(o *bot.Options) { o.ToolSubjectDir = "/subjects" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

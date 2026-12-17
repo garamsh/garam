@@ -26,24 +26,24 @@ var ErrUnknownTool = errors.New("unknown tool")
 // UnknownToolCode is the JSON-RPC code MCP answers a call of an unknown tool with (CALL-10).
 const UnknownToolCode = jsonrpc.CodeInvalidParams
 
-// Sink holds the garam-mode tools a place's client serves: at a PC, the daemon, which hands each call
+// Sink holds the controller-mode tools a place's client serves: at a PC, the daemon, which hands each call
 // to its owner's client over interface 12 (ADR 0061). Neither method decides a permission.
 type Sink interface {
-	// GaramTools is the list of MCP tools bot's garam-mode entry tool offers, empty where the client
+	// ControllerTools is the list of MCP tools bot's controller-mode entry tool offers, empty where the client
 	// gave none. It answers ErrUnknown where the place holds no bot of bot's name and uid, or the bot
-	// declares no garam-mode entry of that name.
-	GaramTools(ctx context.Context, bot Bot, tool string) ([]daemon.Tool, error)
-	// CallGaramTool holds one call of the MCP tool name until it ends, and answers how it ended: the
+	// declares no controller-mode entry of that name.
+	ControllerTools(ctx context.Context, bot Bot, tool string) ([]daemon.Tool, error)
+	// CallControllerTool holds one call of the MCP tool name until it ends, and answers how it ended: the
 	// client's answer, or a tool error (CALL-7, CALL-8). It answers ErrUnknownTool for a name absent
-	// from the list (CALL-10), and ErrUnknown as GaramTools does.
-	CallGaramTool(ctx context.Context, bot Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error)
+	// from the list (CALL-10), and ErrUnknown as ControllerTools does.
+	CallControllerTool(ctx context.Context, bot Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error)
 }
 
-// GaramConfig is what a Garam serves under.
-type GaramConfig struct {
+// ControllerConfig is what a Controller serves under.
+type ControllerConfig struct {
 	// Sink takes the calls.
 	Sink Sink
-	// SigningKey signs the tool tokens Garam issues, a P-256 key. A key made at each start voids the
+	// SigningKey signs the tool tokens Controller issues, a P-256 key. A key made at each start voids the
 	// tokens of the start before, which the place issues again (interface 7's TOK-1).
 	SigningKey *ecdsa.PrivateKey
 	// Now is the clock. Nil is time.Now.
@@ -54,26 +54,26 @@ type GaramConfig struct {
 	// second, as Proxy's.
 	BotBurst int
 	BotEvery time.Duration
-	// Log takes Garam's failures, never a token, a call's arguments or an answer (DMN-9). Nil discards
+	// Log takes Controller's failures, never a token, a call's arguments or an answer (DMN-9). Nil discards
 	// them.
 	Log *slog.Logger
 }
 
-// Garam is the tool surface of a place's garam-mode tools, whose server is the place's own client: it
+// Controller is the tool surface of a place's controller-mode tools, whose server is the place's own client: it
 // answers MCP's initialize, tools/list and tools/call itself, over MCP's Streamable HTTP transport at
 // interface 8's tool paths, and hands each call to its Sink (interface 12's DMN-9). The bot a call is
 // of is the one its tool token names, never a value the request names (CALL-2).
-type Garam struct {
-	cfg    GaramConfig
+type Controller struct {
+	cfg    ControllerConfig
 	tokens *tokens
 	bots   *limits
 }
 
-// NewGaram returns the Garam under cfg.
-func NewGaram(cfg GaramConfig) (*Garam, error) {
+// NewController returns the Controller under cfg.
+func NewController(cfg ControllerConfig) (*Controller, error) {
 	switch {
 	case cfg.Sink == nil || cfg.SigningKey == nil:
-		return nil, errors.New("a garam tool surface needs its sink and its signing key")
+		return nil, errors.New("a controller-mode tool surface needs its sink and its signing key")
 	case cfg.SigningKey.Curve != elliptic.P256():
 		return nil, errors.New("the signing key is not a P-256 key, as ES256 signs with")
 	case cfg.TokenLife < 0 || cfg.TokenLife > 0 && cfg.TokenLife < time.Second:
@@ -91,16 +91,16 @@ func NewGaram(cfg GaramConfig) (*Garam, error) {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Garam{
+	return &Controller{
 		cfg: cfg, tokens: &tokens{signing: cfg.SigningKey},
 		bots: &limits{burst: cfg.BotBurst, every: cfg.BotEvery},
 	}, nil
 }
 
-// Issue signs a tool token of bot's garam-mode entry tool, and answers it with its life. It answers
+// Issue signs a tool token of bot's controller-mode entry tool, and answers it with its life. It answers
 // ErrUnknown where the sink holds no such bot or entry.
-func (g *Garam) Issue(ctx context.Context, bot Bot, tool string) (string, time.Duration, error) {
-	if _, err := g.cfg.Sink.GaramTools(ctx, bot, tool); err != nil {
+func (g *Controller) Issue(ctx context.Context, bot Bot, tool string) (string, time.Duration, error) {
+	if _, err := g.cfg.Sink.ControllerTools(ctx, bot, tool); err != nil {
 		return "", 0, err
 	}
 	token, err := g.tokens.issue(bot, tool, g.cfg.Now(), g.cfg.TokenLife)
@@ -108,7 +108,7 @@ func (g *Garam) Issue(ctx context.Context, bot Bot, tool string) (string, time.D
 }
 
 // Surface serves the tool surface at interface 8's tool paths.
-func (g *Garam) Surface() http.Handler {
+func (g *Controller) Surface() http.Handler {
 	return g.recovering(func(w http.ResponseWriter, r *http.Request) {
 		name, below := strings.CutPrefix(r.URL.EscapedPath(), toolproxy.ToolsPath)
 		if !below || !toolproxy.IsToolName(name) {
@@ -119,10 +119,10 @@ func (g *Garam) Surface() http.Handler {
 	})
 }
 
-// Socket serves the tool surface of the garam-mode entry tool alone, at the root of a socket of its
-// own, which a workspace reaches with no network (interface 8's GARAM-2): its MCP endpoint is "/",
+// Socket serves the tool surface of the controller-mode entry tool alone, at the root of a socket of its
+// own, which a workspace reaches with no network (interface 8's CTRL-2): its MCP endpoint is "/",
 // and any other path is answered 404.
-func (g *Garam) Socket(tool string) http.Handler {
+func (g *Controller) Socket(tool string) http.Handler {
 	return g.recovering(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.EscapedPath() != "/" || !toolproxy.IsToolName(tool) {
 			writeError(w, http.StatusNotFound, toolproxy.CodeNotFound, "the tool's socket serves its root alone")
@@ -133,14 +133,14 @@ func (g *Garam) Socket(tool string) http.Handler {
 }
 
 // recovering answers a panic of serve as a failure of the surface's own.
-func (g *Garam) recovering(serve http.HandlerFunc) http.Handler {
+func (g *Controller) recovering(serve http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if v := recover(); v != nil {
 				if v == http.ErrAbortHandler { //nolint:errorlint // the sentinel is compared, as net/http does
 					panic(v)
 				}
-				g.cfg.Log.Error("the garam tool surface failed a request", "panic", v)
+				g.cfg.Log.Error("the controller-mode tool surface failed a request", "panic", v)
 				writeError(w, http.StatusInternalServerError, toolproxy.CodeTemporarilyUnavailable, "the surface failed")
 			}
 		}()
@@ -149,7 +149,7 @@ func (g *Garam) recovering(serve http.HandlerFunc) http.Handler {
 }
 
 // serve answers one MCP request of the tool name, as the bot its token names (CALL-2).
-func (g *Garam) serve(w http.ResponseWriter, r *http.Request, name string) {
+func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) {
 	now := g.cfg.Now()
 	bot, named, err := g.tokens.verify(toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization)), now)
 	if err != nil {
@@ -161,13 +161,13 @@ func (g *Garam) serve(w http.ResponseWriter, r *http.Request, name string) {
 		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token is for another tool")
 		return
 	}
-	list, err := g.cfg.Sink.GaramTools(r.Context(), bot, name)
+	list, err := g.cfg.Sink.ControllerTools(r.Context(), bot, name)
 	switch {
 	case errors.Is(err, ErrUnknown):
 		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token's bot no longer declares the tool")
 		return
 	case err != nil:
-		g.cfg.Log.Warn("the garam tools could not be read", "bot", bot.Name, "tool", name, "error", err)
+		g.cfg.Log.Warn("the controller-mode tools could not be read", "bot", bot.Name, "tool", name, "error", err)
 		writeError(w, http.StatusServiceUnavailable, toolproxy.CodeTemporarilyUnavailable, "the place's tools cannot be read now")
 		return
 	}
@@ -183,7 +183,7 @@ func (g *Garam) serve(w http.ResponseWriter, r *http.Request, name string) {
 }
 
 // server is the MCP server of one request: list's tools, each call handed to the sink as bot's.
-func (g *Garam) server(bot Bot, tool string, list []daemon.Tool) *mcp.Server {
+func (g *Controller) server(bot Bot, tool string, list []daemon.Tool) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"}, nil)
 	for _, t := range list {
 		offered := &mcp.Tool{Name: t.Name, Title: t.Title, Description: t.Description, InputSchema: t.InputSchema}
@@ -198,7 +198,7 @@ func (g *Garam) server(bot Bot, tool string, list []daemon.Tool) *mcp.Server {
 			if len(arguments) == 0 {
 				arguments = json.RawMessage(`{}`)
 			}
-			answer, err := g.cfg.Sink.CallGaramTool(ctx, bot, tool, req.Params.Name, arguments)
+			answer, err := g.cfg.Sink.CallControllerTool(ctx, bot, tool, req.Params.Name, arguments)
 			switch {
 			case errors.Is(err, ErrUnknownTool):
 				return nil, &jsonrpc.Error{Code: UnknownToolCode, Message: "unknown tool " + strconv.Quote(req.Params.Name)}

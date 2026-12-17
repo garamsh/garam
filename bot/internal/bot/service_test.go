@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,6 +48,43 @@ func options(f files) bot.Options {
 		Now:               time.Now,
 		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
+}
+
+// miraOf is mira, applied by the controller of the binding named.
+func miraOf(binding string) string {
+	return strings.Replace(mira, "metadata: {name: mira, namespace: game-team, generation: 4}",
+		"metadata: {name: mira, namespace: game-team, generation: 4, labels: {bot.garam.sh/managed-by: "+binding+
+			"}, annotations: {bot.garam.sh/source: grn:acme/iam/bot/d1, bot.garam.sh/source-generation: \"4\"}}", 1)
+}
+
+// bound writes mira as a Bot of the binding example, and the binding beside the Bot file, with the
+// members edit names in place of its own.
+func bound(edit string) func(t *testing.T, f files) {
+	return func(t *testing.T, f files) {
+		writeFile(t, f.bot, miraOf("example"))
+		members := map[string]string{
+			`"name"`: `"example"`, `"messageSourceUrl"`: `"https://controller.test"`,
+			`"messageOrigin"`: `"https://controller.test"`, `"trustFile"`: `"/controller.crt"`,
+		}
+		for _, member := range strings.Split(edit, ", ") {
+			if key, value, ok := strings.Cut(member, ": "); ok {
+				members[key] = value
+			}
+		}
+		pairs := make([]string, 0, len(members))
+		for key, value := range members {
+			pairs = append(pairs, key+": "+value)
+		}
+		writeFile(t, bindingFile(f), "{"+strings.Join(pairs, ", ")+"}")
+	}
+}
+
+func bindingFile(f files) string { return filepath.Join(filepath.Dir(f.bot), "binding.json") }
+
+// withBinding gives the bot its controller token and the binding bound writes.
+func withBinding(o *bot.Options) {
+	o.ConnectorURL, o.ConnectorTrustFile, o.CredentialFile = "https://connector.test", "/ca.crt", "/token"
+	o.ControllerBindingFile = filepath.Join(filepath.Dir(o.BotFile), "binding.json")
 }
 
 func readStatus(t *testing.T, path string) bot.Status {
@@ -160,29 +198,27 @@ func TestRun_RefusesToStartOnAnInvalidBotOrConfiguration(t *testing.T) {
 		{name: "a workspace credential file without a connector", want: bot.ReasonFailed, setup: valid, edit: func(o *bot.Options) {
 			o.WorkspaceCredentialFile = "/token"
 		}},
-		{name: "the control: a Bot with its mailbox starts", setup: valid, edit: func(o *bot.Options) {
-			o.ConnectorURL, o.ConnectorTrustFile, o.CredentialFile = "https://connector.test", "/ca.crt", "/token"
-			o.MailboxURL, o.MailboxOrigin, o.GaramRootFile, o.BotGRN = "https://garam.test", "https://garam.test", "/garam.crt", "grn:acme/iam/bot/d1"
-		}},
-		{name: "a mailbox without its root file", want: bot.ReasonFailed, setup: valid, edit: func(o *bot.Options) {
-			o.ConnectorURL, o.ConnectorTrustFile, o.CredentialFile = "https://connector.test", "/ca.crt", "/token"
-			o.MailboxURL, o.MailboxOrigin, o.GaramRootFile, o.BotGRN = "https://garam.test", "https://garam.test", "/garam.crt", "grn:acme/iam/bot/d1"
-			o.GaramRootFile = ""
-		}},
-		{name: "a mailbox without the bot's garam identity", want: bot.ReasonFailed, setup: valid, edit: func(o *bot.Options) {
-			o.ConnectorURL, o.ConnectorTrustFile, o.CredentialFile = "https://connector.test", "/ca.crt", "/token"
-			o.MailboxURL, o.MailboxOrigin, o.GaramRootFile, o.BotGRN = "https://garam.test", "https://garam.test", "/garam.crt", "grn:acme/iam/bot/d1"
+		{name: "the control: a Bot of its controller binding starts", setup: bound(``), edit: withBinding},
+		{name: "a binding without its trust file", want: bot.ReasonFailed, setup: bound(`"trustFile": ""`), edit: withBinding},
+		{name: "a binding with a member it does not define", want: bot.ReasonFailed, setup: bound(`"rootFile": "/controller.crt"`), edit: withBinding},
+		{name: "a binding named cluster", want: bot.ReasonFailed, setup: bound(`"name": "cluster"`), edit: withBinding},
+		{name: "a binding without the bot's controller token", want: bot.ReasonFailed, setup: bound(``), edit: func(o *bot.Options) {
+			withBinding(o)
 			o.CredentialFile, o.WorkspaceCredentialFile = "", "/token"
 		}},
-		{name: "a mailbox and an inbox", want: bot.ReasonFailed, setup: valid, edit: func(o *bot.Options) {
-			o.ConnectorURL, o.ConnectorTrustFile, o.CredentialFile = "https://connector.test", "/ca.crt", "/token"
-			o.MailboxURL, o.MailboxOrigin, o.GaramRootFile, o.BotGRN = "https://garam.test", "https://garam.test", "/garam.crt", "grn:acme/iam/bot/d1"
+		{name: "a binding and an inbox", want: bot.ReasonFailed, setup: bound(``), edit: func(o *bot.Options) {
+			withBinding(o)
 			o.InboxDir = "/inbox"
 		}},
-		{name: "a mailbox origin of another spelling", want: bot.ReasonFailed, setup: valid, edit: func(o *bot.Options) {
-			o.ConnectorURL, o.ConnectorTrustFile, o.CredentialFile = "https://connector.test", "/ca.crt", "/token"
-			o.MailboxURL, o.MailboxOrigin, o.GaramRootFile, o.BotGRN = "https://garam.test", "https://garam.test/", "/garam.crt", "grn:acme/iam/bot/d1"
-		}},
+		{name: "a binding origin of another spelling", want: bot.ReasonFailed, setup: bound(`"messageOrigin": "https://controller.test/"`), edit: withBinding},
+		{name: "a Bot of another binding", want: bot.ReasonBotInvalid, setup: func(t *testing.T, f files) {
+			bound(``)(t, f)
+			writeFile(t, f.bot, miraOf("another"))
+		}, edit: withBinding},
+		{name: "a Bot of no binding", want: bot.ReasonBotInvalid, setup: func(t *testing.T, f files) {
+			bound(``)(t, f)
+			writeFile(t, f.bot, mira)
+		}, edit: withBinding},
 		{name: "a negative heartbeat interval", want: bot.ReasonFailed, setup: valid, edit: func(o *bot.Options) {
 			o.HeartbeatInterval = -time.Second
 		}},

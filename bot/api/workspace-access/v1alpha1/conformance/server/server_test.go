@@ -88,7 +88,7 @@ func TestServer(t *testing.T) {
 		{"WS-1/a tool the place obtains by exchange names its audience", federatedAnswered},
 		{"WS-1/a tool the place holds unavailable is absent, and session tokens wait on none", unavailableAbsent},
 		{"WS-1/a bot whose tools the place holds no view of yet waits, its workspace and its session tokens alike", toolsNotKnown},
-		{"WS-1/a garam tool the place serves at a socket names its socket, and no url, trust or audience", socketToolAnswered},
+		{"WS-1/a controller-mode tool the place serves at a socket names its socket, and no url, trust or audience", socketToolAnswered},
 		{"TOK-1/session tokens name the model and every tool", tokensAnswered},
 		{"TOK-1/where the harness reaches its model by the place owner's login, session tokens name no model, and a socket tool's token", tokensAtUserLogin},
 		{"TOK-1/a federated tool's token is answered for its subject, and waits without one", tokensForSubject},

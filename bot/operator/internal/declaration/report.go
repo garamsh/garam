@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"reflect"
 	"time"
-
-	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 const (
@@ -60,7 +58,7 @@ type reportedObject struct {
 	Namespace     string         `json:"namespace"`
 	Name          string         `json:"name"`
 	UID           string         `json:"uid"`
-	Owner         botv1.Owner    `json:"owner"`
+	Owner         string         `json:"owner"`
 	Generation    int64          `json:"generation"`
 	Cluster       string         `json:"cluster,omitempty"`
 	DeclarationID string         `json:"declarationId,omitempty"`
@@ -208,7 +206,7 @@ func (s *service) reportOf(status Status) report {
 		if reported.Status == nil {
 			reported.Status = map[string]any{}
 		}
-		if o.Owner == botv1.OwnerGaram {
+		if o.Owner == Controller {
 			orphaned := o.Orphaned
 			reported.Cluster, reported.DeclarationID, reported.Orphaned = s.cfg.Record, o.DeclarationID, &orphaned
 		}

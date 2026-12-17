@@ -333,7 +333,7 @@ type Message struct {
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
 }
 
-// Tool is one MCP tool a Bot's garam-mode entry offers (TOOLS-1).
+// Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).
 type Tool struct {
 	Name        string          `json:"name"`
 	Title       string          `json:"title,omitempty"`

@@ -29,7 +29,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 
   It carries nothing else of interface 3: no exec, no read of a file, no snapshot and no delete. REACH-1 keeps it so.
 - **A host of Bots** (interface 9, ADR 0047) is a client too: one process for several bots, whose credential names the host instance, and each of whose parts names its bot in `Garam-Bot` (BOT-2).
-- **The server serves every bot the place runs,** whether garam declared it or the place did. Interface 7 needs no garam identity, so a bot declared at its place has a workspace too.
+- **The server serves every bot the place runs,** whether a controller declared it or the place did. Interface 7 needs no controller's identity, so a bot declared at its place has a workspace too.
 - **The package is the schema:** its constants name `SpecRelease`, the paths, the token directory, the dial's upgrade token, the error codes and the bounds (`doc.go`, `access.go`), its types are the bodies, and `CheckTokenPath` is FILE-1's path rule.
 
 | Implementation | Place | State |
@@ -149,10 +149,10 @@ Interface 3's errors reach the client so:
   - `model`: `{"baseUrl": <url>, "trust": <PEM>}`, the model gateway this workspace reaches, and the roots its certificate chains to where TRUST-1 asks for them. It is absent where the bot's harness reaches its model by the place owner's own login, whose token TOK-1 does not answer (release 0.9.0);
   - `tools`: an array, one per tool the bot may use, each `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}` at the tool proxy this workspace reaches, or `{"name": <tool>, "socket": <path>}` at a socket.
     - `trust` is the roots the tool proxy's certificate chains to, where TRUST-1 asks for them.
-    - `socket` is the absolute, clean path in the workspace of the Unix socket a `garam` tool is served at, its MCP endpoint at the socket's root, as interface 8's garam mode serves it (GARAM-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0.
+    - `socket` is the absolute, clean path in the workspace of the Unix socket a controller-mode tool is served at, its MCP endpoint at the socket's root, as interface 8's controller mode serves it (CTRL-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0.
     - `federated` is present only for a tool whose token the place obtains by an exchange of the bot's own token at the tool's issuer. Its `audience` is the audience that token is issued for, which TOK-1's subject carries.
   - **A tool the place holds unavailable is absent** from `tools`, so TOK-1 waits on none of them. Among them are:
-    - a `garam` tool at a place that does not serve interface 8's garam mode, or that cannot bind its socket into this workspace;
+    - a controller-mode tool at a place that does not serve interface 8's controller mode, or that cannot bind its socket into this workspace;
     - a `secretRef` tool whose Secret does not opt in for its server (interface 1's TOOL-2);
     - a `federated` tool whose `audience` a service of the place's own accepts (TOK-1).
 - **TRUST-1.** Where the workspace's system roots do not verify the model gateway's certificate, `model.trust` MUST carry the roots it chains to, as `CheckTrust` takes them: one or more PEM `CERTIFICATE` blocks, `MaxTrustBytes`, 16 KiB, at most, and nothing else. Where they do, it MAY be absent. A server MUST NOT answer a root the gateway's chain does not end in.
@@ -199,8 +199,8 @@ Interface 3's errors reach the client so:
   - `tools`: an object keyed by each tool name of WS-1's answer, each `{"token": <token>, "expiresIn": <seconds>}`.
 
   Each token lives at most an hour, and grants nothing outside its own service and this bot's workspace.
-  - **The issuers.** The server obtains the tokens from the place's model gateway (interface 5) and tool proxy for the bot, and MUST NOT keep them past its answer. A `garam` tool answered at a socket has its token from the place's own issuer (interface 8's GARAM-1).
-  - **No issuer.** A server with no issuer of a token its answer names MUST answer 503 `waiting_for_gateway`. An answer with no model token, of `garam` tools at sockets alone, needs only the place's own issuer.
+  - **The issuers.** The server obtains the tokens from the place's model gateway (interface 5) and tool proxy for the bot, and MUST NOT keep them past its answer. A controller-mode tool answered at a socket has its token from the place's own issuer (interface 8's CTRL-1).
+  - **No issuer.** A server with no issuer of a token its answer names MUST answer 503 `waiting_for_gateway`. An answer with no model token, of controller-mode tools at sockets alone, needs only the place's own issuer.
   - **No view of the bot's tools yet.** Where the bot declares tools and the place holds no view yet of which it holds available, the server MUST answer 503 `waiting_for_gateway` with `Retry-After`, and no token is issued. A tool absent from a view the place holds is unavailable, and is not waited for. WS-1 and WS-2 wait the same way.
   - **The body.** The call carries no body, or `TokensRequest`, `{"subjects": {<tool>: <token>}}`.
     - **What a subject is.** For each tool WS-1's answer names `federated`, the client sends the bot's own token issued for that tool's `audience`. The server passes it to the tool proxy, which exchanges it at the tool's issuer (interface 8's FED-1).
@@ -214,7 +214,7 @@ Interface 3's errors reach the client so:
     - **What is refused.** A subject for a tool the answer does not name `federated`, or one the server does not take, MUST be answered 400 `invalid`, and no token is issued.
     - **A federated tool with no subject.** The call MUST be answered 503 `waiting_for_gateway`, and no token is issued, the model's among them. A client of an earlier release sends none, and its bot waits as a bot with no issuer does.
     - **Keeping them.** The server MUST NOT keep a subject past its answer. A subject is a token, so SEC-1 binds it.
-  - **The place's own audiences.** The place MUST NOT issue a subject for an audience any service of its own accepts, and MUST hold such a tool unavailable (WS-1). At a cluster those are `garam-workspace` (this interface), `garam-connector` (interface 6), `garam-model-gateway` (interface 5) and `garam-tool-proxy` (interface 8), and the Kubernetes API server's own audiences, its `--api-audiences`, which default to its service account issuer. Otherwise a Bot could name one of them and have its own credential for that service sent to the tool's issuer.
+  - **The place's own audiences.** The place MUST NOT issue a subject for an audience any service of its own accepts, and MUST hold such a tool unavailable (WS-1). At a cluster those are `garam-workspace` (this interface), `garam-connector` (interface 6), `controller-model-gateway` (interface 5) and `garam-tool-proxy` (interface 8), and the Kubernetes API server's own audiences, its `--api-audiences`, which default to its service account issuer. Otherwise a Bot could name one of them and have its own credential for that service sent to the tool's issuer.
   - **The order.** A call is refused in this order, the first that applies answering:
     1. the body and its subjects, 400 `invalid`;
     2. a workspace not acquired, 404 `not_found`;

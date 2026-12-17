@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -96,27 +97,33 @@ func newBotReconciler() *BotReconciler {
 }
 
 const (
-	botGaramRootMap  = "garam-root"
-	botGaramRoot     = "-----BEGIN CERTIFICATE-----\nMIIC\n-----END CERTIFICATE-----\n"
-	botMailboxURL    = "https://machine.garam.test"
-	botMailboxOrigin = "https://machine.garam.test:443"
+	botBinding       = "example"
+	botBindingTrust  = "example-trust"
+	botControllerCA  = "-----BEGIN CERTIFICATE-----\nMIIC\n-----END CERTIFICATE-----\n"
+	botMessageURL    = "https://messages.example.test"
+	botMessageOrigin = "https://messages.example.test:443"
 	botProxy         = "http://proxy.example:3128"
 )
 
-// withMailbox gives r garam's mailbox, its root in botGaramRootMap, published, and read through a
-// cache narrowed as the manager's is.
-func withMailbox(r *BotReconciler) *BotReconciler {
+// withBinding gives r the controller binding botBinding, its trust in botBindingTrust, published, and
+// read through a cache narrowed as the manager's is.
+func withBinding(r *BotReconciler) *BotReconciler {
 	GinkgoHelper()
-	root := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: botGaramRootMap, Namespace: botReleaseNS}}
-	Expect(createOrUpdate(root, func() { root.Data = map[string]string{trustKeyForTest: botGaramRoot} })).To(Succeed())
-	r.Mailbox = &Mailbox{URL: botMailboxURL, Origin: botMailboxOrigin, RootConfigMap: botGaramRootMap, RootKey: trustKeyForTest}
-	r.RootCache = rootCache(botGaramRootMap)
+	trust := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: botBindingTrust, Namespace: botReleaseNS}}
+	Expect(createOrUpdate(trust, func() { trust.Data = map[string]string{trustKeyForTest: botControllerCA} })).To(Succeed())
+	r.Bindings = map[string]*ControllerBinding{botBinding: {
+		Name: botBinding, MessageSourceURL: botMessageURL, MessageOrigin: botMessageOrigin,
+		Trust: BindingTrust{ConfigMap: botBindingTrust, Key: trustKeyForTest}, Cache: trustCache(botBindingTrust),
+	}}
 	r.Client = releaseNarrowed{r.Client}
 	return r
 }
 
+// binding is r's binding botBinding, for a spec to change.
+func binding(r *BotReconciler) *ControllerBinding { return r.Bindings[botBinding] }
+
 // releaseNarrowed reads in the release namespace no ConfigMap but the trust bundle, as the manager's
-// cache does, so garam's root is read through RootCache alone.
+// cache does, so a binding's trust is read through its own cache alone.
 type releaseNarrowed struct{ client.Client }
 
 func (c releaseNarrowed) Get(ctx context.Context, key client.ObjectKey, object client.Object, options ...client.GetOption) error {
@@ -126,11 +133,11 @@ func (c releaseNarrowed) Get(ctx context.Context, key client.ObjectKey, object c
 	return c.Client.Get(ctx, key, object, options...)
 }
 
-// rootCache starts a cache under RootCacheOptions for the ConfigMap name of the release namespace,
+// trustCache starts a cache under TrustCacheOptions for the ConfigMap name of the release namespace,
 // stopped when the spec ends.
-func rootCache(name string) cache.Cache {
+func trustCache(name string) cache.Cache {
 	GinkgoHelper()
-	options := RootCacheOptions(botReleaseNS, name)
+	options := TrustCacheOptions(botReleaseNS, name)
 	options.Scheme = k8sClient.Scheme()
 	started, err := cache.New(cfg, options)
 	Expect(err).NotTo(HaveOccurred())
@@ -141,15 +148,16 @@ func rootCache(name string) cache.Cache {
 	return started
 }
 
-// createMira creates the Bot mira in namespace, garam-owned as the connector applies one.
+// createMira creates the Bot mira in namespace, of the controller binding botBinding as its connector
+// applies one.
 func createMira(namespace string) *botv1.Bot {
 	GinkgoHelper()
 	return createBotOwned(namespace, "mira", true)
 }
 
-// createBotOwned creates the Bot name in namespace, garam-owned where garamOwned is set and
-// cluster-owned otherwise.
-func createBotOwned(namespace, name string, garamOwned bool) *botv1.Bot {
+// createBotOwned creates the Bot name in namespace, of the controller binding botBinding where bound
+// is set and of the cluster otherwise.
+func createBotOwned(namespace, name string, bound bool) *botv1.Bot {
 	GinkgoHelper()
 	bot := &botv1.Bot{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
@@ -158,9 +166,9 @@ func createBotOwned(namespace, name string, garamOwned bool) *botv1.Bot {
 			Agent:   botv1.Agent{Harness: "claude-code"},
 		},
 	}
-	if garamOwned {
-		Expect(botv1.MarkGaramOwned(bot, botv1.GaramDeclaration{
-			Cluster: "grn:acme/iam/cluster/c-1", ID: "decl-" + name, Generation: 1,
+	if bound {
+		Expect(botv1.MarkControlled(bot, botv1.Source{
+			Controller: botBinding, Record: "bots/" + name, Generation: 1,
 		})).To(Succeed())
 	}
 	Expect(k8sClient.Create(ctx, bot)).To(Succeed())
@@ -207,7 +215,7 @@ var _ = Describe("Bot Controller", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createMira(namespace)
 
-		reconcileBot(newBotReconciler(), bot)
+		reconcileBot(withBinding(newBotReconciler()), bot)
 
 		account := getIn(namespace, "mira", &corev1.ServiceAccount{})
 		Expect(account.AutomountServiceAccountToken).To(Equal(ptr.To(false)), "the ServiceAccount's token is mounted nowhere")
@@ -219,12 +227,16 @@ var _ = Describe("Bot Controller", func() {
 		Expect(yaml.Unmarshal([]byte(file.Data["bot.yaml"]), &read)).To(Succeed())
 		Expect(read).To(HaveKeyWithValue("apiVersion", "bot.garam.sh/v1alpha1"))
 		Expect(read).To(HaveKeyWithValue("kind", "Bot"))
-		Expect(read["metadata"]).To(Equal(map[string]any{"name": "mira", "namespace": namespace, "generation": float64(1)}))
+		Expect(read["metadata"]).To(Equal(map[string]any{
+			"name": "mira", "namespace": namespace, "generation": float64(1),
+			"labels":      map[string]any{"bot.garam.sh/managed-by": botBinding},
+			"annotations": map[string]any{"bot.garam.sh/source": "bots/mira", "bot.garam.sh/source-generation": "1"},
+		}), "the marker, whose source the runtime addresses the Bot by")
 		Expect(read["spec"]).To(HaveKeyWithValue("persona", map[string]any{"role": "Game Lead"}))
 
 		trust := getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{})
 		expectControlledByBot(trust, bot)
-		Expect(trust.Data).To(Equal(map[string]string{"ca.crt": botTrustBundle}))
+		Expect(trust.Data).To(Equal(map[string]string{"ca.crt": botTrustBundle, "controller-trust.crt": botControllerCA}))
 
 		set := getIn(namespace, "mira", &appsv1.StatefulSet{})
 		expectControlledByBot(set, bot)
@@ -241,20 +253,21 @@ var _ = Describe("Bot Controller", func() {
 			"--connector-trust-file", "/etc/garam-bot/connector/ca.crt",
 			"--workspace-credential-file", "/var/run/secrets/garam-connector/workspace-token",
 			"--credential-file", "/var/run/secrets/garam-connector/token",
+			"--controller-binding-file", "/etc/garam-bot/bot/binding.json",
 		)))
 		Expect(container.ReadinessProbe.Exec.Command).To(Equal([]string{"/garam-bot", "probe"}))
 		Expect(container.LivenessProbe.Exec.Command).To(Equal([]string{"/garam-bot", "probe"}))
 		Expect(projectedTokens(spec)).To(Equal([]corev1.ServiceAccountTokenProjection{
 			{Audience: botWorkspaceAud, ExpirationSeconds: ptr.To[int64](600), Path: "workspace-token"},
 			{Audience: botConnectorAudien, ExpirationSeconds: ptr.To[int64](600), Path: "token"},
-		}), "interface 7's credential, and interface 6's for a garam-owned Bot")
+		}), "interface 7's credential, and interface 6's for a Bot of a controller binding")
 	})
 
-	It("builds a cluster-owned Bot's Pod with the trust copy and the workspace credential, and no garam credential", func() {
+	It("builds a cluster-owned Bot's Pod with the trust copy and the workspace credential, and no controller credential", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createBotOwned(namespace, "local", false)
 
-		reconcileBot(newBotReconciler(), bot)
+		reconcileBot(withBinding(newBotReconciler()), bot)
 
 		set := getIn(namespace, "local", &appsv1.StatefulSet{})
 		Expect(set.Spec.Template.Spec.Containers[0].Args).To(Equal(append(botFileArgs(),
@@ -262,7 +275,7 @@ var _ = Describe("Bot Controller", func() {
 			"--connector-trust-file", "/etc/garam-bot/connector/ca.crt",
 			"--workspace-credential-file", "/var/run/secrets/garam-connector/workspace-token",
 			"--inbox-dir", "/run/garam-bot/inbox",
-		)), "no --credential-file: it has no garam identity, and it takes its tasks from its inbox")
+		)), "no --credential-file: it has no controller, and it takes its tasks from its inbox")
 		Expect(set.Spec.Template.Spec.Volumes).To(ContainElement(corev1.Volume{
 			Name: "inbox", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
 		}))
@@ -283,42 +296,41 @@ var _ = Describe("Bot Controller", func() {
 		reconcileBot(r, bot)
 
 		set := getIn(namespace, "mira", &appsv1.StatefulSet{})
-		Expect(set.Spec.Template.Spec.Containers[0].Args).To(Equal(botFileArgs()))
-		Expect(set.Spec.Template.Spec.Volumes).To(HaveLen(1), "the Bot file alone")
+		Expect(set.Spec.Template.Spec.Containers[0].Args).To(Equal(append(botFileArgs(), "--inbox-dir", "/run/garam-bot/inbox")))
+		Expect(set.Spec.Template.Spec.Volumes).To(HaveLen(2), "the Bot file and the inbox alone")
 		Expect(absentIn(namespace, "mira-connector-trust", &corev1.ConfigMap{})).To(BeTrue())
 		Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonStarting), "it waits for no connector's trust")
 	})
 
-	It("gives a garam-owned Bot its garam mailbox, garam's root beside the connector's trust, and no proxy where the release names none", func() {
+	It("gives a Bot of a controller binding the binding's file, its trust beside the connector's, and no proxy where the binding names none", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createMira(namespace)
-		r := withMailbox(newBotReconciler())
+		r := withBinding(newBotReconciler())
 
 		reconcileBot(r, bot)
 
-		Expect(getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{}).Data).To(Equal(map[string]string{
-			trustKeyForTest: botTrustBundle, "garam-root.crt": botGaramRoot,
-		}))
+		var file struct {
+			Name, MessageSourceURL, MessageOrigin, TrustFile string
+		}
+		data := getIn(namespace, "mira-bot", &corev1.ConfigMap{}).Data["binding.json"]
+		Expect(json.Unmarshal([]byte(data), &file)).To(Succeed())
+		Expect(file.Name).To(Equal(botBinding))
+		Expect(file.MessageSourceURL).To(Equal(botMessageURL))
+		Expect(file.MessageOrigin).To(Equal(botMessageOrigin))
+		Expect(file.TrustFile).To(Equal("/etc/garam-bot/connector/controller-trust.crt"))
+		Expect(strings.Count(data, `":`)).To(Equal(4), "the four members alone")
 		container := getIn(namespace, "mira", &appsv1.StatefulSet{}).Spec.Template.Spec.Containers[0]
-		Expect(container.Args).To(Equal(append(botFileArgs(),
-			"--connector-url", botConnectorURL,
-			"--connector-trust-file", "/etc/garam-bot/connector/ca.crt",
-			"--workspace-credential-file", "/var/run/secrets/garam-connector/workspace-token",
-			"--credential-file", "/var/run/secrets/garam-connector/token",
-			"--mailbox-url", botMailboxURL,
-			"--mailbox-origin", botMailboxOrigin,
-			"--garam-root-file", "/etc/garam-bot/connector/garam-root.crt",
-			"--bot-grn", "grn:acme/iam/bot/decl-mira",
-		)))
-		Expect(container.Env).To(BeEmpty(), "it dials garam directly")
+		Expect(container.Args).To(ContainElements("--controller-binding-file", "/etc/garam-bot/bot/binding.json"))
+		Expect(container.Args).NotTo(ContainElement("--inbox-dir"), "its tasks are its controller's")
+		Expect(container.Env).To(BeEmpty(), "it dials its controller directly")
 	})
 
-	It("gives a garam-owned Bot's Pod the release's proxy to garam, and the connector and the cluster's names beside it", func() {
+	It("gives a Bot of a controller binding's Pod the binding's proxy, and the connector and the cluster's names beside it", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createMira(namespace)
-		r := withMailbox(newBotReconciler())
-		r.Mailbox.Proxy = botProxy
-		r.Mailbox.NoProxy = "garam-connector.garam-system.svc,.svc,.cluster.local,localhost,127.0.0.1"
+		r := withBinding(newBotReconciler())
+		binding(r).HTTPSProxy = botProxy
+		binding(r).NoProxy = "garam-connector.garam-system.svc,.svc,.cluster.local,localhost,127.0.0.1"
 
 		reconcileBot(r, bot)
 
@@ -329,82 +341,102 @@ var _ = Describe("Bot Controller", func() {
 		}))
 	})
 
-	It("gives a cluster-owned Bot no garam mailbox, root or proxy", func() {
+	It("gives a cluster-owned Bot no controller binding, trust or proxy", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createBotOwned(namespace, "local", false)
-		r := withMailbox(newBotReconciler())
-		r.Mailbox.Proxy = botProxy
+		r := withBinding(newBotReconciler())
+		binding(r).HTTPSProxy = botProxy
 
 		reconcileBot(r, bot)
 
 		container := getIn(namespace, "local", &appsv1.StatefulSet{}).Spec.Template.Spec.Containers[0]
-		Expect(container.Args).NotTo(ContainElement("--mailbox-url"))
+		Expect(container.Args).NotTo(ContainElement("--controller-binding-file"))
 		Expect(container.Args).To(ContainElements("--inbox-dir", "/run/garam-bot/inbox"), "its tasks are its inbox's")
 		Expect(container.Env).To(BeEmpty())
 		Expect(getIn(namespace, "local-connector-trust", &corev1.ConfigMap{}).Data).To(Equal(map[string]string{trustKeyForTest: botTrustBundle}))
+		Expect(getIn(namespace, "local-bot", &corev1.ConfigMap{}).Data).NotTo(HaveKey("binding.json"))
 	})
 
-	It("gives no garam mailbox, and waits for no garam root, where the manager has no connector", func() {
+	It("runs a Bot of a binding the place does not hold on its inbox, with no controller credential", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createMira(namespace)
-		r := withMailbox(newBotReconciler())
-		r.ConnectorURL, r.Mailbox.RootConfigMap = "", "unpublished-root"
+
+		reconcileBot(newBotReconciler(), bot)
+
+		spec := getIn(namespace, "mira", &appsv1.StatefulSet{}).Spec.Template.Spec
+		Expect(spec.Containers[0].Args).To(Equal(append(botFileArgs(),
+			"--connector-url", botConnectorURL,
+			"--connector-trust-file", "/etc/garam-bot/connector/ca.crt",
+			"--workspace-credential-file", "/var/run/secrets/garam-connector/workspace-token",
+			"--inbox-dir", "/run/garam-bot/inbox",
+		)))
+		Expect(projectedTokens(spec)).To(HaveLen(1), "no token of interface 6's audience is projected")
+		Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonStarting))
+	})
+
+	It("gives no controller binding, and waits for no binding's trust, where the manager has no connector", func() {
+		namespace := newBotNamespace(botRelease, nil)
+		bot := createMira(namespace)
+		r := withBinding(newBotReconciler())
+		r.ConnectorURL, binding(r).Trust.ConfigMap = "", "unpublished-trust"
 
 		reconcileBot(r, bot)
 
-		Expect(getIn(namespace, "mira", &appsv1.StatefulSet{}).Spec.Template.Spec.Containers[0].Args).To(Equal(botFileArgs()))
-		Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonStarting), "it waits for a root it would not use")
+		Expect(getIn(namespace, "mira", &appsv1.StatefulSet{}).Spec.Template.Spec.Containers[0].Args).
+			To(Equal(append(botFileArgs(), "--inbox-dir", "/run/garam-bot/inbox")))
+		Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonStarting), "it waits for a trust it would not use")
 	})
 
-	It("builds no Pod for a garam-owned Bot while the release has published no garam root", func() {
+	It("builds no Pod for a Bot of a controller binding while the release has published no trust of it", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createMira(namespace)
-		r := withMailbox(newBotReconciler())
-		for name, data := range map[string]map[string]string{"unpublished-root": nil, "empty-root": {trustKeyForTest: ""}} {
+		r := withBinding(newBotReconciler())
+		for name, data := range map[string]map[string]string{"unpublished-trust": nil, "empty-trust": {trustKeyForTest: ""}} {
 			if data != nil {
-				root := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: botReleaseNS}}
-				Expect(createOrUpdate(root, func() { root.Data = data })).To(Succeed())
+				trust := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: botReleaseNS}}
+				Expect(createOrUpdate(trust, func() { trust.Data = data })).To(Succeed())
 			}
-			r.Mailbox.RootConfigMap, r.RootCache = name, rootCache(name)
+			binding(r).Trust.ConfigMap, binding(r).Cache = name, trustCache(name)
 
 			reconcileBot(r, bot)
 
 			Expect(absentIn(namespace, "mira", &appsv1.StatefulSet{})).To(BeTrue(), name)
-			Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonWaitingForGaramRoot), name)
+			Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonWaitingForTrust), name)
+			Expect(runningOf(namespace, "mira").Message).To(ContainSubstring("controller binding "+botBinding), name)
 		}
 
-		r.Mailbox.RootConfigMap, r.RootCache = botGaramRootMap, rootCache(botGaramRootMap)
+		binding(r).Trust.ConfigMap, binding(r).Cache = botBindingTrust, trustCache(botBindingTrust)
 		reconcileBot(r, bot)
-		Expect(absentIn(namespace, "mira", &appsv1.StatefulSet{})).To(BeFalse(), "it starts once the root is published")
+		Expect(absentIn(namespace, "mira", &appsv1.StatefulSet{})).To(BeFalse(), "it starts once the trust is published")
 		Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonStarting))
 	})
 
-	It("copies garam's root again once it changes, and is woken by its change", func() {
+	It("copies a binding's trust again once it changes, and is woken by its change", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createMira(namespace)
-		r := withMailbox(newBotReconciler())
+		r := withBinding(newBotReconciler())
 		reconcileBot(r, bot)
-		root := getIn(botReleaseNS, botGaramRootMap, &corev1.ConfigMap{})
-		replaced := botGaramRoot + botGaramRoot
-		Expect(createOrUpdate(root, func() { root.Data = map[string]string{trustKeyForTest: replaced} })).To(Succeed())
+		trust := getIn(botReleaseNS, botBindingTrust, &corev1.ConfigMap{})
+		replaced := botControllerCA + botControllerCA
+		Expect(createOrUpdate(trust, func() { trust.Data = map[string]string{trustKeyForTest: replaced} })).To(Succeed())
 		DeferCleanup(func() {
-			Expect(createOrUpdate(root, func() { root.Data = map[string]string{trustKeyForTest: botGaramRoot} })).To(Succeed())
+			Expect(createOrUpdate(trust, func() { trust.Data = map[string]string{trustKeyForTest: botControllerCA} })).To(Succeed())
 		})
 		Eventually(func(g Gomega) {
 			seen := &corev1.ConfigMap{}
-			g.Expect(r.RootCache.Get(ctx, client.ObjectKeyFromObject(root), seen)).To(Succeed())
+			g.Expect(binding(r).Cache.Get(ctx, client.ObjectKeyFromObject(trust), seen)).To(Succeed())
 			g.Expect(seen.Data[trustKeyForTest]).To(Equal(replaced))
-		}).WithTimeout(10*time.Second).Should(Succeed(), "the root cache sees the replaced root")
-		trust := &corev1.ConfigMap{}
-		Expect(apierrors.IsNotFound(r.RootCache.Get(ctx, client.ObjectKey{Namespace: botReleaseNS, Name: botTrustConfigMap}, trust))).
-			To(BeTrue(), "the root cache holds another ConfigMap of the release namespace")
+		}).WithTimeout(10*time.Second).Should(Succeed(), "the binding's cache sees the replaced trust")
+		other := &corev1.ConfigMap{}
+		Expect(apierrors.IsNotFound(binding(r).Cache.Get(ctx, client.ObjectKey{Namespace: botReleaseNS, Name: botTrustConfigMap}, other))).
+			To(BeTrue(), "the binding's cache holds another ConfigMap of the release namespace")
 
 		reconcileBot(r, bot)
 
-		Expect(getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{}).Data["garam-root.crt"]).To(Equal(replaced))
-		Expect(r.botsOfTrust(ctx, root)).To(ContainElement(reconcile.Request{NamespacedName: client.ObjectKeyFromObject(bot)}),
-			"a change of garam's root wakes the Bot")
-		Expect(newBotReconciler().botsOfTrust(ctx, root)).To(BeEmpty(), "control: with no mailbox, garam's root wakes nothing")
+		Expect(getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{}).Data["controller-trust.crt"]).To(Equal(replaced))
+		Expect(r.botsOfTrust(ctx, trust)).To(ContainElement(reconcile.Request{NamespacedName: client.ObjectKeyFromObject(bot)}),
+			"a change of the binding's trust wakes the Bot")
+		Expect(newBotReconciler().botsOfTrust(ctx, trust)).To(BeEmpty(), "control: with no binding, its trust wakes nothing")
 	})
 
 	It("changes nothing when it reconciles the same Bot twice", func() {
@@ -491,7 +523,7 @@ var _ = Describe("Bot Controller", func() {
 			running := runningOf(namespace, bot.Name)
 			Expect(running).NotTo(BeNil(), bot.Name)
 			Expect(running.Status).To(Equal(metav1.ConditionFalse), bot.Name)
-			Expect(running.Reason).To(Equal(reasonWaitingForTrust), "%s: garam-owned or cluster-owned", bot.Name)
+			Expect(running.Reason).To(Equal(reasonWaitingForTrust), "%s: of a controller binding or of the cluster", bot.Name)
 		}
 	})
 

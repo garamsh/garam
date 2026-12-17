@@ -37,7 +37,7 @@ const (
 func declared(t *testing.T, o *unstructured.Unstructured, id string) *unstructured.Unstructured {
 	t.Helper()
 	o.SetAPIVersion(declaration.APIVersion)
-	require.NoError(t, botv1.MarkGaramOwned(o, botv1.GaramDeclaration{Cluster: record, ID: id, Generation: 1}))
+	require.NoError(t, declaration.Mark(o, o.GetKind(), declaration.Origin{Cluster: record, ID: id, Generation: 1}))
 	return o
 }
 
@@ -159,7 +159,7 @@ func TestApply_RevertsAHandEdit(t *testing.T) {
 		require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", false)))
 		edited := liveClass(t, ns)
 		edited.Labels[botv1.LabelManagedBy] = handEdit
-		edited.Annotations[botv1.AnnotationDeclaration] = handEdit
+		edited.Annotations[botv1.AnnotationSource] = handEdit
 		require.NoError(t, k8sClient.Update(context.Background(), edited, client.FieldOwner("kubectl-edit")))
 		held := heldAs(t, objects, ns, "c", atVersion(edited.ResourceVersion))
 
@@ -167,7 +167,7 @@ func TestApply_RevertsAHandEdit(t *testing.T) {
 
 		got := liveClass(t, ns)
 		assert.Equal(t, "garam", got.Labels[botv1.LabelManagedBy])
-		assert.Equal(t, "class-c", got.Annotations[botv1.AnnotationDeclaration])
+		assert.Equal(t, "grn:acme/iam/workspaceclass/class-c", got.Annotations[botv1.AnnotationSource])
 	})
 }
 
@@ -253,7 +253,7 @@ func TestList_ReadsEachObjectsMarkerAMalformedOneIncluded(t *testing.T) {
 
 	applied, garamOwned := mine.Marker.Garam()
 	require.True(t, garamOwned)
-	assert.Equal(t, botv1.GaramDeclaration{Cluster: record, ID: "class-mine", Generation: 1}, applied)
+	assert.Equal(t, declaration.Origin{Cluster: record, ID: "class-mine", Generation: 1}, applied)
 	assert.Equal(t, declaration.Ref{Kind: "WorkspaceClass", Namespace: ns, Name: "mine"}, mine.Ref)
 	assert.NotEmpty(t, mine.UID)
 	assert.ErrorIs(t, malformed.MarkerErr, botv1.ErrInvalidMarker)

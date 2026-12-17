@@ -90,7 +90,7 @@ type connector struct {
 	script  []step
 	answers []answer
 	trust   string
-	// socket answers a garam tool, hub, at a socket beside search.
+	// socket answers a controller-mode tool, hub, at a socket beside search.
 	socket   bool
 	modelTTL int64
 	toolTTL  int64
@@ -294,7 +294,7 @@ func (c *connector) trusts(trust string) {
 	c.trust = trust
 }
 
-// answersASocketTool has the workspace answer a garam tool at a socket from now on.
+// answersASocketTool has the workspace answer a controller-mode tool at a socket from now on.
 func (c *connector) answersASocketTool() {
 	c.mu.Lock()
 	defer c.mu.Unlock()

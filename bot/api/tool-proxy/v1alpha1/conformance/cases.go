@@ -33,7 +33,7 @@ var cases = []testCase{
 	{"ISS-1/a credential naming no issuer the proxy serves is forbidden", issuerForbidden},
 	{"ISS-2/a request missing a member or above its bounds is refused", requestBounds},
 	{"ISS-2/a bot the place does not hold, one made again, or a tool it does not declare is unknown", unknownTool},
-	{"ISS-2/a garam tool is unsupported", garamUnsupported},
+	{"ISS-2/a controller-mode tool is unsupported", controllerUnsupported},
 	{"ISS-2/a subject for a tool that is not federated, or none for one that is, is refused", subjectRules},
 	{"ISS-3/the issue surface refuses its path and method, then the credential, the issuer, the limit, the body, the tool, the subject and the exchange", issueOrder},
 	{"DECL-2/a tool whose server or token URL is not https or names its host by number is unsupported, and sent nothing", toolURLRefused},
@@ -68,10 +68,10 @@ var cases = []testCase{
 
 // The names the suite gives the tools of each bot it places.
 const (
-	secretTool    = "github"
-	otherTool     = "search"
-	federatedTool = "deploy"
-	garamTool     = "calendar"
+	secretTool     = "github"
+	otherTool      = "search"
+	federatedTool  = "deploy"
+	controllerTool = "calendar"
 )
 
 // secretOf is the secretRef credential of a bot's tool, marked so SEC-1 can look for it.
@@ -80,7 +80,7 @@ func secretOf(uid, tool string) string { return "conformance-tool-secret-" + uid
 // subjectOf is a subject the suite sends for a bot, marked so SEC-1 can look for it.
 func subjectOf(uid string) string { return "conformance-subject-" + uid }
 
-// place holds a bot of uid with a secretRef tool, a second one, a federated tool and a garam tool.
+// place holds a bot of uid with a secretRef tool, a second one, a federated tool and a controller-mode tool.
 func (e *env) place(t *testing.T, uid string) Bot {
 	t.Helper()
 	bot := Bot{Namespace: "conformance", Name: "bot-" + uid, UID: uid, Tools: []Tool{
@@ -89,7 +89,7 @@ func (e *env) place(t *testing.T, uid string) Bot {
 		{Name: federatedTool, Server: e.tools.server(federatedTool), Federated: &Federated{
 			TokenURL: e.issuer.tokenURL(), Audience: "conformance.example.com", Scope: "deploy:read deploy:write",
 		}},
-		{Name: garamTool, Server: e.tools.server(garamTool)},
+		{Name: controllerTool, Server: e.tools.server(controllerTool)},
 	}}
 	e.SetBot(bot)
 	return bot
@@ -269,9 +269,9 @@ func unknownTool(t *testing.T, e *env) {
 	assert.Equal(t, http.StatusOK, e.issue(t, credential, request(bot, secretTool, "")).status, "control: a tool the bot declares")
 }
 
-func garamUnsupported(t *testing.T, e *env) {
-	bot := e.place(t, "garam")
-	refused(t, e.issue(t, e.credential(t, CredentialOptions{}), request(bot, garamTool, "")),
+func controllerUnsupported(t *testing.T, e *env) {
+	bot := e.place(t, "controller")
+	refused(t, e.issue(t, e.credential(t, CredentialOptions{}), request(bot, controllerTool, "")),
 		http.StatusUnprocessableEntity, v1alpha1.CodeUnsupported)
 }
 

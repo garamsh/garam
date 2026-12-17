@@ -13,57 +13,57 @@ import (
 	v1alpha1 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
-// GaramTool is one MCP tool a garam place's client offers.
-type GaramTool struct {
+// ControllerTool is one MCP tool a controller-mode place's client offers.
+type ControllerTool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description,omitempty"`
 	InputSchema json.RawMessage `json:"inputSchema"`
 }
 
-// GaramBot is one bot a garam place holds, with its garam-mode entries and each one's list, nil
+// ControllerBot is one bot a controller-mode place holds, with its controller-mode entries and each one's list, nil
 // where the client gave none.
-type GaramBot struct {
+type ControllerBot struct {
 	Namespace, Name, UID string
-	Entries              map[string][]GaramTool
+	Entries              map[string][]ControllerTool
 }
 
-// GaramCall is one call the place hands its client.
-type GaramCall struct {
-	Bot         GaramBot
+// ControllerCall is one call the place hands its client.
+type ControllerCall struct {
+	Bot         ControllerBot
 	Entry, Name string
 	Arguments   json.RawMessage
 }
 
-// GaramAnswer is the client's answer: one text, and whether it is a tool error.
-type GaramAnswer struct {
+// ControllerAnswer is the client's answer: one text, and whether it is a tool error.
+type ControllerAnswer struct {
 	Text    string
 	IsError bool
 }
 
 // ErrUnknown is a bot or entry the place does not hold.
-var ErrUnknown = errors.New("the place holds no such bot or garam-mode entry")
+var ErrUnknown = errors.New("the place holds no such bot or controller-mode entry")
 
-// Garam is interface 8's reference place of the garam mode (README.md §The garam mode): it issues
+// Controller is interface 8's reference place of the controller mode (README.md §The controller mode): it issues
 // its own opaque tool tokens, holds its bots in memory, answers MCP on each entry's socket itself and
 // hands each call to its client.
-type Garam struct {
+type Controller struct {
 	// Answer is the client: it takes each call and answers it.
-	Answer func(GaramCall) GaramAnswer
+	Answer func(ControllerCall) ControllerAnswer
 	// Now is the clock. Nil is time.Now.
 	Now func() time.Time
 
 	mu     sync.Mutex
-	bots   map[string]GaramBot
-	tokens map[string]garamToken
+	bots   map[string]ControllerBot
+	tokens map[string]controllerToken
 }
 
-// garamToken is what a token names: its bot, its entry and its end.
-type garamToken struct {
+// controllerToken is what a token names: its bot, its entry and its end.
+type controllerToken struct {
 	uid, entry string
 	expires    time.Time
 }
 
-func (g *Garam) now() time.Time {
+func (g *Controller) now() time.Time {
 	if g.Now == nil {
 		return time.Now()
 	}
@@ -71,36 +71,36 @@ func (g *Garam) now() time.Time {
 }
 
 // SetBot holds b, replacing the bot of its UID.
-func (g *Garam) SetBot(b GaramBot) {
+func (g *Controller) SetBot(b ControllerBot) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.bots == nil {
-		g.bots = map[string]GaramBot{}
+		g.bots = map[string]ControllerBot{}
 	}
 	g.bots[b.UID] = b
 }
 
 // RemoveBot drops the bot uid.
-func (g *Garam) RemoveBot(uid string) {
+func (g *Controller) RemoveBot(uid string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	delete(g.bots, uid)
 }
 
 // held answers the bot of uid and its entry's list, where the place holds both.
-func (g *Garam) held(uid, entry string) (GaramBot, []GaramTool, bool) {
+func (g *Controller) held(uid, entry string) (ControllerBot, []ControllerTool, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	b, ok := g.bots[uid]
 	if !ok {
-		return GaramBot{}, nil, false
+		return ControllerBot{}, nil, false
 	}
 	list, ok := b.Entries[entry]
 	return b, list, ok
 }
 
-// Issue issues a token of bot's entry, living an hour (GARAM-1, TOKEN-1).
-func (g *Garam) Issue(bot GaramBot, entry string) (string, int64, error) {
+// Issue issues a token of bot's entry, living an hour (CTRL-1, TOKEN-1).
+func (g *Controller) Issue(bot ControllerBot, entry string) (string, int64, error) {
 	held, _, ok := g.held(bot.UID, entry)
 	if !ok || held.Namespace != bot.Namespace || held.Name != bot.Name {
 		return "", 0, ErrUnknown
@@ -108,15 +108,15 @@ func (g *Garam) Issue(bot GaramBot, entry string) (string, int64, error) {
 	token := rand.Text() + rand.Text()
 	g.mu.Lock()
 	if g.tokens == nil {
-		g.tokens = map[string]garamToken{}
+		g.tokens = map[string]controllerToken{}
 	}
-	g.tokens[token] = garamToken{uid: bot.UID, entry: entry, expires: g.now().Add(v1alpha1.MaxTokenLife)}
+	g.tokens[token] = controllerToken{uid: bot.UID, entry: entry, expires: g.now().Add(v1alpha1.MaxTokenLife)}
 	g.mu.Unlock()
 	return token, int64(v1alpha1.MaxTokenLife / time.Second), nil
 }
 
-// Socket serves entry's tool surface at its root alone (GARAM-2, GARAM-3).
-func (g *Garam) Socket(entry string) http.Handler {
+// Socket serves entry's tool surface at its root alone (CTRL-2, CTRL-3).
+func (g *Controller) Socket(entry string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.EscapedPath() != "/" {
 			refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "the entry's socket serves its root alone")
@@ -149,7 +149,7 @@ type rpcRequest struct {
 // mcp answers one JSON-RPC message as an MCP server of list's tools answers it, with a JSON body:
 // initialize, tools/list and tools/call, a notification with 202, and anything else as a method
 // MCP's server does not know.
-func (g *Garam) mcp(w http.ResponseWriter, r *http.Request, bot GaramBot, entry string, list []GaramTool) {
+func (g *Controller) mcp(w http.ResponseWriter, r *http.Request, bot ControllerBot, entry string, list []ControllerTool) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		refuse(w, http.StatusMethodNotAllowed, v1alpha1.CodeInvalid, "the reference serves POST alone")
@@ -178,7 +178,7 @@ func (g *Garam) mcp(w http.ResponseWriter, r *http.Request, bot GaramBot, entry 
 	case "tools/list":
 		tools := list
 		if tools == nil {
-			tools = []GaramTool{}
+			tools = []ControllerTool{}
 		}
 		rpcAnswer(w, req.ID, map[string]any{"tools": tools}, nil)
 	case "tools/call":
@@ -193,7 +193,7 @@ func (g *Garam) mcp(w http.ResponseWriter, r *http.Request, bot GaramBot, entry 
 		if len(params.Arguments) == 0 {
 			params.Arguments = json.RawMessage(`{}`)
 		}
-		answer := g.Answer(GaramCall{Bot: bot, Entry: entry, Name: params.Name, Arguments: params.Arguments})
+		answer := g.Answer(ControllerCall{Bot: bot, Entry: entry, Name: params.Name, Arguments: params.Arguments})
 		rpcAnswer(w, req.ID, map[string]any{
 			"content": []map[string]string{{"type": "text", "text": answer.Text}},
 			"isError": answer.IsError,
@@ -203,8 +203,8 @@ func (g *Garam) mcp(w http.ResponseWriter, r *http.Request, bot GaramBot, entry 
 	}
 }
 
-func offers(list []GaramTool, name string) bool {
-	return slices.ContainsFunc(list, func(t GaramTool) bool { return t.Name == name })
+func offers(list []ControllerTool, name string) bool {
+	return slices.ContainsFunc(list, func(t ControllerTool) bool { return t.Name == name })
 }
 
 type rpcError struct {

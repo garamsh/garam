@@ -18,12 +18,9 @@ const (
 	reasonStarting   = "Starting"
 	// reasonFailed is a termination whose message names no reason.
 	reasonFailed = "Failed"
-	// reasonWaitingForTrust is a Bot whose connector has published no trust bundle yet, so no Pod is
-	// built for it.
-	reasonWaitingForTrust = "WaitingForConnectorTrust"
-	// reasonWaitingForGaramRoot is a garam-owned Bot given a mailbox whose garam root the release has
-	// not published, so no Pod is built for it.
-	reasonWaitingForGaramRoot = "WaitingForGaramRoot"
+	// reasonWaitingForTrust is a Bot whose connector has published no trust bundle yet, or a Bot of a
+	// controller binding whose trust the release has not published, so no Pod is built for it.
+	reasonWaitingForTrust = "WaitingForControllerTrust"
 )
 
 // conditionReason is the form the API server accepts for a condition's reason.

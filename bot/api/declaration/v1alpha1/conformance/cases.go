@@ -182,7 +182,7 @@ func Cases() []Case {
 			Manifest: tool("server: \"https://mcp.example.com/deploy\", secretRef: deploy-key/token")},
 		{Requirement: "TOOL-1", Name: "a federated tool is admitted", Admit: true,
 			Manifest: tool("server: \"https://mcp.example.com:8443/mcp\", " + federated)},
-		{Requirement: "TOOL-1", Name: "a tool with no credential, the garam mode, is admitted", Admit: true,
+		{Requirement: "TOOL-1", Name: "a tool with no credential, the controller mode, is admitted", Admit: true,
 			Manifest: tool("server: \"https://mcp.example.com/deploy\"")},
 		{Requirement: "TOOL-1", Name: "a tool named alone is admitted", Admit: true,
 			Manifest: bot("  permissions: {tools: [{name: deploy}]}\n")},
@@ -281,6 +281,6 @@ func Cases() []Case {
 		{Requirement: "START-1", Name: "a workspace start that is no time is refused", Manifest: bot("  workspaceStart: soon\n")},
 
 		{Requirement: "OWN-4", Name: "a malformed ownership marker does not refuse the object", Admit: true,
-			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: mira, labels: {bot.garam.sh/managed-by: garam}}", 1)},
+			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: mira, labels: {bot.garam.sh/managed-by: Example}}", 1)},
 	}
 }

@@ -10,20 +10,20 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-// garamSink is a Service as the sink of the garam-mode tools its owner's client serves (ADR 0061
+// controllerSink is a Service as the sink of the controller-mode tools its owner's client serves (ADR 0061
 // decision 3, DMN-9).
-type garamSink struct {
+type controllerSink struct {
 	svc Service
 }
 
-// NewGaramSink returns svc as the sink toolproxy.Garam hands a Bot's calls to. A bot is svc's only
+// NewControllerSink returns svc as the sink toolproxy.Controller hands a Bot's calls to. A bot is svc's only
 // where its name is a Bot svc assigns and its uid is the one svc gave that Bot over interface 7, so a
 // tool token of a deleted Bot reaches nothing of a later Bot of the same name.
-func NewGaramSink(svc Service) toolproxy.Sink {
-	return garamSink{svc: svc}
+func NewControllerSink(svc Service) toolproxy.Sink {
+	return controllerSink{svc: svc}
 }
 
-func (g garamSink) GaramTools(_ context.Context, bot toolproxy.Bot, tool string) ([]v1alpha1.Tool, error) {
+func (g controllerSink) ControllerTools(_ context.Context, bot toolproxy.Bot, tool string) ([]v1alpha1.Tool, error) {
 	if err := g.held(bot); err != nil {
 		return nil, err
 	}
@@ -34,7 +34,7 @@ func (g garamSink) GaramTools(_ context.Context, bot toolproxy.Bot, tool string)
 	return list, err
 }
 
-func (g garamSink) CallGaramTool(ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error) {
+func (g controllerSink) CallControllerTool(ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error) {
 	if err := g.held(bot); err != nil {
 		return v1alpha1.ToolAnswer{}, err
 	}
@@ -46,7 +46,7 @@ func (g garamSink) CallGaramTool(ctx context.Context, bot toolproxy.Bot, tool, n
 }
 
 // held answers toolproxy.ErrUnknown unless bot is a Bot svc assigns, of the uid svc gave it.
-func (g garamSink) held(bot toolproxy.Bot) error {
+func (g controllerSink) held(bot toolproxy.Bot) error {
 	assigned, ok, err := g.svc.AccessBot(bot.Name)
 	switch {
 	case err != nil:

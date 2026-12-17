@@ -24,29 +24,29 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-// ToolSocketDir is the directory in a workspace a Bot's garam-mode tools are reached at, one Unix
-// socket per entry, named by it (interface 8's GARAM-2, ADR 0063).
+// ToolSocketDir is the directory in a workspace a Bot's controller-mode tools are reached at, one Unix
+// socket per entry, named by it (interface 8's CTRL-2, ADR 0063).
 const ToolSocketDir = "/run/garam-tools"
 
 // maxSocketPath bounds a Unix socket's path, as sockaddr_un's 108 bytes hold it with its NUL.
 const maxSocketPath = 107
 
-// toolSockets serves each Bot's garam-mode entries, each at a Unix socket of a host directory of
+// toolSockets serves each Bot's controller-mode entries, each at a Unix socket of a host directory of
 // the Bot's workspace that the provider binds into it at ToolSocketDir (interface 3's SOCK-1). A
-// call reaches the owner's client through the place's Garam, which verifies its tool token.
+// call reaches the owner's client through the place's Controller, which verifies its tool token.
 type toolSockets struct {
 	root string
 	log  *slog.Logger
 
 	mu sync.Mutex
-	// garams is each place's tool surface, by its namespace, made with a key of its own at the
+	// controllers is each place's tool surface, by its namespace, made with a key of its own at the
 	// place's first use, so a restart voids the tokens of the one before (interface 7's TOK-1).
-	garams map[string]*toolproxy.Garam
+	controllers map[string]*toolproxy.Controller
 	// sets is each workspace's sockets, by its name.
 	sets map[workspace.Name]*socketSet
 }
 
-// socketSet is the sockets of one workspace: its Bot's, and one server per garam-mode entry.
+// socketSet is the sockets of one workspace: its Bot's, and one server per controller-mode entry.
 type socketSet struct {
 	place    Service
 	bot, uid string
@@ -55,7 +55,7 @@ type socketSet struct {
 }
 
 func newToolSockets(root string, log *slog.Logger) *toolSockets {
-	return &toolSockets{root: root, log: log, garams: map[string]*toolproxy.Garam{}, sets: map[workspace.Name]*socketSet{}}
+	return &toolSockets{root: root, log: log, controllers: map[string]*toolproxy.Controller{}, sets: map[workspace.Name]*socketSet{}}
 }
 
 // dirOf is the host directory of the workspace's sockets.
@@ -87,35 +87,35 @@ func (t *toolSockets) prepare(name workspace.Name) (workspace.SocketDir, error) 
 
 // served reports whether ws binds its socket directory: a workspace made by a provider that binds
 // none, or held from before the daemon served tool sockets until an acquire makes it again (ADR 0063
-// decision 3), holds its garam-mode tools unavailable (WS-1).
+// decision 3), holds its controller-mode tools unavailable (WS-1).
 func (t *toolSockets) served(ws workspace.Workspace) bool {
 	return slices.Contains(ws.Spec.SocketDirs, workspace.SocketDir{Host: t.dirOf(ws.Name), Path: ToolSocketDir})
 }
 
-// garam is the place's tool surface, made at its first use.
-func (t *toolSockets) garam(place Service) (*toolproxy.Garam, error) {
+// controller is the place's tool surface of the controller mode, made at its first use.
+func (t *toolSockets) controller(place Service) (*toolproxy.Controller, error) {
 	namespace := place.Place().Namespace
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if g, ok := t.garams[namespace]; ok {
+	if g, ok := t.controllers[namespace]; ok {
 		return g, nil
 	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
 	}
-	g, err := toolproxy.NewGaram(toolproxy.GaramConfig{Sink: NewGaramSink(place), SigningKey: key, Log: t.log})
+	g, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: NewControllerSink(place), SigningKey: key, Log: t.log})
 	if err != nil {
 		return nil, err
 	}
-	t.garams[namespace] = g
+	t.controllers[namespace] = g
 	return g, nil
 }
 
 // serve listens at a socket of each of entries in ws's directory, where none listens yet, and closes
 // the socket of an entry no longer among them. It answers each entry as WS-1 names it.
 func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]access.Tool, error) {
-	g, err := t.garam(c.place)
+	g, err := t.controller(c.place)
 	if err != nil {
 		return nil, err
 	}
@@ -145,8 +145,8 @@ func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]ac
 }
 
 // listen serves entry's surface at its socket in dir, which any account of the workspace may
-// connect to (SOCK-1): the tool token, not the socket, is what admits a call (GARAM-2).
-func (t *toolSockets) listen(g *toolproxy.Garam, dir, entry string) (*http.Server, error) {
+// connect to (SOCK-1): the tool token, not the socket, is what admits a call (CTRL-2).
+func (t *toolSockets) listen(g *toolproxy.Controller, dir, entry string) (*http.Server, error) {
 	socket := filepath.Join(dir, entry)
 	if len(socket) > maxSocketPath {
 		return nil, fmt.Errorf("the tool socket %s is longer than a Unix socket's path holds", socket)
@@ -167,10 +167,10 @@ func (t *toolSockets) listen(g *toolproxy.Garam, dir, entry string) (*http.Serve
 	return server, nil
 }
 
-// issue is a tool token of the caller's garam-mode entry, issued by the place's own issuer (interface
-// 8's GARAM-1).
+// issue is a tool token of the caller's controller-mode entry, issued by the place's own issuer (interface
+// 8's CTRL-1).
 func (t *toolSockets) issue(ctx context.Context, c caller, entry string) (access.Token, error) {
-	g, err := t.garam(c.place)
+	g, err := t.controller(c.place)
 	if err != nil {
 		return access.Token{}, err
 	}
@@ -182,7 +182,7 @@ func (t *toolSockets) issue(ctx context.Context, c caller, entry string) (access
 }
 
 // prune closes the sockets of each workspace whose Bot is gone or made again, and removes their
-// directory, and those of each entry its Bot no longer declares in the garam mode.
+// directory, and those of each entry its Bot no longer declares in the controller mode.
 func (t *toolSockets) prune() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -198,7 +198,7 @@ func (t *toolSockets) prune() {
 			}
 			delete(t.sets, name)
 		default:
-			set.close(bot.GaramTools)
+			set.close(bot.ControllerTools)
 		}
 	}
 }

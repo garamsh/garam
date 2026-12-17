@@ -36,8 +36,8 @@ func (s *service) assigned(ctx context.Context) error {
 		return errHostingSources
 	case o.Namespace != "":
 		return errHostingNamespace
-	case o.MailboxURL != "" || o.MailboxOrigin != "" || o.GaramRootFile != "" || o.BotGRN != "":
-		return errHostMailbox
+	case o.ControllerBindingFile != "":
+		return errHostBinding
 	case o.ToolSubjectDir != "":
 		return errHostToolSubject
 	}

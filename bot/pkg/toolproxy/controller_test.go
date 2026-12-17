@@ -20,7 +20,7 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-// memorySink is a Sink holding one bot's garam-mode entries hub and mail, which records each call
+// memorySink is a Sink holding one bot's controller-mode entries hub and mail, which records each call
 // and answers the text it was given.
 type memorySink struct {
 	bot  toolproxy.Bot
@@ -37,15 +37,15 @@ type sinkCall struct {
 	arguments  json.RawMessage
 }
 
-func (s *memorySink) GaramTools(_ context.Context, bot toolproxy.Bot, tool string) ([]daemon.Tool, error) {
+func (s *memorySink) ControllerTools(_ context.Context, bot toolproxy.Bot, tool string) ([]daemon.Tool, error) {
 	if bot != s.bot || tool != "hub" && tool != "mail" {
 		return nil, toolproxy.ErrUnknown
 	}
 	return s.list, nil
 }
 
-func (s *memorySink) CallGaramTool(_ context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error) {
-	if _, err := s.GaramTools(context.Background(), bot, tool); err != nil {
+func (s *memorySink) CallControllerTool(_ context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error) {
+	if _, err := s.ControllerTools(context.Background(), bot, tool); err != nil {
 		return daemon.ToolAnswer{}, err
 	}
 	if name != "echo" {
@@ -70,14 +70,14 @@ func (s *memorySink) taken() []sinkCall {
 	return append([]sinkCall(nil), s.calls...)
 }
 
-// garamRig is a Garam over a memorySink, served by an httptest server.
-type garamRig struct {
+// controllerRig is a Controller over a memorySink, served by an httptest server.
+type controllerRig struct {
 	sink   *memorySink
-	garam  *toolproxy.Garam
+	mode   *toolproxy.Controller
 	server *httptest.Server
 }
 
-func newGaramRig(t *testing.T) *garamRig {
+func newControllerRig(t *testing.T) *controllerRig {
 	t.Helper()
 	sink := &memorySink{
 		bot: toolproxy.Bot{Name: "ada", UID: "uid-ada"},
@@ -91,11 +91,11 @@ func newGaramRig(t *testing.T) *garamRig {
 			InputSchema: json.RawMessage(`{"type":"object"}`),
 		}},
 	}
-	garam, err := toolproxy.NewGaram(toolproxy.GaramConfig{Sink: sink, SigningKey: newKey(t)})
+	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t)})
 	require.NoError(t, err)
-	server := httptest.NewServer(garam.Surface())
+	server := httptest.NewServer(mode.Surface())
 	t.Cleanup(server.Close)
-	return &garamRig{sink: sink, garam: garam, server: server}
+	return &controllerRig{sink: sink, mode: mode, server: server}
 }
 
 // bearer adds a tool token to each request it sends.
@@ -110,7 +110,7 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // connect opens an MCP session to tool's path under token.
-func (g *garamRig) connect(t *testing.T, tool, token string) (*mcp.ClientSession, error) {
+func (g *controllerRig) connect(t *testing.T, tool, token string) (*mcp.ClientSession, error) {
 	t.Helper()
 	client := mcp.NewClient(&mcp.Implementation{Name: "garam-test", Version: "0"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
@@ -124,7 +124,7 @@ func (g *garamRig) connect(t *testing.T, tool, token string) (*mcp.ClientSession
 }
 
 // post sends one JSON-RPC body to tool's path under token, and answers the status and the error code.
-func (g *garamRig) post(t *testing.T, tool, token string) (int, toolproxyapi.Code) {
+func (g *controllerRig) post(t *testing.T, tool, token string) (int, toolproxyapi.Code) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, g.server.URL+toolproxyapi.ToolsPath+tool,
 		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
@@ -142,23 +142,23 @@ func (g *garamRig) post(t *testing.T, tool, token string) (int, toolproxyapi.Cod
 	return res.StatusCode, body.Error
 }
 
-func TestGaram_IssueRefusesABotOrEntryTheSinkDoesNotHold(t *testing.T) {
-	g := newGaramRig(t)
+func TestController_IssueRefusesABotOrEntryTheSinkDoesNotHold(t *testing.T) {
+	g := newControllerRig(t)
 
-	_, _, err := g.garam.Issue(t.Context(), toolproxy.Bot{Name: "ada", UID: "uid-other"}, "hub")
+	_, _, err := g.mode.Issue(t.Context(), toolproxy.Bot{Name: "ada", UID: "uid-other"}, "hub")
 	require.ErrorIs(t, err, toolproxy.ErrUnknown)
-	_, _, err = g.garam.Issue(t.Context(), g.sink.bot, "news")
+	_, _, err = g.mode.Issue(t.Context(), g.sink.bot, "news")
 	require.ErrorIs(t, err, toolproxy.ErrUnknown)
 
-	token, life, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+	token, life, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
 	require.NoError(t, err)
 	assert.NotEmpty(t, token)
 	assert.Equal(t, toolproxyapi.MaxTokenLife, life)
 }
 
-func TestGaram_RefusesARequestWithoutTheTokenOfItsTool(t *testing.T) {
-	g := newGaramRig(t)
-	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+func TestController_RefusesARequestWithoutTheTokenOfItsTool(t *testing.T) {
+	g := newControllerRig(t)
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -169,7 +169,7 @@ func TestGaram_RefusesARequestWithoutTheTokenOfItsTool(t *testing.T) {
 		code   toolproxyapi.Code
 	}{
 		{name: "no token", tool: "hub", status: http.StatusUnauthorized, code: toolproxyapi.CodeInvalidToken},
-		{name: "a token Garam did not sign", tool: "hub", token: "e30.e30.e30", status: http.StatusUnauthorized, code: toolproxyapi.CodeInvalidToken},
+		{name: "a token Controller did not sign", tool: "hub", token: "e30.e30.e30", status: http.StatusUnauthorized, code: toolproxyapi.CodeInvalidToken},
 		{name: "the token of another tool", tool: "mail", token: token, status: http.StatusForbidden, code: toolproxyapi.CodeForbidden},
 	}
 	for _, tt := range tests {
@@ -183,9 +183,9 @@ func TestGaram_RefusesARequestWithoutTheTokenOfItsTool(t *testing.T) {
 }
 
 // A token stays valid after its bot loses the entry, so the surface reads the sink on each request.
-func TestGaram_RefusesATokenWhoseBotNoLongerDeclaresTheTool(t *testing.T) {
-	g := newGaramRig(t)
-	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+func TestController_RefusesATokenWhoseBotNoLongerDeclaresTheTool(t *testing.T) {
+	g := newControllerRig(t)
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
 	require.NoError(t, err)
 	g.sink.bot.UID = "uid-later"
 
@@ -194,9 +194,9 @@ func TestGaram_RefusesATokenWhoseBotNoLongerDeclaresTheTool(t *testing.T) {
 	assert.Equal(t, toolproxyapi.CodeForbidden, code)
 }
 
-func TestGaram_ListsTheSinksToolsAndHandsACallToItAsTheTokensBot(t *testing.T) {
-	g := newGaramRig(t)
-	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+func TestController_ListsTheSinksToolsAndHandsACallToItAsTheTokensBot(t *testing.T) {
+	g := newControllerRig(t)
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
 	require.NoError(t, err)
 	session, err := g.connect(t, "hub", token)
 	require.NoError(t, err)
@@ -223,9 +223,9 @@ func TestGaram_ListsTheSinksToolsAndHandsACallToItAsTheTokensBot(t *testing.T) {
 	assert.JSONEq(t, `{"text":"hi"}`, string(taken[0].arguments))
 }
 
-func TestGaram_AnswersAToolAbsentFromTheListAsMCPAnswersAnUnknownTool(t *testing.T) {
-	g := newGaramRig(t)
-	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+func TestController_AnswersAToolAbsentFromTheListAsMCPAnswersAnUnknownTool(t *testing.T) {
+	g := newControllerRig(t)
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
 	require.NoError(t, err)
 	session, err := g.connect(t, "hub", token)
 	require.NoError(t, err)
@@ -237,9 +237,9 @@ func TestGaram_AnswersAToolAbsentFromTheListAsMCPAnswersAnUnknownTool(t *testing
 	assert.Empty(t, g.sink.taken())
 }
 
-func TestGaram_AnswersAListedToolTheClientNoLongerHoldsAsAnUnknownTool(t *testing.T) {
-	g := newGaramRig(t)
-	token, _, err := g.garam.Issue(t.Context(), g.sink.bot, "hub")
+func TestController_AnswersAListedToolTheClientNoLongerHoldsAsAnUnknownTool(t *testing.T) {
+	g := newControllerRig(t)
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
 	require.NoError(t, err)
 	session, err := g.connect(t, "hub", token)
 	require.NoError(t, err)

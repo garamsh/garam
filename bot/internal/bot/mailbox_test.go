@@ -384,7 +384,7 @@ func mailboxOf(t *testing.T, g *garam, now func() time.Time, out *logs) *bot.Mai
 	t.Helper()
 	g.identity = newIdentity(t)
 	mailbox, err := bot.NewMailbox(bot.MailboxConfig{
-		URL: g.server.URL, Origin: garamOrigin, RootFile: g.rootFile, GRN: botGRN, Identity: g.identity,
+		URL: g.server.URL, Origin: garamOrigin, RootFile: g.rootFile, Address: botGRN, Identity: g.identity,
 		Now: now, Logger: slog.New(slog.NewTextHandler(out, nil)),
 	})
 	require.NoError(t, err)
@@ -786,7 +786,7 @@ func TestMailbox_ReachesGaramThroughTheProxyTheEnvironmentNames(t *testing.T) {
 	require.NoError(t, err)
 	g.identity = newIdentity(t)
 	mailbox, err := bot.NewMailbox(bot.MailboxConfig{
-		URL: "https://example.com:" + port, Origin: garamOrigin, RootFile: g.rootFile, GRN: botGRN,
+		URL: "https://example.com:" + port, Origin: garamOrigin, RootFile: g.rootFile, Address: botGRN,
 		Identity: g.identity, Now: time.Now,
 	})
 	require.NoError(t, err)
@@ -803,7 +803,7 @@ func TestMailbox_ReachesGaramThroughTheProxyTheEnvironmentNames(t *testing.T) {
 func TestNewMailbox_RefusesAnOriginOfAnotherSpelling(t *testing.T) {
 	config := func(origin string) bot.MailboxConfig {
 		return bot.MailboxConfig{
-			URL: "https://garam.test", Origin: origin, RootFile: "root.crt", GRN: botGRN, Identity: newIdentity(t),
+			URL: "https://garam.test", Origin: origin, RootFile: "root.crt", Address: botGRN, Identity: newIdentity(t),
 		}
 	}
 	for _, origin := range []string{garamOrigin, "https://machine.garam.test:8443"} {

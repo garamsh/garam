@@ -292,7 +292,7 @@ func held(object *unstructured.Unstructured) declaration.Held {
 		Spec:            copied(object.Object["spec"]),
 		Status:          copied(object.Object["status"]),
 	}
-	h.Marker, h.MarkerErr = botv1.ManagementOf(object)
+	h.Marker, h.MarkerErr = declaration.MarkerOf(object)
 	return h
 }
 

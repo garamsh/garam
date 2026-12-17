@@ -13,8 +13,20 @@ import (
 
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
+	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
 )
+
+// stringMembers answers the string members of a decoded map.
+func stringMembers(decoded map[string]any) map[string]string {
+	read := map[string]string{}
+	for key, value := range decoded {
+		if text, ok := value.(string); ok {
+			read[key] = text
+		}
+	}
+	return read
+}
 
 // Memory is a defaultcluster.Cluster held in memory.
 type Memory struct {
@@ -240,13 +252,13 @@ func (m *Memory) List(_ context.Context, name string) ([]defaultcluster.Stored, 
 	var stored []defaultcluster.Stored
 	for _, object := range n.objects {
 		meta, _ := object["metadata"].(map[string]any)
+		labels, _ := meta["labels"].(map[string]any)
 		annotations, _ := meta["annotations"].(map[string]any)
 		item := defaultcluster.Stored{APIVersion: declared.GroupVersion.String(),
 			Kind: object["kind"].(string), Name: meta["name"].(string),
 			UID: "uid-" + meta["name"].(string)}
-		if cluster, ok := annotations[declared.AnnotationCluster].(string); ok {
-			item.Cluster = cluster
-			item.DeclarationID, _ = annotations[declared.AnnotationDeclaration].(string)
+		if record, id, ok := declaration.OriginOf(stringMembers(labels), stringMembers(annotations)); ok {
+			item.Cluster, item.DeclarationID = record, id
 		}
 		stored = append(stored, item)
 	}

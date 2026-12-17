@@ -84,7 +84,7 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.options.Namespace, "namespace", "default", "the one namespace the place holds (OBJ-1)")
 	flags.StringVar(&cfg.options.Kind, "kind", v1alpha1.PlacePC, "the place's kind: pc or mvmdHost (PLACE-1)")
 	flags.StringVar(&cfg.hostDir, "host-dir", filepath.Join(paths.runtime, "host"), "the directory of the host child's files: the trust and credential it reaches the daemon with, and its status; the daemon's account's alone")
-	flags.StringVar(&cfg.toolSocketDir, "tool-socket-dir", filepath.Join(paths.runtime, "tools"), "the directory the daemon makes each workspace's tool sockets under, a directory each that the workspace binds at /run/garam-tools, where its Bot reaches its garam-mode tools; empty, a Bot reaches none")
+	flags.StringVar(&cfg.toolSocketDir, "tool-socket-dir", filepath.Join(paths.runtime, "tools"), "the directory the daemon makes each workspace's tool sockets under, a directory each that the workspace binds at /run/garam-tools, where its Bot reaches its controller-mode tools; empty, a Bot reaches none")
 	flags.StringVar(&cfg.containerHost, "container-host", "", "the container engine's socket, such as unix:///run/user/1000/podman/podman.sock, that the Bots' workspaces run on")
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")

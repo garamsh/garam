@@ -228,7 +228,7 @@ The standards are ADR 0037's.
   - B3. Installations: an organization installs garam's official GitHub App, and garam records the installation under the organization, with console pages. Needs B1.
   - B4. The grants: IAM actions and a Cedar policy shape for "this bot may use this installation with this scope", evaluated through AuthZEN. Needs B3.
   - B5. The external token exchange: RFC 8693 at garam's token endpoint, a bot's token in, a GitHub installation token narrowed by `repositories` and `permissions` out. Needs B2, B3, B4 and garam#2049.
-  - B6. garam-bot: the tool proxy's `garam` mode, which exchanges and caches each token within its life and adds it to the MCP server's calls. Needs B5 and G6. It supersedes garam-bot#840.
+  - B6. garam-bot: the tool proxy's controller mode, which exchanges and caches each token within its life and adds it to the MCP server's calls. Needs B5 and G6. It supersedes garam-bot#840.
   - B7. A person's grant on that person's behalf: GitHub user-to-server tokens, sealed in Transit and refreshed by garam. Needs B5 and garam#1787.
   - B8. An organization's own app, registered with its key placed into Transit. Needs B5.
 
@@ -420,6 +420,6 @@ A key made in code from a template that names it in no document or script is out
 
 - **The host sandbox off Linux and its allow-list.** The sandbox mechanism on macOS and on Windows, and where the host sandbox's proxy takes its allow-list from, are open (garam ADR-0220).
 - **A place-declared bot's identity.** Whether a bot declared at its place gets a garam identity is open with garam: garam#2049 leaves it out of scope, and garam-bot-operator `connector.md` keeps it open. Until garam decides, such a bot has no garam token, no messages from garam and no `garam` tool mode.
-- **Who presents garam's bound tool tokens.** The bot's process itself, or the place's tool proxy asking it to sign each proof, is settled with B6. G6's proxy answers the `garam` mode `unsupported` and holds no garam key (ADR 0045). The key does not leave the bot's process either way. A place's model gateway presents none: it issues its own token (ADR 0044).
+- **Who presents garam's bound tool tokens.** The bot's process itself, or the place's tool proxy asking it to sign each proof, is settled with B6. G6's proxy answers the controller mode `unsupported` and holds no garam key (ADR 0045). The key does not leave the bot's process either way. A place's model gateway presents none: it issues its own token (ADR 0044).
 - **The bot's memory.** Whether the memory store ADR 0040 keeps becomes the bot-memory interface, and where it lives at each place, is not decided.
 - **Density.** How many bots and workspaces a PC, a mvmd-host place and a cluster pod run is not measured (interface 2's open questions). ADR 0047 lets one host run up to `maxBotsPerPod`, and its signs say when that bound is wrong.

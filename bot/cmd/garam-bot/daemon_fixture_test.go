@@ -360,7 +360,7 @@ func (f *fixturePlace) fileBinding(body io.Reader) error {
 	return nil
 }
 
-// callTool is a Bot's harness calling a tool of its garam-mode entry through the daemon's tool proxy
+// callTool is a Bot's harness calling a tool of its controller-mode entry through the daemon's tool proxy
 // (DMN-9), answered as the reference answers it: the result, or MCP's error for an unknown tool.
 func (f *fixturePlace) callTool(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()

@@ -27,23 +27,24 @@ const mailboxTimeout = 75 * time.Second
 
 // MailboxConfig is what a Mailbox polls on.
 type MailboxConfig struct {
-	// URL is the base URL the bot dials garam's machine listener at.
+	// URL is the base URL the bot dials its controller's message source at.
 	URL string
-	// Origin is garam's machine origin, which is not the address dialled where a proxy stands between:
+	// Origin is the controller's origin, which is not the address dialled where a proxy stands between:
 	// the htu of each proof is the route's URL at it, and it is the iss of every hand-out's signature,
 	// compared as written. It is https://<lowercase host>[:<port>], with no path or trailing slash.
 	Origin string
-	// RootFile holds the root garam's certificate chains to, read again as it changes.
+	// RootFile holds the root the controller's certificate chains to, read again as it changes.
 	RootFile string
-	// GRN is the bot's garam GRN, the mailbox polled and the audience of every signature.
-	GRN      string
-	Identity GaramIdentity
+	// Address is the bot's source at its controller (interface 1's OWN-2), the mailbox polled and the
+	// audience of every signature.
+	Address  string
+	Identity ControllerIdentity
 	Now      func() time.Time
 	Logger   *slog.Logger
 }
 
-// Mailbox is the MessageSource of a bot garam declared: garam's long poll of the messages addressed to
-// it (pollBotMailbox, garam ADR-0194), which the bot's process opens with its own token. A poll names
+// Mailbox is the MessageSource of a bot of a controller binding: the long poll of the messages addressed
+// to it that garam serves as its message source (pollBotMailbox, garam ADR-0194), which the bot's process opens with its own token. A poll names
 // the cursor of the last message done, which acknowledges it. A message handed out and not
 // acknowledged is handed out again, so delivery is at least once and a message's task identifier is
 // derived from its identifier. Each hand-out's signature is verified as garam ADR-0101 says; one that
@@ -66,12 +67,12 @@ type Mailbox struct {
 
 // NewMailbox returns the Mailbox under cfg.
 func NewMailbox(cfg MailboxConfig) (*Mailbox, error) {
-	if cfg.URL == "" || cfg.Origin == "" || cfg.RootFile == "" || cfg.GRN == "" || cfg.Identity == nil {
-		return nil, errors.New("--mailbox-url, --mailbox-origin, --garam-root-file and --bot-grn are given together, with the bot's garam token")
+	if cfg.URL == "" || cfg.Origin == "" || cfg.RootFile == "" || cfg.Address == "" || cfg.Identity == nil {
+		return nil, errors.New("the controller binding's messageSourceUrl, messageOrigin and trustFile are given together, with the bot's source and its controller token")
 	}
 	if !canonicalOrigin(cfg.Origin) {
-		// Another spelling of garam's origin would refuse, and so acknowledge, every message.
-		return nil, errors.New("--mailbox-origin is https://<lowercase host>[:<port>], with no path or trailing slash")
+		// Another spelling of the controller's origin would refuse, and so acknowledge, every message.
+		return nil, errors.New("the controller binding's messageOrigin is https://<lowercase host>[:<port>], with no path or trailing slash")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -127,7 +128,7 @@ func (m *Mailbox) Next(ctx context.Context) (Message, error) {
 func (m *Mailbox) poll(ctx context.Context) (Message, bool, error) {
 	token := m.cfg.Identity.Token()
 	if token == "" {
-		return Message{}, false, errors.New("the bot holds no garam token to poll its mailbox with")
+		return Message{}, false, errors.New("the bot holds no controller token to poll its mailbox with")
 	}
 	if err := m.keys.ready(ctx); err != nil {
 		return Message{}, false, err
@@ -136,8 +137,9 @@ func (m *Mailbox) poll(ctx context.Context) (Message, bool, error) {
 	if err != nil {
 		return Message{}, false, err
 	}
-	// The GRN is one segment, its / as %2F and its : literal, as garam compares the paths as written.
-	route := "/bots/" + url.PathEscape(m.cfg.GRN) + "/mailbox"
+	// The address is one segment, its / as %2F and its : literal, as the controller compares the paths
+	// as written.
+	route := "/bots/" + url.PathEscape(m.cfg.Address) + "/mailbox"
 	proof, err := m.cfg.Identity.Proof(http.MethodPost, m.cfg.Origin+route, token)
 	if err != nil {
 		return Message{}, false, err
@@ -209,7 +211,7 @@ func (m *Mailbox) take(ctx context.Context, body []byte) (Message, bool, error) 
 // unacknowledged, so the next poll is handed it again, signed anew.
 func (m *Mailbox) judge(ctx context.Context, d delivery) (Message, bool, error) {
 	id := messageTaskID(d.Message.ID)
-	signed, err := m.keys.verify(ctx, d.Signature, d.Content, d.Message.ID, m.cfg.GRN)
+	signed, err := m.keys.verify(ctx, d.Signature, d.Content, d.Message.ID, m.cfg.Address)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if errors.Is(err, errKeys) {

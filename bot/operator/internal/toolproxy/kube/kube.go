@@ -95,8 +95,8 @@ func toolOf(t toolsecret.Tool) (proxy.Tool, error) {
 		}
 		tool.Mode = proxy.ModeFederated
 		tool.Federated = proxy.Federated{TokenURL: tokenURL, Audience: t.Audience, Scope: t.Scope}
-	case toolsecret.ModeGaram:
-		tool.Mode = proxy.ModeGaram
+	case toolsecret.ModeController:
+		tool.Mode = proxy.ModeController
 	default:
 		return proxy.Tool{}, proxy.ErrUnknown
 	}

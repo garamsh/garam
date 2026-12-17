@@ -159,6 +159,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0109-accept-a-dev-release-tag-on-a-commit-dev-holds-until-the-first-release.md` | Accept a `-dev.N` release tag on a commit `dev` holds, until the first release | accepted; supersedes in part ADR-0051's place of a release tag, for `-dev.N` |
 | `adr/0110-give-a-default-cluster-bots-machine-its-own-connector-credential-bound-to-a-marker-secret-the-bot-controls.md` | Give a default-cluster Bot's Machine its own connector credential, bound to a marker Secret the Bot controls | superseded by garam-bot ADR 0095 (garam#2992); decision 4's rule removed from `bot/pkg/placebinding` and the connector's servers (garam#3030); it amended ADR-0100 decision 8 and ADR-0091 decision 4 while they ran |
 | `adr/0112-give-the-connector-a-read-of-storage-classes-cluster-wide-where-its-administrator-asks-so-a-pod-workspaces-claim-grows-in-place.md` | Give the connector a read of storage classes cluster-wide where its administrator asks, so a Pod workspace's claim grows in place | accepted; amends ADR-0091 decision 1 |
+| `adr/0113-give-each-bot-of-a-controller-binding-the-binding-and-its-trust-from-the-charts-controllers.md` | Give each Bot of a controller binding the binding and its trust, from the chart's controllers | accepted |
 
 ### A note on ADR-0083
 

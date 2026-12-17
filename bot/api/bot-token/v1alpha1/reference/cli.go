@@ -26,13 +26,15 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 const usage = `usage: bot-token-reference --dir DIR <subcommand> [arguments]
 
   serve [--listen ADDR]
   credential NAMESPACE NAME | credential --host HOST [--audience AUDIENCE] [--also-audience AUDIENCE] [--expired] [--lifetime DURATION] [--before-start]
-  bot NAMESPACE NAME --owner garam|cluster
+  bot NAMESPACE NAME --owner cluster|<binding>
   host HOST NAMESPACE [--bot NAME]...
   binding ACCESS_TOKEN
 `
@@ -262,8 +264,8 @@ func bot(dir string, args []string) (any, error) {
 	flags.SetOutput(io.Discard)
 	owner := flags.String("owner", "", "")
 	positional, err := parseInterleaved(flags, args)
-	if err != nil || len(positional) != 2 || (Owner(*owner) != OwnerGaram && Owner(*owner) != OwnerCluster) {
-		return nil, usageError("bot takes NAMESPACE NAME and --owner garam|cluster")
+	if err != nil || len(positional) != 2 || len(validation.IsDNS1123Label(*owner)) > 0 {
+		return nil, usageError("bot takes NAMESPACE NAME and --owner cluster|<binding>, a DNS label")
 	}
 	bots, err := readBots(dir)
 	if err != nil {

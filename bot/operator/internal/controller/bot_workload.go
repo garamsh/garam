@@ -52,9 +52,10 @@ const (
 	// connector's bound refuses beyond is an hour, and the kubelet replaces it at 80 % (ADR 0097).
 	credentialLifetime = 600
 
-	// garamRootName is garam's root in the trust copy, beside the connector's trust, for a Bot that
-	// polls its garam mailbox.
-	garamRootName = "garam-root.crt"
+	// controllerTrustName is a Bot's controller binding's trust in the trust copy, beside the
+	// connector's, and bindingFileName its binding as the runtime reads it, beside the Bot file.
+	controllerTrustName = "controller-trust.crt"
+	bindingFileName     = "binding.json"
 
 	// botFileMode lets the Pod's group read a mounted file and nobody write it.
 	botFileMode = 0o440
@@ -71,16 +72,28 @@ func botFileConfigMapName(bot *botv1.Bot) string { return bot.Name + "-bot" }
 func trustCopyName(bot *botv1.Bot) string        { return bot.Name + "-connector-trust" }
 
 // botFile is the Bot in interface 1's file form, as the runtime reads it with manifest.Parse: the
-// kind, the name, namespace and generation the status reports, and the spec. Nothing of the object's
+// kind, the name, namespace and generation the status reports, the ownership marker, whose source a
+// Bot of a binding is addressed by at its controller (OWN-2), and the spec. Nothing of the object's
 // status or other metadata is written.
 func botFile(bot *botv1.Bot) ([]byte, error) {
+	metadata := map[string]any{"name": bot.Name, "namespace": bot.Namespace, "generation": bot.Generation}
+	if owner, ok := bot.Labels[botv1.LabelManagedBy]; ok {
+		metadata["labels"] = map[string]string{botv1.LabelManagedBy: owner}
+	}
+	annotations := map[string]string{}
+	for _, key := range []string{botv1.AnnotationSource, botv1.AnnotationSourceGeneration} {
+		if value, ok := bot.Annotations[key]; ok {
+			annotations[key] = value
+		}
+	}
+	if len(annotations) > 0 {
+		metadata["annotations"] = annotations
+	}
 	return yaml.Marshal(map[string]any{
 		"apiVersion": botv1.GroupVersion.String(),
 		"kind":       "Bot",
-		"metadata": map[string]any{
-			"name": bot.Name, "namespace": bot.Namespace, "generation": bot.Generation,
-		},
-		"spec": bot.Spec,
+		"metadata":   metadata,
+		"spec":       bot.Spec,
 	})
 }
 
@@ -93,13 +106,14 @@ func applyServiceAccount(bot *botv1.Bot, account *corev1.ServiceAccount) {
 
 // applyStatefulSet makes set the Bot's StatefulSet of one, running the runtime on the Bot file and,
 // where connector is set, on the trust copy and interface 7's projected credential, which reach the
-// Bot's workspace through the connector, and where garamOwned is set also on interface 6's, which
-// obtains the bot's garam token (ADR 0090 decision 3, ADR 0097, ADR 0099 decision 12). Where mailbox is
-// given, the runtime also long-polls the bot's garam mailbox for its tasks, through the release's
-// proxy where it names one (garam-bot ADR 0043 decision 7). Where connector is set and subjects are
-// given, the runtime is also given each subject, which it sends the connector (operator ADR 0106).
-func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet, connector, garamOwned bool,
-	mailbox *botMailbox, subjects []toolSubject,
+// Bot's workspace through the connector, and where controller is given also on interface 6's, which
+// obtains the bot's controller token (ADR 0090 decision 3, ADR 0097, ADR 0099 decision 12), and on its
+// controller binding, whose message source the runtime long-polls for its tasks, through the binding's
+// proxy where it names one (garam-bot ADR 0043 decision 7, operator ADR 0113). Where connector is set
+// and subjects are given, the runtime is also given each subject, which it sends the connector
+// (operator ADR 0106).
+func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet, connector bool,
+	controller *botController, subjects []toolSubject,
 ) {
 	labels := botLabels(bot)
 	set.Labels = labels
@@ -122,20 +136,15 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 	args := []string{"run", "--bot-file", path.Join(botFileDir, botFileName)}
 	mounts := []corev1.VolumeMount{{Name: botFileVolume, MountPath: botFileDir, ReadOnly: true}}
 	if connector {
-		spec.Volumes = append(spec.Volumes, r.connectorVolumes(bot, garamOwned)...)
+		spec.Volumes = append(spec.Volumes, r.connectorVolumes(bot, controller != nil)...)
 		args = append(args,
 			"--connector-url", r.ConnectorURL,
 			"--connector-trust-file", path.Join(trustDir, r.TrustKey),
 			"--workspace-credential-file", path.Join(credentialDir, workspaceCredentialName))
-		if garamOwned {
-			args = append(args, "--credential-file", path.Join(credentialDir, credentialName))
-		}
-		if mailbox != nil {
+		if controller != nil {
 			args = append(args,
-				"--mailbox-url", r.Mailbox.URL,
-				"--mailbox-origin", r.Mailbox.Origin,
-				"--garam-root-file", path.Join(trustDir, garamRootName),
-				"--bot-grn", mailbox.grn)
+				"--credential-file", path.Join(credentialDir, credentialName),
+				"--controller-binding-file", path.Join(botFileDir, bindingFileName))
 		}
 		mounts = append(mounts,
 			corev1.VolumeMount{Name: trustVolume, MountPath: trustDir, ReadOnly: true},
@@ -146,7 +155,7 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 			mounts = append(mounts, corev1.VolumeMount{Name: toolSubjectVolume, MountPath: toolSubjectDir, ReadOnly: true})
 		}
 	}
-	if !garamOwned {
+	if controller == nil {
 		spec.Volumes = append(spec.Volumes, corev1.Volume{
 			Name: botInboxVolume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
 		})
@@ -167,30 +176,32 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 		LivenessProbe:   probe.DeepCopy(),
 		SecurityContext: workload.ContainerSecurityContext(),
 		VolumeMounts:    mounts,
-		Env:             r.proxyEnv(mailbox),
+		Env:             proxyEnv(controller),
 		// Where the runtime writes a failed start's reason, which the Bot's condition reads.
 		TerminationMessagePath:   corev1.TerminationMessagePathDefault,
 		TerminationMessagePolicy: corev1.TerminationMessageReadFile,
 	}}
 }
 
-// proxyEnv is the proxy a Bot's Pod reaches its garam mailbox through, where the release names one, and
+// proxyEnv is the proxy a Bot's Pod reaches its controller through, where its binding names one, and
 // what it reaches directly: the connector's Service and the cluster's own names. The runtime's clients
 // of the connector go through no proxy whatever the environment says.
-func (r *BotReconciler) proxyEnv(mailbox *botMailbox) []corev1.EnvVar {
-	if mailbox == nil || r.Mailbox.Proxy == "" {
+func proxyEnv(controller *botController) []corev1.EnvVar {
+	if controller == nil || controller.binding.HTTPSProxy == "" {
 		return nil
 	}
-	return []corev1.EnvVar{{Name: "HTTPS_PROXY", Value: r.Mailbox.Proxy}, {Name: "NO_PROXY", Value: r.Mailbox.NoProxy}}
+	return []corev1.EnvVar{
+		{Name: "HTTPS_PROXY", Value: controller.binding.HTTPSProxy}, {Name: "NO_PROXY", Value: controller.binding.NoProxy},
+	}
 }
 
 // connectorVolumes are the trust copy and the ServiceAccount tokens projected for the connector:
-// interface 7's for every Bot, and interface 6's for a garam-owned one.
-func (r *BotReconciler) connectorVolumes(bot *botv1.Bot, garamOwned bool) []corev1.Volume {
+// interface 7's for every Bot, and interface 6's for a Bot of a controller binding.
+func (r *BotReconciler) connectorVolumes(bot *botv1.Bot, bound bool) []corev1.Volume {
 	tokens := []corev1.VolumeProjection{{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{
 		Audience: r.WorkspaceAudience, ExpirationSeconds: ptr.To[int64](credentialLifetime), Path: workspaceCredentialName,
 	}}}
-	if garamOwned {
+	if bound {
 		tokens = append(tokens, corev1.VolumeProjection{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{
 			Audience: r.Audience, ExpirationSeconds: ptr.To[int64](credentialLifetime), Path: credentialName,
 		}})

@@ -39,13 +39,13 @@ func TestRun_AppliesTheFullSetEachMarkedAsThisRecordsObject(t *testing.T) {
 	h.settled(service, func(s declaration.Status) bool { return len(s.Declarations) == 2 })
 	applied, ok := h.objects.get(ref(watched, "a"))
 	require.True(t, ok)
-	marker, err := botv1.ManagementOf(applied)
+	marker, err := declaration.MarkerOf(applied)
 	require.NoError(t, err)
 	got, garamOwned := marker.Garam()
 	require.True(t, garamOwned, "DECL-11: applied as a garam-owned object")
-	assert.Equal(t, botv1.GaramDeclaration{Cluster: h.record, ID: poolA, Generation: first}, got)
+	assert.Equal(t, declaration.Origin{Cluster: h.record, ID: poolA, Generation: first}, got)
 	assert.Equal(t, int64(3), applied.Object["spec"].(map[string]any)[maxField])
-	assert.Equal(t, map[string]string{team: "a", botv1.LabelManagedBy: string(botv1.OwnerGaram)}, applied.GetLabels(),
+	assert.Equal(t, map[string]string{team: "a", botv1.LabelManagedBy: declaration.Controller}, applied.GetLabels(),
 		"the declared labels, and the marker")
 	_, ok = h.objects.get(ref(other, "b"))
 	assert.True(t, ok)
@@ -192,8 +192,15 @@ func TestRun_RefusesANameHeldByAnotherObject(t *testing.T) {
 		{"this record's object for another declaration", "declaration pool-z", func(h *harness) *unstructured.Unstructured {
 			return garamOwned(watched, "a", h.record, "pool-z", 1)
 		}},
+		{"an object of another controller binding", "the controller binding example", func(*harness) *unstructured.Unstructured {
+			o := object(watched, "a", nil)
+			if err := botv1.MarkControlled(o, botv1.Source{Controller: "example", Record: "record-a", Generation: 1}); err != nil {
+				panic(err)
+			}
+			return o
+		}},
 		{"an object whose marker is malformed", "malformed", func(*harness) *unstructured.Unstructured {
-			return object(watched, "a", map[string]string{botv1.LabelManagedBy: string(botv1.OwnerGaram)})
+			return object(watched, "a", map[string]string{botv1.LabelManagedBy: declaration.Controller})
 		}},
 	}
 	for _, c := range cases {

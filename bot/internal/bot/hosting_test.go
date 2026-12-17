@@ -81,15 +81,15 @@ func TestService_RefusesAHostOfAnAssignmentItCannotRun(t *testing.T) {
 	base.BotFile, base.HostingURL = "", "https://hosting.test"
 	base.HostingTrustFile, base.HostingCredentialFile = "ca.pem", "credential"
 	for name, change := range map[string]func(o *bot.Options){
-		"with a directory of Bots": func(o *bot.Options) { o.BotsDir = f.bots },
-		"with a Bot file":          func(o *bot.Options) { o.BotFile = "bot.yaml" },
-		"with a namespace":         func(o *bot.Options) { o.Namespace = "game-team" },
-		"with a mailbox":           func(o *bot.Options) { o.MailboxURL = "https://mailbox.test" },
-		"with a tool subject":      func(o *bot.Options) { o.ToolSubjectDir = f.bots },
-		"with no trust":            func(o *bot.Options) { o.HostingTrustFile = "" },
-		"with no credential":       func(o *bot.Options) { o.HostingCredentialFile = "" },
-		"with no server":           func(o *bot.Options) { o.HostingURL = "" },
-		"with a server not of TLS": func(o *bot.Options) { o.HostingURL = "http://hosting.test" },
+		"with a directory of Bots":  func(o *bot.Options) { o.BotsDir = f.bots },
+		"with a Bot file":           func(o *bot.Options) { o.BotFile = "bot.yaml" },
+		"with a namespace":          func(o *bot.Options) { o.Namespace = "game-team" },
+		"with a controller binding": func(o *bot.Options) { o.ControllerBindingFile = "/binding.json" },
+		"with a tool subject":       func(o *bot.Options) { o.ToolSubjectDir = f.bots },
+		"with no trust":             func(o *bot.Options) { o.HostingTrustFile = "" },
+		"with no credential":        func(o *bot.Options) { o.HostingCredentialFile = "" },
+		"with no server":            func(o *bot.Options) { o.HostingURL = "" },
+		"with a server not of TLS":  func(o *bot.Options) { o.HostingURL = "http://hosting.test" },
 		"with binding credentials and no server": func(o *bot.Options) {
 			o.HostingURL, o.HostingTrustFile, o.HostingCredentialFile, o.BindingCredentialDir = "", "", "", f.bots
 		},

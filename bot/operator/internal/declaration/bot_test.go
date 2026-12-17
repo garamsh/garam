@@ -3,7 +3,6 @@ package declaration_test
 import (
 	"testing"
 
-	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -26,7 +25,7 @@ var miraRef = declaration.Ref{Kind: "Bot", Namespace: watched, Name: "mira"}
 // garamOwnedBot is a Bot another writer holds, marked as record's object for declaration id.
 func garamOwnedBot(namespace, name, record, id string, generation int64) *unstructured.Unstructured {
 	o := &unstructured.Unstructured{Object: bot(namespace, name)}
-	if err := botv1.MarkGaramOwned(o, botv1.GaramDeclaration{Cluster: record, ID: id, Generation: generation}); err != nil {
+	if err := declaration.Mark(o, o.GetKind(), declaration.Origin{Cluster: record, ID: id, Generation: generation}); err != nil {
 		panic(err)
 	}
 	return o

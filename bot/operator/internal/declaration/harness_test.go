@@ -20,7 +20,6 @@ import (
 	"testing"
 	"time"
 
-	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -347,7 +346,7 @@ func (m *memObjects) List(_ context.Context, namespace string) ([]declaration.He
 		if status, ok := object.Object["status"].(map[string]any); ok {
 			held.Status = runtime.DeepCopyJSON(status)
 		}
-		held.Marker, held.MarkerErr = botv1.ManagementOf(object)
+		held.Marker, held.MarkerErr = declaration.MarkerOf(object)
 		out = append(out, held)
 	}
 	return out, nil
@@ -492,7 +491,7 @@ func object(namespace, name string, labels map[string]string) *unstructured.Unst
 // garamOwned is a garam-owned BotPool of record for declaration id at generation.
 func garamOwned(namespace, name, record, id string, generation int64) *unstructured.Unstructured {
 	o := object(namespace, name, nil)
-	if err := botv1.MarkGaramOwned(o, botv1.GaramDeclaration{Cluster: record, ID: id, Generation: generation}); err != nil {
+	if err := declaration.Mark(o, o.GetKind(), declaration.Origin{Cluster: record, ID: id, Generation: generation}); err != nil {
 		panic(err)
 	}
 	return o

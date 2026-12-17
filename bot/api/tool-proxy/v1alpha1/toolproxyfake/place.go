@@ -6,7 +6,7 @@ import (
 )
 
 // Tool is one tool a bot declares at the place (DECL-1). Federated set is the federated mode, Secret
-// set the secretRef mode, whose credential the place holds apart, and neither the garam mode.
+// set the secretRef mode, whose credential the place holds apart, and neither the controller mode.
 type Tool struct {
 	Name      string
 	Server    string

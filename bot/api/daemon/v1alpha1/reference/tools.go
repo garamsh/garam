@@ -81,7 +81,7 @@ func (s *Server) restartToolsLocked() {
 	s.tools.arrived = make(chan struct{})
 }
 
-// garamToolLocked reports whether bot declares a garam-mode entry named tool: one with no server,
+// garamToolLocked reports whether bot declares a controller-mode entry named tool: one with no server,
 // which interface 1 admits only with no credential either (TOOL-1). s.mu is held.
 func (s *Server) garamToolLocked(bot, tool string) bool {
 	o, ok := s.objects[v1alpha1.KindBot+"/"+bot]
@@ -97,7 +97,7 @@ func (s *Server) garamToolLocked(bot, tool string) bool {
 	})
 }
 
-// pruneToolsLocked drops the lists of bot's entries that are no longer garam-mode ones, all of them
+// pruneToolsLocked drops the lists of bot's entries that are no longer controller-mode ones, all of them
 // where bot is gone (TOOLS-4), and ends its open calls where it is gone. s.mu is held.
 func (s *Server) pruneToolsLocked(bot string) {
 	for tool := range s.tools.lists[bot] {
@@ -149,7 +149,7 @@ func (s *Server) putToolList(w http.ResponseWriter, r *http.Request) {
 	case s.objects[v1alpha1.KindBot+"/"+bot] == nil:
 		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such Bot")
 	case !s.garamToolLocked(bot, tool):
-		fail(w, http.StatusConflict, v1alpha1.ErrToolNotDeclared, "the Bot declares no garam-mode tool of that name")
+		fail(w, http.StatusConflict, v1alpha1.ErrToolNotDeclared, "the Bot declares no controller-mode tool of that name")
 	default:
 		if err := v1alpha1.CheckToolList(list); err != nil {
 			fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
@@ -260,13 +260,13 @@ func (s *Server) endCallLocked(c *toolCall, result v1alpha1.ToolAnswer) {
 	c.ended <- toolEnd{answer: &result}
 }
 
-// CallTool is bot's harness calling the MCP tool name of its garam-mode entry tool through the
+// CallTool is bot's harness calling the MCP tool name of its controller-mode entry tool through the
 // daemon's tool proxy (DMN-9). It waits for the call to end, or for ctx's, which ends the call.
 func (s *Server) CallTool(ctx context.Context, bot, tool, name string, arguments json.RawMessage) (ToolResult, error) {
 	s.mu.Lock()
 	if !s.garamToolLocked(bot, tool) {
 		s.mu.Unlock()
-		return ToolResult{}, fmt.Errorf("%s declares no garam-mode tool %q", bot, tool)
+		return ToolResult{}, fmt.Errorf("%s declares no controller-mode tool %q", bot, tool)
 	}
 	refuse := func(code, text string) (ToolResult, error) {
 		s.mu.Unlock()

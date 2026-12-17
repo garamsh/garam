@@ -1,5 +1,6 @@
 {{- $watched := include "garam-connector.watched" . | fromJsonArray -}}
 {{- $selector := dict "root" . "program" "manager" -}}
+{{- $controllers := include "garam-connector.controllers" . -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -8,8 +9,22 @@ metadata:
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
 ---
+{{- if ne $controllers "[]" }}
+# The place's controller bindings, garam's among them where its mailbox is on, which the manager gives
+# each Bot of one (operator ADR 0113).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-controllers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+data:
+  bindings.json: {{ $controllers | quote }}
+---
+{{- end }}
 # The manager runs each Bot of a watched namespace claimed for this release (ADR 0090, ADR 0098). It
-# needs no garam connection: what it renders of garam's mailbox, a garam-owned Bot's Pod dials.
+# dials no controller: what it renders of a Bot's controller binding, the Bot's Pod dials.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -58,23 +73,16 @@ spec:
             {{- end }}
             {{- end }}
             {{- if .Values.connector.enabled }}
-            # Every Bot reaches the connector for its workspace, and a garam-owned one for its token
-            # too (ADR 0099 decision 12). With the connector off, no Bot reaches one.
+            # Every Bot reaches the connector for its workspace, and a Bot of a controller binding for
+            # its controller's token too (ADR 0099 decision 12). With the connector off, no Bot reaches one.
             - --connector-url=https://{{ include "garam-connector.serviceName" . }}.{{ .Release.Namespace }}.svc:{{ include "garam-connector.botTokenPort" . }}
             - --trust-configmap={{ include "garam-connector.trustConfigMap" . }}
             - --bot-token-audience={{ include "garam-connector.audience" . }}
             - --workspace-audience={{ include "garam-connector.workspaceAudience" . }}
-            {{- if include "garam-connector.mailboxOn" . }}
-            # A garam-owned Bot long-polls its garam mailbox, trusting garam's root, which the manager
-            # copies beside the connector's trust (garam-bot ADR 0043 decision 7).
-            - --mailbox-url={{ .Values.connector.garamMachine.url }}
-            - --mailbox-origin={{ .Values.connector.garamMachine.origin }}
-            - --garam-root-configmap={{ .Values.connector.garamRoot.configMap }}
-            - --garam-root-key={{ .Values.connector.garamRoot.key }}
-            {{- if .Values.proxy.url }}
-            - --bot-https-proxy={{ .Values.proxy.url }}
-            - --bot-no-proxy={{ include "garam-connector.botNoProxy" . }}
-            {{- end }}
+            {{- if ne $controllers "[]" }}
+            # A Bot of a controller binding long-polls its controller's message source, trusting the
+            # binding's trust, which the manager copies beside the connector's (operator ADR 0113).
+            - --controller-bindings-file=/etc/garam-connector/controllers/bindings.json
             {{- end }}
             {{- end }}
           ports:
@@ -92,6 +100,18 @@ spec:
             {{- toYaml .Values.manager.resources | nindent 12 }}
           securityContext:
             {{- include "garam-connector.containerSecurity" . | nindent 12 }}
+          {{- if ne $controllers "[]" }}
+          volumeMounts:
+            - name: controllers
+              mountPath: /etc/garam-connector/controllers
+              readOnly: true
+          {{- end }}
+      {{- if ne $controllers "[]" }}
+      volumes:
+        - name: controllers
+          configMap:
+            name: {{ .Release.Name }}-controllers
+      {{- end }}
 ---
 # The manager admits no ingress but its metrics where they are on, and reaches the API server alone.
 apiVersion: networking.k8s.io/v1

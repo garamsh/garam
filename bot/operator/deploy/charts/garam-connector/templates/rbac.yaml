@@ -8,9 +8,8 @@ verbs its own work calls (ADR 0091 decision 2, as ADR 0097 and ADR 0098 amend it
 {{- $root := . -}}
 # The manager, in the release namespace: its leader-election Lease and the events it records, and the
 # connector's trust bundle, by name, which it copies to each Bot. Its cache reads that ConfigMap alone
-# there, by a field selector RBAC applies resourceNames to. Where garam's mailbox is on, it also gets
-# garam's root, by name, which it copies to each garam-owned Bot, through a cache of its own narrowed the
-# same way.
+# there, by a field selector RBAC applies resourceNames to. It also gets each controller binding's trust,
+# by name, which it copies to each Bot of that binding, through a cache of its own narrowed the same way.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -29,10 +28,10 @@ rules:
     resources: [configmaps]
     resourceNames: [{{ include "garam-connector.trustConfigMap" . }}]
     verbs: [get, list, watch]
-  {{- if include "garam-connector.mailboxOn" . }}
+  {{- range include "garam-connector.controllers" . | fromJsonArray }}
   - apiGroups: [""]
     resources: [configmaps]
-    resourceNames: [{{ .Values.connector.garamRoot.configMap }}]
+    resourceNames: [{{ .trust.configMap }}]
     verbs: [get, list, watch]
   {{- end }}
 ---

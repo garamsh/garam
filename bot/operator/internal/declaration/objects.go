@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -20,7 +19,7 @@ type Held struct {
 	Status     map[string]any
 	// Marker is the object's ownership marker. MarkerErr is set in its place where the marker is
 	// malformed, and such an object is acted on as neither owner's (OWN-4).
-	Marker    botv1.Management
+	Marker    Marker
 	MarkerErr error
 }
 

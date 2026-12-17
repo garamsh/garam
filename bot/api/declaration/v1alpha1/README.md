@@ -55,19 +55,20 @@ The first two implementations, which the conformance suite runs against:
 
 ## Ownership marker
 
-Each object has exactly one owner, `garam` or the execution place itself, marked `cluster` (`garamsh/garam-bot-operator` ADR 0089). The marker is metadata:
+Each object has exactly one owner: the execution place itself, marked `cluster`, or a controller that applied it through one of the place's controller bindings, marked with the binding's name (garam-bot ADR 0051 decision 2, ADR 0101). The marker is metadata:
 
 | Key | Kind | Value |
 |---|---|---|
-| `bot.garam.sh/managed-by` | label | `garam` or `cluster` |
-| `bot.garam.sh/cluster` | annotation | the GRN of the cluster record that applied the object, `grn:<org>/iam/<type>/<id>`, each part non-empty visible ASCII with no `/` |
-| `bot.garam.sh/declaration` | annotation | the garam declaration's identifier: 1 to 256 visible ASCII characters |
-| `bot.garam.sh/declaration-generation` | annotation | the declaration's generation, a decimal integer from 1 with no sign or leading zero |
+| `bot.garam.sh/managed-by` | label | `cluster`, or the name of a controller binding: a DNS label (RFC 1123) other than `cluster` |
+| `bot.garam.sh/source` | annotation | the object's record at its controller: 1 to 256 visible ASCII characters, opaque to the place |
+| `bot.garam.sh/source-generation` | annotation | the generation of that record, a decimal integer from 1 with no sign or leading zero |
 
-- **OWN-1.** An object without the `bot.garam.sh/managed-by` label, or with the value `cluster`, is the execution place's own, whatever kind of place it is: the cluster's at a cluster, the computer's at a PC, the host's at a mvmd-host place. The value stays `cluster` at every kind of place. Any other value is malformed.
-- **OWN-2.** A garam-owned object MUST carry all three annotations, each in the form above. Release 0.5.0: the record's GRN is of any `iam` type, where it was `iam/cluster` alone; garam's cluster record is `grn:<org>/iam/instance/<id>`. A reader older than 0.5.0 takes the marker of a record of another type as malformed and does not act on the object (OWN-4).
-- **OWN-3.** A cluster-owned object MUST NOT carry any of the three annotations.
-- **OWN-4.** Admission does not check the marker: a CEL rule cannot read labels or annotations. An implementation MUST admit an object whose marker is malformed if the rest of it is admissible. A reader that acts on ownership MUST NOT act on an object with a malformed marker as if it had either owner. `ManagementOf` in this package is the parser, and `MarkGaramOwned` writes the marker.
+- **OWN-1.** An object without the `bot.garam.sh/managed-by` label, or with the value `cluster`, is the execution place's own, whatever kind of place it is: the cluster's at a cluster, the computer's at a PC, the host's at a mvmd-host place. The value stays `cluster` at every kind of place. Any other value that is a DNS label names the controller binding that owns the object, whether or not the place holds that binding. Any other value is malformed.
+- **OWN-2.** A controller-owned object MUST carry both annotations, each in the form above. The place reads `bot.garam.sh/source` as an opaque string: it compares it and passes it to the binding's controller, and never parses it. What it names is the controller's own.
+- **OWN-3.** A cluster-owned object MUST NOT carry either annotation.
+- **OWN-4.** Admission does not check the marker: a CEL rule cannot read labels or annotations. An implementation MUST admit an object whose marker is malformed if the rest of it is admissible. A reader that acts on ownership MUST NOT act on an object with a malformed marker as if it had any owner. `ManagementOf` in this package is the parser, and `MarkControlled` writes the marker.
+
+A controller MAY keep annotations of its own beside the marker, under a domain it holds. Non-normative: garam's connector applies objects as the binding `garam`, with `bot.garam.sh/source` the object's record at garam, `grn:<org>/iam/<kind>/<declaration id>`, and the annotation `garam.sh/cluster` naming its cluster record (interface 2's DECL-11).
 
 ## Secret references
 
@@ -89,7 +90,7 @@ A tool is an MCP server outside the workspace. The place adds the tool's own cre
     - `audience`: what the bot's token is issued for, and the audience the exchange names, of 1 to 253 visible ASCII characters;
     - `scope`: optional, space-separated scope tokens as RFC 6749 spells them.
 
-  An implementation MUST refuse an entry with both `secretRef` and `federated`, or with either and no `server`. An entry with neither is the `garam` mode: garam issues the tool's token for a bot garam declared (`docs/architecture/bot-system.md` §External apps).
+  An implementation MUST refuse an entry with both `secretRef` and `federated`, or with either and no `server`. An entry with neither is the controller mode: the Bot's controller, the one its marker names (OWN-1), issues the tool's token. A Bot of the place's own has no controller, so a reader holds such a tool of one unavailable. Non-normative: garam's broker is one controller's case (`docs/architecture/bot-system.md` §External apps).
 - **TOOL-2.** A reader MUST add a tool's credential only to calls to that tool's `server`, and MUST NOT write it into a workspace.
   - **`secretRef`** is resolved at the place, as SEC-2 says, and only from a Secret that opts in to that tool and that bot.
     - **Opting in.** The Secret carries two annotations, both required:
@@ -104,7 +105,7 @@ A tool is an MCP server outside the workspace. The place adds the tool's own cre
       - the Kubernetes API server's own audiences, its `--api-audiences`, which default to its service account issuer.
 
       Otherwise a Bot could name one of them and have the place hand its own credential, or a token the API server takes, to the tool's issuer.
-  - **The `garam` mode.** A reader that does not serve it MUST hold the tool unavailable, and MUST NOT reach the server with any other credential.
+  - **The controller mode.** A reader that does not serve it MUST hold the tool unavailable, and MUST NOT reach the server with any other credential.
 
 ## Services
 
@@ -198,6 +199,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
 ## Versioning and compatibility
 
 - **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it. So are `persona.soul` and `persona.config` (release 0.9.0): DEF-1 and DEF-2 bind only a Bot that names them. So is STA-2's reason `EgressLimit` (release 0.11.0): a reader of an earlier release acts on its condition's `status` alone (VER-2). So are STA-2's reasons `Queued` and `DiskFull` (release 0.12.0), the same way. So is `workspaceStart` (release 0.13.0): START-1 binds only a Bot that names it, and a reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3), so a writer names it only for a cluster whose definitions carry 0.13.0.
+- **Release 0.14.0, a change before the first release** (garamsh/garam#2277, ADR 0101). The ownership marker names a controller binding in place of `garam`, and `bot.garam.sh/source` and `bot.garam.sh/source-generation` replace `bot.garam.sh/cluster`, `bot.garam.sh/declaration` and `bot.garam.sh/declaration-generation`; TOOL-1's `garam` mode is the controller mode. This is a change a release does not admit, made once before any place installed `v1alpha1`, so no reader or writer keeps the earlier names.
 - **A new version is required** to remove or rename a field or a kind, make an optional field required, tighten a constraint, change a default, or change what a field means.
 - **VER-1. Releases are numbered per version and visible.** Each release of `v1alpha1` has a number, `SpecRelease` in this package, from `0.1.0`. Each CustomResourceDefinition MUST carry it under a key of this version's own, `bot.garam.sh/spec-release.v1alpha1`, so a definition that also serves a later version carries that version's release under its own key beside it. The `api/` module's tag, `api/vX.Y.Z`, is the module's own semver: every release of any version package in it moves the tag, and the tag equals no one version's release.
 - **Skew between a writer and what a cluster installed.** The group and version string is the same across releases, so it does not tell a writer which release a cluster serves:

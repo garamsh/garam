@@ -105,7 +105,7 @@ func validBotName(name string) error {
 var (
 	errTwoBotSources   = errors.New("--bot-file and --bots-dir are two sources of Bots; give one")
 	errNoNamespace     = errors.New("--bots-dir needs --namespace, the one namespace the host runs Bots of")
-	errHostMailbox     = errors.New("--mailbox-url names one bot's mailbox; a host of several takes each bot's messages from its inbox")
+	errHostBinding     = errors.New("--controller-binding-file names one bot's controller; a host of several takes each bot's messages from its inbox")
 	errHostToolSubject = errors.New("--tool-subject-dir holds one bot's subjects; a bot with a federated tool runs in a host of one")
 )
 
@@ -117,8 +117,8 @@ func (s *service) host(ctx context.Context) error {
 		return errTwoBotSources
 	case o.Namespace == "":
 		return errNoNamespace
-	case o.MailboxURL != "" || o.MailboxOrigin != "" || o.GaramRootFile != "" || o.BotGRN != "":
-		return errHostMailbox
+	case o.ControllerBindingFile != "":
+		return errHostBinding
 	case o.ToolSubjectDir != "":
 		return errHostToolSubject
 	case o.BotsInterval <= 0:

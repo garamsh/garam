@@ -1870,6 +1870,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/trust-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.
+         * @description The trusted signers of workspace plugins and images the organization keeps for its clusters (cluster-connection DECL-17, garam-bot ADR 0098), and, for each of its instances, the access its connector reported on its cluster's TrustPolicy and the policy it read there (REP-13). A cluster whose access is `read` keeps the policy its operator set, which a screen shows as such. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["getTrustPolicy"];
+        /**
+         * Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+         * @description Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+         */
+        put: operations["putTrustPolicy"];
+        post?: never;
+        /**
+         * Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
+         * @description Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+         */
+        delete: operations["deleteTrustPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
@@ -5621,6 +5649,53 @@ export interface components {
             /** @description The password, or the access token a registry takes in its place. */
             password: string;
         };
+        /** @description Trusted signers of workspace plugins and images, in the form of the spec of mvmd's cluster-scoped TrustPolicy (mvmd.garam.sh/v1alpha1) named default, and whether a signature is required (cluster-connection DECL-17). Keys, certificates and identities are public; it holds no secret. */
+        TrustPolicySpec: {
+            /** @default false */
+            requireSignature: boolean;
+            cosign?: {
+                /** @description PEM public keys, each trusted alone. */
+                publicKeys?: string[];
+                /** @description Keyless signers, a Fulcio certificate's issuer and subject, each exact or a regular expression. */
+                identities?: {
+                    issuer?: string;
+                    issuerRegExp?: string;
+                    subject?: string;
+                    subjectRegExp?: string;
+                }[];
+                /** @description A Sigstore trusted root in JSON; absent means the public-good root. */
+                trustedRoot?: string;
+            };
+            notation?: {
+                /** @description PEM certificates a signature's chain must reach. */
+                certificates?: string[];
+                /** @description "*" or "x509.subject: <distinguished name>". */
+                identities?: string[];
+            };
+        };
+        /** @description An organization's trusted signers and, for each of its instances, whether the organization's setting reaches that instance's cluster. */
+        TrustPolicyView: {
+            /** @description The organization's trusted signers; null where it keeps none. */
+            trustPolicy: components["schemas"]["TrustPolicySpec"] | null;
+            /** @description Whether an instance of the organization last reported `trustPolicyAccess` `write`, so the setting reaches a cluster. A screen offers editing only where it is true; elsewhere it shows each cluster's policy as set by the cluster's operator. */
+            editable: boolean;
+            /** @description The organization's instances that have reported, each as its latest report says. */
+            instances: components["schemas"]["InstanceTrustPolicy"][];
+        };
+        /** @description One instance's access to its cluster's TrustPolicy and the policy it read, as its latest report says (cluster-connection REP-13). */
+        InstanceTrustPolicy: {
+            /** @description The instance's GRN. */
+            instance: string;
+            /** @description The instance's name. */
+            name: string;
+            /**
+             * @description The connector's right on its cluster's TrustPolicy; `none` where its report does not say.
+             * @enum {string}
+             */
+            access: "none" | "read" | "write";
+            /** @description The cluster's policy as the connector read it, display data. Absent where the access is `none` or the cluster holds none. */
+            trustPolicy?: components["schemas"]["TrustPolicySpec"];
+        };
         /** @description A bot's workspace plugins and their state (garam-bot ADR 0098). */
         BotPlugins: {
             plugins: components["schemas"]["BotPlugin"][];
@@ -5636,9 +5711,9 @@ export interface components {
             workspaceRestartObserved?: string;
             /** @description Whether a plugin is `RestartRequired` in a workspace and no restart was asked since the latest one observed. */
             restartRequired: boolean;
-            /** @description Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098). A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken. */
+            /** @description Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098): its latest report's `connector.definitions.release` (cluster-connection REP-12) is that or later, or, for the platform's default cluster where the report names no release, the deployment says so. A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken. */
             pluginsSupported: boolean;
-            /** @description Why the cluster is not known to carry 0.15.0, display text. Absent where `pluginsSupported` is true. */
+            /** @description Why the cluster is not known to carry 0.15.0, display text: its definitions are of an earlier release, or it reported none. Absent where `pluginsSupported` is true. */
             pluginsUnsupportedReason?: string;
         };
         BotPlugin: {
@@ -5767,6 +5842,18 @@ export interface components {
             namespaces: string[];
             /** @description The watched namespaces another release holds, or none does. */
             claimedElsewhere?: string[];
+            /** @description The cluster's definitions of interface 1 (cluster-connection REP-12). Absent where the connector could not read the release of all four declared kinds; garam then does not know the cluster's release. */
+            definitions?: {
+                /** @description The lowest release of interface 1's v1alpha1 the definitions of the declared kinds carry. garam writes a Bot's `spec.plugins` and `spec.workspaceRestart` to the instance only where it is 0.15.0 or later. */
+                release: string;
+            };
+            /**
+             * @description The right the connector's installer gave it on its cluster's TrustPolicy (cluster-connection REP-13). A report without it, an older connector's among them, is answered as `none`. Only where it is `write` does the connector make its cluster's policy hold the organization's trusted signers (`putTrustPolicy`).
+             * @enum {string}
+             */
+            trustPolicyAccess?: "none" | "read" | "write";
+            /** @description The cluster's TrustPolicy named default, as the connector read it, where `trustPolicyAccess` is `read` or `write` and the cluster holds one. Display data: the policy in force, set by the cluster's operator, never the organization's setting. */
+            trustPolicy?: components["schemas"]["TrustPolicySpec"];
         };
         /** @description What the connector made of one declaration placed on this instance. */
         DeclarationOutcome: {
@@ -10343,6 +10430,90 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The credential is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getTrustPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's trusted signers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustPolicyView"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putTrustPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustPolicySpec"];
+            };
+        };
+        responses: {
+            /** @description The organization's trusted signers, as kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustPolicyView"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteTrustPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization keeps no trusted signers. */
             204: {
                 headers: {
                     [name: string]: unknown;

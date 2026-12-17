@@ -3925,6 +3925,100 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/trust-policy:
+    get:
+      operationId: getTrustPolicy
+      tags: [bot]
+      summary: Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.
+      description: >-
+        The trusted signers of workspace plugins and images the
+        organization keeps for its clusters (cluster-connection DECL-17,
+        garam-bot ADR 0098), and, for each of its instances, the access
+        its connector reported on its cluster's TrustPolicy and the
+        policy it read there (REP-13). A cluster whose access is `read`
+        keeps the policy its operator set, which a screen shows as such.
+        Authorized as `iam:org.read` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The organization's trusted signers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrustPolicyView'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: putTrustPolicy
+      tags: [bot]
+      summary: Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+      description: >-
+        Keeps the policy as the organization's trusted signers. Every
+        declarations answer to each of its instances carries it from now
+        on, a waiting one at once (DECL-17); a connector whose access is
+        `write` makes its cluster's TrustPolicy named default hold it,
+        and any other leaves its cluster's policy as it stands. garam
+        holds no right on a cluster and writes nothing there. A key or
+        certificate is kept as given and not parsed; a keyless identity
+        without an issuer or without a subject, a regular expression
+        that does not compile, or a trusted root that is not JSON
+        answers 400.
+        Authorized as `iam:org.update` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrustPolicySpec'
+      responses:
+        '200':
+          description: The organization's trusted signers, as kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrustPolicyView'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteTrustPolicy
+      tags: [bot]
+      summary: Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
+      description: >-
+        Declarations answers leave `trustPolicy` out from now on, which
+        changes nothing on a cluster: each keeps the policy it holds,
+        now its operator's to change (DECL-17). An organization keeping
+        none answers 204 as well. Authorized as `iam:org.update` on the
+        organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '204':
+          description: The organization keeps no trusted signers.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bot-usage:
     get:
       operationId: getBotUsage
@@ -11747,6 +11841,128 @@ components:
           minLength: 1
           maxLength: 8192
           description: The password, or the access token a registry takes in its place.
+    TrustPolicySpec:
+      type: object
+      description: >-
+        Trusted signers of workspace plugins and images, in the form of
+        the spec of mvmd's cluster-scoped TrustPolicy
+        (mvmd.garam.sh/v1alpha1) named default, and whether a signature
+        is required (cluster-connection DECL-17). Keys, certificates and
+        identities are public; it holds no secret.
+      properties:
+        requireSignature:
+          type: boolean
+          default: false
+        cosign:
+          type: object
+          properties:
+            publicKeys:
+              type: array
+              maxItems: 32
+              description: PEM public keys, each trusted alone.
+              items:
+                type: string
+                minLength: 1
+                maxLength: 16384
+            identities:
+              type: array
+              maxItems: 32
+              description: >-
+                Keyless signers, a Fulcio certificate's issuer and
+                subject, each exact or a regular expression.
+              items:
+                type: object
+                properties:
+                  issuer:
+                    type: string
+                    minLength: 1
+                    maxLength: 1024
+                  issuerRegExp:
+                    type: string
+                    minLength: 1
+                    maxLength: 1024
+                  subject:
+                    type: string
+                    minLength: 1
+                    maxLength: 1024
+                  subjectRegExp:
+                    type: string
+                    minLength: 1
+                    maxLength: 1024
+            trustedRoot:
+              type: string
+              maxLength: 262144
+              description: A Sigstore trusted root in JSON; absent means the public-good root.
+        notation:
+          type: object
+          properties:
+            certificates:
+              type: array
+              maxItems: 32
+              description: PEM certificates a signature's chain must reach.
+              items:
+                type: string
+                minLength: 1
+                maxLength: 16384
+            identities:
+              type: array
+              maxItems: 32
+              description: '"*" or "x509.subject: <distinguished name>".'
+              items:
+                type: string
+                minLength: 1
+                maxLength: 1024
+    TrustPolicyView:
+      type: object
+      description: >-
+        An organization's trusted signers and, for each of its instances,
+        whether the organization's setting reaches that instance's
+        cluster.
+      required: [trustPolicy, editable, instances]
+      properties:
+        trustPolicy:
+          oneOf:
+            - $ref: '#/components/schemas/TrustPolicySpec'
+            - type: 'null'
+          description: The organization's trusted signers; null where it keeps none.
+        editable:
+          type: boolean
+          description: >-
+            Whether an instance of the organization last reported
+            `trustPolicyAccess` `write`, so the setting reaches a cluster.
+            A screen offers editing only where it is true; elsewhere it
+            shows each cluster's policy as set by the cluster's operator.
+        instances:
+          type: array
+          description: >-
+            The organization's instances that have reported, each as its
+            latest report says.
+          items:
+            $ref: '#/components/schemas/InstanceTrustPolicy'
+    InstanceTrustPolicy:
+      type: object
+      description: >-
+        One instance's access to its cluster's TrustPolicy and the policy
+        it read, as its latest report says (cluster-connection REP-13).
+      required: [instance, name, access]
+      properties:
+        instance:
+          type: string
+          description: The instance's GRN.
+        name:
+          type: string
+          description: The instance's name.
+        access:
+          type: string
+          enum: [none, read, write]
+          description: >-
+            The connector's right on its cluster's TrustPolicy; `none`
+            where its report does not say.
+        trustPolicy:
+          $ref: '#/components/schemas/TrustPolicySpec'
+          description: >-
+            The cluster's policy as the connector read it, display data.
+            Absent where the access is `none` or the cluster holds none.
     BotPlugins:
       type: object
       description: A bot's workspace plugins and their state (garam-bot ADR 0098).
@@ -11774,8 +11990,12 @@ components:
           description: >-
             Whether the cluster of the bot's place is known to carry
             interface 1 release 0.15.0, whose definitions name
-            `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098). A
-            cluster with older definitions refuses a Bot naming either
+            `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098):
+            its latest report's `connector.definitions.release`
+            (cluster-connection REP-12) is that or later, or, for the
+            platform's default cluster where the report names no
+            release, the deployment says so. A cluster with older
+            definitions refuses a Bot naming either
             (SCH-3), so where this is false garam writes neither: setting
             a plugin, asking a restart, and saving a declaration that
             names either are refused 409 `plugins_unsupported`, and a
@@ -11784,8 +12004,9 @@ components:
         pluginsUnsupportedReason:
           type: string
           description: >-
-            Why the cluster is not known to carry 0.15.0, display text.
-            Absent where `pluginsSupported` is true.
+            Why the cluster is not known to carry 0.15.0, display text:
+            its definitions are of an earlier release, or it reported
+            none. Absent where `pluginsSupported` is true.
     BotPlugin:
       type: object
       required: [name, ref, repository, version, enabled, states]
@@ -12009,6 +12230,40 @@ components:
           description: The watched namespaces another release holds, or none does.
           items:
             type: string
+        definitions:
+          type: object
+          description: >-
+            The cluster's definitions of interface 1 (cluster-connection
+            REP-12). Absent where the connector could not read the
+            release of all four declared kinds; garam then does not know
+            the cluster's release.
+          required: [release]
+          properties:
+            release:
+              type: string
+              pattern: '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+              description: >-
+                The lowest release of interface 1's v1alpha1 the
+                definitions of the declared kinds carry. garam writes a
+                Bot's `spec.plugins` and `spec.workspaceRestart` to the
+                instance only where it is 0.15.0 or later.
+        trustPolicyAccess:
+          type: string
+          enum: [none, read, write]
+          description: >-
+            The right the connector's installer gave it on its cluster's
+            TrustPolicy (cluster-connection REP-13). A report without it,
+            an older connector's among them, is answered as `none`. Only
+            where it is `write` does the connector make its cluster's
+            policy hold the organization's trusted signers
+            (`putTrustPolicy`).
+        trustPolicy:
+          $ref: '#/components/schemas/TrustPolicySpec'
+          description: >-
+            The cluster's TrustPolicy named default, as the connector read
+            it, where `trustPolicyAccess` is `read` or `write` and the
+            cluster holds one. Display data: the policy in force, set by
+            the cluster's operator, never the organization's setting.
     DeclarationOutcome:
       type: object
       description: What the connector made of one declaration placed on this instance.

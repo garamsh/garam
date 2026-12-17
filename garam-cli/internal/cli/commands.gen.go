@@ -1085,6 +1085,40 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getTrustPolicy", Method: "GET", Path: "/v1/orgs/{org}/trust-policy",
+		Words: []string{"trust-policy"}, Verb: "get", Short: "Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"instance", "name", "access", "trustPolicy.requireSignature"},
+		Rows:    "instances",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetTrustPolicyRequest(server, path[0])
+		},
+	},
+	{
+		ID: "putTrustPolicy", Method: "PUT", Path: "/v1/orgs/{org}/trust-policy",
+		Words: []string{"trust-policy"}, Verb: "put", Short: "Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "requireSignature", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "cosign", In: "body", Kind: "json", Required: false, Help: ""},
+			{Name: "notation", In: "body", Kind: "json", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"instance", "name", "access", "trustPolicy.requireSignature"},
+		Rows:     "instances",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutTrustPolicyRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "deleteTrustPolicy", Method: "DELETE", Path: "/v1/orgs/{org}/trust-policy",
+		Words: []string{"trust-policy"}, Verb: "delete", Short: "Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteTrustPolicyRequest(server, path[0])
+		},
+	},
+	{
 		ID: "getBotUsage", Method: "GET", Path: "/v1/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the stops of the organization's bots this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

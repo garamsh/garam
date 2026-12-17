@@ -133,19 +133,19 @@ func (e AppRegistrationInstances) Valid() bool {
 
 // Defines values for AuditRecordKind.
 const (
-	Denial         AuditRecordKind = "denial"
-	DenialOverflow AuditRecordKind = "denial-overflow"
-	Write          AuditRecordKind = "write"
+	AuditRecordKindDenial         AuditRecordKind = "denial"
+	AuditRecordKindDenialOverflow AuditRecordKind = "denial-overflow"
+	AuditRecordKindWrite          AuditRecordKind = "write"
 )
 
 // Valid indicates whether the value is a known member of the AuditRecordKind enum.
 func (e AuditRecordKind) Valid() bool {
 	switch e {
-	case Denial:
+	case AuditRecordKindDenial:
 		return true
-	case DenialOverflow:
+	case AuditRecordKindDenialOverflow:
 		return true
-	case Write:
+	case AuditRecordKindWrite:
 		return true
 	default:
 		return false
@@ -1031,6 +1031,27 @@ func (e InstanceKeyState) Valid() bool {
 	}
 }
 
+// Defines values for InstanceTrustPolicyAccess.
+const (
+	InstanceTrustPolicyAccessNone  InstanceTrustPolicyAccess = "none"
+	InstanceTrustPolicyAccessRead  InstanceTrustPolicyAccess = "read"
+	InstanceTrustPolicyAccessWrite InstanceTrustPolicyAccess = "write"
+)
+
+// Valid indicates whether the value is a known member of the InstanceTrustPolicyAccess enum.
+func (e InstanceTrustPolicyAccess) Valid() bool {
+	switch e {
+	case InstanceTrustPolicyAccessNone:
+		return true
+	case InstanceTrustPolicyAccessRead:
+		return true
+	case InstanceTrustPolicyAccessWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvitationCreateRole.
 const (
 	InvitationCreateRoleAdmin  InvitationCreateRole = "admin"
@@ -1787,6 +1808,27 @@ func (e ReportConnectorMode) Valid() bool {
 	}
 }
 
+// Defines values for ReportConnectorTrustPolicyAccess.
+const (
+	ReportConnectorTrustPolicyAccessNone  ReportConnectorTrustPolicyAccess = "none"
+	ReportConnectorTrustPolicyAccessRead  ReportConnectorTrustPolicyAccess = "read"
+	ReportConnectorTrustPolicyAccessWrite ReportConnectorTrustPolicyAccess = "write"
+)
+
+// Valid indicates whether the value is a known member of the ReportConnectorTrustPolicyAccess enum.
+func (e ReportConnectorTrustPolicyAccess) Valid() bool {
+	switch e {
+	case ReportConnectorTrustPolicyAccessNone:
+		return true
+	case ReportConnectorTrustPolicyAccessRead:
+		return true
+	case ReportConnectorTrustPolicyAccessWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportedObjectKind.
 const (
 	ReportedObjectKindBot            ReportedObjectKind = "Bot"
@@ -2463,10 +2505,10 @@ type BotPluginWrite struct {
 type BotPlugins struct {
 	Plugins []BotPlugin `json:"plugins"`
 
-	// PluginsSupported Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098). A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken.
+	// PluginsSupported Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098): its latest report's `connector.definitions.release` (cluster-connection REP-12) is that or later, or, for the platform's default cluster where the report names no release, the deployment says so. A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken.
 	PluginsSupported bool `json:"pluginsSupported"`
 
-	// PluginsUnsupportedReason Why the cluster is not known to carry 0.15.0, display text. Absent where `pluginsSupported` is true.
+	// PluginsUnsupportedReason Why the cluster is not known to carry 0.15.0, display text: its definitions are of an earlier release, or it reported none. Absent where `pluginsSupported` is true.
 	PluginsUnsupportedReason *string `json:"pluginsUnsupportedReason,omitempty"`
 
 	// RestartRequired Whether a plugin is `RestartRequired` in a workspace and no restart was asked since the latest one observed.
@@ -3769,6 +3811,24 @@ type InstanceReportView struct {
 	Report        *InstanceReport `json:"report"`
 }
 
+// InstanceTrustPolicy One instance's access to its cluster's TrustPolicy and the policy it read, as its latest report says (cluster-connection REP-13).
+type InstanceTrustPolicy struct {
+	// Access The connector's right on its cluster's TrustPolicy; `none` where its report does not say.
+	Access InstanceTrustPolicyAccess `json:"access"`
+
+	// Instance The instance's GRN.
+	Instance string `json:"instance"`
+
+	// Name The instance's name.
+	Name string `json:"name"`
+
+	// TrustPolicy The cluster's policy as the connector read it, display data. Absent where the access is `none` or the cluster holds none.
+	TrustPolicy *TrustPolicySpec `json:"trustPolicy,omitempty"`
+}
+
+// InstanceTrustPolicyAccess The connector's right on its cluster's TrustPolicy; `none` where its report does not say.
+type InstanceTrustPolicyAccess string
+
 // Invitation defines model for Invitation.
 type Invitation struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -5018,16 +5078,31 @@ type RegistryType struct {
 // ReportConnector defines model for ReportConnector.
 type ReportConnector struct {
 	// ClaimedElsewhere The watched namespaces another release holds, or none does.
-	ClaimedElsewhere *[]string           `json:"claimedElsewhere,omitempty"`
-	Mode             ReportConnectorMode `json:"mode"`
+	ClaimedElsewhere *[]string `json:"claimedElsewhere,omitempty"`
+
+	// Definitions The cluster's definitions of interface 1 (cluster-connection REP-12). Absent where the connector could not read the release of all four declared kinds; garam then does not know the cluster's release.
+	Definitions *struct {
+		// Release The lowest release of interface 1's v1alpha1 the definitions of the declared kinds carry. garam writes a Bot's `spec.plugins` and `spec.workspaceRestart` to the instance only where it is 0.15.0 or later.
+		Release string `json:"release"`
+	} `json:"definitions,omitempty"`
+	Mode ReportConnectorMode `json:"mode"`
 
 	// Namespaces The namespaces the connector acts in.
 	Namespaces []string `json:"namespaces"`
-	Version    string   `json:"version"`
+
+	// TrustPolicy The cluster's TrustPolicy named default, as the connector read it, where `trustPolicyAccess` is `read` or `write` and the cluster holds one. Display data: the policy in force, set by the cluster's operator, never the organization's setting.
+	TrustPolicy *TrustPolicySpec `json:"trustPolicy,omitempty"`
+
+	// TrustPolicyAccess The right the connector's installer gave it on its cluster's TrustPolicy (cluster-connection REP-13). A report without it, an older connector's among them, is answered as `none`. Only where it is `write` does the connector make its cluster's policy hold the organization's trusted signers (`putTrustPolicy`).
+	TrustPolicyAccess *ReportConnectorTrustPolicyAccess `json:"trustPolicyAccess,omitempty"`
+	Version           string                            `json:"version"`
 }
 
 // ReportConnectorMode defines model for ReportConnector.Mode.
 type ReportConnectorMode string
+
+// ReportConnectorTrustPolicyAccess The right the connector's installer gave it on its cluster's TrustPolicy (cluster-connection REP-13). A report without it, an older connector's among them, is answered as `none`. Only where it is `write` does the connector make its cluster's policy hold the organization's trusted signers (`putTrustPolicy`).
+type ReportConnectorTrustPolicyAccess string
 
 // ReportedObject One object of a declared kind the connector reported. A cluster-owned one is shown read-only, with the cluster as its source.
 type ReportedObject struct {
@@ -5244,6 +5319,45 @@ type TokenExchangeResponse struct {
 
 // TokenExchangeResponseIssuedTokenType defines model for TokenExchangeResponse.IssuedTokenType.
 type TokenExchangeResponseIssuedTokenType string
+
+// TrustPolicySpec Trusted signers of workspace plugins and images, in the form of the spec of mvmd's cluster-scoped TrustPolicy (mvmd.garam.sh/v1alpha1) named default, and whether a signature is required (cluster-connection DECL-17). Keys, certificates and identities are public; it holds no secret.
+type TrustPolicySpec struct {
+	Cosign *struct {
+		// Identities Keyless signers, a Fulcio certificate's issuer and subject, each exact or a regular expression.
+		Identities *[]struct {
+			Issuer        *string `json:"issuer,omitempty"`
+			IssuerRegExp  *string `json:"issuerRegExp,omitempty"`
+			Subject       *string `json:"subject,omitempty"`
+			SubjectRegExp *string `json:"subjectRegExp,omitempty"`
+		} `json:"identities,omitempty"`
+
+		// PublicKeys PEM public keys, each trusted alone.
+		PublicKeys *[]string `json:"publicKeys,omitempty"`
+
+		// TrustedRoot A Sigstore trusted root in JSON; absent means the public-good root.
+		TrustedRoot *string `json:"trustedRoot,omitempty"`
+	} `json:"cosign,omitempty"`
+	Notation *struct {
+		// Certificates PEM certificates a signature's chain must reach.
+		Certificates *[]string `json:"certificates,omitempty"`
+
+		// Identities "*" or "x509.subject: <distinguished name>".
+		Identities *[]string `json:"identities,omitempty"`
+	} `json:"notation,omitempty"`
+	RequireSignature *bool `json:"requireSignature,omitempty"`
+}
+
+// TrustPolicyView An organization's trusted signers and, for each of its instances, whether the organization's setting reaches that instance's cluster.
+type TrustPolicyView struct {
+	// Editable Whether an instance of the organization last reported `trustPolicyAccess` `write`, so the setting reaches a cluster. A screen offers editing only where it is true; elsewhere it shows each cluster's policy as set by the cluster's operator.
+	Editable bool `json:"editable"`
+
+	// Instances The organization's instances that have reported, each as its latest report says.
+	Instances []InstanceTrustPolicy `json:"instances"`
+
+	// TrustPolicy The organization's trusted signers; null where it keeps none.
+	TrustPolicy *TrustPolicySpec `json:"trustPolicy"`
+}
 
 // User defines model for User.
 type User struct {
@@ -6081,6 +6195,9 @@ type ReviseBotSoulJSONRequestBody = BotSoul
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
+
+// PutTrustPolicyJSONRequestBody defines body for PutTrustPolicy for application/json ContentType.
+type PutTrustPolicyJSONRequestBody = TrustPolicySpec
 
 // GiveWorkJSONRequestBody defines body for GiveWork for application/json ContentType.
 type GiveWorkJSONRequestBody = WorkDraft
@@ -8968,6 +9085,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
 	TransferOrgOwnership(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteTrustPolicy Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
+	//
+	// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/trust-policy (the `DeleteTrustPolicy` operationId).
+	DeleteTrustPolicy(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTrustPolicy Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.
+	//
+	// The trusted signers of workspace plugins and images the organization keeps for its clusters (cluster-connection DECL-17, garam-bot ADR 0098), and, for each of its instances, the access its connector reported on its cluster's TrustPolicy and the policy it read there (REP-13). A cluster whose access is `read` keeps the policy its operator set, which a screen shows as such. Authorized as `iam:org.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/trust-policy (the `GetTrustPolicy` operationId).
+	GetTrustPolicy(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutTrustPolicyWithBody Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+	//
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+	PutTrustPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutTrustPolicy Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+	//
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+	PutTrustPolicy(ctx context.Context, org Org, body PutTrustPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListWorkItems List what a member or bot has been given. Requires `iam:work.read`.
 	//
@@ -15388,6 +15537,78 @@ func (c *Client) TransferOrgOwnershipWithBody(ctx context.Context, org Org, cont
 // Corresponds with POST /v1/orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
 func (c *Client) TransferOrgOwnership(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTransferOrgOwnershipRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteTrustPolicy Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
+//
+// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+//
+// Corresponds with DELETE /v1/orgs/{org}/trust-policy (the `DeleteTrustPolicy` operationId).
+func (c *Client) DeleteTrustPolicy(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteTrustPolicyRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTrustPolicy Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.
+//
+// The trusted signers of workspace plugins and images the organization keeps for its clusters (cluster-connection DECL-17, garam-bot ADR 0098), and, for each of its instances, the access its connector reported on its cluster's TrustPolicy and the policy it read there (REP-13). A cluster whose access is `read` keeps the policy its operator set, which a screen shows as such. Authorized as `iam:org.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/trust-policy (the `GetTrustPolicy` operationId).
+func (c *Client) GetTrustPolicy(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTrustPolicyRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutTrustPolicyWithBody Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+//
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+func (c *Client) PutTrustPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutTrustPolicyRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutTrustPolicy Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+//
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+func (c *Client) PutTrustPolicy(ctx context.Context, org Org, body PutTrustPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutTrustPolicyRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -28116,6 +28337,121 @@ func NewTransferOrgOwnershipRequestWithBody(server string, org Org, contentType 
 	return req, nil
 }
 
+// NewDeleteTrustPolicyRequest constructs an http.Request for the DeleteTrustPolicy method
+func NewDeleteTrustPolicyRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/trust-policy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTrustPolicyRequest constructs an http.Request for the GetTrustPolicy method
+func NewGetTrustPolicyRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/trust-policy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutTrustPolicyRequest calls the generic PutTrustPolicy builder with application/json body
+func NewPutTrustPolicyRequest(server string, org Org, body PutTrustPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutTrustPolicyRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewPutTrustPolicyRequestWithBody constructs an http.Request for the PutTrustPolicy method, with any body, and a specified content type
+func NewPutTrustPolicyRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/trust-policy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListWorkItemsRequest constructs an http.Request for the ListWorkItems method
 func NewListWorkItemsRequest(server string, org Org, params *ListWorkItemsParams) (*http.Request, error) {
 	var err error
@@ -31997,6 +32333,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/transfer-ownership (the `TransferOrgOwnership` operationId).
 	TransferOrgOwnershipWithResponse(ctx context.Context, org Org, body TransferOrgOwnershipJSONRequestBody, reqEditors ...RequestEditorFn) (*TransferOrgOwnershipResponse, error)
+
+	// DeleteTrustPolicyWithResponse Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
+	//
+	// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/trust-policy (the `DeleteTrustPolicy` operationId).
+	DeleteTrustPolicyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*DeleteTrustPolicyResponse, error)
+
+	// GetTrustPolicyWithResponse Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.
+	//
+	// The trusted signers of workspace plugins and images the organization keeps for its clusters (cluster-connection DECL-17, garam-bot ADR 0098), and, for each of its instances, the access its connector reported on its cluster's TrustPolicy and the policy it read there (REP-13). A cluster whose access is `read` keeps the policy its operator set, which a screen shows as such. Authorized as `iam:org.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/trust-policy (the `GetTrustPolicy` operationId).
+	GetTrustPolicyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetTrustPolicyResponse, error)
+
+	// PutTrustPolicyWithBodyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+	//
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+	PutTrustPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutTrustPolicyResponse, error)
+
+	// PutTrustPolicyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+	//
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+	PutTrustPolicyWithResponse(ctx context.Context, org Org, body PutTrustPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutTrustPolicyResponse, error)
 
 	// ListWorkItemsWithResponse List what a member or bot has been given. Requires `iam:work.read`.
 	//
@@ -49846,6 +50218,213 @@ func (r TransferOrgOwnershipResponse) ContentType() string {
 	return ""
 }
 
+type DeleteTrustPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteTrustPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteTrustPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteTrustPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteTrustPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteTrustPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteTrustPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteTrustPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteTrustPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTrustPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrustPolicyView
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTrustPolicyResponse) GetJSON200() *TrustPolicyView {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetTrustPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetTrustPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetTrustPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetTrustPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTrustPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTrustPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTrustPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTrustPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutTrustPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TrustPolicyView
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutTrustPolicyResponse) GetJSON200() *TrustPolicyView {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutTrustPolicyResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutTrustPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutTrustPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutTrustPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutTrustPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutTrustPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutTrustPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutTrustPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutTrustPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListWorkItemsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -56143,6 +56722,66 @@ func (c *ClientWithResponses) TransferOrgOwnershipWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseTransferOrgOwnershipResponse(rsp)
+}
+
+// DeleteTrustPolicyWithResponse Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
+//
+// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/trust-policy (the `DeleteTrustPolicy` operationId).
+func (c *ClientWithResponses) DeleteTrustPolicyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*DeleteTrustPolicyResponse, error) {
+	rsp, err := c.DeleteTrustPolicy(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteTrustPolicyResponse(rsp)
+}
+
+// GetTrustPolicyWithResponse Read the organization's trusted signers and what each of its clusters reports of its own. Requires the `member` role.
+//
+// The trusted signers of workspace plugins and images the organization keeps for its clusters (cluster-connection DECL-17, garam-bot ADR 0098), and, for each of its instances, the access its connector reported on its cluster's TrustPolicy and the policy it read there (REP-13). A cluster whose access is `read` keeps the policy its operator set, which a screen shows as such. Authorized as `iam:org.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/trust-policy (the `GetTrustPolicy` operationId).
+func (c *ClientWithResponses) GetTrustPolicyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetTrustPolicyResponse, error) {
+	rsp, err := c.GetTrustPolicy(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTrustPolicyResponse(rsp)
+}
+
+// PutTrustPolicyWithBodyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+//
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+func (c *ClientWithResponses) PutTrustPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutTrustPolicyResponse, error) {
+	rsp, err := c.PutTrustPolicyWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutTrustPolicyResponse(rsp)
+}
+
+// PutTrustPolicyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
+//
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/trust-policy (the `PutTrustPolicy` operationId).
+func (c *ClientWithResponses) PutTrustPolicyWithResponse(ctx context.Context, org Org, body PutTrustPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutTrustPolicyResponse, error) {
+	rsp, err := c.PutTrustPolicy(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutTrustPolicyResponse(rsp)
 }
 
 // ListWorkItemsWithResponse List what a member or bot has been given. Requires `iam:work.read`.
@@ -70692,6 +71331,171 @@ func ParseTransferOrgOwnershipResponse(rsp *http.Response) (*TransferOrgOwnershi
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteTrustPolicyResponse parses an HTTP response from a DeleteTrustPolicyWithResponse call
+func ParseDeleteTrustPolicyResponse(rsp *http.Response) (*DeleteTrustPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteTrustPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTrustPolicyResponse parses an HTTP response from a GetTrustPolicyWithResponse call
+func ParseGetTrustPolicyResponse(rsp *http.Response) (*GetTrustPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTrustPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrustPolicyView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutTrustPolicyResponse parses an HTTP response from a PutTrustPolicyWithResponse call
+func ParsePutTrustPolicyResponse(rsp *http.Response) (*PutTrustPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutTrustPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TrustPolicyView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

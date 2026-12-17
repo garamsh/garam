@@ -90,6 +90,9 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 		rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
 		rules.any = p.cfg.Unsandboxed
 		rules.login = sb.loginHosts
+		if bot := spec.Labels[labelBotName]; p.cfg.EgressGateway != "" && bot != "" {
+			rules.gateway = &gatewayRoute{dir: p.cfg.EgressGateway, bot: bot}
+		}
 		if egress, err = startEgress(filepath.Join(l.egress, egressSocketName), rules, p.log.With("workspace", name)); err != nil {
 			cleanup()
 			return nil, fmt.Errorf("the egress proxy: %w", err)

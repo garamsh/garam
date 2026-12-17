@@ -165,6 +165,12 @@ func TestChannel_RefusesAWorkspaceThatIsNotTheConnectorsOwn(t *testing.T) {
 		})
 	}
 	assert.Empty(t, h.calls(), "no call reached a node API")
+
+	// The control: mira's own workspace, through the same channel and fake node, is served.
+	resp := call(t, peer, http.MethodPost, miraMain, "wake", nil, nil)
+	_ = resp.Body.Close()
+	assert.Equal(t, http.StatusNoContent, resp.StatusCode, "the fake node answers 204")
+	assert.Len(t, h.calls(), 1, "the connector's own workspace reached its node")
 }
 
 func TestChannel_RefusesACallNotInItsTable(t *testing.T) {
@@ -181,6 +187,12 @@ func TestChannel_RefusesACallNotInItsTable(t *testing.T) {
 		assertProblem(t, resp, v1alpha2.ProblemUnknownCall, http.StatusNotFound)
 	}
 	assert.Empty(t, h.calls(), "no call reached a node API")
+
+	// The control: a call of the table on the same workspace is served.
+	resp := call(t, peer, http.MethodGet, miraMain, "file", url.Values{"path": {"/a"}}, nil)
+	_ = resp.Body.Close()
+	assert.Equal(t, http.StatusNoContent, resp.StatusCode, "the fake node answers 204")
+	assert.Len(t, h.calls(), 1, "a call of the table reached the node")
 }
 
 func TestChannel_PassesThePortProxysHeadersButNotGaramsCredential(t *testing.T) {

@@ -222,6 +222,10 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	}
 	if s.spec.Home != nil {
 		instructions, dir = home.Prompt, home.Dir
+		// --restricted confines the file tools to the working directories, and the home's memory
+		// folder and MEMORY.md, which the prompt tells the harness to write, sit beside the task's
+		// worktree under the home's root, so the root is one of them.
+		args = append(args, "--add-dir", s.cfg.DefaultDir)
 	}
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)

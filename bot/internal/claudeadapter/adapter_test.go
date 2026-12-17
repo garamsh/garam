@@ -755,6 +755,7 @@ func TestAdapter_UnderAHomeEachTaskIsANewConversationInItsOwnWorktreeFromItsSoul
 	assert.Contains(t, prompt, "Be brief.")
 	assert.Contains(t, prompt, "- likes tea")
 	assert.Contains(t, prompt, filepath.Join(root, "memory"))
+	assert.Equal(t, root, flagValue(first.Args, "--add-dir"), "the memory folder and MEMORY.md are within reach of the file tools")
 	assert.FileExists(t, filepath.Join(root, "SOUL.md"))
 }
 

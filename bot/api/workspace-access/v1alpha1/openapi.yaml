@@ -263,7 +263,7 @@ components:
         expiresIn: { type: integer, minimum: 1, maximum: 3600, description: The seconds the token lives. }
     Code:
       type: string
-      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_bot, not_found, not_running, deleting, unsupported, waiting_for_gateway, temporarily_unavailable]
+      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_bot, not_found, not_running, deleting, unsupported, waiting_for_gateway, temporarily_unavailable, machine_limit]
       description: Names a refusal. A client keeps a code it does not know as the string it is and acts on the status.
     ErrorBody:
       type: object

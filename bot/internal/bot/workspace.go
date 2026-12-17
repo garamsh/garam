@@ -124,13 +124,15 @@ type Workspace struct {
 }
 
 // WorkspaceStatus is what the status file says of the workspace: its phase and reason as the connector
-// last answered, whether its session waits for the place's gateway, when its tokens were last written,
-// and the code of the latest refusal, never its content.
+// last answered, whether its session waits for the place's gateway, whether the place's cluster refuses
+// the create at its workspace cap (#2869), when its tokens were last written, and the code of the latest
+// refusal, never its content.
 type WorkspaceStatus struct {
 	Attachment        string          `json:"attachment"`
 	Phase             workspace.Phase `json:"phase,omitempty"`
 	Reason            string          `json:"reason,omitempty"`
 	WaitingForGateway bool            `json:"waitingForGateway,omitempty"`
+	MachineLimited    bool            `json:"machineLimited,omitempty"`
 	TokensWrittenAt   time.Time       `json:"tokensWrittenAt,omitzero"`
 	Refusal           string          `json:"refusal,omitempty"`
 	Services          []ServiceStatus `json:"services,omitempty"`
@@ -216,6 +218,9 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 		switch {
 		case err == nil:
 			retry.reset()
+			w.mu.Lock()
+			w.status.MachineLimited = false
+			w.mu.Unlock()
 			if w.wait(ctx, renewIn) {
 				acquired = false
 			}
@@ -226,6 +231,12 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 			acquired = false
 		case isRefusal && refused.Code == access.CodeWaitingForGateway:
 			// The adapter's token is written, and the session waits for the place's issuer.
+		case isRefusal && refused.Code == access.CodeMachineLimit:
+			// The place's cluster holds the workspaces it allows at most, so the create waits for a
+			// slot to free (#2869): the wait is this back-off, and nothing is reported.
+			w.mu.Lock()
+			w.status.MachineLimited = true
+			w.mu.Unlock()
 		default:
 			report(err)
 		}

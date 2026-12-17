@@ -29,6 +29,9 @@ func TestAcquire_AnswersAProvidersErrorAsInterface7MapsIt(t *testing.T) {
 		{"ErrUnsupported", fmt.Errorf("%w: egress", workspace.ErrUnsupported), http.StatusUnprocessableEntity, access.CodeUnsupported, false},
 		{"ErrConflict", fmt.Errorf("%w: the name", workspace.ErrConflict), http.StatusServiceUnavailable, access.CodeTemporarilyUnavailable, false},
 		{"ErrDeleting", fmt.Errorf("%w: the earlier incarnation", workspace.ErrDeleting), http.StatusConflict, access.CodeDeleting, true},
+		// The cluster's workspace cap (#2869): a 429 of its own code, and no Retry-After, for the
+		// Bot's back-off to space its retries.
+		{"ErrMachineLimit", fmt.Errorf("%w: ws: the cluster holds the workspaces it allows at most", workspace.ErrMachineLimit), http.StatusTooManyRequests, access.CodeMachineLimit, false},
 		{"any other failure", errors.New("the API server is down at 10.0.0.1"), http.StatusServiceUnavailable, access.CodeTemporarilyUnavailable, false},
 	}
 	for _, tt := range tests {

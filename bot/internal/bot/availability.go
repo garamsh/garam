@@ -21,6 +21,9 @@ const (
 	AvailabilityWaitingForWorkspace AvailabilityReason = "WaitingForWorkspace"
 	// AvailabilityWaitingForGateway: the place's gateway has not issued the session's model and tool tokens.
 	AvailabilityWaitingForGateway AvailabilityReason = "WaitingForGateway"
+	// AvailabilityQueued: the place's cluster holds the workspaces it allows at most, so the Bot's
+	// workspace waits for a slot to free (#2869).
+	AvailabilityQueued AvailabilityReason = "Queued"
 	// AvailabilityHarnessMismatch: the adapter runs another harness than the Bot names.
 	AvailabilityHarnessMismatch AvailabilityReason = "HarnessMismatch"
 	// AvailabilityAdapterUnavailable: the adapter is not reached, or refuses.
@@ -72,6 +75,9 @@ func availabilityReason(status Status, hasSource bool) AvailabilityReason {
 	}
 	switch status.Session.Reason {
 	case ReasonWaitingForWorkspace:
+		if status.Workspace.MachineLimited {
+			return AvailabilityQueued
+		}
 		if status.Workspace.WaitingForGateway {
 			return AvailabilityWaitingForGateway
 		}

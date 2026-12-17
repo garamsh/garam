@@ -25,4 +25,7 @@ var (
 	ErrFileTooLarge = errors.New("file too large")
 	// ErrUnsupported: a call the implementation's Capabilities exclude (NET-1, SNAP-3).
 	ErrUnsupported = errors.New("unsupported")
+	// ErrMachineLimit: the place's cluster holds the most workspaces it allows, so a create waits
+	// (#2869). The caller retries and the workspace reports it is waiting, not failed.
+	ErrMachineLimit = errors.New("machine limit reached")
 )

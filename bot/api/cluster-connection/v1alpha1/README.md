@@ -97,6 +97,10 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
   The client needs no rule of its own: the re-sent tombstone is a `delete` change for the identifier, which DECL-13 has it carry out in the claimed namespaces, and the object's marker names the identifier.
 
+- **DECL-17.** An answer MAY carry `trustPolicy`, the trusted signers of workspace plugins and images that the record's organization keeps for its clusters, in the form of the `spec` of mvmd's cluster-scoped `TrustPolicy` (`mvmd.garam.sh/v1alpha1`): `requireSignature`, `cosign` (`publicKeys`, `identities`, `trustedRoot`) and `notation` (`certificates`, `identities`). It holds keys, certificates and identities, all public, and no secret (DECL-8). It is a setting of the organization, not a declaration: it has no identifier or generation, and the latest answer carries the whole of it (release 0.11.0).
+  - A server SHOULD carry it on every answer, the full set's pages and the changes' alike, where the organization keeps one, and MUST leave it out where the organization keeps none.
+  - A client whose `trustPolicyAccess` is `write` (REP-13), and that does not report only (DECL-15), MUST make its cluster's `TrustPolicy` named `default` hold the latest one it received, creating it where the cluster holds none. Any other client MUST NOT write a `TrustPolicy`. An answer without the member changes nothing on the cluster: a client leaves the cluster's policy as it stands, so the organization's clearing its setting hands the policy back to the cluster's administrator.
+
 ## Namespace claims
 
 - **CLAIM-1.** A namespace's claim is a `coordination.k8s.io` Lease named `garam-connector-claim` in it. Its `holderIdentity` names one release of the client, as `<release-namespace>/<release-name>`, the identity the client is configured with. The claim is created and deleted by whatever installs the client: the connector chart renders it, so `helm uninstall` removes it. It has no duration and never expires.
@@ -109,7 +113,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 - **REP-1.** A report is the client's whole view, never a delta. It carries:
   - `observedAt`, when the client observed the view;
-  - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, the watched namespaces it found `claimedElsewhere`, and, where it read them, its cluster's `definitions` (REP-12);
+  - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, the watched namespaces it found `claimedElsewhere`, where it read them its cluster's `definitions` (REP-12), and its `trustPolicyAccess` with, where it read one, its cluster's `trustPolicy` (REP-13);
   - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid`, `namespaceNotWatched` or `refused`, with the generation and a message;
   - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release.
 - **REP-2.** Each object carries `apiVersion`, `kind`, `namespace`, `name`, `uid`, `owner`, `generation` and `status`. A garam-owned object also carries its `declarationId` and `orphaned`. A cluster-owned object also carries its `spec`.
@@ -121,7 +125,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 is the one exception.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), and REP-12 of release 0.10.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, and REP-13 of release 0.11.0.
+
+Release 0.11.0 (garamsh/garam#3054, garam-bot-operator ADR 0116):
+
+- **DECL-17 and REP-13, added members.** A declarations answer may carry the organization's `trustPolicy`, and a report `connector.trustPolicyAccess` and `connector.trustPolicy`. A client of 0.10.0 or earlier ignores the first (T-4) and writes no `TrustPolicy`; a server of 0.10.0 or earlier ignores the others, and a server of 0.11.0 reads a report without `trustPolicyAccess`, a client of 0.10.0 or earlier's among them, as `none`.
 
 Release 0.10.0 (garamsh/garam#3083, garam-bot-operator ADR 0115):
 
@@ -172,6 +180,10 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 - **REP-12.** A client SHOULD send `connector.definitions.release`: the release of interface 1's `v1alpha1`, the version DECL-7 names, that its cluster's definitions carry. It reads it from the annotation `bot.garam.sh/spec-release.v1alpha1` of the CustomResourceDefinition of each declared kind (interface 1 VER-1), and sends the lowest of the four. It MUST leave `definitions` out where it could not read all four, or where one carries no such annotation or one that is not a release `<major>.<minor>.<patch>` of whole numbers. The connector's own `version` says nothing of this: whatever installs the definitions may install them apart from the client and never upgrade them.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `definitions` carries no `release` or one that is not such a release.
   - A server MAY read the value to decide which fields of interface 1 it writes on this record, since a writer writes no field newer than the release the cluster's definitions carry (interface 1, §Versioning and compatibility). It MUST read a report that leaves `definitions` out as one from a cluster whose release it does not know, and MUST NOT read the value for anything else.
+
+- **REP-13.** A client SHOULD send `connector.trustPolicyAccess`, the right its installer gave it on its cluster's `TrustPolicy` (DECL-17): `none`, `read` (read alone) or `write` (read, create and update). Where it is `read` or `write` and the cluster holds a `TrustPolicy` named `default`, the client SHOULD also send that policy's `spec` as `connector.trustPolicy`, as it read it, and MUST leave the member out otherwise.
+  - A server MUST refuse, with 400 `invalid_request`, a report whose `trustPolicyAccess` is not one of the three, or that carries `trustPolicy` with an access of `none` or none sent.
+  - A server MUST read a report without `trustPolicyAccess` as `none`. It MAY read the access to decide whether the organization's setting can reach this cluster, and to say so where the setting is shown. It MUST treat `trustPolicy` as display data (REP-9): the cluster's policy is its administrator's, shown as the policy in force, and never taken as the organization's setting.
 
 ## Compatibility
 

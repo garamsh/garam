@@ -1,6 +1,7 @@
 package reference
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"fmt"
@@ -61,6 +62,8 @@ type DeclarationPage struct {
 	Full    bool     `json:"full,omitempty"`
 	More    bool     `json:"more,omitempty"`
 	Changes []Change `json:"changes"`
+	// TrustPolicy is the organization's trusted signers (DECL-17), absent where it keeps none.
+	TrustPolicy json.RawMessage `json:"trustPolicy,omitempty"`
 }
 
 // declaredObject is DeclaredObject of openapi.yaml: what DECL-7 lets a declaration carry, and no more.
@@ -95,6 +98,8 @@ func (s *Server) watchDeclarations(w http.ResponseWriter, r *http.Request) error
 	held := time.NewTimer(time.Duration(wait) * time.Second)
 	defer held.Stop()
 	expired := false
+	var carried json.RawMessage
+	first := true
 	for {
 		s.mu.Lock()
 		c, err := s.authenticate(r)
@@ -107,9 +112,14 @@ func (s *Server) watchDeclarations(w http.ResponseWriter, r *http.Request) error
 			s.mu.Unlock()
 			return err
 		}
+		page.TrustPolicy = c.trustPolicy
+		if first {
+			carried, first = page.TrustPolicy, false
+		}
 		wake := c.wake
 		s.mu.Unlock()
-		if page.Full || len(page.Changes) > 0 || expired {
+		// A changed trustPolicy (DECL-17) is answered at once, as a change is.
+		if page.Full || len(page.Changes) > 0 || expired || !bytes.Equal(carried, page.TrustPolicy) {
 			writeJSON(w, http.StatusOK, page)
 			return nil
 		}

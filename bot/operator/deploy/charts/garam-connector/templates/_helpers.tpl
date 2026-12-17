@@ -289,3 +289,15 @@ those its own is refused as.
 true
 {{- end -}}
 {{- end -}}
+
+{{/*
+The connector's right on the cluster's TrustPolicy (operator ADR 0116): none, read or write, refused
+otherwise.
+*/}}
+{{- define "garam-connector.trustPolicyAccess" -}}
+{{- $access := .Values.connector.trustPolicy.access | default "none" -}}
+{{- if not (has $access (list "none" "read" "write")) -}}
+{{- fail (printf "connector.trustPolicy.access must be none, read or write, and is %q" $access) -}}
+{{- end -}}
+{{- $access -}}
+{{- end -}}

@@ -3,6 +3,7 @@ package declaration
 import (
 	"context"
 	"errors"
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -43,6 +44,12 @@ type Objects interface {
 	// CustomResourceDefinition carries (interface 1 VER-1), the empty string where it carries none. A kind
 	// whose definition the connector may not read, or that the cluster does not hold, is left out.
 	DefinitionReleases(ctx context.Context) (map[string]string, error)
+	// TrustPolicy reads the spec of the cluster's TrustPolicy named default, and false where the cluster
+	// holds none (DECL-17).
+	TrustPolicy(ctx context.Context) (connection.TrustPolicySpec, bool, error)
+	// WriteTrustPolicy makes the cluster's TrustPolicy named default hold spec, creating it where the
+	// cluster holds none.
+	WriteTrustPolicy(ctx context.Context, spec connection.TrustPolicySpec) error
 }
 
 var (

@@ -120,6 +120,38 @@ subjects:
     name: {{ .Release.Name }}-connector
     namespace: {{ .Release.Namespace }}
 {{- end }}
+{{- $trustPolicy := include "garam-connector.trustPolicyAccess" . }}
+{{- if and (ne $trustPolicy "none") (include "garam-connector.garamOn" .) }}
+---
+# The connector's right on the cluster's TrustPolicy (operator ADR 0116, cluster-connection REP-13 and
+# DECL-17): read reports it to garam, and write lets the connector write the organization's trusted
+# signers. Its administrator gives it in connector.trustPolicy.access.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-connector-trust-policy
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [mvmd.garam.sh]
+    resources: [trustpolicies]
+    verbs: {{ if eq $trustPolicy "write" }}[get, list, watch, create, update]{{ else }}[get, list, watch]{{ end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-connector-trust-policy
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-connector-trust-policy
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-connector
+    namespace: {{ .Release.Namespace }}
+{{- end }}
 {{- end }}
 {{- range $namespace := $watched }}
 ---

@@ -118,7 +118,6 @@ type's names.
 | `iam` | `group` | user/bot bundle | `grn:acme/iam/group/eng` |
 | `iam` | `project` | unit of work | `grn:acme/iam/project/frontend` |
 | `iam` | `operator` | provisions bots from outside (ADR-0012); registered by its organization, which supplies the identifier (ADR-0045) | `grn:acme/iam/operator/field-one` |
-| `iam` | `supervisor` | ran one bot on a standalone host; garam keeps none since [ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md), and the policy manifests drop the type with #3081 | `grn:acme/iam/supervisor/0a1b2c3d4e5f6071` |
 | `iam` | `app` | a system that connects to garam, registered by the platform under `root` or by an organization, its identifier a slug unique across every owner (built, garam-server's `platform/internal/app`, ADR-0192; registration by an organization planned, #2083) | `grn:root/iam/app/garam-bot-connector` |
 | `iam` | `installation` | one app installed in one organization, its identifier the app's slug; the principal of the grants its install wrote (the record built, garam-server's `platform/internal/app`; its grants planned, ADR-0192) | `grn:acme/iam/installation/garam-bot-connector` |
 | `iam` | `instance` | one running copy of an installation's app, registered with a one-time token and a key it generated; garam mints the identifier, and its installation is its parent in policy (built, garam-server's `platform/internal/app`, ADR-0192) | `grn:acme/iam/instance/5f60710a1b2c3d4e` |
@@ -130,7 +129,11 @@ The table holds exactly the types the catalogue declares, so a type
 is added here when a manifest declares one. Types the documents name
 but no manifest declares keep their status here: `cluster` is
 retired — a connected cluster's record is an `instance` of the
-connector app (ADR-0192, #2081) — and `tool`, `model-provider` and
+connector app (ADR-0192, #2081) — and so is `supervisor`, which ran
+one bot on a standalone host until garam kept none
+([ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md));
+the manifests dropped it with #3081, so a stored
+`iam/supervisor` name is refused as undeclared. `tool`, `model-provider` and
 `workspace` are planned under `iam` (ADR-0189, ADR-0180). The owner
 of `doc` and `secret` is not decided (both planned; a `secret` is a
 reference to a value an external store holds, never the value,

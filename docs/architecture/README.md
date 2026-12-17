@@ -352,8 +352,8 @@ Responsibility documents:
 - [api-surface.md](./api-surface.md) — the listeners garam serves on,
   what admits a caller to each, and what each one's specification is
   authoritative for
-- [adapter.md](./adapter.md) — what the adapter garam ships must do, and
-  what it rests on
+- [adapter.md](./adapter.md) — what an adapter between garam's message
+  API and a bot runtime must do, and what it rests on
 - [cli.md](./cli.md) — the one client CLI, the `garam` binary
   `garam-cli/` builds: how a person signs one in, how a bot runs
   it, what it keeps between runs, and what it calls
@@ -1375,13 +1375,15 @@ ADRs:
   itself; every other rule of 0161 holds for it; no migration;
   accepted, built (#1898); extends 0161; server-side
 - [0164](./adr/0164-the-policy-service-decides-a-supervisors-activation-of-the-agent-it-holds.md)
-  — the policy service decides a supervisor's activation of the bot
-  it holds: `Iam::Supervisor in [OrgMembers, Org]` carries an optional
-  `bot`, written by the caller `platform` alone, is a principal of
-  `iam:bot.activate` alone, and the system policy
-  `supervisor-bot-activate` permits it where the resource is that
-  bot; no `permit` of an organization reaches it; accepted, built in
-  the policy service (#1905); corrects row 6 of 0146's inventory; superseded by 0337
+  — the policy service decided a supervisor's activation of the bot
+  it held: a supervisor entity in its organization's members carried
+  an optional `bot`, written by the caller `platform` alone, was a
+  principal of `iam:bot.activate` alone, and a system policy permitted
+  it where the resource was that bot; no `permit` of an organization
+  reached it; accepted, built in the policy service (#1905); the
+  entity, its system policy and its GRN type left the manifests and
+  the catalogue with #3081; corrects row 6 of 0146's inventory;
+  superseded by 0337
 - [0165](./adr/0165-every-request-that-changes-a-fed-entity-answers-after-its-delivery-by-the-marks-its-own-write-raised.md)
   — every request whose write raises an outbox mark waits on those
   marks, read by their kind's state function under one bound and
@@ -2506,5 +2508,5 @@ ADRs:
   revocation, `exchangeToken`, the supervisor's credential and `garam_st_` tokens
   go with no alias, and garam-server drops their tables; a bot a
   supervisor held stays fenced, recorded credential events stay
-  readable, and the policy manifests follow (#3081); supersedes 0082,
+  readable, and the policy manifests followed (#3081); supersedes 0082,
   0111 and 0164, and 0100 and 0328 in part; accepted (#3062)

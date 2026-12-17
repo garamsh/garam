@@ -470,7 +470,7 @@ here.
   [adapter.md](../adapter.md), [api-surface.md](../api-surface.md),
   garam-server's `deployment-contract.md`,
   [overview.md](../overview.md), garam-server's `domains.md`,
-  [organizations.md](../organizations.md),
+  garam-server's `organizations.md`,
   garam-server's `web-app.md`, and
   [certificate-authorities.md](https://github.com/garamsh/garam/blob/c551f13ef50301340a755bee6350c2d446287965/docs/architecture/certificate-authorities.md), which
   is deleted with the authorities (rule 5).

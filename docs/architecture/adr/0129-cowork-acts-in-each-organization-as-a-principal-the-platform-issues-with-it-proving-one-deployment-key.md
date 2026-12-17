@@ -209,7 +209,7 @@ the key and revokes the principal.**
 - The responsibility documents this changes are paired in this pull
   request: `cowork.md`,
   [machine-identity.md](../machine-identity.md),
-  [organizations.md](../organizations.md),
+  garam-server's `organizations.md`,
   garam-server's `authz.md`, garam-server's `messaging.md`,
   garam-server's `audit.md`, [api-surface.md](../api-surface.md) and
   [grn-model.md](../grn-model.md).

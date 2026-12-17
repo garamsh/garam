@@ -39,8 +39,15 @@ affected:
 # moves it in a diff a reviewer reads (#775, #777).
 TEMPLATE_SYNCED := 3d0c87aaf8d363fc304df45a588928febc97097a
 
+# The template paths this repository leaves out on purpose, each for a
+# reason a reader can check: template-diff reports them as omitted
+# rather than absent, so an absent path still stands out as one nobody
+# chose to drop. docs/convention/stack-rust.md goes because garam holds
+# no Rust since the policy service moved to garam-server (#3075).
+TEMPLATE_OMITTED := docs/convention/stack-rust.md
+
 template-diff:
-	@TEMPLATE_SYNCED='$(TEMPLATE_SYNCED)' tooling/template-diff.sh
+	@TEMPLATE_SYNCED='$(TEMPLATE_SYNCED)' TEMPLATE_OMITTED='$(TEMPLATE_OMITTED)' tooling/template-diff.sh
 
 # Q reaches awk through the environment and never through the command
 # text, so a phrase holding a quote is searched for rather than run.

@@ -71,12 +71,11 @@ are that, and each is read off an artifact rather than judged:
   run's annotation names the account rather than the diff. Both halves
   are read off the run.
 - **No workflow watches the base.** Every workflow that runs on
-  `pull_request` — `ci.yml` and `images.yml` — carries a `branches:`
-  list (`[main, dev, "goal/**"]` in `ci.yml`, `[main, dev]` in
-  `images.yml`), which selects a pull request by the branch it
-  targets, so a pull request into any other branch starts nothing.
-  The filter is read off those two files and the base off the pull
-  request.
+  `pull_request` — `ci.yml` and `bot-ci.yml` — carries a `branches:`
+  list (`[main, dev, "goal/**"]` in both), which selects a pull
+  request by the branch it targets, so a pull request into any other
+  branch starts nothing. The filter is read off those two files and
+  the base off the pull request.
 
 In either state the PM may merge on a local run that:
 

@@ -11,7 +11,12 @@
 # is reported rather than skipped, which is how a directory the template
 # grows arrives without an edit to this file.
 #
-# TEMPLATE_SYNCED arrives in the environment; the Makefile holds it.
+# A path absent here that TEMPLATE_OMITTED names was dropped on purpose
+# and is reported as omitted; any other absent path is reported as
+# absent, since nothing says it was meant to go.
+#
+# TEMPLATE_SYNCED and TEMPLATE_OMITTED arrive in the environment; the
+# Makefile holds them.
 
 git fetch template --quiet || exit
 git merge-base --is-ancestor "$TEMPLATE_SYNCED" template/main \
@@ -24,7 +29,13 @@ for p in $paths; do
 	hist="$(git log --format='%H' --no-renames --raw --abbrev=40 template/main -- "$p")"
 	test "$(printf '%s\n' "$hist" | awk 'NF>1{print $4; exit}')" = "$(git rev-parse "template/main:$p")" \
 		|| { echo "template-diff: $p: the newest commit touching it does not carry the blob template/main holds — the history parse below is reading the wrong field"; exit 1; }
-	ours="$(git rev-parse -q --verify "HEAD:$p")" || { printf '  absent here  %s\n' "$p"; continue; }
+	ours="$(git rev-parse -q --verify "HEAD:$p")" || {
+		case " $TEMPLATE_OMITTED " in
+		*" $p "*) printf '  omitted      %s\n' "$p" ;;
+		*) printf '  absent here  %s\n' "$p" ;;
+		esac
+		continue
+	}
 	base="$(printf '%s\n' "$hist" | awk -v ours="$ours" 'NF==1{c=$0} $4==ours{print c; exit}')"
 	if test -z "$base"; then
 		adapted=$((adapted+1))

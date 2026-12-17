@@ -206,7 +206,7 @@ Each image is published to one repository, holding its release and development i
 | Connector | `build/connector.Dockerfile` | `garam/bot/operator-connector` |
 | Tool proxy | `build/tool-proxy.Dockerfile` | `garam/bot/operator-tool-proxy` |
 
-A deployment references an image as `<repository>:<tag>@sha256:<digest>`. `docs/architecture/delivery.md` states the tag forms, how each image is published, and whether these repositories exist yet. This file claims no tag in them. Each release is a `bot/operator/v<version>` release of `garamsh/garam`, whose notes list every image it published by digest and its chart (operator ADR 0118).
+A deployment references an image as `<repository>:<tag>@sha256:<digest>`. `docs/architecture/delivery.md` states the tag forms, how each image is published, and whether these repositories exist yet. This file claims no tag in them. Each release is the `operator release` run for a `bot/operator/v<version>` tag of `garamsh/garam`, whose release notes, in the run's summary and its `release-notes` artifact, list every image it published by digest and its chart (operator ADR 0118).
 
 ## Requirements for contributing
 

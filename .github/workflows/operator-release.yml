@@ -8,9 +8,10 @@ name: operator release
 # garam/bot/claude-code; and the connector chart to garam/charts/garam-connector. Every one is
 # tagged with the version its git tag names without the bot/operator/v, from a
 # bot/operator/v0.1.0-dev.N, bot/operator/v0.1.0-rc.N or bot/operator/v0.1.0 tag on main (operator
-# ADR 0051, ADR 0081, operator/docs/architecture/delivery.md). Then it creates the tag's release,
-# whose notes list each image as <repository>:<tag>@sha256:<digest> and the chart's reference and
-# digest. Modelled on the in-house agent's release workflow
+# ADR 0051, ADR 0081, operator/docs/architecture/delivery.md). Then it writes the release notes,
+# which list each image as <repository>:<tag>@sha256:<digest> and the chart's reference and digest,
+# to the run's summary and to the run's artifact release-notes; it creates no GitHub release, since
+# releases go out on garam.sh, not GitHub Releases. Modelled on the in-house agent's release workflow
 # (garamsh/garam-bot@b3c05c2:.github/workflows/release.yml), which garam's shares
 # (garamsh/garam@9a3f8a6:.github/workflows/release.yml, its ADR-0039).
 #
@@ -265,33 +266,37 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   # The release notes: each reference the registry answered, so an organization installs from the
-  # notes and the registry alone (ADR 0118). A job of its own, because it is the only thing that
-  # writes back to the repository. It runs only once every image and the chart are published and read
-  # back. A -dev.N or -rc.N release is a pre-release, and no operator release is marked latest, which
-  # is garam's own `v*` release's place.
+  # notes and the registry alone (ADR 0118). A job of its own, run only once every image and the chart
+  # are published and read back. The notes go to the run's summary and to the run's artifact
+  # release-notes, and nowhere on GitHub Releases: releases go out on garam.sh, not GitHub. The job
+  # writes nothing back to the repository and checks nothing out, so it holds no permission and runs
+  # in the empty workspace rather than in bot/operator.
   release:
     needs: publish
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    permissions: {}
+    defaults:
+      run:
+        working-directory: .
     steps:
-      - id: marks
-        env:
+      - env:
           VERSION: ${{ needs.publish.outputs.version }}
+          REGISTRY: ${{ needs.publish.outputs.registry }}
+          REFERENCES: ${{ needs.publish.outputs.references }}
         run: |
           set -euo pipefail
-          if [[ "$VERSION" == *-* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+          mkdir -p release-notes
+          notes="release-notes/operator-$VERSION.md"
+          {
+            printf '# The operator %s\n\n' "$VERSION"
+            printf 'Installed from the registry by\n`helm install <release> oci://%s/garam/charts/garam-connector --version %s`\n' "$REGISTRY" "$VERSION"
+            printf 'with these references as the `images` values of the chart (bot/operator/README.md):\n\n'
+            printf '%s' "$REFERENCES"
+          } > "$notes"
+          cat "$notes" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          prerelease: ${{ steps.marks.outputs.prerelease }}
-          make_latest: false
-          body: |
-            The operator ${{ needs.publish.outputs.version }}, installed from the registry by
-            `helm install <release> oci://${{ needs.publish.outputs.registry }}/garam/charts/garam-connector --version ${{ needs.publish.outputs.version }}`
-            with these references as the chart's `images` values (bot/operator/README.md):
-
-            ${{ needs.publish.outputs.references }}
+          name: release-notes
+          path: release-notes/
+          if-no-files-found: error
+          retention-days: 90

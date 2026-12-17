@@ -19,9 +19,11 @@ Decided for garamsh/garam#3040.
   on a `bot/v*` tag of its own, under a version of its own, and no
   such tag exists. An organization could not install from the registry
   alone.
-- The release workflow left the release itself to the person who
-  pushed the tag, so the digests a deployment pins were in the run's
-  step summary and nowhere an organization reads.
+- The release workflow wrote the digests a deployment pins only to
+  the run's step summary, one line per image, with no notes naming
+  the chart or how to install from them.
+- Releases go out on garam.sh, not GitHub Releases (discussion #10
+  §1-1), so the workflow must not create a GitHub release.
 - `garamsh/garam` is public: every image is built from source anyone
   can read, and none holds a credential (`delivery.md`).
 
@@ -50,11 +52,12 @@ Decided for garamsh/garam#3040.
    answer that the tag does not exist (root ADR 0232 decision 3). A
    `bot/v` release that already took the same name in a bot
    repository stops the run with nothing published.
-4. **The workflow creates the tag's release, and its notes list every
+4. **The workflow writes the release notes, and they list every
    reference** as `<repository>:<tag>@sha256:<digest>`, the chart's
-   included, each read back from the registry. A `-dev.N` or `-rc.N`
-   release is a pre-release, and no operator release is marked
-   latest, which is garam's own `v*` release's place.
+   included, each read back from the registry, with the `helm
+   install` that takes them. It writes them to the run's summary and
+   uploads them as the run's artifact `release-notes`, and creates no
+   GitHub release.
 5. **A cluster pulls anonymously.** The registry serves
    `garam/bot/operator-*`, the three bot repositories above and
    `garam/charts/garam-connector` to anyone who asks, and the chart
@@ -83,6 +86,10 @@ Decided for garamsh/garam#3040.
 - A `bot/v0.1.0` tag would collide with the operator's `0.1.0` in the
   three bot repositories; whichever comes second is refused before it
   pushes anything.
+- The notes live in the run: its summary, and the `release-notes`
+  artifact GitHub keeps for 90 days and serves only to a signed-in
+  account. Putting them where an organization reads them, on
+  garam.sh, is not decided here.
 - An organization that mirrors the images into a private registry
   gives its nodes the pull credential, in the kubelet's own registry
   configuration; the chart carries none.

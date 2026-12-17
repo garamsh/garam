@@ -61,3 +61,10 @@ func specOf(image string, class Class, place Place) workspace.Spec {
 		Egress:    slices.Clone(place.Egress),
 	}
 }
+
+// WorkspaceOf answers the name of the workspace of a Bot's attachment this release makes, and the
+// labels it carries where its provider keeps labels, for a reader outside this package that must find
+// that workspace and no other: the live channel (operator ADR 0117).
+func WorkspaceOf(r Release, bot Bot, uid, attachment string) (string, map[string]string) {
+	return string(workspaceName(r, bot, uid, attachment)), labelsOf(r, bot, uid, attachment)
+}

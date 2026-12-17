@@ -12,13 +12,15 @@ superseding ADR-0184 decisions 1, 2 and 9
 What garam declares for it, what it reports and its bots' tokens are
 the bot domain's ([bots.md](./bots.md)).
 
-Three specifications are authoritative for the wire, and this document
+Four specifications are authoritative for the wire, and this document
 states only what a client here relies on of them:
 
 - `bot/api/cluster-connection/v1alpha1/openapi.yaml`, interface 4, for
   what a connector calls (registration, the exchange, rotation, the
   declarations and the report), with `README.md` beside it for the
   behaviour;
+- `bot/api/cluster-connection/v1alpha2/README.md`, interface 4's live
+  channel, for the calls garam sends a connector;
 - `api/openapi.yaml`, tag `instance`, for what a person's client calls
   (an instance, its registration token and its keys);
 - `api/machine.yaml`, tags `identity` and `default-cluster`, for the
@@ -316,6 +318,20 @@ garam-server's `clusters.md`.
     events from the Machine API's event log and shows each bot's usage
     of a model key on the Secrets screen
     ([ADR-0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)).
+- **A connector dials garam a live channel**
+  ([ADR-0338](./adr/0338-a-connector-dials-garam-a-live-channel-that-carries-fixed-workspace-calls-garam-authorizes-the-person-and-the-connector-checks-the-workspace.md)),
+  interface 4 v1alpha2 (`bot/api/cluster-connection/v1alpha2/README.md`):
+  a WebSocket at `/cluster-connection/v1alpha2/clusters/self/channel`
+  under the record's token, carrying HTTP/2 on which garam is the
+  client. garam sends on it only the version's fixed calls on a bot's
+  workspace (wake, pause, terminal, files, ports and a port's preview),
+  after authorizing the person, and only on the channel of the record
+  the bot's declaration is placed on; the connector serves only a
+  workspace it made. It holds one channel per record, the newest
+  replacing the one before. Making, changing and deleting a workspace
+  stay declarations. The server's end is `Accept` in that package;
+  garam-server serves the route. The browser API's routes for the
+  calls are their own work.
 - **garam has no connector of a PC.** A PC is not a place garam
   places an organization's bots on: an organization's bots run on its
   cluster, and a personal bot on its owner's PC, declared there by the

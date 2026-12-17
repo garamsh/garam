@@ -1,0 +1,53 @@
+# cluster-connection v1alpha2
+
+v1alpha2 is v1alpha1 and the **live channel**: a connection the connector opens to garam and keeps open, over which garam sends the calls a person makes on a bot's workspace (its terminal, its files, its ports and their preview, waking and pausing it) and the connector passes each to the workspace's node, mvmd's node API. Decided in garam root ADR-0338 and garam-bot-operator ADR 0117 (garamsh/garam#2998). This directory's Go package holds the channel's paths, its calls, its problems and the server's end of the channel.
+
+The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them.
+
+## Status and what it holds
+
+- **Version:** `v1alpha2`, pre-stable. **Release:** `SpecRelease` in this package, from `0.1.0`.
+- **v1alpha1 stays as it is.** Every requirement of [`../v1alpha1/README.md`](../v1alpha1/README.md) holds in v1alpha2 unchanged, at its v1alpha1 paths: registration, authentication, key rotation, declarations, namespace claims and reports. v1alpha2 adds the channel and changes nothing of them. A client of v1alpha1 alone opens no channel, and garam then sends no call to its cluster.
+- **What carries what.** Making, changing and deleting a workspace go by declaration alone (v1alpha1). The channel carries the calls below and nothing else: no Kubernetes API call, and no call that makes, changes or deletes a workspace.
+- **Implementations:** the server end is `Accept` in this package, which garam's connection service in `garamsh/garam-server` runs; the client end is the connector's `internal/livechannel` in `bot/operator`.
+
+## The channel
+
+- **CH-1. The client opens it, outbound.** The client makes a WebSocket opening handshake (RFC 6455) at `GET /cluster-connection/v1alpha2/clusters/self/channel`, relative to the base URL v1alpha1's T-3 names, over HTTPS and HTTP/1.1, through the proxy it reaches garam through, verifying garam as T-2 says. The request carries `Authorization: Bearer <token>`, a token of its record as AUTH-1 says, and `Sec-WebSocket-Protocol` naming `h2.cluster-connection.garam.sh`. The server authenticates it as AUTH-2 says, answering 401 where it fails, and otherwise answers 101 naming the same subprotocol. A client answered 401 exchanges once more and opens the channel once more (AUTH-3). T-1 holds: the server never connects to the client, and the client opens no port.
+- **CH-2. What it carries.** Each side sends only binary messages, and the payloads of one side's messages, in order, are one byte stream. On the two streams the sides speak HTTP/2 (RFC 9113) with prior knowledge: **the server is the HTTP/2 client and the client the HTTP/2 server**, so the server sends the connection preface and every request, and the client answers them. Each call is one HTTP/2 stream; a request's body and its answer's body are streamed both ways at once. A text message ends the channel.
+- **CH-3. One channel per record.** The server holds at most one channel for a record. A channel opened again replaces the one it held: the server sends that one's calls in flight no new call, and lets them end. The client keeps one channel open while it runs.
+- **CH-4. Liveness.** Each side sends an HTTP/2 PING once it has read no frame for 30 seconds, and ends the channel when the PING is not answered within 15 seconds. The PINGs also keep a proxy between them from closing an idle channel.
+- **CH-5. Opening it again.** The client opens the channel again after every end, waiting at least 1 second, doubling to 60 seconds, back to 1 second after a channel that stayed open 60 seconds or more. A 429 to the handshake is waited as T-6 says.
+- **CH-6. The calls.** The server sends only the calls of this table, each on a workspace: a bot by its declaration identifier (the `<id>` of `grn:<org>/iam/bot/<id>`) and the name of one of its workspace attachments (interface 1's `spec.workspaces[].name`). Each is mvmd's node API v1 call of the same name (mvmd ADR 0125, mvmd's `lib/nodeapi`), whose request and answer bodies, media types and status codes it carries unchanged. The client answers any other method or path `unknown-call`, and a path not in its clean form too.
+
+  | Method | Path below `/v1alpha2/bots/{bot}/workspaces/{attachment}/` | Node API call | Query passed |
+  |---|---|---|---|
+  | POST | `wake` | wake | none |
+  | POST | `pause` | pause | none |
+  | POST | `terminal` | terminal | none |
+  | GET, PUT, PATCH, DELETE | `file` | file read, write, patch, remove | `path`; `owner` for PUT and PATCH |
+  | GET | `files` | file list | `path` |
+  | GET | `files/search` | file search | `path`, `pattern` |
+  | GET | `ports` | port list | none |
+  | PUT, DELETE | `ports/{port}` | port expose, close | none |
+  | any | `ports/{port}/proxy/{path...}` | port proxy (preview) | all |
+
+  Exec and restart are not calls of this release. Every request names the authority `connector`.
+- **CH-7. Whose workspace.** The client serves a call only on a workspace it made: of a Bot it applied itself from a declaration of its record it still holds, at the place that declaration names and with the UID of the object it made (the bots interface 6 answers, AUTH-5), and of that Bot's attachment, the workspace its release made for it. Any other, a Bot of another record, a cluster-owned Bot and an attachment with no such workspace among them, is answered `unknown-workspace`, and none is told apart from a Bot that does not exist.
+- **CH-8. What reaches the node.** The client passes a call to the node API of the node that runs the workspace, at the call's node API path on that workspace's Sandbox, with the query parameters the table names and no other, and with its own credential for the node API (mvmd ADR 0125) in `Authorization`. Of the request's headers it passes `Content-Type` and `Accept` alone, and of the answer's the same; the port proxy passes the end-to-end headers both ways but `Authorization`, which it replaces with its own. HTTP/2 carries no protocol upgrade (RFC 9113 §8.2.2), so a WebSocket to a guest port is not a call of this release.
+- **CH-9. Who may ask.** The server authorizes the person, or the program acting for one, before it sends a call, and sends it only on the channel of the record the bot's declaration is placed on, which is of the bot's own organization. The client does not learn who asked: it checks only CH-6 and CH-7.
+- **CH-10. Nothing of a call is logged.** Neither side logs a request's or an answer's body, a query value or a header value. The client logs a call's bot, attachment, call and status.
+- **CH-11. The client's own answers.** Where the client answers a call itself, rather than relaying the node's answer, it answers an RFC 9457 problem (`application/problem+json`) whose `type` is `tag:garam.sh,2026:cluster-connection/v1alpha2/<name>`:
+
+  | `<name>` | Status | When |
+  |---|---|---|
+  | `unknown-workspace` | 404 | CH-7 |
+  | `unknown-call` | 404 | CH-6 |
+  | `workspace-unreachable` | 503, `Retry-After: 1` | the workspace's Sandbox names no node endpoint yet, the node API did not answer, or the client could not read its own credential |
+
+  A node API's own problem (`tag:mvmd.garam.sh,2026:node-api/<name>`) is relayed as the node answered it.
+- **CH-12. A channel's end changes nothing in the cluster.** Ending a channel, or failing to open one, ends only the calls in flight. The client goes on applying declarations, reporting, answering interface 6 and serving workspaces, and every running workspace keeps running.
+
+## Compatibility
+
+v1alpha1's §Compatibility holds for v1alpha2: within it a release may add an optional member, a call, a problem or a query parameter, and anything else is a new version at a new path.

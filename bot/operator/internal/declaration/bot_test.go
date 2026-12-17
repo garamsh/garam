@@ -152,3 +152,27 @@ func TestBot_RefusesTheBotOfADeclarationTombstonedBeforeAPassFinishes(t *testing
 	require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return !ok }, eventually, tick,
 		"the tombstone ends the Bot's standing though no pass has run since")
 }
+
+func TestBotOf_AnswersTheBotOfAHeldDeclarationAndNoOther(t *testing.T) {
+	h := newHarness(t)
+	h.declare(botMira, bot(watched, "mira"))
+	service := h.run(h.config())
+	require.Eventually(t, func() bool { _, _, ok := service.BotOf(botMira); return ok }, eventually, tick)
+
+	ref, got, _ := service.BotOf(botMira)
+	made, ok := h.objects.get(miraRef)
+	require.True(t, ok)
+	assert.Equal(t, miraRef, ref)
+	assert.Equal(t, declaration.AppliedBot{DeclarationID: botMira, UID: string(made.GetUID())}, got)
+	_, _, ok = service.BotOf("bot-nobody")
+	assert.False(t, ok, "an identifier no declaration held names is no Bot")
+
+	// No pass completes from here, so only the tombstone taken ends the Bot's standing.
+	h.objects.failLists()
+	h.tombstone(botMira)
+
+	require.Eventually(t, func() bool { _, _, ok := service.BotOf(botMira); return !ok }, eventually, tick,
+		"a tombstoned declaration's Bot is no longer answered, before any pass")
+	_, left := h.objects.get(miraRef)
+	assert.True(t, left, "the object is still there, so the refusal is the tombstone's")
+}

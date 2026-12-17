@@ -165,6 +165,23 @@ workspaces:
     # EgressPolicy, and the connector obtains no model token for them in v1, so their Bots wait for one.
     modelGatewayURL: ""
     toolProxyURL: ""
+    # nodeAPI is mvmd's node API, which the connector passes the calls of garam's live channel to: a
+    # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here
+    # (operator ADR 0117). On where garam is on and caConfigMap.name is set; off, the connector opens no
+    # live channel. The connector calls each Sandbox's node agent at the address its
+    # mvmd.garam.sh/node-endpoint annotation names, with its ServiceAccount token projected for audience,
+    # and verifies the agent against the roots under caConfigMap.key of the ConfigMap caConfigMap.name in
+    # the release namespace, which you create from the CA that issues the node agents' certificates. The
+    # chart binds mvmd's ClusterRole clusterRole to the connector in namespace alone, and admits the
+    # connector's egress to cidr, the nodes' addresses, on port. cidr is required where it is on.
+    nodeAPI:
+      caConfigMap:
+        name: ""
+        key: ca.crt
+      audience: mvmd-node-api
+      clusterRole: mvmd-node-api
+      cidr: ""
+      port: 7443
 
 # toolProxy is interface 8's tool proxy, which the chart runs for the Pod workspaces where enabled
 # (operator ADR 0101): the workspaces call their tools' MCP servers through it with short-lived tool

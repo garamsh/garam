@@ -52,6 +52,11 @@ type workspaceOptions struct {
 	sandboxStopGrace    time.Duration
 	sandboxModelURL     string
 	sandboxToolProxyURL string
+	// sandboxNodeCredentialFile is the connector's projected ServiceAccount token for mvmd's node API,
+	// and sandboxNodeCAFile the roots its node agents are verified against: given together, the live
+	// channel is served on the place's workspaces (operator ADR 0117).
+	sandboxNodeCredentialFile string
+	sandboxNodeCAFile         string
 	// toolCredentialFile is the Pod place's tool issuer's credential, podToolIssueURL the base URL of
 	// its tool proxy's issue surface, podToolTrust the trust ConfigMap that proxy publishes its roots to,
 	// as <namespace>/<name>, and podToolCatalogs the namespace of the Bots' tool catalogs
@@ -99,6 +104,13 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 		"The LLM listener of the egress gateway an agent-sandbox workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
 		"The tool proxy an agent-sandbox workspace reaches.")
+	fs.StringVar(&o.sandboxNodeCredentialFile, "agent-sandbox-node-api-credential-file", "",
+		"File of the connector's projected ServiceAccount token of the audience mvmd's node API accepts, which the "+
+			"live channel calls each workspace's node API with. Set with --agent-sandbox-node-api-ca-file and garam on; "+
+			"empty, the live channel is off.")
+	fs.StringVar(&o.sandboxNodeCAFile, "agent-sandbox-node-api-ca-file", "",
+		"PEM file of the roots the node agents' serving certificates chain to. Set with "+
+			"--agent-sandbox-node-api-credential-file.")
 	fs.IntVar(&o.maxDials, "max-dials", workspaceaccess.DefaultMaxDials, "The most dials open in all (DIAL-3).")
 	fs.StringVar(&o.toolCredentialFile, "tool-proxy-credential-file", "",
 		"File of the connector's projected ServiceAccount token of the audience "+interface8.Audience+", with which "+

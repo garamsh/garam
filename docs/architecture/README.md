@@ -2510,3 +2510,11 @@ ADRs:
   supervisor held stays fenced, recorded credential events stay
   readable, and the policy manifests followed (#3081); supersedes 0082,
   0111 and 0164, and 0100 and 0328 in part; accepted (#3062)
+- [0338](./adr/0338-a-connector-dials-garam-a-live-channel-that-carries-fixed-workspace-calls-garam-authorizes-the-person-and-the-connector-checks-the-workspace.md)
+  — a connector dials garam a live channel, a WebSocket carrying
+  HTTP/2, over which garam sends a fixed table of calls on a bot's
+  workspace (wake, pause, terminal, files, ports and a port's preview)
+  and no Kubernetes API call; garam authorizes the person and sends on
+  the channel of the bot's own placement, and the connector serves only
+  a workspace it made, calling mvmd's node API under its own
+  credential; interface 4 v1alpha2; accepted (#2998)

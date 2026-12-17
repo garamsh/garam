@@ -9,7 +9,7 @@ This directory is a Go module of its own, so a consumer imports an interface wit
 | 1. Declaration spec: Bot, Workspace, WorkspaceClass, BotPool | `declaration/` | `v1alpha1` |
 | 2. Agent: the protocol between a bot's process and the adapter running its harness in the workspace | `agent/` | `v1alpha1` |
 | 3. Workspace provider: the driver a program at an execution place makes and reaches workspaces through | `workspace/` | `v1alpha1` |
-| 4. Control connection protocol: between garam's connection service and the connector a user's cluster runs | `cluster-connection/` | `v1alpha1` |
+| 4. Control connection protocol: between garam's connection service and the connector a user's cluster runs | `cluster-connection/` | `v1alpha1`; `v1alpha2` adds the live channel |
 | 5. Model gateway: retired (bot ADR 0096); a workspace reaches its model at its place's egress gateway, as interfaces 2 and 7 state | none | none |
 | 6. Bot token: how a bot's process obtains its garam token from its place's connector | `bot-token/` | `v1alpha1` |
 | 7. Workspace access: how a bot's process acquires its workspace, writes its token files and dials its adapter through its place's connector | `workspace-access/` | `v1alpha1` |

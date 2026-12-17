@@ -26,6 +26,14 @@ type Connector struct {
 	Namespaces []string `json:"namespaces"`
 	// ContactInterval is in seconds (REP-11).
 	ContactInterval int `json:"contactInterval"`
+	// Definitions is the cluster's definitions of interface 1, nil
+	// where they could not be read (REP-12).
+	Definitions *Definitions `json:"definitions,omitempty"`
+}
+
+// Definitions is a report's connector.definitions (REP-12).
+type Definitions struct {
+	Release string `json:"release"`
 }
 
 // Outcome is one declaration's result at a generation.

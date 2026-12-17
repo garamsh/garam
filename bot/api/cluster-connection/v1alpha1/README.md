@@ -109,7 +109,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 - **REP-1.** A report is the client's whole view, never a delta. It carries:
   - `observedAt`, when the client observed the view;
-  - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, and the watched namespaces it found `claimedElsewhere`;
+  - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, the watched namespaces it found `claimedElsewhere`, and, where it read them, its cluster's `definitions` (REP-12);
   - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid`, `namespaceNotWatched` or `refused`, with the generation and a message;
   - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release.
 - **REP-2.** Each object carries `apiVersion`, `kind`, `namespace`, `name`, `uid`, `owner`, `generation` and `status`. A garam-owned object also carries its `declarationId` and `orphaned`. A cluster-owned object also carries its `spec`.
@@ -121,7 +121,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 is the one exception.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046).
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), and REP-12 of release 0.10.0.
+
+Release 0.10.0 (garamsh/garam#3083, garam-bot-operator ADR 0115):
+
+- **REP-12, an added member.** A report may carry `connector.definitions.release`, the release of interface 1 its cluster's definitions carry. A server of 0.9.0 or earlier ignores the member (T-4), and a server of 0.10.0 reads a report without it, a client of 0.9.0 or earlier's among them, as one from a cluster whose release it does not know.
 
 Release 0.9.0 (garamsh/garam#2997, root ADR-0326):
 
@@ -164,6 +168,10 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
   - otherwise the reported condition's `status` and `reason`.
 
   A report's `observedAt` and a condition's `lastTransitionTime` are the client's clock. The server MUST NOT compare them with its own, nor an `observedAt` with another report's.
+
+- **REP-12.** A client SHOULD send `connector.definitions.release`: the release of interface 1's `v1alpha1`, the version DECL-7 names, that its cluster's definitions carry. It reads it from the annotation `bot.garam.sh/spec-release.v1alpha1` of the CustomResourceDefinition of each declared kind (interface 1 VER-1), and sends the lowest of the four. It MUST leave `definitions` out where it could not read all four, or where one carries no such annotation or one that is not a release `<major>.<minor>.<patch>` of whole numbers. The connector's own `version` says nothing of this: whatever installs the definitions may install them apart from the client and never upgrade them.
+  - A server MUST refuse, with 400 `invalid_request`, a report whose `definitions` carries no `release` or one that is not such a release.
+  - A server MAY read the value to decide which fields of interface 1 it writes on this record, since a writer writes no field newer than the release the cluster's definitions carry (interface 1, §Versioning and compatibility). It MUST read a report that leaves `definitions` out as one from a cluster whose release it does not know, and MUST NOT read the value for anything else.
 
 ## Compatibility
 

@@ -225,6 +225,7 @@ func (s *service) pass(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	release := s.definitionsRelease(ctx)
 	decided := decide(s.cfg.Record, s.cfg.ReportOnly, s.watched, held, tombstones, seen)
 	var failed []error
 	for _, w := range decided.writes {
@@ -243,7 +244,7 @@ func (s *service) pass(ctx context.Context) error {
 	}
 	s.status = &Status{ObservedAt: observed, ReportOnly: s.cfg.ReportOnly, Namespaces: decided.claimed,
 		ClaimedElsewhere: decided.elsewhere, Declarations: results, Orphans: decided.orphans,
-		Objects: decided.objects}
+		Objects: decided.objects, DefinitionsRelease: release}
 	s.mu.Unlock()
 	s.passed()
 	return errors.Join(failed...)
@@ -307,6 +308,18 @@ func (s *service) read(ctx context.Context) (view, error) {
 		seen.objects = append(seen.objects, objects...)
 	}
 	return seen, nil
+}
+
+// definitionsRelease is the release REP-12 reports, and empty where the definitions could not be read: a
+// failed read is the cluster's release unknown for this pass, and never stops the pass applying.
+func (s *service) definitionsRelease(ctx context.Context) string {
+	releases, err := s.cfg.Objects.DefinitionReleases(ctx)
+	if err != nil {
+		s.cfg.Log.Warn("the declared kinds' definitions could not be read; the report names no release", "error", err)
+		return ""
+	}
+	release, _ := lowestRelease(releases)
+	return release
 }
 
 // carry carries out one write, and records a create or apply that succeeded as applied. A write the API

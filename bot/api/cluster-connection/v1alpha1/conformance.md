@@ -1,6 +1,6 @@
 # cluster-connection v1alpha1 conformance
 
-The tests an implementation of `README.md` must pass, each named and mapped to the requirements it holds. Every requirement there appears here, except three that no black-box test observes on its own. T-1's server half is one. T-3, the path prefix, is the other, and every test exercises it. REP-10 and REP-11 are the third, in part: the fixture names no clock and no availability answer, so the suite holds only the range of `connector.contactInterval` and that the server keeps it, and the availability a server derives is that server's own test. VER-1 is the package's, held by review.
+The tests an implementation of `README.md` must pass, each named and mapped to the requirements it holds. Every requirement there appears here, except parts that no black-box test observes on its own. T-1's server half is one. T-3, the path prefix, is another, and every test exercises it. REP-10 and REP-11 are a third, in part: the fixture names no clock and no availability answer, so the suite holds only the range of `connector.contactInterval` and that the server keeps it, and the availability a server derives is that server's own test. REP-12 is a fourth, in part: the suite holds the member's form and that a server keeps it, and what a server writes for the release it read is that server's own test. The client half is held where the client can read the definitions, which the client suite's `system:masters` always can; a client leaving the member out where it cannot read them is that client's own test. VER-1 is the package's, held by review.
 
 ## Suites
 
@@ -98,6 +98,9 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `server/reports/resends-no-tombstone-for-orphan-never-deleted` | DECL-16 |
 | `server/reports/keeps-contact-interval` | REP-11 (the member's range) |
 | `server/reports/refuses-contact-interval-out-of-range` | REP-11 (the member's range) |
+| `server/reports/keeps-definitions-release` | REP-12 |
+| `server/reports/refuses-malformed-definitions-release` | REP-12 |
+| `server/reports/accepts-report-without-definitions` | REP-12 |
 | `server/reports/refuses-secret-kind` | REP-7 |
 | `server/reports/refuses-undeclared-kind` | REP-7 |
 | `server/reports/accepts-refused-outcome` | DECL-12 |
@@ -156,6 +159,7 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `client/reports/waits-retry-after-up-to-60s` | T-6 |
 | `client/reports/sends-degraded-form-over-4mib` | REP-6 |
 | `client/reports/after-restart` | REP-1 |
+| `client/reports/carries-definitions-release` | REP-12 |
 | `client/transport/never-listens` | T-1 |
 | VER-1 | `SpecRelease` in this package, read by review |
 

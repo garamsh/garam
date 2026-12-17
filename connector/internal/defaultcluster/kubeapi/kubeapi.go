@@ -331,6 +331,38 @@ func (c *Client) List(ctx context.Context, namespace string) ([]defaultcluster.S
 	return stored, nil
 }
 
+// DefinitionReleases implements defaultcluster.Cluster: each declared
+// kind's CustomResourceDefinition, read by name. One the connector may not
+// read, or the cluster does not hold, is left out.
+func (c *Client) DefinitionReleases(ctx context.Context) (map[string]string, error) {
+	releases := make(map[string]string, len(resources))
+	for _, r := range resources {
+		name := r.plural + "." + declared.GroupVersion.Group
+		code, body, err := c.do(ctx, http.MethodGet,
+			"/apis/apiextensions.k8s.io/v1/customresourcedefinitions/"+url.PathEscape(name), "", nil)
+		if err != nil {
+			return nil, err
+		}
+		switch code {
+		case http.StatusOK:
+		case http.StatusForbidden, http.StatusNotFound:
+			continue
+		default:
+			return nil, fail("read the definition "+name, code, body)
+		}
+		var definition struct {
+			Metadata struct {
+				Annotations map[string]string `json:"annotations"`
+			} `json:"metadata"`
+		}
+		if err := json.Unmarshal(body, &definition); err != nil {
+			return nil, errorx.Wrap(err, "read a definition", errorx.KindUnavailable)
+		}
+		releases[r.kind] = definition.Metadata.Annotations[declared.AnnotationSpecRelease]
+	}
+	return releases, nil
+}
+
 // sameOrganization reports whether two annotations name one
 // organization, each read in either form of its GRN, so a namespace an
 // earlier connector annotated `grn:<id>` is still its organization's.

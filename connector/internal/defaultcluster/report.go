@@ -38,6 +38,9 @@ func compose(version string, at time.Time, outcomes map[string]declaration.Outco
 		Declarations: []report.Outcome{},
 		Objects:      append([]report.ReportedObject{}, observed.Objects...),
 	}
+	if observed.DefinitionsRelease != "" {
+		out.Connector.Definitions = &report.Definitions{Release: observed.DefinitionsRelease}
+	}
 	for _, id := range slices.SortedFunc(maps.Keys(outcomes), cmp.Compare) {
 		outcome := outcomes[id]
 		message := []rune(outcome.Message)

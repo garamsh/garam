@@ -77,6 +77,22 @@ func TestRun_ReportsEveryDeclarationNotAppliedWithTheReason(t *testing.T) {
 	assert.Equal(t, "namespaceNotWatched", outcomes(w, instanceA)["bot-a"].Outcome)
 	assert.Equal(t, "NotApplied: the applier is not built",
 		outcomes(w, instanceA)["bot-a"].Message)
+	assert.Nil(t, got.Connector.Definitions, "REP-12: no release observed, none reported")
+}
+
+func TestRun_ReportsTheReleaseOfTheDefinitionsTheApplierObserved(t *testing.T) {
+	w := newWorld(t)
+	w.applier.release = "0.15.0"
+	w.op.set(a)
+	w.garam.place(instanceA, "bot-a", 1)
+
+	stop := w.start()
+	defer stop()
+
+	eventually(t, func() bool { return len(outcomes(w, instanceA)) == 1 },
+		"the declaration is reported")
+	got, _ := w.garam.lastReport(instanceA)
+	assert.Equal(t, &report.Definitions{Release: "0.15.0"}, got.Connector.Definitions, "REP-12")
 }
 
 func TestRun_OneRefusedRegistrationLeavesTheOtherServed(t *testing.T) {

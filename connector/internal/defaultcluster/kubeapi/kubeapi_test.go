@@ -182,3 +182,34 @@ func TestClient_KeepsTheClaimItMadeAndRefusesAnotherReleases(t *testing.T) {
 		})
 	}
 }
+
+const definitionsPath = "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/"
+
+func TestClient_ReadsEachDeclaredKindsDefinitionReleaseAndLeavesOutOneItMayNotRead(t *testing.T) {
+	fake := newAPI()
+	for name, release := range map[string]string{"bots": "0.15.0", "workspaces": "0.14.0", "botpools": ""} {
+		annotations := map[string]string{}
+		if release != "" {
+			annotations["bot.garam.sh/spec-release.v1alpha1"] = release
+		}
+		fake.answers["GET "+definitionsPath+name+".bot.garam.sh"] = mustJSON(t,
+			map[string]any{"metadata": map[string]any{"annotations": annotations}})
+	}
+	fake.status["GET "+definitionsPath+"workspaceclasses.bot.garam.sh"] = http.StatusForbidden
+	c := client(t, fake)
+
+	releases, err := c.DefinitionReleases(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"Bot": "0.15.0", "Workspace": "0.14.0", "BotPool": ""}, releases)
+}
+
+func TestClient_FailsADefinitionsReadTheAPIServerDidNotAnswer(t *testing.T) {
+	fake := newAPI()
+	fake.status["GET "+definitionsPath+"bots.bot.garam.sh"] = http.StatusServiceUnavailable
+	c := client(t, fake)
+
+	_, err := c.DefinitionReleases(t.Context())
+
+	assert.Error(t, err)
+}

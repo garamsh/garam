@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+
 	"github.com/garamsh/garam/connector"
 	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/report"
@@ -212,7 +214,29 @@ func (c *Contained) Observe(ctx context.Context, instance Instance) (Observation
 			Cluster: object.Cluster, DeclarationID: object.DeclarationID,
 			Orphaned: &orphaned, Status: nonEmpty(object.Status)})
 	}
-	return Observation{Namespaces: []string{namespace}, Objects: objects}, nil
+	return Observation{Namespaces: []string{namespace}, Objects: objects,
+		DefinitionsRelease: c.definitionsRelease(ctx)}, nil
+}
+
+// declaredKinds are interface 1's kinds a declaration may be of (DECL-7),
+// whose definitions' releases REP-12 reports the lowest of.
+var declaredKinds = []string{"Bot", "Workspace", "WorkspaceClass", "BotPool"}
+
+// definitionsRelease is the release REP-12 reports, empty where the
+// definitions could not all be read: the cluster's release is then
+// unknown to garam, and the report goes on without it.
+func (c *Contained) definitionsRelease(ctx context.Context) string {
+	releases, err := c.cluster.DefinitionReleases(ctx)
+	if err != nil {
+		return ""
+	}
+	// A kind left out reads as the empty string, which is no release.
+	carried := make([]string, 0, len(declaredKinds))
+	for _, kind := range declaredKinds {
+		carried = append(carried, releases[kind])
+	}
+	lowest, _ := connection.DefinitionsRelease(carried)
+	return lowest
 }
 
 // nonEmpty answers status, or an empty object where it has none.

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -286,6 +287,10 @@ type memObjects struct {
 	refuse func(op string, object *unstructured.Unstructured) error
 	// unlistable fails every List, so no pass finishes.
 	unlistable bool
+	// releases are the declared kinds' definitions' releases DefinitionReleases answers, and
+	// releasesErr its error.
+	releases    map[string]string
+	releasesErr error
 }
 
 func newMemObjects() *memObjects {
@@ -305,6 +310,21 @@ func (m *memObjects) signal() {
 }
 
 func (m *memObjects) Changed() <-chan struct{} { return m.changed }
+
+func (m *memObjects) DefinitionReleases(context.Context) (map[string]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.releases), m.releasesErr
+}
+
+// setReleases has the cluster's definitions carry releases from now on, and signals Changed so a pass
+// reads them.
+func (m *memObjects) setReleases(releases map[string]string, err error) {
+	m.mu.Lock()
+	m.releases, m.releasesErr = releases, err
+	m.mu.Unlock()
+	m.signal()
+}
 
 func (m *memObjects) claim(namespace, holder string) {
 	m.mu.Lock()

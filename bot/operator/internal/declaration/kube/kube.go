@@ -10,7 +10,9 @@ import (
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	coordinationv1 "k8s.io/api/coordination/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -31,11 +33,23 @@ const FieldManager = "garam-connector"
 
 // Objects is declaration.Objects over the API server cfg reaches.
 type Objects struct {
-	cache   cache.Cache
-	client  client.Client
+	cache  cache.Cache
+	client client.Client
+	// direct reads the declared kinds' definitions from the API server, by name and metadata alone: they
+	// are cluster-scoped, and the cache holds the watched namespaces alone.
+	direct  client.Reader
 	changed chan struct{}
 	// namespaces are the watched namespaces, the only ones written to.
 	namespaces map[string]bool
+}
+
+// definitionNames are the CustomResourceDefinitions of the declared kinds, by kind: interface 1's plural
+// of each in its group.
+var definitionNames = map[string]string{
+	"Bot":            "bots.bot.garam.sh",
+	"Workspace":      "workspaces.bot.garam.sh",
+	"WorkspaceClass": "workspaceclasses.bot.garam.sh",
+	"BotPool":        "botpools.bot.garam.sh",
 }
 
 // ErrNotWatched is a write to a namespace the Objects do not watch, which is never sent.
@@ -74,7 +88,11 @@ func New(cfg *rest.Config, namespaces []string) (*Objects, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the Kubernetes client: %w", err)
 	}
-	return &Objects{cache: objects, client: c, changed: make(chan struct{}, 1), namespaces: watched}, nil
+	direct, err := client.New(cfg, client.Options{Scheme: scheme})
+	if err != nil {
+		return nil, fmt.Errorf("build the Kubernetes client of the definitions: %w", err)
+	}
+	return &Objects{cache: objects, client: c, direct: direct, changed: make(chan struct{}, 1), namespaces: watched}, nil
 }
 
 // Start watches the declared kinds and the claims, signals Changed on each change, and runs the cache
@@ -119,6 +137,26 @@ func (o *Objects) signal() {
 }
 
 func (o *Objects) Changed() <-chan struct{} { return o.changed }
+
+// DefinitionReleases reads each declared kind's CustomResourceDefinition by name. One the connector may
+// not read, which it may where its chart grants it (ADR 0115), or the cluster does not hold, is left out.
+func (o *Objects) DefinitionReleases(ctx context.Context) (map[string]string, error) {
+	releases := make(map[string]string, len(declaration.Kinds))
+	for _, kind := range declaration.Kinds {
+		definition := &metav1.PartialObjectMetadata{}
+		definition.SetGroupVersionKind(apiextensionsv1.SchemeGroupVersion.WithKind("CustomResourceDefinition"))
+		name := definitionNames[kind]
+		err := o.direct.Get(ctx, client.ObjectKey{Name: name}, definition)
+		switch {
+		case apierrors.IsForbidden(err), apierrors.IsNotFound(err):
+			continue
+		case err != nil:
+			return nil, fmt.Errorf("read the definition %s: %w", name, err)
+		}
+		releases[kind] = definition.GetAnnotations()[botv1.AnnotationSpecRelease]
+	}
+	return releases, nil
+}
 
 func (o *Objects) Claim(ctx context.Context, namespace string) (string, bool, error) {
 	var claim coordinationv1.Lease

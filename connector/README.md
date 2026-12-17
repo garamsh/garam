@@ -104,7 +104,10 @@ Applying, for each declaration of an instance:
 - The connector does not make a machine: the manager's Workspace
   controller makes one mvmd machine for each Bot it finds.
 - The report is `apply`, names the namespace and carries the objects the
-  instance applied. A delete takes back the objects of that declaration id
+  instance applied. Where its account may `get` the four declared kinds'
+  CustomResourceDefinitions, it also names the lowest release of
+  interface 1 they carry (cluster-connection REP-12, operator ADR 0115);
+  otherwise it names none and garam takes the release as unknown. A delete takes back the objects of that declaration id
   in the instance's namespace and no other.
 - The cluster's cap of 6 concurrent machines and its queue are not
   built here (clusters.md lists their issues).

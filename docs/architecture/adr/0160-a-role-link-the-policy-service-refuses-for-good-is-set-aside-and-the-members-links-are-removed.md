@@ -13,7 +13,7 @@ Drafted for #1882, which reserves this number. It records three
 decisions the pull request took where ADR-0140 item 11 is silent about
 a role link, and the fourth that follows from them, the reason a
 waiting request is answered with.
-[authz.md](../authz.md) §Role links states each as built.
+garam-server's `authz.md` §Role links states each as built.
 
 ## Context
 

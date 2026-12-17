@@ -41,7 +41,7 @@ Passages are, and the file set is the evidence, because a change that
 puts a passage in violation has to repair it. #946 changed one file, 2
 insertions and 2 deletions, and repaired nothing. #953 changed three —
 the rule, ADR-0058, and a 14-line repair to
-[deployment-contract.md](../deployment-contract.md) §What it is, which
+garam-server's `deployment-contract.md` §What it is, which
 ADR-0058 §Decision names as the boundary that became the defect.
 
 **That test is necessary and not sufficient.** A rule drafted to ratify

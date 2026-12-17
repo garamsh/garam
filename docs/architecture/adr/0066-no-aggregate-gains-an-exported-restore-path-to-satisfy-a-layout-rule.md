@@ -91,7 +91,7 @@ stored row with its state and its timestamps, plus
 does not decide says so by name: *"A setter on the aggregate is a
 separate question and no evidence gathered here selects an answer to
 it."* It added accessors that read, deliberately.
-[domains.md](../domains.md) §The shape a domain takes already carries
+garam-server's `domains.md` §The shape a domain takes already carries
 the consequence with its reason — *"It stays one package because the
 aggregates' fields are unexported and no exported constructor restores
 a stored row's state or timestamps, so whatever rehydrates one shares

@@ -204,7 +204,7 @@ ports.**
     - #1666: tasks and the console link.
     - #1667: artifacts and the blob store.
 
-None of this is built. [cowork.md](../cowork.md) describes it, and
+None of this is built. `cowork.md` describes it, and
 each milestone's pull request updates that document.
 
 ## Consequences

@@ -7,7 +7,7 @@ Drafted for #1941, which reserves this number, under #1796. It takes
 the round [ADR-0147](./0147-a-message-between-two-consenting-organizations-is-tenant-isolations-one-exception.md)
 left owed: the send path asking the policy service about a message,
 where it read the platform's own consent relation and the engine.
-[messaging.md](../messaging.md) and [authz.md](../authz.md) state the
+garam-server's `messaging.md` and garam-server's `authz.md` state the
 rule beside the code it governs.
 
 ## Context

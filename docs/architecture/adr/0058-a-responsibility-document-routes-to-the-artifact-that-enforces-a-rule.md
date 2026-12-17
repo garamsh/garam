@@ -35,7 +35,7 @@ same 17 files, so the files it reports nothing for are being read. Three
 earlier independent runs — on #937, by the PM, and on #946 — agree.
 
 The obvious repair is closed off.
-[deployment-contract.md](../deployment-contract.md) §What it is says
+garam-server's `deployment-contract.md` §What it is says
 "Where the two could both answer a question, the chart answers it.
 Nothing here restates a value the chart carries", and names the
 duplication ADR-0042 exists to remove as the reason. #937 declined to
@@ -46,7 +46,7 @@ What those two pull requests met is not this rule alone. Four
 handovers to a working artifact already stand in three responsibility
 documents, and they are not all written the same way:
 
-- [web-app.md](../web-app.md) — "`deploy/charts/garam/README.md` is
+- garam-server's `web-app.md` — "`deploy/charts/garam/README.md` is
   authoritative for what a deployment sets — `web.apiUrl` included",
   and separately "§Choosing a release name is authoritative for what a
   deployment does about it".

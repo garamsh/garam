@@ -25,7 +25,7 @@ it verified garam against the organization issuer it is handed with its
 certificate, and the listener presented nothing that chains to it.
 
 Two documents already disagreed with each other and with the code.
-[deployment-contract.md](../deployment-contract.md)'s key-material
+garam-server's `deployment-contract.md`'s key-material
 section called the listener's pair "safe to have issued by cert-manager
 or any other issuer", and [adapter.md](../adapter.md) stated ADR-0037's
 expectation as a description of what is. Both are corrected in the
@@ -115,7 +115,7 @@ is a restart.
   garam can hand it on, and files that stay current when the certificate
   is replaced. A shape that copies the material at pod start refreshes
   nothing afterwards, so rotation there is still a restart —
-  [deployment-contract.md](../deployment-contract.md) states each of
+  garam-server's `deployment-contract.md` states each of
   them in the form a deployment acts on.
 - **`garamsh/gitops` is affected and keeps cert-manager.** It gains an
   issuer that signs only this listener's certificate, and the root that

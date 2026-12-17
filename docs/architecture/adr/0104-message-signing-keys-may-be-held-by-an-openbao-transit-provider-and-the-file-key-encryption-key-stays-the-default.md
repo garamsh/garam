@@ -321,9 +321,9 @@ what it needs once the implementation has merged (#1476).
   rotation, retirement, the move onto Transit with its lead, and the
   unavailable case.
 - **Responsibility documents paired here** (rule 3), each saying the
-  mechanism is unbuilt (rule 9): [messaging.md](../messaging.md) for
+  mechanism is unbuilt (rule 9): garam-server's `messaging.md` for
   where the signing keys are held;
-  [deployment-contract.md](../deployment-contract.md) for what a
+  garam-server's `deployment-contract.md` for what a
   deployment supplies and what the KEK still seals;
   [certificate-authorities.md](https://github.com/garamsh/garam/blob/c551f13ef50301340a755bee6350c2d446287965/docs/architecture/certificate-authorities.md) for the
   authorities staying on the file KEK; and

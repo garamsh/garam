@@ -129,7 +129,7 @@ denied.**
 - **A cross-organization send reads two `Org` entities and the
   sender's guardrails.** A same-organization send reads what it did.
 - **Unbuilt at merge.** Until the implementation lands, the send path
-  decides as [messaging.md](../messaging.md) states.
+  decides as garam-server's `messaging.md` states.
 
 ## Signs the decision was wrong
 

@@ -191,7 +191,7 @@ next reader meets them before meeting the sub-package that owns them.
   not answered by pointing at this ADR either.
 - **Whether a domain gains a second `Store` implementation.** Nothing
   here asks for an in-memory one;
-  §Store implementation status in [domains.md](../domains.md) still
+  §Store implementation status in garam-server's `domains.md` still
   reads *not planned* for every domain.
 
 ## Consequences

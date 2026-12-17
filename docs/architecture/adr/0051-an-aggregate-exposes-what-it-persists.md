@@ -40,7 +40,7 @@ one is called; it found none here.
 **The field is not the evaluation path.** A policy reaches a subject
 through an attachment the authz engine owns
 ([ADR-0008](./0008-identity-based-policy-attachments.md)), recorded in
-`policy_attachments` and matched by GRN. [users.md](../users.md) has
+`policy_attachments` and matched by GRN. garam-server's `users.md` has
 said since the field was documented that it is stored and not
 evaluated. So nothing about this column's meaning was ever going to
 supply the missing accessors on its own.

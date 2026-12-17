@@ -14,7 +14,7 @@ Drafted for #1974, which reserves this number, under #1796. It builds
 the browser listener's share of
 [ADR-0146](./0146-the-platform-decides-through-the-policy-service-which-stores-an-organizations-policies-and-holds-its-role-links.md):
 what a handler's own enforcement, `checkPermissions` and the holders
-list ask. [authz.md](../authz.md) and
+list ask. garam-server's `authz.md` and
 [api-surface.md](../api-surface.md) state the rule beside the code it
 governs.
 

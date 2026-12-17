@@ -22,7 +22,7 @@
 Drafted for #1878, which reserves this number. It records four
 decisions the pull request took where ADR-0146 item 4 and §Reading
 one's own write are silent or cannot be built as written.
-[authz.md](../authz.md) §Role links states each as built.
+garam-server's `authz.md` §Role links states each as built.
 
 ## Context
 
@@ -107,7 +107,7 @@ the fact that the change is stored and not yet applied".
   outbox and `start` marks the memberships that exist, so a membership
   that ended while the feed was off leaves its link, and its member
   stays allowed. Nothing lists or removes such a link; the operator's
-  remedy is in [authz.md](../authz.md) §Role links.
+  remedy is in garam-server's `authz.md` §Role links.
 - **A role change is three calls.** With no writer the policy service
   accepts only a role link's create, activate and delete, so a role
   change writes the new policy and deletes the old, never a new

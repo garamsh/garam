@@ -1,17 +1,17 @@
 # Bot records
 
 A bot's record, its assignment, its execution, its enrollment and its
-supervisor: the half of `platform/internal/bot` that holds a bot an
-operator or a PC's supervisor runs. The other half, what garam declares
-for an instance to apply and what the instance reports, is
-[bots.md](./bots.md). Both name one resource, the bot
+supervisor: the half of garam-server's `platform/internal/bot` that
+holds a bot an operator or a PC's supervisor runs. The other half, what
+garam declares for an instance to apply and what the instance reports,
+is [bots.md](./bots.md). Both name one resource, the bot
 ([ADR-0179](./adr/0179-garam-renames-agent-to-bot-and-agent-means-the-harness.md),
 [ADR-0203](./adr/0203-the-agent-to-bot-rename-rewrites-stored-grns-and-keeps-old-names-only-where-another-repository-reads-them.md),
 [ADR-0330](./adr/0330-the-machine-api-and-the-chart-setting-say-bot-with-no-alias.md)); "agent" means only the
 harness a bot uses.
 
 Autonomous identity, provisioned outside garam (ADR-0012). Implemented
-by `platform/internal/bot`.
+by garam-server's `platform/internal/bot`.
 
 garam issues no bot or supervisor a certificate, and every bot's
 writes wait for an activation
@@ -101,18 +101,19 @@ holding them, each a batch read rather than one per bot. A bot no
 operator holds contributes no assignment, so the two lists are not one
 length. Both aggregates are data carriers whose fields are exported, so
 the store that reads them back lives in
-`platform/internal/bot/postgres` beside the execution, admission and
-standalone stores, and the domain package imports no driver (ADR-0069).
+garam-server's `platform/internal/bot/postgres` beside the execution,
+admission and standalone stores, and the domain package imports no
+driver (ADR-0069).
 
 Signing happens through the `RequestSigner` seam the composition root
-satisfies from `platform/internal/ca`, so the two domains still
-cooperate through `grn.GRN` alone and this one never holds key material.
-The HTTP surfaces are the machine listener — where the operator reports
-the pod and the bot reports itself, each on a route of its own and
-neither reaching the other's fact (ADR-0053) — and the browser-facing
-one for the organization's members, which reads the bots and writes
-none: a bot is created through an operator's control service or by a
-host's enrollment. The queue a message reaches a bot
+satisfies from garam-server's `platform/internal/ca`, so the two domains
+still cooperate through `grn.GRN` alone and this one never holds key
+material. The HTTP surfaces are the machine listener — where the
+operator reports the pod and the bot reports itself, each on a route of
+its own and neither reaching the other's fact (ADR-0053) — and the
+browser-facing one for the organization's members, which reads the bots
+and writes none: a bot is created through an operator's control service
+or by a host's enrollment. The queue a message reaches a bot
 through is the messaging domain.
 
 What a bot is built from is the operator's, and garam holds no
@@ -177,12 +178,12 @@ on an instance by a declaration
   ([machine-identity.md](./machine-identity.md) §A declared bot's
   token).
 - **One Cedar policy decides what it may do**, from its
-  `spec.permissions` ([authz.md](./authz.md) §A bot's policy). Until
+  `spec.permissions` (garam-server's `authz.md` §A bot's policy). Until
   that is built, the organization grants it by role link or permit
-  ([authz.md](./authz.md) §Declared bots).
+  (garam-server's `authz.md` §Declared bots).
 - **Its messages reach its process by a long poll the process opens
   with its token** (ADR-0194, #2075), from the queue every bot's
-  messages are in ([messaging.md](./messaging.md) §A bot's mailbox).
+  messages are in (garam-server's `messaging.md` §A bot's mailbox).
 - **A bot declared at its place** has no garam identity and no garam
   token. Whether it gets one is open, as garam-bot left it.
 - **Its place becomes an instance** of an app whose installation the
@@ -207,7 +208,7 @@ lets a bot call it, and the garam CLI, as itself:
 - **It stays a non-member.** The bot is decided on the policies
   that reach its GRN and its groups, holds no role, and is never
   written to `org_members`
-  ([authz.md](./authz.md) §A bot on the browser-facing listener).
+  (garam-server's `authz.md` §A bot on the browser-facing listener).
   Decided, not built: [ADR-0146](./adr/0146-the-platform-decides-through-the-policy-service-which-stores-an-organizations-policies-and-holds-its-role-links.md) replaces the attached
   policies with the system tier and the organization's `permit`s
   and guardrails, which the bot's GRN and groups reach.
@@ -240,11 +241,11 @@ and §A PC's supervisor describe the older cohorts, which stay served.
   §admitBotEnrollment are authoritative for the wire and the
   refusal reasons. Credential delivery is `mintBotAccessToken` and
   activation `activateBot`, unchanged. `AdmissionService`
-  (`platform/internal/bot/admission_service.go`) holds both stages. It
-  admits managed placement alone, and refuses direct placement with the
-  reason `direct_placement_gated`, permanently: a direct bot's
-  authority is an administrator and a one-bot supervisor, never an
-  operator.
+  (garam-server's `platform/internal/bot/admission_service.go`) holds
+  both stages. It admits managed placement alone, and refuses direct
+  placement with the reason `direct_placement_gated`, permanently: a
+  direct bot's authority is an administrator and a one-bot supervisor,
+  never an operator.
 - **A managed replacement rests on `iam:bot.replace`.** An owner's or
   administrator's reference names the bot, the assignment it is on
   and the controller it moves to, and the hosted service's grant
@@ -257,14 +258,15 @@ and §A PC's supervisor describe the older cohorts, which stay served.
   bot replaced before it ever ran starts on it.
 - **One admission write.** Admitting an identity is one store
   primitive, `admit`
-  (`platform/internal/bot/postgres/postgres_admission.go`), which
+  (garam-server's
+  `platform/internal/bot/postgres/postgres_admission.go`), which
   `agent-enrollment.v1`, `managed-enrollment.v2` creation and standalone
   spending each call: a new bot fenced from birth with its first
   assignment, or a move from exactly the expected assignment into a new
   lineage, which a managed replacement and a standalone one share. An
   `agent-enrollment.v1` admission also records the managed creation row,
-  so one reference creates one bot under either managed contract and
-  its first activation carries that reference as a `managed-enrollment`
+  so one reference creates one bot under either managed contract and its
+  first activation carries that reference as a `managed-enrollment`
   creation's does.
 
 - Provisioning and enrollment are separate. A managed runtime is
@@ -293,7 +295,7 @@ and §A PC's supervisor describe the older cohorts, which stay served.
   and trusted message issuers. Its connector owns narrow Garam API
   access and delivery; no Operator PEM or Garam message-signing key
   enters the runtime or workspace. Admission grants no Sherlock
-  command/channel permission ([messaging.md](./messaging.md)).
+  command/channel permission (garam-server's `messaging.md`).
 
 **Direct placement's admission is built, and garam runs no direct
 host.** A direct approval is spent under `standalone-enrollment.v2`,
@@ -335,9 +337,10 @@ credential is §A PC's supervisor'.
   reassignment or a recovery refuses it from the next request, on a
   connection already open too, and the execution fence admits a
   protected write on the token's serial only in the same terms
-  (`platform/migrations/000039_agent_tokens.up.sql`). A fenced bot's
-  calls carry their activation's token in a `Garam-Execution` header of
-  its own, since the bot access token takes `Authorization`.
+  (garam-server's `platform/migrations/000039_agent_tokens.up.sql`). A
+  fenced bot's calls carry their activation's token in a
+  `Garam-Execution` header of its own, since the bot access token takes
+  `Authorization`.
 - **It lives an hour by default**, configurable from twenty minutes to
   a day, and its start is backdated by a minute, so a database whose
   clock trails the minting process finds it current at once. A mint
@@ -348,16 +351,16 @@ credential is §A PC's supervisor'.
 - **A mint and an operator's deletion each wait on bot access tokens in one
   statement, which takes them in `token_hash` order; an organization's
   deletion takes them in its cascade's order and waits on none** (#1434;
-  `platform/internal/bot/postgres` `Store.MintAccessToken`,
-  `platform/migrations/000047`).
+  garam-server's `platform/internal/bot/postgres`
+  `Store.MintAccessToken`, garam-server's `platform/migrations/000047`).
   - A mint holds the bot's execution row `FOR SHARE`, records its
     token, whose foreign key holds the audience's registration, and
     then deletes in one such statement every token past the two bounds
     above, the expired ones included. It waits on the audience's
     registration holding no token but its own.
   - Deleting an operator holds every bot access token naming it as
-    audience, in that order, before `platform/migrations/000041`'s
-    cascade deletes them.
+    audience, in that order, before garam-server's
+    `platform/migrations/000041`'s cascade deletes them.
   - Deleting an organization holds its bots' execution rows, then
     its operators' registrations, each in byte order, before its
     cascade: the order a mint takes an execution row and then an
@@ -376,7 +379,7 @@ credential is §A PC's supervisor'.
   expired one, is answered fenced while its row is kept, and not proven
   once a mint has swept or trimmed it; either way it may not act.
   Deleting the hosted operator takes the tokens shown to it
-  (`platform/migrations/000041`).
+  (garam-server's `platform/migrations/000041`).
 ## Separated execution
 
 **Built here is garam's half of four parts: managed creation (below),
@@ -429,7 +432,8 @@ in #1157.
   none of its writes is admitted until a lifecycle authority activates
   a generation, and the one credential predicate (ADR-0080) admits only
   a token minted in that lineage at the current assignment
-  (`platform/migrations/000059`). Recovery replaces a lost credential.
+  (garam-server's `platform/migrations/000059`). Recovery replaces a
+  lost credential.
 - **A generation is what an assignment does not fence.** Beside the GRN
   and the epoch, every bot has one execution row recording its
   active generation and its credential lineage. A lifecycle
@@ -501,18 +505,18 @@ ships no host runner of its own (ADR-0328).
 - **The host is answered a credential, not certificates** (ADR-0100).
   A spending signs nothing: it registers the supervisor and answers a
   credential garam keeps only the hash of, beside the garam server
-  root (`platform/migrations/000042`). An identical retry, while the
-  registration still holds the bot, re-issues it under the approval's
-  row lock, and the credential answered before goes with every token it
-  was exchanged for; garam keeps no audit trail of that or of any other
-  void. The supervisor exchanges the credential for hour-long tokens on
-  `exchangeToken`, mints its bot's access tokens for garam alone, and on the
-  execution routes forwards the bot access token it minted for garam; that
-  form is a supervisor's alone, since it is the assignee and the
-  lifecycle authority at once, and an operator forwards a token shown to
-  it. A revocation or a replacement ends the registration, and every
-  read of the credential or a token joins a registration that has not
-  ended.
+  root (garam-server's `platform/migrations/000042`). An identical
+  retry, while the registration still holds the bot, re-issues it under
+  the approval's row lock, and the credential answered before goes with
+  every token it was exchanged for; garam keeps no audit trail of that
+  or of any other void. The supervisor exchanges the credential for
+  hour-long tokens on `exchangeToken`, mints its bot's access tokens for
+  garam alone, and on the execution routes forwards the bot access token
+  it minted for garam; that form is a supervisor's alone, since it is
+  the assignee and the lifecycle authority at once, and an operator
+  forwards a token shown to it. A revocation or a replacement ends the
+  registration, and every read of the credential or a token joins a
+  registration that has not ended.
 - **The supervisor activates its own bot and nothing else.** On the
   execution routes it is authorized by its current registration, its
   being the bot's assignee and current policy, read per request; it
@@ -524,10 +528,10 @@ ships no host runner of its own (ADR-0328).
   identity, those three execution routes and its bot's token mint,
   and nothing else:
   `ConfineSupervisors` in
-  `platform/internal/machineapi/standalone.go` refuses every other route
-  at the router, so a supervisor posts, claims and reads no message and
-  acts on no operator route. Every collaboration route admits through
-  the one fence.
+  garam-server's `platform/internal/machineapi/standalone.go` refuses
+  every other route at the router, so a supervisor posts, claims and
+  reads no message and acts on no operator route. Every collaboration
+  route admits through the one fence.
 - **Replacement and revocation are an administrator's.** A replacement
   approval names the supervisor and epoch it replaces and, spent,
   reassigns the bot at the next epoch, ends the former registration
@@ -541,7 +545,7 @@ ships no host runner of its own (ADR-0328).
   new supervisor's first activation must name the bot's most recent
   activation, and a host whose supervisor never activated has no
   record of it. The spending records it as the execution lock found it
-  (`platform/migrations/000053`) and answers it as
+  (garam-server's `platform/migrations/000053`) and answers it as
   `replacesActivationId`, a replay the same one.
 - **The approval names the placement.** A member's hosting is
   `direct`, a bot the PC runs itself (§Common managed and direct
@@ -555,8 +559,8 @@ ships no host runner of its own (ADR-0328).
   activation of its bot at that epoch. Both are paged like any list
   and decided on `iam:bot.read` from current state, as the writes
   beside them are. The store reads them into summary types
-  (`platform/internal/bot/standalone.go`, `EnrollmentSummary` and
-  `SupervisorSummary`) with no field for a secret's hash, a request
-  digest or a credential, so no listing can answer one.
-  `api/machine.yaml` §standalone is authoritative for the wire
-  and `standalone-enrollment.v2`.
+  (garam-server's `platform/internal/bot/standalone.go`,
+  `EnrollmentSummary` and `SupervisorSummary`) with no field for a
+  secret's hash, a request digest or a credential, so no listing can
+  answer one. `api/machine.yaml` §standalone is authoritative for the
+  wire and `standalone-enrollment.v2`.

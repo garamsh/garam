@@ -5,7 +5,7 @@
 
 Drafted for #2779 (the organization's registered-bot screens), where the
 console had to say a sentence in Korean and had nowhere to keep one.
-[web-app.md](../web-app.md) §Visual system says Korean and English are
+garam-server's `web-app.md` §Visual system says Korean and English are
 equally first-class; until now the console had no way to be either.
 Moving the rest of the console onto this is #2793.
 

@@ -72,10 +72,10 @@ test("a time after noon reads on 24 hours in Korean", () => {
   expect(at(evening)).toBe("15:04");
 });
 
-test("a queued Bot says where it waits in its cluster's queue", () => {
+test("a queued Bot says where it waits in its cluster's queue or at its limit", () => {
   const queued = available(
     "Queued",
-    "Waiting for a machine: position 2 of 3 in the queue. The cluster runs at most 6 machines at once.",
+    "Waiting for a machine: position 2 of 3 in the queue.",
   );
   expect(stateOf(queued, english, inEnglish).sentence).toBe(
     "Waiting in its cluster's queue for a machine: number 2 of 3",
@@ -84,6 +84,9 @@ test("a queued Bot says where it waits in its cluster's queue", () => {
     "클러스터의 대기열에서 머신을 기다립니다: 3개 중 2번째",
   );
   expect(stateOf(available("Queued"), english, inEnglish).sentence).toBe(
-    "Waiting in its cluster's queue for a machine",
+    "Waiting: the cluster has reached its workspace limit",
+  );
+  expect(stateOf(available("Queued"), korean, at).sentence).toBe(
+    "대기 중: 클러스터의 작업 공간 수 상한에 닿았습니다",
   );
 });

@@ -1,6 +1,7 @@
 package sandboxworkspace
 
 import (
+	"errors"
 	"net/netip"
 	"testing"
 	"time"
@@ -8,9 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	k8stesting "k8s.io/client-go/testing"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
@@ -116,6 +119,81 @@ func TestCreate_RefusesWhatTheProviderDoesNotServe(t *testing.T) {
 
 	_, err = f.dynamic.Tracker().Get(sandboxes, testNamespace, "ws")
 	assert.Error(t, err, "no refused Create made a Sandbox")
+}
+
+// TestCreate_TheClustersLimitHoldsTheCreateUntilASlotFrees holds that the place's webhook refusing a
+// create at the cluster's workspace cap (429 machine-limit, mvmd#1079) is answered as waiting
+// (interface 3's ErrMachineLimit), makes no Sandbox, and that the same create starts by itself once a
+// slot frees (#2869).
+func TestCreate_TheClustersLimitHoldsTheCreateUntilASlotFrees(t *testing.T) {
+	p, f := newTestProvider(t)
+	// full is the cluster holding the workspaces it allows at most: a create the webhook refuses with
+	// its 429. While it is not full the create falls through to the fake API server, as it does when
+	// a slot frees.
+	full := true
+	f.dynamic.PrependReactor("create", "sandboxes", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		if !full {
+			return false, nil, nil
+		}
+		return true, nil, &apierrors.StatusError{ErrStatus: metav1.Status{
+			TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
+			Status:   metav1.StatusFailure,
+			Reason:   metav1.StatusReason("machine-limit"),
+			Code:     429,
+			Message:  "the cluster holds the workspaces it allows at most",
+		}}
+	})
+
+	_, created, err := p.Create(t.Context(), "ws", testSpec())
+	require.Error(t, err)
+	assert.ErrorIs(t, err, v1alpha1.ErrMachineLimit)
+	assert.False(t, created)
+	_, err = f.dynamic.Tracker().Get(sandboxes, testNamespace, "ws")
+	assert.Error(t, err, "the held create made no Sandbox")
+
+	full = false
+	_, created, err = p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	assert.True(t, created, "the create starts by itself when a slot frees")
+	assert.Equal(t, modeRunning, modeOf(f.sandbox(t, "ws")))
+}
+
+// TestCreate_OtherRefusalsAreNotTheClustersLimit holds that only the cluster's own cap puts a create
+// into waiting: another 429, the machine-limit reason under another code, and every other failure are
+// errors, not the wait (#2869).
+func TestCreate_OtherRefusalsAreNotTheClustersLimit(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{"another 429", &apierrors.StatusError{ErrStatus: metav1.Status{
+			TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
+			Status:   metav1.StatusFailure,
+			Reason:   metav1.StatusReason("temporarily_unavailable"),
+			Code:     429,
+		}}},
+		{"the machine-limit reason under another code", &apierrors.StatusError{ErrStatus: metav1.Status{
+			TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
+			Status:   metav1.StatusFailure,
+			Reason:   metav1.StatusReason("machine-limit"),
+			Code:     500,
+		}}},
+		{"a failure that is no status", errors.New("the node is unreachable")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, f := newTestProvider(t)
+			f.dynamic.PrependReactor("create", "sandboxes",
+				func(k8stesting.Action) (bool, runtime.Object, error) { return true, nil, tt.err })
+
+			_, created, err := p.Create(t.Context(), "ws", testSpec())
+			require.Error(t, err)
+			assert.NotErrorIs(t, err, v1alpha1.ErrMachineLimit, "only the cluster's cap is the wait")
+			assert.False(t, created)
+			_, err = f.dynamic.Tracker().Get(sandboxes, testNamespace, "ws")
+			assert.Error(t, err, "the refused create made no Sandbox")
+		})
+	}
 }
 
 func TestASandboxAnotherCreatorMadeIsNotTheProviders(t *testing.T) {

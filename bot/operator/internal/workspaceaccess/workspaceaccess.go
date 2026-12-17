@@ -74,6 +74,7 @@ var (
 	errUnsupported       = errors.New("unsupported")
 	errWaitingForGateway = errors.New("the place has no issuer of session tokens")
 	errServerDials       = errors.New("the server's dials are at their cap")
+	errMachineLimit      = errors.New("the cluster is at the workspaces it allows")
 )
 
 // limitedError is a limit reached, with how long to wait (LIMIT-1 to LIMIT-3).
@@ -110,6 +111,7 @@ var codes = []struct {
 	{errNotRunning, 409, access.CodeNotRunning},
 	{errDeleting, 409, access.CodeDeleting},
 	{errUnsupported, 422, access.CodeUnsupported},
+	{errMachineLimit, 429, access.CodeMachineLimit},
 	{errWaitingForGateway, 503, access.CodeWaitingForGateway},
 	{errServerDials, 503, access.CodeTemporarilyUnavailable},
 }

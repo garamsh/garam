@@ -64,7 +64,8 @@ export const consoleKo: Record<keyof typeof consoleEn, string> = {
   "console.membership.added": "{name} 님을 추가했습니다.",
   "console.membership.unlistedNote":
     "이 조직의 {names}은(는) 사용자에게 표시되지 않아 여기서 선택할 수 없습니다.",
-  "console.membership.noneOutside": "표시할 수 있는 대상 중 이 {noun} 밖에 없는 사람이 없습니다.",
+  "console.membership.noneOutside":
+    "표시할 수 있는 대상 중 이 {noun} 밖에 없는 사람이 없습니다.",
   "console.membership.allIn":
     "이 조직의 모든 구성원과 에이전트가 이미 이 {noun}에 있습니다.",
   "console.membership.owner": "소유자: {owner}",
@@ -73,7 +74,8 @@ export const consoleKo: Record<keyof typeof consoleEn, string> = {
   "console.membership.columnStatus": "상태",
   "console.membership.missing": "이 조직에서 찾을 수 없음",
   "console.membership.notChecked": "확인하지 않음",
-  "console.membership.listedRefused": "이 조직의 {listed}은(는) 사용자에게 표시되지 않습니다",
+  "console.membership.listedRefused":
+    "이 조직의 {listed}은(는) 사용자에게 표시되지 않습니다",
   "console.membership.listed": "이 조직에 있음",
   "console.membership.columnActions": "작업",
   "console.membership.tableLabel": "{name}의 구성원",

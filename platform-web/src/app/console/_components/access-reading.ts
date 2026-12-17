@@ -38,9 +38,7 @@ function policyName(ground: ExplainedGround): string | null {
 }
 
 /** The policy's own name as a slot value, when the ground carries one. */
-function named(
-  ground: ExplainedGround,
-): Record<string, string> | undefined {
+function named(ground: ExplainedGround): Record<string, string> | undefined {
   const name = policyName(ground);
   return name === null ? undefined : { policy: name };
 }

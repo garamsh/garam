@@ -62,7 +62,8 @@ export const consoleEn = {
   "console.membership.added": "Added {name}.",
   "console.membership.unlistedNote":
     "This organization's {names} are not listed to you, so none of them can be chosen here.",
-  "console.membership.noneOutside": "No one you can list is outside this {noun}.",
+  "console.membership.noneOutside":
+    "No one you can list is outside this {noun}.",
   "console.membership.allIn":
     "Every member and agent of this organization is already in this {noun}.",
   "console.membership.owner": "Owner: {owner}",

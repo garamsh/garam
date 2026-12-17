@@ -92,13 +92,13 @@ function columns(
       enableSorting: false,
       cell: ({ row: { original: member } }) =>
         member.lookup === "missing" ? (
-          <StatusDot
-            tone="danger"
-            label={t("console.membership.missing")}
-          />
+          <StatusDot tone="danger" label={t("console.membership.missing")} />
         ) : member.lookup === "refused" ? (
           <span className="flex flex-col gap-0.5 whitespace-normal">
-            <StatusDot tone="neutral" label={t("console.membership.notChecked")} />
+            <StatusDot
+              tone="neutral"
+              label={t("console.membership.notChecked")}
+            />
             <span className="text-xs text-muted-foreground">
               {t("console.membership.listedRefused", {
                 listed: t(ROW_LABEL[member.listed] ?? member.listed),
@@ -106,10 +106,7 @@ function columns(
             </span>
           </span>
         ) : (
-          <StatusDot
-            tone="ok"
-            label={t("console.membership.listed")}
-          />
+          <StatusDot tone="ok" label={t("console.membership.listed")} />
         ),
     },
   ];
@@ -167,7 +164,10 @@ export function MemberTable({
       getRowId={(member) => member.grn}
       search={{ placeholder: t("console.membership.searchPlaceholder") }}
       empty={
-        <EmptyState icon={UsersRound} title={t("console.membership.emptyTitle")} />
+        <EmptyState
+          icon={UsersRound}
+          title={t("console.membership.emptyTitle")}
+        />
       }
     />
   );

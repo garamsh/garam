@@ -14,7 +14,9 @@ import { SessionTable } from "./_components/session-table";
  * per request rather than exported whole (ADR-0256).
  */
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: translator(await readLocale())("console.sessions.pageTitle") };
+  return {
+    title: translator(await readLocale())("console.sessions.pageTitle"),
+  };
 }
 
 /**

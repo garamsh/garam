@@ -155,7 +155,9 @@ export function AddMemberForm({
                 }}
               >
                 <SelectTrigger {...control} className="w-full">
-                  <SelectValue placeholder={t("console.membership.chooseWho")} />
+                  <SelectValue
+                    placeholder={t("console.membership.chooseWho")}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {groups.map((group) => (
@@ -176,7 +178,8 @@ export function AddMemberForm({
                           {candidate.owner && (
                             <span className="text-muted-foreground">
                               {" "}
-                              · {t("console.membership.owner", {
+                              ·{" "}
+                              {t("console.membership.owner", {
                                 owner: candidate.owner,
                               })}
                             </span>
@@ -196,7 +199,9 @@ export function AddMemberForm({
                 : t("console.membership.addTo", { noun })}
             </Button>
             <span role="status" className="text-muted-foreground">
-              {added !== null ? t("console.membership.added", { name: added }) : ""}
+              {added !== null
+                ? t("console.membership.added", { name: added })
+                : ""}
             </span>
           </div>
         </form>

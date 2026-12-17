@@ -6,7 +6,9 @@
 > the layout of the root by
 > [ADR-0132](./0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md),
 > and the repository boundary by
-> [ADR-0218](./0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md)
+> [ADR-0218](./0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md),
+> and again by
+> [ADR-0334](./0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md), which moves the server to garam-server
 > Date: 2026-10-27
 
 Drafted for #1656, which reserves this number. The direction is the

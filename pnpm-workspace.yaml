@@ -2,12 +2,10 @@
 # pnpm-lock.yaml beside this file, so a package another imports
 # (lib/design/) is linked rather than published.
 packages:
-  - platform-web
   - garam-desktop/engine
   - garam-desktop/frontend
   - lib/design
   - lib/platform-sdk-ts
-  - site-web
 # sharp backs Next.js image optimisation; unrs-resolver backs the ESLint
 # import resolver; esbuild bundles
 # garam-desktop/engine. Each ships a native binary through an install

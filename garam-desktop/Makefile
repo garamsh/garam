@@ -126,7 +126,7 @@ package: package-deps
 	mkdir -p $(DIST) $(OUT)/appimage
 	@$(MAKE) --no-print-directory -C frontend install build
 	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(OUT)/garam-desktop ./cmd/garam-desktop
-	cp ../site-web/src/app/icon.svg $(OUT)/garam-desktop.svg
+	cp packaging/garam-desktop.svg $(OUT)/garam-desktop.svg
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'

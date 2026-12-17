@@ -1,7 +1,7 @@
 /**
  * The sentences a person reads when garam refuses a request or cannot
  * be reached, and the one place they are written. A refusal is matched
- * by the fields `platform/api/openapi.yaml` gives every error a stable
+ * by the fields `api/openapi.yaml` gives every error a stable
  * meaning — the HTTP status and the `kind` beside it — never by the
  * English of `message`, which garam may reword at any release.
  *
@@ -15,7 +15,7 @@
 
 /**
  * An error answer as the seam received it. `reason` and `path` are the
- * optional stable code and JSON Pointer `platform/api/openapi.yaml`
+ * optional stable code and JSON Pointer `api/openapi.yaml`
  * `Error` carries where the kind alone does not say which refusal it
  * was.
  */

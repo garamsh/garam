@@ -13,7 +13,7 @@ import type { components } from "./api";
 
 /**
  * A non-2xx response from the backend, carrying its HTTP status and the
- * `kind` its error body named (`platform/api/openapi.yaml` `Error`, an
+ * `kind` its error body named (`api/openapi.yaml` `Error`, an
  * RFC 9457 problem). The two are what a refusal is told apart by;
  * `message` is the problem's `detail`, the server's English, which a
  * person reads only through `refusal`.
@@ -35,7 +35,7 @@ export class GaramApiError extends Error {
  * on: either the connection failed, so there is no status to carry, or
  * the backend answered 503 because a dependency it needs — the policy
  * engine, the database, a sign-in provider — is itself unreachable
- * (`platform/api/openapi.yaml` §info). It is a different answer from
+ * (`api/openapi.yaml` §info). It is a different answer from
  * `GaramApiError`, where the backend reached what it needed and refused.
  */
 export class GaramUnreachableError extends Error {
@@ -47,7 +47,7 @@ export class GaramUnreachableError extends Error {
 
 /**
  * The backend answered, and what it answered is not what
- * `platform/api/openapi.yaml` says the operation carries. Neither a
+ * `api/openapi.yaml` says the operation carries. Neither a
  * refusal nor an outage: garam broke a contract this repository
  * generates the client from, so it surfaces as the bug it is rather
  * than as a state a page renders.
@@ -61,7 +61,7 @@ export class GaramContractError extends Error {
 
 /**
  * The parser `garamFetch` takes for a body, tied to the type
- * `platform/api/openapi.yaml` generated in both directions: it produces
+ * `api/openapi.yaml` generated in both directions: it produces
  * `T`, and it accepts every body `T` describes. A `z.ZodType<T>`
  * annotation carries only the first — a parser demanding a key the
  * specification does not describe still produces `T`, so it typechecks
@@ -76,7 +76,7 @@ export function parserFor<T>() {
       (T extends z.input<S>
         ? unknown
         : {
-            "requires what platform/api/openapi.yaml does not describe": never;
+            "requires what api/openapi.yaml does not describe": never;
           }),
   ): z.ZodType<T> => parser;
 }
@@ -169,7 +169,7 @@ export function garamClient(config: GaramClientConfig) {
     });
     // A 503 is an outage rather than a refusal: it says a dependency
     // garam needs is unreachable, and its body names no cause to
-    // render (`platform/api/openapi.yaml` §info). Every reading surface
+    // render (`api/openapi.yaml` §info). Every reading surface
     // already has a state for that, so it arrives as the one the
     // connection failure arrives as.
     if (response.status === 503) {

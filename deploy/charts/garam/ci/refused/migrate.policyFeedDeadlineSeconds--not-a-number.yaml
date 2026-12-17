@@ -1,4 +1,0 @@
-# A deadline that is not a number. The render must refuse and name the value rather than read it as 0.
-# expects: soon is refused
-migrate:
-  policyFeedDeadlineSeconds: "soon"

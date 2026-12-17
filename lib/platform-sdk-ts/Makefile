@@ -1,6 +1,6 @@
 # lib/platform-sdk-ts — the platform's client for the web apps
 # (ADR-0125): the calls an app binds to its backend and its sign-in, the
-# API types generated from platform/api/openapi.yaml, and the sentences
+# API types generated from api/openapi.yaml, and the sentences
 # a refusal reads as. It ships TypeScript source, which each app
 # compiles. Its verbs are every module's (#1661).
 

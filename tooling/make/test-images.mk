@@ -1,9 +1,8 @@
 # The base images the package-install tests run in, named once so the
 # registry a pull comes from is one line. They are Docker's official
 # images, by the digests Docker Hub has, pulled from Google's mirror
-# for the reason deploy/local/Dockerfile states: Docker Hub refuses
-# anonymous pulls past a per-address limit a CI runner shares (#1337),
-# and ECR Public caps anonymous callers across the addresses hosted
+# because Docker Hub refuses anonymous pulls past a per-address limit
+# a CI runner shares (#1337), and ECR Public caps anonymous callers across the addresses hosted
 # runners share (#1532), so #1534 moved every image base to
 # mirror.gcr.io by the same digests. Dependabot reads no Makefile, so
 # no bot proposes a bump of these and no scheduled review is named:

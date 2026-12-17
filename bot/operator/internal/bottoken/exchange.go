@@ -12,7 +12,7 @@ import (
 	"sync"
 )
 
-// The RFC 8693 names garam's bot token exchange takes (garam's platform/api/machine.yaml
+// The RFC 8693 names garam's bot token exchange takes (garam's api/machine.yaml
 // §exchangeClientAssertion, at garam 371af83ebcc3a3af033929578e0b12abf54ed872).
 const (
 	grantTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"

@@ -3,6 +3,14 @@
 The shape garam is partitioned into, what may reference what, and when a
 new boundary is earned.
 
+> **The server is garam-server's.** Since
+> [ADR-0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)
+> the folders `platform/`, `platform-web/`, `site-web/`, `policy/`,
+> `deploy/` and `lib/policy-sdk-go/` are in the private repository
+> garamsh/garam-server, and the API specifications are this
+> repository's `api/`. Where this document names one of those folders,
+> it describes garam-server's tree; #3047 rewrites it for this one.
+
 ## Contents
 - The shape
 - Services
@@ -42,9 +50,9 @@ Beside it:
   module requires them through a `replace` to their folders and
   imports them directly.
 - **`lib/platform-sdk-go/`**, the Go client generated from
-  `platform/api/openapi.yaml` (`lib/platform-sdk-go/machine` is the
+  `api/openapi.yaml` (`lib/platform-sdk-go/machine` is the
   platform module's second client, generated from
-  `platform/api/machine.yaml` for a caller of the machine listener),
+  `api/machine.yaml` for a caller of the machine listener),
   **`lib/policy-sdk-go/`**, the Go client
   generated from `policy/proto` that the platform feeds the policy
   service through and a service is to ask it through (ADR-0140), and

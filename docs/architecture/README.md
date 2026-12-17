@@ -4,6 +4,14 @@ Current architecture of the system and the decisions behind it. This
 file is the index; workers read it before touching code, the PM keeps it
 honest.
 
+> **The server is garam-server's.** Since
+> [ADR-0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)
+> the folders `platform/`, `platform-web/`, `site-web/`, `policy/`,
+> `deploy/` and `lib/policy-sdk-go/` are in the private repository
+> garamsh/garam-server, and the API specifications are this
+> repository's `api/`. Where this document names one of those folders,
+> it describes garam-server's tree; #3047 rewrites it for this one.
+
 ## Structure
 
 - **Responsibility documents** (one `.md` per domain or concern, e.g.
@@ -369,8 +377,8 @@ on hosted runners.
   Dockerfile, which record the pair as
   `org.opencontainers.image.revision` and `…version` — so
   `docker image inspect -f '{{json .Config.Labels}}'` names the
-  commit whose `platform/api/openapi.yaml` and
-  `platform/api/machine.yaml` a caller of that deployment meets. **A
+  commit whose `api/openapi.yaml` and
+  `api/machine.yaml` a caller of that deployment meets. **A
   label is what the build claimed and not a property of the bytes.**
   Nothing derives it from the layers, so this replaces an unenforced
   step with a readable one rather than removing it: a release tag is
@@ -409,8 +417,8 @@ on hosted runners.
   accounted for below. A runner with four cores has a third of those and
   slower ones. `platform/internal/` holds 33 of the module's 40 Go
   packages; the seven outside it are `platform/cmd/garam`, the three
-  generated from `platform/api/openapi.yaml`,
-  `platform/api/machine.yaml` and `platform/proto/`, and `migrations`,
+  generated from `api/openapi.yaml`,
+  `api/machine.yaml` and `platform/proto/`, and `migrations`,
   `platform/tests/e2e` and `platform/tests/integration`, which hold test
   files only (`go list ./... | grep -v /internal/`). So triggering on
   changes under it would exclude a pull request that changes Go outside
@@ -1121,7 +1129,7 @@ ADRs:
   naming a certificate authority; supersedes 0118's kept-rows clause
 - [0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)
   — the CLI derives a command for every browser API operation from
-  `platform/api/openapi.yaml`, with one grammar, output contract and set
+  `api/openapi.yaml`, with one grammar, output contract and set
   of exit codes, and writes a secret answer to a file at mode 0600 alone
 - [0123](./adr/0123-an-agent-calls-the-browser-api-and-the-cli-as-itself-authorized-by-its-own-policies.md)
   — a bot calls the browser API and the garam CLI as itself, with a
@@ -2585,7 +2593,7 @@ ADRs:
   `about:blank`, `detail` for what `message` was, `kind` and `reason`
   as extensions); a deprecated path answers with `Deprecation` and
   `Sunset` at least ninety days; supersedes 0049 for
-  `platform/api/openapi.yaml`; accepted (#2951)
+  `api/openapi.yaml`; accepted (#2951)
 - [0328](./adr/0328-garam-ships-no-standalone-host-and-a-pc-hosts-a-bot-only-through-a-members-enrollment.md)
   — garam ships no standalone host: `garam standalone`,
   `garam copy-memory`, `internal/workload`, the two Docker suites, the
@@ -2622,3 +2630,9 @@ ADRs:
   garam's own annotation `garam.sh/cluster` the cluster record;
   interface 4's DECL-11 states it (release 0.8.0), and the desktop
   reads the bot from the source; accepted, built (#2276, #2277)
+- [0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)
+  — garam is the public repository of what runs on a user's side and
+  garam-server, the private one, takes it by version; the
+  specifications and the return-path vectors are garam's, in the Go
+  module `api/`, and the Go tools are `tooling/go.mod`'s; replaces the
+  repository boundary of ADR-0125 and ADR-0218; accepted, built (#3014)

@@ -152,8 +152,8 @@ if grep -Eq -e '-(dev|rc)|v0\.1\.0|startsWith|endsWith|contains\(|ref_name.*(==|
 fi
 cases=$((cases + 1))
 : >"$out"
-if ! grep -Fq 'prerelease: ${{ needs.images.outputs.prerelease }}' "$workflow" \
-	|| ! grep -Fq 'make_latest: ${{ needs.images.outputs.make-latest }}' "$workflow" \
+if ! grep -Fq 'prerelease: ${{ needs.version.outputs.prerelease }}' "$workflow" \
+	|| ! grep -Fq 'make_latest: ${{ needs.version.outputs.make-latest }}' "$workflow" \
 	|| ! grep -Fq 'prerelease: ${{ steps.version.outputs.prerelease }}' "$workflow" \
 	|| ! grep -Fq 'make-latest: ${{ steps.version.outputs.make_latest }}' "$workflow"; then
 	fail 'release.yml does not pass the guard marks to the release action'

@@ -71,7 +71,7 @@ managed bot. garam runs no host supervisor that writes these files
   without the other refuses to start, and so does one naming neither
   (`platform/internal/cli/delivery.go`).
 - **The file format is the token alone**: `garam_at_` and 64 lowercase
-  hex characters, which `platform/api/machine.yaml` spells for
+  hex characters, which `api/machine.yaml` spells for
   `BotAccessToken`. Carriage returns and newlines after it are ignored; any
   other whitespace, leading or inner, makes the file not a token. At
   most 1 KiB is read. The writer keeps each file readable by the
@@ -313,7 +313,7 @@ who opened the view mid-turn is first seen.
   event.
 - **An event garam cannot carry whole is refused**, not shortened. It is
   bounded by what one announcement holds, which
-  `platform/api/machine.yaml` states; a refusal is a gap, and this
+  `api/machine.yaml` states; a refusal is a gap, and this
   stream already permits one.
 
 ## Subscriptions

@@ -50,7 +50,7 @@ objects).
 ## The commands it derives
 
 Every browser API operation becomes a command derived from
-`platform/api/openapi.yaml` ([ADR-0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)).
+`api/openapi.yaml` ([ADR-0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)).
 
 `garam-cli/internal/cli/cligen` writes
 `garam-cli/internal/cli/commands.gen.go` from the platform's
@@ -165,7 +165,7 @@ grant and the refresh, and the bearer every command presents
 
 - **The browser API.** The CLI calls the browser API through
   `lib/platform-sdk-go`, the client and types oapi-codegen generates
-  from `platform/api/openapi.yaml`, for every operation
+  from `api/openapi.yaml`, for every operation
   (`make -C lib/platform-sdk-go gen`; `check-gen` holds it current).
 - **The endpoint.** It comes from `--endpoint`, else `GARAM_ENDPOINT`,
   else `https://garam.sh`, and is an origin. It is `https`, or `http` to

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { MAPPED_REASONS, UNMAPPED_REASONS } from "../refusal-copy";
 
 /**
- * The codes `platform/api/openapi.yaml` documents under `Error.reason`,
+ * The codes `api/openapi.yaml` documents under `Error.reason`,
  * read off the description `lib/platform-sdk-ts/src/api.ts` is generated
  * with — which `make -C lib/platform-sdk-ts check-gen` holds to the
  * specification — as every backticked snake_case word on the comment

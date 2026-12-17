@@ -12,10 +12,10 @@ import {
 
 /**
  * The vectors the Go rule is tested against too
- * (`platform/internal/api/auth_return_path_test.go`), so a path one
- * rule accepts and the other drops fails on one side. A vector names
- * the app it is a path on, the console where it names none. A `goOnly`
- * vector is raw bytes a JavaScript string cannot hold.
+ * (garam-server's `platform/internal/api/auth_return_path_test.go`),
+ * so a path one rule accepts and the other drops fails on one side. A
+ * vector names the app it is a path on, the console where it names
+ * none. A `goOnly` vector is raw bytes a JavaScript string cannot hold.
  */
 const VECTORS: {
   name: string;
@@ -25,10 +25,7 @@ const VECTORS: {
   goOnly?: boolean;
 }[] = JSON.parse(
   readFileSync(
-    join(
-      import.meta.dirname,
-      "../../../../platform/internal/api/testdata/return-path-vectors.json",
-    ),
+    join(import.meta.dirname, "../../../../api/return-path-vectors.json"),
     "utf8",
   ),
 ).vectors;

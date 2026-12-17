@@ -47,7 +47,7 @@ type target struct {
 
 var targets = []target{
 	{
-		specPath: "../platform/api/openapi.yaml", configPath: "internal/cli/commands.yaml", outPath: platformOutPath,
+		specPath: "../api/openapi.yaml", configPath: "internal/cli/commands.yaml", outPath: platformOutPath,
 		sdk: "github.com/garamsh/garam/lib/platform-sdk-go", table: "apiOperations",
 	},
 }

@@ -1,12 +1,10 @@
 # The repository's entry points over every module (#1661). Each module
-# keeps its own Makefile answering the same verbs —
-# `make -C platform-web e2e`, `make -C site-web e2e`,
-# `make -C platform integration` — and this file runs a verb in every
-# module defining it, picks the modules a change can affect, and holds
-# the few tasks that span modules: the release images and the
-# repository's own utilities.
+# keeps its own Makefile answering the same verbs, and this file runs a
+# verb in every module defining it, picks the modules a change can
+# affect, and holds the few tasks that span modules: the one package
+# and the repository's own utilities. The server's modules, its images
+# and its stack are garam-server's (ADR-0334).
 
-include tooling/make/stack.mk
 include tooling/make/test-images.mk
 
 # The modules, in the order tooling/ci/modules lists them, and the
@@ -17,12 +15,10 @@ modules-with = $(strip $(foreach m,$(MODULES),$(if $(shell grep -q '^$(1):' $(m)
 
 # Every verb a module answers, run in each module defining it, in table
 # order. `ci` is the whole set: every module's fast gate, Docker-free.
-# `stack-up` brings up what each module's suites need and `suites` runs
-# them; `install` installs every web package from its lockfile.
-VERBS := ci install format lint test build gen check-gen stack-up suites integration
+# `install` installs every web package from its lockfile.
+VERBS := ci install format lint test build gen check-gen
 
-.PHONY: $(VERBS) affected e2e web-e2e db-up db-down db-prune backend-up
-.PHONY: template-diff search image-build web-image-e2e site-image-e2e policy-image-e2e codehub-e2e test-image test-image-e2e
+.PHONY: $(VERBS) affected template-diff search
 .PHONY: bundle-deps package-files package-arch package test-package-arch separate-packages test-packages
 
 $(VERBS):
@@ -36,22 +32,6 @@ $(VERBS):
 affected:
 	@test -n '$(BASE)' || { echo 'affected: name the base, as make affected BASE=origin/dev' >&2; exit 1; }
 	@tooling/ci/affected.sh '$(BASE)'
-
-# The names these were run by before each module had its own Makefile,
-# kept while CI's goal commands and the documents use them: the
-# platform's binary suite, and the browser suites. `web-e2e` was the
-# one web app's and is now both of the apps it split into (ADR-0131),
-# the console's and the site's.
-e2e:
-	@$(MAKE) --no-print-directory -C platform e2e
-
-web-e2e:
-	@$(MAKE) --no-print-directory -C platform-web e2e
-	@$(MAKE) --no-print-directory -C site-web e2e
-
-# The stack's verbs, which deploy/local/Makefile holds.
-db-up db-down db-prune backend-up:
-	@$(MAKE) --no-print-directory -C deploy/local $@
 
 # The template commit this repository has taken every improvement from,
 # up to. Nothing can derive it, since an adapted file differs from the
@@ -68,64 +48,6 @@ export SEARCH_Q = $(Q)
 
 search:
 	@tooling/search.sh
-
-# image-build builds the four images a release publishes, each from
-# what .github/workflows/release.yml says it is built from; nothing else
-# builds one (#760, #850). IMAGE_REGISTRY makes it a development build
-# of the same repositories in that registry, tagged IMAGE_TAG or HEAD's
-# first twelve hex digits (ADR-0071, ADR-0134); the script refuses any
-# other tag and pushes nothing.
-IMAGE_BUILD_ARGS = $(if $(IMAGE_REGISTRY),--registry '$(IMAGE_REGISTRY)') $(if $(IMAGE_TAG),--tag '$(IMAGE_TAG)') $(if $(IMAGE_BUILD_CACHE),--cache '$(IMAGE_BUILD_CACHE)')
-
-image-build:
-	tooling/image-build.sh $(IMAGE_BUILD_ARGS)
-
-# What image-build tagged one repository's image, asked of the script
-# that tags it, so a tag rule in release.yml cannot leave this naming an
-# image an earlier run built (#870). Every image builds from the root,
-# so each is told apart by its repository. A release that builds none
-# into the repository stops the recipe reading this.
-image_ref = $(or $(shell tooling/image-build.sh --names $(IMAGE_BUILD_ARGS) | awk '$$2 ~ /\/$(1):/ { print $$2 }'),$(error .github/workflows/release.yml builds no image into garam/$(1)))
-
-# Each check's subject is the image image-build produced, the one a
-# release publishes, rather than the app. GARAM_WEB_IMAGE
-# names one to check instead, which is how an image
-# pulled from the registry by digest is verified, and then nothing is built here.
-# Named in one `make` call, as images.yml names them, they share one
-# image-build.
-#
-# web-image-e2e and site-image-e2e: the standalone server starts,
-# answers both probes and reaches `/api/*` at the address it is given
-# when it starts.
-web-image-e2e: $(if $(GARAM_WEB_IMAGE),,image-build)
-	GARAM_WEB_IMAGE='$(or $(GARAM_WEB_IMAGE),$(call image_ref,console))' platform/tests/image/web.sh
-
-site-image-e2e: $(if $(GARAM_WEB_IMAGE),,image-build)
-	APP=site-web GARAM_WEB_IMAGE='$(or $(GARAM_WEB_IMAGE),$(call image_ref,site))' platform/tests/image/web.sh
-
-# policy-image-e2e: what its script states. POLICY_IMAGE names an image
-# to check instead, and then nothing is built here.
-policy-image-e2e: $(if $(POLICY_IMAGE),,image-build)
-	POLICY_IMAGE='$(or $(POLICY_IMAGE),$(call image_ref,policy))' tooling/$@.sh
-
-# codehub-e2e: what its script states. It builds the stack's images
-# itself, from this checkout, under a compose project of its own.
-codehub-e2e:
-	tooling/$@.sh
-
-# test-image builds the test image another repository's CI copies
-# garam, testprincipal and the migrations out of (ADR-0092), tagged
-# with HEAD's full hash under TEST_IMAGE_REPOSITORY; the script refuses
-# a working tree that differs from HEAD. test-image-e2e checks it as
-# that consumer reads it. Both need Docker, so neither is in `ci`;
-# .github/workflows/images.yml runs test-image-e2e on pull requests.
-TEST_IMAGE_REPOSITORY ?= garam-test
-
-test-image:
-	tooling/image-test.sh '$(TEST_IMAGE_REPOSITORY)'
-
-test-image-e2e: test-image
-	platform/tests/image/test-image.sh '$(TEST_IMAGE_REPOSITORY):$(shell git rev-parse HEAD)'
 
 # The one install (ADR-0217): `make package` builds the `garam` package
 # carrying the desktop app and garam-bot's daemon together, into
@@ -172,7 +94,7 @@ package-files: bundle-deps
 	@$(MAKE) --no-print-directory -C garam-desktop/frontend install build
 	cd garam-desktop && go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-desktop ./cmd/garam-desktop
 	cp garam-desktop/packaging/garam-desktop.desktop $(BUNDLE_FILES)/usr/share/applications/garam-desktop.desktop
-	cp site-web/src/app/icon.svg $(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
+	cp garam-desktop/packaging/garam-desktop.svg $(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
 	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-bot ./cmd/garam-bot
 	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/claude-adapter ./cmd/claude-adapter
 	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/acp-adapter ./cmd/acp-adapter

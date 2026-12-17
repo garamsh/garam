@@ -13,7 +13,7 @@ import (
 
 // A schedule and a to-do carry fixed fields beside the properties their
 // drawer gives them (ADR-0294), as an organization's do, whose rules
-// this file copies from platform/internal/document/agenda.go: a schedule its time, its attendees and
+// this file copies from garam-server's platform/internal/document/agenda.go: a schedule its time, its attendees and
 // the chat room it is held in, a to-do who does it, who answers for it,
 // where it stands, when it is due and what the bot doing it ran. Every
 // node of the type has them, so the home gathers the caller's own from

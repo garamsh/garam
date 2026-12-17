@@ -10,21 +10,18 @@ REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 # the file that declares it. `go run tool@version` takes the toolchain
 # from the tool's own go directive, which can be older than this
 # module's and then cannot load its packages. The floor is the version
-# platform/go.mod declares; `+auto` still upgrades for a tool that
+# tooling/go.mod declares; `+auto` still upgrades for a tool that
 # needs a newer one.
-GO_DIRECTIVE := $(shell sed -n 's/^go //p' $(REPO_ROOT)/platform/go.mod)
+GO_DIRECTIVE := $(shell sed -n 's/^go //p' $(REPO_ROOT)/tooling/go.mod)
 export GOTOOLCHAIN := go$(GO_DIRECTIVE)+auto
 
-# Tool directives in platform/go.mod, which go.work makes every
+# Tool directives in tooling/go.mod, which go.work makes every
 # module's: its go.sum records each version and Dependabot's gomod
 # ecosystem proposes its bumps, and `.github/dependabot.yml` names what
-# it does not cover. Each writes output this repository commits, so a
-# move — a bump, or a floor another dependency raises — lands with the
-# `gen` that follows it or `check-gen` fails.
+# it does not cover. oapi-codegen writes output this repository commits,
+# so a move — a bump, or a floor another dependency raises — lands with
+# the `gen` that follows it or `check-gen` fails.
 OAPI_CODEGEN := go tool oapi-codegen
-SQLC := go tool sqlc
-MOCKERY := go tool mockery
-BUF := go tool buf
 GOIMPORTS := go tool goimports
 
 # The module's packages, listed once so the verbs report the set they

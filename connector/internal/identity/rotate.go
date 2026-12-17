@@ -59,7 +59,7 @@ func (s *service) Maintain(ctx context.Context) (time.Duration, error) {
 //
 // The successor is dropped only once its own exchange answers
 // invalid_client: until then it may be the record's one live key.
-// garam's token endpoint (platform/internal/machineapi,
+// garam's token endpoint (garam-server's platform/internal/machineapi,
 // writeOAuthError) answers invalid_client to a key it does not take,
 // invalid_request to a request it cannot read, 429, and
 // temporarily_unavailable or server_error otherwise. Only the first of

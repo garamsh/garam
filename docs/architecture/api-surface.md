@@ -29,8 +29,8 @@ authenticates as rather than what a process contains
 ([ADR-0019](./adr/0019-machine-openapi-spec.md)). That split is what
 this document holds.
 
-It describes no operation. `platform/api/openapi.yaml`,
-`platform/api/machine.yaml` and the vendored
+It describes no operation. `api/openapi.yaml`,
+`api/machine.yaml` and the vendored
 `platform/api/cluster-connection/v1alpha1/openapi.yaml` are the source
 of truth for those
 ([ADR-0004](./adr/0004-openapi-first-api.md), ADR-0019,
@@ -45,8 +45,8 @@ repeated. A second copy is a second thing to keep true.
 
 | Surface | Served by | Described by | A caller reaches it as |
 |---|---|---|---|
-| Browser-facing HTTP | `garam serve api` | `platform/api/openapi.yaml` | a signed-in person, through the web app's same-origin `/api/*` rewrite (ADR-0009) |
-| Machine | `garam serve machine` | `platform/api/machine.yaml` | an operator, a bot or a standalone host's supervisor presenting a token garam issued (ADR-0100, ADR-0118) |
+| Browser-facing HTTP | `garam serve api` | `api/openapi.yaml` | a signed-in person, through the web app's same-origin `/api/*` rewrite (ADR-0009) |
+| Machine | `garam serve machine` | `api/machine.yaml` | an operator, a bot or a standalone host's supervisor presenting a token garam issued (ADR-0100, ADR-0118) |
 | Cluster connection | `garam serve machine`, on the machine listener, under `/cluster-connection/v1alpha1/` | `platform/api/cluster-connection/v1alpha1/openapi.yaml`, garam-bot-operator's, vendored (ADR-0186) | a connected cluster's connector, an instance of `garam-bot-connector`: registering with no token, then presenting an instance's token (ADR-0184, ADR-0192) |
 | Probes | every serve command, and the web app | no specification | anything that can open the port (ADR-0021, ADR-0023) |
 | Metrics | `garam serve api`, on the listener it already runs, and `garam serve machine`, on its probe port | no specification | anything that can open the port (§Not decided) |
@@ -76,7 +76,7 @@ is admitted by a standalone approval that names it, not by
 - `machine-token.v2` is `exchangeClientAssertion`, `POST /oauth/token`
   on the machine listener: RFC 7523's client assertion parameters, the
   client credentials grant and RFC 6749's token and error responses.
-  `platform/api/machine.yaml` §exchangeClientAssertion is authoritative
+  `api/machine.yaml` §exchangeClientAssertion is authoritative
   for its wire. `machine-token.v1`'s exchange and mint are unchanged.
 - The `Bearer` alias resolves the same opaque access tokens as
   `Garam-Token`, with the same per-request reads and the same refusal
@@ -119,7 +119,7 @@ its callback, the provider list, reading an invitation, registering
 an account from one, signing in with a password, and the device
 grant's code and token requests carry no credential, as do the probes
 and metrics this process serves from the same router. Which operations
-those are is read from `platform/api/openapi.yaml` rather than
+those are is read from `api/openapi.yaml` rather than
 remembered: an operation carrying `security: []` opts out of the session
 requirement, cookie or bearer, the file applies to every other one. The
 login write rate is bounded at the store
@@ -198,7 +198,7 @@ every caller, and what authenticates a request is the token it presents.
 A request presenting none carries no identity, and a token that proves
 nothing leaves its request with none and the reason beside it; every
 operation but four refuses a request that carries none. Which operations
-opt out is read from `platform/api/machine.yaml` rather than remembered:
+opt out is read from `api/machine.yaml` rather than remembered:
 `enrollStandaloneBot` carries `security: []`, as an operation on the
 browser-facing listener does, and is authenticated by the bootstrap
 secret it spends instead. `getMessageSigningKeys` carries it too and is
@@ -223,7 +223,7 @@ could not be made is recorded as an anomaly.
 true of every route.** `platform/internal/machineapi/identity_test.go`,
 in
 `TestServer_TheExemptRoutesAreTheOnlyOnesAnUnauthenticatedCallerReaches`,
-is authoritative for that: every operation `platform/api/machine.yaml`
+is authoritative for that: every operation `api/machine.yaml`
 declares except `POST /bot-enrollments`, `GET /message-signing-keys`,
 `POST /tokens` and `POST /oauth/token` answers `401` naming the missing
 identity to a caller carrying none, sent from the same client those four
@@ -275,7 +275,7 @@ operator's token is refused from its next request
 It is authorized on `iam:operator.delete` rather than on the action the
 other two take, because registering grants nothing and this withdraws
 what an operator runs on. It answers 204. No operation on
-`platform/api/machine.yaml` deletes an operator: an operator does not
+`api/machine.yaml` deletes an operator: an operator does not
 delete itself.
 
 **Delegation and operation authority are versioned routes on both
@@ -305,7 +305,7 @@ naming it, not the operation authority's. A recovery replaces the
 bot's credential lineage, so every token minted in the one before is
 refused from the next request. A bot's own protected calls carry its
 activation's token, under the `executionHeader` scheme each declares.
-`platform/api/machine.yaml` is authoritative for both, and
+`api/machine.yaml` is authoritative for both, and
 [machine-identity.md](./machine-identity.md) §Generation and lineage
 for what they decide. No route adds a 5xx of its own (ADR-0050): an
 answer that cannot be decided from current state is the listener's
@@ -339,7 +339,7 @@ answer is `allow` or `deny` and never why
 listener** (ADR-0077, ADR-0078). Creating a managed bot requires and
 answers `Garam-Contract-Version: managed-enrollment.v2`, and a request
 naming none or another is refused naming it. It carries no private
-key, and no other route creates a bot. `platform/api/machine.yaml` is
+key, and no other route creates a bot. `api/machine.yaml` is
 authoritative for the wire, and
 [bot-records.md](./bot-records.md) §Separated execution for what they decide.
 
@@ -363,7 +363,7 @@ branches on these answers, each carrying the header:
 | 401, 403, 409 `failed_precondition` | as `POST /messages` | the execution fence's refusals (ADR-0080) |
 | 404 | — | a garam without the route |
 
-`platform/api/machine.yaml` is authoritative for the wire, and
+`api/machine.yaml` is authoritative for the wire, and
 [messaging.md](./messaging.md) for what the budget decides.
 
 **Policy engine.** Removed. The platform no longer serves a decision
@@ -670,7 +670,7 @@ an entity.
 [ADR-0123](./adr/0123-an-agent-calls-the-browser-api-and-the-cli-as-itself-authorized-by-its-own-policies.md)
 admits a bot to the browser-facing listener as itself. Until it is
 built, that listener admits a session alone (§What admits a caller),
-and `platform/api/openapi.yaml` declares no scheme for anything else.
+and `api/openapi.yaml` declares no scheme for anything else.
 
 - **What admits it** is a bot access token whose audience is the browser
   API, presented as `Authorization: Bearer` and read on every request
@@ -728,8 +728,8 @@ cluster routes ([apps.md](./apps.md)).
 
 One specification per listener, and a third listener repeats that
 rather than reopening it (ADR-0019), with one exception.
-`platform/api/openapi.yaml` is the source of truth for what `garam
-serve api` serves (ADR-0004), and `platform/api/machine.yaml` for what
+`api/openapi.yaml` is the source of truth for what `garam
+serve api` serves (ADR-0004), and `api/machine.yaml` for what
 `garam serve machine` serves (ADR-0019). The exception is the paths
 under `/cluster-connection/v1alpha1/`, which the same listener serves
 from `bot/api/cluster-connection/v1alpha1/openapi.yaml`, read in
@@ -766,7 +766,7 @@ address holds the specification and nothing under `docs/`:
 - **The `version` field promises nothing across versions**
   ([ADR-0049](./adr/0049-neither-published-specification-promises-anything-across-versions.md)),
   and the image tag of ADR-0039 names a build rather than either
-  document. For `platform/api/openapi.yaml` the contract's version is
+  document. For `api/openapi.yaml` the contract's version is
   its paths' `/v1` instead (§Stability and deprecation). That stays true until a release carries a tested window
   for the contract a file defines: ADR-0079 accepts adjacent-release
   compatibility for the interservice contracts, unbuilt, and the pull
@@ -790,7 +790,7 @@ listener's `Error` carries an optional `reason`, a stable code, where
 one status and kind cover refusals a client must tell apart (#1380): an
 invitation used against one that lapsed, and each rule a policy document
 breaks, with `path`, a JSON Pointer into the document. The codes are
-listed in `platform/api/openapi.yaml` `Error.reason`; a client branches
+listed in `api/openapi.yaml` `Error.reason`; a client branches
 on them and never on `detail`, and one that does not know a code reads
 the kind as before. A reason the policy relay's gRPC client reads from
 the service's `ErrorInfo` status detail
@@ -840,7 +840,7 @@ old behaviour with every check green.
 
 That is not hypothetical. ADR-0035 changed what garam does with a
 message it may not route. [domains.md](./domains.md) moved with it and
-`platform/api/machine.yaml` did not, in two places: `postMessage`'s
+`api/machine.yaml` did not, in two places: `postMessage`'s
 description stated the new behaviour as explicitly not what happens,
 corrected in
 #530, and the `message` tag's description, corrected in #532. Neither
@@ -857,9 +857,9 @@ direction — a status declared that cannot occur, and one that occurs
 undeclared, are both invisible to it. #698 is the same fact in the
 history: it changed four operations' response sets and moved no
 generated Go file. What does move is `platform-web/src/types/api.ts`,
-generated from `platform/api/openapi.yaml` and held against it by
+generated from `api/openapi.yaml` and held against it by
 `make -C platform-web check-gen`, so the browser client's types follow a
-response set while the server's do not — and `platform/api/machine.yaml`
+response set while the server's do not — and `api/machine.yaml`
 has no consumer of that kind at all. What `make gen` writes from it is
 the generated Go §What a specification is authoritative for names, which
 a response set leaves as untouched as it leaves
@@ -891,7 +891,7 @@ which it refuses a version below (#865).
 The browser listener's contract is versioned by its paths
 ([ADR-0327](./adr/0327-the-browser-api-is-served-under-v1-answers-a-refusal-as-an-rfc-9457-problem-and-keeps-a-deprecated-path-answering-ninety-days.md)):
 
-- **Every path of `platform/api/openapi.yaml` is under `/v1`**, except
+- **Every path of `api/openapi.yaml` is under `/v1`**, except
   the issuer's `/.well-known/openid-configuration`, `/oauth/jwks` and
   `/oauth/token` (§The issuer's endpoints). The probes and `/metrics`
   carry no prefix, and neither does anything on the machine listener.
@@ -943,8 +943,8 @@ an author having read this far, which is weaker than a check;
 - **Whether "Decisions land in pairs" reaches a specification.** It
   names the
   responsibility documents and [README.md](./README.md) itself. This
-  one is inside its reach; `platform/api/openapi.yaml` and
-  `platform/api/machine.yaml` are neither and are not. Listing the API
+  one is inside its reach; `api/openapi.yaml` and
+  `api/machine.yaml` are neither and are not. Listing the API
   as a concern closes the half a document can close — an ADR that
   changes an endpoint now has a responsibility document to be paired
   with — and leaves the half only a rule can. What that rule should say
@@ -980,7 +980,7 @@ document owes an update.
 - [ADR-0003](./adr/0003-single-cli-topology.md) — one binary; the
   earlier engine's process is removed (ADR-0177)
 - [ADR-0004](./adr/0004-openapi-first-api.md) —
-  `platform/api/openapi.yaml` is the source of truth for what
+  `api/openapi.yaml` is the source of truth for what
   `serve api` serves
 - [ADR-0005](./adr/0005-server-side-sessions.md) — a session is a row,
   and the cookie carries the token naming it
@@ -997,7 +997,7 @@ document owes an update.
   process of its own, taking neither the browser API's proxy nor its
   cookie
 - [ADR-0019](./adr/0019-machine-openapi-spec.md) — one specification
-  per listener, and `platform/api/machine.yaml` is the machine
+  per listener, and `api/machine.yaml` is the machine
   listener's
 - [ADR-0021](./adr/0021-liveness-and-readiness.md) — the two probes
   answer where a caller needs no credential, and their paths are
@@ -1047,7 +1047,7 @@ document owes an update.
 - [ADR-0327](./adr/0327-the-browser-api-is-served-under-v1-answers-a-refusal-as-an-rfc-9457-problem-and-keeps-a-deprecated-path-answering-ninety-days.md)
   — the browser API is served under `/v1`, answers a refusal as an
   RFC 9457 problem, and keeps a deprecated path answering ninety days;
-  supersedes ADR-0049 for `platform/api/openapi.yaml`
+  supersedes ADR-0049 for `api/openapi.yaml`
 - [ADR-0329](./adr/0329-every-list-of-the-browser-api-pages-by-pagesize-and-an-opaque-pagetoken-naming-its-last-entrys-sort-value-and-id.md)
   — every paged list takes `pageSize` and an opaque `pageToken` naming
   its last entry's sort value and id, and answers `nextPageToken`

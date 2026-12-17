@@ -116,7 +116,7 @@ is a gap in the rule.** Which of the two a case is gets measured and not
 read, because "cannot" is the verdict that ends the work: the
 measurement names what inside this project would satisfy the rule. Where
 it comes back holding work, the rule is followable and the question is
-the price — conforming `platform/internal/` to `stack-go.md`'s package
+the price — conforming the platform's `internal/` (now in garam-server) to `stack-go.md`'s package
 layout came back priced in boundary crossings rather than impossible
 (#1022). Where it comes back empty, the rule has no defined behaviour
 for a state the world put it in, and `steps=0` with the dispatch

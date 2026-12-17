@@ -4,6 +4,14 @@ garam is the core of a workflow management product: identity,
 organization, and authorization for people and autonomous bots that
 collaborate on a shared plan.
 
+> **The server is garam-server's.** Since
+> [ADR-0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)
+> the folders `platform/`, `platform-web/`, `site-web/`, `policy/`,
+> `deploy/` and `lib/policy-sdk-go/` are in the private repository
+> garamsh/garam-server, and the API specifications are this
+> repository's `api/`. Where this document names one of those folders,
+> it describes garam-server's tree; #3047 rewrites it for this one.
+
 Legacy execution mode, the staged cut-over, every bot definition and
 the certificate path are gone
 ([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)),

@@ -181,8 +181,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "허용된 네트워크 사용량을 넘어 작업 공간이 중지되었습니다",
   "blocker.DiskFull":
     "요금제가 주는 디스크를 가득 채워 작업 공간이 중지되었습니다",
-  "blocker.DiskFullStartRefused":
-    "디스크가 아직 가득 차 있어 다시 시작이 거절되었고 작업 공간이 다시 중지되었습니다",
 
   "botScreen.dontPause": "일시 중지하지 않기",
   "botScreen.startWorkspace": "작업 공간 다시 시작",

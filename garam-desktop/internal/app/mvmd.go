@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
@@ -50,4 +51,14 @@ func StartMvmd(ctx context.Context, host *mvmd.Service, secrets secret.Service) 
 		_, err = host.Renew(ctx)
 	}
 	return errors.Join(err, secrets.SyncGateway(ctx))
+}
+
+// onMvmd reports whether the bot works in a workspace of mvmd, which a
+// daemon not reached answers no to: such a bot is given no stand-in it
+// could not send through a gateway.
+func onMvmd(ctx context.Context, daemon *place.Client, bot string) (bool, error) {
+	if daemon == nil {
+		return false, nil
+	}
+	return daemon.OnMvmd(ctx, bot)
 }

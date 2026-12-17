@@ -5,7 +5,6 @@ go 1.27.4
 require (
 	github.com/containerd/errdefs v1.0.0
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
-	github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261214142538-a83ba902577c
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/google/nftables v0.3.0
@@ -45,7 +44,6 @@ require (
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
-	github.com/garamsh/mvmd/lib/sealed v0.0.0-20261214142538-a83ba902577c // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect

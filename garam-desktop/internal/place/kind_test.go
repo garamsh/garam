@@ -197,3 +197,22 @@ func TestDaemon_DoesNotReadAnEarlierDaemonAsHavingDeveloperModeOff(t *testing.T)
 	require.NoError(t, err)
 	assert.False(t, status.DeveloperModeKnown)
 }
+
+func TestOnMvmd_ReportsABotWhoseHomeIsOfTheMvmdKindAlone(t *testing.T) {
+	serveProviders(t,
+		v1alpha1.Provider{Name: "host-sandbox", Ready: true},
+		v1alpha1.Provider{Name: "mvmd", Ready: true},
+	)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+
+	on, err := client.OnMvmd(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, on, "the control: a bot of the host sandbox")
+
+	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindMvmd))
+	on, err = client.OnMvmd(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, on)
+}

@@ -67,29 +67,6 @@ test("a Bot stopped for a full disk says so", () => {
   );
 });
 
-test("a Bot whose start was refused for a disk still full says so", () => {
-  const refused = available(
-    "DiskFull",
-    "The bot's machine was stopped: its data volume, the disk the organization's plan gives it, is full. It stays stopped until someone answerable for the bot starts it. The start asked for it was refused: its data volume is still full, so the machine was stopped again.",
-  );
-  expect(stateOf(refused, english, inEnglish).sentence).toBe(
-    "Its disk is still full, so the start was refused and its workspace stopped again",
-  );
-  expect(stateOf(refused, korean, at).sentence).toBe(
-    "디스크가 아직 가득 차 있어 다시 시작이 거절되었고 작업 공간이 다시 중지되었습니다",
-  );
-  // Control: a stop no start was asked of says the stop alone.
-  expect(
-    stateOf(
-      available("DiskFull", "The bot's machine was stopped."),
-      english,
-      inEnglish,
-    ).sentence,
-  ).toBe(
-    "Its workspace was stopped because it filled the disk its plan gives it",
-  );
-});
-
 test("a time after noon reads on 24 hours in Korean", () => {
   const evening = new Date(2030, 0, 1, 15, 4).toISOString();
   expect(at(evening)).toBe("15:04");

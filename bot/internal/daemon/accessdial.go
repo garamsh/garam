@@ -282,19 +282,9 @@ func (s *accessServer) watchProvider(ctx context.Context) {
 	}
 }
 
-// readiness is a provider that says itself whether it is ready, which the daemon reports in place of
-// asking it for its workspaces: the mvmd provider before a link (LINK-3).
-type readiness interface {
-	Readiness() v1alpha1.Provider
-}
-
 // report tells the place whether each provider answers (PLACE-1).
 func (s *accessServer) report(ctx context.Context) {
 	for _, name := range slices.Sorted(maps.Keys(s.providers)) {
-		if r, ok := s.providers[name].Provider.(readiness); ok {
-			s.place(r.Readiness())
-			continue
-		}
 		call, cancel := context.WithTimeout(ctx, s.providerTimeout)
 		provider := v1alpha1.Provider{Name: name, Ready: true}
 		if _, err := s.providers[name].Provider.List(call); err != nil {

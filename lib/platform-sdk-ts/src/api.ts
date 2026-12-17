@@ -263,7 +263,7 @@ export interface paths {
         };
         /**
          * Read the keys garam's tokens verify with.
-         * @description The JSON Web Key Set of RFC 7517 holding the one public key the issuer signs with: `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3). It carries no credential.
+         * @description The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
          */
         get: operations["getIssuerKeys"];
         put?: never;
@@ -4553,8 +4553,23 @@ export interface components {
             id_token_signing_alg_values_supported: string[];
             /** @description `none`: the exchange is authenticated by its subject token. */
             token_endpoint_auth_methods_supported: "none"[];
+            /**
+             * @description The claims a token of this issuer may carry: `iss`, `sub` the GRN of the person or bot it speaks for, `aud` the one service it is for, `iat`, `exp`, `jti`, `sid` the session it was exchanged from, `org` the organization its subject acts in, where the subject belongs to one, and `act` the actor of a delegated token.
+             * @example [
+             *       "iss",
+             *       "sub",
+             *       "aud",
+             *       "iat",
+             *       "exp",
+             *       "jti",
+             *       "sid",
+             *       "org",
+             *       "act"
+             *     ]
+             */
+            claims_supported: string[];
         };
-        /** @description RFC 7517's key set holding the issuer's one public key. */
+        /** @description RFC 7517's key set holding the issuer's signing key and, while that key is being replaced, one other. */
         IssuerKeySet: {
             keys: components["schemas"]["IssuerKey"][];
         };

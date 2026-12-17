@@ -348,9 +348,10 @@ paths:
         that is not live, or a bot no live `Bot` declaration places any
         longer, is `invalid_request`, and a proof by another key is
         `invalid_dpop_proof`. The answer is a JWT signed by garam's
-        OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `aud` the
-        audience asked, `act.sub` the place's GRN, `iat`, `exp` and
-        `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`,
+        OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the
+        bot's organization, `aud` the audience asked, `act.sub` the
+        place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no
+        `sid`. `token_type` is `Bearer`,
         and it lives at most an hour and no longer than the subject
         token. A bot exchanges at most 30 a minute, and 429 with
         `Retry-After` past it. It answers 503 where the issuer is not
@@ -365,8 +366,9 @@ paths:
         another; and the request names `audience`
         `policy`, the only audience answered; any other is
         `invalid_request` before the assertion is read. The answer is
-        garam's OIDC issuer's JWT (ADR-0141) for the installation, `aud`
-        `policy`, valid at most 300 seconds. It answers 503
+        garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub`
+        its GRN, `org` its organization, `aud` `policy`, valid at most
+        300 seconds. It answers 503
         `temporarily_unavailable` where the issuer is not configured.
         The replay, time and per-source bounds below are the same.
 

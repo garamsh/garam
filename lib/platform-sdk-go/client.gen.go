@@ -4237,6 +4237,10 @@ type IssuedOperatorKey struct {
 
 // IssuerConfiguration The OIDC discovery document of garam as an issuer (ADR-0141). Every URL is the `issuer` followed by the path the operation of this file is served at.
 type IssuerConfiguration struct {
+	// ClaimsSupported The claims a token of this issuer may carry: `iss`, `sub` the GRN of the person or bot it speaks for, `aud` the one service it is for, `iat`, `exp`, `jti`, `sid` the session it was exchanged from, `org` the organization its subject acts in, where the subject belongs to one, and `act` the actor of a delegated token.
+	//
+	// Example: ["iss","sub","aud","iat","exp","jti","sid","org","act"]
+	ClaimsSupported     []string                                 `json:"claims_supported"`
 	GrantTypesSupported []IssuerConfigurationGrantTypesSupported `json:"grant_types_supported"`
 
 	// IdTokenSigningAlgValuesSupported Only `RS256`.
@@ -4285,7 +4289,7 @@ type IssuerKeyKty string
 // IssuerKeyUse defines model for IssuerKey.Use.
 type IssuerKeyUse string
 
-// IssuerKeySet RFC 7517's key set holding the issuer's one public key.
+// IssuerKeySet RFC 7517's key set holding the issuer's signing key and, while that key is being replaced, one other.
 type IssuerKeySet struct {
 	Keys []IssuerKey `json:"keys"`
 }
@@ -6549,7 +6553,7 @@ type ClientInterface interface {
 
 	// GetIssuerKeys Read the keys garam's tokens verify with.
 	//
-	// The JSON Web Key Set of RFC 7517 holding the one public key the issuer signs with: `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3). It carries no credential.
+	// The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
 	//
 	// Corresponds with GET /oauth/jwks (the `GetIssuerKeys` operationId).
 	GetIssuerKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9829,7 +9833,7 @@ func (c *Client) GetIssuerConfiguration(ctx context.Context, reqEditors ...Reque
 
 // GetIssuerKeys Read the keys garam's tokens verify with.
 //
-// The JSON Web Key Set of RFC 7517 holding the one public key the issuer signs with: `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3). It carries no credential.
+// The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
 //
 // Corresponds with GET /oauth/jwks (the `GetIssuerKeys` operationId).
 func (c *Client) GetIssuerKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -31389,7 +31393,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetIssuerKeysWithResponse Read the keys garam's tokens verify with.
 	//
-	// The JSON Web Key Set of RFC 7517 holding the one public key the issuer signs with: `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3). It carries no credential.
+	// The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -55622,7 +55626,7 @@ func (c *ClientWithResponses) GetIssuerConfigurationWithResponse(ctx context.Con
 
 // GetIssuerKeysWithResponse Read the keys garam's tokens verify with.
 //
-// The JSON Web Key Set of RFC 7517 holding the one public key the issuer signs with: `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3). It carries no credential.
+// The JSON Web Key Set of RFC 7517 holding the public key the issuer signs with and, while that key is being replaced, one other: the key that will sign next, or the key that signed before, until every token it signed has expired. Each member is `kty`, `use`, `alg`, `kid`, `n` and `e` (ADR-0138 item 3), and a token's `kid` names the one it verifies with. A key is published before it signs and stays published after it stops, so a verifier that reads the set again when it meets an unknown `kid` never refuses a token the issuer still vouches for. It carries no credential.
 //
 // Returns a wrapper object for the known response body format(s).
 //

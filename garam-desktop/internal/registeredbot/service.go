@@ -22,11 +22,6 @@ type Service interface {
 	// Request offers o to org. The registration waits as requested until
 	// an administrator accepts the SOUL they read.
 	Request(ctx context.Context, org string, o Offer) (Registration, error)
-	// Invitations lists the invitations of every joined organization to
-	// the signed-in person, keeping each as a registration of this PC.
-	Invitations(ctx context.Context) ([]Registration, error)
-	// Answer answers the invitation id with o, which becomes requested.
-	Answer(ctx context.Context, id string, o Offer) (Registration, error)
 	// List answers this PC's registrations, oldest first.
 	List(ctx context.Context) ([]Registration, error)
 	// Sync reads where each open registration stands. An accepted one
@@ -145,6 +140,6 @@ func (s *service) Acting(ctx context.Context, bot string) (Acting, error) {
 func (s *service) kept(org string, remote Remote, soul string) Registration {
 	return Registration{
 		ID: rand.Text(), Organization: org, Slug: remote.Slug, Name: remote.Name, State: remote.State,
-		StartedBy: remote.StartedBy, SoulVersion: remote.SoulVersion, SOUL: soul, CreatedAt: s.now().UTC(),
+		SoulVersion: remote.SoulVersion, SOUL: soul, CreatedAt: s.now().UTC(),
 	}
 }

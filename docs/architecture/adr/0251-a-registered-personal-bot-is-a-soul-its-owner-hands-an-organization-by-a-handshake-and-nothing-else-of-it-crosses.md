@@ -1,6 +1,6 @@
 # ADR 0251: A registered personal bot is a SOUL its owner hands an organization by a handshake, and nothing else of it crosses
 
-> Status: accepted
+> Status: accepted; superseded in part by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 > Date: 2026-12-13
 
 Drafted for #2501, part 1 of 3 (the platform model and routes), and

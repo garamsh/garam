@@ -248,78 +248,18 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
-// Defines values for BotCreationRequestOwnedBy.
-const (
-	BotCreationRequestOwnedByOrganization BotCreationRequestOwnedBy = "organization"
-)
-
-// Valid indicates whether the value is a known member of the BotCreationRequestOwnedBy enum.
-func (e BotCreationRequestOwnedBy) Valid() bool {
-	switch e {
-	case BotCreationRequestOwnedByOrganization:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotCreationRequestState.
-const (
-	BotCreationRequestStateAccepted  BotCreationRequestState = "accepted"
-	BotCreationRequestStateAsked     BotCreationRequestState = "asked"
-	BotCreationRequestStateLapsed    BotCreationRequestState = "lapsed"
-	BotCreationRequestStateRefused   BotCreationRequestState = "refused"
-	BotCreationRequestStateWithdrawn BotCreationRequestState = "withdrawn"
-)
-
-// Valid indicates whether the value is a known member of the BotCreationRequestState enum.
-func (e BotCreationRequestState) Valid() bool {
-	switch e {
-	case BotCreationRequestStateAccepted:
-		return true
-	case BotCreationRequestStateAsked:
-		return true
-	case BotCreationRequestStateLapsed:
-		return true
-	case BotCreationRequestStateRefused:
-		return true
-	case BotCreationRequestStateWithdrawn:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for BotEnrollmentPlacement.
 const (
-	BotEnrollmentPlacementDirect     BotEnrollmentPlacement = "direct"
-	BotEnrollmentPlacementStandalone BotEnrollmentPlacement = "standalone"
+	Direct     BotEnrollmentPlacement = "direct"
+	Standalone BotEnrollmentPlacement = "standalone"
 )
 
 // Valid indicates whether the value is a known member of the BotEnrollmentPlacement enum.
 func (e BotEnrollmentPlacement) Valid() bool {
 	switch e {
-	case BotEnrollmentPlacementDirect:
+	case Direct:
 		return true
-	case BotEnrollmentPlacementStandalone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotEnrollmentApprovalPlacement.
-const (
-	BotEnrollmentApprovalPlacementDirect     BotEnrollmentApprovalPlacement = "direct"
-	BotEnrollmentApprovalPlacementStandalone BotEnrollmentApprovalPlacement = "standalone"
-)
-
-// Valid indicates whether the value is a known member of the BotEnrollmentApprovalPlacement enum.
-func (e BotEnrollmentApprovalPlacement) Valid() bool {
-	switch e {
-	case BotEnrollmentApprovalPlacementDirect:
-		return true
-	case BotEnrollmentApprovalPlacementStandalone:
+	case Standalone:
 		return true
 	default:
 		return false
@@ -500,24 +440,6 @@ func (e BotProvisioningState) Valid() bool {
 	case BotProvisioningStateProvisioned:
 		return true
 	case BotProvisioningStateReady:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotRunsOn.
-const (
-	BotRunsOnCluster  BotRunsOn = "cluster"
-	BotRunsOnMemberPc BotRunsOn = "member_pc"
-)
-
-// Valid indicates whether the value is a known member of the BotRunsOn enum.
-func (e BotRunsOn) Valid() bool {
-	switch e {
-	case BotRunsOnCluster:
-		return true
-	case BotRunsOnMemberPc:
 		return true
 	default:
 		return false
@@ -1006,25 +928,25 @@ func (e CredentialEventOutcome) Valid() bool {
 
 // Defines values for DeclarationOutcomeOutcome.
 const (
-	DeclarationOutcomeOutcomeApplied             DeclarationOutcomeOutcome = "applied"
-	DeclarationOutcomeOutcomeConflict            DeclarationOutcomeOutcome = "conflict"
-	DeclarationOutcomeOutcomeInvalid             DeclarationOutcomeOutcome = "invalid"
-	DeclarationOutcomeOutcomeNamespaceNotWatched DeclarationOutcomeOutcome = "namespaceNotWatched"
-	DeclarationOutcomeOutcomeRefused             DeclarationOutcomeOutcome = "refused"
+	Applied             DeclarationOutcomeOutcome = "applied"
+	Conflict            DeclarationOutcomeOutcome = "conflict"
+	Invalid             DeclarationOutcomeOutcome = "invalid"
+	NamespaceNotWatched DeclarationOutcomeOutcome = "namespaceNotWatched"
+	Refused             DeclarationOutcomeOutcome = "refused"
 )
 
 // Valid indicates whether the value is a known member of the DeclarationOutcomeOutcome enum.
 func (e DeclarationOutcomeOutcome) Valid() bool {
 	switch e {
-	case DeclarationOutcomeOutcomeApplied:
+	case Applied:
 		return true
-	case DeclarationOutcomeOutcomeConflict:
+	case Conflict:
 		return true
-	case DeclarationOutcomeOutcomeInvalid:
+	case Invalid:
 		return true
-	case DeclarationOutcomeOutcomeNamespaceNotWatched:
+	case NamespaceNotWatched:
 		return true
-	case DeclarationOutcomeOutcomeRefused:
+	case Refused:
 		return true
 	default:
 		return false
@@ -1976,29 +1898,10 @@ func (e ProductKind) Valid() bool {
 	}
 }
 
-// Defines values for RegisteredBotStartedBy.
-const (
-	RegisteredBotStartedByOrganization RegisteredBotStartedBy = "organization"
-	RegisteredBotStartedByOwner        RegisteredBotStartedBy = "owner"
-)
-
-// Valid indicates whether the value is a known member of the RegisteredBotStartedBy enum.
-func (e RegisteredBotStartedBy) Valid() bool {
-	switch e {
-	case RegisteredBotStartedByOrganization:
-		return true
-	case RegisteredBotStartedByOwner:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for RegisteredBotState.
 const (
 	RegisteredBotStateActive    RegisteredBotState = "active"
 	RegisteredBotStateEnded     RegisteredBotState = "ended"
-	RegisteredBotStateInvited   RegisteredBotState = "invited"
 	RegisteredBotStateRequested RegisteredBotState = "requested"
 )
 
@@ -2008,8 +1911,6 @@ func (e RegisteredBotState) Valid() bool {
 	case RegisteredBotStateActive:
 		return true
 	case RegisteredBotStateEnded:
-		return true
-	case RegisteredBotStateInvited:
 		return true
 	case RegisteredBotStateRequested:
 		return true
@@ -2542,92 +2443,6 @@ type BotContact struct {
 	Public bool `json:"public"`
 }
 
-// BotCreationAsk defines model for BotCreationAsk.
-type BotCreationAsk struct {
-	Name string `json:"name"`
-	Soul string `json:"soul"`
-
-	// User The GRN of the member asked to create the bot.
-	User string `json:"user"`
-}
-
-// BotCreationHostApproval What a member's PC prepared to host the bot of an accepted request, which it spends under `standalone-enrollment.v2` (ADR-0315).
-type BotCreationHostApproval struct {
-	// ExpiresAt When the approval stops being spendable; within the next 24 hours.
-	ExpiresAt time.Time `json:"expiresAt"`
-
-	// HostName What the organization calls the PC; trimmed, 1 to 100 characters.
-	HostName string `json:"hostName"`
-
-	// RequestId The host's own identifier for this approval.
-	RequestId string `json:"requestId"`
-
-	// SecretSha256 SHA-256 of the bootstrap secret the PC keeps.
-	SecretSha256 string `json:"secretSha256"`
-}
-
-// BotCreationHostEnrollment A member's approval of their PC as a bot's host, and where the PC spends it (ADR-0315).
-type BotCreationHostEnrollment struct {
-	// BotGrn The bot the request created.
-	BotGrn string `json:"botGrn"`
-
-	// EnrollmentUrl The machine listener's `enrollStandaloneBot` address, which the PC presents its bootstrap secret to.
-	//
-	// Example: https://machine.garam.example/bot-enrollments
-	EnrollmentUrl string             `json:"enrollmentUrl"`
-	ExpiresAt     time.Time          `json:"expiresAt"`
-	HostName      string             `json:"hostName"`
-	Id            openapi_types.UUID `json:"id"`
-
-	// Spent Whether the PC has enrolled with it.
-	Spent         bool   `json:"spent"`
-	SupervisorGrn string `json:"supervisorGrn"`
-}
-
-// BotCreationPerson defines model for BotCreationPerson.
-type BotCreationPerson struct {
-	Grn  string `json:"grn"`
-	Name string `json:"name"`
-}
-
-// BotCreationRequest defines model for BotCreationRequest.
-type BotCreationRequest struct {
-	// Bot The GRN of the bot an acceptance created.
-	Bot       *string    `json:"bot,omitempty"`
-	CreatedAt time.Time  `json:"createdAt"`
-	DecidedAt *time.Time `json:"decidedAt,omitempty"`
-
-	// ExpiresAt When an unanswered request lapses, 30 days after it was made.
-	ExpiresAt time.Time `json:"expiresAt"`
-	Id        string    `json:"id"`
-	Name      string    `json:"name"`
-
-	// Org The organization's slug.
-	Org string `json:"org"`
-
-	// OwnedBy A bot made by request belongs to the organization, never to the person.
-	OwnedBy     BotCreationRequestOwnedBy `json:"ownedBy"`
-	Person      BotCreationPerson         `json:"person"`
-	RequestedBy BotCreationPerson         `json:"requestedBy"`
-
-	// Soul What the organization wants the bot to start from. It never changes.
-	Soul string `json:"soul"`
-
-	// State lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
-	State BotCreationRequestState `json:"state"`
-}
-
-// BotCreationRequestOwnedBy A bot made by request belongs to the organization, never to the person.
-type BotCreationRequestOwnedBy string
-
-// BotCreationRequestState lapsed is a request nobody answered before expiresAt; it no longer counts toward the person's cap and cannot be answered.
-type BotCreationRequestState string
-
-// BotCreationRequestList defines model for BotCreationRequestList.
-type BotCreationRequestList struct {
-	Requests []BotCreationRequest `json:"requests"`
-}
-
 // BotEnrollment defines model for BotEnrollment.
 type BotEnrollment struct {
 	BotGrn    string                 `json:"botGrn"`
@@ -2643,30 +2458,6 @@ type BotEnrollment struct {
 
 // BotEnrollmentPlacement defines model for BotEnrollment.Placement.
 type BotEnrollmentPlacement string
-
-// BotEnrollmentApproval An approval the host spends under `standalone-enrollment.v2`, answered a supervisor credential (ADR-0100, ADR-0118).
-type BotEnrollmentApproval struct {
-	// ExpiresAt When the approval stops being spendable; within the next 24 hours.
-	ExpiresAt time.Time `json:"expiresAt"`
-
-	// HostName What the organization calls the host; trimmed, 1 to 100 characters.
-	HostName string `json:"hostName"`
-
-	// Placement Where the host runs its bot's runtime. `standalone` is three containers the host's supervisor starts (ADR-0085). `direct` is a runtime already running on the host, which the supervisor attaches to and starts nothing of (ADR-0111). This approval is the only way garam admits a direct bot: `agent-enrollment.v1` refuses direct placement to an operator.
-	Placement *BotEnrollmentApprovalPlacement `json:"placement,omitempty"`
-
-	// Replaces The assignment a replacement replaces, exactly as it stands when approved.
-	Replaces *BotEnrollmentReplacement `json:"replaces,omitempty"`
-
-	// RequestId The host's own identifier for this request.
-	RequestId string `json:"requestId"`
-
-	// SecretSha256 SHA-256 of the bootstrap secret the host keeps.
-	SecretSha256 string `json:"secretSha256"`
-}
-
-// BotEnrollmentApprovalPlacement Where the host runs its bot's runtime. `standalone` is three containers the host's supervisor starts (ADR-0085). `direct` is a runtime already running on the host, which the supervisor attaches to and starts nothing of (ADR-0111). This approval is the only way garam admits a direct bot: `agent-enrollment.v1` refuses direct placement to an operator.
-type BotEnrollmentApprovalPlacement string
 
 // BotEnrollmentListing An approval as listed. `replaces` is present for a replacement; `spentAt` and `epoch` once a host enrolled; `withdrawnAt` once withdrawn.
 type BotEnrollmentListing struct {
@@ -2737,14 +2528,6 @@ type BotEventPage struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
-// BotInvitation defines model for BotInvitation.
-type BotInvitation struct {
-	Name string `json:"name"`
-
-	// User The invited member's GRN.
-	User string `json:"user"`
-}
-
 // BotIsolation defines model for BotIsolation.
 type BotIsolation string
 
@@ -2790,11 +2573,10 @@ type BotMailList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
-// BotOffer What a registration hands over, the bot's SOUL and where and how it runs, and nothing else of the bot.
+// BotOffer What a registration hands over, the bot's SOUL and how its owner's PC isolates it, and nothing else of the bot.
 type BotOffer struct {
 	Isolation BotIsolation `json:"isolation"`
 	Name      string       `json:"name"`
-	RunsOn    BotRunsOn    `json:"runsOn"`
 	Soul      string       `json:"soul"`
 }
 
@@ -2914,14 +2696,6 @@ type BotPresenceReport struct {
 // BotProvisioningState What the operator reports about the bot's pod. `pending` is a bot no operator has reported on yet. `provisioned` is a bot whose workload an operator built and which reports no ready replica: it says the pod was built and nothing about its health. `ready` is a bot whose workload reports a ready replica, so its containers are running; it says nothing about whether the bot inside them works. `failed` is a bot an operator observed cannot start, which is a stricter observation than an absent ready replica: an operator with only a replica count reports `provisioned`, so a state other than `failed` is not evidence the pod can start. What an operator may report, and when, is `api/machine.yaml`'s — the specification the reporting party holds, not this one.
 type BotProvisioningState string
 
-// BotRunsOn defines model for BotRunsOn.
-type BotRunsOn string
-
-// BotRunsOnBody defines model for BotRunsOnBody.
-type BotRunsOnBody struct {
-	RunsOn BotRunsOn `json:"runsOn"`
-}
-
 // BotRuntimeState What the bot reports about itself. `unknown` is a bot that has not reported since it was created. `connected` and `disconnected` are what the bot last reported about whether it is running: garam records the report and checks nothing behind it, so each names what the bot last said rather than what is true now.
 type BotRuntimeState string
 
@@ -2940,9 +2714,6 @@ type BotSupervisor struct {
 	Epoch        int                `json:"epoch"`
 	Grn          string             `json:"grn"`
 	HostName     string             `json:"hostName"`
-
-	// HostedBy The member whose PC hosts the bot by their acceptance of the organization's request; absent for a host an administrator approved (ADR-0315).
-	HostedBy *BotCreationPerson `json:"hostedBy,omitempty"`
 
 	// Isolation How the host isolates the bot, as it last reported: `on_this_pc` reaches the PC's files. `unknown` is a host that reported none (ADR-0315).
 	Isolation BotSupervisorIsolation `json:"isolation"`
@@ -5388,29 +5159,24 @@ type RegisteredBot struct {
 	Isolation *BotIsolation `json:"isolation,omitempty"`
 	Name      string        `json:"name"`
 
-	// Notice For a bot on a member's PC: that the PC's owner and their personal bot can open it.
+	// Notice That the bot runs on its owner's PC, where the owner and their personal bot can open it.
 	Notice *string `json:"notice,omitempty"`
 	Owner  struct {
 		Grn  string `json:"grn"`
 		Name string `json:"name"`
 	} `json:"owner"`
 
-	// PlaceChangedAt When where the bot runs or its isolation last changed while active.
+	// PlaceChangedAt When its isolation last changed while active.
 	PlaceChangedAt *time.Time `json:"placeChangedAt,omitempty"`
-	RunsOn         *BotRunsOn `json:"runsOn,omitempty"`
 
 	// Soul The SOUL text. Only `getBotRegistration` answers it.
-	Soul        *string                `json:"soul,omitempty"`
-	SoulVersion *int                   `json:"soulVersion,omitempty"`
-	StartedBy   RegisteredBotStartedBy `json:"startedBy"`
-	State       RegisteredBotState     `json:"state"`
+	Soul        *string            `json:"soul,omitempty"`
+	SoulVersion *int               `json:"soulVersion,omitempty"`
+	State       RegisteredBotState `json:"state"`
 
 	// TraceFullAt When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
 	TraceFullAt *time.Time `json:"traceFullAt,omitempty"`
 }
-
-// RegisteredBotStartedBy defines model for RegisteredBot.StartedBy.
-type RegisteredBotStartedBy string
 
 // RegisteredBotState defines model for RegisteredBot.State.
 type RegisteredBotState string
@@ -5767,9 +5533,6 @@ type AvailabilityWait = int
 
 // BotSlug defines model for bot.
 type BotSlug = string
-
-// BotCreationRequestID defines model for botCreationRequest.
-type BotCreationRequestID = string
 
 // BotDeclaration defines model for botDeclaration.
 type BotDeclaration = string
@@ -6311,12 +6074,6 @@ type RegisterPasswordJSONRequestBody = PasswordRegistration
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UserPatch
 
-// HostBotCreationRequestJSONRequestBody defines body for HostBotCreationRequest for application/json ContentType.
-type HostBotCreationRequestJSONRequestBody = BotCreationHostApproval
-
-// SetBotCreationRequestHostIsolationJSONRequestBody defines body for SetBotCreationRequestHostIsolation for application/json ContentType.
-type SetBotCreationRequestHostIsolationJSONRequestBody = BotIsolationBody
-
 // PutCoworkCopyJSONRequestBody defines body for PutCoworkCopy for application/json ContentType.
 type PutCoworkCopyJSONRequestBody = CoworkCopyWrite
 
@@ -6349,15 +6106,6 @@ type UpdateAppJSONRequestBody = AppChange
 
 // AddAppKeyJSONRequestBody defines body for AddAppKey for application/json ContentType.
 type AddAppKeyJSONRequestBody = AppKeyCreation
-
-// RequestBotCreationJSONRequestBody defines body for RequestBotCreation for application/json ContentType.
-type RequestBotCreationJSONRequestBody = BotCreationAsk
-
-// ApproveBotEnrollmentJSONRequestBody defines body for ApproveBotEnrollment for application/json ContentType.
-type ApproveBotEnrollmentJSONRequestBody = BotEnrollmentApproval
-
-// InviteBotRegistrationJSONRequestBody defines body for InviteBotRegistration for application/json ContentType.
-type InviteBotRegistrationJSONRequestBody = BotInvitation
 
 // RenameBotJSONRequestBody defines body for RenameBot for application/json ContentType.
 type RenameBotJSONRequestBody = BotPatch
@@ -6539,9 +6287,6 @@ type RequestBotRegistrationJSONRequestBody = BotOffer
 // RecordRegisteredBotAccessJSONRequestBody defines body for RecordRegisteredBotAccess for application/json ContentType.
 type RecordRegisteredBotAccessJSONRequestBody = BotAccessBody
 
-// AnswerBotInvitationJSONRequestBody defines body for AnswerBotInvitation for application/json ContentType.
-type AnswerBotInvitationJSONRequestBody = BotOffer
-
 // ApproveBotRegistrationJSONRequestBody defines body for ApproveBotRegistration for application/json ContentType.
 type ApproveBotRegistrationJSONRequestBody = BotApproval
 
@@ -6571,9 +6316,6 @@ type ReplyRegisteredBotMailJSONRequestBody = BotMailBody
 
 // ReportRegisteredBotPresenceJSONRequestBody defines body for ReportRegisteredBotPresence for application/json ContentType.
 type ReportRegisteredBotPresenceJSONRequestBody = BotPresenceReport
-
-// SetBotRunsOnJSONRequestBody defines body for SetBotRunsOn for application/json ContentType.
-type SetBotRunsOnJSONRequestBody = BotRunsOnBody
 
 // ReviseBotSoulJSONRequestBody defines body for ReviseBotSoul for application/json ContentType.
 type ReviseBotSoulJSONRequestBody = BotSoul
@@ -6939,68 +6681,6 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/me (the `UpdateMe` operationId).
 	UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListMyBotCreationRequests List the requests organizations made of the signed-in person.
-	//
-	// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
-	//
-	// Corresponds with GET /v1/me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
-	ListMyBotCreationRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AcceptBotCreationRequest Accept a request, which creates the bot in the organization.
-	//
-	// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
-	AcceptBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UnhostBotCreationRequest Give back the bot the signed-in person's PC hosts for an accepted request.
-	//
-	// Revokes the supervisor the person's approval registered, as `revokeBotSupervisor` does (ADR-0082): its credential and tokens are refused from the next request and the bot's activation ends. The bot stays the organization's, held by no host, and a later approval of this or another member's host takes it at the next epoch (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-	//
-	// Corresponds with DELETE /v1/me/bot-creation-requests/{request}/host (the `UnhostBotCreationRequest` operationId).
-	UnhostBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// HostBotCreationRequestWithBody Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-	//
-	// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-	HostBotCreationRequestWithBody(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// HostBotCreationRequest Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-	//
-	// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-	HostBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, body HostBotCreationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetBotCreationRequestHostIsolationWithBody Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-	//
-	// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-	SetBotCreationRequestHostIsolationWithBody(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetBotCreationRequestHostIsolation Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-	//
-	// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-	SetBotCreationRequestHostIsolation(ctx context.Context, botCreationRequestID BotCreationRequestID, body SetBotCreationRequestHostIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RefuseBotCreationRequest Refuse a request. Nothing is created.
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
-	RefuseBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
 	// Newest first, at most 100 to a page.
@@ -7326,36 +7006,6 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotCreationRequests List the bots an organization asked its members to create. Requires `iam:bot.request`.
-	//
-	// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which belongs to the organization: `ownedBy` is always `organization` (ADR-0257).
-	//
-	// Corresponds with GET /v1/orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
-	ListBotCreationRequests(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RequestBotCreationWithBody Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-	//
-	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-	RequestBotCreationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RequestBotCreation Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-	//
-	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-	RequestBotCreation(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// WithdrawBotCreationRequest Take back a request the member has not answered. Requires `iam:bot.request`.
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
-	WithdrawBotCreationRequest(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListBotEnrollments List the organization's standalone approvals. Requires `iam:bot.read`.
 	//
 	// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
@@ -7366,28 +7016,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-enrollments (the `ListBotEnrollments` operationId).
 	ListBotEnrollments(ctx context.Context, org Org, params *ListBotEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ApproveBotEnrollmentWithBody Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-	//
-	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-	// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-	// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-	ApproveBotEnrollmentWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ApproveBotEnrollment Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-	//
-	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-	// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-	// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-	ApproveBotEnrollment(ctx context.Context, org Org, body ApproveBotEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WithdrawBotEnrollment Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
 	//
@@ -7402,24 +7030,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
 	ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// InviteBotRegistrationWithBody Invite a member to register a personal bot. Requires `iam:bot.register`.
-	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-	InviteBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// InviteBotRegistration Invite a member to register a personal bot. Requires `iam:bot.register`.
-	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-	InviteBotRegistration(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotSupervisors List the organization's standalone supervisors. Requires `iam:bot.read`.
 	//
@@ -8783,7 +8393,7 @@ type ClientInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -8798,7 +8408,7 @@ type ClientInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -9247,14 +8857,14 @@ type ClientInterface interface {
 
 	// ListRegisteredBots List the personal bots registered with an organization. Requires the `member` role.
 	//
-	// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+	// The active registrations of the organization, each with its owner, its isolation and a `notice` that it runs on its owner's PC, where the owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
 	ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
 	//
-	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9263,7 +8873,7 @@ type ClientInterface interface {
 
 	// RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
 	//
-	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9308,24 +8918,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 	RecordRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AnswerBotInvitationWithBody Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-	//
-	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-	AnswerBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AnswerBotInvitation Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-	//
-	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-	AnswerBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 	//
@@ -9563,24 +9155,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
 	ReportRegisteredBotPresence(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
-	//
-	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-	SetBotRunsOnWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetBotRunsOn Set where a registered bot runs. Requires being its owner.
-	//
-	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-	SetBotRunsOn(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
 	//
@@ -10388,148 +9962,6 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 	return c.Client.Do(req)
 }
 
-// ListMyBotCreationRequests List the requests organizations made of the signed-in person.
-//
-// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
-//
-// Corresponds with GET /v1/me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
-func (c *Client) ListMyBotCreationRequests(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListMyBotCreationRequestsRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AcceptBotCreationRequest Accept a request, which creates the bot in the organization.
-//
-// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
-func (c *Client) AcceptBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAcceptBotCreationRequestRequest(c.Server, botCreationRequestID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// UnhostBotCreationRequest Give back the bot the signed-in person's PC hosts for an accepted request.
-//
-// Revokes the supervisor the person's approval registered, as `revokeBotSupervisor` does (ADR-0082): its credential and tokens are refused from the next request and the bot's activation ends. The bot stays the organization's, held by no host, and a later approval of this or another member's host takes it at the next epoch (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-//
-// Corresponds with DELETE /v1/me/bot-creation-requests/{request}/host (the `UnhostBotCreationRequest` operationId).
-func (c *Client) UnhostBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUnhostBotCreationRequestRequest(c.Server, botCreationRequestID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// HostBotCreationRequestWithBody Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-//
-// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-func (c *Client) HostBotCreationRequestWithBody(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewHostBotCreationRequestRequestWithBody(c.Server, botCreationRequestID, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// HostBotCreationRequest Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-//
-// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-func (c *Client) HostBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, body HostBotCreationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewHostBotCreationRequestRequest(c.Server, botCreationRequestID, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SetBotCreationRequestHostIsolationWithBody Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-//
-// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-func (c *Client) SetBotCreationRequestHostIsolationWithBody(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetBotCreationRequestHostIsolationRequestWithBody(c.Server, botCreationRequestID, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SetBotCreationRequestHostIsolation Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-//
-// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-func (c *Client) SetBotCreationRequestHostIsolation(ctx context.Context, botCreationRequestID BotCreationRequestID, body SetBotCreationRequestHostIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetBotCreationRequestHostIsolationRequest(c.Server, botCreationRequestID, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RefuseBotCreationRequest Refuse a request. Nothing is created.
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
-func (c *Client) RefuseBotCreationRequest(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRefuseBotCreationRequestRequest(c.Server, botCreationRequestID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100 to a page.
@@ -11285,76 +10717,6 @@ func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAudi
 	return c.Client.Do(req)
 }
 
-// ListBotCreationRequests List the bots an organization asked its members to create. Requires `iam:bot.request`.
-//
-// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which belongs to the organization: `ownedBy` is always `organization` (ADR-0257).
-//
-// Corresponds with GET /v1/orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
-func (c *Client) ListBotCreationRequests(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListBotCreationRequestsRequest(c.Server, org)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RequestBotCreationWithBody Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-//
-// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-func (c *Client) RequestBotCreationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRequestBotCreationRequestWithBody(c.Server, org, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RequestBotCreation Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-//
-// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-func (c *Client) RequestBotCreation(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRequestBotCreationRequest(c.Server, org, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// WithdrawBotCreationRequest Take back a request the member has not answered. Requires `iam:bot.request`.
-//
-// Corresponds with POST /v1/orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
-func (c *Client) WithdrawBotCreationRequest(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewWithdrawBotCreationRequestRequest(c.Server, org, botCreationRequestID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // ListBotEnrollments List the organization's standalone approvals. Requires `iam:bot.read`.
 //
 // Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
@@ -11366,48 +10728,6 @@ func (c *Client) WithdrawBotCreationRequest(ctx context.Context, org Org, botCre
 // Corresponds with GET /v1/orgs/{org}/bot-enrollments (the `ListBotEnrollments` operationId).
 func (c *Client) ListBotEnrollments(ctx context.Context, org Org, params *ListBotEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotEnrollmentsRequest(c.Server, org, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ApproveBotEnrollmentWithBody Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-//
-// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-func (c *Client) ApproveBotEnrollmentWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewApproveBotEnrollmentRequestWithBody(c.Server, org, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ApproveBotEnrollment Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-//
-// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-func (c *Client) ApproveBotEnrollment(ctx context.Context, org Org, body ApproveBotEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewApproveBotEnrollmentRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11442,44 +10762,6 @@ func (c *Client) WithdrawBotEnrollment(ctx context.Context, org Org, enrollmentI
 // Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
 func (c *Client) ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotRegistrationsRequest(c.Server, org)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// InviteBotRegistrationWithBody Invite a member to register a personal bot. Requires `iam:bot.register`.
-//
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-func (c *Client) InviteBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewInviteBotRegistrationRequestWithBody(c.Server, org, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// InviteBotRegistration Invite a member to register a personal bot. Requires `iam:bot.register`.
-//
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-func (c *Client) InviteBotRegistration(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewInviteBotRegistrationRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14532,7 +13814,7 @@ func (c *Client) SetOperatorManager(ctx context.Context, org Org, operatorSlug O
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -14557,7 +13839,7 @@ func (c *Client) CheckPermissionsWithBody(ctx context.Context, org Org, contentT
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -15576,7 +14858,7 @@ func (c *Client) ListOrgRegisteredBotAccess(ctx context.Context, org Org, params
 
 // ListRegisteredBots List the personal bots registered with an organization. Requires the `member` role.
 //
-// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+// The active registrations of the organization, each with its owner, its isolation and a `notice` that it runs on its owner's PC, where the owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots (the `ListRegisteredBots` operationId).
 func (c *Client) ListRegisteredBots(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15593,7 +14875,7 @@ func (c *Client) ListRegisteredBots(ctx context.Context, org Org, reqEditors ...
 
 // RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
 //
-// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15612,7 +14894,7 @@ func (c *Client) RequestBotRegistrationWithBody(ctx context.Context, org Org, co
 
 // RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
 //
-// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15708,44 +14990,6 @@ func (c *Client) RecordRegisteredBotAccessWithBody(ctx context.Context, org Org,
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 func (c *Client) RecordRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRecordRegisteredBotAccessRequest(c.Server, org, registeredBotSlug, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AnswerBotInvitationWithBody Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-//
-// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-func (c *Client) AnswerBotInvitationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAnswerBotInvitationRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AnswerBotInvitation Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-//
-// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-func (c *Client) AnswerBotInvitation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAnswerBotInvitationRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16273,44 +15517,6 @@ func (c *Client) ReportRegisteredBotPresenceWithBody(ctx context.Context, org Or
 // Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
 func (c *Client) ReportRegisteredBotPresence(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReportRegisteredBotPresenceRequest(c.Server, org, registeredBotSlug, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SetBotRunsOnWithBody Set where a registered bot runs. Requires being its owner.
-//
-// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-func (c *Client) SetBotRunsOnWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetBotRunsOnRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SetBotRunsOn Set where a registered bot runs. Requires being its owner.
-//
-// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-func (c *Client) SetBotRunsOn(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetBotRunsOnRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17579,229 +16785,6 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListMyBotCreationRequestsRequest constructs an http.Request for the ListMyBotCreationRequests method
-func NewListMyBotCreationRequestsRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/bot-creation-requests"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewAcceptBotCreationRequestRequest constructs an http.Request for the AcceptBotCreationRequest method
-func NewAcceptBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/bot-creation-requests/" + pathParam0 + "/accept"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewUnhostBotCreationRequestRequest constructs an http.Request for the UnhostBotCreationRequest method
-func NewUnhostBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/bot-creation-requests/" + pathParam0 + "/host"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewHostBotCreationRequestRequest calls the generic HostBotCreationRequest builder with application/json body
-func NewHostBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID, body HostBotCreationRequestJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewHostBotCreationRequestRequestWithBody(server, botCreationRequestID, "application/json", bodyReader)
-}
-
-// NewHostBotCreationRequestRequestWithBody constructs an http.Request for the HostBotCreationRequest method, with any body, and a specified content type
-func NewHostBotCreationRequestRequestWithBody(server string, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/bot-creation-requests/" + pathParam0 + "/host"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewSetBotCreationRequestHostIsolationRequest calls the generic SetBotCreationRequestHostIsolation builder with application/json body
-func NewSetBotCreationRequestHostIsolationRequest(server string, botCreationRequestID BotCreationRequestID, body SetBotCreationRequestHostIsolationJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSetBotCreationRequestHostIsolationRequestWithBody(server, botCreationRequestID, "application/json", bodyReader)
-}
-
-// NewSetBotCreationRequestHostIsolationRequestWithBody constructs an http.Request for the SetBotCreationRequestHostIsolation method, with any body, and a specified content type
-func NewSetBotCreationRequestHostIsolationRequestWithBody(server string, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/bot-creation-requests/" + pathParam0 + "/host/isolation"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewRefuseBotCreationRequestRequest constructs an http.Request for the RefuseBotCreationRequest method
-func NewRefuseBotCreationRequestRequest(server string, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/bot-creation-requests/" + pathParam0 + "/refuse"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
 
 	return req, nil
 }
@@ -19195,128 +18178,6 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 	return req, nil
 }
 
-// NewListBotCreationRequestsRequest constructs an http.Request for the ListBotCreationRequests method
-func NewListBotCreationRequestsRequest(server string, org Org) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-creation-requests"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewRequestBotCreationRequest calls the generic RequestBotCreation builder with application/json body
-func NewRequestBotCreationRequest(server string, org Org, body RequestBotCreationJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewRequestBotCreationRequestWithBody(server, org, "application/json", bodyReader)
-}
-
-// NewRequestBotCreationRequestWithBody constructs an http.Request for the RequestBotCreation method, with any body, and a specified content type
-func NewRequestBotCreationRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-creation-requests"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewWithdrawBotCreationRequestRequest constructs an http.Request for the WithdrawBotCreationRequest method
-func NewWithdrawBotCreationRequestRequest(server string, org Org, botCreationRequestID BotCreationRequestID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", botCreationRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-creation-requests/" + pathParam1 + "/withdraw"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewListBotEnrollmentsRequest constructs an http.Request for the ListBotEnrollments method
 func NewListBotEnrollmentsRequest(server string, org Org, params *ListBotEnrollmentsParams) (*http.Request, error) {
 	var err error
@@ -19386,53 +18247,6 @@ func NewListBotEnrollmentsRequest(server string, org Org, params *ListBotEnrollm
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewApproveBotEnrollmentRequest calls the generic ApproveBotEnrollment builder with application/json body
-func NewApproveBotEnrollmentRequest(server string, org Org, body ApproveBotEnrollmentJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewApproveBotEnrollmentRequestWithBody(server, org, "application/json", bodyReader)
-}
-
-// NewApproveBotEnrollmentRequestWithBody constructs an http.Request for the ApproveBotEnrollment method, with any body, and a specified content type
-func NewApproveBotEnrollmentRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-enrollments"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -19508,53 +18322,6 @@ func NewListBotRegistrationsRequest(server string, org Org) (*http.Request, erro
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewInviteBotRegistrationRequest calls the generic InviteBotRegistration builder with application/json body
-func NewInviteBotRegistrationRequest(server string, org Org, body InviteBotRegistrationJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewInviteBotRegistrationRequestWithBody(server, org, "application/json", bodyReader)
-}
-
-// NewInviteBotRegistrationRequestWithBody constructs an http.Request for the InviteBotRegistration method, with any body, and a specified content type
-func NewInviteBotRegistrationRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-registrations"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -28329,60 +27096,6 @@ func NewRecordRegisteredBotAccessRequestWithBody(server string, org Org, registe
 	return req, nil
 }
 
-// NewAnswerBotInvitationRequest calls the generic AnswerBotInvitation builder with application/json body
-func NewAnswerBotInvitationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewAnswerBotInvitationRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
-}
-
-// NewAnswerBotInvitationRequestWithBody constructs an http.Request for the AnswerBotInvitation method, with any body, and a specified content type
-func NewAnswerBotInvitationRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/answer"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewApproveBotRegistrationRequest calls the generic ApproveBotRegistration builder with application/json body
 func NewApproveBotRegistrationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -29485,60 +28198,6 @@ func NewReportRegisteredBotPresenceRequestWithBody(server string, org Org, regis
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/presence"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewSetBotRunsOnRequest calls the generic SetBotRunsOn builder with application/json body
-func NewSetBotRunsOnRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSetBotRunsOnRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
-}
-
-// NewSetBotRunsOnRequestWithBody constructs an http.Request for the SetBotRunsOn method, with any body, and a specified content type
-func NewSetBotRunsOnRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/runs-on"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30864,76 +29523,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/me (the `UpdateMe` operationId).
 	UpdateMeWithResponse(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
 
-	// ListMyBotCreationRequestsWithResponse List the requests organizations made of the signed-in person.
-	//
-	// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
-	ListMyBotCreationRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotCreationRequestsResponse, error)
-
-	// AcceptBotCreationRequestWithResponse Accept a request, which creates the bot in the organization.
-	//
-	// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
-	AcceptBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*AcceptBotCreationRequestResponse, error)
-
-	// UnhostBotCreationRequestWithResponse Give back the bot the signed-in person's PC hosts for an accepted request.
-	//
-	// Revokes the supervisor the person's approval registered, as `revokeBotSupervisor` does (ADR-0082): its credential and tokens are refused from the next request and the bot's activation ends. The bot stays the organization's, held by no host, and a later approval of this or another member's host takes it at the next epoch (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /v1/me/bot-creation-requests/{request}/host (the `UnhostBotCreationRequest` operationId).
-	UnhostBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*UnhostBotCreationRequestResponse, error)
-
-	// HostBotCreationRequestWithBodyWithResponse Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-	//
-	// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-	HostBotCreationRequestWithBodyWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HostBotCreationRequestResponse, error)
-
-	// HostBotCreationRequestWithResponse Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-	//
-	// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-	HostBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, body HostBotCreationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*HostBotCreationRequestResponse, error)
-
-	// SetBotCreationRequestHostIsolationWithBodyWithResponse Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-	//
-	// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-	SetBotCreationRequestHostIsolationWithBodyWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotCreationRequestHostIsolationResponse, error)
-
-	// SetBotCreationRequestHostIsolationWithResponse Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-	//
-	// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-	SetBotCreationRequestHostIsolationWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, body SetBotCreationRequestHostIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotCreationRequestHostIsolationResponse, error)
-
-	// RefuseBotCreationRequestWithResponse Refuse a request. Nothing is created.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
-	RefuseBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*RefuseBotCreationRequestResponse, error)
-
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
 	// Newest first, at most 100 to a page.
@@ -31301,40 +29890,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
 
-	// ListBotCreationRequestsWithResponse List the bots an organization asked its members to create. Requires `iam:bot.request`.
-	//
-	// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which belongs to the organization: `ownedBy` is always `organization` (ADR-0257).
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
-	ListBotCreationRequestsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotCreationRequestsResponse, error)
-
-	// RequestBotCreationWithBodyWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-	//
-	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-	RequestBotCreationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error)
-
-	// RequestBotCreationWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-	//
-	// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-	RequestBotCreationWithResponse(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error)
-
-	// WithdrawBotCreationRequestWithResponse Take back a request the member has not answered. Requires `iam:bot.request`.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
-	WithdrawBotCreationRequestWithResponse(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*WithdrawBotCreationRequestResponse, error)
-
 	// ListBotEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:bot.read`.
 	//
 	// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
@@ -31347,28 +29902,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-enrollments (the `ListBotEnrollments` operationId).
 	ListBotEnrollmentsWithResponse(ctx context.Context, org Org, params *ListBotEnrollmentsParams, reqEditors ...RequestEditorFn) (*ListBotEnrollmentsResponse, error)
-
-	// ApproveBotEnrollmentWithBodyWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-	//
-	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-	// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-	// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-	ApproveBotEnrollmentWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotEnrollmentResponse, error)
-
-	// ApproveBotEnrollmentWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-	//
-	// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-	// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-	// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-	ApproveBotEnrollmentWithResponse(ctx context.Context, org Org, body ApproveBotEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotEnrollmentResponse, error)
 
 	// WithdrawBotEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
 	//
@@ -31387,24 +29920,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
 	ListBotRegistrationsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotRegistrationsResponse, error)
-
-	// InviteBotRegistrationWithBodyWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
-	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-	InviteBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error)
-
-	// InviteBotRegistrationWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
-	//
-	// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-	InviteBotRegistrationWithResponse(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error)
 
 	// ListBotSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:bot.read`.
 	//
@@ -32938,7 +31453,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -32953,7 +31468,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -33448,7 +31963,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListRegisteredBotsWithResponse List the personal bots registered with an organization. Requires the `member` role.
 	//
-	// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+	// The active registrations of the organization, each with its owner, its isolation and a `notice` that it runs on its owner's PC, where the owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33457,7 +31972,7 @@ type ClientWithResponsesInterface interface {
 
 	// RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
 	//
-	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33466,7 +31981,7 @@ type ClientWithResponsesInterface interface {
 
 	// RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
 	//
-	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33517,24 +32032,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 	RecordRegisteredBotAccessWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordRegisteredBotAccessResponse, error)
-
-	// AnswerBotInvitationWithBodyWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-	//
-	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-	AnswerBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error)
-
-	// AnswerBotInvitationWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-	//
-	// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-	AnswerBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error)
 
 	// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
@@ -33790,24 +32287,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/presence (the `ReportRegisteredBotPresence` operationId).
 	ReportRegisteredBotPresenceWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReportRegisteredBotPresenceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRegisteredBotPresenceResponse, error)
-
-	// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
-	//
-	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-	SetBotRunsOnWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error)
-
-	// SetBotRunsOnWithResponse Set where a registered bot runs. Requires being its owner.
-	//
-	// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-	SetBotRunsOnWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error)
 
 	// ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 	//
@@ -35128,399 +33607,6 @@ func (r UpdateMeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMeResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListMyBotCreationRequestsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotCreationRequestList
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListMyBotCreationRequestsResponse) GetJSON200() *BotCreationRequestList {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListMyBotCreationRequestsResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r ListMyBotCreationRequestsResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r ListMyBotCreationRequestsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListMyBotCreationRequestsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListMyBotCreationRequestsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListMyBotCreationRequestsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type AcceptBotCreationRequestResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotCreationRequest
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AcceptBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r AcceptBotCreationRequestResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r AcceptBotCreationRequestResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r AcceptBotCreationRequestResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r AcceptBotCreationRequestResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r AcceptBotCreationRequestResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AcceptBotCreationRequestResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AcceptBotCreationRequestResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AcceptBotCreationRequestResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type UnhostBotCreationRequestResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r UnhostBotCreationRequestResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r UnhostBotCreationRequestResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r UnhostBotCreationRequestResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r UnhostBotCreationRequestResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r UnhostBotCreationRequestResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UnhostBotCreationRequestResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r UnhostBotCreationRequestResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type HostBotCreationRequestResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotCreationHostEnrollment
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *BotCreationHostEnrollment
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r HostBotCreationRequestResponse) GetJSON200() *BotCreationHostEnrollment {
-	return r.JSON200
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r HostBotCreationRequestResponse) GetJSON201() *BotCreationHostEnrollment {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r HostBotCreationRequestResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r HostBotCreationRequestResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r HostBotCreationRequestResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r HostBotCreationRequestResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r HostBotCreationRequestResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r HostBotCreationRequestResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r HostBotCreationRequestResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r HostBotCreationRequestResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r HostBotCreationRequestResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type SetBotCreationRequestHostIsolationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r SetBotCreationRequestHostIsolationResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r SetBotCreationRequestHostIsolationResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r SetBotCreationRequestHostIsolationResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r SetBotCreationRequestHostIsolationResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r SetBotCreationRequestHostIsolationResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r SetBotCreationRequestHostIsolationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SetBotCreationRequestHostIsolationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SetBotCreationRequestHostIsolationResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type RefuseBotCreationRequestResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotCreationRequest
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r RefuseBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r RefuseBotCreationRequestResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r RefuseBotCreationRequestResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r RefuseBotCreationRequestResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r RefuseBotCreationRequestResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r RefuseBotCreationRequestResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r RefuseBotCreationRequestResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RefuseBotCreationRequestResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r RefuseBotCreationRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37574,234 +35660,6 @@ func (r ListAuditRecordsResponse) ContentType() string {
 	return ""
 }
 
-type ListBotCreationRequestsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotCreationRequestList
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListBotCreationRequestsResponse) GetJSON200() *BotCreationRequestList {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListBotCreationRequestsResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListBotCreationRequestsResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListBotCreationRequestsResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r ListBotCreationRequestsResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r ListBotCreationRequestsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListBotCreationRequestsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListBotCreationRequestsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListBotCreationRequestsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type RequestBotCreationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *BotCreationRequest
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
-	ApplicationproblemJSON429 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r RequestBotCreationResponse) GetJSON201() *BotCreationRequest {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r RequestBotCreationResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r RequestBotCreationResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r RequestBotCreationResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r RequestBotCreationResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
-func (r RequestBotCreationResponse) GetApplicationproblemJSON429() *Error {
-	return r.ApplicationproblemJSON429
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r RequestBotCreationResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r RequestBotCreationResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r RequestBotCreationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RequestBotCreationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r RequestBotCreationResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type WithdrawBotCreationRequestResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotCreationRequest
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r WithdrawBotCreationRequestResponse) GetJSON200() *BotCreationRequest {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r WithdrawBotCreationRequestResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r WithdrawBotCreationRequestResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r WithdrawBotCreationRequestResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r WithdrawBotCreationRequestResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r WithdrawBotCreationRequestResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r WithdrawBotCreationRequestResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r WithdrawBotCreationRequestResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r WithdrawBotCreationRequestResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r WithdrawBotCreationRequestResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ListBotEnrollmentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37858,82 +35716,6 @@ func (r ListBotEnrollmentsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListBotEnrollmentsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ApproveBotEnrollmentResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotEnrollment
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *BotEnrollment
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ApproveBotEnrollmentResponse) GetJSON200() *BotEnrollment {
-	return r.JSON200
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r ApproveBotEnrollmentResponse) GetJSON201() *BotEnrollment {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ApproveBotEnrollmentResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ApproveBotEnrollmentResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ApproveBotEnrollmentResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r ApproveBotEnrollmentResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetBody returns the raw response body bytes
-func (r ApproveBotEnrollmentResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ApproveBotEnrollmentResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ApproveBotEnrollmentResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ApproveBotEnrollmentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -38072,89 +35854,6 @@ func (r ListBotRegistrationsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListBotRegistrationsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type InviteBotRegistrationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *RegisteredBot
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
-	ApplicationproblemJSON429 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r InviteBotRegistrationResponse) GetJSON201() *RegisteredBot {
-	return r.JSON201
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r InviteBotRegistrationResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r InviteBotRegistrationResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r InviteBotRegistrationResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r InviteBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
-func (r InviteBotRegistrationResponse) GetApplicationproblemJSON429() *Error {
-	return r.ApplicationproblemJSON429
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r InviteBotRegistrationResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r InviteBotRegistrationResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r InviteBotRegistrationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r InviteBotRegistrationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r InviteBotRegistrationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -50853,89 +48552,6 @@ func (r RecordRegisteredBotAccessResponse) ContentType() string {
 	return ""
 }
 
-type AnswerBotInvitationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *RegisteredBot
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AnswerBotInvitationResponse) GetJSON200() *RegisteredBot {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r AnswerBotInvitationResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r AnswerBotInvitationResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r AnswerBotInvitationResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r AnswerBotInvitationResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r AnswerBotInvitationResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r AnswerBotInvitationResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r AnswerBotInvitationResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AnswerBotInvitationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AnswerBotInvitationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AnswerBotInvitationResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ApproveBotRegistrationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -52318,89 +49934,6 @@ func (r ReportRegisteredBotPresenceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReportRegisteredBotPresenceResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type SetBotRunsOnResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *RegisteredBot
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r SetBotRunsOnResponse) GetJSON200() *RegisteredBot {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r SetBotRunsOnResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r SetBotRunsOnResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r SetBotRunsOnResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r SetBotRunsOnResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r SetBotRunsOnResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r SetBotRunsOnResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r SetBotRunsOnResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r SetBotRunsOnResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SetBotRunsOnResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SetBotRunsOnResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -54280,124 +51813,6 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 	return ParseUpdateMeResponse(rsp)
 }
 
-// ListMyBotCreationRequestsWithResponse List the requests organizations made of the signed-in person.
-//
-// The requests of the organizations the caller is a member of, in every state, newest first, at most 1000, each with the SOUL the person is to read before answering.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/me/bot-creation-requests (the `ListMyBotCreationRequests` operationId).
-func (c *ClientWithResponses) ListMyBotCreationRequestsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyBotCreationRequestsResponse, error) {
-	rsp, err := c.ListMyBotCreationRequests(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListMyBotCreationRequestsResponse(rsp)
-}
-
-// AcceptBotCreationRequestWithResponse Accept a request, which creates the bot in the organization.
-//
-// The bot is created in the same transaction that records the answer, with its own identity and queue, and belongs to the organization, which keeps it if the person leaves. A request of an organization the person has left is not found.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/accept (the `AcceptBotCreationRequest` operationId).
-func (c *ClientWithResponses) AcceptBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*AcceptBotCreationRequestResponse, error) {
-	rsp, err := c.AcceptBotCreationRequest(ctx, botCreationRequestID, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAcceptBotCreationRequestResponse(rsp)
-}
-
-// UnhostBotCreationRequestWithResponse Give back the bot the signed-in person's PC hosts for an accepted request.
-//
-// Revokes the supervisor the person's approval registered, as `revokeBotSupervisor` does (ADR-0082): its credential and tokens are refused from the next request and the bot's activation ends. The bot stays the organization's, held by no host, and a later approval of this or another member's host takes it at the next epoch (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /v1/me/bot-creation-requests/{request}/host (the `UnhostBotCreationRequest` operationId).
-func (c *ClientWithResponses) UnhostBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*UnhostBotCreationRequestResponse, error) {
-	rsp, err := c.UnhostBotCreationRequest(ctx, botCreationRequestID, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUnhostBotCreationRequestResponse(rsp)
-}
-
-// HostBotCreationRequestWithBodyWithResponse Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-//
-// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-func (c *ClientWithResponses) HostBotCreationRequestWithBodyWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HostBotCreationRequestResponse, error) {
-	rsp, err := c.HostBotCreationRequestWithBody(ctx, botCreationRequestID, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseHostBotCreationRequestResponse(rsp)
-}
-
-// HostBotCreationRequestWithResponse Approve the signed-in person's PC as the host of the bot an accepted request of theirs created.
-//
-// The person's acceptance of the request is the approval: no administrator approves the host again (ADR-0315). The PC sends what it prepared, as an administrator's approval carries it (`approveBotEnrollment`), and spends the answer on `enrollStandaloneBot` of the machine API, which reads the request again under the membership's lock: one that is no longer accepted, or whose person has left the organization, is refused there. The approval binds the bot the request created, which it takes while no one holds it or from a host that gave it back, at `direct` placement: the PC runs the bot and the supervisor starts nothing. A request that is not the person's, not accepted, or of an organization they have left answers 404. An identical retry answers 200 with the same approval. The answer names where to spend it, `enrollmentUrl`, read from the deployment's machine token endpoint; a deployment that sets none answers 503.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/host (the `HostBotCreationRequest` operationId).
-func (c *ClientWithResponses) HostBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, body HostBotCreationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*HostBotCreationRequestResponse, error) {
-	rsp, err := c.HostBotCreationRequest(ctx, botCreationRequestID, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseHostBotCreationRequestResponse(rsp)
-}
-
-// SetBotCreationRequestHostIsolationWithBodyWithResponse Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-//
-// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-func (c *ClientWithResponses) SetBotCreationRequestHostIsolationWithBodyWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotCreationRequestHostIsolationResponse, error) {
-	rsp, err := c.SetBotCreationRequestHostIsolationWithBody(ctx, botCreationRequestID, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetBotCreationRequestHostIsolationResponse(rsp)
-}
-
-// SetBotCreationRequestHostIsolationWithResponse Report how the signed-in person's PC isolates the bot it hosts for an accepted request.
-//
-// The desktop reports `isolated` or `on_this_pc` when its enrollment completes and whenever it changes, as it does for a registered bot (`setBotIsolation`). The organization reads it in its supervisor list; it is shown, never enforced (ADR-0315). A request that is not the person's, not accepted, or of an organization they have left, and one no host of theirs holds, answers 404.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/me/bot-creation-requests/{request}/host/isolation (the `SetBotCreationRequestHostIsolation` operationId).
-func (c *ClientWithResponses) SetBotCreationRequestHostIsolationWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, body SetBotCreationRequestHostIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotCreationRequestHostIsolationResponse, error) {
-	rsp, err := c.SetBotCreationRequestHostIsolation(ctx, botCreationRequestID, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetBotCreationRequestHostIsolationResponse(rsp)
-}
-
-// RefuseBotCreationRequestWithResponse Refuse a request. Nothing is created.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/me/bot-creation-requests/{request}/refuse (the `RefuseBotCreationRequest` operationId).
-func (c *ClientWithResponses) RefuseBotCreationRequestWithResponse(ctx context.Context, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*RefuseBotCreationRequestResponse, error) {
-	rsp, err := c.RefuseBotCreationRequest(ctx, botCreationRequestID, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRefuseBotCreationRequestResponse(rsp)
-}
-
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100 to a page.
@@ -55023,64 +52438,6 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 	return ParseListAuditRecordsResponse(rsp)
 }
 
-// ListBotCreationRequestsWithResponse List the bots an organization asked its members to create. Requires `iam:bot.request`.
-//
-// Every request of the organization in every state, newest first, at most 1000, each with the SOUL it carries. An accepted request names the bot it created, which belongs to the organization: `ownedBy` is always `organization` (ADR-0257).
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/orgs/{org}/bot-creation-requests (the `ListBotCreationRequests` operationId).
-func (c *ClientWithResponses) ListBotCreationRequestsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotCreationRequestsResponse, error) {
-	rsp, err := c.ListBotCreationRequests(ctx, org, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListBotCreationRequestsResponse(rsp)
-}
-
-// RequestBotCreationWithBodyWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-//
-// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-func (c *ClientWithResponses) RequestBotCreationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error) {
-	rsp, err := c.RequestBotCreationWithBody(ctx, org, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRequestBotCreationResponse(rsp)
-}
-
-// RequestBotCreationWithResponse Ask a member to create a bot for the organization. Requires `iam:bot.request`.
-//
-// Names a member of the organization, the name the bot is to have and the SOUL the organization wants it to start from. The request waits as `asked` until the member reads the SOUL and accepts or refuses it. The SOUL cannot be revised: withdraw the request and ask again. At most 20 unanswered requests wait on one member from one organization.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/bot-creation-requests (the `RequestBotCreation` operationId).
-func (c *ClientWithResponses) RequestBotCreationWithResponse(ctx context.Context, org Org, body RequestBotCreationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotCreationResponse, error) {
-	rsp, err := c.RequestBotCreation(ctx, org, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRequestBotCreationResponse(rsp)
-}
-
-// WithdrawBotCreationRequestWithResponse Take back a request the member has not answered. Requires `iam:bot.request`.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/bot-creation-requests/{request}/withdraw (the `WithdrawBotCreationRequest` operationId).
-func (c *ClientWithResponses) WithdrawBotCreationRequestWithResponse(ctx context.Context, org Org, botCreationRequestID BotCreationRequestID, reqEditors ...RequestEditorFn) (*WithdrawBotCreationRequestResponse, error) {
-	rsp, err := c.WithdrawBotCreationRequest(ctx, org, botCreationRequestID, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseWithdrawBotCreationRequestResponse(rsp)
-}
-
 // ListBotEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:bot.read`.
 //
 // Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
@@ -55098,40 +52455,6 @@ func (c *ClientWithResponses) ListBotEnrollmentsWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseListBotEnrollmentsResponse(rsp)
-}
-
-// ApproveBotEnrollmentWithBodyWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-//
-// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-func (c *ClientWithResponses) ApproveBotEnrollmentWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotEnrollmentResponse, error) {
-	rsp, err := c.ApproveBotEnrollmentWithBody(ctx, org, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseApproveBotEnrollmentResponse(rsp)
-}
-
-// ApproveBotEnrollmentWithResponse Approve a standalone host's enrollment. Requires current `iam:bot.enroll`.
-//
-// Approves what a standalone host prepared before asking: the SHA-256 of a bootstrap secret it keeps and the request identifier it chose (ADR-0082). garam mints the supervisor's GRN and, for a new bot, the bot's, and stores the hash alone, so the host already holds what spending the approval needs and nothing is shown once.
-// A replacement names an existing bot, the supervisor holding it and the epoch it holds it at; it stands a new supervisor up for the same GRN and moves the bot to a new credential lineage when spent, and only from exactly that assignment. Authorization is decided from current membership, roles, groups and persisted policies, on the organization for a new bot and on the bot for a replacement; an explicit Deny wins.
-// Repeating a `requestId` with the same request answers the same approval with 200, spent or not, while it is neither withdrawn nor expired; any other request under it is refused with 409, and a withdrawn or expired one is never revived.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/bot-enrollments (the `ApproveBotEnrollment` operationId).
-func (c *ClientWithResponses) ApproveBotEnrollmentWithResponse(ctx context.Context, org Org, body ApproveBotEnrollmentJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotEnrollmentResponse, error) {
-	rsp, err := c.ApproveBotEnrollment(ctx, org, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseApproveBotEnrollmentResponse(rsp)
 }
 
 // WithdrawBotEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
@@ -55162,36 +52485,6 @@ func (c *ClientWithResponses) ListBotRegistrationsWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseListBotRegistrationsResponse(rsp)
-}
-
-// InviteBotRegistrationWithBodyWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
-//
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-func (c *ClientWithResponses) InviteBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error) {
-	rsp, err := c.InviteBotRegistrationWithBody(ctx, org, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseInviteBotRegistrationResponse(rsp)
-}
-
-// InviteBotRegistrationWithResponse Invite a member to register a personal bot. Requires `iam:bot.register`.
-//
-// The organization names a member and the name it asks for. The registration waits as `invited` until that member answers it with `answerBotInvitation`, attaching the SOUL. An administrator then accepts or ends it with the SOUL in view.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/bot-registrations (the `InviteBotRegistration` operationId).
-func (c *ClientWithResponses) InviteBotRegistrationWithResponse(ctx context.Context, org Org, body InviteBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*InviteBotRegistrationResponse, error) {
-	rsp, err := c.InviteBotRegistration(ctx, org, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseInviteBotRegistrationResponse(rsp)
 }
 
 // ListBotSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:bot.read`.
@@ -57734,7 +55027,7 @@ func (c *ClientWithResponses) SetOperatorManagerWithResponse(ctx context.Context
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -57755,7 +55048,7 @@ func (c *ClientWithResponses) CheckPermissionsWithBodyWithResponse(ctx context.C
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `approveBotEnrollment`, `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the organization for a new host and on the bot for one acting on a bot; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -58592,7 +55885,7 @@ func (c *ClientWithResponses) ListOrgRegisteredBotAccessWithResponse(ctx context
 
 // ListRegisteredBotsWithResponse List the personal bots registered with an organization. Requires the `member` role.
 //
-// The active registrations of the organization, each with its owner, where it runs (`runsOn`), its isolation and, for a bot on a member's PC, a `notice` that says so: the PC's owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
+// The active registrations of the organization, each with its owner, its isolation and a `notice` that it runs on its owner's PC, where the owner and their personal bot can open it (ADR-0251). The SOUL is not listed. The oldest 1000. Authorized as `iam:bot.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -58607,7 +55900,7 @@ func (c *ClientWithResponses) ListRegisteredBotsWithResponse(ctx context.Context
 
 // RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
 //
-// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58622,7 +55915,7 @@ func (c *ClientWithResponses) RequestBotRegistrationWithBodyWithResponse(ctx con
 
 // RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
 //
-// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text, where the bot runs and its isolation. Nothing else of the bot is sent. The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -58708,36 +56001,6 @@ func (c *ClientWithResponses) RecordRegisteredBotAccessWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseRecordRegisteredBotAccessResponse(rsp)
-}
-
-// AnswerBotInvitationWithBodyWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-//
-// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-func (c *ClientWithResponses) AnswerBotInvitationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error) {
-	rsp, err := c.AnswerBotInvitationWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAnswerBotInvitationResponse(rsp)
-}
-
-// AnswerBotInvitationWithResponse Answer the organization's invitation by attaching a bot's SOUL. Requires being its owner.
-//
-// Makes an `invited` registration `requested` with the offer the owner sends: the name, the SOUL, where the bot runs and its isolation. It is not active until an administrator accepts it with `approveBotRegistration`, naming the SOUL version read, so the organization reads the SOUL before it is handed over.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/answer (the `AnswerBotInvitation` operationId).
-func (c *ClientWithResponses) AnswerBotInvitationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body AnswerBotInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerBotInvitationResponse, error) {
-	rsp, err := c.AnswerBotInvitation(ctx, org, registeredBotSlug, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAnswerBotInvitationResponse(rsp)
 }
 
 // ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
@@ -59167,36 +56430,6 @@ func (c *ClientWithResponses) ReportRegisteredBotPresenceWithResponse(ctx contex
 		return nil, err
 	}
 	return ParseReportRegisteredBotPresenceResponse(rsp)
-}
-
-// SetBotRunsOnWithBodyWithResponse Set where a registered bot runs. Requires being its owner.
-//
-// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-func (c *ClientWithResponses) SetBotRunsOnWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error) {
-	rsp, err := c.SetBotRunsOnWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetBotRunsOnResponse(rsp)
-}
-
-// SetBotRunsOnWithResponse Set where a registered bot runs. Requires being its owner.
-//
-// The owner moves the bot between `member_pc` and `cluster`. While the registration is `requested` a change raises `soulVersion`, so an administrator accepts what they read. Once `active` a change is recorded in `placeChangedAt` and shown to the organization, which is not asked again. Allowed while `requested` or `active`.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/runs-on (the `SetBotRunsOn` operationId).
-func (c *ClientWithResponses) SetBotRunsOnWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotRunsOnJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotRunsOnResponse, error) {
-	rsp, err := c.SetBotRunsOn(ctx, org, registeredBotSlug, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetBotRunsOnResponse(rsp)
 }
 
 // ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
@@ -60457,315 +57690,6 @@ func ParseUpdateMeResponse(rsp *http.Response) (*UpdateMeResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListMyBotCreationRequestsResponse parses an HTTP response from a ListMyBotCreationRequestsWithResponse call
-func ParseListMyBotCreationRequestsResponse(rsp *http.Response) (*ListMyBotCreationRequestsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListMyBotCreationRequestsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotCreationRequestList
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseAcceptBotCreationRequestResponse parses an HTTP response from a AcceptBotCreationRequestWithResponse call
-func ParseAcceptBotCreationRequestResponse(rsp *http.Response) (*AcceptBotCreationRequestResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AcceptBotCreationRequestResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotCreationRequest
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUnhostBotCreationRequestResponse parses an HTTP response from a UnhostBotCreationRequestWithResponse call
-func ParseUnhostBotCreationRequestResponse(rsp *http.Response) (*UnhostBotCreationRequestResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UnhostBotCreationRequestResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseHostBotCreationRequestResponse parses an HTTP response from a HostBotCreationRequestWithResponse call
-func ParseHostBotCreationRequestResponse(rsp *http.Response) (*HostBotCreationRequestResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &HostBotCreationRequestResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotCreationHostEnrollment
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest BotCreationHostEnrollment
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSetBotCreationRequestHostIsolationResponse parses an HTTP response from a SetBotCreationRequestHostIsolationWithResponse call
-func ParseSetBotCreationRequestHostIsolationResponse(rsp *http.Response) (*SetBotCreationRequestHostIsolationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SetBotCreationRequestHostIsolationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRefuseBotCreationRequestResponse parses an HTTP response from a RefuseBotCreationRequestWithResponse call
-func ParseRefuseBotCreationRequestResponse(rsp *http.Response) (*RefuseBotCreationRequestResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RefuseBotCreationRequestResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotCreationRequest
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -62354,189 +59278,6 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 	return response, nil
 }
 
-// ParseListBotCreationRequestsResponse parses an HTTP response from a ListBotCreationRequestsWithResponse call
-func ParseListBotCreationRequestsResponse(rsp *http.Response) (*ListBotCreationRequestsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListBotCreationRequestsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotCreationRequestList
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRequestBotCreationResponse parses an HTTP response from a RequestBotCreationWithResponse call
-func ParseRequestBotCreationResponse(rsp *http.Response) (*RequestBotCreationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RequestBotCreationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest BotCreationRequest
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseWithdrawBotCreationRequestResponse parses an HTTP response from a WithdrawBotCreationRequestWithResponse call
-func ParseWithdrawBotCreationRequestResponse(rsp *http.Response) (*WithdrawBotCreationRequestResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &WithdrawBotCreationRequestResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotCreationRequest
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListBotEnrollmentsResponse parses an HTTP response from a ListBotEnrollmentsWithResponse call
 func ParseListBotEnrollmentsResponse(rsp *http.Response) (*ListBotEnrollmentsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -62578,67 +59319,6 @@ func ParseListBotEnrollmentsResponse(rsp *http.Response) (*ListBotEnrollmentsRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseApproveBotEnrollmentResponse parses an HTTP response from a ApproveBotEnrollmentWithResponse call
-func ParseApproveBotEnrollmentResponse(rsp *http.Response) (*ApproveBotEnrollmentResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ApproveBotEnrollmentResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotEnrollment
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest BotEnrollment
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
 
 	}
 
@@ -62743,74 +59423,6 @@ func ParseListBotRegistrationsResponse(rsp *http.Response) (*ListBotRegistration
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseInviteBotRegistrationResponse parses an HTTP response from a InviteBotRegistrationWithResponse call
-func ParseInviteBotRegistrationResponse(rsp *http.Response) (*InviteBotRegistrationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &InviteBotRegistrationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest RegisteredBot
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -73146,74 +69758,6 @@ func ParseRecordRegisteredBotAccessResponse(rsp *http.Response) (*RecordRegister
 	return response, nil
 }
 
-// ParseAnswerBotInvitationResponse parses an HTTP response from a AnswerBotInvitationWithResponse call
-func ParseAnswerBotInvitationResponse(rsp *http.Response) (*AnswerBotInvitationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AnswerBotInvitationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RegisteredBot
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseApproveBotRegistrationResponse parses an HTTP response from a ApproveBotRegistrationWithResponse call
 func ParseApproveBotRegistrationResponse(rsp *http.Response) (*ApproveBotRegistrationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -74313,74 +70857,6 @@ func ParseReportRegisteredBotPresenceResponse(rsp *http.Response) (*ReportRegist
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSetBotRunsOnResponse parses an HTTP response from a SetBotRunsOnWithResponse call
-func ParseSetBotRunsOnResponse(rsp *http.Response) (*SetBotRunsOnResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SetBotRunsOnResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RegisteredBot
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

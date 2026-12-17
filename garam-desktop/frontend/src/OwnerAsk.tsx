@@ -11,6 +11,7 @@ const WORDS: Partial<Record<AskChoice, Word>> = {
   [AskChoice.ChoiceRetry]: "ask.retry",
   [AskChoice.ChoiceLeave]: "held.leave",
   [AskChoice.ChoiceReply]: "ask.reply",
+  [AskChoice.ChoiceRegister]: "ask.register",
 };
 
 // A choice a bot asks the owner, and a button for each choice it
@@ -56,9 +57,35 @@ export function OwnerAsk({
       <h1 className="text-2xl font-bold tracking-tight break-words">
         {t("ask.title", { name })}
       </h1>
-      <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
-        {ask.question}
-      </p>
+      {ask.offer ? (
+        // An application waits for the owner to read the SOUL the
+        // organization would read; nothing is sent before they send it
+        // (ADR-0335).
+        <>
+          <p className="text-[15px] leading-relaxed break-words">
+            {t("ask.apply", {
+              bot: ask.offer.bot,
+              organization: ask.offer.organization,
+              name: ask.offer.name,
+            })}
+          </p>
+          <section
+            aria-label={t("ask.soul")}
+            className="flex w-full flex-col gap-1"
+          >
+            <h2 className="text-xs font-semibold text-muted-foreground">
+              {t("ask.soul")}
+            </h2>
+            <p className="max-h-80 overflow-y-auto rounded-md border p-3 text-sm break-words whitespace-pre-wrap">
+              {ask.offer.soul}
+            </p>
+          </section>
+        </>
+      ) : (
+        <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+          {ask.question}
+        </p>
+      )}
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}

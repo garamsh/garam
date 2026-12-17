@@ -477,24 +477,19 @@ in #1157.
 
 ## A PC's supervisor
 
-**garam's half is built, and the desktop's hosting is its one client.**
-A PC that hosts an organization's bot enrolls a supervisor under
-`standalone-enrollment.v2`: the desktop's `internal/hostedbot` keeps
-each hosting, and `garam-desktop/internal/account/bot_request_host.go`
-spends the approval on `enrollStandaloneBot` (ADR-0315). garam ships
-no host runner of its own: `garam standalone`, `garam copy-memory` and
-the supervisor's containers are removed (ADR-0328), and the route
-keeps its name.
+**No new supervisor enrolls.** A PC no longer hosts an organization's
+bot: the member's acceptance that approved it, the administrator's
+approval and the machine API's standalone enrollment are removed
+([ADR-0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)). What follows describes the supervisors enrolled before; the
+routes that list, withdraw and revoke them stay until #3062. garam
+ships no host runner of its own (ADR-0328).
 
 - **The host's request is approved before it is spent.** The host
   generates a bootstrap secret before it asks, and keeps it with a
   request identifier; the approval binds the secret's hash and that
   identifier to one organization, host name and bot, expiring within
-  a day, and binds no key (ADR-0118). A member approves their own PC
-  by accepting the organization's bot request (ADR-0315); the
-  browser-facing `approveBotEnrollment` is an administrator's, on
-  `iam:bot.enroll` read from current state (ADR-0082), and the console
-  no longer offers it (ADR-0328). An identical approval retry answers
+  a day, and binds no key (ADR-0118). Nothing makes such an approval
+  any more (ADR-0335). An identical approval retry answers
   the same binding; a withdrawn or expired one is not revived.
 - **Spending is one transaction and retryable.** The host presents the
   secret and its request identifier; the approver's authority is read

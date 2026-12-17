@@ -10,7 +10,6 @@ export type Decision = administration.Decision;
 export type Computers = administration.Computers;
 export type Cluster = administration.Cluster;
 export type Bot = administration.Bot;
-export type AskedBot = administration.BotRequest;
 export type OfferedBot = administration.Registration;
 export type BotAccess = administration.BotAccess;
 // The organization's access log, read in one call; the list is never null.
@@ -31,22 +30,12 @@ export const administrationCore = {
     const read = await AdministrationService.Computers(org);
     return { clusters: read.clusters ?? [], bots: read.bots ?? [] };
   },
-  // The bots the organization asked its members to create, newest
-  // first, and the act of asking one or taking the ask back.
-  askedBots: async (org: string) =>
-    (await AdministrationService.BotRequests(org)) ?? [],
-  askBot: async (org: string, user: string, name: string, soul: string) =>
-    await AdministrationService.RequestBot(org, user, name, soul),
-  withdrawAskedBot: async (org: string, id: string) =>
-    await AdministrationService.WithdrawBotRequest(org, id),
   // The organization's bot registrations in every state, and one with
   // the SOUL an administrator reads before accepting it.
   orgRegistrations: async (org: string) =>
     (await AdministrationService.Registrations(org)) ?? [],
   orgRegistration: async (org: string, slug: string) =>
     await AdministrationService.Registration(org, slug),
-  inviteBot: async (org: string, user: string, name: string) =>
-    await AdministrationService.InviteBot(org, user, name),
   // Accepts an offer. soulVersion is the version that was read: the
   // organization refuses another.
   approveBot: async (org: string, slug: string, soulVersion: number) =>

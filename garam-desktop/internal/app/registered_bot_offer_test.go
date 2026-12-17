@@ -21,11 +21,6 @@ func (o *offered) Request(_ context.Context, _ string, offer registeredbot.Offer
 	return registeredbot.Registration{}, nil
 }
 
-func (o *offered) Answer(_ context.Context, _ string, offer registeredbot.Offer) (registeredbot.Registration, error) {
-	o.got = offer
-	return registeredbot.Registration{}, nil
-}
-
 func newOfferService(inner *offered) *RegisteredBotService {
 	return NewRegisteredBotService(inner, nil,
 		func(context.Context) string { return "on_this_pc" },
@@ -45,10 +40,6 @@ func TestRegisteredBotService_AnOfferWithAKindIsToldTheIsolationOfThatKind(t *te
 	require.NoError(t, err)
 	assert.Equal(t, "isolated", inner.got.Isolation)
 	assert.Equal(t, string(participant.KindMvmd), inner.got.WorkspaceKind)
-
-	_, err = s.Answer(t.Context(), "r1", Offer{Name: "Painter", SOUL: "Paint.", WorkspaceKind: string(participant.KindMvmd)})
-	require.NoError(t, err)
-	assert.Equal(t, "isolated", inner.got.Isolation)
 }
 
 func TestRegisteredBotService_AnOfferWithNoKindFollowsThePCsDefault(t *testing.T) {

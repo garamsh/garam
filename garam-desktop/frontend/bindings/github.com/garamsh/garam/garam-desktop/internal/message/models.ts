@@ -22,6 +22,12 @@ export interface Ask {
     "state": AskState;
 
     /**
+     * Offer is the application a register choice sends, absent from
+     * every other ask.
+     */
+    "offer": Offer | null;
+
+    /**
      * Choice is the answer, empty while the ask is open.
      */
     "choice": Choice;
@@ -73,6 +79,13 @@ export enum Choice {
      * chat with the bot, which the screen opens.
      */
     ChoiceReply = "reply",
+
+    /**
+     * ChoiceRegister sends the application the ask carries to its
+     * organization (ADR-0335). Only an ask the core made for an offer
+     * offers it: a bot cannot offer it with AskOwner.
+     */
+    ChoiceRegister = "register",
 };
 
 /**
@@ -319,6 +332,23 @@ export interface Message {
      * read through MessageService.MessageFile.
      */
     "files"?: FileInfo[] | null;
+}
+
+/**
+ * Offer is an application to register one of the owner's bots with an
+ * organization, which a bot asked the owner to send. SOUL is the text
+ * the organization would read, shown to the owner before it is sent.
+ */
+export interface Offer {
+    "organization": string;
+
+    /**
+     * Bot is the owner's bot the application is for, and Name what the
+     * organization would list it by.
+     */
+    "bot": string;
+    "name": string;
+    "soul": string;
 }
 
 /**

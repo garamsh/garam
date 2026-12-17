@@ -19,8 +19,6 @@ type Platform interface {
 	Registrations(ctx context.Context, org string) ([]Remote, error)
 	// Get reads one registration with its SOUL.
 	Get(ctx context.Context, org, slug string) (Remote, error)
-	// Answer answers an invitation with an offer.
-	Answer(ctx context.Context, org, slug string, o Offer) (Remote, error)
 	// End ends the registration.
 	End(ctx context.Context, org, slug string) error
 	// SetIsolation tells the organization how the bot is isolated on

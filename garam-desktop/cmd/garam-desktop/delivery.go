@@ -10,7 +10,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
-	"github.com/garamsh/garam/garam-desktop/internal/hostedbot"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -27,9 +26,6 @@ type delivery struct {
 	// those bots (ADR-0258).
 	registered registeredbot.Service
 	access     botaccess.Service
-	// hosted are the bots this PC hosts for organizations (ADR-0315),
-	// whose unfinished steps each round finishes.
-	hosted hostedbot.Service
 	// egress narrows each registered bot's declared hosts by its
 	// organization's decision (bot ADR 0083).
 	egress *app.EgressNarrower
@@ -63,7 +59,7 @@ func (d *delivery) carry(ctx context.Context) {
 			// trace is told with the bot's own credential, so a refusal of that
 			// is logged.
 			signedOut bool
-		}{{d.registered.Sync, true}, {d.hosted.Resume, true}, {d.egress.Narrow, true}, {d.registered.Deliver, true}, {d.registered.Present, true}, {d.access.Flush, false}} {
+		}{{d.registered.Sync, true}, {d.egress.Narrow, true}, {d.registered.Deliver, true}, {d.registered.Present, true}, {d.access.Flush, false}} {
 			err := step.run(ctx)
 			if err != nil && ctx.Err() == nil && !(step.signedOut && errorx.IsKind(err, errorx.KindUnauthenticated)) {
 				log.Print(err)

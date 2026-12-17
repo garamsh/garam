@@ -261,6 +261,19 @@ components:
               type: array
               description: Watched namespaces with no claim, or a claim naming another release (CLAIM-2).
               items: { type: string }
+            definitions:
+              type: object
+              description: >-
+                The cluster's definitions of interface 1 (REP-12, release 0.10.0). Absent where the client could not
+                read the release of all four declared kinds; a server then does not know the cluster's release.
+              required: [release]
+              properties:
+                release:
+                  type: string
+                  pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+                  description: >-
+                    The lowest release of interface 1's v1alpha1 that the CustomResourceDefinitions of the declared kinds
+                    carry, under bot.garam.sh/spec-release.v1alpha1 (interface 1 VER-1).
         declarations:
           type: array
           items: { $ref: "#/components/schemas/DeclarationOutcome" }

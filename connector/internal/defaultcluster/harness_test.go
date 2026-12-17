@@ -241,6 +241,14 @@ type applied struct {
 	mu      sync.Mutex
 	applied []string
 	deleted []string
+	// release is the definitions' release Observe answers (REP-12).
+	release string
+}
+
+func (a *applied) Observe(context.Context, defaultcluster.Instance) (defaultcluster.Observation, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return defaultcluster.Observation{DefinitionsRelease: a.release}, nil
 }
 
 func (a *applied) Apply(ctx context.Context, instance defaultcluster.Instance,

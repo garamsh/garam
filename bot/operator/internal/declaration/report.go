@@ -39,10 +39,16 @@ type report struct {
 }
 
 type reportConnector struct {
-	Version          string   `json:"version"`
-	Mode             string   `json:"mode"`
-	Namespaces       []string `json:"namespaces"`
-	ClaimedElsewhere []string `json:"claimedElsewhere"`
+	Version          string             `json:"version"`
+	Mode             string             `json:"mode"`
+	Namespaces       []string           `json:"namespaces"`
+	ClaimedElsewhere []string           `json:"claimedElsewhere"`
+	Definitions      *reportDefinitions `json:"definitions,omitempty"`
+}
+
+// reportDefinitions is REP-12's connector.definitions.
+type reportDefinitions struct {
+	Release string `json:"release"`
 }
 
 type reportOutcome struct {
@@ -196,6 +202,9 @@ func (s *service) reportOf(status Status) report {
 			ClaimedElsewhere: nonNil(status.ClaimedElsewhere)},
 		Declarations: make([]reportOutcome, 0, len(status.Declarations)),
 		Objects:      make([]reportedObject, 0, len(status.Objects)),
+	}
+	if status.DefinitionsRelease != "" {
+		out.Connector.Definitions = &reportDefinitions{Release: status.DefinitionsRelease}
 	}
 	for _, r := range status.Declarations {
 		out.Declarations = append(out.Declarations, reportOutcome(r))

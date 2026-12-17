@@ -15,8 +15,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func wholeView(t *testing.T) {
@@ -263,4 +265,50 @@ func reportsAfterRestart(t *testing.T) {
 	after := h.reports()[stopped]
 	assert.True(t, carries("a")(after), "REP-1: the whole view again")
 	assert.NotEmpty(t, after["observedAt"], "REP-1: observedAt")
+}
+
+// definitionNames are the CustomResourceDefinitions of the declared kinds, whose release REP-12 reports.
+var definitionNames = []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
+	"botpools.bot.garam.sh"}
+
+func carriesDefinitionsRelease(t *testing.T) {
+	h := newHarness(t)
+	var lowest string
+	for _, name := range definitionNames {
+		definition := &metav1.PartialObjectMetadata{}
+		definition.SetGroupVersionKind(apiextensionsv1.SchemeGroupVersion.WithKind("CustomResourceDefinition"))
+		require.NoError(t, kube.Get(context.Background(), client.ObjectKey{Name: name}, definition))
+		carried := definition.GetAnnotations()[botv1.AnnotationSpecRelease]
+		require.NotEmpty(t, carried, "control: interface 1 VER-1 has each definition carry its release")
+		if lowest == "" || releaseBefore(carried, lowest) {
+			lowest = carried
+		}
+	}
+	h.start()
+
+	r := h.report(func(r map[string]any) bool {
+		connector, _ := r["connector"].(map[string]any)
+		_, ok := connector["definitions"]
+		return ok
+	}, "REP-12: a report carries the definitions the client can read")
+
+	connector, _ := r["connector"].(map[string]any)
+	assert.Equal(t, map[string]any{"release": lowest}, connector["definitions"],
+		"REP-12: the lowest release the declared kinds' definitions carry")
+}
+
+// releaseBefore is whether release a is before release b, each <major>.<minor>.<patch>.
+func releaseBefore(a, b string) bool {
+	var x, y [3]int
+	_, errA := fmt.Sscanf(a, "%d.%d.%d", &x[0], &x[1], &x[2])
+	_, errB := fmt.Sscanf(b, "%d.%d.%d", &y[0], &y[1], &y[2])
+	if errA != nil || errB != nil {
+		return false
+	}
+	for i := range x {
+		if x[i] != y[i] {
+			return x[i] < y[i]
+		}
+	}
+	return false
 }

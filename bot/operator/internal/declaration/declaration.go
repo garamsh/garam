@@ -86,4 +86,7 @@ type Status struct {
 	Orphans []Ref
 	// Objects are the own objects of the claimed namespaces, by namespace, kind and name.
 	Objects []Object
+	// DefinitionsRelease is the lowest release of interface 1 the declared kinds' definitions carry, and
+	// empty where the pass could not read it of all four (REP-12).
+	DefinitionsRelease string
 }

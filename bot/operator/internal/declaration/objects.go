@@ -39,6 +39,10 @@ type Objects interface {
 	Delete(ctx context.Context, held Held) error
 	// Changed is signalled when an object of a declared kind or a claim changes.
 	Changed() <-chan struct{}
+	// DefinitionReleases answers, by declared kind, the release of interface 1 the kind's
+	// CustomResourceDefinition carries (interface 1 VER-1), the empty string where it carries none. A kind
+	// whose definition the connector may not read, or that the cluster does not hold, is left out.
+	DefinitionReleases(ctx context.Context) (map[string]string, error)
 }
 
 var (

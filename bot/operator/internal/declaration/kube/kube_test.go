@@ -365,4 +365,41 @@ func TestObjects_RunUnderTheRoleConnectorMdStates(t *testing.T) {
 	require.NoError(t, err)
 	err = as.Create(ctx, &coordinationv1.Lease{Namespace: ns, Name: "another"})
 	assert.True(t, apierrors.IsForbidden(err), "control: the identity holds no right beyond the Role: %v", err)
+	releases, err := objects.DefinitionReleases(ctx)
+	require.NoError(t, err, "a definition the Role does not let it read is left out, not an error")
+	assert.Empty(t, releases)
+}
+
+func TestDefinitionReleases_ReadsEachDeclaredKindsDefinitionByNameUnderTheChartsClusterRole(t *testing.T) {
+	ns := namespace(t)
+	ctx := context.Background()
+	name := "definitions-" + ns
+	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: name},
+		Rules: []rbacv1.PolicyRule{{
+			APIGroups: []string{"apiextensions.k8s.io"},
+			Resources: []string{"customresourcedefinitions"},
+			ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
+				"botpools.bot.garam.sh"},
+			Verbs: []string{"get"},
+		}}}))
+	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: name},
+		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: name},
+		Subjects: []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Namespace: ns, Name: account}},
+	}))
+	impersonated := rest.CopyConfig(cfg)
+	impersonated.Impersonate = rest.ImpersonationConfig{UserName: "system:serviceaccount:" + ns + ":" + account}
+	objects, err := kube.New(impersonated, []string{ns})
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool {
+		releases, err := objects.DefinitionReleases(ctx)
+		return err == nil && len(releases) == len(declaration.Kinds)
+	}, eventually, tick, "the binding reaches the authorizer")
+	releases, err := objects.DefinitionReleases(ctx)
+	require.NoError(t, err)
+	want := map[string]string{}
+	for _, kind := range declaration.Kinds {
+		want[kind] = botv1.SpecRelease
+	}
+	assert.Equal(t, want, releases, "interface 1 VER-1: each definition carries its release")
 }

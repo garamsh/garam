@@ -33,6 +33,11 @@ type Cluster interface {
 	// List answers every object of the declared kinds in the
 	// namespace; a namespace that does not exist holds none.
 	List(ctx context.Context, namespace string) ([]Stored, error)
+	// DefinitionReleases answers, by declared kind, the release of
+	// interface 1 the kind's CustomResourceDefinition carries (interface
+	// 1 VER-1), empty where it carries none. A kind whose definition the
+	// connector may not read, or the cluster does not hold, is left out.
+	DefinitionReleases(ctx context.Context) (map[string]string, error)
 }
 
 // Stored is one object of a declared kind as the cluster holds it.

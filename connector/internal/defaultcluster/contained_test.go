@@ -241,3 +241,29 @@ func TestContained_ReportsANamespaceClaimedForAnotherReleaseAsAConflictAndWrites
 	assert.Equal(t, "other-system/garam", kube.Claim("org-a"), "another release's claim is left as it is")
 	assert.Zero(t, kube.Count("org-a", "Bot"))
 }
+
+func TestContained_ObservesTheLowestReleaseOfTheDefinitionsAndNoneWhereOneIsUnread(t *testing.T) {
+	all := map[string]string{"Bot": "0.15.0", "Workspace": "0.10.0", "WorkspaceClass": "0.9.0", "BotPool": "0.15.0"}
+	for _, c := range []struct {
+		name     string
+		releases map[string]string
+		want     string
+	}{
+		{"every definition read", all, "0.9.0"},
+		{"one it may not read", map[string]string{"Bot": "0.15.0", "Workspace": "0.15.0", "BotPool": "0.15.0"}, ""},
+		{"one with no release", map[string]string{"Bot": "0.15.0", "Workspace": "0.15.0", "WorkspaceClass": "",
+			"BotPool": "0.15.0"}, ""},
+		{"none", nil, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			kube := clustertest.New()
+			kube.SetDefinitionReleases(c.releases)
+			applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
+
+			seen, err := applier.Observe(t.Context(), a)
+
+			require.NoError(t, err)
+			assert.Equal(t, c.want, seen.DefinitionsRelease, "REP-12")
+		})
+	}
+}

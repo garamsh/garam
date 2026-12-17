@@ -19,6 +19,8 @@ lib/errorx
 # garam's connectors (ADR-0196, ADR-0210).
 connector
 lib/grn
+# A workspace plugin's versions read from its OCI registry (#3055).
+lib/pluginregistry
 # The Go client generates from api/openapi.yaml and api/machine.yaml.
 lib/platform-sdk-go api
 # The sign-in the CLI and the desktop app share (ADR-0202).

@@ -200,6 +200,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "isolation.unknown":
     "알 수 없음: 이 PC가 어떻게 분리되어 있는지 알려 주지 않습니다.",
   "isolation.sharedKernel": "이 PC의 커널을 함께 씁니다.",
+  "isolation.shellReadsLogin":
+    "봇의 셸이 이 PC의 엔진 로그인을 읽을 수 있습니다: 엔진 자체의 셸 샌드박스가 이 PC의 샌드박스 안에서 돌지 않습니다.",
   "isolation.developerMode":
     "개발자 모드가 켜져 있습니다: PC의 파일과 다른 봇의 폴더가 보입니다.",
   "isolation.developerModeUnknown":

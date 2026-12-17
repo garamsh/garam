@@ -15,7 +15,7 @@ import (
 func TestModelKeyBinding_IsTheOwnersAloneInEitherForm(t *testing.T) {
 	short, err := grn.ModelKeyBinding("grn:acme", "claude")
 	require.NoError(t, err)
-	canonical, err := grn.CanonicalOwner("grn:acme")
+	canonical, err := grn.CanonicalOrganization("grn:acme")
 	require.NoError(t, err)
 	long, err := grn.ModelKeyBinding(canonical, "claude")
 	require.NoError(t, err)
@@ -35,4 +35,10 @@ func TestModelKeyBinding_RefusesANameThatIsNoLabel(t *testing.T) {
 		_, err := grn.ModelKeyBinding("grn:acme", key)
 		assert.Error(t, err, key)
 	}
+}
+
+// Only an organization holds a model key; a person's GRN names none.
+func TestModelKeyBinding_RefusesAPerson(t *testing.T) {
+	_, err := grn.ModelKeyBinding("grn:root/iam/user/ada", "claude")
+	assert.Error(t, err)
 }

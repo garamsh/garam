@@ -16,7 +16,10 @@ bot's generation has no legacy cohort: every bot's protected call
 waits for an activation (ADR-0118). An operator's shared-secret
 credential, its exchange and its enrollment token are gone
 ([ADR-0117](./adr/0117-garam-keeps-no-legacy-path-no-live-deployment-uses.md));
-the supervisor's shared-secret exchange and `machine-token.v1` stay.
+the supervisor's shared-secret exchange and its `garam_st_` tokens
+went with every supervisor ([ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)), and `machine-token.v1` names
+`mintBotAccessToken` alone. What below still describes a supervisor
+describes what that record removed.
 A connected cluster is another caller that authenticates by signing
 with a private key it holds, as an operator and a first-party service
 principal do ([ADR-0184](./adr/0184-a-connected-cluster-is-a-machine-identity-that-registers-once-with-a-one-time-token-and-a-key-it-generates.md)).
@@ -263,7 +266,7 @@ with a credential garam issued: an operator exchanges an assertion its
 key signed (§Asymmetric Operator exchange), a supervisor its
 credential, and a bot holds the tokens its assignee mints for it
 ([adapter.md](./adapter.md) §Token mode,
-[bot-records.md](./bot-records.md) §A PC's supervisor).
+[bot-records.md](./bot-records.md) §No supervisor).
 
 - **A request presents a token**, as `Authorization: Garam-Token
   <token>` or, the same token, `Authorization: Bearer <token>`
@@ -316,7 +319,7 @@ credential, and a bot holds the tokens its assignee mints for it
   to that. What a caller may do there is its identity's: a route reading
   a credential's serial refuses an operator's token, and
   `ConfineSupervisors` keeps a supervisor to its identity, its lifecycle
-  routes and its bot's mint ([bot-records.md](./bot-records.md) §A PC's
+  routes and its bot's mint ([bot-records.md](./bot-records.md) §No
   supervisor). `ConfineApps` refuses an instance's token on each its
   app's machine operations do not list, and a connected cluster's app
   lists none of them: it reaches the cluster-connection routes alone,
@@ -738,7 +741,7 @@ value. A PC's supervisor is the other: on the same routes
 it activates, deactivates and inspects the one bot it is registered
 for and holds, and recovers nothing; its token reaches no route but
 those, its identity and its bot's mint ([bot-records.md](./bot-records.md)
-§A PC's supervisor). The hosted control service alone creates a managed
+§No supervisor). The hosted control service alone creates a managed
 bot, on the route tagged `enrollment`, authoritative for its wire and
 `managed-enrollment.v2`, and prepares and admits one under
 `agent-enrollment.v1` on those tagged `bot-enrollment`, which take its

@@ -13,6 +13,11 @@ const (
 	// GapDeveloperMode is the host sandbox run with no sandbox: the
 	// workspace sees the host's files, other bots' folders included.
 	GapDeveloperMode Gap = "developer-mode"
+	// GapShellReadsLogin is the host sandbox's engine, whose shell shares
+	// the engine's sandbox: neither Claude Code's Bash sandbox nor
+	// opencode's can run inside it, so the shell reads the PC's login
+	// folder (bot ADR 0099).
+	GapShellReadsLogin Gap = "shell-reads-login"
 	// GapUnknown is a daemon whose release does not say whether the host
 	// sandbox is in developer mode, so the sandbox cannot be vouched for.
 	GapUnknown Gap = "developer-mode-unknown"
@@ -46,7 +51,7 @@ func IsolationOf(k WorkspaceKind, d DaemonStatus) Isolation {
 	case KindContainer:
 		is.Gaps = append(is.Gaps, GapSharedKernel)
 	default:
-		is.Gaps = append(is.Gaps, GapSharedKernel)
+		is.Gaps = append(is.Gaps, GapSharedKernel, GapShellReadsLogin)
 		switch {
 		case !d.DeveloperModeKnown:
 			is.Gaps = append(is.Gaps, GapUnknown)

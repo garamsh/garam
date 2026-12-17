@@ -495,7 +495,7 @@ export interface paths {
          * Ask whether the signed-in caller may take each of a list of actions. Requires membership.
          * @description Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
          *
-         *     Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+         *     Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
          *
          *     A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
          *
@@ -523,7 +523,7 @@ export interface paths {
          *
          *     A guardrail or a permit is named with its `name` and its `text` only where the caller holds `iam:policy.read` on the organization, the check `getIamPolicy` makes. Every other one is named without them. A guardrail of another organization that denies a message to the caller's is named by its kind alone.
          *
-         *     The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes or standalone host approvals run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
+         *     The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
          *
          *     The pair is the query's `action`, `resourceType` and `resourceId`, refused with 400 as `checkPermissions` refuses one, and where only one of the last two is given. A caller who is not a member of the organization is refused with 403. A policy service that does not answer is 503.
          */
@@ -927,92 +927,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-enrollments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the organization's standalone approvals. Requires `iam:bot.read`.
-         * @description Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
-         *
-         *     An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
-         *
-         *     Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
-         */
-        get: operations["listBotEnrollments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-enrollments/{enrollment}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
-         * @description Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeBotSupervisor`.
-         */
-        delete: operations["withdrawBotEnrollment"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-supervisors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the organization's standalone supervisors. Requires `iam:bot.read`.
-         * @description Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeBotSupervisor` or by a replacement taking its bot (ADR-0082). Each names its host, its bot, the epoch its enrollment assigned and when its bot last activated at that epoch, absent where it never did.
-         *
-         *     No certificate, serial, credential or token is answered. Authorization and paging are `listBotEnrollments`'.
-         */
-        get: operations["listBotSupervisors"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-supervisors/{supervisor}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
-         * @description Ends the supervisor's registration, the bot's current activation and every unspent approval for that bot, in one transaction under the bot's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the bot's protected writes are refused from its next request, because no activation admits them. The bot, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the bot. A supervisor the organization holds no current registration of answers 404.
-         */
-        delete: operations["revokeBotSupervisor"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1912,6 +1826,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/plugin-registry-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.
+         * @description Each registry host the organization set a credential for with `putPluginRegistryCredential`, and each host one of its plugin repositories names, by host (garam-server ADR 0335). `set` says whether a credential is set; no answer holds one, sealed or not, nor its user name. A host with a credential is read with it when `listPluginVersions` lists a repository there and when a bot's plugin tag there is resolved; any other is read anonymously. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["listPluginRegistryCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/plugin-registry-credentials/{registryHost}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+         * @description garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+         */
+        put: operations["putPluginRegistryCredential"];
+        post?: never;
+        /**
+         * Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+         * @description Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+         */
+        delete: operations["deletePluginRegistryCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
@@ -1987,7 +1945,7 @@ export interface paths {
         get: operations["getBotPlugins"];
         /**
          * Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
-         * @description Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+         * @description Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
          */
         put: operations["putBotPlugins"];
         post?: never;
@@ -2008,7 +1966,7 @@ export interface paths {
         put?: never;
         /**
          * Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
-         * @description Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+         * @description Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
          */
         post: operations["restartBotWorkspaces"];
         delete?: never;
@@ -2072,7 +2030,7 @@ export interface paths {
         put?: never;
         /**
          * Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
-         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4); one on the default cluster that reaches its model by a key and names no account answers 409 `no_model_route` where the organization holds no model key for the cluster. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
          */
         post: operations["createInstanceDeclaration"];
         delete?: never;
@@ -4836,16 +4794,6 @@ export interface components {
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
-        BotEnrollmentPage: {
-            enrollments: components["schemas"]["BotEnrollmentListing"][];
-            /** @description Reads the next page; absent at the end. */
-            nextPageToken?: string;
-        };
-        BotSupervisorPage: {
-            supervisors: components["schemas"]["BotSupervisor"][];
-            /** @description Reads the next page; absent at the end. */
-            nextPageToken?: string;
-        };
         CredentialEventPage: {
             events: components["schemas"]["CredentialEvent"][];
             /** @description Reads the next page; absent at the end. */
@@ -4940,81 +4888,7 @@ export interface components {
          * @enum {string}
          */
         BotRuntimeState: "unknown" | "connected" | "disconnected";
-        /** @description The assignment a replacement replaces, exactly as it stands when approved. */
-        BotEnrollmentReplacement: {
-            botGrn: string;
-            /** @description The supervisor holding the bot now. */
-            assigneeGrn: string;
-            epoch: number;
-        };
-        BotEnrollment: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            placement: "standalone" | "direct";
-            botGrn: string;
-            supervisorGrn: string;
-            hostName: string;
-            /** Format: date-time */
-            expiresAt: string;
-            /** @description Whether the host has enrolled with it. */
-            spent: boolean;
-        };
-        /** @description An approval as listed. `replaces` is present for a replacement; `spentAt` and `epoch` once a host enrolled; `withdrawnAt` once withdrawn. */
-        BotEnrollmentListing: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            placement: "standalone" | "direct";
-            /** @enum {string} */
-            state: "pending" | "spent" | "withdrawn" | "expired";
-            botGrn: string;
-            supervisorGrn: string;
-            hostName: string;
-            replaces?: components["schemas"]["BotEnrollmentReplacement"];
-            /** @description The GRN of the user who approved it. */
-            approvedBy: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            /** Format: date-time */
-            spentAt?: string;
-            /** Format: date-time */
-            withdrawnAt?: string;
-            /** @description The assignment epoch spending it gave the bot. */
-            epoch?: number;
-        };
-        BotSupervisor: {
-            grn: string;
-            botGrn: string;
-            /** Format: uuid */
-            enrollmentId: string;
-            /** @enum {string} */
-            placement: "standalone" | "direct";
-            /** @enum {string} */
-            state: "active" | "revoked";
-            hostName: string;
-            epoch: number;
-            /** Format: date-time */
-            registeredAt: string;
-            /**
-             * Format: date-time
-             * @description When the registration ended; absent while active.
-             */
-            endedAt?: string;
-            /**
-             * Format: date-time
-             * @description The latest activation of the bot at this supervisor's epoch; absent where it never activated.
-             */
-            lastActivatedAt?: string;
-            /**
-             * @description How the host isolates the bot, as it last reported: `on_this_pc` reaches the PC's files. `unknown` is a host that reported none (ADR-0315).
-             * @enum {string}
-             */
-            isolation: "isolated" | "on_this_pc" | "unknown";
-        };
-        /** @description What holds a bot, at the epoch that binding is on: an operator, or the supervisor of a standalone host (ADR-0082). Every assignment raises the epoch and fences the assignee it replaced. */
+        /** @description What holds a bot, at the epoch that binding is on: an operator (ADR-0337). Every assignment raises the epoch and fences the assignee it replaced. */
         BotAssignment: {
             /** @example grn:acme/iam/operator/field-one */
             assigneeGrn: string;
@@ -5729,6 +5603,24 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        PluginRegistryCredentialList: {
+            /** @description By host. */
+            credentials: components["schemas"]["PluginRegistryCredential"][];
+        };
+        /** @description A registry the organization's plugins are read from (garam-server ADR 0335). It never carries the credential, sealed or not. */
+        PluginRegistryCredential: {
+            /** @description The registry's host, with its port where it has one. */
+            host: string;
+            /** @description Whether the organization set a credential for the host. */
+            set: boolean;
+        };
+        /** @description A registry credential as the organization enters it. Both fields are read once, sealed and never answered. */
+        PluginRegistryCredentialWrite: {
+            /** @description The registry's user name; a registry that takes a token alone takes any. */
+            username: string;
+            /** @description The password, or the access token a registry takes in its place. */
+            password: string;
+        };
         /** @description A bot's workspace plugins and their state (garam-bot ADR 0098). */
         BotPlugins: {
             plugins: components["schemas"]["BotPlugin"][];
@@ -5744,6 +5636,10 @@ export interface components {
             workspaceRestartObserved?: string;
             /** @description Whether a plugin is `RestartRequired` in a workspace and no restart was asked since the latest one observed. */
             restartRequired: boolean;
+            /** @description Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098). A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken. */
+            pluginsSupported: boolean;
+            /** @description Why the cluster is not known to carry 0.15.0, display text. Absent where `pluginsSupported` is true. */
+            pluginsUnsupportedReason?: string;
         };
         BotPlugin: {
             /** @description The Feature's id. */
@@ -6004,7 +5900,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot on the default cluster that reaches its model by a key and names none, for an organization that holds no model key for the cluster: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -6833,6 +6729,8 @@ export interface components {
         kid: string;
         /** @description A model key's name, a DNS label of at most 63 characters. */
         modelKey: string;
+        /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
+        registryHost: string;
         /** @description An app's slug, the last segment of its GRN. */
         app: string;
         /** @description An installation's identifier, its app's slug. */
@@ -8568,123 +8466,6 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listBotEnrollments: {
-        parameters: {
-            query?: {
-                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
-                pageSize?: components["parameters"]["pageSize"];
-                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
-                pageToken?: components["parameters"]["pageToken"];
-            };
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The organization's approvals. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotEnrollmentPage"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    withdrawBotEnrollment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description Approval identifier. */
-                enrollment: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Approval withdrawn. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    listBotSupervisors: {
-        parameters: {
-            query?: {
-                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
-                pageSize?: components["parameters"]["pageSize"];
-                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
-                pageToken?: components["parameters"]["pageToken"];
-            };
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The organization's supervisors. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotSupervisorPage"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    revokeBotSupervisor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description Supervisor identifier (the last GRN segment). */
-                supervisor: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Supervisor revoked. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -10477,6 +10258,103 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listPluginRegistryCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hosts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRegistryCredentialList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putPluginRegistryCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
+                registryHost: components["parameters"]["registryHost"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginRegistryCredentialWrite"];
+            };
+        };
+        responses: {
+            /** @description The credential replaced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRegistryCredential"];
+                };
+            };
+            /** @description The credential set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRegistryCredential"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deletePluginRegistryCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
+                registryHost: components["parameters"]["registryHost"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credential is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getBotUsage: {
         parameters: {
             query?: never;
@@ -10629,6 +10507,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -10657,6 +10536,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };

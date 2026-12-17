@@ -1053,6 +1053,38 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listPluginRegistryCredentials", Method: "GET", Path: "/v1/orgs/{org}/plugin-registry-credentials",
+		Words: []string{"plugin-registry-credentials"}, Verb: "list", Short: "List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"host", "set"},
+		Rows:    "credentials",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPluginRegistryCredentialsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "putPluginRegistryCredential", Method: "PUT", Path: "/v1/orgs/{org}/plugin-registry-credentials/{registryHost}",
+		Words: []string{"plugin-registry-credentials"}, Verb: "put", Short: "Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.",
+		Args: []string{"registryHost"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "username", In: "body", Kind: "string", Required: true, Help: "The registry's user name; a registry that takes a token alone takes any."},
+			{Name: "password", In: "body", Kind: "string", Required: true, Help: "The password, or the access token a registry takes in its place."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"host", "set"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutPluginRegistryCredentialRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deletePluginRegistryCredential", Method: "DELETE", Path: "/v1/orgs/{org}/plugin-registry-credentials/{registryHost}",
+		Words: []string{"plugin-registry-credentials"}, Verb: "delete", Short: "Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.",
+		Args: []string{"registryHost"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeletePluginRegistryCredentialRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "getBotUsage", Method: "GET", Path: "/v1/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the stops of the organization's bots this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

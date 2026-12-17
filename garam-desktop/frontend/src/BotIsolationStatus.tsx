@@ -17,6 +17,7 @@ const STATE_WORDS: Record<string, Word> = {
 
 const GAP_WORDS: Record<string, Word> = {
   [Gap.GapSharedKernel]: "isolation.sharedKernel",
+  [Gap.GapShellReadsLogin]: "isolation.shellReadsLogin",
   [Gap.GapDeveloperMode]: "isolation.developerMode",
   [Gap.GapUnknown]: "isolation.developerModeUnknown",
 };

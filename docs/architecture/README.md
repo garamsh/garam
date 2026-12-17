@@ -340,8 +340,8 @@ Responsibility documents:
 - [apps.md](./apps.md) — how every system that connects to garam is
   registered, reviewed, installed in an organization and
   authenticated, and what each app's settings decide; built in part
-- [bot-records.md](./bot-records.md) — a bot record an operator or a
-  PC's supervisor holds: its assignment, execution, enrollment and
+- [bot-records.md](./bot-records.md) — a bot record an operator
+  holds: its assignment, execution, enrollment and
   tokens, provisioned outside garam
 - [machine-identity.md](./machine-identity.md) — who is calling on the
   listener a machine identity authenticates on, what a bot
@@ -686,7 +686,7 @@ ADRs:
   by certificate requests and certificate renewal are superseded by
   0100; the browser's legacy `operatorGrn` is superseded by 0117; the
   host's preparing and running under garam's runner is superseded by
-  0328, and the approval, spending and credential stand
+  0328, and the approval, spending and credential stand; superseded by 0337
 - [0083](./adr/0083-a-durable-reply-is-admitted-under-a-fixed-budget-from-its-creation-and-its-key-is-answered-after-it.md)
   — `POST /outbox-messages` under `durable-delivery.v1` stores a
   durable reply only while its creation instant is inside a fixed
@@ -817,7 +817,7 @@ ADRs:
   credential and tokens, and the tokens it mints for the bots it
   holds, are built with their per-request revocation (G1a, G1b), and
   the rest lands in the steps of
-  `docs/plans/2026-10-09-machine-identity-migration.md`
+  `docs/plans/2026-10-09-machine-identity-migration.md`; superseded in part by 0337
 - [0101](./adr/0101-garam-signs-every-message-it-delivers-and-the-agent-verifies-it-alone.md)
   — garam signs each message at every hand-out with an ES256 JWS beside
   the content, binding issuer, sender, audience, organization, message
@@ -902,7 +902,7 @@ ADRs:
   GRN, the audience Garam signs, after its predecessor exits, and
   outbox entries under the earlier ID are set aside and left in place;
   unbuilt; the attach mode is superseded by 0328, and direct
-  placement's admission stands
+  placement's admission stands; superseded by 0337
 - [0112](./adr/0112-promotions-run-on-github-hosted-runners-and-no-ci-job-moves-to-aurora.md)
   — a pull request into `dev` is verified by the PM's local run and a
   promotion by the GitHub workflows on hosted `ubuntu-24.04`; no job
@@ -1381,7 +1381,7 @@ ADRs:
   `iam:bot.activate` alone, and the system policy
   `supervisor-bot-activate` permits it where the resource is that
   bot; no `permit` of an organization reaches it; accepted, built in
-  the policy service (#1905); corrects row 6 of 0146's inventory
+  the policy service (#1905); corrects row 6 of 0146's inventory; superseded by 0337
 - [0165](./adr/0165-every-request-that-changes-a-fed-entity-answers-after-its-delivery-by-the-marks-its-own-write-raised.md)
   — every request whose write raises an outbox mark waits on those
   marks, read by their kind's state function under one bound and
@@ -2452,7 +2452,7 @@ ADRs:
   approval, spending and supervisor credential a member's PC enrolls
   with (0315) and direct placement's admission stay, and so do the
   machine routes #2127 named; supersedes 0085, 0087 and 0089, and 0082
-  and 0111 in part; accepted (#2588)
+  and 0111 in part; accepted (#2588); superseded in part by 0337
 - [0329](./adr/0329-every-list-of-the-browser-api-pages-by-pagesize-and-an-opaque-pagetoken-naming-its-last-entrys-sort-value-and-id.md)
   — every paged list of the browser API takes `pageSize` and an opaque
   `pageToken` and answers `nextPageToken`; the token names the last
@@ -2500,3 +2500,11 @@ ADRs:
   assignee answers by default, the writer where it is assigned to no
   one; mine is unchanged; supersedes 0294 decision 2 and 0295
   decision 6 in part; accepted (#2916)
+- [0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)
+  — garam keeps no standalone host's supervisor: the organization's
+  lists of host approvals and supervisors, their withdrawal and
+  revocation, `exchangeToken`, the supervisor's credential and `garam_st_` tokens
+  go with no alias, and garam-server drops their tables; a bot a
+  supervisor held stays fenced, recorded credential events stay
+  readable, and the policy manifests follow (#3081); supersedes 0082,
+  0111 and 0164, and 0100 and 0328 in part; accepted (#3062)

@@ -1,6 +1,7 @@
 # ADR 0328: garam ships no standalone host, and a PC hosts a bot only through a member's enrollment
 
 > Status: accepted; superseded in part by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
+> and [ADR-0337](./0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)
 > Date: 2026-12-16
 
 Drafted for #2588, which #2127 was merged into. The decision is cupa's

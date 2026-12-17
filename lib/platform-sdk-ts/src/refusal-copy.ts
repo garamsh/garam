@@ -34,8 +34,6 @@ export type RefusalAnswer = {
 export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
-  | "withdrawBotEnrollment"
-  | "revokeBotSupervisor"
   | "decideDeviceCode"
   | "revokeSession"
   | "placeOrder";
@@ -50,12 +48,6 @@ const INVITATION_NOT_FOUND =
 // status and kind (`failed_precondition`), so one sentence covers both.
 const INVITATION_SPENT =
   "This invitation can no longer be used: it was already accepted or it has expired. Ask an admin of the organization for a new one.";
-
-const APPROVAL_SPENT =
-  "A host has already enrolled with this approval. End what it registered by revoking its supervisor.";
-
-const SUPERVISOR_ENDED =
-  "This supervisor is no longer current: it was revoked or replaced. Reload the page to see where it stands.";
 
 const BY_OPERATION: Record<
   RefusalOperation,
@@ -86,8 +78,6 @@ const BY_OPERATION: Record<
     "409 failed_precondition": INVITATION_SPENT,
     "409 already_exists": "That username is taken. Choose another one.",
   },
-  withdrawBotEnrollment: { "409 already_exists": APPROVAL_SPENT },
-  revokeBotSupervisor: { "404 not_found": SUPERVISOR_ENDED },
 };
 
 /**
@@ -106,8 +96,6 @@ export const REFUSAL_COPY = {
   unreachable: "garam can't be reached right now. Try again in a moment.",
   invitationNotFound: INVITATION_NOT_FOUND,
   invitationSpent: INVITATION_SPENT,
-  approvalSpent: APPROVAL_SPENT,
-  supervisorEnded: SUPERVISOR_ENDED,
 } as const;
 
 const GENERIC: Partial<Record<RefusalKey, string>> = {
@@ -144,6 +132,10 @@ const BY_REASON: Record<string, () => string> = {
     "This garam doesn't issue operator keys: its machine token URL isn't set. Whoever runs garam sets it.",
   last_owner: () =>
     "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
+  no_model_route: () =>
+    "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
+  plugins_unsupported: () =>
+    "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
 };
 
 /** The reasons this file writes a sentence for. */

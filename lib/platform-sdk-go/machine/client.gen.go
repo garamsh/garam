@@ -581,7 +581,7 @@ type ActivationRequest struct {
 	ReplacesActivationId *string `json:"replacesActivationId"`
 	RequestId            string  `json:"requestId"`
 
-	// Token The bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam, exactly as the bot presented it (ADR-0100).
+	// Token The bot's token its assignee minted to be shown to the caller, exactly as the bot presented it (ADR-0100).
 	Token string `json:"token"`
 }
 
@@ -857,7 +857,7 @@ type ExecutionIntrospection struct {
 	// ActivationId The current activation, null when none is.
 	ActivationId *string `json:"activationId"`
 
-	// Assignee What the bot is assigned to, an operator or a supervisor.
+	// Assignee What the bot is assigned to, an operator.
 	Assignee   string                           `json:"assignee"`
 	Credential ExecutionIntrospectionCredential `json:"credential"`
 
@@ -881,7 +881,7 @@ type ExecutionIntrospectionRequest struct {
 	// Generation A generation to compare with the active one.
 	Generation *string `json:"generation"`
 
-	// Token The bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam, exactly as the bot presented it (ADR-0100).
+	// Token The bot's token its assignee minted to be shown to the caller, exactly as the bot presented it (ADR-0100).
 	Token string `json:"token"`
 }
 
@@ -924,23 +924,6 @@ type IntrospectionRequest struct {
 
 // IntrospectionRequestClientAssertionType defines model for IntrospectionRequest.ClientAssertionType.
 type IntrospectionRequestClientAssertionType string
-
-// MachineToken defines model for MachineToken.
-type MachineToken struct {
-	// Audience The hosted operator the token is minted for, where one was asked for.
-	Audience *string `json:"audience,omitempty"`
-
-	// ExpiresAt When garam stops accepting the token.
-	ExpiresAt time.Time `json:"expiresAt"`
-
-	// Grn The operator or the supervisor the token authenticates as.
-	//
-	// Example: grn:acme/iam/operator/controller
-	Grn string `json:"grn"`
-
-	// Token The token itself, prefixed `garam_ot_` for an operator and `garam_st_` for a supervisor, answered once. garam stores only its hash.
-	Token string `json:"token"`
-}
 
 // ManagedBot defines model for ManagedBot.
 type ManagedBot struct {
@@ -1174,9 +1157,9 @@ type RuntimeStateReport struct {
 	State RuntimeState `json:"state"`
 }
 
-// TokenExchange What an exchange asks for. A supervisor's token is garam's alone, so the body names nothing.
+// TokenExchange What a mint asks for.
 type TokenExchange struct {
-	// Audience Refused with 400: a supervisor's token is shown to no hosted operator.
+	// Audience Another operator of the bot's organization the token is minted to be shown to, as `mintBotAccessToken` says.
 	Audience *string `json:"audience,omitempty"`
 }
 
@@ -1406,12 +1389,6 @@ type PostOutboxMessageParams struct {
 	DeliveryContractVersion DeliveryContractVersion `json:"Garam-Contract-Version"`
 }
 
-// ExchangeTokenParams defines parameters for ExchangeToken.
-type ExchangeTokenParams struct {
-	// TokenContractVersion Must be `machine-token.v1` (ADR-0100); any other value is refused with 400 naming it.
-	TokenContractVersion TokenContractVersion `json:"Garam-Contract-Version"`
-}
-
 // PrepareBotEnrollmentJSONRequestBody defines body for PrepareBotEnrollment for application/json ContentType.
 type PrepareBotEnrollmentJSONRequestBody = BotEnrollmentBinding
 
@@ -1462,9 +1439,6 @@ type CreateManagedBotJSONRequestBody = ManagedBotRequest
 
 // PostOutboxMessageJSONRequestBody defines body for PostOutboxMessage for application/json ContentType.
 type PostOutboxMessageJSONRequestBody = OutboxSubmission
-
-// ExchangeTokenJSONRequestBody defines body for ExchangeToken for application/json ContentType.
-type ExchangeTokenJSONRequestBody = TokenExchange
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1548,7 +1522,7 @@ type ClientInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1563,7 +1537,7 @@ type ClientInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1606,7 +1580,7 @@ type ClientInterface interface {
 
 	// ActivateBotWithBody Admit a runtime generation of a bot, and issue the token its calls carry.
 	//
-	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 	//
 	// `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 	//
@@ -1621,7 +1595,7 @@ type ClientInterface interface {
 
 	// ActivateBot Admit a runtime generation of a bot, and issue the token its calls carry.
 	//
-	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 	//
 	// `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 	//
@@ -1809,9 +1783,9 @@ type ClientInterface interface {
 
 	// MintBotAccessTokenWithBody Mint the token a bot authenticates with.
 	//
-	// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+	// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 	// The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1820,9 +1794,9 @@ type ClientInterface interface {
 
 	// MintBotAccessToken Mint the token a bot authenticates with.
 	//
-	// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+	// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 	// The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2070,28 +2044,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /outbox-messages (the `PostOutboxMessage` operationId).
 	PostOutboxMessage(ctx context.Context, params *PostOutboxMessageParams, body PostOutboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ExchangeTokenWithBody Exchange a supervisor's credential for a short-lived token.
-	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-	ExchangeTokenWithBody(ctx context.Context, params *ExchangeTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ExchangeToken Exchange a supervisor's credential for a short-lived token.
-	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-	ExchangeToken(ctx context.Context, params *ExchangeTokenParams, body ExchangeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // PrepareBotEnrollmentWithBody Prepare the approval agent-enrollment.v1 admits one bot under.
@@ -2102,7 +2054,7 @@ type ClientInterface interface {
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 //
 // Takes any type of body and a specified content type.
 //
@@ -2127,7 +2079,7 @@ func (c *Client) PrepareBotEnrollmentWithBody(ctx context.Context, params *Prepa
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2200,7 +2152,7 @@ func (c *Client) AdmitBotEnrollment(ctx context.Context, approvalId ApprovalId, 
 
 // ActivateBotWithBody Admit a runtime generation of a bot, and issue the token its calls carry.
 //
-// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 //
 // `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 //
@@ -2225,7 +2177,7 @@ func (c *Client) ActivateBotWithBody(ctx context.Context, botGrn BotGrn, params 
 
 // ActivateBot Admit a runtime generation of a bot, and issue the token its calls carry.
 //
-// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 //
 // `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 //
@@ -2593,9 +2545,9 @@ func (c *Client) ReportRuntimeState(ctx context.Context, botGrn BotGrn, body Rep
 
 // MintBotAccessTokenWithBody Mint the token a bot authenticates with.
 //
-// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 // The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2614,9 +2566,9 @@ func (c *Client) MintBotAccessTokenWithBody(ctx context.Context, botGrn BotGrn, 
 
 // MintBotAccessToken Mint the token a bot authenticates with.
 //
-// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 // The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3085,48 +3037,6 @@ func (c *Client) PostOutboxMessageWithBody(ctx context.Context, params *PostOutb
 // Corresponds with POST /outbox-messages (the `PostOutboxMessage` operationId).
 func (c *Client) PostOutboxMessage(ctx context.Context, params *PostOutboxMessageParams, body PostOutboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostOutboxMessageRequest(c.Server, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ExchangeTokenWithBody Exchange a supervisor's credential for a short-lived token.
-//
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-func (c *Client) ExchangeTokenWithBody(ctx context.Context, params *ExchangeTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExchangeTokenRequestWithBody(c.Server, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ExchangeToken Exchange a supervisor's credential for a short-lived token.
-//
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-func (c *Client) ExchangeToken(ctx context.Context, params *ExchangeTokenParams, body ExchangeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExchangeTokenRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4620,59 +4530,6 @@ func NewPostOutboxMessageRequestWithBody(server string, params *PostOutboxMessag
 	return req, nil
 }
 
-// NewExchangeTokenRequest calls the generic ExchangeToken builder with application/json body
-func NewExchangeTokenRequest(server string, params *ExchangeTokenParams, body ExchangeTokenJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewExchangeTokenRequestWithBody(server, params, "application/json", bodyReader)
-}
-
-// NewExchangeTokenRequestWithBody constructs an http.Request for the ExchangeToken method, with any body, and a specified content type
-func NewExchangeTokenRequestWithBody(server string, params *ExchangeTokenParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/tokens"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		var headerParam0 string
-
-		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Garam-Contract-Version", params.TokenContractVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("Garam-Contract-Version", headerParam0)
-
-	}
-
-	return req, nil
-}
-
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -4725,7 +4582,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4740,7 +4597,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 	//
-	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+	// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4783,7 +4640,7 @@ type ClientWithResponsesInterface interface {
 
 	// ActivateBotWithBodyWithResponse Admit a runtime generation of a bot, and issue the token its calls carry.
 	//
-	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 	//
 	// `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 	//
@@ -4798,7 +4655,7 @@ type ClientWithResponsesInterface interface {
 
 	// ActivateBotWithResponse Admit a runtime generation of a bot, and issue the token its calls carry.
 	//
-	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+	// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 	//
 	// `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 	//
@@ -5000,9 +4857,9 @@ type ClientWithResponsesInterface interface {
 
 	// MintBotAccessTokenWithBodyWithResponse Mint the token a bot authenticates with.
 	//
-	// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+	// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 	// The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5011,9 +4868,9 @@ type ClientWithResponsesInterface interface {
 
 	// MintBotAccessTokenWithResponse Mint the token a bot authenticates with.
 	//
-	// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+	// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 	// The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+	// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5273,28 +5130,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /outbox-messages (the `PostOutboxMessage` operationId).
 	PostOutboxMessageWithResponse(ctx context.Context, params *PostOutboxMessageParams, body PostOutboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostOutboxMessageResponse, error)
-
-	// ExchangeTokenWithBodyWithResponse Exchange a supervisor's credential for a short-lived token.
-	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-	ExchangeTokenWithBodyWithResponse(ctx context.Context, params *ExchangeTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExchangeTokenResponse, error)
-
-	// ExchangeTokenWithResponse Exchange a supervisor's credential for a short-lived token.
-	//
-	// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-	// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-	// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-	ExchangeTokenWithResponse(ctx context.Context, params *ExchangeTokenParams, body ExchangeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*ExchangeTokenResponse, error)
 }
 
 // PrepareBotEnrollmentResponse200Headers the declared response headers of an HTTP 200 response for PrepareBotEnrollment
@@ -8029,97 +7864,6 @@ func (r PostOutboxMessageResponse) ContentType() string {
 	return ""
 }
 
-// ExchangeTokenResponse201Headers the declared response headers of an HTTP 201 response for ExchangeToken
-type ExchangeTokenResponse201Headers struct {
-	GaramContractVersion *string
-}
-
-// ExchangeTokenResponse400Headers the declared response headers of an HTTP 400 response for ExchangeToken
-type ExchangeTokenResponse400Headers struct {
-	GaramContractVersion *string
-}
-
-// ExchangeTokenResponse401Headers the declared response headers of an HTTP 401 response for ExchangeToken
-type ExchangeTokenResponse401Headers struct {
-	GaramContractVersion *string
-}
-
-// ExchangeTokenResponse429Headers the declared response headers of an HTTP 429 response for ExchangeToken
-type ExchangeTokenResponse429Headers struct {
-	GaramContractVersion *string
-	RetryAfter           *int
-}
-
-type ExchangeTokenResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *MachineToken
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *TokenContractError
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *TokenContractError
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *Error
-	// Headers201 the parsed response headers for an HTTP 201 response
-	Headers201 *ExchangeTokenResponse201Headers
-	// Headers400 the parsed response headers for an HTTP 400 response
-	Headers400 *ExchangeTokenResponse400Headers
-	// Headers401 the parsed response headers for an HTTP 401 response
-	Headers401 *ExchangeTokenResponse401Headers
-	// Headers429 the parsed response headers for an HTTP 429 response
-	Headers429 *ExchangeTokenResponse429Headers
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r ExchangeTokenResponse) GetJSON201() *MachineToken {
-	return r.JSON201
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ExchangeTokenResponse) GetJSON400() *TokenContractError {
-	return r.JSON400
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r ExchangeTokenResponse) GetJSON401() *TokenContractError {
-	return r.JSON401
-}
-
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r ExchangeTokenResponse) GetJSON429() *Error {
-	return r.JSON429
-}
-
-// GetBody returns the raw response body bytes
-func (r ExchangeTokenResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ExchangeTokenResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ExchangeTokenResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ExchangeTokenResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 // PrepareBotEnrollmentWithBodyWithResponse Prepare the approval agent-enrollment.v1 admits one bot under.
 //
 // The first of the contract's three stages (ADR-0102). The caller is the hosted Operator control service and presents its own token. It binds one approval to its organization, `requestId`, `placement`, `assignee` and the member's `iam:bot.create` reference, rechecked from current state as `createManagedBot` rechecks it: an `iam:bot.create` reference handed to this caller in its own organization, minted under this `requestId` for this `assignee`. Nothing is admitted and no bot exists yet.
@@ -8128,7 +7872,7 @@ func (r ExchangeTokenResponse) ContentType() string {
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -8149,7 +7893,7 @@ func (c *ClientWithResponses) PrepareBotEnrollmentWithBodyWithResponse(ctx conte
 //
 // A body naming `replaces` binds a replacement, which moves `replaces.bot` to `assignee` under its GRN (ADR-0107). Its `operationRef` is an owner's or administrator's `iam:bot.replace` reference instead, handed to this caller in its own organization and minted under this `requestId` for `replaces.bot`, at `replaces.expectedAssignee` and `replaces.expectedEpoch`, with `assignee` as its destination; the caller's current grant covers `iam:bot.replace` for both controllers. One minted for another bot, assignment, destination or request identifier is 409 with reason `binding_conflict`, and one the bot has moved away from is 403, as any reference current state no longer authorizes.
 //
-// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority is an administrator's `iam:bot.enroll` approval and a supervisor registered for that one bot, never an operator (ADR-0111), and garam no longer makes such an approval (ADR-0335).
+// `placement: direct` is 409 with reason `direct_placement_gated` whatever else the body says. The name is the one this contract shipped with, and the refusal is permanent: `agent-enrollment.v1` never admits direct placement. A direct bot's authority was a supervisor registered for that one bot, never an operator (ADR-0111), and garam keeps no supervisor (ADR-0337).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -8210,7 +7954,7 @@ func (c *ClientWithResponses) AdmitBotEnrollmentWithResponse(ctx context.Context
 
 // ActivateBotWithBodyWithResponse Admit a runtime generation of a bot, and issue the token its calls carry.
 //
-// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 //
 // `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 //
@@ -8231,7 +7975,7 @@ func (c *ClientWithResponses) ActivateBotWithBodyWithResponse(ctx context.Contex
 
 // ActivateBotWithResponse Admit a runtime generation of a bot, and issue the token its calls carry.
 //
-// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller, or, where the caller is the assignee itself — a standalone host's supervisor — the token it minted for garam (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
+// The caller is the hosted Operator control service, which has proven the placement and that the previous writer stopped before it calls. Per request, garam reads the caller's registration, its current grant, which must cover `iam:bot.activate` for the bot's current assignee, and current policy on the bot, where an explicit Deny wins. The caller presents its own token and forwards `token`: the bot's token its assignee minted to be shown to the caller (ADR-0100, ADR-0118). A token that is neither, for this bot, is 422. Then, under the bot's execution lock, garam rechecks the assignment, the epoch, the grant's expiry, and whether that token is current: inside its dates, minted at the bot's current assignee and epoch, and in its current lineage. A bot's own token cannot activate.
 //
 // `replacesActivationId` names the bot's most recent activation, current or ended, and is null only before the first. Another value is 409, so a stale placement's replay never wins, and a generation already activated in the current lineage is 409 too. Every call offering `executionHeader` requires the token the current activation issued.
 //
@@ -8541,9 +8285,9 @@ func (c *ClientWithResponses) ReportRuntimeStateWithResponse(ctx context.Context
 
 // MintBotAccessTokenWithBodyWithResponse Mint the token a bot authenticates with.
 //
-// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 // The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -8558,9 +8302,9 @@ func (c *ClientWithResponses) MintBotAccessTokenWithBodyWithResponse(ctx context
 
 // MintBotAccessTokenWithResponse Mint the token a bot authenticates with.
 //
-// Answers a short-lived token for a bot the calling operator holds at the current epoch, or for the one bot a standalone host's supervisor holds, which presents its own token to mint (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
+// Answers a short-lived token for a bot the calling operator holds at the current epoch (ADR-0100), under `machine-token.v1`. The assignee hands it to the bot's adapter, which presents it as `Authorization: Garam-Token <token>`. It is accepted for an hour unless the deployment configures another lifetime, and the assignee mints the next before it runs out; minting a new one voids nothing, and a bot keeps its newest five per audience.
 // The token is minted at the assignment's epoch and in the lineage the bot's execution holds, and every request presenting it is read against both as they stand then: a reassignment or a recovery refuses it from the next request, on a connection already open too. It is admitted for a bot whose lifecycle authority opened a lineage, inside it. A fenced bot's protected calls still carry their activation's token, in the `Garam-Execution` header.
-// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here. A supervisor mints for garam alone, and an `audience` from it is 400.
+// With an `audience` naming another operator of the bot's organization, the token is minted to be shown to that hosted operator, and garam accepts it on no operation here.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -8957,40 +8701,6 @@ func (c *ClientWithResponses) PostOutboxMessageWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParsePostOutboxMessageResponse(rsp)
-}
-
-// ExchangeTokenWithBodyWithResponse Exchange a supervisor's credential for a short-lived token.
-//
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-func (c *ClientWithResponses) ExchangeTokenWithBodyWithResponse(ctx context.Context, params *ExchangeTokenParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExchangeTokenResponse, error) {
-	rsp, err := c.ExchangeTokenWithBody(ctx, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseExchangeTokenResponse(rsp)
-}
-
-// ExchangeTokenWithResponse Exchange a supervisor's credential for a short-lived token.
-//
-// Answers a token for the standalone host's supervisor the presented credential belongs to (ADR-0100), under `machine-token.v1`. The token is prefixed `garam_st_`, is accepted for an hour on the operations that list `machineToken`, and is refreshed by exchanging again in the last third of that hour; nothing here renews one token into another, so only the credential mints them. A token names no audience, and a request naming one is 400.
-// A revocation or a replacement of the supervisor's registration, and a retried enrollment re-issuing the credential, each refuse the credential and every token it was exchanged for from the next request (ADR-0100). Unknown, voided and withdrawn credentials are one refusal.
-// An operator exchanges no credential here: it is registered with a key and exchanges an assertion with `exchangeClientAssertion` (ADR-0102, ADR-0117).
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /tokens (the `ExchangeToken` operationId).
-func (c *ClientWithResponses) ExchangeTokenWithResponse(ctx context.Context, params *ExchangeTokenParams, body ExchangeTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*ExchangeTokenResponse, error) {
-	rsp, err := c.ExchangeToken(ctx, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseExchangeTokenResponse(rsp)
 }
 
 // ParsePrepareBotEnrollmentResponse parses an HTTP response from a PrepareBotEnrollmentWithResponse call
@@ -11687,103 +11397,6 @@ func ParsePostOutboxMessageResponse(rsp *http.Response) (*PostOutboxMessageRespo
 			headers.GaramContractVersion = &value
 		}
 		response.Headers410 = &headers
-	}
-
-	return response, nil
-}
-
-// ParseExchangeTokenResponse parses an HTTP response from a ExchangeTokenWithResponse call
-func ParseExchangeTokenResponse(rsp *http.Response) (*ExchangeTokenResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ExchangeTokenResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest MachineToken
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest TokenContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest TokenContractError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
-	}
-
-	switch {
-	case rsp.StatusCode == 201:
-		var headers ExchangeTokenResponse201Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers201 = &headers
-	case rsp.StatusCode == 400:
-		var headers ExchangeTokenResponse400Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers400 = &headers
-	case rsp.StatusCode == 401:
-		var headers ExchangeTokenResponse401Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		response.Headers401 = &headers
-	case rsp.StatusCode == 429:
-		var headers ExchangeTokenResponse429Headers
-		if values := rsp.Header.Values("Garam-Contract-Version"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Contract-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.GaramContractVersion = &value
-		}
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = &value
-		}
-		response.Headers429 = &headers
 	}
 
 	return response, nil

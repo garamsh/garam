@@ -272,14 +272,15 @@ function TodoFields({
   const [due, setDue] = useState(todo.due ?? "");
   const [saving, setSaving] = useState(false);
   // The one it is assigned to answers for it, a person or a bot alike
-  // (ADR-0336).
-  const accountable = assignee;
+  // (ADR-0336). A write names no accountable, so the store fills that
+  // default, as each store's own rule has it.
+  const accountable = assignee || todo.accountable;
   const write = (next: Partial<Todo>) => {
     setSaving(true);
     void save({
       ...todo,
       assignee,
-      accountable,
+      accountable: "",
       status,
       due,
       runs: null,

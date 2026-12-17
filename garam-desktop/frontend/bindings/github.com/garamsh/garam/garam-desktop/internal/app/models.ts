@@ -3,9 +3,6 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as account$0 from "../account/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as connectors$0 from "../connectors/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -641,18 +638,6 @@ export interface OrganizationDecisions {
      * tab to show.
      */
     "labels": { [_ in string]?: string } | null;
-}
-
-/**
- * Placed is a bot as the default cluster now holds it.
- */
-export interface Placed {
-    "bot": account$0.ClusterBot;
-
-    /**
-     * NotHosted names what stayed on this PC, from place.NotHosted*.
-     */
-    "notHosted": string[] | null;
 }
 
 /**

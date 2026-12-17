@@ -16,7 +16,6 @@ import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop
 import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
-import { clusterCore } from "./cluster";
 import { coworkCore } from "./cowork";
 import { organizationCore } from "./organization";
 import { registeredBotCore } from "./registeredBots";
@@ -115,7 +114,6 @@ export const core = {
   ...organizationCore,
   ...coworkCore,
   ...registeredBotCore,
-  ...clusterCore,
   ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),
   // What the PC's daemon says of itself, or why it says nothing.

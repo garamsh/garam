@@ -94,7 +94,6 @@ func main() {
 			application.NewService(app.NewEngineAccountService(local)),
 			application.NewService(app.NewMemoryService(local)),
 			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
-			application.NewService(app.NewClusterService(local, signedIn)),
 			application.NewService(app.NewParticipantService(hub.Participants)),
 			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			application.NewService(chats),

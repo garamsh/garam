@@ -17,7 +17,6 @@ import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
 import { stubWorkspace } from "./workspaceKind";
-import { stubCluster } from "./stubCluster";
 import { organizationsOf, stubOrganization } from "./stubOrganization";
 import { stubCowork } from "./stubCowork";
 import { registrationOf, stubRegisteredBots } from "./stubRegisteredBots";
@@ -91,7 +90,6 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     ...stubOrganization,
     ...stubCowork,
     ...stubRegisteredBots,
-    ...stubCluster,
     listBots: vi.fn(async () => ({
       state: ListingState.ListingRead,
       bots: [bot],

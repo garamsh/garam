@@ -43,43 +43,6 @@ export const botsEn = {
   "botConnectors.takeBackFailed": "Couldn’t take it back: {reason}",
   "botConnectors.readFailed": "Couldn’t read the connectors: {reason}",
 
-  "botCluster.title": "Where it lives",
-  "botCluster.pc": "On this PC, as is.",
-  "botCluster.cluster":
-    "On the default cluster, isolated. It is declared there as you last sent it.",
-  "botCluster.signIn": "Sign in to place this bot on the default cluster.",
-  "botCluster.place": "Place on the default cluster",
-  "botCluster.update": "Send the current settings to the cluster",
-  "botCluster.remove": "Take off the default cluster",
-  "botCluster.placed": "Placed on the default cluster.",
-  "botCluster.removed":
-    "Taken off the default cluster. The bot stays on this PC.",
-  "botCluster.keeps":
-    "The bot on this PC stays as it is and keeps its memory, Inbox and files. The cluster gets who it is, its agent and the sites it may reach.",
-  "botCluster.stayed": "Stayed on this PC, which a cluster cannot host:",
-  "botCluster.hub": "the hub’s tools",
-  "botCluster.tools": "tools served from this PC",
-  "botCluster.secrets": "secrets kept on this PC",
-  "botCluster.services": "services of this PC’s place",
-  "botCluster.accounts": "harness accounts signed in on this PC",
-  "botCluster.workspace":
-    "the home workspace’s size and file lifetime, which the cluster decides",
-  "botCluster.leftTitle": "Still on the default cluster",
-  "botCluster.left":
-    "{name} is declared on the default cluster, and this PC has no bot of that name.",
-  "botCluster.leftTakeOff": "Take {name} off the default cluster",
-  "botCluster.where": "Place it on",
-  "botCluster.default": "The default cluster",
-  "botCluster.clusterAt":
-    "On {cluster}, a cluster you registered. It is declared there as you last sent it.",
-  "botCluster.placeAt": "Place on {cluster}",
-  "botCluster.removeAt": "Take off {cluster}",
-  "botCluster.placedAt": "Placed on {cluster}.",
-  "botCluster.removedAt": "Taken off {cluster}. The bot stays on this PC.",
-  "botCluster.readFailedAt": "Couldn’t read {cluster}: {reason}",
-  "botCluster.placeFailed": "Couldn’t place it: {reason}",
-  "botCluster.removeFailed": "Couldn’t take it off: {reason}",
-  "botCluster.readFailed": "Couldn’t read the default cluster: {reason}",
   "botPermissions.title": "Permissions",
   "botPermissions.senders": "Allowed to reach {name}",
   "botPermissions.noSenders": "Nobody has a standing allow yet.",
@@ -136,6 +99,8 @@ export const botsEn = {
 
   "newBot.title": "Make your personal assistant",
   "newBot.titleNew": "New bot",
+  "newBot.keepRunning":
+    "To keep a bot running, make it an organization bot (an organization of one will do).",
   "newBot.name": "Name",
   "newBot.purpose": "What is it for?",
   "newBot.purposeHint": "Keeps my week in order",

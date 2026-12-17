@@ -8,15 +8,9 @@ import (
 )
 
 // ClaudeHarness is the harness whose login is a Claude Code configuration folder the person signs
-// in to with Claude Code's own login (bot ADR 0077). It is not in EnginePath, which names the logins
-// the daemon copies into a workspace and renews: the daemon never reads, copies or renames a file
-// of a Claude folder.
+// in to with Claude Code's own login (bot ADR 0077). The daemon never reads, copies or renames a
+// file of a Claude folder.
 const ClaudeHarness = "claude-code"
-
-// AccountPath is where a claude-code workspace sees the folder of the account the daemon chose for
-// it, read-write, with CLAUDE_CONFIG_DIR pointing at it. It is the one Claude folder the workspace
-// sees (bot ADR 0077 decision 3).
-const AccountPath = "/claude-account"
 
 // claudeFolders reports whether the place gives a claude-code workspace an account folder: the
 // default account's folder, the folder of the further accounts, or both.

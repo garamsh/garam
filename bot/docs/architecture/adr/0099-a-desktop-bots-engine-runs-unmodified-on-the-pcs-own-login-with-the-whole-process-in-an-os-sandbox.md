@@ -1,9 +1,9 @@
 # ADR 0099: A desktop bot's engine runs unmodified on the PC's own login, with the whole process in an OS sandbox
 
-> Status: accepted; decided and not built (garam#3005 on Linux, garam#3008 on macOS)
+> Status: accepted; built on Linux (garam#3005), not built on macOS (garam#3008)
 > Date: 2026-12-16
 
-Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the host sandbox as the default place) to what the sandbox must hold, and replaces ADR 0064 when garam#3005 lands.
+Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the host sandbox as the default place) to what the sandbox must hold, and replaced ADR 0064, removed with its code by garam#3005.
 
 ## Context
 
@@ -19,7 +19,16 @@ Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the ho
 5. **Egress leaves through one gateway.** An engine's own sign-in and model hosts are tunnelled unopened, so a subscription's traffic is never read or changed. A secret the person granted is put in by the gateway (garam#2993).
 6. **MCP servers are given the same way everywhere**, on the desktop and on a cluster.
 7. **A cluster is different on purpose**: an organization's bot runs with its engine inside a microVM, on an API key the gateway puts in (garam#2992, garam#2994).
-8. **The first release covers Linux, and macOS once a login in the keychain is shown to work inside Seatbelt on a Mac.** Native Windows is out, and WSL2 is not claimed until it is checked. A microVM on the desktop is for the release after (garam#3007).
+8. **The first release covers Linux alone; macOS is held (garam#3008)** until a login in the keychain is shown to work inside Seatbelt on a Mac. Native Windows is out, and WSL2 is not claimed until it is checked. A microVM on the desktop is for the release after (garam#3007).
+
+## Built (Linux, garam#3005)
+
+- **One profile per engine**, `hostworkspace.Profiles`: the login folder below the home, the configuration in it, and the sign-in and model hosts. Claude Code: `~/.claude`, with `settings.json`, `settings.local.json`, `CLAUDE.md`, `agents/`, `commands/`, `skills/`, `plugins/` and `hooks/` read-only, and `api.anthropic.com`, `claude.ai` and `platform.claude.com`. Codex: `~/.codex`, with `config.toml`, `*.config.toml`, `AGENTS.md`, `prompts/` and `skills/` read-only, and `api.openai.com`, `auth.openai.com` and `chatgpt.com`. opencode: its data folder `~/.local/share/opencode`, its configuration folder `~/.config/opencode` not bound, and `opencode.ai` and `models.dev`. Antigravity: nothing bound. Sources: the Claude Code settings documentation (code.claude.com/docs/en/settings, "Settings files" and "Claude Code configuration directory"), the Codex configuration documentation (developers.openai.com/codex/config-reference, `CODEX_HOME`), and the opencode configuration and providers documentation (opencode.ai/docs/config, opencode.ai/docs/providers, `~/.local/share/opencode/auth.json`), as read on 2026-12-17; a host list beyond the three the decision names is checked at the engine version the package pins.
+- **The login folder is bound read-write at the same path below the workspace's HOME** (`/workspace/.home`), with no variable pointing the engine elsewhere: Claude Code reads its global configuration from the HOME, beside the folder, so that file is the Bot's own and the person's `~/.claude.json` is never bound. A further Claude account's folder (ADR 0077) is bound at the same path in the default's place.
+- **A configuration entry that exists is bound read-only over itself; one that does not is a read-only empty file or folder**, so it cannot be made. bubblewrap makes the empty entry's mount point in the person's folder while the workspace runs; the provider removes each that is still empty once it ends, and at the next start one a killed provider left. A pattern (`*.config.toml`) protects what matches when the workspace starts. A configuration entry that is a link is refused, since the folder is writable and a bind would follow it.
+- **The work folder is the Bot's repository** (`/workspace/repo`, ADR 0059): its configuration entries that exist when the workspace starts are bound read-only, and a missing one is not made empty there, so the adapter can still make the repository and a checkout of the Bot's own files is not changed by empty entries. The rest of `/workspace`, the Bot's own files, is not a work folder.
+- **The proxy lets an engine's hosts through on port 443 whatever the spec's egress rules**, to a public address that is not the host's own, as a CONNECT tunnel it never opens. A workspace on the person's login sends out through the proxy for that reason even with no rule.
+- The daemon's copies, imports and renewals of logins, its device sign-in of Codex and opencode, `garam-bot engine-login` and `--engine-login-dir` are removed, with ADR 0064, 0068, 0069 and 0089. Codex and opencode keep no further account: the accounts of ADR 0070 are Claude's alone (ADR 0077).
 
 ## Consequences
 
@@ -30,6 +39,7 @@ Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the ho
 ## Rejected
 
 - **The engine outside, its built-in tools off and a workspace MCP server in their place.** It is a different agent from the one the person uses, and one switch an engine drops opens the PC.
+- **A tmpfs over the login folder with each entry bound back.** It makes nothing on the host, but a file the engine makes at the top of the folder, such as the lock Claude Code takes while it renews its login, would land in the tmpfs, so the person's own run and the Bot's would no longer see each other's lock and could renew the same login at once.
 - **mvmd as the wrapper of the desktop sandbox.** What to open is each engine's and the adapters know it; with no microVM on the desktop in the first release most of its Sandbox API would be unsupported there. The workspace provider interface (ADR 0034) already gives the daemon one API over both.
 
 ## Signs the decision was wrong

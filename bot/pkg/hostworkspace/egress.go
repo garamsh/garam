@@ -31,6 +31,10 @@ type egressRules struct {
 	any bool
 	// hosts, where set, are the names a Command may reach, on port 443 at a public address alone.
 	hosts []string
+	// login are the engine's own sign-in and model hosts (Profile.Hosts): each is reached on port 443
+	// at a public address that is not the host's own whatever else the rules say, and its stream is
+	// tunnelled unopened (bot ADR 0099 decision 5).
+	login []string
 }
 
 func newEgressRules(rules []v1alpha1.EgressRule, public bool) egressRules {
@@ -49,8 +53,28 @@ func (r egressRules) allowsHost(host string) bool {
 	if len(r.hosts) == 0 {
 		return true
 	}
+
+	return hostIn(r.hosts, host)
+}
+
+// loginHost reports whether host is one of the engine's own sign-in and model hosts.
+func (r egressRules) loginHost(host string) bool {
+	return len(r.login) > 0 && hostIn(r.login, host)
+}
+
+// loginAllows reports whether a login host's address and port may be reached: port 443 of a public
+// address that is not the host's own.
+func loginAllows(addr netip.Addr, port uint16) bool {
+	addr = addr.Unmap()
+
+	return port == 443 && publicaddr.Is(addr) && !hostAddress(addr)
+}
+
+// hostIn reports whether host is one of names: each a name, or "*." and a domain, which takes the
+// domain's subdomains alone.
+func hostIn(names []string, host string) bool {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	for _, allowed := range r.hosts {
+	for _, allowed := range names {
 		if domain, ok := strings.CutPrefix(allowed, "*."); ok {
 			if strings.HasSuffix(host, "."+domain) {
 				return true
@@ -231,7 +255,8 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	if err != nil {
 		return nil, err
 	}
-	if !e.rules.allowsHost(host) {
+	login := e.rules.loginHost(host)
+	if !login && !e.rules.allowsHost(host) {
 		return nil, fmt.Errorf("%w: %s", errRefused, address)
 	}
 	port, err := strconv.ParseUint(portText, 10, 16)
@@ -248,7 +273,7 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	refused := true
 	var last error
 	for _, addr := range addrs {
-		if !e.rules.allows(addr, uint16(port)) {
+		if !e.rules.allows(addr, uint16(port)) && (!login || !loginAllows(addr, uint16(port))) {
 			continue
 		}
 		refused = false

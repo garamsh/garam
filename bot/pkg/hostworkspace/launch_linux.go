@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -20,7 +21,7 @@ func supported() error { return nil }
 // launch starts one run of the workspace's sandbox: its scratch folders made anew, the helper's
 // socket, the egress proxy where the workspace sends out, and the sandbox's process, which dies with
 // the provider's.
-func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process, err error) {
+func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, error) {
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	if err := os.RemoveAll(filepath.Join(dir, "scratch")); err != nil {
@@ -31,21 +32,18 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 			return nil, err
 		}
 	}
-	if e := p.engine(spec); e != nil && e.Login != nil {
-		if err := p.seedWorkspace(context.Background(), name, spec.Labels, e.Login, l.data); err != nil {
-			return nil, err
-		}
-		// A start that fails after the copy was made leaves no copy to renew; one that starts is
-		// released by the goroutine that waits for its end.
-		defer func() {
-			if err != nil {
-				p.releaseWorkspace(name)
-			}
-		}()
+	// A run that ended without its cleanup, such as with the provider killed, left the mount points
+	// of its missing configuration entries on the host.
+	removePlaceholders(readPlaceholders(filepath.Join(dir, placeholdersFile)))
+	if err := emptyEntries(l.empty); err != nil {
+		return nil, err
 	}
 	sb := p.sandbox(name, spec, l)
 	if sb.err != nil {
 		return nil, sb.err
+	}
+	if err := writePlaceholders(filepath.Join(dir, placeholdersFile), sb.placeholders); err != nil {
+		return nil, err
 	}
 	log, err := openLog(filepath.Join(dir, "log"))
 	if err != nil {
@@ -73,6 +71,8 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 		if egress != nil {
 			egress.close()
 		}
+		removePlaceholders(sb.placeholders)
+		_ = os.Remove(filepath.Join(dir, placeholdersFile))
 		_ = os.Remove(l.control)
 		if l.egress != "" {
 			_ = os.RemoveAll(l.egress)
@@ -89,6 +89,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 		}
 		rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
 		rules.any = p.cfg.Unsandboxed
+		rules.login = sb.loginHosts
 		if egress, err = startEgress(filepath.Join(l.egress, egressSocketName), rules, p.log.With("workspace", name)); err != nil {
 			cleanup()
 			return nil, fmt.Errorf("the egress proxy: %w", err)
@@ -103,7 +104,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 	// The sandbox dies with the thread that started it, which waits for it, so with the provider.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 
-	proc = &process{done: make(chan struct{}), guest: newGuestClient(l.control)}
+	proc := &process{done: make(chan struct{}), guest: newGuestClient(l.control)}
 	started := make(chan error, 1)
 	go func() {
 		runtime.LockOSThread() // never unlocked: the thread ends with the sandbox
@@ -115,7 +116,6 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 		started <- nil
 		proc.err = cmd.Wait()
 		cleanup()
-		p.releaseWorkspace(name)
 		close(proc.done)
 	}()
 	if err := <-started; err != nil {
@@ -125,6 +125,30 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (proc *process
 	go p.awaitReady(name, proc)
 
 	return proc, nil
+}
+
+// placeholdersFile is where a run records the mount points of its missing configuration entries,
+// one host path a line, so that the next run removes those a killed provider left.
+const placeholdersFile = "placeholders"
+
+func readPlaceholders(path string) []string {
+	raw, err := os.ReadFile(path) //nolint:gosec // the provider names the path
+	if err != nil {
+		return nil
+	}
+
+	return strings.FieldsFunc(string(raw), func(r rune) bool { return r == '\n' })
+}
+
+func writePlaceholders(path string, paths []string) error {
+	if len(paths) == 0 {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+
+	return os.WriteFile(path, []byte(strings.Join(paths, "\n")+"\n"), 0o600)
 }
 
 // awaitReady marks the run ready once its helper answers, until the run ends.

@@ -19,6 +19,13 @@
 // rule and Config.PublicNetwork on, a public address alone, as package publicaddr decides it
 // (NET-1). UDP leaves no workspace.
 //
+// A workspace runs its engine on the person's own login for it (bot ADR 0099): the engine's login
+// folder, as its Profile names it, is bound read-write at the same path below the workspace's HOME,
+// with the configuration in it read-only and a missing entry a read-only empty one, so that the
+// engine renews its login there and cannot write or make what a later run would read. The Bot's
+// repository's configuration is read-only too, and the proxy tunnels the engine's own sign-in and
+// model hosts unopened. The provider reads no file of a login.
+//
 // Each workspace's spec and desired state are recorded under Config.StateDir, so a restart of the
 // provider starts again every workspace that was running, and a stop keeps its folder. The sandbox
 // bounds no CPU, memory or disk: Resources are recorded, and the host's own limits hold. No snapshot

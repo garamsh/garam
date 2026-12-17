@@ -1,0 +1,171 @@
+package hostworkspace
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+)
+
+// HarnessLabel is the label a spec names its harness in where the harness is not claude-code. A
+// spec without it is claude-code's, so a workspace made before the engines keeps its spec.
+const HarnessLabel = "bot.garam.sh/harness"
+
+// Profile is what the sandbox does differently for one engine (bot ADR 0099 decision 2): the folder
+// the engine keeps its login in, the configuration in that folder the sandbox never writes or
+// creates, and the hosts the engine must reach for its sign-in and model. Everything else is the
+// same for every engine.
+type Profile struct {
+	// Login is the engine's login folder, relative to the person's home, such as ".codex". The
+	// sandbox binds it read-write at the same path below the workspace's HOME, so the engine reads
+	// and renews its own login there, as when the person runs it. Empty, the engine has no login
+	// folder the sandbox binds: its login is elsewhere, such as the OS keyring.
+	Login string
+	// Config are the entries of the login folder that hold configuration a run of the engine, the
+	// person's own outside the sandbox among them, would read later: each a base name or a pattern
+	// of filepath.Match, a folder's with a trailing slash. The sandbox binds each read-only, and one
+	// that does not exist read-only and empty, so the workspace can neither change nor create it.
+	Config []string
+	// Hosts are the engine's own sign-in and model hosts. The egress proxy lets the engine reach
+	// them, on port 443, whatever the spec's rules say, and tunnels them unopened, so a
+	// subscription's traffic is never read or changed (bot ADR 0099 decision 5).
+	Hosts []string
+}
+
+// Profiles are the engines' profiles, by harness. The paths are those of the engines' documentation
+// at the versions bot ADR 0099 names.
+var Profiles = map[string]Profile{
+	ClaudeHarness: {
+		Login: ".claude",
+		Config: []string{
+			"settings.json", "settings.local.json", "CLAUDE.md",
+			"agents/", "commands/", "skills/", "plugins/", "hooks/",
+		},
+		Hosts: []string{"api.anthropic.com", "claude.ai", "platform.claude.com"},
+	},
+	"codex": {
+		Login:  ".codex",
+		Config: []string{"config.toml", "*.config.toml", "AGENTS.md", "prompts/", "skills/"},
+		Hosts:  []string{"api.openai.com", "auth.openai.com", "chatgpt.com"},
+	},
+	// opencode keeps its login in its data folder; its configuration folder, ~/.config/opencode, is
+	// not bound at all.
+	"opencode": {
+		Login: ".local/share/opencode",
+		Hosts: []string{"opencode.ai", "models.dev"},
+	},
+	// Antigravity's login is in the OS keyring, which no sandbox shows: it runs on an API key alone
+	// until its login is settled (garam#2635), and ~/.gemini is not bound.
+	"antigravity": {},
+}
+
+// WorkConfig are the entries of a work folder that hold configuration an engine or a tool would run
+// later: the sandbox binds each that exists read-only, so the person's own next run there runs
+// nothing the Bot wrote (bot ADR 0099 decision 3).
+var WorkConfig = []string{
+	".claude/", ".mcp.json", ".codex/", "opencode.json", ".opencode/", ".agents/",
+	".git/hooks/", ".git/config",
+}
+
+// profileOf is the profile of the harness the spec names, claude-code's where it names none.
+func profileOf(spec v1alpha1.Spec) Profile {
+	harness := spec.Labels[HarnessLabel]
+	if harness == "" {
+		harness = ClaudeHarness
+	}
+
+	return Profiles[harness]
+}
+
+// configMounts lays the configuration entries out over a folder bound at target from the host folder
+// host: each entry that exists is bound read-only over itself, and each literal entry that does not
+// is a read-only empty file or folder, so that it cannot be made. A pattern protects the entries that
+// match it when the sandbox starts. It answers the binds and the host paths that the empty entries
+// make, which bubblewrap creates as their mount points and which the provider removes once the
+// sandbox has ended (removePlaceholders). With missing false, an entry that does not exist is left
+// as it is.
+//
+// An entry that is a link is refused: the folder is writable, so a link could be replaced by a file
+// the sandbox does not keep, and a bind over it would follow it out of the folder.
+func configMounts(host, target string, entries []string, empty string, missing bool) (binds, placeholders []string, err error) {
+	for _, entry := range entries {
+		dir := strings.HasSuffix(entry, "/")
+		rel := strings.TrimSuffix(entry, "/")
+		matches, err := filepath.Glob(filepath.Join(host, rel))
+		if err != nil {
+			return nil, nil, fmt.Errorf("the configuration entry %q: %w", entry, err)
+		}
+		for _, match := range matches {
+			info, err := os.Lstat(match)
+			if err != nil {
+				continue
+			}
+			name, _ := filepath.Rel(host, match)
+			if info.Mode()&os.ModeSymlink != 0 {
+				return nil, nil, fmt.Errorf("%s is a link, which the sandbox cannot keep from being replaced", match)
+			}
+			binds = append(binds, "--ro-bind", match, filepath.Join(target, name))
+		}
+		if len(matches) > 0 || !missing || strings.ContainsAny(rel, "*?[") {
+			continue
+		}
+		// A missing entry below a missing folder is kept by an empty folder in that folder's place.
+		first, kind := rel, dir
+		parts := strings.Split(rel, "/")
+		for i := 1; i < len(parts); i++ {
+			if _, err := os.Lstat(filepath.Join(host, filepath.Join(parts[:i]...))); err != nil {
+				first, kind = filepath.Join(parts[:i]...), true
+				break
+			}
+		}
+		if slices.Contains(placeholders, filepath.Join(host, first)) {
+			continue
+		}
+		source := empty
+		if kind {
+			source = filepath.Join(empty, "dir")
+		} else {
+			source = filepath.Join(empty, "file")
+		}
+		binds = append(binds, "--ro-bind", source, filepath.Join(target, first))
+		placeholders = append(placeholders, filepath.Join(host, first))
+	}
+
+	return binds, placeholders, nil
+}
+
+// emptyEntries makes the empty file and folder the missing configuration entries are bound from,
+// under dir: dir/file and dir/dir.
+func emptyEntries(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Mkdir(filepath.Join(dir, "dir"), 0o500); err != nil && !os.IsExist(err) {
+		return err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "file"), os.O_CREATE|os.O_RDONLY, 0o400) //nolint:gosec // the provider names the path
+	if err != nil {
+		return err
+	}
+
+	return f.Close()
+}
+
+// removePlaceholders removes the mount points bubblewrap made on the host for the missing
+// configuration entries of a run that has ended: each that is still an empty file or folder. One
+// that holds anything was written by someone outside the sandbox after the run made it, and stays.
+func removePlaceholders(paths []string) {
+	for _, path := range slices.Backward(paths) {
+		info, err := os.Lstat(path)
+		switch {
+		case err != nil:
+		case info.IsDir():
+			_ = os.Remove(path) // fails where the folder is not empty
+		case info.Mode().IsRegular() && info.Size() == 0:
+			_ = os.Remove(path)
+		}
+	}
+}

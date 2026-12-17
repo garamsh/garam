@@ -14,7 +14,7 @@ require (
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/stretchr/testify v1.12.1
-	k8s.io/apimachinery v0.37.3
+	k8s.io/apimachinery v0.37.4
 )
 
 require (

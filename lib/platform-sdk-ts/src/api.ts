@@ -495,7 +495,7 @@ export interface paths {
          * Ask whether the signed-in caller may take each of a list of actions. Requires membership.
          * @description Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
          *
-         *     Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+         *     Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
          *
          *     A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
          *
@@ -523,7 +523,7 @@ export interface paths {
          *
          *     A guardrail or a permit is named with its `name` and its `text` only where the caller holds `iam:policy.read` on the organization, the check `getIamPolicy` makes. Every other one is named without them. A guardrail of another organization that denies a message to the caller's is named by its kind alone.
          *
-         *     The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes or standalone host approvals run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
+         *     The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
          *
          *     The pair is the query's `action`, `resourceType` and `resourceId`, refused with 400 as `checkPermissions` refuses one, and where only one of the last two is given. A caller who is not a member of the organization is refused with 403. A policy service that does not answer is 503.
          */
@@ -927,92 +927,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-enrollments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the organization's standalone approvals. Requires `iam:bot.read`.
-         * @description Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
-         *
-         *     An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
-         *
-         *     Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
-         */
-        get: operations["listBotEnrollments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-enrollments/{enrollment}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
-         * @description Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeBotSupervisor`.
-         */
-        delete: operations["withdrawBotEnrollment"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-supervisors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the organization's standalone supervisors. Requires `iam:bot.read`.
-         * @description Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeBotSupervisor` or by a replacement taking its bot (ADR-0082). Each names its host, its bot, the epoch its enrollment assigned and when its bot last activated at that epoch, absent where it never did.
-         *
-         *     No certificate, serial, credential or token is answered. Authorization and paging are `listBotEnrollments`'.
-         */
-        get: operations["listBotSupervisors"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/orgs/{org}/bot-supervisors/{supervisor}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
-         * @description Ends the supervisor's registration, the bot's current activation and every unspent approval for that bot, in one transaction under the bot's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the bot's protected writes are refused from its next request, because no activation admits them. The bot, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the bot. A supervisor the organization holds no current registration of answers 404.
-         */
-        delete: operations["revokeBotSupervisor"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4836,16 +4750,6 @@ export interface components {
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
-        BotEnrollmentPage: {
-            enrollments: components["schemas"]["BotEnrollmentListing"][];
-            /** @description Reads the next page; absent at the end. */
-            nextPageToken?: string;
-        };
-        BotSupervisorPage: {
-            supervisors: components["schemas"]["BotSupervisor"][];
-            /** @description Reads the next page; absent at the end. */
-            nextPageToken?: string;
-        };
         CredentialEventPage: {
             events: components["schemas"]["CredentialEvent"][];
             /** @description Reads the next page; absent at the end. */
@@ -4940,81 +4844,7 @@ export interface components {
          * @enum {string}
          */
         BotRuntimeState: "unknown" | "connected" | "disconnected";
-        /** @description The assignment a replacement replaces, exactly as it stands when approved. */
-        BotEnrollmentReplacement: {
-            botGrn: string;
-            /** @description The supervisor holding the bot now. */
-            assigneeGrn: string;
-            epoch: number;
-        };
-        BotEnrollment: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            placement: "standalone" | "direct";
-            botGrn: string;
-            supervisorGrn: string;
-            hostName: string;
-            /** Format: date-time */
-            expiresAt: string;
-            /** @description Whether the host has enrolled with it. */
-            spent: boolean;
-        };
-        /** @description An approval as listed. `replaces` is present for a replacement; `spentAt` and `epoch` once a host enrolled; `withdrawnAt` once withdrawn. */
-        BotEnrollmentListing: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            placement: "standalone" | "direct";
-            /** @enum {string} */
-            state: "pending" | "spent" | "withdrawn" | "expired";
-            botGrn: string;
-            supervisorGrn: string;
-            hostName: string;
-            replaces?: components["schemas"]["BotEnrollmentReplacement"];
-            /** @description The GRN of the user who approved it. */
-            approvedBy: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            /** Format: date-time */
-            spentAt?: string;
-            /** Format: date-time */
-            withdrawnAt?: string;
-            /** @description The assignment epoch spending it gave the bot. */
-            epoch?: number;
-        };
-        BotSupervisor: {
-            grn: string;
-            botGrn: string;
-            /** Format: uuid */
-            enrollmentId: string;
-            /** @enum {string} */
-            placement: "standalone" | "direct";
-            /** @enum {string} */
-            state: "active" | "revoked";
-            hostName: string;
-            epoch: number;
-            /** Format: date-time */
-            registeredAt: string;
-            /**
-             * Format: date-time
-             * @description When the registration ended; absent while active.
-             */
-            endedAt?: string;
-            /**
-             * Format: date-time
-             * @description The latest activation of the bot at this supervisor's epoch; absent where it never activated.
-             */
-            lastActivatedAt?: string;
-            /**
-             * @description How the host isolates the bot, as it last reported: `on_this_pc` reaches the PC's files. `unknown` is a host that reported none (ADR-0315).
-             * @enum {string}
-             */
-            isolation: "isolated" | "on_this_pc" | "unknown";
-        };
-        /** @description What holds a bot, at the epoch that binding is on: an operator, or the supervisor of a standalone host (ADR-0082). Every assignment raises the epoch and fences the assignee it replaced. */
+        /** @description What holds a bot, at the epoch that binding is on: an operator (ADR-0337). Every assignment raises the epoch and fences the assignee it replaced. */
         BotAssignment: {
             /** @example grn:acme/iam/operator/field-one */
             assigneeGrn: string;
@@ -8568,123 +8398,6 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listBotEnrollments: {
-        parameters: {
-            query?: {
-                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
-                pageSize?: components["parameters"]["pageSize"];
-                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
-                pageToken?: components["parameters"]["pageToken"];
-            };
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The organization's approvals. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotEnrollmentPage"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    withdrawBotEnrollment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description Approval identifier. */
-                enrollment: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Approval withdrawn. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    listBotSupervisors: {
-        parameters: {
-            query?: {
-                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
-                pageSize?: components["parameters"]["pageSize"];
-                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
-                pageToken?: components["parameters"]["pageToken"];
-            };
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The organization's supervisors. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BotSupervisorPage"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    revokeBotSupervisor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Organization identifier (the last GRN segment). */
-                org: components["parameters"]["org"];
-                /** @description Supervisor identifier (the last GRN segment). */
-                supervisor: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Supervisor revoked. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

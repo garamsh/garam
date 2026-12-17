@@ -118,7 +118,7 @@ type's names.
 | `iam` | `group` | user/bot bundle | `grn:acme/iam/group/eng` |
 | `iam` | `project` | unit of work | `grn:acme/iam/project/frontend` |
 | `iam` | `operator` | provisions bots from outside (ADR-0012); registered by its organization, which supplies the identifier (ADR-0045) | `grn:acme/iam/operator/field-one` |
-| `iam` | `supervisor` | runs one bot on a standalone host; garam mints the identifier and registers it for that bot on an administrator's approval (ADR-0082) | `grn:acme/iam/supervisor/0a1b2c3d4e5f6071` |
+| `iam` | `supervisor` | ran one bot on a standalone host; garam keeps none since [ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md), and the policy manifests drop the type with #3081 | `grn:acme/iam/supervisor/0a1b2c3d4e5f6071` |
 | `iam` | `app` | a system that connects to garam, registered by the platform under `root` or by an organization, its identifier a slug unique across every owner (built, `platform/internal/app`, ADR-0192; registration by an organization planned, #2083) | `grn:root/iam/app/garam-bot-connector` |
 | `iam` | `installation` | one app installed in one organization, its identifier the app's slug; the principal of the grants its install wrote (the record built, `platform/internal/app`; its grants planned, ADR-0192) | `grn:acme/iam/installation/garam-bot-connector` |
 | `iam` | `instance` | one running copy of an installation's app, registered with a one-time token and a key it generated; garam mints the identifier, and its installation is its parent in policy (built, `platform/internal/app`, ADR-0192) | `grn:acme/iam/instance/5f60710a1b2c3d4e` |

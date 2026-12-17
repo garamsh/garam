@@ -42,7 +42,7 @@ garam's retired templates and the browser's `operatorGrn`
   enrollment, a connected cluster's registration and the token
   exchanges reachable to a caller that holds none, and costs nothing
   elsewhere, because every other operation refuses a request carrying
-  no identity. A bot, an operator, a supervisor and a connected
+  no identity. A bot, an operator and a connected
   cluster authenticate the same way, and none authenticates through a
   user row, a session or a membership.
   What that listener serves has a specification of its own (ADR-0019),
@@ -67,8 +67,8 @@ garam's retired templates and the browser's `operatorGrn`
 - An organization's members reading the bots it holds, over the
   browser API under `/v1/orgs/{org}/bots`. A bot is answered with the
   state its operator reports and the state it reports itself, kept as
-  the separate facts ADR-0012 makes them, and with the operator or
-  standalone supervisor holding it at which epoch. That surface reads
+  the separate facts ADR-0012 makes them, and with the operator
+  holding it at which epoch. That surface reads
   only: it assigns no bot and issues no credential.
 - An organization **registering** an operator, under
   `/v1/orgs/{org}/operators`, and its members reading the list (ADR-0045).
@@ -111,20 +111,10 @@ garam's retired templates and the browser's `operatorGrn`
   control endpoint an administrator registered under
   `iam:operator.delegate` (#1170); [operators.md](./operators.md)
   §Delegated operation authority holds the rest.
-- **Approving a PC as a bot's host** for one bot: a member by
-  accepting the organization's bot request (ADR-0315), or an
-  administrator under `/v1/orgs/{org}/bot-enrollments`, by the hash of
-  the host's bootstrap secret and the placement it names, and revoking
-  the supervisor that approval registered under
-  `/v1/orgs/{org}/bot-supervisors` (ADR-0082). The host spends the
-  approval on the machine listener for its supervisor's credential,
-  which the supervisor exchanges for tokens, mints its bot's access tokens
-  with, and activates that one bot on the execution routes with
-  (ADR-0100).
-  No operator, grant or hosted service is involved. An administrator's
-  approving, withdrawing and revoking are `iam:bot.enroll`;
-  [bot-records.md](./bot-records.md) §A PC's supervisor holds the rest. No new
-  host enrolls and garam ships no host runner (ADR-0328, [ADR-0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)).
+- **No PC is approved as a bot's host.** garam ships no host runner
+  (ADR-0328), no host enrolls ([ADR-0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)),
+  and garam keeps no standalone host's supervisor, its approvals, its
+  credential or the routes that listed and ended them ([ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)).
 - Messages addressed to a bot are held in a queue one reader at a
   time claims from, stored once per sender key and claimable again when
   a reader dies holding one (ADR-0013). A message is bounded by an
@@ -500,7 +490,7 @@ request surface and no domain.
 | `operator.Operator` | `platform/internal/operator` | an organization's record that it has an operator |
 | `bot.Bot` | `platform/internal/bot` | autonomous actor an operator provisions |
 | `bot.Assignment` | `platform/internal/bot` | bot-to-operator binding, fenced by an epoch |
-| `bot.Service` | `platform/internal/bot` | records the state each party reports, and mints a bot's access tokens for the operator or supervisor holding it |
+| `bot.Service` | `platform/internal/bot` | records the state each party reports, and mints a bot's access tokens for the operator holding it |
 | `ca.Sealer` | `platform/internal/ca` | seals key material against a database dump |
 | `operator.Service` | `platform/internal/operator` | exchanges a key's signed assertion for a token, and proves an operator by a token shown to another |
 | `machine.Identity` | `platform/internal/machine` | the GRN a token names, with the token's serial and dates |

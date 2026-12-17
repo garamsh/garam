@@ -1,11 +1,15 @@
 package declaration
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"log/slog"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -35,8 +39,11 @@ type Config struct {
 	ReportOnly bool
 	// Version is the connector's version, which every report names (REP-1).
 	Version string
-	Objects Objects
-	Log     *slog.Logger
+	// TrustPolicyAccess is the right the chart gave the connector on the cluster's TrustPolicy: none,
+	// read or write (REP-13). Empty is none.
+	TrustPolicyAccess string
+	Objects           Objects
+	Log               *slog.Logger
 	// Now, Sleep and After default to the clock, a timer and time.After.
 	Now   func() time.Time
 	Sleep func(ctx context.Context, d time.Duration) error
@@ -74,6 +81,9 @@ type service struct {
 	// the one it first found or applied in this process where it created none. bots are the Bots the last pass found applied.
 	uids map[string]string
 	bots map[Ref]AppliedBot
+	// trustPolicy is the organization's trusted signers the latest declarations answer carried, nil where
+	// it carried none (DECL-17).
+	trustPolicy *connection.TrustPolicySpec
 }
 
 // NewService returns a Service under cfg.
@@ -91,6 +101,9 @@ func NewService(cfg Config) Service {
 		cfg.Now = time.Now
 	}
 	cfg.BaseURL = strings.TrimRight(cfg.BaseURL, "/")
+	if cfg.TrustPolicyAccess == "" {
+		cfg.TrustPolicyAccess = connection.TrustPolicyAccessNone
+	}
 	watched := make(map[string]bool, len(cfg.Namespaces))
 	for _, namespace := range cfg.Namespaces {
 		watched[namespace] = true
@@ -226,6 +239,7 @@ func (s *service) pass(ctx context.Context) error {
 		return err
 	}
 	release := s.definitionsRelease(ctx)
+	trustPolicy := s.trustPolicyOf(ctx)
 	decided := decide(s.cfg.Record, s.cfg.ReportOnly, s.watched, held, tombstones, seen)
 	var failed []error
 	for _, w := range decided.writes {
@@ -244,7 +258,8 @@ func (s *service) pass(ctx context.Context) error {
 	}
 	s.status = &Status{ObservedAt: observed, ReportOnly: s.cfg.ReportOnly, Namespaces: decided.claimed,
 		ClaimedElsewhere: decided.elsewhere, Declarations: results, Orphans: decided.orphans,
-		Objects: decided.objects, DefinitionsRelease: release}
+		Objects: decided.objects, DefinitionsRelease: release, TrustPolicyAccess: s.cfg.TrustPolicyAccess,
+		TrustPolicy: trustPolicy}
 	s.mu.Unlock()
 	s.passed()
 	return errors.Join(failed...)
@@ -320,6 +335,58 @@ func (s *service) definitionsRelease(ctx context.Context) string {
 	}
 	release, _ := lowestRelease(releases)
 	return release
+}
+
+// trustPolicyOf writes the organization's trusted signers to the cluster's TrustPolicy where the connector
+// may write it and applies at all (DECL-17, DECL-15), then reads the cluster's back for the report
+// (REP-13). Neither a failed write nor a failed read stops the pass: the next pass, or the next resync,
+// tries again, and the report names no policy until a read succeeds.
+func (s *service) trustPolicyOf(ctx context.Context) *connection.TrustPolicySpec {
+	access := s.cfg.TrustPolicyAccess
+	if access != connection.TrustPolicyAccessRead && access != connection.TrustPolicyAccessWrite {
+		return nil
+	}
+	current, found, err := s.cfg.Objects.TrustPolicy(ctx)
+	if err != nil {
+		s.cfg.Log.Warn("the cluster's TrustPolicy could not be read; the report names none", "error", err)
+		return nil
+	}
+	s.mu.Lock()
+	wanted := s.trustPolicy
+	s.mu.Unlock()
+	if access == connection.TrustPolicyAccessWrite && !s.cfg.ReportOnly && wanted != nil &&
+		(!found || !sameTrustPolicy(current, *wanted)) {
+		if err := s.cfg.Objects.WriteTrustPolicy(ctx, *wanted); err != nil {
+			s.cfg.Log.Warn("the organization's trusted signers could not be written to the cluster's TrustPolicy",
+				"error", err)
+		} else {
+			current, found = *wanted, true
+		}
+	}
+	if !found {
+		return nil
+	}
+	return &current
+}
+
+// sameTrustPolicy is whether a and b trust the same signers and require the same, as their JSON says: an
+// empty list and none are the same.
+func sameTrustPolicy(a, b connection.TrustPolicySpec) bool {
+	encodedA, errA := json.Marshal(a)
+	encodedB, errB := json.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(encodedA, encodedB)
+}
+
+// holdTrustPolicy holds the trusted signers a declarations answer carried, nil where it carried none, and
+// wakes a pass where they changed (DECL-17).
+func (s *service) holdTrustPolicy(policy *connection.TrustPolicySpec) {
+	s.mu.Lock()
+	changed := !reflect.DeepEqual(s.trustPolicy, policy)
+	s.trustPolicy = policy
+	s.mu.Unlock()
+	if changed {
+		s.signal()
+	}
 }
 
 // carry carries out one write, and records a create or apply that succeeded as applied. A write the API

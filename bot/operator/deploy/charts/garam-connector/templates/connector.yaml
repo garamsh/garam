@@ -71,6 +71,7 @@ spec:
             - --garam-root-file=/etc/garam-connector/garam-root/{{ $c.garamRoot.key }}
             - --registration-token-file=/etc/garam-connector/registration/{{ $c.registrationToken.key }}
             - --report-only={{ $c.reportOnly }}
+            - --trust-policy-access={{ include "garam-connector.trustPolicyAccess" . }}
             - --rotation-period={{ $c.rotationPeriod }}
             - --identity-secret={{ include "garam-connector.identitySecret" . }}
             {{- end }}

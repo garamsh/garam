@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"net/http"
 	"reflect"
 	"time"
@@ -44,6 +45,9 @@ type reportConnector struct {
 	Namespaces       []string           `json:"namespaces"`
 	ClaimedElsewhere []string           `json:"claimedElsewhere"`
 	Definitions      *reportDefinitions `json:"definitions,omitempty"`
+	// TrustPolicyAccess and TrustPolicy are REP-13's.
+	TrustPolicyAccess string                      `json:"trustPolicyAccess"`
+	TrustPolicy       *connection.TrustPolicySpec `json:"trustPolicy,omitempty"`
 }
 
 // reportDefinitions is REP-12's connector.definitions.
@@ -203,6 +207,7 @@ func (s *service) reportOf(status Status) report {
 		Declarations: make([]reportOutcome, 0, len(status.Declarations)),
 		Objects:      make([]reportedObject, 0, len(status.Objects)),
 	}
+	out.Connector.TrustPolicyAccess, out.Connector.TrustPolicy = status.TrustPolicyAccess, status.TrustPolicy
 	if status.DefinitionsRelease != "" {
 		out.Connector.Definitions = &reportDefinitions{Release: status.DefinitionsRelease}
 	}

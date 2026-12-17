@@ -1,6 +1,7 @@
 package declaration
 
 import (
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"time"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -89,4 +90,8 @@ type Status struct {
 	// DefinitionsRelease is the lowest release of interface 1 the declared kinds' definitions carry, and
 	// empty where the pass could not read it of all four (REP-12).
 	DefinitionsRelease string
+	// TrustPolicyAccess is the right the connector holds on the cluster's TrustPolicy (REP-13), and
+	// TrustPolicy that policy's spec as the pass read it, nil where it holds no read or the cluster none.
+	TrustPolicyAccess string
+	TrustPolicy       *connection.TrustPolicySpec
 }

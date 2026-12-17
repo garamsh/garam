@@ -171,6 +171,17 @@ func (s *Target) Declare(t *testing.T, cluster, id string, object map[string]any
 	return declared, nil
 }
 
+// SetTrustPolicy has the organization of cluster keep policy as its trusted signers (DECL-17), and none
+// where policy is nil, through the fixture's trust-policy.
+func (s *Target) SetTrustPolicy(t *testing.T, cluster string, policy map[string]any) {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "trust-policy.json")
+	encoded, err := json.Marshal(policy)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(file, encoded, 0o600))
+	s.Fix(t, "trust-policy", cluster, file)
+}
+
 // MustDeclare places object and requires the fixture to take it.
 func (s *Target) MustDeclare(t *testing.T, cluster, id string, object map[string]any) string {
 	t.Helper()
@@ -298,6 +309,8 @@ type Page struct {
 		Generation int64           `json:"generation"`
 		Object     json.RawMessage `json:"object"`
 	} `json:"changes"`
+	// TrustPolicy is the organization's trusted signers (DECL-17), absent where it keeps none.
+	TrustPolicy map[string]any `json:"trustPolicy"`
 }
 
 // Page reads the answer as a DeclarationPage, requiring a 200.

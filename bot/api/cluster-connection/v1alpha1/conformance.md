@@ -1,6 +1,6 @@
 # cluster-connection v1alpha1 conformance
 
-The tests an implementation of `README.md` must pass, each named and mapped to the requirements it holds. Every requirement there appears here, except parts that no black-box test observes on its own. T-1's server half is one. T-3, the path prefix, is another, and every test exercises it. REP-10 and REP-11 are a third, in part: the fixture names no clock and no availability answer, so the suite holds only the range of `connector.contactInterval` and that the server keeps it, and the availability a server derives is that server's own test. REP-12 is a fourth, in part: the suite holds the member's form and that a server keeps it, and what a server writes for the release it read is that server's own test. The client half is held where the client can read the definitions, which the client suite's `system:masters` always can; a client leaving the member out where it cannot read them is that client's own test. VER-1 is the package's, held by review.
+The tests an implementation of `README.md` must pass, each named and mapped to the requirements it holds. Every requirement there appears here, except parts that no black-box test observes on its own. T-1's server half is one. T-3, the path prefix, is another, and every test exercises it. REP-10 and REP-11 are a third, in part: the fixture names no clock and no availability answer, so the suite holds only the range of `connector.contactInterval` and that the server keeps it, and the availability a server derives is that server's own test. REP-12 is a fourth, in part: the suite holds the member's form and that a server keeps it, and what a server writes for the release it read is that server's own test. The client half is held where the client can read the definitions, which the client suite's `system:masters` always can; a client leaving the member out where it cannot read them is that client's own test. DECL-17 and REP-13 are a fifth, in part: the server suite holds that an answer carries the organization's policy and that a server keeps and refuses the report's members, and what a server shows of them is that server's own test. Their client half needs mvmd's `TrustPolicy` definition on the API server and the client's access given on its command line, which the client suite holds neither of, so a client's writing the policy where its access is `write`, and only there, is that client's own test. VER-1 is the package's, held by review.
 
 ## Suites
 
@@ -8,7 +8,7 @@ There are two suites. Each reaches an implementation only through the protocol a
 
 | Suite | Runs against | Fixture the implementation supplies |
 |---|---|---|
-| Server | A server's base URL and its trust root | A command the suite runs with one subcommand per action. Each prints JSON: `mint-token`, `declare <file>`, `tombstone <id>`, `latest-report`, `revoke-keys`, `revoke-key`, `delete-cluster`, `expire-cursors`. garam implements it over its own API. The reference server implements it in memory. |
+| Server | A server's base URL and its trust root | A command the suite runs with one subcommand per action. Each prints JSON: `mint-token`, `declare <file>`, `tombstone <id>`, `latest-report`, `revoke-keys`, `revoke-key`, `delete-cluster`, `expire-cursors`, `trust-policy`. garam implements it over its own API. The reference server implements it in memory. |
 | Client | The client under test, started by the suite against the reference server and a Kubernetes API server carrying interface 1's CRDs | A command line the suite fills in, as §The client command line says |
 
 ### The server fixture
@@ -25,6 +25,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or, when the s
 | `revoke-key <grn> <kid>` | Withdraws the one live key of the record whose thumbprint is `kid`. The record still counts it as held (ROT-4). | `cluster` |
 | `delete-cluster <grn>` | Deletes the record. | `cluster` |
 | `expire-cursors <grn>` | Purges every tombstone of the record, and every cursor answered so far. | `cluster` |
+| `trust-policy <grn> <file>` | Has the record's organization keep the TrustPolicy spec the file holds as its trusted signers (DECL-17), or none where the file holds `null`. | `cluster`, `trustPolicy` |
 
 ### The client command line
 
@@ -84,6 +85,7 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `server/declarations/answers-at-once-when-pending` | DECL-3 |
 | `server/declarations/wakes-held-poll-on-write` | DECL-3 |
 | `server/declarations/empty-answer-keeps-cursor` | DECL-4 |
+| `server/declarations/carries-organizations-trust-policy` | DECL-17 |
 | `server/declarations/tombstone-carries-id` | DECL-2 |
 | `server/declarations/expired-cursor-is-410` | DECL-6 |
 | `server/declarations/expired-cursor-is-410-with-no-tombstone-left` | DECL-6 |
@@ -101,6 +103,8 @@ The suites are built under `conformance/` beside this file, as Go tests behind t
 | `server/reports/keeps-definitions-release` | REP-12 |
 | `server/reports/refuses-malformed-definitions-release` | REP-12 |
 | `server/reports/accepts-report-without-definitions` | REP-12 |
+| `server/reports/keeps-trust-policy-access` | REP-13 |
+| `server/reports/refuses-unknown-trust-policy-access` | REP-13 |
 | `server/reports/refuses-secret-kind` | REP-7 |
 | `server/reports/refuses-undeclared-kind` | REP-7 |
 | `server/reports/accepts-refused-outcome` | DECL-12 |

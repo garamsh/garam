@@ -1,16 +1,8 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type Registration, RegistrationState } from "./account";
 import { App } from "./App";
-import { ConnectDialog } from "./ConnectDialog";
 import { Conversation } from "./Conversation";
 import { type Participant, Kind } from "./hub";
 import { LanguageProvider } from "./i18n";
@@ -20,7 +12,6 @@ import { stubHub } from "./stubHub";
 import { Toast } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
-import type { PcConnection } from "./useConnection";
 
 afterEach(() => {
   cleanup();
@@ -37,16 +28,6 @@ const korean = (screen: ReactNode) => {
     </LanguageProvider>,
   );
 };
-
-const held = (state: Registration["state"]): PcConnection => ({
-  at: {
-    step: "held",
-    place: "sauce-desktop",
-    registration: { id: "r1", state, message: "" },
-  },
-  connect: () => {},
-  reset: () => {},
-});
 
 test("the sign-in is in Korean", async () => {
   const startSignIn = vi.fn(async () => ({
@@ -118,52 +99,6 @@ test("the toast and the update notice are in Korean", async () => {
   screen.getByText(/내려받기 페이지에 표시된 키 지문/);
   screen.getByRole("button", { name: "내려받기" });
   screen.getByRole("button", { name: "나중에" });
-});
-
-test("the connect dialog is in Korean", async () => {
-  korean(
-    <ConnectDialog
-      core={stubCore({
-        orgs: async () => ({
-          state: "allowed" as never,
-          orgs: [{ id: "o1", name: "Acme" }],
-        }),
-        defaultName: async () => "sauce-desktop",
-      })}
-      connection={{
-        at: { step: "form" },
-        connect: () => {},
-        reset: () => {},
-      }}
-      close={() => {}}
-    />,
-  );
-  await screen.findByRole("heading", { name: "이 PC 연결" });
-  screen.getByText("이 PC의 이름");
-  await waitFor(() => screen.getByRole("button", { name: "연결" }));
-  screen.getByRole("button", { name: "취소" });
-});
-
-test("what ends the connecting is said in Korean", () => {
-  korean(
-    <ConnectDialog
-      core={stubCore()}
-      connection={held(RegistrationState.RegistrationRegistered)}
-      close={() => {}}
-    />,
-  );
-  screen.getByRole("heading", { name: "이 PC가 연결되었습니다" });
-  screen.getByText("garam에서 sauce-desktop에 봇을 올려 주세요.");
-  screen.getByRole("button", { name: "garam 열기" });
-  cleanup();
-  korean(
-    <ConnectDialog
-      core={stubCore()}
-      connection={held(RegistrationState.RegistrationExpired)}
-      close={() => {}}
-    />,
-  );
-  screen.getByRole("heading", { name: "요청 시간이 지났습니다" });
 });
 
 test("the window says what it could not read in Korean", async () => {

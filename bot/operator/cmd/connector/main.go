@@ -2,8 +2,8 @@
 // token, keeps the key it generated in one Secret, and rotates that key itself (ADR 0088, ADR 0090). It
 // applies garam's declarations to the namespaces it watches, one owner per object, and reports what they
 // hold (ADR 0089). It gives each garam-owned Bot's process the bot's garam token, bound to the key the
-// process holds (ADR 0097). Where a mvmd fleet is configured, it runs interface 3's mvmd Machine
-// provider as the fleet's Machine API caller (garam-bot#1209).
+// process holds (ADR 0097). Where the workspaces are on, it serves interface 7 over its places' workspace
+// providers: Pods, and Sandboxes of agent-sandbox on mvmd's RuntimeClass (ADR 0099, bot ADR 0095).
 package main
 
 import (
@@ -25,7 +25,6 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 
@@ -59,10 +58,8 @@ type options struct {
 	rotationPeriod   time.Duration
 	botTokenAddress  string
 	botTokenService  string
-	botTokenMachine  string
 	botTokenAudience string
 	trustConfigMap   string
-	mvmd             mvmdOptions
 	workspaces       workspaceOptions
 }
 
@@ -94,15 +91,11 @@ func main() {
 	flag.StringVar(&o.botTokenService, "bot-token-service", "garam-connector",
 		"The Service in the release namespace the bots' processes reach the bot token server by. "+
 			"The serving certificate names it.")
-	flag.StringVar(&o.botTokenMachine, "bot-token-machine-name", "",
-		"The DNS name the Bots' Machines reach the bot token server by, outside the cluster. The serving "+
-			"certificate names it beside the Service's names. Empty, no Machine reaches it (operator ADR 0110).")
 	flag.StringVar(&o.botTokenAudience, "bot-token-audience", bottoken.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for the bot token server.")
 	flag.StringVar(&o.trustConfigMap, "trust-configmap", "garam-connector-trust",
 		"The ConfigMap in the release namespace the serving certificates are published to, under "+trustKey+
 			". The chart creates it empty.")
-	o.mvmd.register(flag.CommandLine)
 	o.workspaces.register(flag.CommandLine)
 	flag.Parse()
 	o.workspaces.visit(flag.CommandLine)
@@ -125,10 +118,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	dnsNames, err := botTokenNames(o.botTokenService, o.releaseNamespace, o.botTokenMachine)
-	if err != nil {
-		return err
-	}
+	dnsNames := serviceNames(o.botTokenService, o.releaseNamespace)
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
 	}
@@ -146,14 +136,6 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	kube, err := kubernetes.NewForConfig(restConfig)
 	if err != nil {
 		return fmt.Errorf("build the Kubernetes client: %w", err)
-	}
-	machines, err := mvmdProvider(o.mvmd, kube, o.releaseNamespace, log)
-	if err != nil {
-		return err
-	}
-	var mvmd *reachedProvider
-	if machines != nil {
-		mvmd = reaching(machines, reachFirst, reachLast, log)
 	}
 	objects, err := kubeobjects.New(restConfig, namespaces)
 	if err != nil {
@@ -176,9 +158,6 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		},
 		liveBots: liveBots, service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
 		log: log,
-	}
-	if mvmd != nil {
-		env.mvmd = mvmd
 	}
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
 	if err != nil {
@@ -214,9 +193,6 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		return fmt.Errorf("listen for the bots' processes: %w", err)
 	}
 	group.Go(func() error { return objects.Start(ctx) })
-	if mvmd != nil {
-		group.Go(func() error { return mvmd.Run(ctx) })
-	}
 	group.Go(func() error {
 		if !objects.WaitForCacheSync(ctx) {
 			_ = listener.Close()
@@ -333,19 +309,6 @@ func (k workspaceKeys) Keys(ctx context.Context) (workspaceaccess.Issuer, error)
 // serviceNames are the DNS names a Service is reached by from another namespace.
 func serviceNames(service, namespace string) []string {
 	return []string{service + "." + namespace + ".svc", service + "." + namespace + ".svc.cluster.local"}
-}
-
-// botTokenNames are the DNS names the bot token server's certificate holds: its Service's, and the name
-// the Bots' Machines reach it by where one is given (operator ADR 0110).
-func botTokenNames(service, namespace, machine string) ([]string, error) {
-	names := serviceNames(service, namespace)
-	if machine == "" {
-		return names, nil
-	}
-	if problems := validation.IsDNS1123Subdomain(machine); len(problems) > 0 {
-		return nil, fmt.Errorf("--bot-token-machine-name %q is not a DNS name: %s", machine, strings.Join(problems, "; "))
-	}
-	return append(names, machine), nil
 }
 
 // watchedNamespaces reads --watch-namespaces: each name once, without blanks.

@@ -87,4 +87,52 @@ subjects:
     name: {{ .Release.Name }}-connector
     namespace: {{ .Release.Namespace }}
 {{- end }}
+{{- with .Values.workspaces.agentSandbox.namespace }}
+---
+# The agent-sandbox provider's one namespace (bot ADR 0095 decision 2), apart from the Pod provider's,
+# so a Sandbox's Pod never meets a Pod workspace of the same name. Its Pods run as PodSecurity
+# restricted admits, the file helper's init container included.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ . }}
+  labels:
+    {{- include "garam-connector.labels" $ | nindent 4 }}
+    bot.garam.sh/workspace-release: {{ printf "%s.%s" $.Release.Namespace $.Release.Name }}
+    pod-security.kubernetes.io/enforce: restricted
+---
+# The agent-sandbox provider's rights, in its namespace alone (bot ADR 0095 decision 5): its Sandboxes,
+# and exec and port-forward into their Pods, which mvmd's shim carries into the VM. No right on a Secret
+# and nothing cluster-wide.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $.Release.Name }}-connector-agent-sandbox
+  namespace: {{ . }}
+  labels:
+    {{- include "garam-connector.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: [agents.x-k8s.io]
+    resources: [sandboxes]
+    verbs: [get, list, watch, create, patch, delete]
+  - apiGroups: [""]
+    resources: [pods/exec, pods/portforward]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $.Release.Name }}-connector-agent-sandbox
+  namespace: {{ . }}
+  labels:
+    {{- include "garam-connector.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $.Release.Name }}-connector-agent-sandbox
+subjects:
+  - kind: ServiceAccount
+    name: {{ $.Release.Name }}-connector
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
 {{- end }}

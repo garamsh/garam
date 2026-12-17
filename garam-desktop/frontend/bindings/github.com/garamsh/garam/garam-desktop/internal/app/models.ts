@@ -695,36 +695,6 @@ export interface OrganizationDecisions {
 }
 
 /**
- * OrgsAnswer is the organizations the person may connect this PC to,
- * or why there is none.
- */
-export interface OrgsAnswer {
-    "state": OrgsState;
-
-    /**
-     * Orgs are set where State is allowed.
-     */
-    "orgs": account$0.Org[] | null;
-}
-
-/**
- * OrgsState says whether any organization may hold this PC.
- */
-export enum OrgsState {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The states of an OrgsAnswer.
-     */
-    OrgsAllowed = "allowed",
-    OrgsNone = "noOrg",
-    OrgsNotAllowed = "notAllowed",
-};
-
-/**
  * Placed is a bot as the default cluster now holds it.
  */
 export interface Placed {

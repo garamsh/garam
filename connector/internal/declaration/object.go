@@ -10,12 +10,6 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// desired is a live declaration as received.
-type desired struct {
-	generation int64
-	object     json.RawMessage
-}
-
 // target is where a declaration's object goes.
 type target struct{ kind, namespace, name string }
 

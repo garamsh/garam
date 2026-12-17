@@ -173,12 +173,12 @@ func (a AccountAdministration) Bots(ctx context.Context, org string) ([]administ
 	if a.Client == nil {
 		return nil, administration.ErrSignedOut
 	}
-	agents, err := a.Client.Agents(ctx, org)
+	records, err := a.Client.BotRecords(ctx, org)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]administration.Bot, 0, len(agents))
-	for _, g := range agents {
+	out := make([]administration.Bot, 0, len(records))
+	for _, g := range records {
 		out = append(out, administration.Bot{
 			ID: g.ID, Name: g.Name, Provisioning: g.Provisioning, Runtime: g.Runtime, Since: g.Since,
 		})

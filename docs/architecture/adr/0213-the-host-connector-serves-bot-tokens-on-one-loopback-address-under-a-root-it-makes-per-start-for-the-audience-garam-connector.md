@@ -1,6 +1,6 @@
 # ADR 0213: the host connector serves bot tokens on one loopback address, under a root it makes per start, for the audience garam-connector
 
-> Status: accepted
+> Status: superseded by [ADR-0331](./0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)
 > Date: 2026-12-06
 
 Append-only: once merged, the body below is not rewritten. A fact later

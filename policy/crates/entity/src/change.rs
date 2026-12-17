@@ -41,7 +41,7 @@ pub struct Upsert {
     pub operations: Vec<String>,
     /// The bot a `Supervisor` holds (ADR-0164), written as its `bot`
     /// attribute (ADR-0203). Only a `Supervisor` carries one.
-    pub agent: Option<EntityUid>,
+    pub bot: Option<EntityUid>,
 }
 
 impl EntityChange {
@@ -63,7 +63,7 @@ impl EntityChange {
             members,
             parents,
             operations,
-            agent,
+            bot,
         } = upsert;
         let entity_type = uid.type_name().to_string();
         if entity_type == "Iam::Org" && !carries_itself(&uid, &org, &members) {
@@ -74,8 +74,8 @@ impl EntityChange {
         {
             return Err(Error::Attribute("operations"));
         }
-        if entity_type != "Iam::Supervisor" && agent.is_some() {
-            return Err(Error::Attribute("agent"));
+        if entity_type != "Iam::Supervisor" && bot.is_some() {
+            return Err(Error::Attribute("bot"));
         }
         if let Some(operation) = operations
             .iter()
@@ -93,8 +93,8 @@ impl EntityChange {
         if !operations.is_empty() {
             attrs.insert("operations".to_owned(), json!(operations));
         }
-        if let Some(agent) = &agent {
-            attrs.insert("bot".to_owned(), json!({"__entity": uid_json(agent)}));
+        if let Some(bot) = &bot {
+            attrs.insert("bot".to_owned(), json!({"__entity": uid_json(bot)}));
         }
         let document = json!({
             "uid": uid_json(&uid),

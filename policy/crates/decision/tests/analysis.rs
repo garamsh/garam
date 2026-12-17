@@ -264,7 +264,7 @@ async fn the_tier_alone_allows_only_the_grants_its_adrs_name() {
         let supervisor = request.principal().to_string() == "Iam::Supervisor";
         if supervisor && action_of(&request) == cedar_action("iam:bot.activate") {
             // Only that the tier can allow: a policy admitting every
-            // agent satisfies this too. That it allows the held agent
+            // bot satisfies this too. That it allows the held bot
             // alone is held by `supervisor_activation.rs`.
             if request.resource().to_string() == "Iam::Bot" {
                 assert!(!denied, "the tier stopped allowing a supervisor");
@@ -369,7 +369,7 @@ async fn no_organization_permit_widens_an_operator() {
 /// role's link reaches it.
 #[tokio::test]
 #[ignore = "needs cvc5: make -C policy suites"]
-async fn no_role_holds_agent_watch() {
+async fn no_role_holds_bot_watch() {
     let world = World::new();
     let schema = symbolic(&world);
     let linked = composed(&world, &every_link(&world));
@@ -384,7 +384,7 @@ async fn no_role_holds_agent_watch() {
             .check_always_denies_opt(&compiled(&linked, &request, &schema))
             .await
             .unwrap();
-        assert!(denied, "a role reaches agent.watch on {request:?}");
+        assert!(denied, "a role reaches bot.watch on {request:?}");
     }
 }
 

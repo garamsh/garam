@@ -24,14 +24,14 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const columns = "id, request, organization, name, soul, agent, supervisor, COALESCE(bot, ''), state, enrollment, " +
+const columns = "id, request, organization, name, soul, record, supervisor, COALESCE(bot, ''), state, enrollment, " +
 	"expires_at, approved, enrollment_url, has_credential, isolation, removed, created_at"
 
 // Add implements hostedbot.Repository.
 func (r *Repository) Add(ctx context.Context, h hostedbot.Hosting) error {
-	_, err := r.db.ExecContext(ctx, "INSERT INTO hosted_bots (id, request, organization, name, soul, agent, state, created_at) "+
+	_, err := r.db.ExecContext(ctx, "INSERT INTO hosted_bots (id, request, organization, name, soul, record, state, created_at) "+
 		"VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		h.ID, h.Request, h.Organization, h.Name, h.SOUL, h.Agent, string(h.State), h.CreatedAt.UnixNano())
+		h.ID, h.Request, h.Organization, h.Name, h.SOUL, h.Record, string(h.State), h.CreatedAt.UnixNano())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return errorx.Wrap(hostedbot.ErrState, "this PC hosts that bot already")
@@ -91,9 +91,9 @@ func (r *Repository) Save(ctx context.Context, h hostedbot.Hosting) error {
 	if !h.Expires.IsZero() {
 		expires = h.Expires.UnixNano()
 	}
-	res, err := r.db.ExecContext(ctx, "UPDATE hosted_bots SET agent = ?, supervisor = ?, bot = ?, state = ?, enrollment = ?, "+
+	res, err := r.db.ExecContext(ctx, "UPDATE hosted_bots SET record = ?, supervisor = ?, bot = ?, state = ?, enrollment = ?, "+
 		"expires_at = ?, approved = ?, enrollment_url = ?, has_credential = ?, isolation = ?, removed = ? WHERE id = ?",
-		h.Agent, h.Supervisor, bot, string(h.State), h.Enrollment, expires, h.Approved, h.EnrollmentURL, h.Credentialed,
+		h.Record, h.Supervisor, bot, string(h.State), h.Enrollment, expires, h.Approved, h.EnrollmentURL, h.Credentialed,
 		h.Isolation, h.Removed, h.ID)
 	if err != nil {
 		return errorx.Wrap(err, "keep the hosted bot")
@@ -111,7 +111,7 @@ func scan(row scanner) (hostedbot.Hosting, error) {
 	var state string
 	var expires sql.NullInt64
 	var created int64
-	err := row.Scan(&h.ID, &h.Request, &h.Organization, &h.Name, &h.SOUL, &h.Agent, &h.Supervisor, &h.Bot, &state,
+	err := row.Scan(&h.ID, &h.Request, &h.Organization, &h.Name, &h.SOUL, &h.Record, &h.Supervisor, &h.Bot, &state,
 		&h.Enrollment, &expires, &h.Approved, &h.EnrollmentURL, &h.Credentialed, &h.Isolation, &h.Removed, &created)
 	if err != nil {
 		return hostedbot.Hosting{}, err

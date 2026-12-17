@@ -1,8 +1,9 @@
 # A stand-in for one of the three separate packages the bundle replaces
-# (ADR-0217): it ships one file the bundle also ships, so installing the
-# bundle over it exercises the bundle's `replaces` and `conflicts` on
-# deb and rpm. `make separate-packages` builds three of these; nothing
-# else uses them.
+# (ADR-0217): it ships one file, which the bundle also ships but for the
+# host connector's (ADR-0331), so installing the bundle over it
+# exercises the bundle's `replaces` and `conflicts` on deb and rpm.
+# `make separate-packages` builds three of these; nothing else uses
+# them.
 name: ${NAME}
 arch: amd64
 platform: linux

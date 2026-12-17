@@ -1,6 +1,6 @@
 # ADR 0210: the host connector starts the module connector/ before the import, on garam-bot's cluster-connection release
 
-> Status: accepted
+> Status: superseded by [ADR-0331](./0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)
 > Date: 2026-12-05
 
 Append-only: once merged, the body below is not rewritten. A fact later

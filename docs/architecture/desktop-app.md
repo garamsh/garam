@@ -8,16 +8,16 @@ Built so far: the folder, its gate, its page with the dashboard, a
 Bot's screen, the hub's screens (chat, inbox, settings, automations,
 documents, connectors and products, [desktop-hub.md](./desktop-hub.md)
 §What is built) and the states of a PC whose daemon cannot be read, the
-prompt that admits the person to the daemon, the screens that sign in
-and connect this PC, the desktop notifications, the client of the PC's
-daemon, the account path's core, the registration of the PC in the
-core and the packages (#2128).
+prompt that admits the person to the daemon, the screen that signs in,
+the desktop notifications, the client of the PC's daemon, the account
+path's core and the packages (#2128). The app does not connect this PC
+to an organization as a place
+([ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)).
 Each section below says which of its parts exist.
 
 ## Contents
 - What it is
 - The two paths
-- Registering the PC
 - Signing the bots in to Claude
 - Where a bot works
 - Where a bot lives
@@ -357,8 +357,7 @@ leave the core as they are.
   unsupported, never as a daemon that is down. Its tests run garam-bot's
   client suite against the suite's scripted daemon, and list Bots from
   garam-bot's reference daemon, which they serve in the test's process.
-  It reads, watches, claims, deletes, stops, starts and restarts, posts
-  and reads a registration, and reads the `garam` controller binding.
+  It reads, watches, claims, deletes, stops, starts and restarts.
   It creates a Bot or a WorkspaceClass and replaces one at the
   revision it read. It reads one Bot whole, since a list's Bot carries
   no spec, and it lists WorkspaceClasses; each Bot
@@ -418,51 +417,7 @@ leave the core as they are.
   Its tests run against a fake of the API's routes the core calls;
   none runs against garam's own stack.
 - The packages import neither each other nor the other's module, and a
-  test fails the build when one does. Registering the PC is the one act
-  needing both, and `garam-desktop/internal/registration/` is the one
-  place they meet.
-
-## Registering the PC
-
-`internal/registration/` is built and bound by `internal/app/`'s
-`RegistrationService`. The page calls it from the dialog that the
-dashboard's empty state opens for a signed-in person.
-
-- It lists the organizations the person may host bots in: those where
-  `checkPermissions` allows every step still to take. The steps are
-  installing the `garam-bot-connector` app, granting its installation
-  bot hosting and creating an instance of it (ADR-0192). A person with
-  no organization, and one who may in none, are each refused by name,
-  which the bound call answers as a state the page puts into words.
-- To connect, it checks the daemon's release first, so a daemon that is
-  down or unsupported creates nothing. It then installs and grants what
-  the organization lacks, creates an instance of kind `pc` named by the
-  person or else by the host name, which the dialog starts with, and
-  posts the one-time token to the daemon as controller `garam`. The
-  token is held in memory for that call alone, and neither the page nor
-  an error carries it.
-- It reads the registration's progress as the daemon holds it:
-  `Pending`, `Claimed`, `Registered`, `Failed`, `Expired`, or `unknown`
-  for a state a later daemon adds, with the connector's message. A
-  registration the daemon no longer holds is reported as such.
-- The page asks for the progress again 2 seconds after each answer,
-  with the dialog open or closed, until it is `Registered`, `Failed` or
-  `Expired`. A read that fails is shown and asked again. `Failed` and
-  `Expired` offer a new connection. The progress the page follows lasts
-  as long as the window's page and ends at sign-out.
-- Where the dashboard holds no Bot, the core reads the daemon's
-  `garam` controller binding, and one the daemon holds takes the place
-  of the connect button with a sentence that the PC is connected. The
-  connector keeps the binding once it is registered, whether or not a
-  Bot is declared, and the daemon keeps it across a restart (DMN-4), so
-  the app reads this PC as connected after the app or the daemon
-  restarts. The connector drops the binding, with the objects it wrote,
-  once garam withdraws its record's key, so the app offers Connect
-  again; a binding the daemon's own configuration defines (BIND-3)
-  answers as one the connector holds.
-- Its tests run garam-bot's reference daemon in the test's process,
-  playing the connector's claim and report over the socket, against a
-  fake of the API's routes. None runs with garam's connector or stack.
+  test fails the build when one does.
 
 ## Engine accounts
 
@@ -610,7 +565,7 @@ in the same namespace `user-<id>`.
   `/v1/me/default-cluster/declarations`, and sending the settings again
   writes its next generation. Taking the bot off deletes the
   declaration. The bot of this PC is never changed by either.
-- The object carries the persona, the agent and the hosts the bot may
+- The object carries the persona, the bot and the hosts the bot may
   reach. The hub's tools, other tools served from the PC, secrets,
   services, harness accounts and the home workspace stay on this PC, and
   the screen says which of them stayed after each placement.
@@ -728,17 +683,17 @@ a one-minute lifetime
 
 - The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
   WebKitGTK 6.0 and libsoup 3.
-- They recommend the daemon's package, `garam-bot-daemon`, and
-  garam's connector's, `garam-connector`, and depend on neither, so the
-  app installs alone
+- They recommend the daemon's package, `garam-bot-daemon`, and do not
+  depend on it, so the app installs alone
   ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
-  Arch has no recommends, so the two are optdepends there. The
-  connector's package is `connector/README.md`'s.
-- One package, `garam`, carries the app, the connector and the daemon
-  together, built by `make package` at the repository root from a
-  pinned garam-bot module build; the three separate packages stay for
-  headless installs
-  ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)).
+  Arch has no recommends, so it is an optdepend there. No connector's
+  package is built or recommended (ADR-0331).
+- One package, `garam`, carries the app and the daemon together, built
+  by `make package` at the repository root from the in-tree garam-bot
+  module build, and replaces the separate packages, `garam-connector`
+  included
+  ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
+  ADR-0331).
 - The app looks for a newer version itself: `UpdateService.CheckUpdate`
   reads the release storage's `index.json` (ADR-0231), at
   `GARAM_RELEASES_URL` (default `https://dl.garam.sh/garam`), and
@@ -779,21 +734,11 @@ account's places and bots are is the platform's.
 ## Not established
 
 - **Every part this page does not call built** (#2128).
-- **What removes the instance of a connection that failed** after it was
-  created, because the token did not reach the daemon or the connector
-  reported `Failed`: its record stays in the organization, and
-  connecting again creates another.
-- **That removing the connector's package drops the daemon's `garam`
-  binding.** The package's removal reaches no daemon, so
-  `connector/README.md` §Uninstall says how to drop it by hand; a
-  binding left behind makes the app read the PC as connected.
-- **That deleting an instance stops the app reading this PC as
-  connected.** garam answers a record it holds no trace of as any other
-  `invalid_client`, so the connector keeps its registration and the
-  daemon its `garam` binding; only a key garam withdrew is the signal it
-  acts on.
-- **That signing in and connecting work against a running garam and its
-  connector.** The page's tests put stubs in the core's place.
+- **What removes the instances of kind `pc` the earlier Connect
+  dialog created.** Their records stay in their organizations until the
+  platform removes them (#3017).
+- **That signing in works against a running garam.** The page's tests
+  put stubs in the core's place.
 - **When a person paused a Bot,** which the daemon does not answer; the
   page shows when its `Available` condition last changed.
 - **Where the `.deb`, the `.rpm` and the Arch package are hosted,** so
@@ -869,8 +814,11 @@ account's places and bots are is the platform's.
 - [ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)
   — what the Linux packages recommend rather than depend on
 - [ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)
-  — the one `garam` package that carries the app, the connector and the
-  daemon together
+  — the one `garam` package that carries the app and the daemon
+  together
+- [ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)
+  — the app does not connect this PC as a place, and no connector is
+  packaged; supersedes ADR-0212 and ADR-0217 in part
 - [ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md)
   — the device grant and the session the app signs in with
 - [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)

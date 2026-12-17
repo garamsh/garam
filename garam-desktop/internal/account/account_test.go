@@ -46,8 +46,8 @@ type fake struct {
 	notifications map[string]bool
 	// language is what the person chose, empty while they chose nothing.
 	language string
-	// agents are the identifiers of the bot records.
-	agents []string
+	// records are the identifiers of the bot records.
+	records []string
 	// unlisted leaves the person out of an organization's members.
 	unlisted bool
 	// changes records the member writes the platform took, as
@@ -232,15 +232,15 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			results = append(results, map[string]any{"action": c.Action, "decision": decision})
 		}
 		send(w, map[string]any{"results": results})
-	case len(parts) == 3 && parts[2] == "agents":
-		from, to, next := fakePage(r, len(f.agents))
+	case len(parts) == 3 && parts[2] == "bots":
+		from, to, next := fakePage(r, len(f.records))
 		out := []map[string]any{}
 		for i := from; i < to; i++ {
-			out = append(out, map[string]any{"grn": grn.New(parts[1], "bot", f.agents[i]).String(), "name": "bot " + f.agents[i],
+			out = append(out, map[string]any{"grn": grn.New(parts[1], "bot", f.records[i]).String(), "name": "bot " + f.records[i],
 				"orgGrn": grn.Org(parts[1]).String(), "provisioningState": "ready", "runtimeState": "connected",
 				"provisioningSince": time.Unix(0, 0), "runtimeSince": time.Unix(0, 0), "createdAt": time.Unix(0, 0), "updatedAt": time.Unix(0, 0)})
 		}
-		send(w, map[string]any{"agents": out, "nextPageToken": next})
+		send(w, map[string]any{"bots": out, "nextPageToken": next})
 	case len(parts) == 3 && parts[2] == "operators":
 		send(w, []map[string]any{{"grn": grn.New(parts[1], "operator", "k1").String(), "name": "k1", "description": "main cluster",
 			"orgGrn": grn.Org(parts[1]).String(), "registeredBy": "grn:user:u-1", "createdAt": time.Unix(0, 0),
@@ -857,7 +857,7 @@ func TestAdministrationReads_AnswerARefusalAndNeverARecord(t *testing.T) {
 		decisions, err := c.CheckPermissions(t.Context(), "acme", []account.Check{{Action: "iam:org.read"}})
 		require.Error(t, err, status)
 		assert.Empty(t, decisions)
-		agents, err := c.Agents(t.Context(), "acme")
+		agents, err := c.BotRecords(t.Context(), "acme")
 		require.Error(t, err, status)
 		assert.Empty(t, agents)
 		operators, err := c.Operators(t.Context(), "acme")
@@ -866,19 +866,19 @@ func TestAdministrationReads_AnswerARefusalAndNeverARecord(t *testing.T) {
 	}
 }
 
-func TestAgents_WalkEveryPage(t *testing.T) {
+func TestBotRecords_WalkEveryPage(t *testing.T) {
 	f := newFake()
 	for i := range 101 {
-		f.agents = append(f.agents, "a"+strconv.Itoa(1000+i))
+		f.records = append(f.records, "a"+strconv.Itoa(1000+i))
 	}
 	c, _ := signedIn(t, f)
 
-	got, err := c.Agents(t.Context(), "acme")
+	got, err := c.BotRecords(t.Context(), "acme")
 
 	require.NoError(t, err)
 	require.Len(t, got, 101)
 	got[0].Since = got[0].Since.UTC() // Parse answers Local where the offset matches, UTC elsewhere
-	assert.Equal(t, account.Agent{ID: "a1000", Name: "bot a1000", Provisioning: "ready", Runtime: "connected", Since: time.Unix(0, 0).UTC()}, got[0])
+	assert.Equal(t, account.BotRecord{ID: "a1000", Name: "bot a1000", Provisioning: "ready", Runtime: "connected", Since: time.Unix(0, 0).UTC()}, got[0])
 }
 
 func TestOperators_AreTheClustersWithWhetherTheyAreControlled(t *testing.T) {

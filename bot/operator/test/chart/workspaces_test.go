@@ -37,17 +37,19 @@ var workspaceValues = []string{
 		`{"cidr":"10.30.0.0/24","protocol":"tcp","port":8443,"endPort":8444}]`,
 }
 
-// mvmdWorkspaceValues add the mvmd Machine provider's workspaces to workspaceValues and mvmdValues.
-var mvmdWorkspaceValues = append(append(slices.Clone(workspaceValues), mvmdValues...),
-	"--set=workspaces.mvmd.modelGatewayURL=https://gateway.mvmd.example",
-	"--set=workspaces.mvmd.toolProxyURL=https://tools.mvmd.example",
-	`--set-json=workspaces.mvmd.egress=[{"cidr":"10.40.0.53/32","protocol":"udp","port":53},`+
-		`{"cidr":"10.40.1.0/24","protocol":"tcp","port":443}]`,
+// sandboxWorkspaceValues add the agent-sandbox place to workspaceValues (bot ADR 0095).
+var sandboxWorkspaceValues = append(slices.Clone(workspaceValues),
+	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
+	"--set=workspaces.agentSandbox.modelGatewayURL=https://gateway.sandbox.example",
+	"--set=workspaces.agentSandbox.toolProxyURL=https://tools.sandbox.example",
 )
+
+// sandboxNamespace is the agent-sandbox place's namespace in sandboxWorkspaceValues.
+const sandboxNamespace = "garam-sandboxes"
 
 // workspaceFlags are the connector's flags of interface 7 (cmd/connector/workspaces.go).
 var workspaceFlags = []string{
-	"--workspace-", "--agent-image", "--max-dials", "--pod-", "--mvmd-model-", "--mvmd-tool-", "--mvmd-workspace-",
+	"--workspace-", "--agent-image", "--max-dials", "--pod-", "--agent-sandbox-",
 	"--tool-proxy-", "--api-audience",
 }
 
@@ -227,22 +229,53 @@ func TestChart_GrantsTheConnectorTheStorageClassesReadAloneWhereGrowDiskIsOn(t *
 	}
 }
 
-func TestChart_GivesTheMvmdMachinesTheirWorkspaceValuesWhereMvmdIsOn(t *testing.T) {
-	got := workspaceArgs(t, render(t, mvmdWorkspaceValues...))
+func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAlone(t *testing.T) {
+	if args := workspaceArgs(t, render(t, workspaceValues...)); slices.ContainsFunc(args, func(arg string) bool {
+		return strings.HasPrefix(arg, "--agent-sandbox-")
+	}) {
+		t.Errorf("with workspaces.agentSandbox off the connector is given %v", args)
+	}
+	objects := render(t, sandboxWorkspaceValues...)
+	got := workspaceArgs(t, objects)
 	for _, arg := range []string{
-		"--mvmd-model-gateway-url=https://gateway.mvmd.example",
-		"--mvmd-tool-proxy-url=https://tools.mvmd.example",
-		"--mvmd-workspace-egress=10.40.0.53/32/udp/53,10.40.1.0/24/tcp/443",
+		"--agent-sandbox-namespace=" + sandboxNamespace,
+		"--agent-sandbox-runtime-class=mvmd-light",
+		"--agent-sandbox-stop-grace=30s",
+		"--agent-sandbox-model-gateway-url=https://gateway.sandbox.example",
+		"--agent-sandbox-tool-proxy-url=https://tools.sandbox.example",
 	} {
 		if !slices.Contains(got, arg) {
 			t.Errorf("the connector's workspace arguments %v lack %s", got, arg)
+		}
+	}
+	namespace := named[corev1.Namespace](t, objects, "Namespace", "", sandboxNamespace)
+	if namespace.Labels["pod-security.kubernetes.io/enforce"] != "restricted" {
+		t.Errorf("namespace %s is labelled %v, want PodSecurity restricted enforced", sandboxNamespace, namespace.Labels)
+	}
+	role := named[rbacv1.Role](t, objects, "Role", sandboxNamespace, releaseName+"-connector-agent-sandbox")
+	want := []rbacv1.PolicyRule{
+		{APIGroups: []string{"agents.x-k8s.io"}, Resources: []string{"sandboxes"},
+			Verbs: []string{"get", "list", "watch", "create", "patch", "delete"}},
+		{APIGroups: []string{""}, Resources: []string{"pods/exec", "pods/portforward"}, Verbs: []string{"create"}},
+	}
+	if !reflect.DeepEqual(role.Rules, want) {
+		t.Errorf("the agent-sandbox Role grants %+v, want %+v", role.Rules, want)
+	}
+	binding := named[rbacv1.RoleBinding](t, objects, "RoleBinding", sandboxNamespace, releaseName+"-connector-agent-sandbox")
+	if binding.RoleRef.Name != role.Name || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the agent-sandbox RoleBinding binds %s to %+v, want it to the connector alone", binding.RoleRef.Name, binding.Subjects)
+	}
+	for _, object := range objects {
+		if object.GetNamespace() == sandboxNamespace && object.GetKind() != "Role" && object.GetKind() != "RoleBinding" {
+			t.Errorf("%s %s rendered in the agent-sandbox namespace", object.GetKind(), object.GetName())
 		}
 	}
 }
 
 func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.T) {
 	for name, args := range map[string][]string{
-		"pod workspaces": workspaceValues, "mvmd workspaces": mvmdWorkspaceValues,
+		"pod workspaces": workspaceValues, "agent-sandbox workspaces": sandboxWorkspaceValues,
 	} {
 		if _, err := template(t, args...); err != nil {
 			t.Fatalf("control: the whole %s configuration renders: %v", name, err)
@@ -276,12 +309,21 @@ func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.
 		"a rule with no cidr": {workspaceValues, []string{
 			`--set-json=workspaces.pod.egress=[{"protocol":"udp","port":53}]`,
 		}, "workspaces.pod.egress: each rule names a cidr"},
-		"mvmd workspaces with mvmd off": {workspaceValues, []string{"--set=workspaces.mvmd.toolProxyURL=https://t.example"},
-			"workspaces.mvmd is set where connector.mvmd is off"},
-		"mvmd on with no mvmd model gateway": {mvmdWorkspaceValues, []string{"--set=workspaces.mvmd.modelGatewayURL="},
-			"workspaces.mvmd.modelGatewayURL is required"},
-		"mvmd on with no mvmd egress": {mvmdWorkspaceValues, []string{"--set-json=workspaces.mvmd.egress=[]"},
-			"workspaces.mvmd.egress must include a rule to port 53"},
+		"agent-sandbox values without its namespace": {workspaceValues,
+			[]string{"--set=workspaces.agentSandbox.toolProxyURL=https://t.example"},
+			"workspaces.agentSandbox is set without workspaces.agentSandbox.namespace"},
+		"the agent-sandbox namespace is the workspace namespace": {sandboxWorkspaceValues,
+			[]string{"--set=workspaces.agentSandbox.namespace=" + workspaceNamespace},
+			"is the release namespace, a watched one or workspaces.namespace"},
+		"the agent-sandbox namespace is a watched one": {sandboxWorkspaceValues,
+			[]string{"--set=workspaces.agentSandbox.namespace=" + watched[0]},
+			"is the release namespace, a watched one or workspaces.namespace"},
+		"agent-sandbox with no model gateway": {sandboxWorkspaceValues,
+			[]string{"--set=workspaces.agentSandbox.modelGatewayURL="},
+			"workspaces.agentSandbox.modelGatewayURL is required"},
+		"agent-sandbox with no tool proxy": {sandboxWorkspaceValues,
+			[]string{"--set=workspaces.agentSandbox.toolProxyURL="},
+			"workspaces.agentSandbox.toolProxyURL is required"},
 		"workspace values without a namespace": {workspaceValues, []string{"--set=workspaces.namespace="},
 			"is set without workspaces.namespace"},
 	} {

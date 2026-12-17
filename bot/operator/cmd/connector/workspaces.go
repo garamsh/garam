@@ -29,6 +29,7 @@ import (
 	workspacekube "github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/proxyissuer"
 	"github.com/garamsh/garam/bot/pkg/podworkspace"
+	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
 )
 
 // workspaceOptions configure interface 7 and the providers it runs (ADR 0099). With namespace empty it
@@ -42,10 +43,16 @@ type workspaceOptions struct {
 	podModelURL       string
 	podToolProxyURL   string
 	podEgress         string
-	mvmdModelURL      string
-	mvmdToolProxyURL  string
-	mvmdEgress        string
 	maxDials          int
+	// sandboxNamespace is the agent-sandbox place's one namespace, apart from namespace, its Sandboxes
+	// running under sandboxRuntimeClass and ending with sandboxStopGrace; sandboxModelURL and
+	// sandboxToolProxyURL are its workspaces' model gateway and tool proxy (bot ADR 0095). With
+	// sandboxNamespace empty the place is off, and its other options must be too.
+	sandboxNamespace    string
+	sandboxRuntimeClass string
+	sandboxStopGrace    time.Duration
+	sandboxModelURL     string
+	sandboxToolProxyURL string
 	// gatewayCredentialFile is the Pod place's issuer's credential, podIssueURL the base URL of its
 	// gateway's issue surface, and podGatewayTrust the trust ConfigMap that gateway publishes its roots
 	// to, as <namespace>/<name> (garam-bot-operator ADR 0100).
@@ -87,17 +94,24 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.podToolProxyURL, "pod-tool-proxy-url", "", "The tool proxy a Pod workspace reaches.")
 	fs.StringVar(&o.podEgress, "pod-workspace-egress", "",
 		"Comma-separated egress rules of every Pod workspace, each <cidr>/<protocol>/<port>[-<port>].")
-	fs.StringVar(&o.mvmdModelURL, "mvmd-model-gateway-url", "", "The model gateway a mvmd Machine reaches.")
-	fs.StringVar(&o.mvmdToolProxyURL, "mvmd-tool-proxy-url", "", "The tool proxy a mvmd Machine reaches.")
-	fs.StringVar(&o.mvmdEgress, "mvmd-workspace-egress", "",
-		"Comma-separated egress rules of every mvmd Machine, each <cidr>/<protocol>/<port>[-<port>].")
+	fs.StringVar(&o.sandboxNamespace, "agent-sandbox-namespace", "",
+		"The one namespace every workspace of the agent-sandbox place lives in, as a Sandbox on mvmd's RuntimeClass, "+
+			"apart from --workspace-namespace and never a watched one. Empty, the place is off.")
+	fs.StringVar(&o.sandboxRuntimeClass, "agent-sandbox-runtime-class", sandboxworkspace.DefaultRuntimeClass,
+		"The RuntimeClass every Sandbox's Pod names.")
+	fs.DurationVar(&o.sandboxStopGrace, "agent-sandbox-stop-grace", 30*time.Second,
+		"The termination grace of a Sandbox's Pod, which a stop ends it with.")
+	fs.StringVar(&o.sandboxModelURL, "agent-sandbox-model-gateway-url", "",
+		"The model gateway an agent-sandbox workspace reaches.")
+	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
+		"The tool proxy an agent-sandbox workspace reaches.")
 	fs.IntVar(&o.maxDials, "max-dials", workspaceaccess.DefaultMaxDials, "The most dials open in all (DIAL-3).")
 	fs.StringVar(&o.gatewayCredentialFile, "model-gateway-credential-file", "",
 		"File of the connector's projected ServiceAccount token of the audience garam-model-gateway, with which the "+
 			"Pod place's issuer obtains its Bots' model tokens from the chart's gateway. Set with "+
 			"--pod-model-gateway-issue-url and --pod-model-gateway-trust-configmap. Empty, no place has an issuer, "+
-			"and every session tokens call is answered waiting_for_gateway. A mvmd place has none either way, as its "+
-			"gateway is not the chart's.")
+			"and every session tokens call is answered waiting_for_gateway. The agent-sandbox place has none either "+
+			"way (ADR 0100 decision 7).")
 	fs.StringVar(&o.podGatewayTrust, "pod-model-gateway-trust-configmap", "",
 		"The ConfigMap, as <namespace>/<name>, the Pod workspaces' model gateway publishes its roots to, under "+
 			servingkube.TrustKey+": the gateway is verified against them alone, and they are answered as the model's "+
@@ -148,7 +162,6 @@ type workspaceEnv struct {
 	bots       workspaceaccess.Bots
 	liveBots   workspaceaccess.LiveBots
 	pods       workspaceaccess.Pods
-	mvmd       workspace.Provider
 	// service and address are the bot token server's Service and listen address, whose names and port
 	// are the origins a proof names.
 	service string
@@ -188,7 +201,11 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	if err != nil {
 		return nil, fmt.Errorf("build the Pod provider: %w", err)
 	}
-	places, err := placesOf(o, env, pod, podEgress)
+	sandboxes, err := sandboxProvider(o, env)
+	if err != nil {
+		return nil, err
+	}
+	places, err := placesOf(o, env, pod, podEgress, sandboxes)
 	if err != nil {
 		return nil, err
 	}
@@ -207,13 +224,41 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	})
 }
 
-// placesOf are the places the connector serves workspaces at: the Pod place, and the mvmd place where
-// the mvmd Machine provider runs. The Pod place's issuer is the chart's model gateway's, verified
-// against the roots it publishes, and its tool issuer the chart's tool proxy's, verified so too (ADR
-// 0103). The mvmd place has neither in v1, since a credential of the chart's services' audiences is not
-// sent to a service outside it (ADR 0100 decision 7), so its Bots wait for one.
+// sandboxProvider builds the agent-sandbox place's provider from o, or answers nil where the place is
+// off. Its namespace is its own, so a Sandbox's Pod never meets a Pod workspace of the same name.
+func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, error) {
+	if o.sandboxNamespace == "" {
+		for _, given := range o.given {
+			if strings.HasPrefix(given, "--agent-sandbox-") {
+				return nil, fmt.Errorf("%s is set without --agent-sandbox-namespace", given)
+			}
+		}
+		return nil, nil
+	}
+	if slices.Contains(append([]string{env.release.Namespace, o.namespace}, env.namespaces...), o.sandboxNamespace) {
+		return nil, fmt.Errorf("--agent-sandbox-namespace %s is the release namespace, a watched one or "+
+			"--workspace-namespace", o.sandboxNamespace)
+	}
+	provider, err := sandboxworkspace.New(sandboxworkspace.Config{
+		Rest: env.rest, Namespace: o.sandboxNamespace, HelperImage: o.helperImage,
+		RuntimeClass: o.sandboxRuntimeClass, StopGrace: o.sandboxStopGrace,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("build the agent-sandbox provider: %w", err)
+	}
+	return provider, nil
+}
+
+// placesOf are the places the connector serves workspaces at: the Pod place, and the agent-sandbox
+// place where its provider runs (bot ADR 0095). The Pod place's issuer is the chart's model gateway's,
+// verified against the roots it publishes, and its tool issuer the chart's tool proxy's, verified so
+// too (ADR 0103). The agent-sandbox place has neither in v1, since a credential of the chart's
+// services' audiences is not sent to a service the chart does not run for it (ADR 0100 decision 7), so
+// its Bots wait for one. It is given no egress rule, which its provider refuses until mvmd publishes
+// EgressPolicy's schema.
 func placesOf(
 	o workspaceOptions, env workspaceEnv, pod workspace.Provider, podEgress []workspace.EgressRule,
+	sandboxes workspace.Provider,
 ) (map[string]workspaceaccess.Place, error) {
 	podPlace := workspaceaccess.Place{
 		Provider: pod, ModelURL: o.podModelURL, ToolProxyURL: o.podToolProxyURL, Egress: podEgress,
@@ -247,22 +292,18 @@ func placesOf(
 		podPlace.Tools = tools
 	}
 	places := map[string]workspaceaccess.Place{"pod": podPlace}
-	if env.mvmd == nil {
-		if o.mvmdModelURL != "" || o.mvmdToolProxyURL != "" || o.mvmdEgress != "" {
-			return nil, errors.New("a --mvmd-*-url or --mvmd-workspace-egress option is set without --mvmd-url")
+	if sandboxes == nil {
+		if o.sandboxModelURL != "" || o.sandboxToolProxyURL != "" {
+			return nil, errors.New("an --agent-sandbox-*-url option is set without --agent-sandbox-namespace")
 		}
 		return places, nil
 	}
-	if o.mvmdModelURL == "" || o.mvmdToolProxyURL == "" {
-		return nil, errors.New("with the mvmd Machine provider, --mvmd-model-gateway-url and " +
-			"--mvmd-tool-proxy-url are required")
+	if o.sandboxModelURL == "" || o.sandboxToolProxyURL == "" {
+		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-model-gateway-url and " +
+			"--agent-sandbox-tool-proxy-url are required")
 	}
-	mvmdEgress, err := egressRules(o.mvmdEgress)
-	if err != nil {
-		return nil, fmt.Errorf("--mvmd-workspace-egress: %w", err)
-	}
-	places["mvmd"] = workspaceaccess.Place{
-		Provider: env.mvmd, ModelURL: o.mvmdModelURL, ToolProxyURL: o.mvmdToolProxyURL, Egress: mvmdEgress,
+	places[sandboxworkspace.Name] = workspaceaccess.Place{
+		Provider: sandboxes, ModelURL: o.sandboxModelURL, ToolProxyURL: o.sandboxToolProxyURL,
 	}
 	return places, nil
 }

@@ -25,7 +25,7 @@ type HostApproval struct {
 
 // HostEnrollment is what the platform answers a host approval with.
 type HostEnrollment struct {
-	Agent      string
+	Record     string
 	Supervisor string
 	// EnrollmentURL is where the PC spends the approval.
 	EnrollmentURL string
@@ -51,7 +51,7 @@ func (c *Client) HostBotRequest(ctx context.Context, id string, a HostApproval) 
 	if got == nil {
 		return HostEnrollment{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	return HostEnrollment{Agent: got.AgentGrn, Supervisor: got.SupervisorGrn, EnrollmentURL: got.EnrollmentUrl}, nil
+	return HostEnrollment{Record: got.BotGrn, Supervisor: got.SupervisorGrn, EnrollmentURL: got.EnrollmentUrl}, nil
 }
 
 // UnhostBotRequest gives the bot back: the platform revokes this PC's
@@ -95,7 +95,7 @@ const standaloneContract = "standalone-enrollment.v2"
 
 // enrollmentPath is the machine route the platform answers the
 // approval's enrollment URL with.
-const enrollmentPath = "/agent-enrollments"
+const enrollmentPath = "/bot-enrollments"
 
 // EnrollHost spends the approval at enrollmentURL with the bootstrap
 // secret, whose SHA-256 the approval holds, and answers the
@@ -110,8 +110,8 @@ func (c *Client) EnrollHost(ctx context.Context, enrollmentURL, secret, requestI
 	if err != nil {
 		return "", errorx.Wrap(err, "enroll this PC as the bot's host", errorx.KindInternal)
 	}
-	resp, err := client.EnrollStandaloneAgentWithResponse(ctx,
-		&machine.EnrollStandaloneAgentParams{StandaloneContractVersion: standaloneContract},
+	resp, err := client.EnrollStandaloneBotWithResponse(ctx,
+		&machine.EnrollStandaloneBotParams{StandaloneContractVersion: standaloneContract},
 		machine.StandaloneEnrollmentRequest{RequestId: requestID},
 		func(_ context.Context, r *http.Request) error {
 			r.Header.Set("Authorization", "Garam-Bootstrap "+secret)

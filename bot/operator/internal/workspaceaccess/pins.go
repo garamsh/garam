@@ -1,10 +1,6 @@
 package workspaceaccess
 
-import (
-	"sync"
-
-	"github.com/garamsh/garam/bot/pkg/placebinding"
-)
+import "sync"
 
 // pins holds the key pinned to each workload instance, in memory alone (PIN-1, ADR 0099 decision 2).
 type pins struct {
@@ -13,15 +9,13 @@ type pins struct {
 }
 
 // instance is a workload instance: a Pod by its namespace, name and UID, with its runtime container's
-// ID, so a restarted container is a new instance, or a Machine's marker Secret, whose UID stands for both
-// (operator ADR 0110).
+// ID, so a restarted container is a new instance.
 type instance struct {
 	namespace, name, pod, container string
-	kind                            placebinding.Kind
 }
 
-// key is what the instance is bound to.
-func (i instance) key() podKey { return podKey{namespace: i.namespace, kind: i.kind, name: i.name} }
+// key is the Pod the instance is bound to.
+func (i instance) key() podKey { return podKey{namespace: i.namespace, name: i.name} }
 
 func newPins() *pins { return &pins{held: map[instance]string{}} }
 

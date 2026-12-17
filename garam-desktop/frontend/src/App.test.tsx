@@ -238,54 +238,12 @@ test("says how to get a first bot where the place holds none", async () => {
   const verdict = await show([]);
 
   expect(verdict.textContent).toBe("No bots on this PC yet");
-  expect(
-    screen.getByText(
-      "Connect this PC to garam, then put a bot on it from garam",
-    ),
-  ).toBeDefined();
+  expect(screen.getByText("Make one here. It runs on this PC.")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Connect this PC" })).toBeNull();
   const main = within(screen.getByRole("main"));
   expect(main.queryByRole("heading", { level: 2 })).toBeNull();
   expect(main.queryByRole("list")).toBeNull();
 });
-
-test("offers no connect where the daemon knows this PC is connected", async () => {
-  render(
-    <App core={{ ...coreOf(async () => []), connected: async () => true }} />,
-  );
-  toBots();
-
-  expect(
-    await screen.findByText(
-      "This PC is connected. Put a bot on it from garam.",
-    ),
-  ).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Connect this PC" })).toBeNull();
-});
-
-test.each([
-  ["does not know", async () => false],
-  [
-    "cannot say",
-    async () => {
-      throw new Error("the daemon does not answer");
-    },
-  ],
-])(
-  "warns against a second connect where the daemon %s",
-  async (_, connected) => {
-    render(<App core={{ ...coreOf(async () => []), connected }} />);
-    toBots();
-
-    expect(
-      await screen.findByRole("button", { name: "Connect this PC" }),
-    ).toBeDefined();
-    expect(
-      screen.getByText(
-        "Already connected this PC? Don’t connect it again; put a bot on it from garam.",
-      ),
-    ).toBeDefined();
-  },
-);
 
 test("says who is signed in and where, in the account menu", async () => {
   const me = async () => ({
@@ -486,7 +444,6 @@ test("a registration that ended tells the owner the bot was removed and what it 
     <App
       core={{
         ...coreOf(async () => []),
-        connected: async () => true,
         onRegistrationEnded: (told) => {
           ended = told;
           return () => {};
@@ -510,7 +467,6 @@ test("a registered bot whose organization is not told who opened it shows on the
     <App
       core={{
         ...coreOf(async () => []),
-        connected: async () => true,
         accessTrouble: async () => [
           {
             organization: "Acme",

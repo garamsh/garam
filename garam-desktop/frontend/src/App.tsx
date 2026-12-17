@@ -9,7 +9,6 @@ import { AccountMenu } from "./AccountMenu";
 import { BotScreen } from "./BotScreen";
 import { Cowork } from "./Cowork";
 import { Chat } from "./Chat";
-import { ConnectDialog } from "./ConnectDialog";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
@@ -47,7 +46,6 @@ import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
 import { waitsForModel } from "./state";
-import { type PcConnection, useConnection } from "./useConnection";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
@@ -124,15 +122,10 @@ export function App({ core }: { core: Core }) {
   // Absent until the core answers.
   const [signedIn, setSignedIn] = useState<boolean>();
   const [signingIn, setSigningIn] = useState(false);
-  const [connecting, setConnecting] = useState(false);
   const [accountFailure, setAccountFailure] = useState<string>();
-  const connection = useConnection(core);
   // Who is signed in, absent until the core could read it.
   const [person, setPerson] = useState<Person>();
   const [personFailure, setPersonFailure] = useState<string>();
-  // Whether the daemon holds this PC's finished registration, absent
-  // until the core answers.
-  const [connected, setConnected] = useState<boolean>();
   // Whether the page has already asked the system to admit this
   // account, which it does at most once for the run.
   const admitAsked = useRef(false);
@@ -314,21 +307,6 @@ export function App({ core }: { core: Core }) {
     };
   }, [core, signedIn]);
 
-  // Asked with each read that finds no bot, where the button would be.
-  const emptyAt =
-    state.read && !state.read.bots.length ? state.read.at : undefined;
-  useEffect(() => {
-    if (emptyAt === undefined) return;
-    let current = true;
-    core.connected().then(
-      (answer) => current && setConnected(answer),
-      // Unanswered, the button stays, with its warning.
-      () => current && setConnected(false),
-    );
-    return () => {
-      current = false;
-    };
-  }, [core, emptyAt]);
   // No account is signed in, so none's language is this PC's.
   useEffect(() => {
     if (signedIn === false) forgetLanguage();
@@ -354,8 +332,6 @@ export function App({ core }: { core: Core }) {
     core.signOut().then(
       () => {
         setSignedIn(false);
-        setConnecting(false);
-        connection.reset();
       },
       (error: unknown) => {
         setAccountFailure(
@@ -908,18 +884,7 @@ export function App({ core }: { core: Core }) {
                 open={open}
                 setOpen={setOpen}
                 paused={paused}
-                signedIn={signedIn}
-                connection={connection}
-                connected={connected}
-                connect={() => setConnecting(true)}
                 admitAsked={admitAsked}
-              />
-            )}
-            {connecting && (
-              <ConnectDialog
-                core={core}
-                connection={connection}
-                close={() => setConnecting(false)}
               />
             )}
             <Commands
@@ -942,10 +907,6 @@ function Content({
   open,
   setOpen,
   paused,
-  signedIn,
-  connection: { at },
-  connected,
-  connect,
   admitAsked,
   newBot,
 }: {
@@ -955,10 +916,6 @@ function Content({
   open?: string;
   setOpen: (name?: string) => void;
   paused: (done: Undoable) => void;
-  signedIn?: boolean;
-  connection: PcConnection;
-  connected?: boolean;
-  connect: () => void;
   admitAsked: { current: boolean };
   newBot: () => void;
 }) {
@@ -994,21 +951,7 @@ function Content({
     );
   }
   const selected = open ?? read.bots[0]?.name;
-  const registered =
-    connected || (at.step === "held" && at.registration.state === "Registered");
-  const empty = registered
-    ? { detail: t("shell.emptyConnected") }
-    : {
-        detail: t("shell.emptyNotConnected"),
-        action: signedIn && connected === false && (
-          <div className="flex flex-col items-start gap-2">
-            <Button onClick={connect}>{t("shell.connectPc")}</Button>
-            <p className="text-xs text-muted-foreground">
-              {t("shell.alreadyConnected")}
-            </p>
-          </div>
-        ),
-      };
+  const empty = { detail: t("shell.emptyDetail") };
   return (
     <>
       {failure && (

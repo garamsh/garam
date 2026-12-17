@@ -27,7 +27,7 @@ workflow last. Each tier depends only on the tier below it.
 - Single cobra CLI (`platform/cmd/garam`): `serve api` (OpenAPI HTTP)
   and `serve authz` (gRPC policy engine) run as independent packages
   (ADR-0003).
-- The `agent` domain stayed excluded, and was decided after this tier
+- The `bot` domain stayed excluded, and was decided after this tier
   (ADR-0012, ADR-0013, ADR-0026, ADR-0033).
 - Postgres-backed `Store` implementations via sqlc. No in-memory
   domain stores.
@@ -79,7 +79,7 @@ already expose, built in parallel rather than gating P3.
 - Sign-in with a username and a password beside Google, registered
   from an invitation (ADR-0041).
 - What each section of an organization reads and writes — Teams,
-  People, Agents, Projects, Operators, Consents and Permissions — is
+  People, Bots, Projects, Operators, Consents and Permissions — is
   [web-app.md](../architecture/web-app.md) §What it serves.
 
 ## P3 — Workflow core (not started)
@@ -120,16 +120,16 @@ already expose, built in parallel rather than gating P3.
 
 ## Collaboration platform (decided, not started)
 
-The owner decided on 2026-10-27 that garam grows into an agent-based
+The owner decided on 2026-10-27 that garam grows into a bot-based
 collaboration platform: documents, chat and mail
 ([ADR-0245](../architecture/adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)),
-product management, agents working beside people, and organization-level
+product management, bots working beside people, and organization-level
 model configuration. #1655 records the decisions and orders the work.
 
 - The repository becomes a monorepo of services (ADR-0125). #1659
   moves today's tree, #1661 runs CI per affected module, and #1660
   splits the web app into `site-web/` and `platform-web/`.
-- Agents reach models through an AI gateway (#1658).
+- Bots reach models through an AI gateway (#1658).
 - `ai-gateway/` is filed once that decision is recorded. Product
   management has no design yet.
 

@@ -41,8 +41,7 @@ var (
 )
 
 // credential is a credential that verified: the issuer its sub names, and the Pod it is bound to,
-// where placebinding reads one. A credential bound to a Machine's marker Secret names no Pod: an issuer
-// runs in a Pod (garam-bot-operator ADR 0110).
+// where it names one and no Secret.
 type credential struct {
 	issuer string
 	pod    *boundPod

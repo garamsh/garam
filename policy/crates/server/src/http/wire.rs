@@ -311,7 +311,7 @@ struct Upsert {
     members: Option<EntityRef>,
     parents: Option<Vec<EntityRef>>,
     operations: Option<Vec<String>>,
-    agent: Option<EntityRef>,
+    bot: Option<EntityRef>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -380,8 +380,8 @@ impl Changes {
                             .transpose()?,
                         parents: entity_refs(upsert.parents, manifests)?,
                         operations: upsert.operations.unwrap_or_default(),
-                        agent: upsert
-                            .agent
+                        bot: upsert
+                            .bot
                             .map(|reference| entity_ref(reference, manifests))
                             .transpose()?,
                     })),

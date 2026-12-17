@@ -128,9 +128,9 @@ test-image-e2e: test-image
 	platform/tests/image/test-image.sh '$(TEST_IMAGE_REPOSITORY):$(shell git rev-parse HEAD)'
 
 # The one install (ADR-0217): `make package` builds the `garam` package
-# carrying the desktop app, garam's host connector and garam-bot's
-# daemon together, into packaging/out/dist/. The three separate
-# packages stay for headless installs, and the bundle replaces them. It
+# carrying the desktop app and garam-bot's daemon together, into
+# packaging/out/dist/. It replaces the separate packages, the host
+# connector's included, which no release carries (ADR-0331). It
 # is no part of `ci`: the bundle-package job of .github/workflows/ci.yml
 # runs it and test-package-arch in one invocation so the build runs
 # once. Nothing uploads what it builds.
@@ -150,7 +150,7 @@ BUNDLE_FILES := $(BUNDLE_OUT)/files
 BUNDLE_DAEMON := $(BUNDLE_OUT)/garam-bot
 NFPM := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
 
-# What the bundle needs beyond the three modules' own builds: the
+# What the bundle needs beyond the two modules' own builds: the
 # desktop's system libraries, and rpm and bsdtar to read the built
 # packages back.
 BUNDLE_PACKAGES := rpm file libarchive-tools
@@ -173,7 +173,6 @@ package-files: bundle-deps
 	cd garam-desktop && go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-desktop ./cmd/garam-desktop
 	cp garam-desktop/packaging/garam-desktop.desktop $(BUNDLE_FILES)/usr/share/applications/garam-desktop.desktop
 	cp site-web/src/app/icon.svg $(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
-	cd connector && CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-w -s -X main.version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-connector ./cmd/host
 	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-bot ./cmd/garam-bot
 	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/claude-adapter ./cmd/claude-adapter
 	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/acp-adapter ./cmd/acp-adapter
@@ -210,9 +209,10 @@ test-package-arch: package
 		$(ARCH_TEST_IMAGE) /test/install-arch.sh "/packages/$$package"
 
 # The three separate packages the bundle replaces, as stand-ins that
-# ship one file the bundle also ships: `make test-packages` installs
-# them and then the bundle, on Debian and Fedora, so the bundle's
-# Replaces and Obsoletes are checked where the defect was (ADR-0217).
+# each ship one file: `make test-packages` installs them and then the
+# bundle, on Debian and Fedora, so the bundle's Replaces and Obsoletes
+# are checked where the defect was (ADR-0217), and a host connector left
+# installed is removed with it (ADR-0331).
 SEPARATE := garam-desktop:/usr/bin/garam-desktop garam-connector:/usr/bin/garam-connector garam-bot-daemon:/usr/bin/garam-bot
 SEPARATE_DIR := $(BUNDLE_OUT)/separate
 

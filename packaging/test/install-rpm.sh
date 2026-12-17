@@ -37,23 +37,21 @@ done
 
 for file in \
 	/usr/bin/garam-desktop \
-	/usr/bin/garam-connector \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/claude-adapter \
 	/usr/lib/garam-bot/acp-adapter \
 	/etc/garam-bot/declarations/workspaceclass-container.yaml \
-	/usr/lib/systemd/system/garam-connector.service \
 	/usr/lib/systemd/user/garam-bot-daemon.service \
-	/etc/garam/connector.env \
-	/etc/garam/server-root.crt \
 	/etc/garam-bot/daemon.env
 do
 	[ -e "$file" ] || fail "$file is not installed"
 done
-mode /etc/garam/server-root.crt "644 root:root"
-grep -q 'BEGIN CERTIFICATE' /etc/garam/server-root.crt ||
-	fail "the server root is not a certificate"
-getent passwd garam-connector >/dev/null || fail "no account garam-connector"
+# No host connector (ADR-0331): no account, unit or setting of its own.
+! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"
+for file in /usr/bin/garam-connector /usr/lib/systemd/system/garam-connector.service \
+	/usr/lib/sysusers.d/garam-connector.conf /etc/garam/connector.env /etc/garam/server-root.crt; do
+	[ ! -e "$file" ] || fail "$file is installed"
+done
 # The daemon is each person's own systemd --user service (garam-bot
 # ADR 0100): the package makes no account for it.
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"

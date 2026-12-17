@@ -164,9 +164,8 @@ func (b *bots) set(bot bottoken.Bot, applied bottoken.Applied, ok bool) {
 
 // pods stands in for the API server's Pods.
 type pods struct {
-	mu      sync.Mutex
-	held    map[[2]string]bottoken.Pod
-	markers map[[2]string]bottoken.Pod
+	mu   sync.Mutex
+	held map[[2]string]bottoken.Pod
 }
 
 func (p *pods) Pod(_ context.Context, namespace, name string) (bottoken.Pod, bool, error) {
@@ -174,19 +173,6 @@ func (p *pods) Pod(_ context.Context, namespace, name string) (bottoken.Pod, boo
 	defer p.mu.Unlock()
 	pod, ok := p.held[[2]string{namespace, name}]
 	return pod, ok, nil
-}
-
-func (p *pods) Marker(_ context.Context, namespace, name string) (bottoken.Pod, bool, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	marker, ok := p.markers[[2]string{namespace, name}]
-	return marker, ok, nil
-}
-
-func (p *pods) setMarker(namespace, name string, marker bottoken.Pod) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.markers[[2]string{namespace, name}] = marker
 }
 
 func (p *pods) set(namespace, name string, pod bottoken.Pod, ok bool) {
@@ -416,7 +402,7 @@ type options func(*bottoken.Config)
 func start(t *testing.T, change ...options) *server {
 	t.Helper()
 	s := &server{trust: &trust{}, mint: newMint(t), api: newAPIServer(t), logs: &lockedWriter{},
-		bots: &bots{applied: map[bottoken.Bot]bottoken.Applied{}}, pods: &pods{held: map[[2]string]bottoken.Pod{}, markers: map[[2]string]bottoken.Pod{}},
+		bots: &bots{applied: map[bottoken.Bot]bottoken.Applied{}}, pods: &pods{held: map[[2]string]bottoken.Pod{}},
 		invalidated: &recorded{}}
 	s.place(watched, mira, "decl-mira")
 	cfg := bottoken.Config{

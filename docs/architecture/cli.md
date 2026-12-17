@@ -1,7 +1,7 @@
 # CLI
 
 What the one client CLI, the `garam` binary `garam-cli/` builds, is
-responsible for: how a person signs one in, how an agent runs it, what
+responsible for: how a person signs one in, how a bot runs it, what
 it keeps between runs, what it calls, and what it does not decide. The
 server binaries' commands are [overview.md](./overview.md)'s module
 list, and [deployment-contract.md](./deployment-contract.md)'s.
@@ -10,7 +10,7 @@ list, and [deployment-contract.md](./deployment-contract.md)'s.
 - What it is
 - The commands it derives
 - Signing in
-- Running as an agent
+- Running as a bot
 - What it keeps
 - What it calls
 - What it does not decide
@@ -40,8 +40,8 @@ level:
 | `garam orgs use <org>` | saves the organization later commands act in |
 | `garam orgs ...`, `groups ...`, `projects ...`, `members list`, `invitations ...` | organizations, their teams (the API's groups), projects, members and invitations, derived (§The commands it derives) |
 | `garam operators ...` | the organization's operators, their keys, delegation and control endpoint, derived (§The commands it derives) |
-| `garam agents list`, `garam agents get <agent>` | the organization's agents, with each one's name |
-| `garam agents rename <agent> <name>`, `--clear` | names an agent, or clears its name ([ADR-0119](./adr/0119-a-managed-agent-carries-a-display-name-on-its-own-record-set-at-creation-and-renamed-on-agent-rename.md)) |
+| `garam bots list`, `garam bots get <bot>` | the organization's bots, with each one's name |
+| `garam bots rename <bot> <name>`, `--clear` | names a bot, or clears its name ([ADR-0119](./adr/0119-a-managed-agent-carries-a-display-name-on-its-own-record-set-at-creation-and-renamed-on-agent-rename.md)) |
 
 Every one of them takes `--endpoint`, `--org` and `--output`
 (`-o table`, the default, or `-o json`, which writes the API's own
@@ -111,11 +111,11 @@ and a refused refresh answers "not signed in; run garam login".
 from the file. A session already revoked elsewhere is treated as signed
 out.
 
-## Running as an agent
+## Running as a bot
 
 **Unbuilt.**
 [ADR-0123](./adr/0123-an-agent-calls-the-browser-api-and-the-cli-as-itself-authorized-by-its-own-policies.md)
-lets an agent run the CLI as itself, with no sign-in and no browser
+lets a bot run the CLI as itself, with no sign-in and no browser
 step. Today every command presents a person's session. When it is
 built it is read where the session's bearer is answered,
 `lib/session`, so every command takes it (ADR-0133).
@@ -126,19 +126,19 @@ built it is read where the session's bearer is answered,
   ([ADR-0141](./adr/0141-garam-is-an-oidc-issuer-that-exchanges-sessions-for-audience-bound-tokens-and-services-call-the-policy-service-directly.md));
   `garam` gains a noun for a person who uses garam and a
   service on it. Unbuilt.
-- **`GARAM_TOKEN_FILE`** names a file holding the agent's browser
+- **`GARAM_TOKEN_FILE`** names a file holding the bot's browser
   token ([machine-identity.md](./machine-identity.md) §Browser tokens).
   Where it is set, every command reads that file, presents the token
   as a bearer and sends nothing from the credentials file.
 - **Read per command, never written.** The CLI refreshes nothing; the
-  agent's assignee replaces the file atomically before the token
+  bot's assignee replaces the file atomically before the token
   lapses. A file anyone but its owner can read is refused, as the
   credentials file is.
 - **No session commands.** `garam login` and `garam logout` refuse
   while it is set, and a refused token exits 3, not signed in.
 - **The API still decides.** The organization comes from `--org` as
-  for anyone. garam refuses any but the agent's own, as it refuses the
-  operations ADR-0123 keeps from an agent whatever its policies say.
+  for anyone. garam refuses any but the bot's own, as it refuses the
+  operations ADR-0123 keeps from a bot whatever its policies say.
 
 ## What it keeps
 
@@ -209,7 +209,7 @@ API's message under its kind.
   — every browser API operation is a command derived from the
   specification, and a secret is written to a file alone
 - [ADR-0123](./adr/0123-an-agent-calls-the-browser-api-and-the-cli-as-itself-authorized-by-its-own-policies.md)
-  — an agent runs the CLI from a token file its assignee keeps
+  — a bot runs the CLI from a token file its assignee keeps
   current; unbuilt
 - [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)
   — the user commands are a client binary of their own, calling the

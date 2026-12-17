@@ -27,7 +27,7 @@ The package's constants are the schema's names: the path, the headers, `Garam-Bo
 |---|---|---|
 | `reference` | none: it issues its own place credentials, holds its bots in memory and mints its own tokens | the reference implementation, built, passing the server suite |
 | `operator/cmd/connector` | a user's cluster (`operator/docs/architecture/connector.md`) | first production implementation, built; passing the server suite, checked by `make -C operator conformance-bot-token`, which skips the cases of a host; it serves no host of Bots (BOT-3) until `garam-bot#1357` |
-| garam's host connector, in garam's repository | a PC (ADR 0039) | second production implementation; verifies the daemon's place credential (interface 12) |
+| garam's host connector, in garam's repository | a PC (ADR 0039) | removed by garam ADR-0331 (garam#3017); no PC serves interface 6 |
 
 ## Transport
 

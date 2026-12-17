@@ -35,10 +35,10 @@ type Hosting struct {
 	// SOUL is the request's SOUL, which the local bot is seeded with.
 	// It is not shown in lists.
 	SOUL string `json:"-"`
-	// Agent is the GRN of the bot the acceptance created, and
+	// Record is the GRN of the bot record the acceptance created, and
 	// Supervisor the GRN of this PC's supervisor of it, both empty
 	// before the approval.
-	Agent      string `json:"agent"`
+	Record     string `json:"record"`
 	Supervisor string `json:"supervisor"`
 	// Bot is the local bot, empty before it is made.
 	Bot   string `json:"bot"`
@@ -88,7 +88,7 @@ type Approval struct {
 
 // Approved is what the platform answers an approval with.
 type Approved struct {
-	Agent         string
+	Record        string
 	Supervisor    string
 	EnrollmentURL string
 }

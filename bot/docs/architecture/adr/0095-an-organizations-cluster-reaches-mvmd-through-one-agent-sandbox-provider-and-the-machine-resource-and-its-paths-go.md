@@ -1,6 +1,6 @@
 # ADR 0095: An organization's cluster reaches mvmd through one agent-sandbox provider, and the Machine resource and its paths go
 
-> Status: accepted; the provider built (garam#2992), the operator's use of it and the removal of the Machine paths not yet
+> Status: accepted; the provider, the connector's agent-sandbox place and the operator's Machine paths done (garam#2992), the PC daemon's and the desktop's Machine code not yet
 > Date: 2026-12-16
 
 Decided by Garam's lead for garam#2992 on 2026-12-16, after mvmd ADR 0118 and ADR 0124 (garamsh/mvmd) made a workspace an agent-sandbox `Sandbox` on an mvmd RuntimeClass and gave mvmd's first version to clusters alone, and after sauce decided on the same day that personal bots run on their owner's PC in an OS sandbox (ADR 0099) and organization bots on the organization's own cluster, which garam holds no right in. It replaces the Machine parts of ADR 0086 and ADR 0092, and of garam ADR-0283, ADR-0296, ADR-0297, ADR-0312 and ADR-0314.
@@ -22,6 +22,8 @@ Decided by Garam's lead for garam#2992 on 2026-12-16, after mvmd ADR 0118 and AD
 7. **An organization's bot runs its agent inside the VM.** The adapter runs in the Sandbox (ADR 0048) with the engine's own tools, and no workspace MCP stands in for them. A bot that needs a screen runs an image with a display and VNC, not a runtime feature.
 
 ## Consequences
+
+- An organization's Bot runs as a Pod of the operator, as every Bot on a cluster does, and its workspace is a Sandbox of the connector's `agent-sandbox` place, which a WorkspaceClass names by `spec.provider` (decision 6 removes the manager's mode that ran a whole Bot in one Machine, which was the default cluster's, and no default cluster is offered). The chart sets the place under `workspaces.agentSandbox` and gives the connector decision 5's Role in its namespace; operator ADR 0110, a Machine's own connector credential, goes with that mode.
 
 - The Pod provider and this one reach a Pod the same way, so `pkg/podguest/` holds what they share: exec, port-forward, and the file helper's protocol and init container.
 - Until `EgressPolicy` has a schema, a workspace of this provider sends nothing out, so an organization's bot that reaches a model through the gateway waits for it.

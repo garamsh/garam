@@ -1,102 +1,11 @@
-# Host connector on Linux
+# garam's connectors
 
-How to build, install, start and remove the host connector's package,
-`garam-connector`, on a computer that runs `garam-bot daemon`.
-
-The one install for a PC that runs bots is the `garam` package, which
-carries this connector, the desktop app and the daemon together
-(`packaging/README.md`, ADR-0217); it needs none of the steps below.
-This file is the connector's own package, which a headless install
-uses.
-
-The packages are installed from the machine that built them. Nothing
-uploads or publishes them.
-
-## Build
-
-- `make -C connector package` writes a `.deb`, an `.rpm` and an Arch
-  package to `connector/packaging/out/`, for the architecture Go builds
-  for.
-- `make -C connector test-packages` builds them and installs the `.deb`
-  and the `.rpm` in a Debian and a Fedora container booted with systemd.
-  It needs Docker, runs privileged containers and installs no daemon.
-- `make -C connector test-package-arch` installs the Arch package in an
-  unprivileged container that runs no systemd and checks the files, the
-  account and the unit, without starting the service.
-
-## Install
-
-1. Build and install the daemon's package, `garam-bot-daemon`, as
-   garam-bot's `docs/operations/daemon-linux.md` describes at the
-   commit it is built from.
-2. Install this package:
-   - Debian: `sudo apt install ./connector/packaging/out/*.deb`
-   - Fedora: `sudo dnf install ./connector/packaging/out/*.rpm`
-   - Arch: `sudo pacman -U ./connector/packaging/out/*.pkg.tar.zst`
-
-It makes the account `garam-connector` and adds it to the daemon's
-socket group, `garam-bot-users`. The unit's settings are in
-`/etc/garam/connector.env`, which an upgrade keeps when edited.
-
-## Server root
-
-`machine.garam.sh` presents a certificate that chains to garam's own
-server root, not to a system root. This package ships that root as
-`/etc/garam/server-root.crt`, and the connector uses it as the default
-CA for the default endpoint, `https://machine.garam.sh:8443`, alone.
-
-- **Where it comes from.** It is the certificate at
-  `kubernetes/components/garam-connector/garam-root.yaml` in
-  `garamsh/aurora`, the ConfigMap `garam-server-root-ca`, key `ca.crt`.
-  The key is held where garam cannot reach it.
-- **Its expiry and fingerprint.** It expires 2027-11-23T12:53:40Z, and
-  its SHA-256 fingerprint is
-  `20:4C:AF:02:15:2A:0F:1A:52:FC:B9:EF:1C:5C:B2:8C:27:6A:B5:36:8B:4C:6F:82:FA:D8:EC:AA:CA:EE:81:29`.
-- **How to rotate it.** Copy the new certificate from aurora into
-  `connector/packaging/server-root.crt` in a pull request. The file is
-  a bundle: it may hold the old and the new certificate together, and
-  the connector accepts a chain to any of them (ADR-0199), so a
-  rotation ships both before the old one expires.
-- **The default fits the garam.sh deployment alone.** For another
-  deployment, set `GARAM_CONNECTOR_SERVER_URL` and
-  `GARAM_CONNECTOR_SERVER_CA_FILE` in `/etc/garam/connector.env` to its
-  endpoint and root. Off the default endpoint the installed root is
-  not used, and the system's roots are trusted.
-
-## Start order
-
-1. `sudo systemctl enable --now garam-bot-daemon`
-2. `sudo systemctl restart garam-bot-daemon`. The daemon reads the
-   members of `garam-bot-users` at its start and admits them by uid,
-   so a daemon that was already running when this package was
-   installed refuses the connector until it is restarted.
-3. `sudo systemctl enable --now garam-connector`
-4. `journalctl -u garam-connector` shows what it does. It registers
-   once the daemon holds a registration token for garam.
-
-## Uninstall
-
-- Debian: `sudo apt remove garam-connector`, or `apt purge` to drop
-  `/etc/garam/connector.env` as well.
-- Fedora: `sudo dnf remove garam-connector`
-- Arch: `sudo pacman -R garam-connector`
-
-Removal stops and disables the service and removes the package's
-files, `/etc/garam/server-root.crt` among them. It keeps the account,
-its group memberships, an edited `/etc/garam/connector.env` where the
-package manager keeps a config file, and the connector's key and
-record. To forget this computer's identity as well:
-
-- `sudo rm -r /var/lib/garam-connector`
-- Drop the daemon's `garam` binding, so the desktop app stops showing
-  this computer as connected, from an account the daemon admits
-  (`garam-bot-users`):
-  `curl --unix-socket /run/garam-bot-daemon/api.sock -X DELETE http://localhost/daemon/v1alpha1/bindings/garam`
-  The daemon refuses it while an object of the connector's is still
-  there (BIND-4), so remove those first, as
-  `docs/architecture/clusters.md` says.
-- `sudo userdel garam-connector`
-- `sudo systemctl restart garam-bot-daemon`
+The module `connector/` holds garam's connectors (ADR-0196). Its one
+program is the default cluster's connector, `cmd/default`. garam ships
+no connector of a PC: a PC is not a place garam places an
+organization's bots on, and the host connector that did so was removed
+(ADR-0331, #3017). The cluster's connector is garam-bot's,
+`bot/operator/cmd/connector`.
 
 ## Default cluster connector
 
@@ -114,9 +23,18 @@ claim, the Lease `garam-connector-claim` (get and create).
 
 Settings, read from the environment:
 
-- `GARAM_CONNECTOR_SERVER_URL`, `GARAM_CONNECTOR_SERVER_CA_FILE` and
-  `GARAM_CONNECTOR_STATE_DIR` (or systemd's `STATE_DIRECTORY`) as for
-  the host connector.
+- `GARAM_CONNECTOR_SERVER_URL`: garam's machine endpoint, an https
+  URL with no trailing slash, kept as spelled.
+- `GARAM_CONNECTOR_SERVER_CA_FILE`: the root garam's certificate chains
+  to, a PEM bundle that may hold the old and the new root across a
+  rotation (ADR-0199). Empty trusts the system's roots. garam.sh's
+  machine endpoint presents a certificate that chains to garam's own
+  server root, not to a system root, so a deployment of it names that
+  root here: the certificate at
+  `kubernetes/components/garam-connector/garam-root.yaml` in
+  `garamsh/aurora`, the ConfigMap `garam-server-root-ca`, key `ca.crt`.
+- `GARAM_CONNECTOR_STATE_DIR` (or systemd's `STATE_DIRECTORY`): an
+  absolute path the state file is kept in.
 - `GARAM_CONNECTOR_OPERATOR`: the GRN of the operator the deployment
   registered as the default cluster's (`garam default-cluster
   operator`).
@@ -167,7 +85,7 @@ Behaviour:
   identity, within seconds of a change and at least every four minutes.
   A cursor garam expired makes it read the full set and take back what
   the set lacks.
-- Each key is rotated every 30 days as the host connector's is. An
+- Each key is rotated every 30 days. An
   instance whose key garam withdrew is dropped and the others keep
   running, and it is not registered again while the list names it; a
   listing that no longer names it forgets the withdrawal; one refused registration leaves the others served.

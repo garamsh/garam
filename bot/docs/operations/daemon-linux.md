@@ -22,7 +22,7 @@ The packages are built from a checkout of this repository and installed on a mac
 
 The daemon is the signed-in person's own `systemd --user` service ([ADR 0100](../architecture/adr/0100-the-pc-daemon-runs-as-the-signed-in-users-own-service.md)), so the package makes no account. It keeps its state in `$XDG_STATE_HOME/garam-bot` (`~/.local/state/garam-bot`) and serves interface 12 on `$XDG_RUNTIME_DIR/garam-bot/api.sock`, each folder mode 0700, and its socket admits the person's own uid alone (T-3, T-4). A Bot's engine runs on the person's own login, and each Bot's host sandbox, not the daemon's account, keeps the rest of their home from it. Bots run while the person's session does, unless they turn lingering on (`loginctl enable-linger`).
 
-garam's host connector, a system service of its own account, does not reach a person's socket; that is garam#3017.
+No connector reaches a person's socket: garam ships no host connector (garam ADR-0331, garam#3017), and a PC runs its person's own Bots only.
 
 ## Build and install
 

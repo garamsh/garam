@@ -1912,6 +1912,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/plugin-registry-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.
+         * @description Each registry host the organization set a credential for with `putPluginRegistryCredential`, and each host one of its plugin repositories names, by host (garam-server ADR 0335). `set` says whether a credential is set; no answer holds one, sealed or not, nor its user name. A host with a credential is read with it when `listPluginVersions` lists a repository there and when a bot's plugin tag there is resolved; any other is read anonymously. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["listPluginRegistryCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/plugin-registry-credentials/{registryHost}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+         * @description garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+         */
+        put: operations["putPluginRegistryCredential"];
+        post?: never;
+        /**
+         * Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+         * @description Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+         */
+        delete: operations["deletePluginRegistryCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
@@ -5729,6 +5773,24 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        PluginRegistryCredentialList: {
+            /** @description By host. */
+            credentials: components["schemas"]["PluginRegistryCredential"][];
+        };
+        /** @description A registry the organization's plugins are read from (garam-server ADR 0335). It never carries the credential, sealed or not. */
+        PluginRegistryCredential: {
+            /** @description The registry's host, with its port where it has one. */
+            host: string;
+            /** @description Whether the organization set a credential for the host. */
+            set: boolean;
+        };
+        /** @description A registry credential as the organization enters it. Both fields are read once, sealed and never answered. */
+        PluginRegistryCredentialWrite: {
+            /** @description The registry's user name; a registry that takes a token alone takes any. */
+            username: string;
+            /** @description The password, or the access token a registry takes in its place. */
+            password: string;
+        };
         /** @description A bot's workspace plugins and their state (garam-bot ADR 0098). */
         BotPlugins: {
             plugins: components["schemas"]["BotPlugin"][];
@@ -6833,6 +6895,8 @@ export interface components {
         kid: string;
         /** @description A model key's name, a DNS label of at most 63 characters. */
         modelKey: string;
+        /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
+        registryHost: string;
         /** @description An app's slug, the last segment of its GRN. */
         app: string;
         /** @description An installation's identifier, its app's slug. */
@@ -10474,6 +10538,103 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPluginRegistryCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hosts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRegistryCredentialList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putPluginRegistryCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
+                registryHost: components["parameters"]["registryHost"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginRegistryCredentialWrite"];
+            };
+        };
+        responses: {
+            /** @description The credential replaced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRegistryCredential"];
+                };
+            };
+            /** @description The credential set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRegistryCredential"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deletePluginRegistryCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
+                registryHost: components["parameters"]["registryHost"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credential is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

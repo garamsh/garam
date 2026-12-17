@@ -4828,6 +4828,30 @@ type PluginReferences struct {
 	Repositories []string `json:"repositories"`
 }
 
+// PluginRegistryCredential A registry the organization's plugins are read from (garam-server ADR 0335). It never carries the credential, sealed or not.
+type PluginRegistryCredential struct {
+	// Host The registry's host, with its port where it has one.
+	Host string `json:"host"`
+
+	// Set Whether the organization set a credential for the host.
+	Set bool `json:"set"`
+}
+
+// PluginRegistryCredentialList defines model for PluginRegistryCredentialList.
+type PluginRegistryCredentialList struct {
+	// Credentials By host.
+	Credentials []PluginRegistryCredential `json:"credentials"`
+}
+
+// PluginRegistryCredentialWrite A registry credential as the organization enters it. Both fields are read once, sealed and never answered.
+type PluginRegistryCredentialWrite struct {
+	// Password The password, or the access token a registry takes in its place.
+	Password *string `json:"password,omitempty"`
+
+	// Username The registry's user name; a registry that takes a token alone takes any.
+	Username *string `json:"username,omitempty"`
+}
+
 // PluginVersion One tag of a plugin's repository, as its config blob describes it.
 type PluginVersion struct {
 	// Digest The manifest's digest, which a declaration pins.
@@ -5585,6 +5609,9 @@ type RegisteredBotMailId = string
 // RegisteredBotSlug defines model for registeredBotSlug.
 type RegisteredBotSlug = string
 
+// RegistryHost defines model for registryHost.
+type RegistryHost = string
+
 // ContractError An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members.
 type ContractError = Error
 
@@ -6190,6 +6217,9 @@ type CheckPermissionsJSONRequestBody = PermissionCheckRequest
 
 // PutPluginReferencesJSONRequestBody defines body for PutPluginReferences for application/json ContentType.
 type PutPluginReferencesJSONRequestBody = PluginReferences
+
+// PutPluginRegistryCredentialJSONRequestBody defines body for PutPluginRegistryCredential for application/json ContentType.
+type PutPluginRegistryCredentialJSONRequestBody = PluginRegistryCredentialWrite
 
 // ReportPresenceJSONRequestBody defines body for ReportPresence for application/json ContentType.
 type ReportPresenceJSONRequestBody = PresenceReport
@@ -8419,6 +8449,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
 	PutPluginReferences(ctx context.Context, org Org, body PutPluginReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPluginRegistryCredentials List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.
+	//
+	// Each registry host the organization set a credential for with `putPluginRegistryCredential`, and each host one of its plugin repositories names, by host (garam-server ADR 0335). `set` says whether a credential is set; no answer holds one, sealed or not, nor its user name. A host with a credential is read with it when `listPluginVersions` lists a repository there and when a bot's plugin tag there is resolved; any other is read anonymously. Authorized as `iam:org.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/plugin-registry-credentials (the `ListPluginRegistryCredentials` operationId).
+	ListPluginRegistryCredentials(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePluginRegistryCredential Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+	//
+	// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `DeletePluginRegistryCredential` operationId).
+	DeletePluginRegistryCredential(ctx context.Context, org Org, registryHost RegistryHost, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutPluginRegistryCredentialWithBody Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+	//
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+	PutPluginRegistryCredentialWithBody(ctx context.Context, org Org, registryHost RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutPluginRegistryCredential Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+	//
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+	PutPluginRegistryCredential(ctx context.Context, org Org, registryHost RegistryHost, body PutPluginRegistryCredentialJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPluginVersions List one plugin repository's versions, newest first. Requires the `member` role.
 	//
@@ -13891,6 +13953,78 @@ func (c *Client) PutPluginReferencesWithBody(ctx context.Context, org Org, conte
 // Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
 func (c *Client) PutPluginReferences(ctx context.Context, org Org, body PutPluginReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutPluginReferencesRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPluginRegistryCredentials List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.
+//
+// Each registry host the organization set a credential for with `putPluginRegistryCredential`, and each host one of its plugin repositories names, by host (garam-server ADR 0335). `set` says whether a credential is set; no answer holds one, sealed or not, nor its user name. A host with a credential is read with it when `listPluginVersions` lists a repository there and when a bot's plugin tag there is resolved; any other is read anonymously. Authorized as `iam:org.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/plugin-registry-credentials (the `ListPluginRegistryCredentials` operationId).
+func (c *Client) ListPluginRegistryCredentials(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPluginRegistryCredentialsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePluginRegistryCredential Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+//
+// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+//
+// Corresponds with DELETE /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `DeletePluginRegistryCredential` operationId).
+func (c *Client) DeletePluginRegistryCredential(ctx context.Context, org Org, registryHost RegistryHost, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePluginRegistryCredentialRequest(c.Server, org, registryHost)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutPluginRegistryCredentialWithBody Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+//
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+func (c *Client) PutPluginRegistryCredentialWithBody(ctx context.Context, org Org, registryHost RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPluginRegistryCredentialRequestWithBody(c.Server, org, registryHost, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutPluginRegistryCredential Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+//
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+func (c *Client) PutPluginRegistryCredential(ctx context.Context, org Org, registryHost RegistryHost, body PutPluginRegistryCredentialJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPluginRegistryCredentialRequest(c.Server, org, registryHost, body)
 	if err != nil {
 		return nil, err
 	}
@@ -24979,6 +25113,135 @@ func NewPutPluginReferencesRequestWithBody(server string, org Org, contentType s
 	return req, nil
 }
 
+// NewListPluginRegistryCredentialsRequest constructs an http.Request for the ListPluginRegistryCredentials method
+func NewListPluginRegistryCredentialsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/plugin-registry-credentials"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeletePluginRegistryCredentialRequest constructs an http.Request for the DeletePluginRegistryCredential method
+func NewDeletePluginRegistryCredentialRequest(server string, org Org, registryHost RegistryHost) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "registryHost", registryHost, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/plugin-registry-credentials/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutPluginRegistryCredentialRequest calls the generic PutPluginRegistryCredential builder with application/json body
+func NewPutPluginRegistryCredentialRequest(server string, org Org, registryHost RegistryHost, body PutPluginRegistryCredentialJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutPluginRegistryCredentialRequestWithBody(server, org, registryHost, "application/json", bodyReader)
+}
+
+// NewPutPluginRegistryCredentialRequestWithBody constructs an http.Request for the PutPluginRegistryCredential method, with any body, and a specified content type
+func NewPutPluginRegistryCredentialRequestWithBody(server string, org Org, registryHost RegistryHost, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "registryHost", registryHost, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/plugin-registry-credentials/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListPluginVersionsRequest constructs an http.Request for the ListPluginVersions method
 func NewListPluginVersionsRequest(server string, org Org, params *ListPluginVersionsParams) (*http.Request, error) {
 	var err error
@@ -31483,6 +31746,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
 	PutPluginReferencesWithResponse(ctx context.Context, org Org, body PutPluginReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPluginReferencesResponse, error)
+
+	// ListPluginRegistryCredentialsWithResponse List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.
+	//
+	// Each registry host the organization set a credential for with `putPluginRegistryCredential`, and each host one of its plugin repositories names, by host (garam-server ADR 0335). `set` says whether a credential is set; no answer holds one, sealed or not, nor its user name. A host with a credential is read with it when `listPluginVersions` lists a repository there and when a bot's plugin tag there is resolved; any other is read anonymously. Authorized as `iam:org.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/plugin-registry-credentials (the `ListPluginRegistryCredentials` operationId).
+	ListPluginRegistryCredentialsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPluginRegistryCredentialsResponse, error)
+
+	// DeletePluginRegistryCredentialWithResponse Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+	//
+	// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `DeletePluginRegistryCredential` operationId).
+	DeletePluginRegistryCredentialWithResponse(ctx context.Context, org Org, registryHost RegistryHost, reqEditors ...RequestEditorFn) (*DeletePluginRegistryCredentialResponse, error)
+
+	// PutPluginRegistryCredentialWithBodyWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+	//
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+	PutPluginRegistryCredentialWithBodyWithResponse(ctx context.Context, org Org, registryHost RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPluginRegistryCredentialResponse, error)
+
+	// PutPluginRegistryCredentialWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+	//
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+	PutPluginRegistryCredentialWithResponse(ctx context.Context, org Org, registryHost RegistryHost, body PutPluginRegistryCredentialJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPluginRegistryCredentialResponse, error)
 
 	// ListPluginVersionsWithResponse List one plugin repository's versions, newest first. Requires the `member` role.
 	//
@@ -45421,6 +45720,220 @@ func (r PutPluginReferencesResponse) ContentType() string {
 	return ""
 }
 
+type ListPluginRegistryCredentialsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginRegistryCredentialList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPluginRegistryCredentialsResponse) GetJSON200() *PluginRegistryCredentialList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListPluginRegistryCredentialsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListPluginRegistryCredentialsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListPluginRegistryCredentialsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListPluginRegistryCredentialsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPluginRegistryCredentialsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPluginRegistryCredentialsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPluginRegistryCredentialsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPluginRegistryCredentialsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePluginRegistryCredentialResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeletePluginRegistryCredentialResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeletePluginRegistryCredentialResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeletePluginRegistryCredentialResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeletePluginRegistryCredentialResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePluginRegistryCredentialResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePluginRegistryCredentialResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePluginRegistryCredentialResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePluginRegistryCredentialResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutPluginRegistryCredentialResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginRegistryCredential
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *PluginRegistryCredential
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutPluginRegistryCredentialResponse) GetJSON200() *PluginRegistryCredential {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PutPluginRegistryCredentialResponse) GetJSON201() *PluginRegistryCredential {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutPluginRegistryCredentialResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutPluginRegistryCredentialResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutPluginRegistryCredentialResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutPluginRegistryCredentialResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutPluginRegistryCredentialResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutPluginRegistryCredentialResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutPluginRegistryCredentialResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutPluginRegistryCredentialResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutPluginRegistryCredentialResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPluginVersionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -55092,6 +55605,66 @@ func (c *ClientWithResponses) PutPluginReferencesWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParsePutPluginReferencesResponse(rsp)
+}
+
+// ListPluginRegistryCredentialsWithResponse List the registries the organization's plugins are read from, and whether it set a credential for each. Requires the `member` role.
+//
+// Each registry host the organization set a credential for with `putPluginRegistryCredential`, and each host one of its plugin repositories names, by host (garam-server ADR 0335). `set` says whether a credential is set; no answer holds one, sealed or not, nor its user name. A host with a credential is read with it when `listPluginVersions` lists a repository there and when a bot's plugin tag there is resolved; any other is read anonymously. Authorized as `iam:org.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/plugin-registry-credentials (the `ListPluginRegistryCredentials` operationId).
+func (c *ClientWithResponses) ListPluginRegistryCredentialsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPluginRegistryCredentialsResponse, error) {
+	rsp, err := c.ListPluginRegistryCredentials(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPluginRegistryCredentialsResponse(rsp)
+}
+
+// DeletePluginRegistryCredentialWithResponse Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+//
+// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `DeletePluginRegistryCredential` operationId).
+func (c *ClientWithResponses) DeletePluginRegistryCredentialWithResponse(ctx context.Context, org Org, registryHost RegistryHost, reqEditors ...RequestEditorFn) (*DeletePluginRegistryCredentialResponse, error) {
+	rsp, err := c.DeletePluginRegistryCredential(ctx, org, registryHost, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePluginRegistryCredentialResponse(rsp)
+}
+
+// PutPluginRegistryCredentialWithBodyWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+//
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+func (c *ClientWithResponses) PutPluginRegistryCredentialWithBodyWithResponse(ctx context.Context, org Org, registryHost RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPluginRegistryCredentialResponse, error) {
+	rsp, err := c.PutPluginRegistryCredentialWithBody(ctx, org, registryHost, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPluginRegistryCredentialResponse(rsp)
+}
+
+// PutPluginRegistryCredentialWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
+//
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `PutPluginRegistryCredential` operationId).
+func (c *ClientWithResponses) PutPluginRegistryCredentialWithResponse(ctx context.Context, org Org, registryHost RegistryHost, body PutPluginRegistryCredentialJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPluginRegistryCredentialResponse, error) {
+	rsp, err := c.PutPluginRegistryCredential(ctx, org, registryHost, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPluginRegistryCredentialResponse(rsp)
 }
 
 // ListPluginVersionsWithResponse List one plugin repository's versions, newest first. Requires the `member` role.
@@ -67207,6 +67780,178 @@ func ParsePutPluginReferencesResponse(rsp *http.Response) (*PutPluginReferencesR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPluginRegistryCredentialsResponse parses an HTTP response from a ListPluginRegistryCredentialsWithResponse call
+func ParseListPluginRegistryCredentialsResponse(rsp *http.Response) (*ListPluginRegistryCredentialsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPluginRegistryCredentialsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginRegistryCredentialList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePluginRegistryCredentialResponse parses an HTTP response from a DeletePluginRegistryCredentialWithResponse call
+func ParseDeletePluginRegistryCredentialResponse(rsp *http.Response) (*DeletePluginRegistryCredentialResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePluginRegistryCredentialResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutPluginRegistryCredentialResponse parses an HTTP response from a PutPluginRegistryCredentialWithResponse call
+func ParsePutPluginRegistryCredentialResponse(rsp *http.Response) (*PutPluginRegistryCredentialResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutPluginRegistryCredentialResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginRegistryCredential
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PluginRegistryCredential
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error

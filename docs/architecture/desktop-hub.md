@@ -715,9 +715,10 @@ platform's, in [organizations.md](./organizations.md) and
   `bottool.PersonalCowork` over the disk store, as its participant, on
   every node but the trash's and another bot's memory; a registered bot
   its organization's through `account.BotCowork`, with its own
-  credential, as the board is. A to-do a bot writes naming no one
-  accountable is the owner's to answer for. Each bot keeps its own drawer
-  `.memory/<participant id>` on this PC (`.memory/<slug>` on the
+  credential, as the board is. A to-do a bot writes keeps its assignee
+  accountable, the bot itself where it names no assignee. Each bot
+  keeps its own drawer `.memory/<participant id>` on this PC
+  (`.memory/<slug>` on the
   platform), which only it writes and the owner reads. A write in the
   personal Cowork that newly mentions or names a bot of this PC wakes
   it by a chat from the writer, a bot's in its task, the owner's from

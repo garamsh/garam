@@ -28,16 +28,23 @@ func TestNodeDraftPrepare_GivesAScheduleAndATodoTheirOwnFields(t *testing.T) {
 
 	d, err = document.NodeDraft{Name: "Receipts", Type: document.NodeTodo, Todo: &document.Todo{Assignee: loa}}.Prepare(nil, owner, now)
 	require.NoError(t, err)
-	assert.Equal(t, document.Todo{Assignee: loa, Accountable: owner, Status: document.TodoPlanned, Runs: []document.TodoRun{}}, *d.Todo)
+	assert.Equal(t, document.Todo{Assignee: loa, Accountable: loa, Status: document.TodoPlanned, Runs: []document.TodoRun{}}, *d.Todo)
 
 	_, err = document.NodeDraft{Name: "p", Schedule: &document.Schedule{Start: now}}.Prepare(nil, owner, now)
 	assert.ErrorIs(t, err, document.ErrSchedule)
 }
 
-func TestTodoPrepare_TheOwnerAnswersForWhatABotDoes(t *testing.T) {
-	_, err := document.Todo{Assignee: loa}.Prepare(loa, nil)
-	assert.ErrorIs(t, err, document.ErrAccountable, "a bot answers for nothing")
-	_, err = document.Todo{Accountable: loa}.Prepare(owner, nil)
+func TestTodoPrepare_TheAssigneeAnswersByDefault(t *testing.T) {
+	prepared, err := document.Todo{Assignee: loa}.Prepare(loa, nil)
+	require.NoError(t, err, "a bot answers for what it is assigned")
+	assert.Equal(t, loa, prepared.Accountable)
+	prepared, err = document.Todo{Accountable: loa}.Prepare(owner, nil)
+	require.NoError(t, err)
+	assert.Equal(t, loa, prepared.Accountable)
+	prepared, err = document.Todo{}.Prepare(loa, nil)
+	require.NoError(t, err, "where it is assigned to no one its writer answers")
+	assert.Equal(t, loa, prepared.Accountable)
+	_, err = document.Todo{Accountable: "a\x00b"}.Prepare(owner, nil)
 	assert.ErrorIs(t, err, document.ErrAccountable)
 	_, err = document.Todo{Due: "Friday"}.Prepare(owner, nil)
 	assert.ErrorIs(t, err, document.ErrTodo)

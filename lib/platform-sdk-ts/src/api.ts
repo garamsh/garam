@@ -3453,7 +3453,7 @@ export interface paths {
         put?: never;
         /**
          * Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
-         * @description Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+         * @description Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
          */
         post: operations["recordCoworkTodoRun"];
         delete?: never;
@@ -6531,11 +6531,11 @@ export interface components {
             outcome: components["schemas"]["CoworkRunOutcome"];
             note?: string;
         };
-        /** @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294). */
+        /** @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0335). */
         CoworkTodoDraft: {
             /** @description The GRN of the member or bot doing it. */
             assignee?: string;
-            /** @description The GRN of the member who answers for it, never a bot. */
+            /** @description The GRN of the member or bot who answers for it. */
             accountable?: string;
             status?: components["schemas"]["CoworkTodoStatus"];
             /** @description The day it is due, `YYYY-MM-DD`. */
@@ -6545,7 +6545,7 @@ export interface components {
         CoworkTodo: {
             /** @description The GRN of the member or bot doing it. */
             assignee?: string;
-            /** @description The GRN of the member who answers for it, never a bot. */
+            /** @description The GRN of the member or bot who answers for it. */
             accountable: string;
             status: components["schemas"]["CoworkTodoStatus"];
             /** @description The day it is due, `YYYY-MM-DD`. */

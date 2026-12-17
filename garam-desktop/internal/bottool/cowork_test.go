@@ -95,16 +95,27 @@ func TestCowork_TypedToolsWriteAMeetingATodoAndARoom(t *testing.T) {
 	require.NoError(t, err)
 
 	todo := written(t, s.Call(ctx, call(bottool.AddTodo, `{"parent":"Tasks","name":"Ship","properties":{"State":"Open"}}`)))
+	n, err := store.Node(ctx, todo.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "mira", n.Todo.Accountable, "a to-do assigned to no one answers through its writer")
+
 	assigned := written(t, s.Call(ctx, call(bottool.AssignTodo, `{"id":"`+todo.ID+`","who":"noor"}`)))
 	assert.Equal(t, []string{"noor"}, assigned.Woke)
 	assert.Contains(t, sent.drafts[0].Body, "names you")
+	n, err = store.Node(ctx, todo.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "noor", n.Todo.Accountable, "the accountable follows the new assignee")
+
 	written(t, s.Call(ctx, call(bottool.FinishTodo, `{"id":"`+todo.ID+`"}`)))
-	n, err := store.Node(ctx, todo.ID)
+	n, err = store.Node(ctx, todo.ID)
 	require.NoError(t, err)
 	assert.Equal(t, document.Properties{"Owner": "noor", "State": "Done"}, n.Properties)
 
 	mine := written(t, s.Call(ctx, call(bottool.AssignTodo, `{"id":"`+todo.ID+`","who":"me"}`)))
 	assert.Empty(t, mine.Woke, "the bot does not wake itself")
+	n, err = store.Node(ctx, todo.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "mira", n.Todo.Accountable, "a to-do given to the bot makes the bot answer for it")
 
 	meeting := written(t, s.Call(ctx, call(bottool.ScheduleMeeting, `{"name":"Standup","body":"Agenda"}`)))
 	written(t, s.Call(ctx, call(bottool.WriteMeetingNotes, `{"id":"`+meeting.ID+`","notes":"We ship Friday."}`)))

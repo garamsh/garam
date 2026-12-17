@@ -140,7 +140,7 @@ var coworkTools = [...]Tool{
 	{
 		Name: AddTodo,
 		Description: "Add a to-do: a todo node, planned, with whom it is assigned to and when it is due. " +
-			"The person who answers for it is your owner. " + references,
+			"The one it is assigned to answers for it; you do, where it is assigned to no one. " + references,
 		Schema: json.RawMessage(`{"type":"object","properties":{` + placed + `,` +
 			`"assignee":{"type":"string","description":"Whom it is assigned to, by the id a mention of them holds; me for you"},` +
 			`"due":{"type":"string","description":"The day it is due, YYYY-MM-DD"}},` +
@@ -678,6 +678,10 @@ func (a coworkCall) assign(ctx context.Context) (any, error) {
 	}
 	t := todoOf(n)
 	t.Assignee = who
+	// The accountable follows the new assignee where the write names
+	// none (ADR-0335), so the old answer goes and Prepare fills the
+	// default.
+	t.Accountable = ""
 	c := document.NodeChange{Todo: &t}
 	if ok {
 		c.Properties = merged(n.Properties, map[string]any{f.Name: who})

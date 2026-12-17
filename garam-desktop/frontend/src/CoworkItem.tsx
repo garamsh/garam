@@ -271,10 +271,9 @@ function TodoFields({
   const [status, setStatus] = useState(todo.status);
   const [due, setDue] = useState(todo.due ?? "");
   const [saving, setSaving] = useState(false);
-  const bot = people.find((p) => p.id === assignee)?.bot ?? false;
-  // Only a person is accountable: a to-do given to a bot keeps the one
-  // who answered for it, and one given to a person makes them so.
-  const accountable = assignee && !bot ? assignee : todo.accountable;
+  // The one it is assigned to answers for it, a person or a bot alike
+  // (ADR-0335).
+  const accountable = assignee;
   const write = (next: Partial<Todo>) => {
     setSaving(true);
     void save({

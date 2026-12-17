@@ -67,33 +67,13 @@ func (p PersonalCowork) Backlinks(ctx context.Context, bot, id string) ([]docume
 
 // Create implements Cowork.
 func (p PersonalCowork) Create(ctx context.Context, bot string, d document.NodeDraft) (document.Node, error) {
-	if d.Type == document.NodeTodo {
-		d.Todo = ownerAccountable(d.Todo)
-	}
 	return p.Nodes.CreateNode(ctx, bot, d)
-}
-
-// ownerAccountable makes the owner, the one person of a personal space,
-// the one who answers for a to-do a bot writes naming no one, since a
-// bot never does (ADR-0294, ADR-0295).
-func ownerAccountable(t *document.Todo) *document.Todo {
-	out := document.Todo{}
-	if t != nil {
-		out = *t
-	}
-	if out.Accountable == "" {
-		out.Accountable = participant.OwnerID
-	}
-	return &out
 }
 
 // Change implements Cowork.
 func (p PersonalCowork) Change(ctx context.Context, bot, id string, c document.NodeChange) (document.Node, error) {
 	if _, err := p.Node(ctx, bot, id); err != nil {
 		return document.Node{}, err
-	}
-	if c.Todo != nil {
-		c.Todo = ownerAccountable(c.Todo)
 	}
 	return p.Nodes.ChangeNode(ctx, bot, id, c)
 }

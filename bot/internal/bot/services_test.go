@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 )
 
@@ -84,7 +85,7 @@ func driveServices(t *testing.T, identity bot.ServiceExchanger, audience, creden
 func writes(c *trustingConnector) []string {
 	var found []string
 	for _, files := range c.recorded() {
-		if _, tokens := trustOf(files); !tokens {
+		if !slices.ContainsFunc(files, func(f access.File) bool { return f.Path == bot.ModelKeyPath }) {
 			continue
 		}
 		content := ""
@@ -135,7 +136,6 @@ func TestWorkspace_HoldsAServiceUnavailable(t *testing.T) {
 		asked    int
 	}{
 		"under no controller binding":      {false, "codehub", bot.ServiceNoControllerBinding, 0},
-		"of the model gateway's audience":  {true, "garam-model-gateway", bot.ServicePlaceAudience, 0},
 		"of the tool proxy's audience":     {true, "garam-tool-proxy", bot.ServicePlaceAudience, 0},
 		"of the connector's audience":      {true, "garam-connector", bot.ServicePlaceAudience, 0},
 		"of the workspace's audience":      {true, "garam-workspace", bot.ServicePlaceAudience, 0},

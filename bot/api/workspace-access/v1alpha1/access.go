@@ -29,11 +29,11 @@ const (
 	ProofMemory = 2 * ProofWindow
 	// MaxCredentialLife bounds a credential's exp - iat (CRED-2).
 	MaxCredentialLife = time.Hour
-	// MaxTrustBytes is the most a model's or a tool's trust holds (TRUST-1).
+	// MaxTrustBytes is the most a tool's trust holds (TRUST-1).
 	MaxTrustBytes = 16 << 10
 	// MaxSubjectBytes is the most one subject of a session tokens call holds (TOK-1).
 	MaxSubjectBytes = 16 << 10
-	// TrustOverlap is how long a root that replaces another is answered beside it before the gateway
+	// TrustOverlap is how long a root that replaces another is answered beside it before the tool proxy
 	// serves a chain ending in it (TRUST-1).
 	TrustOverlap = time.Hour
 )
@@ -61,14 +61,11 @@ type Workspace struct {
 	Tools  []Tool `json:"tools"`
 }
 
-// Model is the model gateway the workspace reaches, zero where the bot's harness reaches its model by
-// the place owner's own login (WS-1, release 0.9.0).
+// Model is the LLM listener of the place's egress gateway the workspace reaches its model at, zero
+// where the bot's harness reaches its model by the place owner's own login (WS-1, release 0.9.0). The
+// model gateway's trust of releases 0.3.0 to 0.10.0 is removed in release 0.11.0 (bot ADR 0096).
 type Model struct {
 	BaseURL string `json:"baseUrl"`
-	// Trust is the PEM of the roots the gateway's certificate chains to, one or more CERTIFICATE
-	// blocks, where the workspace's system roots do not verify it (TRUST-1). Empty, they do. Added
-	// in release 0.3.0.
-	Trust string `json:"trust,omitempty"`
 }
 
 // Tool is one MCP server the workspace reaches: at the place's tool proxy, at URL, or at a Unix socket
@@ -114,9 +111,9 @@ type File struct {
 
 // SessionTokens is the answer of a session tokens call (TOK-1).
 type SessionTokens struct {
-	// Model is absent where the bot's harness reaches its model by the place owner's own login, at a
-	// PC (TOK-1). Absent there since release 0.7.0, but where the workspace binds a model API's key
-	// at mvmd's LLM gateway, whose placeholder it is, since release 0.9.0.
+	// Model is the model's key: the placeholder the place's model route gives the workspace, which the
+	// egress gateway's listener replaces with the route's own key (TOK-1, bot ADR 0096). It is absent
+	// where the bot's harness reaches its model by the place owner's own login, at a PC (release 0.7.0).
 	Model Token `json:"model,omitzero"`
 	// Tools is keyed by each tool's name of the Workspace answer.
 	Tools map[string]Token `json:"tools"`
@@ -151,7 +148,7 @@ func CheckTokenPath(p string) error {
 	return nil
 }
 
-// CheckTrust refuses a model's trust TRUST-1 does not take: one above MaxTrustBytes, or one that is
+// CheckTrust refuses a tool's trust TRUST-1 does not take: one above MaxTrustBytes, or one that is
 // not one or more PEM CERTIFICATE blocks, each an X.509 certificate, with nothing else but space. An
 // empty trust is taken.
 func CheckTrust(trust string) error {

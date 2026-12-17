@@ -117,22 +117,12 @@ func (s *service) read(w http.ResponseWriter, r *http.Request, c caller) error {
 	return s.writeWorkspace(w, r, c, t, ws)
 }
 
-// writeWorkspace answers ws as interface 7's Workspace, with Retry-After while it is pending (WS-3), and
-// the model's trust as its place's issuer answers it now, where CheckTrust takes it (TRUST-1), and the
-// tool proxy's where a tool is answered. Until the place holds a view of the Bot's tools it answers
+// writeWorkspace answers ws as interface 7's Workspace, with Retry-After while it is pending (WS-3), the
+// egress gateway's listener as the place's model, and the tool proxy's trust where a tool is answered
+// (TRUST-1). Until the place holds a view of the Bot's tools it answers
 // none, but waits, so a client that reads it once does not run without them.
 func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c caller, t target, ws workspace.Workspace) error {
 	model := access.Model{BaseURL: t.place.ModelURL}
-	if t.place.Model != nil {
-		trust, err := t.place.Model.Trust(r.Context())
-		if err != nil {
-			return fmt.Errorf("read the model gateway's trust: %w", err)
-		}
-		if err := access.CheckTrust(trust); err != nil {
-			return fmt.Errorf("the model gateway's trust is not one TRUST-1 takes: %w", err)
-		}
-		model.Trust = trust
-	}
 	held, err := s.toolsOf(r.Context(), c, t)
 	if err != nil {
 		return err // with ErrToolsNotKnown, 503 waiting_for_gateway with Retry-After, as TOK-1 answers it

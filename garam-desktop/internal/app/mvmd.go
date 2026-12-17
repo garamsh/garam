@@ -45,12 +45,12 @@ func StartMvmd(ctx context.Context, host *mvmd.Service, secrets secret.Service) 
 	return errors.Join(err, secrets.SyncGateway(ctx))
 }
 
-// onMvmd reports whether the bot works in a workspace of mvmd, which a
-// daemon not reached answers no to: such a bot is given no stand-in it
-// could not send through a gateway.
-func onMvmd(ctx context.Context, daemon *place.Client, bot string) (bool, error) {
+// throughGateway reports whether the bot's requests go through a
+// gateway that puts its secrets in, which a daemon not reached answers
+// no to: such a bot is given no stand-in it could not send through one.
+func throughGateway(ctx context.Context, daemon *place.Client, bot string) (bool, error) {
 	if daemon == nil {
 		return false, nil
 	}
-	return daemon.OnMvmd(ctx, bot)
+	return daemon.ThroughGateway(ctx, bot)
 }

@@ -118,7 +118,7 @@ paths:
       - $ref: "#/components/parameters/Bot"
     post:
       operationId: issueSessionTokens
-      summary: The model's and each tool's session token for the bot (TOK-1).
+      summary: The model's key and each tool's session token for the bot (TOK-1).
       security: [{ credential: [] }]
       requestBody:
         required: false
@@ -207,8 +207,7 @@ components:
       type: object
       required: [baseUrl]
       properties:
-        baseUrl: { type: string, description: "The model gateway this workspace reaches." }
-        trust: { type: string, maxLength: 16384, description: "The PEM CERTIFICATE blocks the gateway's certificate chains to, where the system roots do not verify it (TRUST-1)." }
+        baseUrl: { type: string, description: "The LLM listener of the place's egress gateway this workspace reaches its model at (bot ADR 0096)." }
     Tool:
       type: object
       required: [name]
@@ -251,7 +250,7 @@ components:
       properties:
         model:
           $ref: "#/components/schemas/Token"
-          description: "Absent where the bot's harness reaches its model by the place owner's own login, at a PC (TOK-1, release 0.7.0)."
+          description: "The model's key, the placeholder the place's model route gives the workspace, which the egress gateway's listener replaces with the route's own key. Absent where the bot's harness reaches its model by the place owner's own login, at a PC (TOK-1, release 0.7.0)."
         tools:
           type: object
           description: Keyed by each tool name of WS-1's answer.

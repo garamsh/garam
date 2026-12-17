@@ -15,9 +15,8 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/llmfake"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
-	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
-	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
 )
 
 // Subject is an adapter under test.
@@ -33,19 +32,12 @@ type Subject struct {
 	Session v1alpha1.SessionSpec
 	// Timeout bounds each wait for an event. Zero is 3 minutes.
 	Timeout time.Duration
-	// Gateway, where set, is the model gateway Session's model.baseUrl reaches: interface 5's
-	// gatewayfake, which records each model call. ModelBot is a bot it issues tokens for, and
-	// WriteModelToken writes a token to Session's model.tokenFile as the bot's process writes it.
-	// MODEL-1 runs only with all three.
-	Gateway         *gatewayfake.Gateway
-	ModelBot        gateway.TokenRequest
-	WriteModelToken func(token string) error
-	// GatewayTrust, where set, is the PEM root Gateway's certificate chains to, and WriteModelTrust
-	// writes roots to Session's model.trustFile as the bot's process writes them. MODEL-2 runs only
-	// with both, MODEL-1's three, and a Session whose model.trustFile is set. The suite writes
-	// GatewayTrust back before each case ends.
-	GatewayTrust    []byte
-	WriteModelTrust func(roots []byte) error
+	// Listener, where set, is the egress gateway's LLM listener Session's model.baseUrl reaches:
+	// llmfake's, which records each model request with the workspace whose placeholder it carried, and
+	// WriteModelKey writes a placeholder to Session's model.keyFile as the bot's process writes it.
+	// MODEL-1 runs only with both.
+	Listener      *llmfake.Listener
+	WriteModelKey func(key string) error
 	// Tools, where set, is the MCP server stub every tool of Session reaches, each at a path of its
 	// own, and WriteToolToken writes a token to a tool's tokenFile as the bot's process writes it.
 	// TOOL-1 runs only with both, and a Session that names a tool.

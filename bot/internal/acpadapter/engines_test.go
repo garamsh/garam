@@ -50,7 +50,7 @@ func TestEngines_PassTheConformanceSuite(t *testing.T) {
 			providerServer := httptest.NewServer(provider)
 			t.Cleanup(providerServer.Close)
 			files := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(files, "model-token"), []byte("model-token"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(files, "model-key"), []byte("model-key"), 0o600))
 			version := acpadapter.Version(t.Context(), profile)
 			assert.NotEqual(t, "unknown", version)
 			adapter := httptest.NewServer(acpadapter.New(acpadapter.Config{
@@ -61,7 +61,7 @@ func TestEngines_PassTheConformanceSuite(t *testing.T) {
 			spec := v1alpha1.SessionSpec{
 				Bot:          v1alpha1.Bot{Name: "bot"},
 				Instructions: "Answer in one word.",
-				Model:        v1alpha1.Model{BaseURL: providerServer.URL, TokenFile: filepath.Join(files, "model-token"), Name: model},
+				Model:        v1alpha1.Model{BaseURL: providerServer.URL, KeyFile: filepath.Join(files, "model-key"), Name: model},
 				WorkingDir:   t.TempDir(),
 			}
 
@@ -90,7 +90,7 @@ func TestEngines_PassTheConformanceSuite(t *testing.T) {
 				calls := provider.seen()[before:]
 				require.NotEmpty(t, calls)
 				for _, call := range calls {
-					assert.Equal(t, "model-token", call.key, "the proxy put the model token in place of the placeholder")
+					assert.Equal(t, "model-key", call.key, "the proxy put the model's key in place of the harness's placeholder")
 				}
 				require.NotEmpty(t, tools.Requests(), "the engine reached the session's tool")
 				for _, request := range tools.Requests() {

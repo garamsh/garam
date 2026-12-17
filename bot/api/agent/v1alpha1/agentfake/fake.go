@@ -72,10 +72,8 @@ type caller struct {
 }
 
 // WithModel has each task first call the session's model once, at model.baseUrl's Messages path, with
-// the token of model.tokenFile, which readFile reads as the workspace holds it, read again for each
-// call (MODEL-1). Where the session gives model.trustFile, readFile reads it for each call too, and
-// the call verifies the gateway against its roots alone (MODEL-2); client is used otherwise. A call
-// that fails fails its task.
+// the key of model.keyFile, which readFile reads as the workspace holds it, read again for each call
+// (MODEL-1), and client. A call that fails fails its task.
 func (a *Adapter) WithModel(readFile func(path string) ([]byte, error), client *http.Client) *Adapter {
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
@@ -134,7 +132,7 @@ func (m *caller) initialize(tool v1alpha1.Tool) error {
 
 // call makes a task's one model call (MODEL-1).
 func (m *caller) call(spec v1alpha1.Model) error {
-	token, err := m.readFile(spec.TokenFile)
+	key, err := m.readFile(spec.KeyFile)
 	if err != nil {
 		return err
 	}
@@ -143,14 +141,10 @@ func (m *caller) call(spec v1alpha1.Model) error {
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
+	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(key)))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Anthropic-Version", "2023-06-01")
-	client, err := m.clientFor(spec.TrustFile)
-	if err != nil {
-		return err
-	}
-	response, err := client.Do(request)
+	response, err := m.client.Do(request)
 	if err != nil {
 		return err
 	}
@@ -161,8 +155,8 @@ func (m *caller) call(spec v1alpha1.Model) error {
 	return nil
 }
 
-// clientFor is the client of a call: one that trusts trustFile's roots alone where it is given, read
-// now (MODEL-2, TOOL-2), and m.client otherwise.
+// clientFor is the client of a tool's call: one that trusts trustFile's roots alone where it is given,
+// read now (TOOL-2), and m.client otherwise.
 func (m *caller) clientFor(trustFile string) (*http.Client, error) {
 	if trustFile == "" {
 		return m.client, nil

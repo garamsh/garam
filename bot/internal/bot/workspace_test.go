@@ -219,8 +219,8 @@ func TestWorkspace_AcquiresTheWorkspaceWritesItsTokensAndDialsTheAdapter(t *test
 	require.True(t, adapter.Exists, "the adapter's token is written")
 	assert.Equal(t, written(w), string(adapter.Content), "the token the process holds is the one written")
 	assert.GreaterOrEqual(t, len(adapter.Content), 32, "at least 128 random bits (AUTH-1)")
-	model := p.file(uid, bot.ModelTokenPath)
-	assert.True(t, model.Exists && strings.HasPrefix(string(model.Content), "reference_model_"), "the model token is written")
+	model := p.file(uid, bot.ModelKeyPath)
+	assert.True(t, model.Exists && strings.HasPrefix(string(model.Content), "reference_placeholder_"), "the model token is written")
 	search := p.file(uid, bot.ToolTokenPath(tool))
 	assert.True(t, search.Exists && strings.HasPrefix(string(search.Content), "reference_tool_"), "the tool's token is written")
 	space, ready := w.Session()
@@ -318,7 +318,7 @@ func TestWorkspace_WritesItsTokensAgainAfterAnAcquireThatStartedTheWorkspace(t *
 	assert.True(t, adapter.Exists, "the acquire that started the workspace is followed by a write")
 	assert.Equal(t, written(w), string(adapter.Content))
 	assert.NotEqual(t, before, written(w), "a fresh adapter token")
-	assert.True(t, p.file(uid, bot.ModelTokenPath).Exists)
+	assert.True(t, p.file(uid, bot.ModelKeyPath).Exists)
 	assert.True(t, p.file(uid, bot.ToolTokenPath(tool)).Exists)
 	assert.Equal(t, workspace.PhaseRunning, w.Status().Phase)
 }
@@ -352,7 +352,7 @@ func TestWorkspace_WritesTheAdapterTokenAndWaitsForThePlacesGateway(t *testing.T
 
 	require.Eventually(t, func() bool { return w.Status().WaitingForGateway }, 10*time.Second, 5*time.Millisecond)
 	assert.True(t, p.file(uid, agent.TokenPath).Exists, "the adapter's token is written while the session waits")
-	assert.False(t, p.file(uid, bot.ModelTokenPath).Exists, "no model token without an issuer")
+	assert.False(t, p.file(uid, bot.ModelKeyPath).Exists, "no model token without an issuer")
 	assert.Equal(t, string(access.CodeWaitingForGateway), w.Status().Refusal)
 	_, ready := w.Session()
 	assert.False(t, ready, "the session is not ready before its model and tool tokens are written")
@@ -363,7 +363,7 @@ func TestWorkspace_WritesTheAdapterTokenAndWaitsForThePlacesGateway(t *testing.T
 	_, ready = w.Session()
 	assert.True(t, ready, "control: the session is ready once they are")
 	assert.False(t, w.Status().WaitingForGateway)
-	assert.True(t, p.file(uid, bot.ModelTokenPath).Exists)
+	assert.True(t, p.file(uid, bot.ModelKeyPath).Exists)
 }
 
 func TestWorkspace_OfAUserLoginWithNoToolWritesTheAdapterTokenAloneAndAsksForNoSessionTokens(t *testing.T) {
@@ -396,7 +396,7 @@ func TestWorkspace_OfAUserLoginWithNoToolWritesTheAdapterTokenAloneAndAsksForNoS
 
 	require.Eventually(t, func() bool { _, ready := w.Session(); return ready }, 10*time.Second, 5*time.Millisecond)
 	assert.True(t, p.file(placed.UID, agent.TokenPath).Exists)
-	assert.False(t, p.file(placed.UID, bot.ModelTokenPath).Exists)
+	assert.False(t, p.file(placed.UID, bot.ModelKeyPath).Exists)
 	assert.False(t, w.Status().WaitingForGateway)
 }
 
@@ -431,7 +431,7 @@ func TestWorkspace_OfAUserLoginWritesTheModelTokenOfAWorkspaceThatNamesAModel(t 
 	require.Eventually(t, func() bool { _, ready := w.Session(); return ready }, 10*time.Second, 5*time.Millisecond)
 	space, _ := w.Session()
 	assert.Equal(t, reference.ModelBaseURL, space.Model.BaseURL)
-	assert.True(t, p.file(placed.UID, bot.ModelTokenPath).Exists)
+	assert.True(t, p.file(placed.UID, bot.ModelKeyPath).Exists)
 }
 
 // miraWithAWorkspace is mira with one attachment.
@@ -466,7 +466,7 @@ func TestRun_DrivesTheBotsWorkspaceWithNoGaramIdentityAndReportsItWithNoToken(t 
 	require.NoError(t, err)
 	adapter := p.file(uid, agent.TokenPath)
 	require.True(t, adapter.Exists)
-	for _, secret := range []string{string(adapter.Content), "reference_model_", "reference_tool_"} {
+	for _, secret := range []string{string(adapter.Content), "reference_placeholder_", "reference_tool_"} {
 		assert.NotContains(t, string(data), secret, "the status carries no token")
 	}
 	// The driver dials the adapter's port, which at the reference echoes and answers no interface 2.
@@ -547,11 +547,10 @@ func TestWorkspace_AnswersTheTokenOfAWriteThatFailedBesideTheOneWritten(t *testi
 }
 
 // trustingConnector stands in for a place's connector for TRUST-2 alone: it answers the workspace with the
-// model's trust and the tools it holds now, issues session tokens, and records each write, checking no
+// tools it holds now and their trust, issues session tokens, and records each write, checking no
 // credential.
 type trustingConnector struct {
 	mu     sync.Mutex
-	trust  string
 	tools  []access.Tool
 	writes [][]access.File
 }
@@ -560,12 +559,6 @@ func (c *trustingConnector) setTools(tools []access.Tool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.tools = tools
-}
-
-func (c *trustingConnector) setTrust(trust string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.trust = trust
 }
 
 func (c *trustingConnector) recorded() [][]access.File {
@@ -583,7 +576,7 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "" && (r.Method == http.MethodPut || r.Method == http.MethodGet):
 		_ = json.NewEncoder(w).Encode(access.Workspace{
 			Attachment: attachment, Phase: workspace.PhaseRunning, Tools: c.tools,
-			Model: access.Model{BaseURL: "https://gateway.example", Trust: c.trust},
+			Model: access.Model{BaseURL: "http://egress.example"},
 		})
 	case path == access.TokensSuffix:
 		tools := map[string]access.Token{}
@@ -591,7 +584,7 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			tools[t.Name] = access.Token{Token: "tool-token", ExpiresIn: 3600}
 		}
 		_ = json.NewEncoder(w).Encode(access.SessionTokens{
-			Model: access.Token{Token: "model-token", ExpiresIn: 3600}, Tools: tools,
+			Model: access.Token{Token: "model-key", ExpiresIn: 3600}, Tools: tools,
 		})
 	case path == access.FilesSuffix:
 		var files access.Files
@@ -601,20 +594,6 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
-}
-
-// trustOf answers the trust a write holds, and whether it holds the session's tokens.
-func trustOf(files []access.File) (string, bool) {
-	trust, tokens := "", false
-	for _, f := range files {
-		switch f.Path {
-		case bot.ModelTrustPath:
-			trust = string(f.Content)
-		case bot.ModelTokenPath:
-			tokens = true
-		}
-	}
-	return trust, tokens
 }
 
 // startTrusting runs a Workspace against c until the test ends.
@@ -695,7 +674,7 @@ func TestWorkspace_OfAUserLoginWritesASocketToolsTokenWithNoModelToken(t *testin
 	assert.Equal(t, "/run/garam-tools/hub", space.Tools[0].Socket)
 	assert.True(t, p.file(placed.UID, bot.ToolTokenPath("hub")).Exists, "the socket tool's token is written")
 	assert.False(t, p.file(placed.UID, bot.ToolTrustPath("hub")).Exists, "a socket tool has no trust")
-	assert.False(t, p.file(placed.UID, bot.ModelTokenPath).Exists)
+	assert.False(t, p.file(placed.UID, bot.ModelKeyPath).Exists)
 }
 
 func TestWorkspace_WritesEachToolsTrustToItsOwnFile(t *testing.T) {
@@ -749,50 +728,6 @@ func TestWorkspace_WritesNoTokensBesideAToolsTrustItDoesNotTake(t *testing.T) {
 		return slices.ContainsFunc(r.all(), func(e string) bool { return strings.Contains(e, "TRUST-1") })
 	}, 5*time.Second, 5*time.Millisecond, "a trust TRUST-1 does not take is not refused")
 	assert.NotContains(t, writtenFiles(c), bot.ToolTokenPath("search"))
-}
-
-func TestWorkspace_WritesTheModelsTrustWithEachWriteOfTokensFromAReadMadeForIt(t *testing.T) {
-	c := &trustingConnector{}
-	w, r := startTrusting(t, c)
-	first, next := selfSignedRoot(t), selfSignedRoot(t)
-	// lastWrite waits until the last write of the tokens holds want as the trust.
-	lastWrite := func(want string) {
-		t.Helper()
-		require.Eventually(t, func() bool {
-			found := false
-			for _, files := range c.recorded() {
-				if trust, tokens := trustOf(files); tokens {
-					found = trust == want
-				}
-			}
-			return found
-		}, 5*time.Second, 5*time.Millisecond, "no write of the tokens held the trust %q", want)
-	}
-	c.setTrust(first)
-	lastWrite(first)
-	space, ready := w.Session()
-	require.True(t, ready)
-	assert.Equal(t, first, space.Model.Trust, "the session's trust is not the one written")
-
-	c.setTrust(next)
-	w.Rewrite()
-	lastWrite(next)
-
-	c.setTrust("")
-	w.Rewrite()
-	lastWrite("")
-	before := len(c.recorded())
-
-	c.setTrust("not a root")
-	w.Rewrite()
-	require.Eventually(t, func() bool {
-		return slices.ContainsFunc(r.all(), func(e string) bool { return strings.Contains(e, "TRUST-1") })
-	}, 5*time.Second, 5*time.Millisecond, "a trust TRUST-1 does not take is not refused")
-	for _, files := range c.recorded()[before:] {
-		trust, tokens := trustOf(files)
-		assert.False(t, tokens, "the tokens are written beside a trust TRUST-1 does not take")
-		assert.NotEqual(t, "not a root", trust)
-	}
 }
 
 // selfSignedRoot is a root no server's certificate chains to.
@@ -857,7 +792,7 @@ func TestWorkspace_SendsEachFederatedToolsSubjectFromItsFileAndWaitsWhileItHasNo
 
 	require.Eventually(t, func() bool { return w.Status().WaitingForGateway }, 10*time.Second, 5*time.Millisecond,
 		"with no subject's file the call carries none, and the tool waits")
-	assert.False(t, p.file(uid, bot.ModelTokenPath).Exists)
+	assert.False(t, p.file(uid, bot.ModelKeyPath).Exists)
 
 	subject := filepath.Join(dir, "docs")
 	p.credential(subject, instance, "--audience", audience)

@@ -59,9 +59,20 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 
 // sendsOut reports whether a workspace of spec may send anything out: it has egress rules, or the
 // place gives a rule-less workspace the public network (NET-1), or the place is in developer mode,
-// where it sends anywhere.
+// where it sends anywhere, or it reaches its engine's login or the PC's egress gateway.
 func (p *Provider) sendsOut(spec v1alpha1.Spec) bool {
-	return p.cfg.Unsandboxed || len(spec.Egress) > 0 || p.cfg.PublicNetwork || p.reachesLogin(spec)
+	return p.cfg.Unsandboxed || len(spec.Egress) > 0 || p.cfg.PublicNetwork || p.reachesLogin(spec) || p.gatewayBot(spec) != ""
+}
+
+// gatewayBot is the Bot whose way through the PC's egress gateway a workspace of spec has: the one
+// its spec names where the provider has a gateway, and "" otherwise. Such a workspace has its proxy
+// whatever else it reaches, since the gateway serves its secrets' destinations and its model.
+func (p *Provider) gatewayBot(spec v1alpha1.Spec) string {
+	if p.cfg.EgressGateway == "" {
+		return ""
+	}
+
+	return spec.Labels[labelBotName]
 }
 
 // reachesLogin reports whether a workspace of spec runs on the person's login for its engine, and so

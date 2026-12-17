@@ -142,7 +142,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "일정의 회의실은 휴지통 밖에 있는 이 Cowork의 채팅방이어야 합니다.",
   "error.cowork.todo":
     "할 일은 예정, 진행 중, 대기, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
-  "error.cowork.accountable": "할 일의 책임은 봇이 아닌 사람이 집니다.",
+  "error.cowork.accountable": "할 일은 사람 또는 봇이 책임집니다.",
   "error.cowork.not_assignee": "할 일을 맡은 봇만 그 실행 기록을 남깁니다.",
   "error.cowork.run": "실행은 마침이나 실패이고, 짧은 메모를 남길 수 있습니다.",
   "error.cowork.view": "표, 보드, 캘린더, 목록 중에서 고르세요.",

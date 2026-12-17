@@ -128,7 +128,7 @@ func (c *connector) place(t *testing.T) Place {
 	}
 }
 
-// certificate is the connector's own certificate as PEM, which doubles as a root a model's trust can name.
+// certificate is the connector's own certificate as PEM, which doubles as a root a tool's trust can name.
 func (c *connector) certificate() []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.server.Certificate().Raw})
 }
@@ -194,13 +194,13 @@ func (c *connector) workspace(w http.ResponseWriter, read bool) {
 	if next.RetryAfter > 0 {
 		w.Header().Set(v1alpha1.HeaderRetryAfter, strconv.Itoa(next.RetryAfter))
 	}
-	tools := []v1alpha1.Tool{{Name: "search", URL: "https://tools.test/search"}}
+	tools := []v1alpha1.Tool{{Name: "search", URL: "https://tools.test/search", Trust: c.trust}}
 	if c.socket {
 		tools = append(tools, v1alpha1.Tool{Name: "hub", Socket: "/run/garam-tools/hub"})
 	}
 	reply(w, http.StatusOK, v1alpha1.Workspace{
 		Attachment: attachment, Phase: next.Phase,
-		Model: v1alpha1.Model{BaseURL: "https://gateway.test/", Trust: c.trust},
+		Model: v1alpha1.Model{BaseURL: "http://egress.test/"},
 		Tools: tools,
 	})
 }
@@ -209,7 +209,7 @@ func (c *connector) tokens(w http.ResponseWriter) {
 	c.issued++
 	n := strconv.Itoa(c.issued)
 	tokens := v1alpha1.SessionTokens{
-		Model: v1alpha1.Token{Token: "model-token-" + n, ExpiresIn: c.modelTTL},
+		Model: v1alpha1.Token{Token: "model-key-" + n, ExpiresIn: c.modelTTL},
 		Tools: map[string]v1alpha1.Token{"search": {Token: "search-token-" + n, ExpiresIn: c.toolTTL}},
 	}
 	if c.socket {

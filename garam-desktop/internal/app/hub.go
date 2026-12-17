@@ -243,14 +243,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	secrets, err = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		agent.ReservedEnvironmentName, append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
-			// its organization's decision included, and a bot on mvmd is given
-			// stand-ins (ADR-0296).
+			// its organization's decision included, and a bot whose requests
+			// go through the gateway is given stand-ins (ADR-0296, bot ADR
+			// 0096).
 			secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
 				answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
 				return answer == permission.AnswerAllow, err
 			}),
 			secret.WithStandIns(func(ctx context.Context, bot string) (bool, error) {
-				return onMvmd(ctx, parts.Daemon, bot)
+				return throughGateway(ctx, parts.Daemon, bot)
 			}))...)
 	if err != nil {
 		return Hub{}, err

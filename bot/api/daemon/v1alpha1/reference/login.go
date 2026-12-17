@@ -17,9 +17,13 @@ import (
 // LoginHarness is the one harness the reference place keeps a login for (LOGIN-1).
 const LoginHarness = "claude-code"
 
-// login is a harness's login with the reference's stand-in for the harness's own login: what its
-// check finds, the address its next session prints, and the code its current session takes. The code
-// lives here alone (LOGIN-7).
+// loginMessage is what the place's login says of itself: the stand-in engine keeps its login, which
+// the daemon does not read (LOGIN-2, bot ADR 0097).
+const loginMessage = "the engine keeps its own login, which the daemon does not read"
+
+// login is a harness's login with the reference's stand-in for the engine's own login command: the
+// address its next session prints and the code its current session takes. The code lives here alone
+// (LOGIN-7). The stand-in writes no login anywhere, and the daemon reads none (LOGIN-4).
 type login struct {
 	v1alpha1.Login
 	nextURL string
@@ -217,8 +221,9 @@ func (s *Server) botSlotLocked(bot string) *login {
 	return slot
 }
 
-// answerCode hands the stand-in harness the code of its current session, once (LOGIN-6). A refused
-// code leaves the login as it was (LOGIN-4).
+// answerCode hands the stand-in engine's login the code of its current session, once (LOGIN-6). The
+// session ends as the stand-in reports itself signed in or refuses the code, and the login is left as
+// it was either way, since the daemon reads none (LOGIN-2, LOGIN-4).
 func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 	var body v1alpha1.LoginCode
 	if err := decode(r, &body); err != nil {
@@ -249,14 +254,9 @@ func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Code != l.code {
-		s.endSessionLocked(l, v1alpha1.SessionFailed, "the harness refused the code")
+		s.endSessionLocked(l, v1alpha1.SessionFailed, "the engine's login refused the code")
 		answer(w, http.StatusOK, s.withSessionLocked(place, l))
 		return
-	}
-	now := s.now()
-	if l.Session.Bot == "" {
-		// A Bot's workspace carries its own login: the place's is not changed (LOGIN-11).
-		l.State, l.Account, l.CheckedAt, l.Message = v1alpha1.LoginLoggedIn, "reference@login.example", &now, ""
 	}
 	s.endSessionLocked(l, v1alpha1.SessionSucceeded, "")
 	answer(w, http.StatusOK, s.withSessionLocked(place, l))
@@ -294,32 +294,6 @@ func (s *Server) cancelSession(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, s.viewLocked(l))
 }
 
-// CheckLogin is a check of harness's login finding state, as the harness itself would report it
-// (LOGIN-2). unknown is a check that failed.
-func (s *Server) CheckLogin(harness, state string) error {
-	switch state {
-	case v1alpha1.LoginLoggedIn, v1alpha1.LoginMissing, v1alpha1.LoginExpired, v1alpha1.LoginUnknown:
-	default:
-		return errors.New("a check finds loggedIn, missing, expired or unknown")
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	l, ok := s.logins[harness]
-	if !ok {
-		return errors.New("the place keeps no login for this harness")
-	}
-	now := s.now()
-	l.State, l.CheckedAt, l.Account, l.Message = state, &now, "", ""
-	switch state {
-	case v1alpha1.LoginLoggedIn:
-		l.Account = "reference@login.example"
-	case v1alpha1.LoginUnknown:
-		l.Message = "the check failed"
-	}
-	s.changed(v1alpha1.ChangeLogin, harness)
-	return nil
-}
-
 // SetLoginURL sets the address the stand-in harness prints for harness's next session (LOGIN-5).
 func (s *Server) SetLoginURL(harness, address string) error {
 	s.mu.Lock()
@@ -332,12 +306,16 @@ func (s *Server) SetLoginURL(harness, address string) error {
 	return nil
 }
 
-// LoginCode is the code the stand-in harness takes for harness's session waiting for one.
-func (s *Server) LoginCode(harness string) (string, error) {
+// LoginCode is the code the stand-in engine's login takes for the session waiting for one: the place's
+// own where bot is empty, else bot's workspace sign-in (LOGIN-11).
+func (s *Server) LoginCode(harness, bot string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ageLoginsLocked()
 	l, ok := s.logins[harness]
+	if ok && bot != "" {
+		l, ok = s.botSlots[bot]
+	}
 	if !ok || l.Session == nil || l.Session.State != v1alpha1.SessionWaitingForCode {
 		return "", errors.New("no session of this harness waits for a code")
 	}

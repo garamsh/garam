@@ -427,7 +427,7 @@ test("a drawer's table, board and calendar show the fixed fields", async () => {
   expect(calendar.getAllByRole("heading")).toHaveLength(3);
 });
 
-test("a to-do given to a bot keeps the person accountable, shows its runs and is marked done", async () => {
+test("a to-do given to a bot keeps the bot accountable, shows its runs and is marked done", async () => {
   const space = agendaSample();
   show(space);
 
@@ -437,7 +437,7 @@ test("a to-do given to a bot keeps the person accountable, shows its runs and is
   fireEvent.change(screen.getByLabelText("Assignee"), {
     target: { value: "loa" },
   });
-  expect(screen.getByText("Accountable").nextSibling?.textContent).toBe("You");
+  expect(screen.getByText("Accountable").nextSibling?.textContent).toBe("Loa");
   button("Save");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.name === "Ship")?.todo?.assignee).toBe(
@@ -445,7 +445,7 @@ test("a to-do given to a bot keeps the person accountable, shows its runs and is
     ),
   );
   expect(space.nodes.find((n) => n.name === "Ship")?.todo?.accountable).toBe(
-    "owner",
+    "loa",
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));

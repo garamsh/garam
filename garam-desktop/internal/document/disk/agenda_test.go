@@ -62,7 +62,7 @@ func TestMySchedule_AndMyTodos_GatherTheWholeSpace(t *testing.T) {
 	undated := create(t, s, document.NodeDraft{Parent: "Work", Name: "Tidy", Type: document.NodeTodo})
 	due := create(t, s, document.NodeDraft{Name: "Receipts", Type: document.NodeTodo, Todo: &document.Todo{Assignee: "loa", Due: "2026-12-18"}})
 	done := create(t, s, document.NodeDraft{Name: "Filed", Type: document.NodeTodo, Todo: &document.Todo{Status: document.TodoDone}})
-	assert.Equal(t, "owner", due.Todo.Accountable, "the owner answers for what a bot does")
+	assert.Equal(t, "loa", due.Todo.Accountable, "the assignee answers for what it is given")
 
 	todos, err := s.MyTodos(t.Context())
 	require.NoError(t, err)

@@ -42,14 +42,14 @@ func serveOwned(t *testing.T) *reference.Server {
 	return daemon
 }
 
-func TestLogin_ReadsTheReferencePlacesLoginAsMissing(t *testing.T) {
+func TestLogin_ReadsTheReferencePlacesLoginAsUnknown(t *testing.T) {
 	serveOwned(t)
 
 	login, err := place.New(nil).Login(t.Context(), place.ClaudeCode)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.ClaudeCode, login.Harness)
-	assert.Equal(t, v1alpha1.LoginMissing, login.State)
+	assert.Equal(t, v1alpha1.LoginUnknown, login.State, "the daemon reads no login (LOGIN-2)")
 	assert.Nil(t, login.Session)
 }
 
@@ -62,14 +62,14 @@ func TestLogin_SignsInWithTheCodeTheHarnessTakes(t *testing.T) {
 	require.NotNil(t, started.Session)
 	assert.Equal(t, v1alpha1.SessionWaitingForCode, started.Session.State)
 	assert.True(t, strings.HasPrefix(started.Session.URL, "https://"))
-	code, err := daemon.LoginCode(place.ClaudeCode)
+	code, err := daemon.LoginCode(place.ClaudeCode, "")
 	require.NoError(t, err)
 
 	signed, err := client.AnswerLogin(t.Context(), place.ClaudeCode, started.Session.ID, code)
 
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.LoginLoggedIn, signed.State)
 	assert.Equal(t, v1alpha1.SessionSucceeded, signed.Session.State)
+	assert.Equal(t, v1alpha1.LoginUnknown, signed.State, "a sign-in the daemon only launched leaves the login unread (LOGIN-2)")
 }
 
 func TestLogin_ARefusedCodeFailsTheSessionAndIsInNoError(t *testing.T) {
@@ -82,7 +82,7 @@ func TestLogin_ARefusedCodeFailsTheSessionAndIsInNoError(t *testing.T) {
 	failed, err := client.AnswerLogin(t.Context(), place.ClaudeCode, started.Session.ID, code)
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionFailed, failed.Session.State)
-	assert.Equal(t, v1alpha1.LoginMissing, failed.State)
+	assert.Equal(t, v1alpha1.LoginUnknown, failed.State)
 
 	// The session took its one code (LOGIN-6).
 	_, err = client.AnswerLogin(t.Context(), place.ClaudeCode, started.Session.ID, code)

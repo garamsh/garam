@@ -12,15 +12,16 @@ import (
 )
 
 // A schedule and a to-do carry fixed fields beside the properties their
-// drawer gives them (ADR-0294), as an organization's do, whose rules
-// this file copies from garam-server's platform/internal/document/agenda.go: a schedule its time, its attendees and
-// the chat room it is held in, a to-do who does it, who answers for it,
-// where it stands, when it is due and what the bot doing it ran. Every
-// node of the type has them, so the home gathers the caller's own from
-// the whole space without knowing any drawer's fields. Two rules differ:
-// who a schedule or a to-do is for is a participant of the hub, named by
-// its ID, and the one person a personal space has is its owner, who
-// answers for every to-do in it.
+// drawer gives them (ADR-0294, ADR-0336), as an organization's do, whose
+// rules this file copies from garam-server's
+// platform/internal/document/agenda.go: a schedule its time, its
+// attendees and the chat room it is held in, a to-do who does it, who
+// answers for it, where it stands, when it is due and what the bot doing
+// it ran. Every node of the type has them, so the home gathers the
+// caller's own from the whole space without knowing any drawer's fields.
+// One rule differs: here who a schedule or a to-do is for, and who a
+// to-do keeps accountable, is a participant of the hub, named by its ID,
+// where the platform names a member or a bot by its GRN.
 
 // TodoStatus is where a to-do stands.
 type TodoStatus string
@@ -67,7 +68,7 @@ var (
 	ErrTodo = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.todo",
 		"a to-do node is planned, doing, waiting or done, is due on a YYYY-MM-DD date, and is assigned to a participant", nil)
 	ErrAccountable = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.accountable",
-		"a to-do keeps a person accountable: the owner, never a bot", nil)
+		"a to-do keeps a participant accountable: a person or a bot", nil)
 	ErrNotAssignee = errorx.NewWithCode(errorx.KindPermissionDenied, "cowork.not_assignee",
 		"only the bot a to-do is assigned to records a run on it", nil)
 	ErrRun = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.run",
@@ -96,8 +97,8 @@ type TodoRun struct {
 type Todo struct {
 	// Assignee is the participant doing it, by ID, if anyone.
 	Assignee string `json:"assignee,omitempty"`
-	// Accountable is the person who answers for it, which a bot never
-	// is: the owner.
+	// Accountable is the participant who answers for it, a person or a
+	// bot, the assignee by default (ADR-0336).
 	Accountable string     `json:"accountable"`
 	Status      TodoStatus `json:"status"`
 	// Due is a YYYY-MM-DD date, if it has one.
@@ -146,9 +147,10 @@ func (s Schedule) Valid() (Schedule, error) {
 }
 
 // Prepare checks a to-do editor wrote and answers it with its defaults
-// filled: planned where it names no status, and accountable the person
-// it names, else its assignee where that is a person, else editor. runs
-// are the runs it already has, which a write never changes.
+// filled: planned where it names no status, and accountable the
+// participant it names, else its assignee, a person or a bot alike, else
+// the editor (ADR-0336). runs are the runs it already has, which a write
+// never changes.
 func (t Todo) Prepare(editor string, runs []TodoRun) (Todo, error) {
 	if t.Status == "" {
 		t.Status = TodoPlanned
@@ -162,12 +164,12 @@ func (t Todo) Prepare(editor string, runs []TodoRun) (Todo, error) {
 		}
 	}
 	if t.Accountable == "" {
-		t.Accountable = editor
-		if IsPerson(t.Assignee) {
-			t.Accountable = t.Assignee
+		t.Accountable = t.Assignee
+		if t.Accountable == "" {
+			t.Accountable = editor
 		}
 	}
-	if !IsPerson(t.Accountable) {
+	if !named(t.Accountable) {
 		return Todo{}, ErrAccountable
 	}
 	if runs == nil {
@@ -288,8 +290,8 @@ func ApplyRun(cur Node, bot string, r TodoRun) (Node, error) {
 type Person struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Bot says the one is a bot, which a to-do keeps a person
-	// accountable for.
+	// Bot says the one is a bot, which a to-do can keep accountable
+	// for too (ADR-0336).
 	Bot bool `json:"bot"`
 	// You says the one is the person reading.
 	You bool `json:"you"`

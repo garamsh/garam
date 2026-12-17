@@ -102,7 +102,7 @@ A tool is an MCP server outside the workspace. The place adds the tool's own cre
     - **Why.** A bot may name any Secret of its namespace in `permissions.secrets`. Without the opt-in, a Bot that named a Secret beside a server of its own choosing would have the place send that Secret's value there, and any Bot of the namespace could use a Secret meant for another. The opt-in is the Secret owner's statement of where its value may go, and for whom. It starts strict, since loosening it later is a release, and tightening it would need a new version (§Versioning and compatibility).
   - **`federated`** presents a token of the bot's own identity at the place, issued for `audience`, as the subject token, and asks for `audience` and `scope`.
     - **The place's own audiences.** A reader MUST NOT issue a subject for an audience any service of its own place accepts, and MUST hold such a tool unavailable. At a cluster those are:
-      - `garam-workspace` (interface 7), `garam-connector` (interface 6), `garam-model-gateway` (interface 5) and `garam-tool-proxy` (interface 8);
+      - `garam-workspace` (interface 7), `garam-connector` (interface 6) and `garam-tool-proxy` (interface 8); the model gateway's `garam-model-gateway` left the list with interface 5, since no service of the place accepts it (bot ADR 0096);
       - the Kubernetes API server's own audiences, its `--api-audiences`, which default to its service account issuer.
 
       Otherwise a Bot could name one of them and have the place hand its own credential, or a token the API server takes, to the tool's issuer.

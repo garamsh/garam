@@ -149,8 +149,10 @@ type Report struct {
 
 // Login is a harness's login at the place (LOGIN-1). No member carries a credential (LOGIN-7).
 type Login struct {
-	Harness   string        `json:"harness"`
-	State     string        `json:"state"`
+	Harness string `json:"harness"`
+	State   string `json:"state"`
+	// Account and CheckedAt are what a daemon of a release before 0.23.0 found of its login store; a
+	// daemon of 0.23.0 reads no login and writes neither (LOGIN-2).
 	Account   string        `json:"account,omitempty"`
 	CheckedAt *time.Time    `json:"checkedAt,omitempty"`
 	Message   string        `json:"message,omitempty"`

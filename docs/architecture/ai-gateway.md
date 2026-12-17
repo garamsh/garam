@@ -32,9 +32,9 @@ billing govern garam's deployment at `ai.garam.sh`.
 ## Current decisions
 
 - **An interface with deployments** (ADR-0190). ai-gateway is
-  garam-bot's interface 5, whose specification is garam-bot's
-  `api/model-gateway/v1alpha1/README.md` (garam-bot ADR 0044, proposed
-  in garam-bot#1304). It is deployed:
+  garam-bot's interface 5, whose specification bot ADR 0096 retired
+  with garam's own model gateway (garam#3050; garam-bot ADR 0044,
+  proposed in garam-bot#1304). It is deployed:
   - at `ai.garam.sh`, garam's;
   - in an organization's environment: its cluster, or built into
     garam-bot at the place, where call content stays.

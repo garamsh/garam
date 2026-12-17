@@ -37,9 +37,9 @@ const usage = `usage: daemon-reference --dir DIR <subcommand> [arguments]
   tool pending BOT
   tool lapse
   credential AUDIENCE [--lifetime DURATION]
-  login check HARNESS STATE
   login url HARNESS URL
-  login code HARNESS
+  login code HARNESS [BOT]
+  login finish HARNESS [refused]
   denied-socket
   controller-socket
 `
@@ -157,7 +157,8 @@ type Done struct {
 	Done bool `json:"done"`
 }
 
-// CodeAnswer is what the login code subcommand prints: the code the stand-in harness takes.
+// CodeAnswer is what the login code subcommand prints: the code the stand-in engine's login takes, empty
+// where its login takes none and ends by itself (LOGIN-10).
 type CodeAnswer struct {
 	Code string `json:"code"`
 }
@@ -283,14 +284,11 @@ func (s *Server) control() http.Handler {
 		q := r.URL.Query()
 		done(w, s.FinishMessage(q.Get("bot"), q.Get("id"), q.Get("outcome"), q.Get("result")))
 	})
-	mux.HandleFunc("POST /login/check", func(w http.ResponseWriter, r *http.Request) {
-		done(w, s.CheckLogin(r.URL.Query().Get("harness"), r.URL.Query().Get("state")))
-	})
 	mux.HandleFunc("POST /login/url", func(w http.ResponseWriter, r *http.Request) {
 		done(w, s.SetLoginURL(r.URL.Query().Get("harness"), r.URL.Query().Get("url")))
 	})
 	mux.HandleFunc("POST /login/code", func(w http.ResponseWriter, r *http.Request) {
-		code, err := s.LoginCode(r.URL.Query().Get("harness"))
+		code, err := s.LoginCode(r.URL.Query().Get("harness"), r.URL.Query().Get("bot"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -515,18 +513,23 @@ func credential(ctx context.Context, dir string, args []string) (any, error) {
 
 func loginFixture(ctx context.Context, dir string, args []string) (any, error) {
 	switch {
-	case len(args) == 3 && args[0] == "check":
-		var answer Done
-		err := call(ctx, dir, http.MethodPost, "/login/check?"+url.Values{"harness": {args[1]}, "state": {args[2]}}.Encode(), nil, &answer)
-		return answer, err
 	case len(args) == 3 && args[0] == "url":
 		var answer Done
 		err := call(ctx, dir, http.MethodPost, "/login/url?"+url.Values{"harness": {args[1]}, "url": {args[2]}}.Encode(), nil, &answer)
 		return answer, err
-	case len(args) == 2 && args[0] == "code":
+	case (len(args) == 2 || len(args) == 3) && args[0] == "code":
+		query := url.Values{"harness": {args[1]}}
+		if len(args) == 3 {
+			query.Set("bot", args[2])
+		}
 		var answer CodeAnswer
-		err := call(ctx, dir, http.MethodPost, "/login/code?"+url.Values{"harness": {args[1]}}.Encode(), nil, &answer)
+		err := call(ctx, dir, http.MethodPost, "/login/code?"+query.Encode(), nil, &answer)
+		return answer, err
+	case (len(args) == 2 || (len(args) == 3 && args[2] == "refused")) && args[0] == "finish":
+		query := url.Values{"harness": {args[1]}, "refused": {strconv.FormatBool(len(args) == 3)}}
+		var answer Done
+		err := call(ctx, dir, http.MethodPost, "/login/finish?"+query.Encode(), nil, &answer)
 		return answer, err
 	}
-	return nil, usageError("login takes check HARNESS STATE, url HARNESS URL or code HARNESS")
+	return nil, usageError("login takes url HARNESS URL, code HARNESS [BOT] or finish HARNESS [refused]")
 }

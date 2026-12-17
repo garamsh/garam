@@ -1,6 +1,6 @@
 # Workspace access v1alpha1
 
-The normative specification of garam-bot's interface 7, workspace access, at version `v1alpha1`: the protocol by which a bot's process acquires its workspace from its execution place's connector, writes the workspace's token files, dials its agent's adapter, and obtains the session's model and tool tokens. The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. The schemas are `openapi.yaml` beside this file. The conformance tests are `conformance.md` beside this file.
+The normative specification of garam-bot's interface 7, workspace access, at version `v1alpha1`: the protocol by which a bot's process acquires its workspace from its execution place's connector, writes the workspace's token files, dials its agent's adapter, and obtains the session's model key and tool tokens. The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. The schemas are `openapi.yaml` beside this file. The conformance tests are `conformance.md` beside this file.
 
 ## Contents
 - Scope and implementations
@@ -25,7 +25,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
   - acquiring a workspace for one of the bot's declared attachments, and reading its state;
   - writing files under the token directory;
   - connections to interface 2's port;
-  - the session's short-lived model and tool tokens.
+  - the session's model key, the egress gateway's placeholder, and its short-lived tool tokens.
 
   It carries nothing else of interface 3: no exec, no read of a file, no snapshot and no delete. REACH-1 keeps it so.
 - **A host of Bots** (interface 9, ADR 0047) is a client too: one process for several bots, whose credential names the host instance, and each of whose parts names its bot in `Garam-Bot` (BOT-2).
@@ -52,7 +52,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 | `GET .../workspaces/{attachment}` | The workspace's state (WS-2) |
 | `PUT .../workspaces/{attachment}/files` | Write one or more files under the token directory (FILE-1) |
 | `GET .../workspaces/{attachment}/dial` with `Upgrade` | One connection to interface 2's port (DIAL-1) |
-| `POST .../workspaces/{attachment}/session-tokens` | The session's model and tool tokens (TOK-1) |
+| `POST .../workspaces/{attachment}/session-tokens` | The session's model key and tool tokens (TOK-1) |
 
 ## Answers and refusals
 
@@ -146,7 +146,7 @@ Interface 3's errors reach the client so:
   - `attachment`: the attachment's name;
   - `phase`: one of interface 3's phases;
   - `reason`: why it is pending, failed or unknown, and empty otherwise, but on a workspace its place stopped on its own, which is answered `stopped` with the place's reason (interface 3's LIFE-6, `egress-limit` for a Machine its host stopped for its egress). Release 0.8.0;
-  - `model`: `{"baseUrl": <url>, "trust": <PEM>}`, the model gateway this workspace reaches, and the roots its certificate chains to where TRUST-1 asks for them. It is absent where the bot's harness reaches its model by the place owner's own login, whose token TOK-1 does not answer (release 0.9.0);
+  - `model`: `{"baseUrl": <url>}`, the LLM listener of the place's egress gateway this workspace reaches its model at, which puts the route's own key in place of TOK-1's placeholder (bot ADR 0096). It is absent where the bot's harness reaches its model by the place owner's own login, whose token TOK-1 does not answer (release 0.9.0);
   - `tools`: an array, one per tool the bot may use, each `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}` at the tool proxy this workspace reaches, or `{"name": <tool>, "socket": <path>}` at a socket.
     - `trust` is the roots the tool proxy's certificate chains to, where TRUST-1 asks for them.
     - `socket` is the absolute, clean path in the workspace of the Unix socket a controller-mode tool is served at, its MCP endpoint at the socket's root, as interface 8's controller mode serves it (CTRL-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0.
@@ -155,10 +155,10 @@ Interface 3's errors reach the client so:
     - a controller-mode tool at a place that does not serve interface 8's controller mode, or that cannot bind its socket into this workspace;
     - a `secretRef` tool whose Secret does not opt in for its server (interface 1's TOOL-2);
     - a `federated` tool whose `audience` a service of the place's own accepts (TOK-1).
-- **TRUST-1.** Where the workspace's system roots do not verify the model gateway's certificate, `model.trust` MUST carry the roots it chains to, as `CheckTrust` takes them: one or more PEM `CERTIFICATE` blocks, `MaxTrustBytes`, 16 KiB, at most, and nothing else. Where they do, it MAY be absent. A server MUST NOT answer a root the gateway's chain does not end in.
-  - **A tool's `trust`** holds to the same rules for the tool proxy's certificate.
-  - **A root that replaces another** MUST be answered beside it for `TrustOverlap`, an hour, before the gateway or the tool proxy serves a chain ending in it. The root replaced stays in the answer while a chain ending in it is still served.
-  - **Why an hour.** A client writes the trust with its tokens (TRUST-2), at least every 40 minutes, so a new root reaches the workspace before the gateway's chain ends in it.
+- **TRUST-1.** Where the workspace's system roots do not verify the tool proxy's certificate, a tool's `trust` MUST carry the roots it chains to, as `CheckTrust` takes them: one or more PEM `CERTIFICATE` blocks, `MaxTrustBytes`, 16 KiB, at most, and nothing else. Where they do, it MAY be absent. A server MUST NOT answer a root the proxy's chain does not end in.
+  - **The model's `trust`,** the model gateway's roots of releases 0.3.0 to 0.10.0, is removed in release 0.11.0: the egress gateway's listener is reached as the place gives it. At a PC the roots the gateway makes for a workspace reach it outside this interface: the daemon's host sandbox puts them in the workspace's trusted roots (garam#3059).
+  - **A root that replaces another** MUST be answered beside it for `TrustOverlap`, an hour, before the tool proxy serves a chain ending in it. The root replaced stays in the answer while a chain ending in it is still served.
+  - **Why an hour.** A client writes the trust with its tokens (TRUST-2), at least every 40 minutes, so a new root reaches the workspace before the proxy's chain ends in it.
 - **WS-3.** While the phase is `pending`, the answer MUST carry `Retry-After`, and the client MUST NOT read again sooner. A client that is given none backs off from 1 second, doubling to 60.
 - **VER-2.** A client MUST read a phase it does not know as `unknown`.
 - **What the server deletes.** It deletes a workspace once the bot that owned it is gone, as the place decides it safely (at a cluster, garam-bot-operator ADR 0099). The client deletes nothing.
@@ -195,12 +195,12 @@ Interface 3's errors reach the client so:
 ## Session tokens
 
 - **TOK-1.** `POST .../session-tokens` answers `SessionTokens`:
-  - `model`: `{"token": <token>, "expiresIn": <seconds>}`, absent where the bot's harness reaches its model by the place owner's own login (interface 2's MODEL-1 `userLogin`), as a harness at a PC does (release 0.7.0) unless WS-1 names a model for its workspace, where the token is the one the place answers for that model (release 0.9.0);
+  - `model`: `{"token": <key>, "expiresIn": <seconds>}`, the model's key: the placeholder the place's model route gives this workspace, which the egress gateway's listener replaces with the route's own key, so the key never enters the workspace (bot ADR 0096). `expiresIn` is how long the client keeps it before it asks again, an hour at most, since the place may bind another route meanwhile. It is absent where the bot's harness reaches its model by the place owner's own login (interface 2's MODEL-1 `userLogin`), as a harness at a PC does (release 0.7.0) unless WS-1 names a model for its workspace (release 0.9.0);
   - `tools`: an object keyed by each tool name of WS-1's answer, each `{"token": <token>, "expiresIn": <seconds>}`.
 
-  Each token lives at most an hour, and grants nothing outside its own service and this bot's workspace.
-  - **The issuers.** The server obtains the tokens from the place's model gateway (interface 5) and tool proxy for the bot, and MUST NOT keep them past its answer. A controller-mode tool answered at a socket has its token from the place's own issuer (interface 8's CTRL-1).
-  - **No issuer.** A server with no issuer of a token its answer names MUST answer 503 `waiting_for_gateway`. An answer with no model token, of controller-mode tools at sockets alone, needs only the place's own issuer.
+  Each token lives at most an hour, and grants nothing outside its own service and this bot's workspace. The model's key grants nothing outside the egress gateway's listener for this workspace.
+  - **The issuers.** The server obtains the model's key from the place's binding of the bot's model route by name (bot ADR 0096) and the tool tokens from the place's tool proxy for the bot, and MUST NOT keep them past its answer. A controller-mode tool answered at a socket has its token from the place's own issuer (interface 8's CTRL-1).
+  - **No issuer.** A server with no issuer of a token its answer names, or no model route bound for a bot that reaches its model through the egress gateway, MUST answer 503 `waiting_for_gateway`. An answer with no model key, of controller-mode tools at sockets alone, needs only the place's own issuer.
   - **No view of the bot's tools yet.** Where the bot declares tools and the place holds no view yet of which it holds available, the server MUST answer 503 `waiting_for_gateway` with `Retry-After`, and no token is issued. A tool absent from a view the place holds is unavailable, and is not waited for. WS-1 and WS-2 wait the same way.
   - **The body.** The call carries no body, or `TokensRequest`, `{"subjects": {<tool>: <token>}}`.
     - **What a subject is.** For each tool WS-1's answer names `federated`, the client sends the bot's own token issued for that tool's `audience`. The server passes it to the tool proxy, which exchanges it at the tool's issuer (interface 8's FED-1).
@@ -212,9 +212,9 @@ Interface 3's errors reach the client so:
 
       At a cluster the server may check it as it checks the call's credential for CRED-2, verifying its signature against the API server's ServiceAccount issuer and keys and reading the live Pod it is bound to, whose name and uid must be the calling instance's. A TokenReview of the tool's audience is another way: the API server then verifies its signature, its audience and the Pod it is bound to, but admits a token naming the tool's audience among others and answers no `exp` or `iat`. Either way the server reads the JWT's `aud`, `exp` and `iat` itself, as it reads the call's credential for CRED-2, and refuses one that names more than one audience or that the bullets above refuse.
     - **What is refused.** A subject for a tool the answer does not name `federated`, or one the server does not take, MUST be answered 400 `invalid`, and no token is issued.
-    - **A federated tool with no subject.** The call MUST be answered 503 `waiting_for_gateway`, and no token is issued, the model's among them. A client of an earlier release sends none, and its bot waits as a bot with no issuer does.
+    - **A federated tool with no subject.** The call MUST be answered 503 `waiting_for_gateway`, and no token is issued, nor the model's key. A client of an earlier release sends none, and its bot waits as a bot with no issuer does.
     - **Keeping them.** The server MUST NOT keep a subject past its answer. A subject is a token, so SEC-1 binds it.
-  - **The place's own audiences.** The place MUST NOT issue a subject for an audience any service of its own accepts, and MUST hold such a tool unavailable (WS-1). At a cluster those are `garam-workspace` (this interface), `garam-connector` (interface 6), `controller-model-gateway` (interface 5) and `garam-tool-proxy` (interface 8), and the Kubernetes API server's own audiences, its `--api-audiences`, which default to its service account issuer. Otherwise a Bot could name one of them and have its own credential for that service sent to the tool's issuer.
+  - **The place's own audiences.** The place MUST NOT issue a subject for an audience any service of its own accepts, and MUST hold such a tool unavailable (WS-1). At a cluster those are `garam-workspace` (this interface), `garam-connector` (interface 6) and `garam-tool-proxy` (interface 8), and the Kubernetes API server's own audiences, its `--api-audiences`, which default to its service account issuer. Otherwise a Bot could name one of them and have its own credential for that service sent to the tool's issuer.
   - **The order.** A call is refused in this order, the first that applies answering:
     1. the body and its subjects, 400 `invalid`;
     2. a workspace not acquired, 404 `not_found`;
@@ -226,8 +226,7 @@ Interface 3's errors reach the client so:
 
     None of them takes from the bot's limit.
 - **TOK-2.** The client MUST write the tokens into the workspace's token files with FILE-1, and MUST obtain and write new ones before two thirds of the shortest `expiresIn` have passed. So none in the workspace is more than an hour old (interface 2's CRED-1).
-- **TRUST-2.** A client that gives its harness `model.trust` MUST write it into one file under `TokenDir` in each of TOK-2's writes, from a read of the workspace (WS-2) made for that write. Where the answer carries no trust, it writes none. A trust `CheckTrust` refuses MUST NOT be written, and the client writes no tokens with it. The trust is no secret, and interface 2's `model.trustFile` names its file to the adapter.
-  - **A tool's trust.** A client that gives its harness a tool's `trust` writes it the same way, one file for each tool, and interface 2's `tools[].trustFile` names it.
+- **TRUST-2.** A client that gives its harness a tool's `trust` MUST write it into one file for each tool under `TokenDir` in each of TOK-2's writes, from a read of the workspace (WS-2) made for that write. Where the answer carries no trust, it writes none. A trust `CheckTrust` refuses MUST NOT be written, and the client writes no tokens with it. The trust is no secret, and interface 2's `tools[].trustFile` names its file to the adapter. The model's trust of releases 0.3.0 to 0.10.0, which interface 2's `model.trustFile` named, is removed (TRUST-1).
 
 ## Limits
 
@@ -260,18 +259,19 @@ Interface 3's errors reach the client so:
   - change what a status means.
 
   A new version is served at a new path, beside the earlier one while clients move.
-- **An added member of an answer** is a release, as `model.trust` is (release 0.3.0), and a tool's `trust` and `federated` are (release 0.4.0). A client of an earlier release ignores it (T-2), and its workspace verifies the gateway against its system roots, as before. TRUST-2 binds only a client that reads it.
+- **An added member of an answer** is a release, as `model.trust` was (release 0.3.0), and a tool's `trust` and `federated` are (release 0.4.0). A client of an earlier release ignores it (T-2), and its workspace verifies the server against its system roots, as before. TRUST-2 binds only a client that reads it.
 - **A request body that an added answer member asks for** is a release, as TOK-1's `TokensRequest` is (release 0.4.0).
   - **No earlier server is sent one.** A client sends it only to a server whose answer names that member.
-  - **No earlier client loses a tool it had.** A tool answers `federated` only where its declaration names a `federated` credential, which no declaration before interface 1's release 0.2.0 does. A bot whose declaration names one waits, the model's token with its tools', until its client sends the subject, as TOK-1 states.
-- **A tool's `socket` and an answer with no model token** are release 0.7.0. A client of an earlier release would read a tool with no `url`, and session tokens with no model, so a server answers them only where its clients are of this release or later. At a PC its client is the daemon's host child, `garam-bot run` of the daemon's own build (garam-bot ADR 0063).
+  - **No earlier client loses a tool it had.** A tool answers `federated` only where its declaration names a `federated` credential, which no declaration before interface 1's release 0.2.0 does. A bot whose declaration names one waits, the model's key with its tools', until its client sends the subject, as TOK-1 states.
+- **A tool's `socket` and an answer with no model key** are release 0.7.0. A client of an earlier release would read a tool with no `url`, and session tokens with no model, so a server answers them only where its clients are of this release or later. At a PC its client is the daemon's host child, `garam-bot run` of the daemon's own build (garam-bot ADR 0063).
 - **`Garam-Bot`** is a release, 0.6.0, though BOT-2 requires it of some requests: it is required only with a host's credential, which a place issues only to a host of interface 9, so no client of an earlier release holds one. A single bot's request that carries no header is answered as before.
 - **CRED-2's single audience** is a tightening of release 0.4.0: a credential whose `aud` names the server's own audience with another is refused. A Kubernetes TokenRequest asked for the server's audience alone gives exactly that, so no conforming client relies on a credential of several.
-- **The wait for a view of the bot's tools** of WS-1, WS-2 and TOK-1 is a tightening of release 0.5.0: a server that answered such a bot no tools and its model token alone answers 503 `waiting_for_gateway` with `Retry-After`, which every client of an earlier release already waits on (REN-1).
+- **The wait for a view of the bot's tools** of WS-1, WS-2 and TOK-1 is a tightening of release 0.5.0: a server that answered such a bot no tools and its model key alone answers 503 `waiting_for_gateway` with `Retry-After`, which every client of an earlier release already waits on (REN-1).
 - **A new requirement of the server** that no conforming client relies on, a tightening, is a release, as FILE-1's refusal of a link at any component is (release 0.2.0). One a client must act on is a new version.
-- **A model at a PC** is release 0.9.0: WS-1 names a model only where TOK-1 answers its token, and a client that reaches its model by the place owner's login uses the model WS-1 names where it names one, with TOK-1's token. At a PC the daemon named one only for a workspace that bound a model API's key at mvmd's LLM gateway (interface 12's LINK-6), which interface 12's release 0.22.0 removes, so it names none now. A client of an earlier release ignores the model at a PC and runs on the owner's login, as it did; its client is the daemon's host child of the daemon's own build.
+- **A model at a PC** is release 0.9.0: WS-1 names a model only where TOK-1 answers its token, and a client that reaches its model by the place owner's login uses the model WS-1 names where it names one, with TOK-1's token. At a PC the daemon named one only for a workspace that bound a model API's key at mvmd's LLM gateway (interface 12's LINK-6), which interface 12's release 0.22.0 removes. It now names the egress gateway's listener, with the key's placeholder in TOK-1, for a workspace whose Bot the desktop gave a model key of its harness's model API at the gateway and that declares no subscription (garam#3059). A client of an earlier release ignores the model at a PC and runs on the owner's login, as it did; its client is the daemon's host child of the daemon's own build.
 - **A stop by the place** of WS-1 is release 0.8.0: a server answers a workspace its place stopped on its own `stopped` with the place's reason, and starts it no longer. A client of an earlier release reads it as any stopped workspace and acquires it again, which a server of this release answers the same, so it waits as it does for a pending one; a client of this release learns why it waits from `reason`.
 - **A start on a word** of WS-1 is release 0.10.0: a server starts a workspace its place stopped on its own where the Bot's `spec.workspaceStart` is after the stop, and leaves it stopped otherwise, as before. No member is added, and a client reads the started workspace as any other.
+- **The egress gateway** is release 0.11.0 (bot ADR 0096): WS-1's `model.baseUrl` is the gateway's LLM listener, TOK-1's `model` is the placeholder of the place's model route, and `model.trust` is removed. The removal is made before the first release, where the rule above would otherwise ask a new version: no place runs interface 5's model gateway any more, so no server had a trust to answer, and every client is built in this repository. A client of an earlier release writes the placeholder as it wrote the model's token, and its harness sends it to the listener as it sent the token to the gateway.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.
@@ -280,6 +280,6 @@ Interface 3's errors reach the client so:
 
 - **The rest of an attachment.** This release serves an attachment by `template` with the `Bot` lifetime and `Exclusive` access. A `ref` to a Workspace object, `SharedRead` access and the `Session` lifetime are refused (WS-1). ADR 0050 decides a release that serves a `ref` held `Exclusive` (garam-bot#1361). `SharedRead` stays refused, since interface 3 has no read of one workspace from another, and so does `Session`.
 - **A bot's own egress.** Its `permissions.egress` names hosts, which the server does not resolve into interface 3's prefixes in this release. The daemon gives a bot that declares none no network, and one that declares any the place's rule where the place allows internet, and says in the bot's status that the hosts are not enforced.
-- **The issuers' wire.** The server obtains a model token by interface 5's issue surface and a tool token by interface 8's (ADR 0045). How a server at a PC and a mvmd host reaches them is decided with the daemon.
+- **The issuers' wire.** The server obtains a tool token by interface 8's issue surface (ADR 0045), and the model's key from the place's binding of a model route, which garam#2715 builds at a cluster. How a server at a PC and a mvmd host reaches them is decided with the daemon.
 - **A credential at a PC and a mvmd host** is decided with the daemon, as interface 6's is (ADR 0039).
 - **Several workspaces for one bot.** A client drives its first attachment. Whether interface 2 reaches more than one is not decided.

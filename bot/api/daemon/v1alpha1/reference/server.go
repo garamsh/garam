@@ -146,8 +146,8 @@ func New(opts Options) *Server {
 		fifos:      map[string]bool{},
 		tools:      newTools(),
 	}
-	checked := s.now()
-	s.logins[LoginHarness] = &login{Login: v1alpha1.Login{Harness: LoginHarness, State: v1alpha1.LoginMissing, CheckedAt: &checked}}
+	// The place runs the stand-in engine's sign-in and reads no login, so its state is unknown (LOGIN-2).
+	s.logins[LoginHarness] = &login{Login: v1alpha1.Login{Harness: LoginHarness, State: v1alpha1.LoginUnknown, Message: loginMessage}}
 	s.start()
 	return s
 }

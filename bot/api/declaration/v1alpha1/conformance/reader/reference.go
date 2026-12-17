@@ -21,7 +21,7 @@ func (r ReferenceReader) Readers() Readers {
 }
 
 // placeAudiences are the audiences the services of a cluster place accept (TOOL-2).
-var placeAudiences = []string{"garam-workspace", "garam-connector", "garam-model-gateway", "garam-tool-proxy"}
+var placeAudiences = []string{"garam-workspace", "garam-connector", "garam-tool-proxy"}
 
 // Resolve implements SecretResolver.
 func (ReferenceReader) Resolve(_ context.Context, w World, bot v1alpha1.Bot, ref v1alpha1.SecretKeyRef) ([]byte, bool) {

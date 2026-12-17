@@ -1,7 +1,7 @@
 // Package harnessproxy is the loopback proxy an adapter of the agent interface, v1alpha1
-// (api/agent/v1alpha1), points its harness at for the model gateway and each tool server: the proxy
-// reads the token file for each request it forwards, as MODEL-1 and TOOL-1 ask, where a harness
-// reads a credential once or on a timer.
+// (api/agent/v1alpha1), points its harness at for the egress gateway's LLM listener and each tool
+// server: the proxy reads the key or token file for each request it forwards, as MODEL-1 and TOOL-1
+// ask, where a harness reads a credential once or on a timer.
 package harnessproxy
 
 import (
@@ -18,12 +18,15 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/garamsh/garam/bot/api/egresssocket"
 )
 
 // Proxy is a loopback-only reverse proxy of one upstream. It exists because a harness reads a
-// credential once, or on a timer, and the interface asks for the token file at each request
+// credential once, or on a timer, and the interface asks for the key or token file at each request
 // (MODEL-1, TOOL-1): the harness is pointed at the proxy, which reads the file for every request
 // it forwards and sets the Authorization header itself.
 //
@@ -34,10 +37,10 @@ type Proxy struct {
 	upstream  *url.URL
 	tokenFile string
 	// trustFile, where set, holds the roots the upstream's certificate is verified against, alone,
-	// read for each request (MODEL-2). Empty, the system's roots verify it.
+	// read for each request (TOOL-2). Empty, the system's roots verify it.
 	trustFile string
 	// exact makes every request go to the upstream URL itself, as an MCP server is one URL. Else
-	// the request's path is appended to the upstream's, as a model gateway's base URL is.
+	// the request's path is appended to the upstream's, as the egress gateway's listener's base URL is.
 	exact bool
 	// socket, where set, is the Unix socket the upstream is served at, its endpoint at its root, which
 	// every request is sent to whatever the upstream URL's host names (TOOL-3); carrier reaches it.
@@ -58,9 +61,18 @@ type Proxy struct {
 // network reaches, as a request to it is sent to the socket alone.
 const socketUpstream = "http://localhost/"
 
-// Start listens on a port the kernel picks, on 127.0.0.1 only, and serves until close.
+// Start listens on a port the kernel picks, on 127.0.0.1 only, and serves until close. An upstream
+// of plain http at egresssocket.LLMHost, the PC's egress gateway's LLM listener, is reached through
+// the proxy the environment names, which sends it to the Bot's LLM socket (bot ADR 0096): that name
+// resolves nowhere else. Every other upstream is reached directly.
 func Start(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) (*Proxy, error) {
-	return listenProxy(&Proxy{tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log}, upstream)
+	p := &Proxy{tokenFile: tokenFile, trustFile: trustFile, exact: exact, log: log}
+	if u, err := url.Parse(upstream); err == nil && u.Scheme == "http" && strings.EqualFold(u.Host, egresssocket.LLMHost) {
+		carrier := transport.Clone()
+		carrier.Proxy = http.ProxyFromEnvironment
+		p.carrier = carrier
+	}
+	return listenProxy(p, upstream)
 }
 
 // StartSocket is a proxy of the MCP server at the Unix socket path, its endpoint the socket's
@@ -162,7 +174,7 @@ func clean(p string) bool {
 }
 
 // transport answers the transport a request is sent with: one that trusts the trust file's roots
-// alone, as the file holds them now, where the proxy has one, and transport otherwise (MODEL-2). A
+// alone, as the file holds them now, where the proxy has one, and transport otherwise (TOOL-2). A
 // file that changed gets a new one, and the one before it closes its idle connections.
 func (p *Proxy) transport() (http.RoundTripper, error) {
 	if p.carrier != nil {
@@ -208,10 +220,14 @@ var transport = &http.Transport{
 // sandbox sets, since its network has nothing but loopback and its proxy (ADR 0220).
 var proxyNames = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"}
 
-// EgressEnv is the adapter's proxy variables, to pass on to its harness so it and the tools it runs
-// reach what the workspace may reach. A proxy address that carries a user's name or password is
-// not passed on, since nothing that is a credential reaches the harness from the adapter's own
-// environment (MODEL-1).
+// trustNames are the variables that name the file of roots a workspace's tools trust, which the
+// host sandbox sets where the workspace reaches the PC's egress gateway, whose CA is among them.
+var trustNames = []string{"SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NODE_EXTRA_CA_CERTS"}
+
+// EgressEnv is the adapter's proxy variables and the variables that name the roots its tools trust,
+// to pass on to its harness so it and the tools it runs reach what the workspace may reach. A proxy
+// address that carries a user's name or password is not passed on, since nothing that is a
+// credential reaches the harness from the adapter's own environment (MODEL-1).
 func EgressEnv() []string {
 	var env []string
 	for _, name := range proxyNames {
@@ -223,6 +239,11 @@ func EgressEnv() []string {
 			continue
 		}
 		env = append(env, name+"="+value)
+	}
+	for _, name := range trustNames {
+		if value := os.Getenv(name); value != "" {
+			env = append(env, name+"="+value)
+		}
 	}
 
 	return env

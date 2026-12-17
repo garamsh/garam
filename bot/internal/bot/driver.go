@@ -321,11 +321,12 @@ func home(persona v1alpha1.Persona) *agent.Home {
 	return h
 }
 
-// spec is the session's spec: the Bot, its instructions, and the model and tools the workspace reaches,
-// each with the token file the workspace's tokens are written to. Where the place gives the model's or
-// a tool's trust, its file is named to an adapter that knows the member, of release 0.2.0 or later for
-// the model and 0.3.0 or later for a tool (MODEL-2, TOOL-2, WIRE-1); an earlier one verifies against
-// its system's roots. A tool at a socket is named to an adapter of 0.7.0 or later alone (TOOL-3).
+// spec is the session's spec: the Bot, its instructions, the egress gateway's listener the workspace
+// reaches its model at with the file its key is written to (MODEL-1), and the tools it reaches, each
+// with the token file its token is written to. An adapter of a release before 0.11.0 refuses the key
+// file (WIRE-1), so its session is refused rather than run on the model gateway it knew. Where the
+// place gives a tool's trust, its file is named to an adapter of 0.3.0 or later, which knows the member
+// (TOOL-2, WIRE-1); an earlier one verifies against its system's roots. A tool at a socket is named to an adapter of 0.7.0 or later alone (TOOL-3).
 // A service the place does not hold unavailable is named to an adapter that answers it, with its
 // token file (SVC-2 of interfaces 1 and 2).
 func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec {
@@ -333,7 +334,7 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 	spec := agent.SessionSpec{
 		Bot:          agent.Bot{Name: bot.Name},
 		Instructions: bot.Spec.Persona.Instructions,
-		Model:        agent.Model{BaseURL: space.Model.BaseURL, TokenFile: ModelTokenPath, Name: bot.Spec.Agent.Model},
+		Model:        agent.Model{BaseURL: space.Model.BaseURL, KeyFile: ModelKeyPath, Name: bot.Spec.Agent.Model},
 	}
 	if releaseAtLeast(info.SpecRelease, 0, 9) {
 		// The Bot's home holds its whole definition, as its declaration states it, and the session
@@ -344,9 +345,6 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		// An earlier adapter has no home to write the SOUL into, so its instructions begin with it
 		// (DEF-1, ADR 0074 decision 3).
 		spec.Instructions = strings.TrimSpace(soul + "\n\n" + spec.Instructions)
-	}
-	if space.Model.Trust != "" && releaseAtLeast(info.SpecRelease, 0, 2) {
-		spec.Model.TrustFile = ModelTrustPath
 	}
 	// A workspace that names a model has its harness reach it there, also at a PC, where an llm
 	// secret its Machine binds stands in for the owner's login (interface 12 LINK-6).

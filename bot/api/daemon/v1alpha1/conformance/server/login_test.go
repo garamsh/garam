@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -84,15 +85,102 @@ func sendCode(t *testing.T, harness, id, code string) answer {
 	return api(t, http.MethodPost, "/logins/"+harness+"/session/code", body)
 }
 
-// fixtureCode is the code the harness's login takes for its session waiting for one.
-func fixtureCode(t *testing.T, harness string) string {
+// fixtureCode is the code the engine's login takes for the session waiting for one: the place's own
+// where bot is empty, else bot's workspace sign-in (LOGIN-11). It is empty where the engine's login
+// takes no code and ends by itself (LOGIN-10).
+func fixtureCode(t *testing.T, harness, bot string) string {
 	t.Helper()
+	args := []string{"login", "code", harness}
+	if bot != "" {
+		args = append(args, bot)
+	}
 	var answer struct {
 		Code string `json:"code"`
 	}
-	require.NoError(t, json.Unmarshal(run(t, "login", "code", harness), &answer))
-	require.NotEmpty(t, answer.Code)
+	require.NoError(t, json.Unmarshal(run(t, args...), &answer))
 	return answer.Code
+}
+
+// finishSession has the person finish harness's own session, which waits at its address, and answers
+// the session once it has ended. Where the engine's login takes a code the person pastes the one it
+// shows (LOGIN-6), a wrong one where refused; where it takes none the person finishes at the address
+// and the engine's login ends by itself (LOGIN-10), reporting no sign-in where refused.
+func finishSession(t *testing.T, harness string, session v1alpha1.LoginSession, refused bool) v1alpha1.LoginSession {
+	t.Helper()
+	if code := fixtureCode(t, harness, ""); code != "" {
+		if refused {
+			code += "-wrong"
+		}
+		got := sendCode(t, harness, session.ID, code)
+		require.Equal(t, http.StatusOK, got.status, got.raw)
+		return sessionOf(t, got)
+	}
+	args := []string{"login", "finish", harness}
+	if refused {
+		args = append(args, "refused")
+	}
+	run(t, args...)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		l := loginOf(t, harness)
+		require.NotNil(t, l.Session, "the session is the login's latest (LOGIN-1)")
+		require.Equal(t, session.ID, l.Session.ID, "LOGIN-1")
+		if !running(l.Session.State) {
+			return *l.Session
+		}
+		require.True(t, time.Now().Before(deadline), "the session did not end once its engine's login did (LOGIN-10): %s", l.Session.State)
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// running says whether a session's state is one of a session still running (LOGIN-3).
+func running(state string) bool {
+	return state == v1alpha1.SessionStarting || state == v1alpha1.SessionWaitingForCode || state == v1alpha1.SessionVerifying
+}
+
+// codeSession starts a session whose engine's login takes the code the person pastes (LOGIN-6), and
+// answers it with that code: the place's own session where its engine's login takes one, else the
+// session of a Bot's workspace (LOGIN-11). It skips against a place that runs neither.
+func codeSession(t *testing.T, harness string) (v1alpha1.LoginSession, string) {
+	t.Helper()
+	session := startSession(t, harness)
+	if code := fixtureCode(t, harness, ""); code != "" {
+		return session, code
+	}
+	api(t, http.MethodDelete, "/logins/"+harness+"/session", nil)
+	name := unique("signin")
+	putBot(t, name, "")
+	t.Cleanup(func() {
+		api(t, http.MethodDelete, "/logins/"+harness+"/session?bot="+name, nil)
+		api(t, http.MethodDelete, "/objects/Bot/"+name, nil)
+	})
+	body, err := json.Marshal(v1alpha1.LoginSessionStart{Bot: name})
+	require.NoError(t, err)
+	got := api(t, http.MethodPost, "/logins/"+harness+"/session", body)
+	if got.status != http.StatusCreated {
+		t.Skipf("the place's own sign-in takes no code, and the place signs no Bot's workspace in: %d %s", got.status, got.raw)
+	}
+	session = sessionOf(t, got)
+	require.Equal(t, v1alpha1.SessionWaitingForCode, session.State, "LOGIN-11")
+	code := fixtureCode(t, harness, name)
+	require.NotEmpty(t, code, "a Bot's workspace sign-in takes a code (LOGIN-11)")
+	return session, code
+}
+
+// sessionNamed is the session of id in harness's login: its own, or a Bot's (LOGIN-12).
+func sessionNamed(t *testing.T, harness, id string) v1alpha1.LoginSession {
+	t.Helper()
+	l := loginOf(t, harness)
+	if l.Session != nil && l.Session.ID == id {
+		return *l.Session
+	}
+	for _, session := range l.BotSessions {
+		if session.ID == id {
+			return session
+		}
+	}
+	require.Failf(t, "no session", "the login lists no session %s (LOGIN-1, LOGIN-12)", id)
+	return v1alpha1.LoginSession{}
 }
 
 // sessionOf is the session an answer's login carries.
@@ -119,45 +207,48 @@ func loginsAnswerEach(t *testing.T, _ string) {
 	assert.Equal(t, v1alpha1.ErrNotFound, noSession.code, "LOGIN-1")
 }
 
-func loginsReportTheCheck(t *testing.T, harness string) {
-	run(t, "login", "check", harness, v1alpha1.LoginLoggedIn)
-	for _, state := range []string{v1alpha1.LoginExpired, v1alpha1.LoginMissing, v1alpha1.LoginUnknown, v1alpha1.LoginLoggedIn} {
+// loginsReadNone holds LOGIN-2 since 0.23.0: the daemon reads no login, so each is `unknown` with no
+// account and no checkedAt, and a session that succeeds or fails changes none of that, though its
+// session's changes are changes of type login in the watch.
+func loginsReadNone(t *testing.T, harness string) {
+	for _, l := range loginList(t) {
+		assert.Equal(t, v1alpha1.LoginUnknown, l.State, "%s: the daemon reads no login (LOGIN-2)", l.Harness)
+		assert.Empty(t, l.Account, "%s: LOGIN-2", l.Harness)
+		assert.Nil(t, l.CheckedAt, "%s: LOGIN-2", l.Harness)
+	}
+	for _, refused := range []bool{false, true} {
 		cursor := stateOf(t).Cursor
-		run(t, "login", "check", harness, state)
-		l := loginOf(t, harness)
-		assert.Equal(t, state, l.State, "the login is what its check found (LOGIN-2)")
-		assert.NotNil(t, l.CheckedAt, "LOGIN-2")
-		if state != v1alpha1.LoginLoggedIn {
-			assert.Empty(t, l.Account, "an account is named only while logged in (LOGIN-1)")
+		ended := finishSession(t, harness, startSession(t, harness), refused)
+		want := v1alpha1.SessionSucceeded
+		if refused {
+			want = v1alpha1.SessionFailed
 		}
+		assert.Equal(t, want, ended.State, "LOGIN-4")
+		l := loginOf(t, harness)
+		assert.Equal(t, v1alpha1.LoginUnknown, l.State, "a session that ended %s reads no login (LOGIN-2, LOGIN-4)", ended.State)
+		assert.Empty(t, l.Account, "LOGIN-2")
+		assert.Nil(t, l.CheckedAt, "LOGIN-2")
 		c, got := changes(t, cursor, 0)
 		require.Equal(t, http.StatusOK, got.status, got.raw)
-		change, count := changeOf(c, v1alpha1.ChangeLogin, harness)
-		require.Equal(t, 1, count, "a check that changes the login is a login change (LOGIN-2, WATCH-2): %s", got.raw)
-		var value v1alpha1.Login
-		require.NoError(t, json.Unmarshal(change.Value, &value))
-		assert.Equal(t, state, value.State, "WATCH-2")
+		_, count := changeOf(c, v1alpha1.ChangeLogin, harness)
+		assert.Positive(t, count, "a session's change is a login change (LOGIN-2, WATCH-2): %s", got.raw)
 	}
 }
 
 func loginsSessionSignsIn(t *testing.T, harness string) {
-	run(t, "login", "check", harness, v1alpha1.LoginMissing)
 	session := startSession(t, harness)
 	assert.Regexp(t, uuid, session.ID, "LOGIN-3")
-	require.Equal(t, v1alpha1.SessionWaitingForCode, session.State, "a start is answered once the session waits for a code (LOGIN-4)")
+	require.Equal(t, v1alpha1.SessionWaitingForCode, session.State, "a start is answered once the session waits at its address (LOGIN-4)")
 	u, err := url.Parse(session.URL)
 	require.NoError(t, err)
 	assert.Equal(t, "https", u.Scheme, "LOGIN-5")
 	require.NotNil(t, session.ExpiresAt, "LOGIN-3")
-	assert.Equal(t, v1alpha1.LoginMissing, loginOf(t, harness).State, "a session leaves the login until it succeeds (LOGIN-4)")
-	got := sendCode(t, harness, session.ID, fixtureCode(t, harness))
-	require.Equal(t, http.StatusOK, got.status, got.raw)
-	ended := sessionOf(t, got)
-	assert.Equal(t, v1alpha1.SessionSucceeded, ended.State, "a code is answered once the session ends (LOGIN-6)")
+	ended := finishSession(t, harness, session, false)
+	assert.Equal(t, v1alpha1.SessionSucceeded, ended.State, "a session ends as the engine's login reports itself done (LOGIN-4, LOGIN-6, LOGIN-10)")
 	assert.Empty(t, ended.URL, "a url only while waiting for a code (LOGIN-3)")
-	l := loginOf(t, harness)
-	assert.Equal(t, v1alpha1.LoginLoggedIn, l.State, "a session that succeeds logs the place in (LOGIN-4)")
-	assert.Equal(t, ended, *l.Session, "a login carries its latest session (LOGIN-1)")
+	assert.Empty(t, ended.UserCode, "LOGIN-3")
+	assert.Nil(t, ended.ExpiresAt, "LOGIN-3")
+	assert.Equal(t, ended, *loginOf(t, harness).Session, "a login carries its latest session (LOGIN-1)")
 }
 
 func loginsRefuseASecondSession(t *testing.T, harness string) {
@@ -181,52 +272,46 @@ func loginsRefuseASecondSession(t *testing.T, harness string) {
 }
 
 func loginsTakeOneCode(t *testing.T, harness string) {
-	session := startSession(t, harness)
-	for label, code := range map[string]string{
+	session, code := codeSession(t, harness)
+	for label, bad := range map[string]string{
 		"an empty code":  "",
 		"a code of 1025": strings.Repeat("c", v1alpha1.MaxLoginCode+1),
 		"two lines":      "one\ntwo",
 	} {
-		got := sendCode(t, harness, session.ID, code)
+		got := sendCode(t, harness, session.ID, bad)
 		assert.Equal(t, http.StatusBadRequest, got.status, "%s: %s", label, got.raw)
 		assert.Equal(t, v1alpha1.ErrInvalidRequest, got.code, "%s (LOGIN-6)", label)
 	}
-	stale := sendCode(t, harness, "00000000-0000-4000-8000-000000000000", "a-code")
+	stale := sendCode(t, harness, "00000000-0000-4000-8000-000000000000", code)
 	assert.Equal(t, http.StatusConflict, stale.status, stale.raw)
 	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, stale.code, "a code names the current session (LOGIN-6)")
-	assert.Equal(t, v1alpha1.SessionWaitingForCode, loginOf(t, harness).Session.State, "a refused code leaves the session waiting (LOGIN-6)")
-	code := fixtureCode(t, harness)
+	assert.Equal(t, v1alpha1.SessionWaitingForCode, sessionNamed(t, harness, session.ID).State, "a refused code leaves the session waiting (LOGIN-6)")
 	// Control: the code of the current session is taken, once.
 	got := sendCode(t, harness, session.ID, code)
 	require.Equal(t, http.StatusOK, got.status, got.raw)
-	assert.Equal(t, v1alpha1.SessionSucceeded, sessionOf(t, got).State, "LOGIN-6")
+	assert.Equal(t, v1alpha1.SessionSucceeded, sessionNamed(t, harness, session.ID).State, "LOGIN-6")
 	repeated := sendCode(t, harness, session.ID, code)
 	assert.Equal(t, http.StatusConflict, repeated.status, repeated.raw)
 	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, repeated.code, "a session takes one code (LOGIN-6)")
 }
 
-func loginsRefusedCodeFails(t *testing.T, harness string) {
-	run(t, "login", "check", harness, v1alpha1.LoginExpired)
+func loginsRefusedSignInFails(t *testing.T, harness string) {
+	before := loginOf(t, harness)
 	session := startSession(t, harness)
-	right := fixtureCode(t, harness)
-	got := sendCode(t, harness, session.ID, right+"-wrong")
-	require.Equal(t, http.StatusOK, got.status, got.raw)
-	assert.Equal(t, v1alpha1.SessionFailed, sessionOf(t, got).State, "a code the harness refuses fails the session (LOGIN-6)")
-	assert.Equal(t, v1alpha1.LoginExpired, loginOf(t, harness).State, "a session that fails leaves the login as it was (LOGIN-4)")
-	retry := sendCode(t, harness, session.ID, right)
+	ended := finishSession(t, harness, session, true)
+	assert.Equal(t, v1alpha1.SessionFailed, ended.State, "a sign-in the engine refuses fails the session (LOGIN-4, LOGIN-6, LOGIN-10)")
+	assert.NotEmpty(t, ended.Message, "a failed session says why (LOGIN-3)")
+	assert.Equal(t, before.State, loginOf(t, harness).State, "a session that fails leaves the login as it was (LOGIN-4)")
+	retry := sendCode(t, harness, session.ID, "a-code")
 	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, retry.code, "a failed session takes no second code (LOGIN-6)")
-	// Control: a new session takes the right code.
-	again := startSession(t, harness)
-	got = sendCode(t, harness, again.ID, fixtureCode(t, harness))
-	require.Equal(t, http.StatusOK, got.status, got.raw)
-	assert.Equal(t, v1alpha1.SessionSucceeded, sessionOf(t, got).State)
-	assert.Equal(t, v1alpha1.LoginLoggedIn, loginOf(t, harness).State)
+	// Control: a new session signs in.
+	again := finishSession(t, harness, startSession(t, harness), false)
+	assert.Equal(t, v1alpha1.SessionSucceeded, again.State)
 }
 
 func loginsNeverAnswerTheCode(t *testing.T, harness string) {
 	cursor := stateOf(t).Cursor
-	session := startSession(t, harness)
-	code := fixtureCode(t, harness)
+	session, code := codeSession(t, harness)
 	require.Equal(t, http.StatusOK, sendCode(t, harness, session.ID, code).status)
 	for _, path := range []string{"/logins", "/logins/" + harness, "/state", "/changes?wait=0&after=" + cursor} {
 		got := api(t, http.MethodGet, path, nil)
@@ -252,12 +337,12 @@ func loginsAnswerHTTPSAlone(t *testing.T, harness string) {
 }
 
 func loginsRestartDropsTheSession(t *testing.T, harness string) {
-	run(t, "login", "check", harness, v1alpha1.LoginLoggedIn)
+	before := loginOf(t, harness)
 	session := startSession(t, harness)
 	run(t, "restart")
 	l := loginOf(t, harness)
 	assert.Nil(t, l.Session, "a restart drops every session (LOGIN-9)")
-	assert.Equal(t, v1alpha1.LoginLoggedIn, l.State, "the login outlives a restart (LOGIN-9)")
+	assert.Equal(t, before.State, l.State, "the login outlives a restart (LOGIN-9)")
 	late := sendCode(t, harness, session.ID, "a-code")
 	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, late.code, "LOGIN-9")
 	none := api(t, http.MethodDelete, "/logins/"+harness+"/session", nil)
@@ -293,7 +378,7 @@ func loginsAreTheOwnersAlone(t *testing.T, harness string) {
 	var state v1alpha1.State
 	got.unmarshal(t, &state)
 	assert.Empty(t, state.Logins, "a non-owner's state carries no login (T-5)")
-	run(t, "login", "check", harness, v1alpha1.LoginLoggedIn)
+	startSession(t, harness)
 	changed := do(t, controller.Socket, http.MethodGet, v1alpha1.Prefix+"/changes?wait=0&after="+state.Cursor, nil)
 	require.Equal(t, http.StatusOK, changed.status, changed.raw)
 	var changes v1alpha1.Changes
@@ -359,8 +444,8 @@ func putOther(t *testing.T) v1alpha1.Entry {
 
 // loginsRefuseABotSession holds LOGIN-11's refusals: a session names a Bot of a place that holds it,
 // for claude-code alone, and never together with an account, and a refusal starts no session. A
-// session that signs a Bot's workspace in needs a running workspace and Claude Code in it, and is held
-// by the daemon's own tests.
+// session that signs a Bot's workspace in runs Claude Code in it, which the fixture stands in for and
+// the daemon's own tests hold.
 func loginsRefuseABotSession(t *testing.T, _ string) {
 	for _, l := range loginList(t) {
 		path := "/logins/" + l.Harness + "/session"
@@ -390,7 +475,10 @@ func loginsListEveryBotSession(t *testing.T, harness string) {
 	names := []string{"signin-zed", "signin-ada"}
 	for _, name := range names {
 		putBot(t, name, "")
-		t.Cleanup(func() { api(t, http.MethodDelete, "/objects/Bot/"+name, nil) })
+		t.Cleanup(func() {
+			api(t, http.MethodDelete, path+"?bot="+name, nil)
+			api(t, http.MethodDelete, "/objects/Bot/"+name, nil)
+		})
 	}
 	listed := func() []v1alpha1.LoginSession { return loginOf(t, harness).BotSessions }
 	for _, session := range listed() {

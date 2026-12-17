@@ -179,7 +179,7 @@ func holdsAPlacesOwnAudienceUnavailable(t *testing.T, r Readers) {
 	if scope != "repo:read" {
 		t.Fatalf("TOOL-2: the exchange asked for the scope %q, not the tool's", scope)
 	}
-	for _, own := range []string{"garam-workspace", "garam-connector", "garam-model-gateway", "garam-tool-proxy", api} {
+	for _, own := range []string{"garam-workspace", "garam-connector", "garam-tool-proxy", api} {
 		issued, token, ok := call(own)
 		if ok {
 			t.Fatalf("TOOL-2: a federated tool of the place's own audience %q is available with %q", own, token)

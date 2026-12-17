@@ -55,7 +55,7 @@ export const coworkEn = {
   "cowork.addAttendee": "Add an attendee",
   "cowork.removeAttendee": "Remove {name}",
   "cowork.accountable": "Accountable",
-  "cowork.accountableHint": "A bot’s to-do keeps a person accountable",
+  "cowork.accountableHint": "The one it is assigned to answers for it",
   "cowork.complete": "Mark done",
   "cowork.runs": "Bot runs",
   "cowork.noRuns": "No bot has run it yet",

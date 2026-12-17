@@ -3070,7 +3070,7 @@ type CoworkNodeChange struct {
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
 	Schedule *CoworkSchedule `json:"schedule,omitempty"`
 
-	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
 	Todo *CoworkTodoDraft `json:"todo,omitempty"`
 
 	// Version The version the body was written over.
@@ -3094,7 +3094,7 @@ type CoworkNodeDraft struct {
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
 	Schedule *CoworkSchedule `json:"schedule,omitempty"`
 
-	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+	// Todo A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
 	Todo *CoworkTodoDraft `json:"todo,omitempty"`
 	Type *CoworkNodeType  `json:"type,omitempty"`
 }
@@ -3342,7 +3342,7 @@ type CoworkSharing struct {
 
 // CoworkTodo What a to-do node says of itself, beside its drawer's properties (ADR-0294).
 type CoworkTodo struct {
-	// Accountable The GRN of the member who answers for it, never a bot.
+	// Accountable The GRN of the member or bot who answers for it.
 	Accountable string `json:"accountable"`
 
 	// Assignee The GRN of the member or bot doing it.
@@ -3356,9 +3356,9 @@ type CoworkTodo struct {
 	Status CoworkTodoStatus `json:"status"`
 }
 
-// CoworkTodoDraft A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member: where absent, the assignee where a member, else the writer (ADR-0294).
+// CoworkTodoDraft A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
 type CoworkTodoDraft struct {
-	// Accountable The GRN of the member who answers for it, never a bot.
+	// Accountable The GRN of the member or bot who answers for it.
 	Accountable *string `json:"accountable,omitempty"`
 
 	// Assignee The GRN of the member or bot doing it.
@@ -8958,7 +8958,7 @@ type ClientInterface interface {
 
 	// RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8967,7 +8967,7 @@ type ClientInterface interface {
 
 	// RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15139,7 +15139,7 @@ func (c *Client) PostBotCoworkRoomMessage(ctx context.Context, org Org, register
 
 // RecordCoworkTodoRunWithBody Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes any type of body and a specified content type.
 //
@@ -15158,7 +15158,7 @@ func (c *Client) RecordCoworkTodoRunWithBody(ctx context.Context, org Org, regis
 
 // RecordCoworkTodoRun Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -32080,7 +32080,7 @@ type ClientWithResponsesInterface interface {
 
 	// RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32089,7 +32089,7 @@ type ClientWithResponsesInterface interface {
 
 	// RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 	//
-	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+	// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56110,7 +56110,7 @@ func (c *ClientWithResponses) PostBotCoworkRoomMessageWithResponse(ctx context.C
 
 // RecordCoworkTodoRunWithBodyWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -56125,7 +56125,7 @@ func (c *ClientWithResponses) RecordCoworkTodoRunWithBodyWithResponse(ctx contex
 
 // RecordCoworkTodoRunWithResponse Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
 //
-// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The member accountable for the to-do stays so (ADR-0294).
+// Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

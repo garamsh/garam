@@ -350,7 +350,8 @@ Responsibility documents:
   listener a machine identity authenticates on, what a bot
   presents to the browser-facing one, and how a first-party service
   acts in an organization
-- [grn-model.md](./grn-model.md) — the GRN resource naming model
+- [grn-model.md](./grn-model.md) — the GRN resource naming model, the
+  format's single reference
 - [api-surface.md](./api-surface.md) — the listeners garam serves on,
   what admits a caller to each, and what each one's specification is
   authoritative for
@@ -1139,12 +1140,11 @@ ADRs:
   worked-example answers 4 and 5 are superseded by 0142 and again by
   0149, and §5 and §13, on how the list of services is held, by 0143
 - [0142](./adr/0142-a-grn-names-its-organization-its-service-and-a-path-of-type-and-id-pairs-with-a-locator-the-service-reads.md)
-  — a GRN is `grn:<org>/<service>/<type>/<id>` with further `type/id`
-  pairs and an optional `#<locator>` the owning service reads, an RFC
-  3986 URI; the platform's types sit under `iam`, an identifier is
-  immutable and never reused, one grammar replaces the five-segment
-  form; supersedes 0001 in part, on the format and `default`, and 0141
-  in part, on the GRN forms of answers 4 and 5
+  — the GRN format, held as one reference in
+  [grn-model.md](./grn-model.md); an identifier is immutable and
+  never reused, one grammar replaces the five-segment form; supersedes
+  0001 in part, on the format and `default`, and 0141 in part, on the
+  GRN forms of answers 4 and 5
 - [0143](./adr/0143-a-service-is-declared-by-one-manifest-that-is-its-cedar-schema-and-garam-serves-what-the-manifests-say.md)
   — a service is declared by one manifest, its Cedar schema file
   `policy/schema/<service>.cedarschema` with one namespace (`Iam`,
@@ -2273,15 +2273,17 @@ ADRs:
   person accountable, status, due day) are nodes with fixed fields; the
   bot assigned a to-do records its runs on it; each Cowork home lists
   the person's own schedule and to-dos, and the views read the fixed
-  fields first; extends 0287 and 0290, amends 0291; accepted (#2886)
+  fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
+  superseded in part by 0336, on decision 2: the accountable may be a
+  bot and the default is the assignee
 - [0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
   — a bot finds, acts, wakes and remembers in Cowork through fifteen
   hub tools, in the personal Cowork as a participant and in its
   organization's as itself; a body links and mentions by markdown
   links, each bot keeps its own memory drawer that its owner reads, and
-  a mention, an assignment or a meeting's start wakes it, and its owner
-  answers for a to-do it writes; extends 0287 and 0290, amends 0294;
-  accepted (#2889)
+  a mention, an assignment or a meeting's start wakes it; extends 0287
+  and 0290, amends 0294; accepted (#2889); decision 6 (the owner
+  answers for a to-do it writes) superseded by 0336
 - [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — the gateway keeps a copy of an HTTP secret for each bot given and
   allowed it, taken back by deleting that copy; a bot on mvmd sends a
@@ -2298,7 +2300,9 @@ ADRs:
   person accountable, status, due day) are nodes with fixed fields; the
   bot assigned a to-do records its runs on it; each Cowork home lists
   the person's own schedule and to-dos, and the views read the fixed
-  fields first; extends 0287 and 0290, amends 0291; accepted (#2886)
+  fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
+  superseded in part by 0336, on decision 2: the accountable may be a
+  bot and the default is the assignee
 - [0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
   — a Cowork body links a node as `[name](node:<id>)` and mentions a
   person or a bot as `[@name](person:<id>)`, typed with `#` and `@` in
@@ -2502,3 +2506,8 @@ ADRs:
   sends nothing until the owner chooses to on an ask; supersedes
   ADR-0257 and ADR-0315, and ADR-0251, ADR-0271, ADR-0273, ADR-0323,
   ADR-0325 and ADR-0328 in part; accepted, built in garam (#2794)
+- [0336](./adr/0336-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
+  — a to-do's accountable is a participant, a person or a bot, and the
+  assignee answers by default, the writer where it is assigned to no
+  one; mine is unchanged; supersedes 0294 decision 2 and 0295
+  decision 6 in part; accepted (#2916)

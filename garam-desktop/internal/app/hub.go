@@ -24,6 +24,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -136,6 +137,9 @@ type HubParts struct {
 	// become.
 	Setup mvmd.Runner
 	Login string
+	// EgressDir is the folder of the egress gateway the app runs (bot ADR
+	// 0096); empty, the hub keeps no secret in a gateway.
+	EgressDir string
 }
 
 // DecisionMaxAgeVariable names the environment variable that sets
@@ -227,21 +231,27 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if now == nil {
 		now = time.Now
 	}
-	// The model usage mvmd's LLM gateway reports is kept in memory,
-	// read again from the event log at every start (ADR-0304).
+	// The model usage the egress gateway records is kept in memory, read
+	// from the gateway's records while the app runs (bot ADR 0096).
 	ledger := secret.NewLedger()
+	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
+	var gateway *egress.Gateway
+	if parts.EgressDir != "" {
+		gateway = egress.New(parts.EgressDir)
+		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
+	}
 	secrets, err = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
-		agent.ReservedEnvironmentName, secret.WithGateway(mvmd.NewGateway(hostRepository)), secret.WithUsage(ledger),
-		// A bot's copy in mvmd's egress gateway follows the permission
-		// check, its organization's decision included, and a bot on mvmd
-		// is given stand-ins (ADR-0296).
-		secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
-			answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
-			return answer == permission.AnswerAllow, err
-		}),
-		secret.WithStandIns(func(ctx context.Context, bot string) (bool, error) {
-			return onMvmd(ctx, parts.Daemon, bot)
-		}))
+		agent.ReservedEnvironmentName, append(gatewayOpts,
+			// A bot's copy in the egress gateway follows the permission check,
+			// its organization's decision included, and a bot on mvmd is given
+			// stand-ins (ADR-0296).
+			secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
+				answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
+				return answer == permission.AnswerAllow, err
+			}),
+			secret.WithStandIns(func(ctx context.Context, bot string) (bool, error) {
+				return onMvmd(ctx, parts.Daemon, bot)
+			}))...)
 	if err != nil {
 		return Hub{}, err
 	}
@@ -272,7 +282,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Connectors:    connected,
 		Secrets:       secrets,
 		Mvmd:          host,
-		LLMUsage:      NewLLMUsage(mvmd.NewEvents(hostRepository), ledger, slog.Default().With("component", "llm-usage")),
+		LLMUsage:      llmUsageOf(gateway, ledger),
 		Tools: bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 			registeredBots{registered}.Registered, bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 			bottool.WithApplications(applicationAsks{
@@ -343,4 +353,13 @@ func botEnvironment(ctx context.Context, secrets secret.Service, bot string) (ma
 		env[name] = string(value)
 	}
 	return env, nil
+}
+
+// llmUsageOf is the reading of gateway's records into ledger, and nil
+// where the hub runs no gateway.
+func llmUsageOf(gateway *egress.Gateway, ledger *secret.Ledger) *LLMUsage {
+	if gateway == nil {
+		return nil
+	}
+	return NewLLMUsage(gateway, ledger, slog.Default().With("component", "llm-usage"))
 }

@@ -95,46 +95,6 @@ export interface ChatBot {
 }
 
 /**
- * Cluster names a place the person's bots are placed: the default
- * cluster, which is the zero value, or a cluster the person registered
- * as an installation of their own (ADR-0254).
- */
-export interface Cluster {
-    /**
-     * Installation is the slug of the person's installation of the
-     * connector, empty for the default cluster.
-     */
-    "installation": string;
-
-    /**
-     * Instance is the identifier of the instance, empty for the default
-     * cluster.
-     */
-    "instance": string;
-
-    /**
-     * Name is what the person calls it.
-     */
-    "name": string;
-}
-
-/**
- * ClusterBot is a bot the person placed on their own instance of the
- * default cluster (ADR-0250).
- */
-export interface ClusterBot {
-    /**
-     * Name is the bot's name, which its declaration is found by.
-     */
-    "name": string;
-
-    /**
-     * Generation is 1 when placed and one more at every write.
-     */
-    "generation": number;
-}
-
-/**
  * FileContent is a file read: its media type and its bytes.
  */
 export interface FileContent {

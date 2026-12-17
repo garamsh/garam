@@ -2,7 +2,6 @@ package secret_test
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -32,8 +31,9 @@ type kept struct {
 	llm   *secret.LLM
 }
 
-// gateway is mvmd's egress gateway as a map. refuse fails every Put and
-// Delete; off is a PC whose gateway is not ready.
+// gateway is the egress gateway's table as a map, by the copy's name.
+// refuse fails every Set; off is a PC whose gateway is not ready;
+// deletes are the names each Set dropped, in order.
 type gateway struct {
 	held    map[string]kept
 	refuse  bool
@@ -43,25 +43,21 @@ type gateway struct {
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
 
-func (g *gateway) Put(_ context.Context, id string, v secret.Value, sites []string, llm *secret.LLM) error {
+func (g *gateway) Set(_ context.Context, copies []secret.Copy) error {
 	if g.refuse {
-		return errorx.New(errorx.KindInvalidArgument, "the gateway takes no site of "+id)
+		return errorx.New(errorx.KindInvalidArgument, "the gateway refused the table")
 	}
-	g.held[id] = kept{value: string(v), sites: slices.Clone(sites), llm: llm}
-	return nil
-}
-
-func (g *gateway) Delete(_ context.Context, id string) error {
-	if g.refuse {
-		return errors.New("the gateway did not answer")
+	next := map[string]kept{}
+	for _, c := range copies {
+		next[c.Binding.Gateway] = kept{value: string(c.Value), sites: slices.Clone(c.Binding.Sites), llm: c.LLM}
 	}
-	g.deletes = append(g.deletes, id)
-	delete(g.held, id)
+	for _, name := range slices.Sorted(maps.Keys(g.held)) {
+		if _, ok := next[name]; !ok {
+			g.deletes = append(g.deletes, name)
+		}
+	}
+	g.held = next
 	return nil
-}
-
-func (g *gateway) Held(context.Context) ([]string, error) {
-	return slices.Sorted(maps.Keys(g.held)), nil
 }
 
 // withGateway is a hub over a database of its own whose secrets keep
@@ -201,9 +197,9 @@ func TestGive_AnswersErrGatewayWhereTheGatewayRefusesTheCopy(t *testing.T) {
 
 	require.ErrorIs(t, err, secret.ErrGateway)
 	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
-	assert.Contains(t, err.Error(), "github for ann")
 	assert.NotContains(t, err.Error(), value)
 	assert.Equal(t, value, k.values["secret/github"], "the keyring keeps the value")
+	assert.Empty(t, g.held, "a refused table changes nothing the gateway kept")
 }
 
 func TestChange_PutsTheNewSitesWithTheValueTheKeyringHolds(t *testing.T) {
@@ -294,9 +290,9 @@ func TestBindings_AreEachAllowedBotsCopiesWithTheirStandIns(t *testing.T) {
 	assert.Len(t, secret.StandIn(added.ID, "ann"), len(secret.StandIn("x", "y")), "every stand-in is of one length")
 }
 
-// A model key's binding names its model API and no stand-in, which the
-// daemon draws for each Machine (bot ADR 0092).
-func TestBindings_OfAModelKeyNameItsModelAPIAndNoStandIn(t *testing.T) {
+// A model key's binding names its model API and the stand-in the bot's
+// engine sends the gateway's LLM listener as its key (bot ADR 0096).
+func TestBindings_OfAModelKeyNameItsModelAPIAndItsStandIn(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	secrets, _ := withGateway(t, g)
 	added := claude(t, secrets, "ann")
@@ -305,7 +301,8 @@ func TestBindings_OfAModelKeyNameItsModelAPIAndNoStandIn(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string][]secret.Binding{"ann": {{
-		Secret: added.ID, Gateway: secret.GatewayName(added.ID, "ann"), Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic,
+		Secret: added.ID, Gateway: secret.GatewayName(added.ID, "ann"), Placeholder: secret.StandIn(added.ID, "ann"),
+		Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic,
 	}}}, bound)
 }
 

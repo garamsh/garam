@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -638,6 +639,10 @@ func identifier(raw string) (string, error) {
 	}
 	return g.Identifier, nil
 }
+
+// lastSegment is the identifier at the end of the GRN g, what follows
+// its last slash.
+func lastSegment(g string) string { return g[strings.LastIndex(g, "/")+1:] }
 
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.

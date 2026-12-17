@@ -1852,6 +1852,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace plugins an organization's bot can be given. Requires the `member` role.
+         * @description The plugins the bot settings offer (garam#3002, garam-bot ADR 0098): garam's default list, under the registry the platform publishes it to, then the repositories the organization added with `putPluginReferences`. A default the template image already holds is `baked`: it is shown as included and never turned off. The list names repositories; `listPluginVersions` reads each one's versions. Where the platform names no registry for its defaults, the list holds the organization's own alone. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["listPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/plugin-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+         * @description Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+         */
+        put: operations["putPluginReferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/plugin-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one plugin repository's versions, newest first. Requires the `member` role.
+         * @description Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+         */
+        get: operations["listPluginVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bot-usage": {
         parameters: {
             query?: never;
@@ -1907,6 +1967,50 @@ export interface paths {
          * @description Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
          */
         post: operations["startBotWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a bot's workspace plugins and their state in each workspace. Requires `iam:bot.read` on the organization.
+         * @description The bot's declared `spec.plugins` (interface 1 PLUG-1), each with the states its place last reported of it in each workspace (PLUG-2, display data), and the restart asked for and the one observed (PLUG-3). `restartRequired` is whether a plugin waits for a restart asked after the latest one observed. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+         */
+        get: operations["getBotPlugins"];
+        /**
+         * Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+         * @description Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+         */
+        put: operations["putBotPlugins"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
+         * @description Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+         */
+        post: operations["restartBotWorkspaces"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2000,220 +2104,6 @@ export interface paths {
          * @description Sends the connector a delete at the declaration's next generation. The identifier is never placed again. A declaration already tombstoned answers 404. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
          */
         delete: operations["deleteInstanceDeclaration"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/installations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the installations the signed-in person holds.
-         * @description Ordered by GRN. It lists the person's installation of the default cluster too, once they placed a bot there (ADR-0250).
-         */
-        get: operations["listMyInstallations"];
-        put?: never;
-        /**
-         * Install an app for the signed-in person, as their own.
-         * @description Installs the app for the person under `grn:user-<id>/iam/installation/<app>` (ADR-0254): a person registers a cluster of their own by installing `garam-bot-connector`, then creating an instance of it. A person holds one installation of an app at most: a second answers 409. The app must be public and request no action, since a person's installation is decided by the person and no `permit` is written for it; one that requests actions answers 409. The platform's own apps (`garam-default-cluster`) are answered 403. The route names no person: the session does.
-         */
-        post: operations["createMyInstallation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/installations/{installation}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one of the signed-in person's installations.
-         * @description An installation of another owner answers 404.
-         */
-        get: operations["getMyInstallation"];
-        put?: never;
-        post?: never;
-        /**
-         * Uninstall an app the signed-in person installed.
-         * @description Deletes the installation with its instances, their keys and tokens. The installation of the default cluster is answered 403, as garam runs it.
-         */
-        delete: operations["deleteMyInstallation"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/installations/{installation}/instances": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the instances of one of the signed-in person's installations.
-         * @description Ordered by GRN.
-         */
-        get: operations["listMyInstances"];
-        put?: never;
-        /**
-         * Create an instance's record on the signed-in person's installation.
-         * @description Records that the installation has an instance, under an identifier garam mints in `grn:user-<id>/iam/instance/<id>`, and answers its one-time registration token as `createInstance` does for an organization (ADR-0254). An app whose instance setting is `none` answers 404, and one whose setting is `one` answers 409 while the installation holds its instance. The installation of the default cluster is answered 403.
-         */
-        post: operations["createMyInstance"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/installations/{installation}/instances/{instance}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one of the signed-in person's instances.
-         * @description An instance of another installation answers 404.
-         */
-        get: operations["getMyInstance"];
-        put?: never;
-        post?: never;
-        /**
-         * Remove an instance of the signed-in person's installation.
-         * @description Removes the record, which is what the instance authenticates as, so its keys and tokens go with it. An instance of the default cluster is answered 403.
-         */
-        delete: operations["deleteMyInstance"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/installations/{installation}/instances/{instance}/registration-token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Answer a new registration token for one of the signed-in person's instances.
-         * @description As `reissueInstanceRegistrationToken` does for an organization's instance: a new one-time token, answered once, spending any held. An instance of the default cluster is answered 403.
-         */
-        post: operations["reissueMyInstanceRegistrationToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/installations/{installation}/instances/{instance}/declarations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the declarations placed on one of the signed-in person's instances.
-         * @description The live declarations, in the order each was last written.
-         */
-        get: operations["listMyInstanceDeclarations"];
-        put?: never;
-        /**
-         * Place a new declaration on one of the signed-in person's instances.
-         * @description Places the object under an identifier garam draws. The instance is the person's own, so no policy is asked; the object is checked as `createInstanceDeclaration` checks one, and may name any namespace, as the person's own cluster accepts any (ADR-0254 decision 4). The installation must belong to an app that hosts bots.
-         */
-        post: operations["createMyInstanceDeclaration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/installations/{installation}/instances/{instance}/declarations/{declaration}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one live declaration on the signed-in person's instance.
-         * @description A tombstoned declaration answers 404.
-         */
-        get: operations["getMyInstanceDeclaration"];
-        /**
-         * Place a declaration on the signed-in person's instance under the identifier named, or its next generation.
-         * @description As `putInstanceDeclaration` does for an organization's instance.
-         */
-        put: operations["putMyInstanceDeclaration"];
-        post?: never;
-        /**
-         * Tombstone a declaration on the signed-in person's instance.
-         * @description As `deleteInstanceDeclaration` does for an organization's instance.
-         */
-        delete: operations["deleteMyInstanceDeclaration"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/default-cluster/declarations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the declarations the signed-in person placed on their own default-cluster instance.
-         * @description The live declarations on the person's own instance of the default cluster (ADR-0250), in the order each was last written. A person who has placed nothing has no instance and reads an empty list. The route names no person: the session does.
-         */
-        get: operations["listMyDeclarations"];
-        put?: never;
-        /**
-         * Place a new declaration on the signed-in person's own default-cluster instance.
-         * @description Places the object under an identifier garam draws, as `createInstanceDeclaration` does for an organization's instance. The first placement gives the person their default-cluster installation and instance. The object must name the namespace `user-<id>` of the person, which the connector applies it in. The person is the only one who decides it.
-         */
-        post: operations["createMyDeclaration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/default-cluster/declarations/{declaration}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read one live declaration the signed-in person placed. */
-        get: operations["getMyDeclaration"];
-        /**
-         * Place a declaration on the signed-in person's own instance under the identifier named, or its next generation.
-         * @description As `putInstanceDeclaration` does for an organization's instance.
-         */
-        put: operations["putMyDeclaration"];
-        post?: never;
-        /** Tombstone a declaration the signed-in person placed. */
-        delete: operations["deleteMyDeclaration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2699,7 +2589,7 @@ export interface paths {
         };
         /**
          * List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.
-         * @description Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name. A bot placed on a person's own cluster is that person's and is not listed.
+         * @description Every bot the organization placed on a cluster, its default cluster or one it connected, that the caller may chat with: a live declaration of kind `Bot` on an instance of the organization, each asked `iam:bot.chat` with the bot as the resource and kept where the decision allows it, so a forbid naming a bot, or a team or project the caller is in, leaves it out (ADR-0303). Each names where it runs: the instance, its name and whether it is the organization's default cluster. A chat to one is `postChatMessage` with the bot's GRN as `to`, which asks the same. Sorted by the instance's name, then the bot's namespace and name.
          */
         get: operations["listChatBots"];
         put?: never;
@@ -5429,10 +5319,8 @@ export interface components {
         Installation: {
             /** @example grn:acme/iam/installation/garam-bot-connector */
             grn: string;
-            /** @description The organization that owns it, empty where a person does. */
+            /** @description The organization that owns it. */
             orgGrn: string;
-            /** @description The person that owns it, absent where an organization does (ADR-0250, ADR-0254). */
-            userGrn?: string;
             appGrn: string;
             /** @description Tells this installation from an earlier one of the same app, which held the same GRN. */
             incarnation: string;
@@ -5446,14 +5334,6 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
-        };
-        /** @description What a person says to install an app for themselves (ADR-0254): the app's slug, and nothing of projects, which a person has none of. */
-        MyInstallationCreation: {
-            /**
-             * @description The slug of the app to install.
-             * @example garam-bot-connector
-             */
-            app: string;
         };
         InstallationCreation: {
             /**
@@ -5485,10 +5365,8 @@ export interface components {
              * @example cluster
              */
             kind: string;
-            /** @description The organization that owns it, empty where a person does. */
+            /** @description The organization that owns it. */
             orgGrn: string;
-            /** @description The person that owns it, absent where an organization does (ADR-0250, ADR-0254). */
-            userGrn?: string;
             /** @description The member that created the record. */
             createdBy: string;
             /** Format: date-time */
@@ -5795,6 +5673,116 @@ export interface components {
         };
         ModelKeyList: {
             keys: components["schemas"]["ModelKey"][];
+        };
+        PluginCatalog: {
+            plugins: components["schemas"]["PluginCatalogEntry"][];
+        };
+        /** @description One plugin the bot settings offer (garam#3002). */
+        PluginCatalogEntry: {
+            /** @description The Feature's id, the repository's last segment. */
+            id: string;
+            /** @description The plugin's OCI repository, `<registry>/<repository>`. */
+            repository: string;
+            /**
+             * @description Whether garam's list or the organization's names it.
+             * @enum {string}
+             */
+            source: "garam" | "organization";
+            /** @description Whether the template image already holds it: shown as included and never turned off. */
+            baked: boolean;
+            /** @description A short line by language, `en` and `ko`; garam's list alone carries one. */
+            description?: {
+                [key: string]: string;
+            };
+        };
+        PluginReferences: {
+            /** @description The organization's plugin repositories, `<registry>/<repository>`. */
+            repositories: string[];
+        };
+        PluginVersionList: {
+            repository: string;
+            /** @description Newest first; a release before its pre-releases. */
+            versions: components["schemas"]["PluginVersion"][];
+            /**
+             * Format: date-time
+             * @description When the versions were read from the registry.
+             */
+            readAt: string;
+            /** @description Whether the registry could not be read just now, so these are the last versions read. */
+            stale: boolean;
+        };
+        /** @description One tag of a plugin's repository, as its config blob describes it. */
+        PluginVersion: {
+            tag: string;
+            /** @description The manifest's digest, which a declaration pins. */
+            digest: string;
+            /** @description The Feature's id, which a declaration names the plugin by. */
+            name: string;
+            /** @description The Feature's version. */
+            version: string;
+            /** @description Whether the version is a release, a semantic version with no pre-release. */
+            stable: boolean;
+            /** @description Whether the plugin needs what a running workspace cannot be given, so it waits for a restart (PLUG-3). */
+            needsRestart: boolean;
+            /** @description The Feature's options as devcontainer-feature.json writes them, by name: each one's type, default, description and proposals. */
+            options?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description A bot's workspace plugins and their state (garam-bot ADR 0098). */
+        BotPlugins: {
+            plugins: components["schemas"]["BotPlugin"][];
+            /**
+             * Format: date-time
+             * @description When a restart of the bot's workspaces was last asked for.
+             */
+            workspaceRestart?: string;
+            /**
+             * Format: date-time
+             * @description The latest restart every workspace of the bot restarted for, as its place reported.
+             */
+            workspaceRestartObserved?: string;
+            /** @description Whether a plugin is `RestartRequired` in a workspace and no restart was asked since the latest one observed. */
+            restartRequired: boolean;
+        };
+        BotPlugin: {
+            /** @description The Feature's id. */
+            name: string;
+            /** @description The plugin's reference pinned by digest, `<repository>@sha256:…`. */
+            ref: string;
+            repository: string;
+            /** @description The tag the digest was resolved from. */
+            version: string;
+            options?: {
+                [key: string]: string;
+            };
+            enabled: boolean;
+            /** @description The plugin's state in each workspace, as the place last reported it. Display data. */
+            states: components["schemas"]["BotPluginState"][];
+        };
+        BotPluginState: {
+            /** @description The workspace's attachment name. */
+            attachment: string;
+            /** @description `Pulling`, `Applied`, `Disabled`, `RestartRequired` or `Failed`; a later release may add one, shown as it is. */
+            state: string;
+            digest?: string;
+            reason?: string;
+            message?: string;
+            /** Format: date-time */
+            since?: string;
+        };
+        BotPluginsWrite: {
+            plugins: components["schemas"]["BotPluginWrite"][];
+        };
+        /** @description One plugin to declare. `reference` names a repository and a tag (`<repository>:<tag>`), or a repository with the tag in `version`, or a digest already pinned. */
+        BotPluginWrite: {
+            reference: string;
+            /** @description The tag, where `reference` names none. */
+            version?: string;
+            options?: {
+                [key: string]: string;
+            };
+            enabled: boolean;
         };
         /** @description An organization's month of the default bot cluster (ADR-0237). */
         BotUsage: {
@@ -10407,6 +10395,97 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plugins, garam's first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginCatalog"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putPluginReferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginReferences"];
+            };
+        };
+        responses: {
+            /** @description The organization's repositories, as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginReferences"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPluginVersions: {
+        parameters: {
+            query: {
+                /** @description The plugin's OCI reference, `<registry>/<repository>`. A tag or a digest after it is ignored. */
+                reference: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repository's versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginVersionList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getBotUsage: {
         parameters: {
             query?: never;
@@ -10496,6 +10575,98 @@ export interface operations {
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's plugins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotPlugins"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putBotPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotPluginsWrite"];
+            };
+        };
+        responses: {
+            /** @description The bot's plugins, as declared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotPlugins"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    restartBotWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The word is written; the place restarts the workspaces when it reads it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10724,563 +10895,6 @@ export interface operations {
                 installation: components["parameters"]["installation"];
                 /** @description Instance identifier (the last GRN segment). */
                 instance: components["parameters"]["instance"];
-                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
-                declaration: components["parameters"]["declaration"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Declaration tombstoned. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listMyInstallations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The person's installations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Installation"][];
-                };
-            };
-            401: components["responses"]["Error"];
-        };
-    };
-    createMyInstallation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MyInstallationCreation"];
-            };
-        };
-        responses: {
-            /** @description The installation. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Installation"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    getMyInstallation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The installation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Installation"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    deleteMyInstallation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Installation deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listMyInstances: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The installation's instances. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instance"][];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    createMyInstance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InstanceCreation"];
-            };
-        };
-        responses: {
-            /** @description Instance created, with its registration token. */
-            201: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedInstance"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    getMyInstance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The instance. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Instance"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    deleteMyInstance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Instance deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    reissueMyInstanceRegistrationToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The registration token. */
-            201: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InstanceRegistrationToken"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listMyInstanceDeclarations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The instance's live declarations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeclarationList"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    createMyInstanceDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeclarationWrite"];
-            };
-        };
-        responses: {
-            /** @description The declaration as stored. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    getMyInstanceDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
-                declaration: components["parameters"]["declaration"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The declaration. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    putMyInstanceDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
-                declaration: components["parameters"]["declaration"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeclarationWrite"];
-            };
-        };
-        responses: {
-            /** @description The declaration's next generation, as stored. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            /** @description The declaration, placed. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    deleteMyInstanceDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description An installation's identifier, its app's slug. */
-                installation: components["parameters"]["installation"];
-                /** @description Instance identifier (the last GRN segment). */
-                instance: components["parameters"]["instance"];
-                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
-                declaration: components["parameters"]["declaration"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Declaration tombstoned. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listMyDeclarations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The person's live declarations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeclarationList"];
-                };
-            };
-            401: components["responses"]["Error"];
-        };
-    };
-    createMyDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeclarationWrite"];
-            };
-        };
-        responses: {
-            /** @description The declaration as stored. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    getMyDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
-                declaration: components["parameters"]["declaration"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The declaration. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    putMyDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
-                declaration: components["parameters"]["declaration"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeclarationWrite"];
-            };
-        };
-        responses: {
-            /** @description The declaration's next generation, as stored. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            /** @description The declaration, placed. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Declaration"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    deleteMyDeclaration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
                 /** @description A declaration's identifier: 1 to 128 letters, digits, `.`, `_` or `-`. */
                 declaration: components["parameters"]["declaration"];
             };

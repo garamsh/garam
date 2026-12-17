@@ -99,3 +99,30 @@ test("says the same in Korean", async () => {
     ),
   ).toBeDefined();
 });
+
+test("tells how to keep a bot running, in either language", async () => {
+  for (const [tongue, words] of [
+    [
+      "en",
+      "To keep a bot running, make it an organization bot (an organization of one will do).",
+    ],
+    ["ko", "계속 켜 두려면 조직 봇으로 만드세요(혼자인 조직도 됩니다)."],
+  ] as const) {
+    const language = {
+      language: vi.fn(async () => tongue),
+      setLanguage: vi.fn(async (kept: string) => kept),
+    };
+    render(
+      <LanguageProvider core={language as never}>
+        <NewBotCard core={stubCore()} created={() => {}} />
+      </LanguageProvider>,
+    );
+
+    expect(await screen.findByText(words)).toBeDefined();
+    expect(
+      screen.queryByRole("combobox", { name: /cluster|클러스터/ }),
+    ).toBeNull();
+    cleanup();
+    localStorage.clear();
+  }
+});

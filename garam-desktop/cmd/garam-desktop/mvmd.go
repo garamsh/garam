@@ -6,21 +6,26 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/mvmd"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
-// mvmdStart is mvmd's part of the app's start, once the window is up:
-// the one admin prompt of a PC never set up, a due renewal and the
-// egress gateway brought in step (ADR-0263), then the LLM gateway's
-// usage events read for as long as the app runs (ADR-0304). It binds
-// nothing to the page.
+// mvmdStart is the gateway's and mvmd's part of the app's start, once
+// the window is up: the egress gateway started as the owner's process
+// (bot ADR 0096), the one admin prompt of a PC never set up and the
+// gateway brought in step (ADR-0263), then the gateway's records of
+// model usage read for as long as the app runs. It binds nothing to the
+// page.
 type mvmdStart struct {
 	host    *mvmd.Service
 	secrets secret.Service
-	// usage reads the LLM gateway's usage events once the start has
-	// run, until the app ends.
+	// gateway runs the egress gateway until the app ends; nil runs none.
+	gateway *egress.Process
+	// usage reads the gateway's records of model usage once the start
+	// has run, until the app ends.
 	usage *app.LLMUsage
 	// done closes when the start has ended.
 	done chan struct{}
@@ -32,6 +37,16 @@ func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOpt
 	m.done = make(chan struct{})
 	go func() {
 		defer close(m.done)
+		var exited <-chan struct{}
+		if m.gateway != nil {
+			var err error
+			if exited, err = m.gateway.Run(ctx); err != nil {
+				slog.Error("start the egress gateway", "error", err)
+			}
+		}
+		if exited != nil {
+			defer func() { <-exited }()
+		}
 		if err := app.StartMvmd(ctx, m.host, m.secrets); err != nil {
 			slog.Error("set mvmd up and bring its egress gateway in step", "error", err)
 		}
@@ -42,11 +57,28 @@ func (m *mvmdStart) ServiceStartup(ctx context.Context, _ application.ServiceOpt
 	return nil
 }
 
-// ServiceShutdown waits for the start to end, so that nothing writes to
-// the hub's database once main closes it.
+// ServiceShutdown waits for the start to end, and the gateway with it,
+// so that nothing writes to the hub's database once main closes it.
 func (m *mvmdStart) ServiceShutdown() error {
 	if m.done != nil {
 		<-m.done
 	}
 	return nil
+}
+
+// gatewayProcess is the egress gateway the app runs, in
+// egresssocket.DefaultDir(), and nil where there is no such folder or
+// no gateway program: the app then keeps no secret in a gateway.
+func gatewayProcess() *egress.Process {
+	dir := egresssocket.DefaultDir()
+	if dir == "" {
+		slog.Warn("no folder for the egress gateway: neither XDG_STATE_HOME nor HOME names one")
+		return nil
+	}
+	binary, err := egress.FindBinary()
+	if err != nil {
+		slog.Warn("no egress gateway program beside the app or on PATH", "program", egress.Binary, "error", err)
+		return nil
+	}
+	return egress.NewProcess(binary, dir, slog.Default().With("component", "egress-gateway"))
 }

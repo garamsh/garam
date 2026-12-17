@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.14.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.15.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -58,6 +58,20 @@ type BotSpec struct {
 	// stop, so a stop that came after the word stays (START-1). Added in release 0.13.0.
 	// +optional
 	WorkspaceStart *metav1.Time `json:"workspaceStart,omitempty"`
+
+	// Plugins are the extension layers the bot's workspaces carry over their image, each a built
+	// devcontainer Feature named once (PLUG-1, bot ADR 0098). Added in release 0.15.0.
+	// +optional
+	// +listType=map
+	// +listMapKey=name
+	// +kubebuilder:validation:MaxItems=16
+	Plugins []Plugin `json:"plugins,omitempty"`
+
+	// WorkspaceRestart is when someone answerable for the bot last asked that its workspaces restart,
+	// so a plugin that waits for a restart is applied (PLUG-3). The place restarts a workspace once
+	// for each value and never on its own. Added in release 0.15.0.
+	// +optional
+	WorkspaceRestart *metav1.Time `json:"workspaceRestart,omitempty"`
 }
 
 // Persona is who the bot is: its whole definition, which the place writes into its home at every
@@ -374,6 +388,17 @@ type BotStatus struct {
 	// +listType=map
 	// +listMapKey=type
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// Plugins are the state of each plugin in each of the bot's workspaces, as the place last read it
+	// (PLUG-2). Added in release 0.15.0.
+	// +optional
+	// +kubebuilder:validation:MaxItems=256
+	Plugins []PluginStatus `json:"plugins,omitempty"`
+
+	// WorkspaceRestartObserved is the latest spec.workspaceRestart every workspace of the bot has
+	// restarted for (PLUG-3). Added in release 0.15.0.
+	// +optional
+	WorkspaceRestartObserved *metav1.Time `json:"workspaceRestartObserved,omitempty"`
 }
 
 // BotList is a list of Bots.

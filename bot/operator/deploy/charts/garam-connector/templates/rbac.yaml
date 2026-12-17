@@ -166,6 +166,10 @@ rules:
   - apiGroups: [bot.garam.sh]
     resources: [bots]
     verbs: [get]
+  # The plugin pass writes each Bot's plugin states to its status (bot ADR 0098, PLUG-2).
+  - apiGroups: [bot.garam.sh]
+    resources: [bots/status]
+    verbs: [patch]
   {{- end }}
   - apiGroups: [coordination.k8s.io]
     resources: [leases]

@@ -29,6 +29,7 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
@@ -78,6 +79,11 @@ type fixturePlace struct {
 	tasks map[string]string
 	// homes is the workspaces of the Bots the fixture gave a home (MEM-1), which outlive a restart.
 	homes *homeProvider
+	// claude and signer stand in for Claude Code's own sign-in on the host and in a Bot's workspace
+	// (LOGIN-4, LOGIN-11), and accounts keeps the folders it signs in, all of which outlive a restart.
+	claude   *fixtureClaude
+	signer   *fixtureWorkspaceSigner
+	accounts *accounts.Store
 	// offset moves the place's clock, so a task is recorded as ended in the past.
 	offset atomic.Int64
 }
@@ -93,8 +99,18 @@ func (f *fixturePlace) start(ctx context.Context) error {
 	if f.homes == nil {
 		f.homes = &homeProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true, BoundedRead: true})}
 	}
-	// The place keeps no login: the daemon runs Claude Code's own sign-in alone, which the fixture
-	// cannot stand in for, and reads no login (bot ADR 0097), so the suite's login cases skip.
+	if f.claude == nil {
+		// The place keeps the claude-code login of a PC: the daemon launches Claude Code's own sign-in,
+		// here a stand-in, in the PC's folder or a further account's, and reads no login (bot ADR 0097).
+		pc, further := filepath.Join(f.dir, "claude", "pc"), filepath.Join(f.dir, "claude", "accounts")
+		for _, dir := range []string{pc, further} {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return err
+			}
+		}
+		f.claude, f.signer = &fixtureClaude{}, &fixtureWorkspaceSigner{}
+		f.accounts = accounts.Open(f.now).WithClaude(pc, further)
+	}
 	svc, err := daemon.NewService(daemon.Options{
 		Namespace:       "default",
 		Kind:            v1alpha1.PlacePC,
@@ -104,6 +120,8 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		Logger:          f.logger,
 		Now:             f.now,
 		LoginOwners:     []int{os.Geteuid()},
+		ClaudeSigner:    f.claude,
+		Accounts:        f.accounts,
 		// The class a Bot's home is made from, which the fixture's own provider holds (MEM-1).
 		WorkspaceProviders: map[string]map[string]string{"container": {"claude-code": fixtureImage}},
 	})
@@ -111,6 +129,7 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		return err
 	}
 	svc.SetHost(v1alpha1.HostRunning, newFixtureInstance(), "")
+	svc.SetWorkspaceSigner(f.signer)
 	runCtx, stopRun := context.WithCancel(ctx)
 	go svc.Run(runCtx)
 	f.mu.Lock()
@@ -250,6 +269,7 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 		svc.LapseToolCalls()
 		done(w, nil)
 	})
+	f.handleLogins(mux, done)
 	mux.HandleFunc("POST /restart", func(w http.ResponseWriter, _ *http.Request) {
 		done(w, f.start(ctx))
 	})

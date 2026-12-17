@@ -535,7 +535,7 @@ daemon_build_production = go test -c -o "$(DAEMON_FIXTURE)" ./cmd/garam-bot
 daemon_command_reference = $(DAEMON_REFERENCE)
 daemon_command_production = $(DAEMON_FIXTURE) daemon-fixture
 # The reference daemon names the person running the suite as the place's login (T-5), as the
-# package's daemon names an admitted person; the production daemon serves no login to name.
+# package's daemon names an admitted person; garam-bot's fixture names the same person in its own code.
 daemon_serve_reference = serve --login-uid=$$(id -u)
 daemon_serve_production = serve
 daemon_served_reference = the reference daemon

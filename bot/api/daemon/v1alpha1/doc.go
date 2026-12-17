@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.22.0"
+const SpecRelease = "0.23.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -180,7 +180,8 @@ const (
 	ChangeLogin        = "login"
 )
 
-// The states of a login (LOGIN-2). The enumeration is open (VER-5).
+// The states of a login (LOGIN-2). The enumeration is open (VER-5). Since 0.23.0 a daemon reads no
+// login and answers LoginUnknown alone; the others are what a daemon of an earlier release found.
 const (
 	LoginLoggedIn = "loggedIn"
 	LoginMissing  = "missing"

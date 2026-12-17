@@ -54,7 +54,7 @@ func TestLogin_AnswersThePlacesClaudeLogin(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, app.LoginRead, answer.State)
 	require.NotNil(t, answer.Login)
-	assert.Equal(t, v1alpha1.LoginMissing, answer.Login.State)
+	assert.Equal(t, v1alpha1.LoginUnknown, answer.Login.State)
 }
 
 // A daemon started without --user-login-dir keeps no login (LOGIN-1),

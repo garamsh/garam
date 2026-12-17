@@ -14,14 +14,11 @@ import (
 // so a released connector cannot carry it.
 func init() { stubModelIssuer = func() workspaceaccess.ModelIssuer { return stubIssuer{} } }
 
-// stubIssuer issues one fixed token, and names no roots, so the workspace's system roots verify the
-// stand-in gateway the suite runs.
+// stubIssuer answers one fixed placeholder, which the stand-in listener the suite runs takes.
 type stubIssuer struct{}
 
 func (stubIssuer) Available(context.Context) bool { return true }
 
-func (stubIssuer) ModelToken(context.Context, workspaceaccess.Bot, string) (access.Token, error) {
+func (stubIssuer) ModelKey(context.Context, workspaceaccess.Bot, string) (access.Token, error) {
 	return access.Token{Token: "e2e-stub-model-token", ExpiresIn: 3600}, nil
 }
-
-func (stubIssuer) Trust(context.Context) (string, error) { return "", nil }

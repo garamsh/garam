@@ -129,7 +129,7 @@ func (s *session) start() (err error) {
 		}
 	}
 	if !s.spec.Model.UserLogin {
-		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.TokenFile, s.spec.Model.TrustFile, false, s.cfg.Log); err != nil {
+		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.KeyFile, "", false, s.cfg.Log); err != nil {
 			return err
 		}
 	}

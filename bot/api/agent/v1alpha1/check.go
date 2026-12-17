@@ -276,21 +276,25 @@ func CheckEnvironment(env map[string]string) error {
 	return nil
 }
 
-// checkModel holds a model to the gateway's endpoint, or to none of it with the user's login
-// (MODEL-1).
+// checkModel holds a model to the egress gateway's listener and the file of its key, or to none of
+// them with the user's login (MODEL-1).
 func checkModel(m Model) error {
 	if m.UserLogin {
-		if m.BaseURL != "" || m.TokenFile != "" || m.TrustFile != "" {
-			return errors.New("model.userLogin is given with the gateway's baseUrl, tokenFile or trustFile")
+		if m.BaseURL != "" || m.KeyFile != "" {
+			return errors.New("model.userLogin is given with the egress gateway's baseUrl or keyFile")
 		}
 
 		return nil
 	}
-	if err := checkEndpoint("model", m.BaseURL, m.TokenFile); err != nil {
-		return err
+	u, err := url.Parse(m.BaseURL)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return fmt.Errorf("model URL %q is not an absolute http or https URL", m.BaseURL)
+	}
+	if !absolute(m.KeyFile) {
+		return fmt.Errorf("model keyFile %q is not an absolute, clean path", m.KeyFile)
 	}
 
-	return checkTrust("model", m.BaseURL, m.TrustFile)
+	return nil
 }
 
 // checkTool holds a tool to one endpoint, its url or its socket, and its token file (TOOL-1, TOOL-3).
@@ -323,7 +327,7 @@ func checkEndpoint(what, rawURL, tokenFile string) error {
 }
 
 // checkTrust refuses a trust file that is not an absolute, clean path, or is given for a URL that is
-// not https (MODEL-2, TOOL-2).
+// not https (TOOL-2).
 func checkTrust(what, rawURL, trustFile string) error {
 	if trustFile == "" {
 		return nil

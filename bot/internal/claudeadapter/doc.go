@@ -2,13 +2,14 @@
 // (api/agent/v1alpha1): an HTTP server that runs the Claude Code CLI in a workspace, one `claude -p`
 // per task, and reports what it did as events.
 //
-// The harness is given a model gateway and tool servers by the session, and a token file for each,
-// which the interface wants read again for every request. Claude Code reads a credential once or
+// The harness is given the egress gateway's LLM listener and tool servers by the session, with a key
+// file for the one and a token file for each other, which the interface wants read again for every
+// request. Claude Code reads a credential once or
 // on a timer, so each of them is a loopback proxy of internal/harnessproxy's: the harness is
 // pointed at the proxy, which reads the file for each request and sets the Authorization header.
 // The harness is given no credential of its own.
 //
-// A session with model.userLogin has no model gateway: the harness runs with the user's own home and
+// A session with model.userLogin has no egress gateway's listener: the harness runs with the user's own home and
 // configuration directory, where their login is, and is given no model credential or endpoint.
 //
 // The limits on the harness are process-only (garam#3004): they are the arguments of the one

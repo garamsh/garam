@@ -407,7 +407,7 @@ func TestDriver_OpensTheSessionAndGivesEachMessageAsATaskInTurnRemovingItOnceDon
 	assert.Equal(t, agent.SessionSpec{
 		Bot:   agent.Bot{Name: "mira"},
 		Home:  &agent.Home{Instructions: "Keep the release notes short."},
-		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", KeyFile: bot.ModelKeyPath},
 		Tools: []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
 	}, session.Spec)
 
@@ -466,7 +466,7 @@ func TestDriver_DeletesASessionHeldUnderAnotherSpecAndOpensItAgain(t *testing.T)
 	p := startAdapter(t)
 	earlier := agent.SessionSpec{
 		Bot:   agent.Bot{Name: "mira"},
-		Model: agent.Model{BaseURL: "https://gateway.place.test/old", TokenFile: bot.ModelTokenPath},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/old", KeyFile: bot.ModelKeyPath},
 	}
 	status, data := p.call(http.MethodPut, "sessions/bot", earlier)
 	require.Equal(t, http.StatusCreated, status, string(data))
@@ -602,7 +602,7 @@ func TestDriver_SeesATaskEndedWhileAnotherWasRefusedBusyAndWaitsOnTheRunningOne(
 	spec := agent.SessionSpec{
 		Bot:   agent.Bot{Name: "mira"},
 		Home:  &agent.Home{Instructions: "Keep the release notes short."},
-		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", KeyFile: bot.ModelKeyPath},
 		Tools: []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
 	}
 	status, body := p.call(http.MethodPut, "sessions/bot", spec)
@@ -709,7 +709,7 @@ func TestDriver_RejectsAMessageWhoseTaskTheAdapterRefusesThreeTimesAndGoesOn(t *
 	spec := agent.SessionSpec{
 		Bot:   agent.Bot{Name: "mira"},
 		Home:  &agent.Home{Instructions: "Keep the release notes short."},
-		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", TokenFile: bot.ModelTokenPath},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", KeyFile: bot.ModelKeyPath},
 		Tools: []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
 	}
 	status, body := p.call(http.MethodPut, "sessions/bot", spec)
@@ -814,30 +814,6 @@ func TestDriver_PollsItsSourceOneMessageAtATimeAndNoSoonerThanItsRetryAfter(t *t
 	assert.Equal(t, []string{"m-1", "m-2"}, tasks, "each task's identifier is its message's")
 }
 
-func TestDriver_NamesTheModelsTrustFileToAnAdapterThatKnowsTheMemberAlone(t *testing.T) {
-	for name, c := range map[string]struct {
-		release, trust, want string
-	}{
-		"an adapter of 0.2.0, given a trust":   {"0.2.0", "a root", bot.ModelTrustPath},
-		"an adapter of 0.10.0, given a trust":  {"0.10.0", "a root", bot.ModelTrustPath},
-		"an adapter of 1.0.0, given a trust":   {"1.0.0", "a root", bot.ModelTrustPath},
-		"an adapter of 0.1.1, given a trust":   {"0.1.1", "a root", ""},
-		"an adapter of no release form":        {"0.2", "a root", ""},
-		"an adapter of 0.2.0, given no trust":  {"0.2.0", "", ""},
-		"an adapter of a release not a number": {"0.x.0", "a root", ""},
-	} {
-		t.Run(name, func(t *testing.T) {
-			p := startAdapter(t)
-			p.release.Store(&c.release)
-			p.space.Model.Trust = c.trust
-			runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
-			require.Eventually(t, func() bool { _, opened := p.session(); return opened }, 5*time.Second, time.Millisecond)
-			session, _ := p.session()
-			assert.Equal(t, c.want, session.Spec.Model.TrustFile)
-		})
-	}
-}
-
 func TestDriver_NamesAToolsTrustFileToAnAdapterThatKnowsTheMemberAlone(t *testing.T) {
 	for name, c := range map[string]struct {
 		release, trust, want string
@@ -914,7 +890,7 @@ func TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone(t *testing.
 			assert.Equal(t, c.userLogin && !c.gateway, session.Spec.Model.UserLogin)
 			if c.gateway {
 				assert.Equal(t, p.space.Model.BaseURL, session.Spec.Model.BaseURL)
-				assert.Equal(t, bot.ModelTokenPath, session.Spec.Model.TokenFile)
+				assert.Equal(t, bot.ModelKeyPath, session.Spec.Model.KeyFile)
 			}
 		})
 	}
@@ -925,7 +901,7 @@ func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T)
 		t.Run(release, func(t *testing.T) {
 			p := startAdapter(t)
 			p.release.Store(&release)
-			p.space.Model = access.Model{Trust: "a root"}
+			p.space.Model = access.Model{}
 			driver, err := bot.NewDriver(bot.DriverConfig{
 				Bot: driverBot(agentfake.Harness), Place: p, Messages: newFakeMailbox(), UserLogin: true, Sleep: (&sleeps{}).sleep,
 			})

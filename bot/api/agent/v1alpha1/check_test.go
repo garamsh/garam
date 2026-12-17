@@ -12,7 +12,7 @@ import (
 func valid() v1alpha1.SessionSpec {
 	return v1alpha1.SessionSpec{
 		Bot:   v1alpha1.Bot{Name: "mira"},
-		Model: v1alpha1.Model{BaseURL: "https://gateway.example", TokenFile: "/run/garam-bot/model/token"},
+		Model: v1alpha1.Model{BaseURL: "http://egress.example", KeyFile: "/run/garam-bot/model/key"},
 		Tools: []v1alpha1.Tool{{Name: "memory", URL: "http://127.0.0.1:7701/mcp", TokenFile: "/run/garam-bot/tools/memory"}},
 	}
 }
@@ -38,36 +38,32 @@ func TestCheckSession_SES1(t *testing.T) {
 	served.Services = []v1alpha1.Service{codehub()}
 	require.NoError(t, v1alpha1.CheckSession("s", served), "control: codehub")
 	trusted := valid()
-	trusted.Model.TrustFile = "/run/garam-bot/model/trust.pem"
 	trusted.Tools[0].URL, trusted.Tools[0].TrustFile = "https://tools.example/memory", "/run/garam-bot/tools/memory/trust.pem"
-	require.NoError(t, v1alpha1.CheckSession("s", trusted), "control: trust files for an https gateway and an https tool")
+	require.NoError(t, v1alpha1.CheckSession("s", trusted), "control: a trust file for an https tool")
 	login := valid()
 	login.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
 	require.NoError(t, v1alpha1.CheckSession("s", login), "control: the user's login without a gateway")
+	https := valid()
+	https.Model.BaseURL = "https://egress.example"
+	require.NoError(t, v1alpha1.CheckSession("s", https), "control: an https listener")
 	socket := valid()
 	socket.Tools[0].URL, socket.Tools[0].Socket = "", "/run/garam-tools/memory"
 	require.NoError(t, v1alpha1.CheckSession("s", socket), "control: a tool named by its socket")
 	assert.Error(t, v1alpha1.CheckSession("S", valid()), "an identifier that is not a DNS label")
 	for name, change := range map[string]func(*v1alpha1.SessionSpec){
 		"the user's login with a gateway URL": func(s *v1alpha1.SessionSpec) {
-			s.Model = v1alpha1.Model{UserLogin: true, BaseURL: "https://gateway.example"}
+			s.Model = v1alpha1.Model{UserLogin: true, BaseURL: "http://egress.example"}
 		},
-		"the user's login with a token file": func(s *v1alpha1.SessionSpec) {
-			s.Model = v1alpha1.Model{UserLogin: true, TokenFile: "/run/garam-bot/model/token"}
-		},
-		"the user's login with a trust file": func(s *v1alpha1.SessionSpec) {
-			s.Model = v1alpha1.Model{UserLogin: true, TrustFile: "/run/garam-bot/model/trust.pem"}
+		"the user's login with a key file": func(s *v1alpha1.SessionSpec) {
+			s.Model = v1alpha1.Model{UserLogin: true, KeyFile: "/run/garam-bot/model/key"}
 		},
 		"no model gateway":      func(s *v1alpha1.SessionSpec) { s.Model = v1alpha1.Model{} },
 		"no bot name":           func(s *v1alpha1.SessionSpec) { s.Bot.Name = "" },
 		"a relative model URL":  func(s *v1alpha1.SessionSpec) { s.Model.BaseURL = "/v1" },
-		"a model URL of ftp":    func(s *v1alpha1.SessionSpec) { s.Model.BaseURL = "ftp://gateway.example" },
-		"a relative token file": func(s *v1alpha1.SessionSpec) { s.Model.TokenFile = "token" },
-		"a relative trust file": func(s *v1alpha1.SessionSpec) { s.Model.TrustFile = "trust.pem" },
-		"an unclean trust file": func(s *v1alpha1.SessionSpec) { s.Model.TrustFile = "/run/garam-bot/../trust.pem" },
-		"a trust file for http": func(s *v1alpha1.SessionSpec) {
-			s.Model.BaseURL, s.Model.TrustFile = "http://gateway.example", "/run/garam-bot/model/trust.pem"
-		},
+		"a model URL of ftp":    func(s *v1alpha1.SessionSpec) { s.Model.BaseURL = "ftp://egress.example" },
+		"no key file":           func(s *v1alpha1.SessionSpec) { s.Model.KeyFile = "" },
+		"a relative key file":   func(s *v1alpha1.SessionSpec) { s.Model.KeyFile = "key" },
+		"an unclean key file":   func(s *v1alpha1.SessionSpec) { s.Model.KeyFile = "/run/garam-bot/../key" },
 		"an unclean token file": func(s *v1alpha1.SessionSpec) { s.Tools[0].TokenFile = "/run/../token" },
 		"a relative tool trust file": func(s *v1alpha1.SessionSpec) {
 			s.Tools[0].URL, s.Tools[0].TrustFile = "https://tools.example/memory", "trust.pem"

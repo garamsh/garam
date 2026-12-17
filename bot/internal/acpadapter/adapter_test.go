@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,9 +20,8 @@ import (
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/llmfake"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
-	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
-	"github.com/garamsh/garam/bot/api/model-gateway/v1alpha1/gatewayfake"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
 )
 
@@ -56,20 +54,18 @@ func fakeProfile(env ...string) acpadapter.Profile {
 	}
 }
 
-// rig is a bridge running the fake agent, with interface 5's reference gateway and an MCP server
-// stub for it to reach, each over TLS, and the workspace's files in a folder of their own.
+// rig is a bridge running the fake agent, with a stand-in of the egress gateway's LLM listener and an
+// MCP server stub over TLS for it to reach, and the workspace's files in a folder of their own.
 type rig struct {
 	t       *testing.T
 	url     string
 	token   string
 	files   string
 	state   string
-	gateway *gatewayfake.Gateway
+	gateway *llmfake.Listener
 	base    string
-	bot     gateway.TokenRequest
 	tools   *mcpfake.Server
 	spec    v1alpha1.SessionSpec
-	root    []byte
 	stubPEM []byte
 }
 
@@ -88,10 +84,7 @@ func newRigIn(t *testing.T, profile acpadapter.Profile, root string) *rig {
 	t.Cleanup(stub.Close)
 	r.stubPEM = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: stub.Certificate().Raw})
 	r.write("adapter", []byte(r.token))
-	issued, err := r.gateway.Issue(r.bot)
-	require.NoError(t, err)
-	r.write("model-token", []byte(issued.Token))
-	r.write("model-trust.pem", r.root)
+	r.write("model-key", []byte(r.gateway.Bind("bot")))
 	var tools []v1alpha1.Tool
 	for _, name := range []string{"memory", "search"} {
 		r.write(name+"-token", []byte("tool-token-"+name))
@@ -101,7 +94,7 @@ func newRigIn(t *testing.T, profile acpadapter.Profile, root string) *rig {
 	r.spec = v1alpha1.SessionSpec{
 		Bot:          v1alpha1.Bot{Name: "bot"},
 		Instructions: "You are the bridge's test bot.",
-		Model:        v1alpha1.Model{BaseURL: r.base, TokenFile: r.path("model-token"), TrustFile: r.path("model-trust.pem")},
+		Model:        v1alpha1.Model{BaseURL: r.base, KeyFile: r.path("model-key")},
 		Tools:        tools,
 		WorkingDir:   t.TempDir(),
 	}
@@ -120,20 +113,9 @@ func newRigIn(t *testing.T, profile acpadapter.Profile, root string) *rig {
 }
 
 func (r *rig) startGateway() {
-	provider := httptest.NewServer(&gatewayfake.Provider{})
-	r.t.Cleanup(provider.Close)
-	upstream, err := url.Parse(provider.URL)
-	require.NoError(r.t, err)
-	signing, err := gatewayfake.NewSigningKey()
-	require.NoError(r.t, err)
-	credentials, err := gatewayfake.NewSigningKey()
-	require.NoError(r.t, err)
-	r.gateway, err = gatewayfake.New(gatewayfake.Config{Upstream: upstream, Key: "sk-provider", SigningKey: signing, Credentials: &gatewayfake.Credentials{Key: credentials}})
-	require.NoError(r.t, err)
-	r.bot = gateway.TokenRequest{Namespace: "bridge", Name: "bot", UID: "uid-bot"}
-	server := httptest.NewTLSServer(r.gateway)
+	r.gateway = &llmfake.Listener{}
+	server := httptest.NewServer(r.gateway)
 	r.t.Cleanup(server.Close)
-	r.root = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
 	r.base = server.URL
 }
 
@@ -264,16 +246,13 @@ func TestAdapter_PassesTheConformanceSuite(t *testing.T) {
 	r.write("hub-token", []byte("tool-token-hub"))
 
 	conformance.Run(t, conformance.Subject{
-		BaseURL:         r.url,
-		Token:           r.token,
-		Session:         r.spec,
-		Timeout:         time.Minute,
-		Gateway:         r.gateway,
-		ModelBot:        r.bot,
-		WriteModelToken: func(token string) error { return os.WriteFile(r.path("model-token"), []byte(token+"\n"), 0o600) },
-		GatewayTrust:    r.root,
-		WriteModelTrust: func(roots []byte) error { return os.WriteFile(r.path("model-trust.pem"), roots, 0o600) },
-		Tools:           r.tools,
+		BaseURL:       r.url,
+		Token:         r.token,
+		Session:       r.spec,
+		Timeout:       time.Minute,
+		Listener:      r.gateway,
+		WriteModelKey: func(key string) error { return os.WriteFile(r.path("model-key"), []byte(key+"\n"), 0o600) },
+		Tools:         r.tools,
 		WriteToolToken: func(tool, token string) error {
 			return os.WriteFile(r.path(tool+"-token"), []byte(token+"\n"), 0o600)
 		},
@@ -484,7 +463,7 @@ func TestAdapter_DoesNotRunAnAgentThatHasNoLogin(t *testing.T) {
 
 // TestAdapter_RunsTheAgentThroughTheGatewayWithAHomeOfTheSessionsAndNoCredential holds MODEL-1:
 // through the gateway the agent's environment is the bridge's, with none of the adapter's own, and
-// its model calls carry the model token, which the proxy adds.
+// its model calls carry the model's key, which the proxy adds.
 func TestAdapter_RunsTheAgentThroughTheGatewayWithAHomeOfTheSessionsAndNoCredential(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "sk-of-the-adapters-own")
 	t.Setenv("HTTPS_PROXY", "http://user:secret@proxy.example:3128")
@@ -508,7 +487,7 @@ func TestAdapter_RunsTheAgentThroughTheGatewayWithAHomeOfTheSessionsAndNoCredent
 	before := len(r.gateway.Requests())
 	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, r.run("s", "model", "Reply with the word ready.")).Outcome)
 	require.Len(t, r.gateway.Requests(), before+1)
-	assert.Equal(t, r.bot, r.gateway.Requests()[before].Bot, "the call carried the model token, which names the bot")
+	assert.Equal(t, "bot", r.gateway.Requests()[before].Workspace, "the call carried the key file's placeholder")
 }
 
 func TestAdapter_RunsTheAgentWithTheUsersLoginAndNoModelCredentialOrEndpoint(t *testing.T) {

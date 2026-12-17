@@ -35,12 +35,9 @@ import (
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// ModelTokenPath is the workspace's model token file (interface 2's MODEL-1).
-const ModelTokenPath = access.TokenDir + "model/token"
-
-// ModelTrustPath is the workspace's file of the roots the model gateway's certificate is verified
-// against (interface 7's TRUST-2, interface 2's MODEL-2).
-const ModelTrustPath = access.TokenDir + "model/trust.pem"
+// ModelKeyPath is the workspace's file of the model's key, the placeholder the egress gateway's
+// listener takes (interface 2's MODEL-1, interface 7's TOK-1).
+const ModelKeyPath = access.TokenDir + "model/key"
 
 // ToolTokenPath is the workspace's token file of the tool named tool (interface 2's TOOL-1).
 func ToolTokenPath(tool string) string { return access.TokenDir + "tools/" + tool + "/token" }
@@ -415,9 +412,6 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	if err := json.Unmarshal(read, &space); err != nil {
 		return 0, errors.New("the connector answered no workspace")
 	}
-	if err := access.CheckTrust(space.Model.Trust); err != nil {
-		return 0, fmt.Errorf("the connector answered a model trust TRUST-1 does not take: %w", err)
-	}
 	for _, tool := range space.Tools {
 		if err := access.CheckTrust(tool.Trust); err != nil {
 			return 0, fmt.Errorf("the connector answered a trust of the tool %q TRUST-1 does not take: %w", tool.Name, err)
@@ -426,7 +420,7 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	w.mu.Lock()
 	w.answer = space
 	w.mu.Unlock()
-	// A workspace that names a model reaches it with a model token, also at a PC, where an llm
+	// A workspace that names a model reaches it with the model's key, also at a PC, where an llm
 	// secret its Machine binds stands in for the owner's login (interface 12 LINK-6).
 	model := !w.cfg.UserLogin || space.Model.BaseURL != ""
 	var tokens *access.SessionTokens
@@ -543,9 +537,9 @@ func readSubject(name string) (string, error) {
 }
 
 // tokenFiles are the files of one renewal of the workspace's tokens: a fresh adapter token, at least
-// 128 random bits (AUTH-1), first, then the session's tokens where given, the model's only where model
-// is set, each with its trust where space answers one, and how long they stand before they are written
-// again (TOK-2, TRUST-2). A tool whose name gives no token file under TokenDir is refused.
+// 128 random bits (AUTH-1), first, then the session's tokens where given, the model's key only where
+// model is set, each tool's token with its trust where space answers one, and how long they stand
+// before they are written again (TOK-2, TRUST-2). A tool whose name gives no token file under TokenDir is refused.
 func tokenFiles(tokens *access.SessionTokens, space access.Workspace, model bool) (string, []access.File, time.Duration, error) {
 	adapter := rand.Text() + rand.Text()
 	files := []access.File{{Path: agent.TokenPath, Content: []byte(adapter)}}
@@ -555,12 +549,9 @@ func tokenFiles(tokens *access.SessionTokens, space access.Workspace, model bool
 	shortest := int64(math.MaxInt32)
 	if model {
 		if tokens.Model.Token == "" || tokens.Model.ExpiresIn <= 0 {
-			return "", nil, 0, errors.New("the connector answered no model token")
+			return "", nil, 0, errors.New("the connector answered no model key")
 		}
-		files = append(files, access.File{Path: ModelTokenPath, Content: []byte(tokens.Model.Token)})
-		if space.Model.Trust != "" {
-			files = append(files, access.File{Path: ModelTrustPath, Content: []byte(space.Model.Trust)})
-		}
+		files = append(files, access.File{Path: ModelKeyPath, Content: []byte(tokens.Model.Token)})
 		shortest = tokens.Model.ExpiresIn
 	}
 	trusts := make(map[string]string, len(space.Tools))

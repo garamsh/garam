@@ -14,7 +14,6 @@ import (
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/operator/internal/certificate"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
@@ -51,37 +50,6 @@ func TestAcquire_AnswersAProvidersErrorAsInterface7MapsIt(t *testing.T) {
 			assert.Equal(t, http.StatusOK, p.acquire().status)
 		})
 	}
-}
-
-func TestWorkspace_AnswersTheModelsTrustItsPlaceGivesWhereCheckTrustTakesIt(t *testing.T) {
-	h := newHarness(t, options{})
-	p := h.instance(h.bot())
-	root, err := certificate.Issue("gateway", []string{"gateway.invalid"}, time.Now(), time.Hour)
-	require.NoError(t, err)
-	trust := string(certificate.Bundle(root))
-	modelOf := func(a answered) access.Model {
-		t.Helper()
-		require.Equal(t, http.StatusOK, a.status, a.raw)
-		var space access.Workspace
-		require.NoError(t, json.Unmarshal([]byte(a.raw), &space))
-		return space.Model
-	}
-	setTrust := func(value string) {
-		h.issuer.mu.Lock()
-		defer h.issuer.mu.Unlock()
-		h.issuer.trust = value
-	}
-
-	assert.Empty(t, modelOf(p.acquire()).Trust, "a place whose gateway the system roots verify answers no trust")
-	setTrust(trust)
-	assert.Equal(t, trust, modelOf(p.acquire()).Trust, "an acquire answers the place's trust")
-	assert.Equal(t, trust, modelOf(p.call(http.MethodGet, mainPath, nil)).Trust, "a read answers it too")
-
-	setTrust("not a root")
-	refused := p.call(http.MethodGet, mainPath, nil)
-	assert.Equal(t, http.StatusServiceUnavailable, refused.status, "a trust TRUST-1 does not take")
-	assert.Equal(t, access.CodeTemporarilyUnavailable, refused.code)
-	assert.NotContains(t, refused.raw, "not a root")
 }
 
 func TestAcquire_StartsAStoppedWorkspaceButNotOneItsPlaceStopped(t *testing.T) {

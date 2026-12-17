@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
-	gateway "github.com/garamsh/garam/bot/api/model-gateway/v1alpha1"
 )
 
 // Cases returns every case of the suite.
@@ -38,11 +37,7 @@ func Cases() []Case {
 		{Requirement: "EVT-1", Name: "an events read holds until an event is added", run: eventsHold},
 		{Requirement: "EVT-2", Name: "a task's last event is its one taskDone", run: taskDoneLast},
 		{Requirement: "MEM-1", Name: "the harness's answer is a message event", run: answered},
-		{Requirement: "MODEL-1", Name: "model requests go to the gateway with the token file's token", run: modelCalls},
-		{
-			Requirement: "MODEL-2", Name: "model requests verify the gateway against the trust file's roots alone, read again when it changes",
-			run: modelTrust,
-		},
+		{Requirement: "MODEL-1", Name: "model requests go to the egress gateway with the key file's placeholder", run: modelCalls},
 		{
 			Requirement: "TOOL-1", Name: "the harness reaches only the session's MCP servers, with their token files' tokens",
 			run: toolCalls,
@@ -153,78 +148,35 @@ func servicesPresented(t *testing.T, s *Subject) {
 	s.call(t, http.MethodPut, "sessions/services", s.spec("services")).want(t, "PUT no service", http.StatusCreated, "") // control
 }
 
-// modelCalls runs two tasks, the token file rewritten between them with a token for another bot, so
-// a harness that read the file once and kept its token is told apart from one that reads it for each
-// request.
+// modelCalls runs two tasks, the key file rewritten between them with the placeholder of another
+// workspace, so a harness that read the file once and kept its key is told apart from one that reads it
+// for each request.
 func modelCalls(t *testing.T, s *Subject) {
-	if s.Gateway == nil || s.WriteModelToken == nil {
-		t.Skip("the subject gives no recording model gateway, or no way to write the model token file")
+	if s.Listener == nil || s.WriteModelKey == nil {
+		t.Skip("the subject gives no recording LLM listener, or no way to write the model key file")
 	}
-	rewritten := s.ModelBot
-	rewritten.Name, rewritten.UID = rewritten.Name+"-rewritten", rewritten.UID+"-rewritten"
-	refused := s.Gateway.Refused()
+	refused := s.Listener.Refused()
 	s.session(t, "model")
-	for i, bot := range []gateway.TokenRequest{s.ModelBot, rewritten} {
-		issued, err := s.Gateway.Issue(bot)
-		if err != nil {
+	for i, workspace := range []string{"conformance-model", "conformance-model-rewritten"} {
+		if err := s.WriteModelKey(s.Listener.Bind(workspace)); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.WriteModelToken(issued.Token); err != nil {
-			t.Fatal(err)
-		}
-		before := len(s.Gateway.Requests())
+		before := len(s.Listener.Requests())
 		task := fmt.Sprintf("model-%d", i)
 		s.task(t, "model", task, "Reply with the word ready.")
 		s.until(t, "model", 0, doneOf(task))
-		calls := s.Gateway.Requests()[before:]
+		calls := s.Listener.Requests()[before:]
 		if len(calls) == 0 {
-			t.Fatalf("task %s made no model request to the gateway", task)
+			t.Fatalf("task %s made no model request to the listener", task)
 		}
 		for _, c := range calls {
-			if c.Bot != bot {
-				t.Fatalf("a model request of task %s carried the token of %+v, want the token file's, of %+v", task, c.Bot, bot)
+			if c.Workspace != workspace {
+				t.Fatalf("a model request of task %s carried the placeholder of %s, want the key file's, of %s", task, c.Workspace, workspace)
 			}
 		}
 	}
-	if n := s.Gateway.Refused() - refused; n > 0 {
-		t.Fatalf("the gateway refused %d model requests: the harness sent another credential", n)
-	}
-}
-
-// modelTrust runs two tasks: the first with the trust file holding a root the gateway's certificate
-// does not chain to, so no request of it may reach the gateway, and the second with the file
-// rewritten to the gateway's root, so a harness that read the file once, or trusts the system's roots
-// as well, is told apart from one that trusts the file alone and reads it again.
-func modelTrust(t *testing.T, s *Subject) {
-	if s.Gateway == nil || s.WriteModelToken == nil || s.WriteModelTrust == nil || len(s.GatewayTrust) == 0 ||
-		s.Session.Model.TrustFile == "" {
-		t.Skip("the subject gives no gateway over TLS with its root, no way to write the trust file, or no trust file")
-	}
-	t.Cleanup(func() { _ = s.WriteModelTrust(s.GatewayTrust) })
-	issued, err := s.Gateway.Issue(s.ModelBot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.WriteModelToken(issued.Token); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.WriteModelTrust(otherRoot(t)); err != nil {
-		t.Fatal(err)
-	}
-	s.session(t, "trust")
-	before := len(s.Gateway.Requests())
-	s.task(t, "trust", "untrusted", "Reply with the word ready.")
-	s.until(t, "trust", 0, doneOf("untrusted"))
-	if n := len(s.Gateway.Requests()) - before; n > 0 {
-		t.Fatalf("%d model requests reached a gateway whose root the trust file does not hold", n)
-	}
-	if err := s.WriteModelTrust(s.GatewayTrust); err != nil {
-		t.Fatal(err)
-	}
-	s.task(t, "trust", "trusted", "Reply with the word ready.")
-	s.until(t, "trust", 0, doneOf("trusted"))
-	if len(s.Gateway.Requests()) == before {
-		t.Fatal("no model request reached the gateway once the trust file held its root: the file was not read again")
+	if n := s.Listener.Refused() - refused; n > 0 {
+		t.Fatalf("the listener refused %d model requests: the harness sent another credential", n)
 	}
 }
 
@@ -353,7 +305,7 @@ func toolTrust(t *testing.T, s *Subject) {
 	}
 }
 
-// otherRoot is a self-signed root no gateway's certificate chains to.
+// otherRoot is a self-signed root no server's certificate chains to.
 func otherRoot(t *testing.T) []byte {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -361,7 +313,7 @@ func otherRoot(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "conformance: a root of no gateway"},
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "conformance: a root of no server"},
 		NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour),
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
 	}
@@ -411,8 +363,8 @@ func sessionIdempotent(t *testing.T, s *Subject) {
 func sessionInvalid(t *testing.T, s *Subject) {
 	t.Cleanup(func() { _, _ = s.send(context.Background(), s.Token, http.MethodDelete, "sessions/invalid", nil) })
 	spec := s.spec("invalid")
-	spec.Model.TokenFile = "relative/token"
-	s.call(t, http.MethodPut, "sessions/invalid", spec).want(t, "PUT a relative token file", http.StatusBadRequest, v1alpha1.CodeInvalid)
+	spec.Model.KeyFile = "relative/key"
+	s.call(t, http.MethodPut, "sessions/invalid", spec).want(t, "PUT a relative key file", http.StatusBadRequest, v1alpha1.CodeInvalid)
 	both := s.spec("invalid")
 	both.Model.UserLogin = true
 	s.call(t, http.MethodPut, "sessions/invalid", both).want(t, "PUT the user's login with the gateway", http.StatusBadRequest, v1alpha1.CodeInvalid)

@@ -19,12 +19,12 @@ import (
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// The token files a client writes (interface 2's MODEL-1, MODEL-2 and TOOL-1).
+// The files a client writes (interface 2's MODEL-1, TOOL-1 and TOOL-2).
 const (
-	modelToken = v1alpha1.TokenDir + "model/token"
-	modelTrust = v1alpha1.TokenDir + "model/trust.pem"
-	toolToken  = v1alpha1.TokenDir + "tools/search/token"
-	hubToken   = v1alpha1.TokenDir + "tools/hub/token"
+	modelKey  = v1alpha1.TokenDir + "model/key"
+	toolToken = v1alpha1.TokenDir + "tools/search/token"
+	toolTrust = v1alpha1.TokenDir + "tools/search/trust.pem"
+	hubToken  = v1alpha1.TokenDir + "tools/hub/token"
 )
 
 // scene is a client started against a scripted connector and a clock the suite moves.
@@ -64,14 +64,14 @@ func (s *scene) nextWait(n int) time.Duration {
 	return d
 }
 
-// tokenWrite waits for the n-th write that carries the model's token, and answers it.
+// tokenWrite waits for the n-th write that carries the model's key, and answers it.
 func (s *scene) tokenWrite(n int) write {
 	s.t.Helper()
 	var found write
 	await(s.t, func() bool {
 		seen := 0
 		for _, w := range s.conn.written() {
-			if _, ok := w.content(modelToken); ok {
+			if _, ok := w.content(modelKey); ok {
 				if seen++; seen == n {
 					found = w
 					return true
@@ -79,7 +79,7 @@ func (s *scene) tokenWrite(n int) write {
 			}
 		}
 		return false
-	}, "the client wrote the model's token %d times", n)
+	}, "the client wrote the model's key %d times", n)
 	return found
 }
 
@@ -195,8 +195,8 @@ func writesTokensAndRenews(t *testing.T, c Client) {
 	if len(adapter) < 22 {
 		t.Fatalf("TOK-2: the adapter's token is %d characters, fewer than 128 bits take", len(adapter))
 	}
-	if got, _ := first.content(modelToken); got != "model-token-1" {
-		t.Fatalf("TOK-2: the model's token file holds %q", got)
+	if got, _ := first.content(modelKey); got != "model-key-1" {
+		t.Fatalf("TOK-2: the model's key file holds %q", got)
 	}
 	if got, _ := first.content(toolToken); got != "search-token-1" {
 		t.Fatalf("TOK-2: the tool's token file holds %q", got)
@@ -207,8 +207,8 @@ func writesTokensAndRenews(t *testing.T, c Client) {
 	}
 	s.clk.Advance(wait)
 	second := s.tokenWrite(2)
-	if got, _ := second.content(modelToken); got != "model-token-2" {
-		t.Fatalf("TOK-2: the second write holds the model's token %q, not the one obtained for it", got)
+	if got, _ := second.content(modelKey); got != "model-key-2" {
+		t.Fatalf("TOK-2: the second write holds the model's key %q, not the one obtained for it", got)
 	}
 	if again, _ := second.content(agent.TokenPath); again == adapter {
 		t.Fatal("TOK-2: the adapter's token is written again unchanged")
@@ -248,14 +248,14 @@ func writesTheTrustWithTheTokens(t *testing.T, c Client) {
 		c.trusts(first)
 	})
 	one := s.tokenWrite(1)
-	if got, ok := one.content(modelTrust); !ok || got != first {
-		t.Fatalf("TRUST-2: the write of the tokens holds the trust %q, not the model's", got)
+	if got, ok := one.content(toolTrust); !ok || got != first {
+		t.Fatalf("TRUST-2: the write of the tokens holds the trust %q, not the tool's", got)
 	}
 	wait := s.nextWait(1)
 	s.conn.trusts(second)
 	s.clk.Advance(wait)
 	two := s.tokenWrite(2)
-	if got, _ := two.content(modelTrust); got != second {
+	if got, _ := two.content(toolTrust); got != second {
 		t.Fatalf("TRUST-2: the write holds the trust %q, not the one the workspace answered since", got)
 	}
 	if two.reads <= one.reads {
@@ -264,7 +264,7 @@ func writesTheTrustWithTheTokens(t *testing.T, c Client) {
 
 	// Control: a workspace that answers no trust has none written.
 	bare := start(t, c, nil)
-	if _, ok := bare.tokenWrite(1).content(modelTrust); ok {
+	if _, ok := bare.tokenWrite(1).content(toolTrust); ok {
 		t.Fatal("TRUST-2: the client wrote a trust the workspace did not answer")
 	}
 }
@@ -273,17 +273,17 @@ func refusesATrustCheckTrustRefuses(t *testing.T, c Client) {
 	s := start(t, c, func(c *connector) { c.trusts("not a certificate") })
 	wait := s.nextWait(1)
 	for _, w := range s.conn.written() {
-		if _, ok := w.content(modelToken); ok {
+		if _, ok := w.content(modelKey); ok {
 			t.Fatal("TRUST-2: the client wrote tokens with a trust CheckTrust refuses")
 		}
-		if _, ok := w.content(modelTrust); ok {
+		if _, ok := w.content(toolTrust); ok {
 			t.Fatal("TRUST-2: the client wrote a trust CheckTrust refuses")
 		}
 	}
 	good := string(s.conn.certificate())
 	s.conn.trusts(good)
 	s.clk.Advance(wait)
-	if got, _ := s.tokenWrite(1).content(modelTrust); got != good {
+	if got, _ := s.tokenWrite(1).content(toolTrust); got != good {
 		t.Fatalf("TRUST-2: the client wrote the trust %q once the workspace answered a good one", got)
 	}
 }

@@ -3,9 +3,9 @@
 // and keeps interface 2's rules toward the bot's process (ADR 0048). A Profile names each harness's
 // agent and how it is pointed at the model.
 //
-// The agent reaches the model gateway and each tool server through a loopback proxy of
-// internal/harnessproxy's, which reads the token file for each request, so the ACP session holds no
-// credential. A session with model.userLogin has no model gateway: the agent runs with the user's
+// The agent reaches the egress gateway's LLM listener and each tool server through a loopback proxy of
+// internal/harnessproxy's, which reads the key or token file for each request, so the ACP session holds
+// no credential. A session with model.userLogin has no listener: the agent runs with the user's
 // own home, where their login is, and is given no model credential or endpoint (MODEL-1).
 package acpadapter
 
@@ -232,7 +232,7 @@ func (s *session) prepare() (err error) {
 			}
 		}
 	} else {
-		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.TokenFile, s.spec.Model.TrustFile, false, s.cfg.Log); err != nil {
+		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.KeyFile, "", false, s.cfg.Log); err != nil {
 			return err
 		}
 		env = append(env, "HOME="+agentHome)

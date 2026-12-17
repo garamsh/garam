@@ -1,7 +1,7 @@
 // Package harnessproxy is the loopback proxy an adapter of the agent interface, v1alpha1
-// (api/agent/v1alpha1), points its harness at for the model gateway and each tool server: the proxy
-// reads the token file for each request it forwards, as MODEL-1 and TOOL-1 ask, where a harness
-// reads a credential once or on a timer.
+// (api/agent/v1alpha1), points its harness at for the egress gateway's LLM listener and each tool
+// server: the proxy reads the key or token file for each request it forwards, as MODEL-1 and TOOL-1
+// ask, where a harness reads a credential once or on a timer.
 package harnessproxy
 
 import (
@@ -23,7 +23,7 @@ import (
 )
 
 // Proxy is a loopback-only reverse proxy of one upstream. It exists because a harness reads a
-// credential once, or on a timer, and the interface asks for the token file at each request
+// credential once, or on a timer, and the interface asks for the key or token file at each request
 // (MODEL-1, TOOL-1): the harness is pointed at the proxy, which reads the file for every request
 // it forwards and sets the Authorization header itself.
 //
@@ -34,10 +34,10 @@ type Proxy struct {
 	upstream  *url.URL
 	tokenFile string
 	// trustFile, where set, holds the roots the upstream's certificate is verified against, alone,
-	// read for each request (MODEL-2). Empty, the system's roots verify it.
+	// read for each request (TOOL-2). Empty, the system's roots verify it.
 	trustFile string
 	// exact makes every request go to the upstream URL itself, as an MCP server is one URL. Else
-	// the request's path is appended to the upstream's, as a model gateway's base URL is.
+	// the request's path is appended to the upstream's, as the egress gateway's listener's base URL is.
 	exact bool
 	// socket, where set, is the Unix socket the upstream is served at, its endpoint at its root, which
 	// every request is sent to whatever the upstream URL's host names (TOOL-3); carrier reaches it.
@@ -162,7 +162,7 @@ func clean(p string) bool {
 }
 
 // transport answers the transport a request is sent with: one that trusts the trust file's roots
-// alone, as the file holds them now, where the proxy has one, and transport otherwise (MODEL-2). A
+// alone, as the file holds them now, where the proxy has one, and transport otherwise (TOOL-2). A
 // file that changed gets a new one, and the one before it closes its idle connections.
 func (p *Proxy) transport() (http.RoundTripper, error) {
 	if p.carrier != nil {

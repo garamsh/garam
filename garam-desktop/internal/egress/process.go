@@ -13,26 +13,44 @@ import (
 	"github.com/garamsh/garam/bot/api/egresssocket"
 )
 
-// Binary is the name of the gateway's program, which ships beside the
-// app's from the sluice release whose egressapi and sealed modules the
-// app links: the control API holds within one release (bot ADR 0096
-// decision 5).
+// Binary is the name of the gateway's program, which the app's packages
+// ship, built from the sluice release whose egressapi and sealed
+// modules the app links: the control API holds within one release (bot
+// ADR 0096 decision 5). garam-desktop's go.mod names it as a tool.
 const Binary = "sluice"
+
+// LibDir is the folder, beside the app's own executable's, that the
+// app's packages install the gateway's program in: /usr/lib/garam for
+// /usr/bin/garam-desktop, and the same within an AppImage. It is not
+// on PATH, so a sluice another package installs is not the app's.
+const LibDir = "../lib/garam"
 
 // startTimeout bounds how long Run waits for a gateway it started to
 // answer on its control socket.
 const startTimeout = 10 * time.Second
 
-// FindBinary answers the gateway's program: the one beside the app's
-// own executable, or else the one on PATH.
+// FindBinary answers the gateway's program: the one the app's package
+// installed, or the one beside the app's own executable, or else the
+// one on PATH.
 func FindBinary() (string, error) {
 	if self, err := os.Executable(); err == nil {
-		beside := filepath.Join(filepath.Dir(self), Binary)
-		if info, err := os.Stat(beside); err == nil && !info.IsDir() {
-			return beside, nil
+		if found, ok := findBeside(self); ok {
+			return found, nil
 		}
 	}
 	return exec.LookPath(Binary)
+}
+
+// findBeside answers the gateway's program of the app whose executable
+// is self: in LibDir, or else in the executable's own folder.
+func findBeside(self string) (string, bool) {
+	dir := filepath.Dir(self)
+	for _, path := range []string{filepath.Join(dir, LibDir, Binary), filepath.Join(dir, Binary)} {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return path, true
+		}
+	}
+	return "", false
 }
 
 // Process runs the gateway's program as the owner's process.

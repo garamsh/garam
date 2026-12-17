@@ -57,6 +57,10 @@ search:
 # runs it and test-package-arch in one invocation so the build runs
 # once. Nothing uploads what it builds.
 #
+# sluice, the egress gateway the app runs (garam-bot ADR 0096 decision
+# 5), builds from the release garam-desktop/go.mod names as a tool, the
+# one whose egressapi and sealed modules the app links.
+#
 # The daemon's files build from the in-tree module under bot/: cmd/garam-bot
 # and cmd/claude-adapter, the host sandbox's entrypoint, are built
 # there and its packaging/ is staged beside the binaries.
@@ -88,11 +92,12 @@ bundle-deps:
 package-files: bundle-deps
 	chmod -R u+w $(BUNDLE_OUT) 2>/dev/null || true
 	rm -rf $(BUNDLE_OUT)
-	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin $(BUNDLE_FILES)/usr/lib/garam-bot \
+	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin $(BUNDLE_FILES)/usr/lib/garam-bot $(BUNDLE_FILES)/usr/lib/garam \
 		$(BUNDLE_FILES)/usr/share/applications \
 		$(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps
 	@$(MAKE) --no-print-directory -C garam-desktop/frontend install build
 	cd garam-desktop && go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-desktop ./cmd/garam-desktop
+	cd garam-desktop && CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/sluice github.com/garamsh/sluice/cmd/sluice
 	cp garam-desktop/packaging/garam-desktop.desktop $(BUNDLE_FILES)/usr/share/applications/garam-desktop.desktop
 	cp garam-desktop/packaging/garam-desktop.svg $(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
 	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-bot ./cmd/garam-bot

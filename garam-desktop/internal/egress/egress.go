@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -98,9 +99,11 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 
 // Set implements secret.Gateway: it seals each copy's value to the
 // first key the gateway answers, sets the table of every bot given a
-// copy, and then writes each such bot's destination list and removes
-// the others', so the daemon sends a bot's requests to the gateway for
-// the sites its table holds alone.
+// copy, and then writes each such bot's files and removes the others'
+// (bot files): its destination list, so the daemon sends a bot's
+// requests to the gateway for the sites its table holds alone, its
+// model keys, which the daemon hands the bot's engine, and the CA the
+// gateway makes for it, which the bot trusts.
 func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -111,22 +114,29 @@ func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) error {
 	if len(keys) == 0 {
 		return ErrNoKey
 	}
-	table, hosts, err := tableOf(g.dir, keys[0], copies)
+	table, files, err := tableOf(g.dir, keys[0], copies)
 	if err != nil {
 		return err
 	}
 	if err := g.client.SetTable(ctx, table); err != nil {
 		return called(err)
 	}
-	return g.writeHosts(hosts)
+	return g.writeFiles(ctx, files)
+}
+
+// botFiles are what the desktop writes beside a bot's sockets for the
+// daemon (package egresssocket).
+type botFiles struct {
+	hosts  []string
+	models []egresssocket.Model
 }
 
 // tableOf is the table of copies of the gateway in dir, each value
-// sealed to key, and each bot's destinations the gateway serves, by bot.
-func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Table, map[string][]string, error) {
+// sealed to key, and each bot's files, by bot.
+func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Table, map[string]*botFiles, error) {
 	table := egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
-	hosts := map[string][]string{}
+	files := map[string]*botFiles{}
 	var bots []string
 	for _, c := range copies {
 		for _, site := range c.Binding.Sites {
@@ -145,11 +155,15 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Tab
 			w = &egressapi.Workspace{ID: egresssocket.ID(c.Bot), Socket: egresssocket.Proxy(dir, c.Bot),
 				LLMSocket: egresssocket.LLM(dir, c.Bot), Hosts: []string{}}
 			byBot[c.Bot] = w
+			files[c.Bot] = &botFiles{}
 		}
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef})
 		if c.LLM != nil {
 			// A model key is put in at the LLM listener alone, and its host
 			// is not intercepted: the bot reaches it through its LLM socket.
+			files[c.Bot].models = append(files[c.Bot].models, egresssocket.Model{
+				Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder,
+			})
 			continue
 		}
 		for _, site := range c.Binding.Sites {
@@ -161,9 +175,9 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy) (egressapi.Tab
 	for _, bot := range bots {
 		w := byBot[bot]
 		table.Workspaces = append(table.Workspaces, *w)
-		hosts[bot] = slices.Clone(w.Hosts)
+		files[bot].hosts = slices.Clone(w.Hosts)
 	}
-	return table, hosts, nil
+	return table, files, nil
 }
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
@@ -190,29 +204,53 @@ func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 	return s, nil
 }
 
-// writeHosts writes each bot's destination list of hosts and removes
-// every other list in the gateway's folder.
-func (g *Gateway) writeHosts(hosts map[string][]string) error {
+// botFileSuffixes end the names of the files egresssocket names for a
+// bot beside its sockets.
+var botFileSuffixes = []string{".hosts", ".models", ".ca"}
+
+// writeFiles writes each bot's files of files, with the CA the gateway
+// answers for it, and removes every other bot's files in the gateway's
+// folder.
+func (g *Gateway) writeFiles(ctx context.Context, files map[string]*botFiles) error {
 	keep := map[string]bool{}
 	var failed []error
-	for bot, h := range hosts {
-		keep[filepath.Base(egresssocket.HostsFile(g.dir, bot))] = true
-		if err := egresssocket.WriteHosts(g.dir, bot, h); err != nil {
-			failed = append(failed, err)
+	for bot, f := range files {
+		for _, path := range []string{egresssocket.HostsFile(g.dir, bot), egresssocket.ModelsFile(g.dir, bot), egresssocket.CAFile(g.dir, bot)} {
+			keep[filepath.Base(path)] = true
 		}
+		failed = append(failed, egresssocket.WriteHosts(g.dir, bot, f.hosts), egresssocket.WriteModels(g.dir, bot, f.models),
+			g.writeCA(ctx, bot))
 	}
 	entries, err := os.ReadDir(egresssocket.Sockets(g.dir))
 	if err != nil {
 		return errors.Join(append(failed, err)...)
 	}
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".hosts") && !keep[e.Name()] {
-			if err := os.Remove(filepath.Join(egresssocket.Sockets(g.dir), e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				failed = append(failed, err)
-			}
+		if keep[e.Name()] || !slices.ContainsFunc(botFileSuffixes, func(s string) bool { return strings.HasSuffix(e.Name(), s) }) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(egresssocket.Sockets(g.dir), e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			failed = append(failed, err)
 		}
 	}
 	return errors.Join(failed...)
+}
+
+// writeCA writes the CA the gateway answers for bot's workspace beside
+// its sockets, and removes the one there where the gateway holds none.
+func (g *Gateway) writeCA(ctx context.Context, bot string) error {
+	ca, err := g.client.Authority(ctx, egresssocket.ID(bot))
+	var answered *egressapi.Error
+	if errors.As(err, &answered) && answered.Status == http.StatusNotFound {
+		if err := os.Remove(egresssocket.CAFile(g.dir, bot)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if err != nil {
+		return called(err)
+	}
+	return egresssocket.WriteCA(g.dir, bot, ca)
 }
 
 // called reads a control API call's failure: a refusal the gateway

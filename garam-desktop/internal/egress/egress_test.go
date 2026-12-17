@@ -26,6 +26,8 @@ type control struct {
 	table   egressapi.Table
 	records egressapi.Records
 	forgot  string
+	// cas are the CA of each workspace the gateway holds one for.
+	cas map[string]string
 }
 
 func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
@@ -33,8 +35,17 @@ func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
 	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
 	l, err := net.Listen("unix", egresssocket.Control(dir))
 	require.NoError(t, err)
-	c := &control{}
+	c := &control{cas: map[string]string{}}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/workspaces/{id}/ca", func(w http.ResponseWriter, r *http.Request) {
+		ca, ok := c.cas[r.PathValue("id")]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(egressapi.ErrorAnswer{Message: "no such workspace"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(egressapi.Authority{Certificate: ca})
+	})
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(egressapi.Health{}) })
 	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, _ *http.Request) {
 		pub := key.PublicKey().Bytes()
@@ -83,6 +94,9 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 	require.NoError(t, err)
 	require.True(t, ready)
 	require.NoError(t, egresssocket.WriteHosts(dir, "gone", []string{"old.example.com"}))
+	require.NoError(t, egresssocket.WriteCA(dir, "gone", "old CA"))
+	require.NoError(t, egresssocket.WriteModels(dir, "gone", []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}))
+	c.cas[egresssocket.ID("ann")] = "-----BEGIN CERTIFICATE-----\nann\n-----END CERTIFICATE-----\n"
 
 	gh := secret.Binding{Secret: "github", Gateway: secret.GatewayName("github", "ann"), Placeholder: secret.StandIn("github", "ann"), Sites: []string{"api.github.com"}}
 	model := secret.Binding{Secret: "claude", Gateway: secret.GatewayName("claude", "ann"), Placeholder: secret.StandIn("claude", "ann"),
@@ -123,6 +137,33 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 	gone, err := egresssocket.ReadHosts(dir, "gone")
 	require.NoError(t, err)
 	assert.Empty(t, gone, "a bot the table no longer holds has no destination list")
+
+	models, err := egresssocket.ReadModels(dir, "ann")
+	require.NoError(t, err)
+	assert.Equal(t, []egresssocket.Model{{Provider: "anthropic", Secret: model.Gateway, Placeholder: model.Placeholder}}, models,
+		"the model key the daemon hands the bot's engine, by its placeholder alone")
+	ca, err := egresssocket.ReadCA(dir, "ann")
+	require.NoError(t, err)
+	assert.Equal(t, c.cas[egresssocket.ID("ann")], ca)
+	for _, path := range []string{egresssocket.CAFile(dir, "gone"), egresssocket.ModelsFile(dir, "gone")} {
+		assert.NoFileExists(t, path, "a bot the table no longer holds has no files")
+	}
+}
+
+func TestSet_RemovesTheCAOfABotTheGatewayHoldsNoneFor(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	serve(t, dir, key)
+	require.NoError(t, egresssocket.WriteCA(dir, "ann", "an earlier CA"))
+
+	require.NoError(t, egress.New(dir).Set(t.Context(), []secret.Copy{{Bot: "ann", Value: "v",
+		Binding: secret.Binding{Gateway: "g1", Placeholder: "p1", Sites: []string{"api.github.com"}}}}))
+
+	assert.NoFileExists(t, egresssocket.CAFile(dir, "ann"))
+	models, err := egresssocket.ReadModels(dir, "ann")
+	require.NoError(t, err)
+	assert.Empty(t, models, "a bot given no model key has none listed")
 }
 
 func TestSet_RefusesASiteThatIsAnAddressBeforeSendingAnything(t *testing.T) {

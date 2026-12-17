@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/garamsh/garam/bot/pkg/placebinding"
 )
 
 // answer is what one call obtained: a token, or the nonce to sign with.
@@ -56,10 +54,9 @@ func (s *service) obtain(ctx context.Context, credential string, proofs, named [
 }
 
 // subject is the GRN of the credential's Bot where the connector applied that Bot from a declaration it
-// still holds, in a watched namespace, and the credential is bound to that Bot's workload: its Pod under
-// the Bot's ServiceAccount, or the marker Secret of its Machine (BOT-1, CRED-2, operator ADR 0110). It
-// answers errUnknownBot for a Bot the connector did not apply, and errCredential for a credential whose
-// Pod or marker is gone or is not the Bot's.
+// still holds, in a watched namespace, and the credential is bound to that Bot's Pod under the Bot's
+// ServiceAccount (BOT-1, CRED-2). It answers errUnknownBot for a Bot the connector did not apply, and
+// errCredential for a credential whose Pod is gone or is not the Bot's.
 func (s *service) subject(ctx context.Context, held claim) (GRN, error) {
 	bot := held.bot
 	if !s.namespaces[bot.Namespace] {
@@ -69,19 +66,14 @@ func (s *service) subject(ctx context.Context, held claim) (GRN, error) {
 	if !ok {
 		return "", fmt.Errorf("%w: the connector applied no Bot %s", errUnknownBot, bot)
 	}
-	read := s.cfg.Pods.Pod
-	if held.bound.Kind == placebinding.KindSecret {
-		read = s.cfg.Pods.Marker
-	}
-	workload, found, err := read(ctx, bot.Namespace, held.bound.Name)
-	what := strings.ToLower(string(held.bound.Kind))
+	pod, found, err := s.cfg.Pods.Pod(ctx, bot.Namespace, held.bound.Name)
 	switch {
 	case err != nil:
 		return "", fmt.Errorf("%w: %w", errUnavailable, err)
-	case !found || workload.UID != held.bound.UID:
-		return "", fmt.Errorf("%w: its %s %s/%s is gone", errCredential, what, bot.Namespace, held.bound.Name)
-	case workload.ServiceAccount != bot.Name || workload.BotUID != applied.UID:
-		return "", fmt.Errorf("%w: its %s %s/%s is not the Bot's workload", errCredential, what, bot.Namespace,
+	case !found || pod.UID != held.bound.UID:
+		return "", fmt.Errorf("%w: its pod %s/%s is gone", errCredential, bot.Namespace, held.bound.Name)
+	case pod.ServiceAccount != bot.Name || pod.BotUID != applied.UID:
+		return "", fmt.Errorf("%w: its pod %s/%s is not the Bot's workload", errCredential, bot.Namespace,
 			held.bound.Name)
 	}
 	return BotGRN(s.cfg.Record, applied.DeclarationID)

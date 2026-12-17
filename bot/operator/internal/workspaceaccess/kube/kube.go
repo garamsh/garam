@@ -1,5 +1,5 @@
-// Package kube is the workspace access domain's Pods, marker Secrets and Bots, its model gateway's and tool proxy's
-// roots, and the Bots' tool catalogs, over a Kubernetes API server.
+// Package kube is the workspace access domain's Pods and Bots, its model gateway's and tool proxy's roots,
+// and the Bots' tool catalogs, over a Kubernetes API server.
 package kube
 
 import (
@@ -16,8 +16,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-
-	"github.com/garamsh/garam/bot/pkg/placebinding"
 
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -70,25 +68,6 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (workspaceaccess.
 		read.BotUID = string(bot.UID)
 	}
 	return read, true, nil
-}
-
-// Marker reads the marker Secret of a Bot's Machine from the API server as it is now, which holds no
-// data, and answers from its metadata alone: a running instance of the Bot that controls it, whose
-// runtime container is the marker itself (operator ADR 0110).
-func (p Pods) Marker(ctx context.Context, namespace, name string) (workspaceaccess.Pod, bool, error) {
-	secret, err := p.Kube.CoreV1().Secrets(namespace).Get(ctx, name, metav1.GetOptions{})
-	switch {
-	case apierrors.IsNotFound(err):
-		return workspaceaccess.Pod{}, false, nil
-	case err != nil:
-		return workspaceaccess.Pod{}, false, fmt.Errorf("read the Secret %s/%s: %w", namespace, name, err)
-	}
-	bot, botUID, ok := placebinding.HeldOf(secret).Holder()
-	if !ok {
-		return workspaceaccess.Pod{}, false, nil
-	}
-	uid := string(secret.UID)
-	return workspaceaccess.Pod{UID: uid, ServiceAccount: bot, BotUID: botUID, Container: uid}, true, nil
 }
 
 // Claims reads a namespace's claim: the release it names, and whether it exists.

@@ -152,64 +152,22 @@ func TestPods_AnswersTheBotWhoseStatefulSetControlsThePod(t *testing.T) {
 	assert.False(t, found)
 }
 
-func TestService_AnswersATokenBoundToTheMarkerSecretOfTheBotsMachine(t *testing.T) {
+func TestService_RefusesATokenBoundToASecret(t *testing.T) {
 	namespace := newNamespace(t)
 	miraUID := createWorkload(t, namespace, "mira", true)
-	novaUID := createWorkload(t, namespace, "nova", true)
-	createMarker(t, namespace, "mira-machine", "mira", miraUID)
-	// A Secret of mira's marker name that nova controls, and nova's own marker.
-	createMarker(t, namespace, "nova-machine", "nova", novaUID)
+	createBotSecret(t, namespace, "mira-machine", "mira", miraUID)
 	s := startService(t, namespace, applied{
 		{Namespace: namespace, Name: "mira"}: {DeclarationID: "decl-mira", UID: miraUID},
-		{Namespace: namespace, Name: "nova"}: {DeclarationID: "decl-nova", UID: novaUID},
 	})
 
-	others := s.call(t, markerToken(t, namespace, "nova-machine"), "")
-	assert.Equal(t, http.StatusUnauthorized, others.status, "a token bound to another Bot's marker is refused")
-	stolen := namespace + "-stolen"
-	require.NoError(t, k8sClient.Create(t.Context(), &corev1.Namespace{Name: stolen}))
-	createMarker(t, stolen, "mira-machine", "nova", novaUID)
-	foreign := s.call(t, markerToken(t, stolen, "mira-machine"), "")
-	assert.Equal(t, http.StatusForbidden, foreign.status, "a marker of a namespace not watched is refused")
+	refused := s.call(t, secretToken(t, namespace, "mira-machine"), "")
 
-	credential := markerToken(t, namespace, "mira-machine")
-	asked := s.call(t, credential, "")
-	require.Equal(t, "use_dpop_nonce", asked.body["error"], asked.body)
-	answered := s.call(t, credential, s.proof(t, asked.body["htu"]))
-	require.Equal(t, http.StatusOK, answered.status, answered.body)
-	assert.Equal(t, "grn:acme/iam/bot/decl-mira", s.subject.Load(), "the exchange names the Bot's declaration")
-
-	require.NoError(t, clientset.CoreV1().Secrets(namespace).Delete(t.Context(), "mira-machine", metav1.DeleteOptions{}))
-	createMarker(t, namespace, "mira-machine", "nova", novaUID)
-	again := markerToken(t, namespace, "mira-machine")
-	gone := s.call(t, again, s.proof(t, asked.body["htu"]))
-	assert.Equal(t, http.StatusUnauthorized, gone.status, "a marker made again under another Bot's control is refused")
+	assert.Equal(t, http.StatusUnauthorized, refused.status, "a token bound to a Secret the Bot controls is refused")
+	assert.Nil(t, s.subject.Load(), "garam is asked nothing for it")
 }
 
-func TestPods_AnswersTheBotAMarkerSecretStandsFor(t *testing.T) {
-	namespace := newNamespace(t)
-	botUID := createWorkload(t, namespace, "mira", true)
-	createMarker(t, namespace, "mira-machine", "mira", botUID)
-	createMarker(t, namespace, "nova-machine", "mira", botUID)
-	pods := kube.Pods{Kube: clientset}
-
-	marker, found, err := pods.Marker(t.Context(), namespace, "mira-machine")
-	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, bottoken.Pod{UID: marker.UID, ServiceAccount: "mira", BotUID: botUID}, marker)
-	assert.NotEmpty(t, marker.UID)
-
-	_, found, err = pods.Marker(t.Context(), namespace, "nova-machine")
-	require.NoError(t, err)
-	assert.False(t, found, "a Secret not named for the Bot that controls it stands for no Bot")
-	_, found, err = pods.Marker(t.Context(), namespace, "absent-machine")
-	require.NoError(t, err)
-	assert.False(t, found)
-}
-
-// markerToken is the token the manager writes into the Machine of the Bot mira: of its ServiceAccount
-// in namespace, bound to the Secret secret there.
-func markerToken(t *testing.T, namespace, secret string) string {
+// secretToken is a token of the ServiceAccount mira in namespace, bound to the Secret secret there.
+func secretToken(t *testing.T, namespace, secret string) string {
 	t.Helper()
 	held, err := clientset.CoreV1().Secrets(namespace).Get(t.Context(), secret, metav1.GetOptions{})
 	require.NoError(t, err)
@@ -218,9 +176,8 @@ func markerToken(t *testing.T, namespace, secret string) string {
 	})
 }
 
-// createMarker makes the Secret name, empty, controlled by the Bot bot of UID botUID, as the manager
-// makes a Bot's marker.
-func createMarker(t *testing.T, namespace, name, bot, botUID string) {
+// createBotSecret makes the Secret name, empty, controlled by the Bot bot of UID botUID.
+func createBotSecret(t *testing.T, namespace, name, bot, botUID string) {
 	t.Helper()
 	_, err := clientset.CoreV1().Secrets(namespace).Create(t.Context(), &corev1.Secret{
 		Name: name, OwnerReferences: []metav1.OwnerReference{{

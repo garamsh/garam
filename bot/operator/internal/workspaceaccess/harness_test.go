@@ -53,9 +53,7 @@ type apiServer struct {
 
 	mu   sync.Mutex
 	pods map[string]heldPod // by name
-	// markers are the marker Secrets of the Bots' Machines, by name.
-	markers map[string]heldPod
-	read    int
+	read int
 }
 
 // heldPod is a Pod and its namespace.
@@ -78,23 +76,6 @@ func (a *apiServer) Pod(_ context.Context, namespace, name string) (workspaceacc
 		return workspaceaccess.Pod{}, false, nil
 	}
 	return held.pod, true, nil
-}
-
-func (a *apiServer) Marker(_ context.Context, namespace, name string) (workspaceaccess.Pod, bool, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.read++
-	held, ok := a.markers[name]
-	if !ok || held.namespace != namespace {
-		return workspaceaccess.Pod{}, false, nil
-	}
-	return held.pod, true, nil
-}
-
-func (a *apiServer) setMarker(namespace, name string, marker workspaceaccess.Pod) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.markers[name] = heldPod{namespace: namespace, pod: marker}
 }
 
 // setPod replaces the Pod of the name, in the namespace it is in.
@@ -413,7 +394,7 @@ func newHarness(t *testing.T, o options) *harness {
 	require.NoError(t, err)
 	h := &harness{
 		t:          t,
-		api:        &apiServer{key: key, pods: map[string]heldPod{}, markers: map[string]heldPod{}},
+		api:        &apiServer{key: key, pods: map[string]heldPod{}},
 		namespaces: &namespaces{bots: map[workspaceaccess.Bot]workspaceaccess.Declared{}, unclaimed: map[string]bool{}},
 		provider: &provider{
 			Provider: workspacefake.New(workspace.Capabilities{Labels: true, GrowDisk: o.growDisk}), failWith: map[string]error{},

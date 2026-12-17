@@ -17,22 +17,17 @@ type Bots interface {
 	Applied(bot Bot) (Applied, bool)
 }
 
-// Pod is what a credential is bound to as the API server holds it: a Pod, or the marker Secret of a
-// Bot's Machine (operator ADR 0110).
+// Pod is the Pod a credential is bound to as the API server holds it.
 type Pod struct {
 	UID string
-	// ServiceAccount is the ServiceAccount the Pod runs under, or the one of the Bot a marker stands for.
+	// ServiceAccount is the ServiceAccount the Pod runs under.
 	ServiceAccount string
-	// BotUID is the UID of the Bot whose StatefulSet controls the Pod, or that controls the marker, and
-	// empty where no Bot's does.
+	// BotUID is the UID of the Bot whose StatefulSet controls the Pod, and empty where no Bot's does.
 	BotUID string
 }
 
-// Pods reads the Pods and marker Secrets of the watched namespaces.
+// Pods reads the Pods of the watched namespaces.
 type Pods interface {
 	// Pod answers the Pod namespace/name, and false where the namespace holds none.
 	Pod(ctx context.Context, namespace, name string) (Pod, bool, error)
-	// Marker answers the marker Secret namespace/name as placebinding reads it, and false where the
-	// namespace holds none or it stands for no live Bot.
-	Marker(ctx context.Context, namespace, name string) (Pod, bool, error)
 }

@@ -76,9 +76,7 @@ type Verified struct {
 
 // verify answers the credential raw, or ErrCredential where it is missing, does not verify against the
 // API server's keys, has expired, names another audience, lives longer than an hour, carries no iat, or
-// is bound to no Pod of its ServiceAccount (ISS-1). Its binding is read by placebinding's rule, and one
-// bound to a Machine's marker Secret is refused: an issuer of this service runs in a Pod, and the service
-// reads no Secret of the issuer's namespace (operator ADR 0110).
+// is bound to no Pod of its ServiceAccount (ISS-1). Its binding is read by placebinding's rule.
 func (c *credentials) verify(ctx context.Context, raw string) (Verified, error) {
 	if raw == "" || len(raw) > maxCredential {
 		return Verified{}, fmt.Errorf("%w: it is missing or too long", ErrCredential)
@@ -132,11 +130,8 @@ func (c *credentials) check(ctx context.Context, raw string) (Verified, error) {
 		return Verified{}, errors.New("it names no ServiceAccount")
 	}
 	bound, err := private.Bound(namespace, name)
-	switch {
-	case err != nil:
+	if err != nil {
 		return Verified{}, err
-	case bound.Kind != placebinding.KindPod:
-		return Verified{}, errors.New("it is bound to a Machine's marker, and an issuer runs in a Pod")
 	}
 	return Verified{Issuer: namespace + "/" + name, Namespace: namespace, Pod: BoundPod{Name: bound.Name, UID: bound.UID}}, nil
 }

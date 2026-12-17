@@ -258,38 +258,21 @@ func TestServe_RefusesACredentialWhosePodIsNotTheBotsWorkload(t *testing.T) {
 	}
 }
 
-// miraMarker and miraMarkerUID are mira's Machine's marker Secret.
-const (
-	miraMarker    = "mira-machine"
-	miraMarkerUID = "marker-mira"
-)
-
-func TestServe_AnswersACredentialBoundToItsBotsMarkerAndRefusesAnotherBotsMarker(t *testing.T) {
+func TestServe_RefusesACredentialBoundToASecret(t *testing.T) {
 	s := start(t)
-	s.place(watched, "nova", "decl-nova")
-	s.pods.setMarker(watched, miraMarker, bottoken.Pod{UID: miraMarkerUID, ServiceAccount: mira, BotUID: botUID(mira)})
-	s.pods.setMarker(watched, "nova-machine", bottoken.Pod{UID: "marker-nova", ServiceAccount: "nova", BotUID: botUID("nova")})
-	marker := func(name string, secret named) string {
-		return s.api.sign(t, credential{subject: "system:serviceaccount:" + watched + ":" + name, bound: &kubernetesIO{
-			Namespace: watched, Secret: &secret, ServiceAccount: named{Name: name, UID: "sa-uid-" + name},
-		}})
-	}
-
-	answered := s.obtain(t, marker(mira, named{Name: miraMarker, UID: miraMarkerUID}), newProcess(t))
-	assert.Equal(t, http.StatusOK, answered.status, "the marker of the Bot's own Machine obtains its token")
+	// Even where a Pod of the Secret's name and UID runs the Bot, a token bound to a Secret is no Pod's.
+	s.pods.set(watched, "mira-machine", bottoken.Pod{UID: "secret-mira", ServiceAccount: mira, BotUID: botUID(mira)}, true)
 	exchanges := len(s.mint.read())
-	for name, refused := range map[string]string{
-		"another Bot's marker":         marker(mira, named{Name: "nova-machine", UID: "marker-nova"}),
-		"a marker made again":          marker(mira, named{Name: miraMarker, UID: "marker-old"}),
-		"a marker not named its Bot's": marker(mira, named{Name: "mira-0", UID: miraMarkerUID}),
-	} {
-		answer := s.obtain(t, refused, newProcess(t))
-		assert.Equal(t, "invalid_credential", answer.code(), name)
-	}
-	s.pods.setMarker(watched, miraMarker, bottoken.Pod{UID: miraMarkerUID, ServiceAccount: "nova", BotUID: botUID("nova")})
-	held := s.obtain(t, marker(mira, named{Name: miraMarker, UID: miraMarkerUID}), newProcess(t))
-	assert.Equal(t, "invalid_credential", held.code(), "a marker another Bot stands behind")
-	assert.Len(t, s.mint.read(), exchanges, "garam is asked nothing for a refused marker")
+	raw := s.api.sign(t, credential{subject: "system:serviceaccount:" + watched + ":" + mira, bound: &kubernetesIO{
+		Namespace: watched, Secret: &named{Name: "mira-machine", UID: "secret-mira"},
+		ServiceAccount: named{Name: mira, UID: "sa-uid-" + mira},
+	}})
+
+	refused := s.obtain(t, raw, newProcess(t))
+
+	assert.Equal(t, http.StatusUnauthorized, refused.status)
+	assert.Equal(t, "invalid_credential", refused.code())
+	assert.Len(t, s.mint.read(), exchanges, "garam is asked nothing for it")
 }
 
 func TestServe_LimitsEachBotsExchangesAloneBeforeGaram(t *testing.T) {
@@ -432,8 +415,7 @@ func TestServe_AnswersUnavailableToAPanic(t *testing.T) {
 
 type panicking struct{}
 
-func (panicking) Pod(context.Context, string, string) (bottoken.Pod, bool, error)    { panic("a bug") }
-func (panicking) Marker(context.Context, string, string) (bottoken.Pod, bool, error) { panic("a bug") }
+func (panicking) Pod(context.Context, string, string) (bottoken.Pod, bool, error) { panic("a bug") }
 
 func TestServe_NamesTheTokenURLGaramNamesNow(t *testing.T) {
 	var mu sync.Mutex

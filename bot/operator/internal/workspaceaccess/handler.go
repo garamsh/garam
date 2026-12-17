@@ -105,7 +105,7 @@ func (s *service) authenticate(r *http.Request) (caller, error) {
 		return c, err
 	}
 	c.instance = instance{
-		namespace: held.bot.Namespace, name: held.object.Name, pod: pod.UID, container: pod.Container, kind: held.object.Kind,
+		namespace: held.bot.Namespace, name: held.object.Name, pod: pod.UID, container: pod.Container,
 	}
 	if !s.pins.take(c.instance, thumbprint) {
 		// A restart the binding cache has not seen yet is a new instance, so read the Pod again first.
@@ -147,8 +147,7 @@ func (s *service) declared(ctx context.Context, bot Bot) (Declared, error) {
 	return declared, nil
 }
 
-// instanceOf answers the running Pod the credential is bound to, which the Bot's StatefulSet controls, or
-// the marker Secret of the Bot's Machine,
+// instanceOf answers the running Pod the credential is bound to, which the Bot's StatefulSet controls,
 // read again from the API server where again is set (CRED-2, BOT-1). A cached read that disagrees
 // with the credential may be another credential's, of a Pod made again under its name or read before
 // its container ran, so it is read again before the credential is refused.
@@ -160,9 +159,9 @@ func (s *service) instanceOf(ctx context.Context, held bound, declared Declared,
 	return pod, err
 }
 
-// boundPod checks the Pod or marker named by held against it and the Bot declared.
+// boundPod checks the Pod named by held against it and the Bot declared.
 func (s *service) boundPod(ctx context.Context, held bound, declared Declared, again bool) (Pod, error) {
-	key := podKey{namespace: held.bot.Namespace, kind: held.object.Kind, name: held.object.Name}
+	key := podKey{namespace: held.bot.Namespace, name: held.object.Name}
 	pod, exists, err := s.bindings.pod(ctx, key, again)
 	switch {
 	case err != nil:

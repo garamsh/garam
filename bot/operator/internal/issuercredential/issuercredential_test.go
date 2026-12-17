@@ -101,7 +101,7 @@ func TestVerifier_TakesACredentialOfItsOwnAudienceAloneAndChecksItsPod(t *testin
 	assert.ErrorIs(t, v.CheckPod(context.Background(), gone), issuercredential.ErrCredential, "a Pod of another UID")
 }
 
-func TestVerifier_RefusesACredentialBoundToAMachinesMarker(t *testing.T) {
+func TestVerifier_RefusesACredentialBoundToASecret(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	v, err := issuercredential.New(issuercredential.Config{
@@ -116,14 +116,14 @@ func TestVerifier_RefusesACredentialBoundToAMachinesMarker(t *testing.T) {
 		Issuer: apiIssuer, Subject: "system:serviceaccount:" + namespace + ":" + account, Audience: jwt.Audience{audience},
 		IssuedAt: jwt.NewNumericDate(now), NotBefore: jwt.NewNumericDate(now), Expiry: jwt.NewNumericDate(now.Add(10 * time.Minute)),
 	}).Claims(map[string]any{"kubernetes.io": map[string]any{
-		"namespace": namespace, "secret": map[string]any{"name": account + "-machine", "uid": "marker-uid"},
+		"namespace": namespace, "secret": map[string]any{"name": account + "-machine", "uid": "secret-uid"},
 		"serviceaccount": map[string]any{"name": account},
 	}}).Serialize()
 	require.NoError(t, err)
 
 	_, err = v.Verify(context.Background(), raw)
 
-	assert.ErrorIs(t, err, issuercredential.ErrCredential, "an issuer runs in a Pod, never in a Machine")
+	assert.ErrorIs(t, err, issuercredential.ErrCredential, "an issuer runs in a Pod, never bound to a Secret")
 }
 
 func TestNew_RefusesAVerifierWithoutItsKeysPodsAudienceOrLife(t *testing.T) {

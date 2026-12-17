@@ -4,15 +4,13 @@ import (
 	"context"
 	"sync"
 	"time"
-
-	"github.com/garamsh/garam/bot/pkg/placebinding"
 )
 
 // maxBindingFresh is the longest a credential's binding to its instance is kept (CRED-2's cache).
 const maxBindingFresh = 10 * time.Second
 
-// bindings keeps each Pod or marker Secret a credential names, as last read, for fresh at most, so the
-// API server is not read for every request.
+// bindings keeps each Pod a credential names, as last read, for fresh at most, so the API server is not
+// read for every request.
 type bindings struct {
 	pods  Pods
 	fresh time.Duration
@@ -22,10 +20,9 @@ type bindings struct {
 	held map[podKey]heldPod
 }
 
-// podKey is what a credential is bound to, by its namespace, kind and name.
+// podKey is the Pod a credential is bound to, by its namespace and name.
 type podKey struct {
 	namespace string
-	kind      placebinding.Kind
 	name      string
 }
 
@@ -42,8 +39,8 @@ func newBindings(pods Pods, fresh time.Duration, now func() time.Time) *bindings
 	return &bindings{pods: pods, fresh: fresh, now: now, held: map[podKey]heldPod{}}
 }
 
-// pod answers the Pod or marker Secret key names, from what was read within fresh unless again is set,
-// when it is read from the API server.
+// pod answers the Pod key names, from what was read within fresh unless again is set, when it is read
+// from the API server.
 func (b *bindings) pod(ctx context.Context, key podKey, again bool) (Pod, bool, error) {
 	b.mu.Lock()
 	held, ok := b.held[key]
@@ -51,11 +48,7 @@ func (b *bindings) pod(ctx context.Context, key podKey, again bool) (Pod, bool, 
 	if ok && !again && b.now().Sub(held.readAt) < b.fresh {
 		return held.pod, held.exists, nil
 	}
-	read := b.pods.Pod
-	if key.kind == placebinding.KindSecret {
-		read = b.pods.Marker
-	}
-	pod, exists, err := read(ctx, key.namespace, key.name)
+	pod, exists, err := b.pods.Pod(ctx, key.namespace, key.name)
 	if err != nil {
 		return Pod{}, false, err
 	}

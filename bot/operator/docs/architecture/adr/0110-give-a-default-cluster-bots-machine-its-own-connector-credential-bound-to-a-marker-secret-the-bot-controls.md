@@ -44,3 +44,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **Bind the token to the Bot object itself.** TokenRequest binds to a Pod, a Secret or a Node alone.
 - **A token without a bound object.** Rejected: it outlives the Bot, and nothing ties it to the place it was given to.
 - **Grant `serviceaccounts/token` cluster-wide for the organization mode.** Rejected: it reaches the release namespace and the gateways', which ADR-0100 decision 8 protects.
+
+## Note, 2026-12-17
+
+- Decision 4's rule is gone (garam#3030). `bot/pkg/placebinding` takes a token bound to a Pod of its ServiceAccount alone, and the bot token server (interface 6), the workspace server (interface 7) and the model gateway's and tool proxy's issuers refuse one bound to a Secret. No marker is read.

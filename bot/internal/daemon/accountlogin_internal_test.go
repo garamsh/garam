@@ -17,119 +17,37 @@ import (
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
-// accountHarness is a codex login whose device sign-in makes the login folder of the person it is
-// given, and hands it to keep as the engine's harness does (ACCT-5).
-type accountHarness struct {
-	t      *testing.T
-	person string
-	run    *accountRun
-}
-
-func (h *accountHarness) Harness() string { return "codex" }
-func (h *accountHarness) Check(context.Context) (LoginFinding, error) {
-	return LoginFinding{Token: TokenNone}, nil
-}
-
-func (h *accountHarness) Verify(context.Context) (LoginFinding, error) {
-	return LoginFinding{Token: TokenNone}, nil
-}
-
-func (h *accountHarness) SignIn(context.Context) (LoginSignIn, error) {
-	return h.SignInAccount(context.Background(), nil)
-}
-
-func (h *accountHarness) SignInAccount(_ context.Context, keep func(string) error) (LoginSignIn, error) {
-	h.run = &accountRun{dir: h.t.TempDir(), keep: keep, authorised: make(chan struct{}), ended: make(chan struct{})}
-	return h.run, nil
-}
-
+// accountRun is a device sign-in that finishes when the test closes authorised (LOGIN-10).
 type accountRun struct {
-	dir        string
-	keep       func(string) error
 	authorised chan struct{}
 	ended      chan struct{}
 }
 
 func (r *accountRun) URL() string      { return "https://auth.example/device" }
 func (r *accountRun) UserCode() string { return "WXYZ-12345" }
-func (r *accountRun) Code(string) (string, error) {
-	return "", errors.New("a device sign-in takes no code")
+func (r *accountRun) Code(string) error {
+	return errors.New("a device sign-in takes no code")
 }
-func (r *accountRun) End() bool { close(r.ended); return true }
-func (r *accountRun) Wait(verifying func()) (string, error) {
+func (r *accountRun) End() { close(r.ended) }
+func (r *accountRun) Wait(verifying func()) error {
 	select {
 	case <-r.authorised:
 	case <-r.ended:
-		return "", errors.New("the sign-in ended")
+		return errors.New("the sign-in ended")
 	}
 	verifying()
-	if r.keep == nil {
-		return "digest", nil
-	}
 
-	return "", r.keep(r.dir)
+	return nil
 }
 
-// signInPlace is accountPlace with a codex login harness that signs in person.
-func signInPlace(t *testing.T, person string) (*service, *accountHarness, string, *recorderOf) {
-	s, _, recorder, _, second := accountPlace(t)
-	h := &accountHarness{t: t, person: person}
-	s.logins["codex"] = &login{Login: v1alpha1.Login{Harness: "codex", State: v1alpha1.LoginUnknown}, harness: h}
-	return s, h, second, &recorderOf{recorder}
-}
-
-type recorderOf struct{ *switchRecorder }
-
-func sessionState(t *testing.T, s *service) *v1alpha1.LoginSession {
+// noClaudeSignInPlace is accountPlace's service: a place that holds Claude accounts but runs no Claude
+// sign-in, so it keeps no login.
+func noClaudeSignInPlace(t *testing.T) *service {
 	t.Helper()
-	l, err := s.Login("codex")
-	require.NoError(t, err)
-	return l.Session
+	s, _, _, _, _ := accountPlace(t)
+
+	return s
 }
-
-func finish(t *testing.T, s *service, state string) *v1alpha1.LoginSession {
-	t.Helper()
-	require.Eventually(t, func() bool {
-		session := sessionState(t, s)
-		return session != nil && session.State == state
-	}, 5*time.Second, 10*time.Millisecond)
-
-	return sessionState(t, s)
-}
-
-func ids(t *testing.T, s *service) []string {
-	t.Helper()
-	list, err := s.Accounts("codex")
-	require.NoError(t, err)
-	var out []string
-	for _, a := range list {
-		out = append(out, a.ID)
-	}
-
-	return out
-}
-
-type claudeStub struct{}
-
-func (*claudeStub) Harness() string { return "claude-code" }
-func (*claudeStub) Check(context.Context) (LoginFinding, error) {
-	return LoginFinding{}, nil
-}
-
-func (*claudeStub) Verify(context.Context) (LoginFinding, error) {
-	return LoginFinding{}, nil
-}
-
-func (*claudeStub) SignIn(context.Context) (LoginSignIn, error) {
-	return &accountRun{authorised: make(chan struct{}), ended: make(chan struct{})}, nil
-}
-
-type claudeStubNamed struct {
-	claudeStub
-	name string
-}
-
-func (c *claudeStubNamed) Harness() string { return c.name }
 
 // claudeSignerStub stands in for Claude Code's sign-in: it records the folder it was started in and
 // finishes when the person does.
@@ -257,20 +175,23 @@ func TestStartLogin_AHeldClaudeAccountSignsInAgainInItsFolderAndKeepsItWhenCance
 
 func TestClaudeLogin_IsNotAStoreTheDaemonReadsAndBlocksNoBot(t *testing.T) {
 	s, _, _ := claudeSignInPlace(t)
+	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot",`+
+		`"metadata":{"name":"kai"},"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"}}}`), Precondition{})
+	require.NoError(t, err)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
 	l, err := s.Login("claude-code")
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.LoginUnknown, l.State)
-	s.checkLogins(context.Background())
-	l, err = s.Login("claude-code")
-	require.NoError(t, err)
-	assert.Nil(t, l.CheckedAt, "no check or verification runs for it: the daemon reads no Claude login")
+	assert.Equal(t, v1alpha1.LoginUnknown, l.State, "the daemon reads no Claude login, so it never finds one")
+	assert.Nil(t, l.CheckedAt, "no check or verification runs for it")
+	assert.Equal(t, claudeLoginMessage, l.Message)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	assert.False(t, s.loginBlocksLocked(&declaration.Bot{Spec: declaration.BotSpec{Agent: declaration.Agent{Harness: "claude-code"}}}))
+	condition := s.availableLocked(s.objects[v1alpha1.KindBot+"/kai"].value.(*declaration.Bot))
+	assert.Equal(t, reasonStarting, condition.Reason, "a login the daemon does not read holds no Bot back: the host's report decides")
 }
 
 func TestStartLogin_APlaceWithoutClaudeAccountsRunsNoClaudeSignIn(t *testing.T) {
-	s, _, _, _ := signInPlace(t, "second")
+	s := noClaudeSignInPlace(t)
 	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
 	require.ErrorIs(t, err, ErrInvalidRequest)
 }
@@ -294,7 +215,7 @@ func TestAccessBot_AClaudeBotIsSubscriptionWhereThePlaceKeepsClaudeAccountsAndAP
 		if withAccounts {
 			s, _, _ = claudeSignInPlace(t)
 		} else {
-			s, _, _, _ = signInPlace(t, "x")
+			s = noClaudeSignInPlace(t)
 		}
 		_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(bot), Precondition{})
 		require.NoError(t, err)

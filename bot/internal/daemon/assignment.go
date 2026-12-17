@@ -17,12 +17,10 @@ import (
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
-// The reasons the daemon writes for a Bot its host does not report on (DMN-2), and the one it writes
-// for a Bot whose model source, the place's login, is not signed in (STA-2, garam-bot#1449).
+// The reasons the daemon writes for a Bot its host does not report on (DMN-2).
 const (
-	reasonStarting          = "Starting"
-	reasonUnresponsive      = "Unresponsive"
-	reasonWaitingForGateway = "WaitingForGateway"
+	reasonStarting     = "Starting"
+	reasonUnresponsive = "Unresponsive"
 )
 
 // stop is how far a Bot's stop has come; a Bot with none is not stopped.
@@ -124,11 +122,9 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 		s.messageStartedLocked(name, body.Message)
 	}
 	if body.Outcome == v1alpha1.OutcomeFailed {
-		// The token a subscription Bot uses may have stopped working (LOGIN-2), or its account may have
-		// reached its usage limit (bot ADR 0070).
+		// Its account may have reached its usage limit or been refused (bot ADR 0070).
 		if o, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
 			if bot, ok := o.value.(*declaration.Bot); ok {
-				s.verifyAfterFailedTaskLocked(bot)
 				s.accountFailedLocked(bot, name, id, body.Message)
 			}
 		}
@@ -279,8 +275,6 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 		if s.hostReason != "" {
 			condition.Reason, condition.Message = s.hostReason, s.host.Message
 		}
-	case s.loginBlocksLocked(bot):
-		condition.Reason, condition.Message = reasonWaitingForGateway, "the place's login for this harness is not signed in"
 	case s.accountsExhausted(bot, &condition):
 	case !reported:
 	default:

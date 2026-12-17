@@ -46,20 +46,19 @@ func TestDaemonOptions_KeepsNoClaudeLoginOfItsOwn(t *testing.T) {
 	t.Cleanup(func() { version = was })
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.Empty(t, opts.LoginHarnesses)
-	assert.False(t, opts.LoginChecks)
+	assert.Nil(t, opts.ClaudeSigner, "a place that names no folder of further Claude accounts runs no Claude sign-in")
 	assert.Equal(t, []int{1000}, opts.LoginOwners)
 	assert.Equal(t, "1.2.3", opts.Version, "the packaged daemon reports the package version (garam-bot#1449)")
 	assert.NoDirExists(t, cfg.userLoginDir, "the daemon makes nothing in the PC's folder")
 }
 
 // TestDaemonOptions_KeepsNoLoginWithoutAFolder is the control: a place that names no login folder
-// keeps no login and runs no check.
+// keeps no login.
 func TestDaemonOptions_KeepsNoLoginWithoutAFolder(t *testing.T) {
 	cfg := daemonConfig{loginUIDs: []int{1000}}
 	cfg.options.Kind = v1alpha1.PlacePC
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.Empty(t, opts.LoginHarnesses)
-	assert.False(t, opts.LoginChecks)
+	assert.Nil(t, opts.ClaudeSigner)
+	assert.Nil(t, opts.Accounts)
 }

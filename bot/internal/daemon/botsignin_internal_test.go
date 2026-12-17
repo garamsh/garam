@@ -51,12 +51,12 @@ type botRunStub struct {
 }
 
 func (r *botRunStub) URL() string { return "https://claude.ai/oauth/authorize?x=1" }
-func (r *botRunStub) Code(code string) (string, error) {
+func (r *botRunStub) Code(code string) error {
 	r.codes <- code
 
-	return "", r.fail
+	return r.fail
 }
-func (r *botRunStub) End() bool { close(r.ended); return true }
+func (r *botRunStub) End() { close(r.ended) }
 
 // botSignInPlace is a place that runs Claude sign-in with a Bot "kai" of claude-code and a signer of
 // the Bots' workspaces.
@@ -232,7 +232,7 @@ func TestStartBotLogin_RefusesWhatItCannotSignInAndMakesNoSession(t *testing.T) 
 }
 
 func TestStartBotLogin_NeedsNoClaudeLoginOfThePlaceAndKeepsNone(t *testing.T) {
-	s, _, _, _ := signInPlace(t, "x")
+	s := noClaudeSignInPlace(t)
 	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(claudeBotDeclaration), Precondition{})
 	require.NoError(t, err)
 	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
@@ -257,7 +257,7 @@ func TestStartBotLogin_NeedsNoClaudeLoginOfThePlaceAndKeepsNone(t *testing.T) {
 }
 
 func TestStartBotLogin_LeavesTheBotsAuthKindAsThePlacesLoginDecidesIt(t *testing.T) {
-	s, _, _, _ := signInPlace(t, "x")
+	s := noClaudeSignInPlace(t)
 	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(claudeBotDeclaration), Precondition{})
 	require.NoError(t, err)
 	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
@@ -273,7 +273,7 @@ func TestStartBotLogin_LeavesTheBotsAuthKindAsThePlacesLoginDecidesIt(t *testing
 }
 
 func TestAuthKind_AUTH1_ADeclaredSubscriptionIsSubscriptionAndGivesTheMachineTheAnthropicHosts(t *testing.T) {
-	s, _, _, _ := signInPlace(t, "x")
+	s := noClaudeSignInPlace(t)
 	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
 	declare := func(name, auth string) {
 		manifest := strings.ReplaceAll(claudeBotDeclaration, `"harness":"claude-code"`, `"harness":"claude-code"`+auth)
@@ -344,15 +344,14 @@ read -r code
 		run := newWorkspaceRun(sign, address, 2*time.Second)
 		assert.Equal(t, "https://claude.ai/oauth/authorize?x=1", run.URL())
 
-		digest, err := run.Code(code)
-		assert.Empty(t, digest, "the daemon holds no digest of a login it does not read")
+		err = run.Code(code)
 		if want {
 			require.NoError(t, err, code)
 		} else {
 			require.Error(t, err, code)
 			assert.NotContains(t, err.Error(), code, "LOGIN-7")
 		}
-		assert.True(t, run.End())
+		run.End()
 		_ = os.Remove(home + "/login")
 	}
 }

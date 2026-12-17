@@ -66,7 +66,7 @@ func TestEgressProxy_SendsWhatTheGatewayServesThroughTheBotsSocket(t *testing.T)
 	dir := gatewayDir(t)
 	connects := fakeGateway(t, dir, "bot-a", "refused.example.com:443")
 	require.NoError(t, egresssocket.WriteHosts(dir, "bot-a", []string{"api.example.com", "refused.example.com", "*.models.example.com:8443"}))
-	rules := hostRules([]string{"api.example.com", "refused.example.com", "x.models.example.com"})
+	rules := newEgressRules(nil, false)
 	rules.gateway = &gatewayRoute{dir: dir, bot: "bot-a"}
 	e := &egressProxy{rules: rules, log: slog.New(slog.DiscardHandler)}
 
@@ -89,8 +89,8 @@ func TestEgressProxy_SendsWhatTheGatewayServesThroughTheBotsSocket(t *testing.T)
 	require.NoError(t, err)
 	assert.Equal(t, "CONNECT x.models.example.com:8443", <-connects)
 	require.NoError(t, conn.Close())
-	_, err = e.dial(context.Background(), "tcp", "other.example.com:443")
-	require.ErrorIs(t, err, errRefused, "a name the rules do not allow never reaches the gateway")
+	_, err = e.dial(context.Background(), "tcp", "203.0.113.9:443")
+	require.ErrorIs(t, err, errRefused, "a destination the gateway does not serve never reaches it")
 	assert.Empty(t, connects)
 }
 

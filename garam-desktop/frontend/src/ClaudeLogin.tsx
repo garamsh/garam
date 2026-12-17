@@ -46,8 +46,8 @@ const REFUSALS: Partial<Record<LoginAnswer["state"], Word>> = {
 // login needs a sign-in, or where a bot waits for one; where a bot is
 // being made it always shows, and offers this PC's login or another
 // account's. The code the person pastes lives in this component's state
-// until it is sent, and nowhere after: the daemon keeps the token it
-// makes.
+// until it is sent, and nowhere after: Claude Code writes the login into
+// its own folder, and neither the app nor the daemon reads it.
 export function ClaudeLogin({
   core,
   waiting,

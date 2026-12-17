@@ -51,7 +51,7 @@ func lookBwrap(bwrap string) (string, error) {
 	return path, nil
 }
 
-// bubblewrap builds every sandbox of the host sandbox, a workspace's and a Command's alike, so that
+// bubblewrap builds every sandbox of the host sandbox, a workspace's and Sandbox.Check's alike, so that
 // what bounds them is written once: an outer bubblewrap for a network namespace with nothing but
 // loopback, which runs the helper's net stage, and an inner one for the rest, which runs the
 // helper's serve or run stage with the sandbox's command.
@@ -63,9 +63,9 @@ type bubblewrap struct {
 	helperArgs []string
 }
 
-// preflight is what New and NewSandbox check before they run anything: the host (checkHost), a
-// runtime folder that is absolute and whose longest socket path under it, socket, fits a socket's,
-// and where bubblewrap and the helper are, the running program where helper is empty.
+// preflight is what New checks before it runs anything: the host (checkHost), a runtime folder that
+// is absolute and whose longest socket path under it, socket, fits a socket's, and bubblewrap and the
+// helper (findBubblewrap).
 func preflight(runtimeDir, socket, bwrap, helper string, helperArgs []string) (bubblewrap, error) {
 	if err := checkHost(); err != nil {
 		return bubblewrap{}, err
@@ -76,6 +76,12 @@ func preflight(runtimeDir, socket, bwrap, helper string, helperArgs []string) (b
 	if len(socket) > maxSocketPath {
 		return bubblewrap{}, fmt.Errorf("hostworkspace: the runtime folder %q is too long for a socket's path", runtimeDir)
 	}
+
+	return findBubblewrap(bwrap, helper, helperArgs)
+}
+
+// findBubblewrap is where bubblewrap and the helper are, the running program where helper is empty.
+func findBubblewrap(bwrap, helper string, helperArgs []string) (bubblewrap, error) {
 	path, err := lookBwrap(bwrap)
 	if err != nil {
 		return bubblewrap{}, err

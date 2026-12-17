@@ -284,7 +284,6 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{})
 		}
 	}
-	opts.LoginChecks = len(opts.LoginHarnesses) > 0
 	return opts, nil
 }
 

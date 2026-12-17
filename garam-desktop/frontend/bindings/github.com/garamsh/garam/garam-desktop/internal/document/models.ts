@@ -317,7 +317,7 @@ export interface Person {
 
     /**
      * Bot says the one is a bot, which a to-do can keep accountable
-     * for too (ADR-0335).
+     * for too (ADR-0336).
      */
     "bot": boolean;
 
@@ -491,7 +491,7 @@ export interface Todo {
 
     /**
      * Accountable is the participant who answers for it, a person or a
-     * bot, the assignee by default (ADR-0335).
+     * bot, the assignee by default (ADR-0336).
      */
     "accountable": string;
     "status": TodoStatus;

@@ -1,7 +1,7 @@
 # ADR 0295: A bot finds, acts, wakes and remembers in Cowork through typed tools
 
 > Status: accepted; superseded in part by
-> [ADR-0335](./0335-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
+> [ADR-0336](./0336-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
 > (decision 6, whose premise that a bot is never accountable no longer
 > holds; the tools and the other decisions stand)
 > Date: 2026-12-13

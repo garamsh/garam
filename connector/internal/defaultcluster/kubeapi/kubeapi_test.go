@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
 	"github.com/garamsh/garam/connector/internal/defaultcluster/kubeapi"
@@ -90,32 +89,16 @@ func TestClient_ANamespaceAnnotatedInEitherFormOfTheOrganizationIsItsOwn(t *test
 	}
 }
 
-func TestClient_AppliesTheQuotaAndTheObjectByServerSideApply(t *testing.T) {
+func TestClient_AppliesTheObjectByServerSideApply(t *testing.T) {
 	fake := newAPI()
 	c := client(t, fake)
 
-	require.NoError(t, c.EnsureQuota(t.Context(), "org-a",
-		map[string]resource.Quantity{"count/bots.bot.garam.sh": resource.MustParse("3")}))
 	require.NoError(t, c.Put(t.Context(), "org-a", "Bot", "x", []byte(`{"kind":"Bot"}`)))
 
-	assert.Contains(t, fake.bodies["PATCH /api/v1/namespaces/org-a/resourcequotas/garam-bots"],
-		`"count/bots.bot.garam.sh":"3"`)
 	assert.Equal(t, `{"kind":"Bot"}`,
 		fake.bodies["PATCH /apis/bot.garam.sh/v1alpha1/namespaces/org-a/bots/x"])
-	assert.Contains(t, fake.requests[1], "type=application/apply-patch+yaml")
-	assert.Contains(t, fake.requests[1], "fieldManager=garam-default-connector&force=true")
-}
-
-func TestClient_ReadsTheQuotasRefusalAsTheCaps(t *testing.T) {
-	fake := newAPI()
-	path := "PATCH /apis/bot.garam.sh/v1alpha1/namespaces/org-a/bots/x"
-	fake.status[path] = http.StatusForbidden
-	fake.answers[path] = `{"reason":"Forbidden","message":"bots.bot.garam.sh \"x\" is forbidden: exceeded quota: garam-bots"}`
-	c := client(t, fake)
-
-	err := c.Put(t.Context(), "org-a", "Bot", "x", []byte(`{}`))
-
-	assert.ErrorIs(t, err, defaultcluster.ErrQuota)
+	assert.Contains(t, fake.requests[0], "type=application/apply-patch+yaml")
+	assert.Contains(t, fake.requests[0], "fieldManager=garam-default-connector&force=true")
 }
 
 func TestClient_DeletesWhatIsGoneAsDeleted(t *testing.T) {

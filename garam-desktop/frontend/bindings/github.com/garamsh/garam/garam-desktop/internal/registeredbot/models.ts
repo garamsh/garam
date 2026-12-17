@@ -14,11 +14,6 @@ export interface Registration {
     "slug": string;
     "name": string;
     "state": State;
-
-    /**
-     * StartedBy is owner or organization.
-     */
-    "startedBy": string;
     "soulVersion": number;
 
     /**
@@ -65,7 +60,6 @@ export enum State {
      * The states of a registration (ADR-0251 decision 3).
      */
     StateRequested = "requested",
-    StateInvited = "invited",
     StateActive = "active",
     StateEnded = "ended",
 };

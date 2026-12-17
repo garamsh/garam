@@ -57,14 +57,14 @@ func readHost(t *testing.T, path string) bot.HostStatus {
 }
 
 // hosted is the hosted bot of file in the host's status, and whether it is listed.
-func hosted(t *testing.T, f hostFiles, file string) (bot.HostedBot, bool) {
+func hosted(t *testing.T, f hostFiles, file string) (bot.HostSlot, bool) {
 	t.Helper()
 	for _, b := range readHost(t, f.status).Bots {
 		if b.File == file {
 			return b, true
 		}
 	}
-	return bot.HostedBot{}, false
+	return bot.HostSlot{}, false
 }
 
 // botStatus is the hosted bot name's own status.
@@ -229,7 +229,7 @@ func TestProbeBotAvailable_NeedsTheBotOfAHostOfSeveral(t *testing.T) {
 	f := newHostFiles(t)
 	now := time.Now()
 	require.NoError(t, os.WriteFile(f.status, mustJSON(t, bot.HostStatus{State: bot.StateRunning, Heartbeat: now, Namespace: "game-team",
-		Bots: []bot.HostedBot{{File: "mira.yaml", Name: "mira", State: bot.PartRunning, Since: now}}}), 0o600))
+		Bots: []bot.HostSlot{{File: "mira.yaml", Name: "mira", State: bot.PartRunning, Since: now}}}), 0o600))
 	path, err := bot.BotStatusFile(f.status, "mira")
 	require.NoError(t, err)
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))

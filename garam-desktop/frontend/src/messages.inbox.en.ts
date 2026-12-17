@@ -50,6 +50,10 @@ export const inboxEn = {
   "ask.title": "{name} asks you",
   "ask.retry": "Retry",
   "ask.reply": "Reply in chat",
+  "ask.register": "Send the application",
+  "ask.apply":
+    "Apply to register {bot} with {organization} as {name}? An administrator there reads this SOUL, and nothing else of the bot, before accepting it.",
+  "ask.soul": "The SOUL the organization reads",
   "ask.failed": "Couldn’t answer the ask: {reason}",
   "held.wants": "{sender} wants to message {recipient}",
   "held.allowAlways": "Always allow these two",

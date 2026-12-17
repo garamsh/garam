@@ -32,9 +32,11 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
-	api    *reference.Server
-	socket string
-	path   string
+	// applications are what the owner sent at a bot's ask.
+	applications registrar
+	api          *reference.Server
+	socket       string
+	path         string
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
 	// inputs is what each task was given, by its identifier.
@@ -96,7 +98,7 @@ func (h *hub) start(t *testing.T) {
 	h.kept = kept
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
-	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now)
+	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {

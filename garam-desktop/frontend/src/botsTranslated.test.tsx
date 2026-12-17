@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { BotCluster } from "./BotCluster";
 import { BotConnectors } from "./BotConnectors";
 import { BotInstructions } from "./BotInstructions";
 import { BotLookSetting } from "./BotLookSetting";
@@ -9,7 +8,6 @@ import { BotList } from "./BotList";
 import { BotUsage } from "./BotUsage";
 import { LooksContext } from "./HubAvatar";
 import { LanguageProvider, useFormat } from "./i18n";
-import { stubCore } from "./stubCore";
 
 afterEach(() => {
   cleanup();
@@ -42,25 +40,25 @@ test("the bots' list says each state in Korean", () => {
   expect(screen.getByText("알 수 없음")).toBeTruthy();
 });
 
-test("the bot usage is in Korean, with the notice's date in Korean", async () => {
+test("the bot stops are in Korean, with the notice's date in Korean", async () => {
   korean(
     <BotUsage
       org="o"
       core={{
         botUsage: async () => ({
           period: "2026-03",
-          hours: 9,
-          limit: 10,
-          state: "warning" as const,
-          notices: [{ kind: "warning", at: "2026-03-04T12:00:00Z" }],
+          notices: [
+            { kind: "disk-full", at: "2026-03-04T12:00:00Z", bot: "rev" },
+          ],
         }),
       }}
     />,
   );
 
-  expect(await screen.findByText("이번 달 10시간 중 9시간")).toBeTruthy();
-  expect(screen.getByText("한도에 가까워졌습니다.")).toBeTruthy();
-  expect(screen.getByText(/경고 · 3월 4일/)).toBeTruthy();
+  expect(await screen.findByText("봇 멈춤")).toBeTruthy();
+  expect(
+    screen.getByText(/rev 작업 공간 중지됨: 디스크를 가득 채움 · 3월 4일/),
+  ).toBeTruthy();
 });
 
 test("a bot's connectors are in Korean", async () => {
@@ -131,15 +129,4 @@ test("times are on 24 hours in Korean and in English", () => {
     </LanguageProvider>,
   );
   expect(screen.getByText("21:05")).toBeTruthy();
-});
-
-test("a bot's place is worded in Korean", async () => {
-  korean(<BotCluster core={stubCore()} bot="mira" />);
-
-  expect(
-    await screen.findByText("이 PC에 있습니다. 그대로 실행됩니다."),
-  ).toBeDefined();
-  expect(
-    await screen.findByRole("button", { name: "기본 클러스터에 올리기" }),
-  ).toBeDefined();
 });

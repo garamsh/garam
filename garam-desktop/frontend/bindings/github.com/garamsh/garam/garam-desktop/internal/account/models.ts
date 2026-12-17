@@ -57,38 +57,6 @@ export interface Bot {
 }
 
 /**
- * BotRequest is a bot an organization asked a person to create: the
- * name and the SOUL it starts from, which never change (#2794).
- */
-export interface BotRequest {
-    "id": string;
-
-    /**
-     * Organization is the organization's slug.
-     */
-    "organization": string;
-    "name": string;
-    "soul": string;
-
-    /**
-     * RequestedBy is the name of the administrator who asked.
-     */
-    "requestedBy": string;
-
-    /**
-     * State is asked, accepted, refused, withdrawn or lapsed.
-     */
-    "state": string;
-
-    /**
-     * Bot is the GRN of the bot an acceptance created, empty before.
-     */
-    "bot": string;
-    "createdAt": string;
-    "expiresAt": string;
-}
-
-/**
  * ChainLink is a process of how a product is made, with those that may
  * follow it.
  */
@@ -124,46 +92,6 @@ export interface ChatBot {
      * which garam runs.
      */
     "defaultCluster": boolean;
-}
-
-/**
- * Cluster names a place the person's bots are placed: the default
- * cluster, which is the zero value, or a cluster the person registered
- * as an installation of their own (ADR-0254).
- */
-export interface Cluster {
-    /**
-     * Installation is the slug of the person's installation of the
-     * connector, empty for the default cluster.
-     */
-    "installation": string;
-
-    /**
-     * Instance is the identifier of the instance, empty for the default
-     * cluster.
-     */
-    "instance": string;
-
-    /**
-     * Name is what the person calls it.
-     */
-    "name": string;
-}
-
-/**
- * ClusterBot is a bot the person placed on their own instance of the
- * default cluster (ADR-0250).
- */
-export interface ClusterBot {
-    /**
-     * Name is the bot's name, which its declaration is found by.
-     */
-    "name": string;
-
-    /**
-     * Generation is 1 when placed and one more at every write.
-     */
-    "generation": number;
 }
 
 /**

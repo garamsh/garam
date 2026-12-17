@@ -497,7 +497,8 @@ Responsibility documents:
   the signature on every message garam hands out
 - [audit.md](./audit.md) — the record garam keeps of what it decided,
   which holds message sends alone
-- [grn-model.md](./grn-model.md) — the GRN resource naming model
+- [grn-model.md](./grn-model.md) — the GRN resource naming model, the
+  format's single reference
 - [authz.md](./authz.md) — the authorization policy domain: the rules
   that decide what a subject may do, and the engine that decides
 - [api-surface.md](./api-surface.md) — the listeners garam serves on,
@@ -1285,12 +1286,11 @@ ADRs:
   worked-example answers 4 and 5 are superseded by 0142 and again by
   0149, and §5 and §13, on how the list of services is held, by 0143
 - [0142](./adr/0142-a-grn-names-its-organization-its-service-and-a-path-of-type-and-id-pairs-with-a-locator-the-service-reads.md)
-  — a GRN is `grn:<org>/<service>/<type>/<id>` with further `type/id`
-  pairs and an optional `#<locator>` the owning service reads, an RFC
-  3986 URI; the platform's types sit under `iam`, an identifier is
-  immutable and never reused, one grammar replaces the five-segment
-  form; supersedes 0001 in part, on the format and `default`, and 0141
-  in part, on the GRN forms of answers 4 and 5
+  — the GRN format, held as one reference in
+  [grn-model.md](./grn-model.md); an identifier is immutable and
+  never reused, one grammar replaces the five-segment form; supersedes
+  0001 in part, on the format and `default`, and 0141 in part, on the
+  GRN forms of answers 4 and 5
 - [0143](./adr/0143-a-service-is-declared-by-one-manifest-that-is-its-cedar-schema-and-garam-serves-what-the-manifests-say.md)
   — a service is declared by one manifest, its Cedar schema file
   `policy/schema/<service>.cedarschema` with one namespace (`Iam`,
@@ -2151,12 +2151,10 @@ ADRs:
   built in part (#2765)
 - [0250](./adr/0250-a-person-has-a-default-cluster-instance-of-their-own-in-a-namespace-user-id-under-the-same-plan-table.md)
   — a person has a default-cluster instance of their own, written on
-  their first placement and owned through `user_grn`; their bots run in
-  the namespace `user-<id>` that the one `grn.NamespaceOf` gives, under
-  the plan table's personal plan (tentative, settings only), placed
-  through `/me/default-cluster/declarations`; amends 0246 and 0247
-  where they say only organizations hold one; accepted, built in part
-  (#2766; own cluster 0254, desktop #2772)
+  their first placement and owned through the person, their bots in a
+  namespace of their own under the plan table's personal plan; amends
+  0246 and 0247 where they say only organizations hold one; superseded
+  by 0323, and removed (#2988)
 - [0251](./adr/0251-a-registered-personal-bot-is-a-soul-its-owner-hands-an-organization-by-a-handshake-and-nothing-else-of-it-crosses.md)
   — a registered personal bot is a SOUL its owner hands an organization
   by a handshake (requested, invited, active, ended) and nothing else
@@ -2169,12 +2167,11 @@ ADRs:
   part 1)
 - [0252](./adr/0252-the-desktop-places-a-personal-bot-on-the-default-cluster-through-the-me-route-and-says-what-a-cluster-cannot-host.md)
   — the desktop places a personal bot on the default cluster from the
-  bot's screen through `/me/default-cluster/declarations`, writing the
-  Bot object in the person's `user-<id>` namespace with who the bot is
-  and its bot and hosts, leaving out and saying what a cluster cannot
-  host (the hub, PC-served tools, secrets, services, harness accounts,
-  the home workspace), the bot of this PC unchanged; accepted, built
-  (#2772)
+  bot's screen, writing the Bot object in the person's namespace with
+  who the bot is and its bot and hosts, leaving out and saying what a
+  cluster cannot host (the hub, PC-served tools, secrets, services,
+  harness accounts, the home workspace), the bot of this PC unchanged;
+  superseded by 0323, and removed (#2989)
 - [0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)
   — a bot reaches no other principal's workspace by path in any
   workspace kind: the host sandbox refuses a read-only path or socket
@@ -2183,10 +2180,10 @@ ADRs:
   accepted (#2778; display #2779, owner's access #2781)
 - [0254](./adr/0254-a-person-registers-a-cluster-of-their-own-as-a-person-owned-connector-installation-and-places-a-personal-bot-on-it.md)
   — a person registers a cluster of their own by installing
-  `garam-bot-connector` for themselves under `/me/installations`, makes
-  its instances and places a personal bot on one in any namespace,
-  decided by the person with no policy asked, so only an app that
-  requests no action; adds to 0250; accepted (#2771; desktop placement #2787)
+  `garam-bot-connector` for themselves, makes its instances and places
+  a personal bot on one in any namespace, decided by the person with no
+  policy asked, so only an app that requests no action; adds to 0250;
+  superseded by 0323, and removed (#2988)
 - [0255](./adr/0255-a-registered-bot-reads-and-answers-its-mail-with-a-credential-of-its-own-and-the-organization-reads-who-opened-it.md)
   — a registered bot reads, takes and answers its mail with a credential
   of its own (`garam_rbt_`, garam keeps its hash, the owner collects it
@@ -2207,17 +2204,14 @@ ADRs:
   writes once; the member reads it and accepts or refuses; accepting
   creates the bot as a bot of the organization in the transaction
   that records it, kept when the member leaves and listed as the
-  organization's; asking is `iam:bot.request`; accepted, built in part:
-  the platform routes and the organization's screens (#2780; the
-  member's side on the desktop is #2794)
+  organization's; asking is `iam:bot.request`; superseded by ADR-0335
 - [0315](./adr/0315-a-members-acceptance-of-a-bot-request-approves-their-pc-as-its-host-and-leaving-the-organization-revokes-it.md)
   — a member's acceptance of a bot request is the approval of their own
   PC as the bot's host, read again under the membership's lock on every
   enrollment; removing the member revokes their hosts and the bot stays
   the organization's with no host; the supervisor carries its isolation;
-  a stop keeps the supervisor and giving back revokes it; accepted,
-  built in part: the platform, the console and the desktop's hosting
-  (#2837; the acceptance screen is #2794)
+  a stop keeps the supervisor and giving back revokes it; superseded by
+  ADR-0335
 - [0258](./adr/0258-a-registered-bot-is-a-second-local-bot-seeded-with-the-soul-alone-and-a-local-rule-table-writes-every-cross-bot-open.md)
   — accepting a registration makes a second local bot seeded with the
   SOUL alone, its credential in the keyring and its mail carried every
@@ -2418,7 +2412,7 @@ ADRs:
   bot assigned a to-do records its runs on it; each Cowork home lists
   the person's own schedule and to-dos, and the views read the fixed
   fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
-  superseded in part by 0335, on decision 2: the accountable may be a
+  superseded in part by 0336, on decision 2: the accountable may be a
   bot and the default is the assignee
 - [0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
   — a bot finds, acts, wakes and remembers in Cowork through fifteen
@@ -2427,7 +2421,7 @@ ADRs:
   links, each bot keeps its own memory drawer that its owner reads, and
   a mention, an assignment or a meeting's start wakes it; extends 0287
   and 0290, amends 0294; accepted (#2889); decision 6 (the owner
-  answers for a to-do it writes) superseded by 0335
+  answers for a to-do it writes) superseded by 0336
 - [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — the gateway keeps a copy of an HTTP secret for each bot given and
   allowed it, taken back by deleting that copy; a bot on mvmd sends a
@@ -2445,7 +2439,7 @@ ADRs:
   bot assigned a to-do records its runs on it; each Cowork home lists
   the person's own schedule and to-dos, and the views read the fixed
   fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
-  superseded in part by 0335, on decision 2: the accountable may be a
+  superseded in part by 0336, on decision 2: the accountable may be a
   bot and the default is the assignee
 - [0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
   — a Cowork body links a node as `[name](node:<id>)` and mentions a
@@ -2579,9 +2573,9 @@ ADRs:
 - [0323](./adr/0323-a-personal-bot-runs-only-on-its-owners-pc-and-servers-and-clusters-hold-an-organizations-things-alone.md)
   — a personal bot runs only on its owner's PC, and only an
   organization owns an installation, an instance, a cluster and a
-  declaration on one; the `/me` cluster routes and the namespace
-  `user-<id>` are removed (#2988, #2989); supersedes 0250, 0252 and
-  0254; accepted (#2481)
+  declaration on one; the routes by which a person held a cluster and
+  their bots' namespace on it are removed (#2988, #2989); supersedes
+  0250, 0252 and 0254; accepted (#2481)
 - [0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md)
   — garam.sh offers no bot cluster in the first release: an
   organization's bot runs on a cluster it registered and operates or on
@@ -2642,7 +2636,15 @@ ADRs:
   specifications and the return-path vectors are garam's, in the Go
   module `api/`, and the Go tools are `tooling/go.mod`'s; replaces the
   repository boundary of ADR-0125 and ADR-0218; accepted, built (#3014)
-- [0335](./adr/0335-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
+- [0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
+  — an organization asks no member for a bot: an owner applies to
+  register their own and an administrator approves; the creation
+  requests, invitations, `runsOn`, the member-hosted supervisor and
+  standalone enrollment go, and an assistant's `apply_to_register`
+  sends nothing until the owner chooses to on an ask; supersedes
+  ADR-0257 and ADR-0315, and ADR-0251, ADR-0271, ADR-0273, ADR-0323,
+  ADR-0325 and ADR-0328 in part; accepted, built in garam (#2794)
+- [0336](./adr/0336-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
   — a to-do's accountable is a participant, a person or a bot, and the
   assignee answers by default, the writer where it is assigned to no
   one; mine is unchanged; supersedes 0294 decision 2 and 0295

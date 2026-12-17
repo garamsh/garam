@@ -679,7 +679,7 @@ func (a coworkCall) assign(ctx context.Context) (any, error) {
 	t := todoOf(n)
 	t.Assignee = who
 	// The accountable follows the new assignee where the write names
-	// none (ADR-0335), so the old answer goes and Prepare fills the
+	// none (ADR-0336), so the old answer goes and Prepare fills the
 	// default.
 	t.Accountable = ""
 	c := document.NodeChange{Todo: &t}

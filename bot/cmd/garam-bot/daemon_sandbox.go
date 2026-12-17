@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -109,7 +110,7 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	}
 	// One sandbox built as a workspace's is, so that a kernel or a unit that refuses it is reported
 	// at the daemon's start and not at a workspace's.
-	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{RuntimeDir: sb.runtimeDir, HelperArgs: []string{guestCommand}})
+	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return err.Error()
 	}
@@ -139,6 +140,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
 			PublicNetwork:  network,
+			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
 			Unsandboxed:    sb.developerMode,
@@ -161,4 +163,17 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 		return linked, func() error { return errors.Join(isolated.Close(), provider.Close()) }, nil
 	}
 	return linked, provider.Close, nil
+}
+
+// egressGatewayOf is the folder of the PC's egress gateway the host sandbox forwards a Bot's
+// destinations to: --egress-gateway-dir, or at a PC egresssocket.DefaultDir(), and none elsewhere.
+func egressGatewayOf(cfg daemonConfig) string {
+	if cfg.options.Kind != v1alpha1.PlacePC {
+		return ""
+	}
+	if cfg.egressGatewayDir != "" {
+		return cfg.egressGatewayDir
+	}
+
+	return egresssocket.DefaultDir()
 }

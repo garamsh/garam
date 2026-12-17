@@ -3,7 +3,7 @@
 > Status: accepted; replaces ADR 0062, 0069, 0073 and 0076, and the parts of ADR 0058, 0079 and 0081 in which the daemon holds, renews or puts in a subscription token; ADR 0099 decides how a desktop engine uses the PC's login
 > Date: 2026-12-16
 
-Decided for garam#2994 on 2026-12-16; the organization default was added the same day.
+Decided for garam#2994 on 2026-12-16; the organization default was added the same day, and the app's own sign-in was kept on 2026-12-17.
 
 ## Context
 
@@ -23,7 +23,10 @@ Decided for garam#2994 on 2026-12-16; the organization default was added the sam
 
 - The daemon has no command, store or call that takes a subscription token. A test runs every account step of a Bot's life with named pipes where the engines keep their credential files and fails if any is opened (`TestDaemon_OpensNoEnginesCredentialFile_ADR0097`).
 - The desktop no longer hands the daemon a Codex or opencode login through `pkexec garam-bot engine-login import` (garam ADR-0306); its new Bot card says the Bot uses the PC's own login and names the engine's command for a PC not signed in yet.
-- interface 12 still serves the place's Claude sign-in sessions (LOGIN-1 to LOGIN-12), which run Claude Code's own `claude auth login` in an account's folder and read nothing it writes, and the sign-in of a container or mvmd Bot's workspace (ADR 0079). Whether they stay, and where a further account is signed in, is open on garam#2994.
+- The app keeps its sign-in (decided on garam#2994 on 2026-12-17). interface 12 still serves the place's Claude sign-in sessions (LOGIN-1 to LOGIN-12) and the sign-in of a container or mvmd Bot's workspace (LOGIN-11, ADR 0079). The daemon only launches the engine's own login command, Claude Code's `claude auth login` in an account's folder on the host or in the Bot's workspace, passes on the address it prints and the code the person pastes, and reads, copies and moves nothing the command writes. The desktop's ClaudeLogin, AccountSignIn and BotWorkspaceSignIn screens drive those sessions alone.
+- What read or verified a login went with that decision: the daemon's login checks (`LoginHarness`, `Options.LoginChecks`, a check of the store at the start, on a schedule and after a failed task) and the host sandbox's command runner (`hostworkspace.Sandbox.Start`, with its proxy for a list of host names), which ran those checks; `Sandbox` keeps only the check that the host can make a workspace. A Bot is no longer held back for a login the daemon did not verify.
+- The Bot workspace sign-in (`botsignin`, `workspacelogin`) goes when the desktop no longer offers a workspace kind that signs in inside its workspace (the mvmd kind: garam#3034).
+- interface 12's LOGIN-2, LOGIN-4 and LOGIN-8 still describe a login store the daemon checks and writes; their rewrite to sign-in sessions alone, with the reference and the conformance cases, is a follow-up of garam#2994.
 - An organization's Bot that the person signs in inside its workspace declares `auth: subscription` and is given the engine's sign-in and model hosts.
 
 ## Rejected

@@ -66,8 +66,7 @@ func (c *claudeSigner) SignInFolder(ctx context.Context, dir string) (daemon.Log
 	cmd.Env = runEnv(dir)
 	ownGroup(cmd)
 	r := &claudeRun{program: c.cfg.Program, env: cmd.Env, authoriseWithin: orDefault(c.cfg.AuthoriseWithin, v1alpha1.CodeWait), seen: make(chan struct{}), done: make(chan struct{})}
-	r.lines.addressOnly = true
-	r.lines.onBoth = func() { close(r.seen) }
+	r.lines.onAddress = func() { close(r.seen) }
 	cmd.Stdout, cmd.Stderr = &r.lines, &r.lines
 	// A child Claude Code left behind must not hold the run open once the run is killed.
 	cmd.WaitDelay = time.Second
@@ -129,32 +128,30 @@ func (r *claudeRun) URL() string { return r.lines.address() }
 func (*claudeRun) UserCode() string { return "" }
 
 // Code is not for this sign-in: it ends by itself.
-func (*claudeRun) Code(string) (string, error) {
-	return "", errors.New("a Claude sign-in takes no code")
+func (*claudeRun) Code(string) error {
+	return errors.New("a Claude sign-in takes no code")
 }
 
-// End ends the run and answers true: the daemon writes nothing the run could be in the middle of.
-func (r *claudeRun) End() bool {
+// End ends the run.
+func (r *claudeRun) End() {
 	r.ended.Store(true)
 	r.once.Do(func() {
 		killRun(r.cmd)
 		<-r.done
 	})
-
-	return true
 }
 
 // Wait waits for the person to finish the login in their browser: Claude Code ends the run by itself
 // once its login is written, which the daemon does not read.
-func (r *claudeRun) Wait(verifying func()) (string, error) {
+func (r *claudeRun) Wait(verifying func()) error {
 	select {
 	case <-r.done:
 	case <-time.After(r.authoriseWithin):
 		r.End()
-		return "", errors.New("the sign-in was not finished in time")
+		return errors.New("the sign-in was not finished in time")
 	}
 	if r.ended.Load() || r.err != nil {
-		return "", errors.New("the sign-in of Claude Code did not complete")
+		return errors.New("the sign-in of Claude Code did not complete")
 	}
 	// Claude Code's own answer, not a read of the folder: a login the person abandoned can still end
 	// the run cleanly.
@@ -164,8 +161,8 @@ func (r *claudeRun) Wait(verifying func()) (string, error) {
 	timer := time.AfterFunc(statusTimeout, func() { killRun(status) })
 	defer timer.Stop()
 	if err := status.Run(); err != nil {
-		return "", errors.New("no sign-in in the account's folder is reported by Claude Code")
+		return errors.New("no sign-in in the account's folder is reported by Claude Code")
 	}
 
-	return "", nil
+	return nil
 }

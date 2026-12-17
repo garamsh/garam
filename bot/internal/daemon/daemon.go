@@ -46,9 +46,6 @@ type Options struct {
 	// where its class's provider is among them and names an image, empty for the host's own tools,
 	// for its harness. Empty, the daemon links none and no Bot has a workspace.
 	WorkspaceProviders map[string]map[string]string
-	// LoginHarnesses are the harnesses whose login the place keeps, each with its check of the store,
-	// its authenticated call and its sign-in run (LOGIN-1). Empty, the place keeps no login.
-	LoginHarnesses []LoginHarness
 	// ClaudeSigner runs Claude Code's own `claude auth login` in a Claude account's folder, which is
 	// how a session of the claude-code harness signs an account in (bot ADR 0077). Nil, a session of
 	// Claude answers an error: the place runs no Claude sign-in.
@@ -58,10 +55,6 @@ type Options struct {
 	// Accounts holds the accounts of the engines whose login the place keeps, in the engines' login
 	// folder (bot ADR 0070). Nil, an engine has the one login it always had and no account is chosen.
 	Accounts *accounts.Store
-	// LoginChecks verifies each login at the daemon's start, checks its store every CheckEvery and
-	// verifies it again as LOGIN-2 says. The conformance fixture leaves it off and drives the state
-	// itself, since it keeps a stand-in for the harness.
-	LoginChecks bool
 }
 
 // Precondition is a write's OBJ-7 headers.

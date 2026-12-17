@@ -1,6 +1,6 @@
 # ADR 0323: A personal bot runs only on its owner's PC, and servers and clusters hold an organization's things alone
 
-> Status: accepted
+> Status: accepted; superseded in part by [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 > Date: 2026-12-16
 
 Drafted for #2481 and #2988. The decision is sauce's of 2026-12-16,

@@ -47,6 +47,9 @@ type daemonConfig struct {
 	// The host folder of the further Claude accounts, one Claude Code configuration folder each,
 	// which the person signs in to (ADR 0077); it needs no userLoginDir.
 	claudeAccountsDir string
+	// The folder of the PC's egress gateway, which the desktop app runs (bot ADR 0096 decision 5);
+	// at a PC, empty is egresssocket.DefaultDir().
+	egressGatewayDir string
 	// The uids the place names as its login's (T-5); none, no peer reaches a login.
 	loginUIDs []int
 	// A file whose presence turns developer mode on, read once at the start (ADR 0078).
@@ -98,6 +101,7 @@ func newDaemonCommand() *cobra.Command {
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
 	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder of the further Claude accounts, one Claude Code configuration folder each that the person signs in to with `claude auth login`; a claude-code workspace of the host sandbox sees the folder of the account the daemon chose, read-write, and a Bot can move between accounts at its next start; the daemon reads, copies and renames no file in them (ADR 0070, ADR 0077); needs no --user-login-dir")
+	flags.StringVar(&cfg.egressGatewayDir, "egress-gateway-dir", "", "the folder of the PC's egress gateway, sluice run by the desktop app: a host sandbox workspace sends each destination the gateway serves for its Bot through the Bot's socket there (bot ADR 0096); at a pc, empty is $XDG_STATE_HOME/garam/egress; only at a pc")
 	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc")
 	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused")
 
@@ -280,7 +284,6 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{})
 		}
 	}
-	opts.LoginChecks = len(opts.LoginHarnesses) > 0
 	return opts, nil
 }
 

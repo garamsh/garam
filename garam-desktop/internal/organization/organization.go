@@ -55,32 +55,26 @@ type Overview struct {
 	Owner string `json:"owner"`
 }
 
-// BotUsage is an organization's month of the default bot cluster
-// (ADR-0237): the bot-hours used against the limit.
+// BotUsage is an organization's month of stops of its bots'
+// workspaces. garam counts no bot run time (ADR-0326).
 type BotUsage struct {
 	// Period is the first day of the month, UTC, as 2006-01-02.
 	Period string `json:"period"`
-	Hours  int    `json:"hours"`
-	Limit  int    `json:"limit"`
-	// State is ok, warning or limit.
-	State string `json:"state"`
 	// Notices is what the organization was told this month, once each.
 	Notices []UsageNotice `json:"notices"`
 }
 
-// UsageNotice is one thing the organization was told about its usage.
+// UsageNotice is one stop of a bot's workspace the organization was
+// told of.
 type UsageNotice struct {
-	// Kind is warning, limit, stopped, egress-limit, a bot's workspace
-	// its place stopped for its egress, told once for each stop
-	// (garam#2902), concurrent-bot-cap, a bot refused past the plan's
-	// cap of concurrent bots, told once for each refusal (garam#2744), or
-	// disk-full, a bot's workspace its place stopped because it filled
-	// the disk the plan gives it, told once for each stop (garam#2747).
+	// Kind is egress-limit, a bot's workspace its place stopped for its
+	// egress, told once for each stop (garam#2902), or disk-full, a
+	// bot's workspace its place stopped because it filled its disk, told
+	// once for each stop (garam#2747).
 	Kind string    `json:"kind"`
 	At   time.Time `json:"at"`
-	// Bot is the identifier of the bot the notice names, on an
-	// egress-limit, concurrent-bot-cap or disk-full notice alone.
-	Bot string `json:"bot,omitempty"`
+	// Bot is the identifier of the bot the notice names.
+	Bot string `json:"bot"`
 }
 
 // Member is one person of an organization, as it lists them

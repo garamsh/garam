@@ -272,7 +272,7 @@ function TodoFields({
   const [due, setDue] = useState(todo.due ?? "");
   const [saving, setSaving] = useState(false);
   // The one it is assigned to answers for it, a person or a bot alike
-  // (ADR-0335).
+  // (ADR-0336).
   const accountable = assignee;
   const write = (next: Partial<Todo>) => {
     setSaving(true);

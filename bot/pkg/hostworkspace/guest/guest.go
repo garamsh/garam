@@ -13,9 +13,9 @@
 // out, it also listens on the sandbox's loopback at ProxyPort and joins each connection to the
 // provider's egress proxy on the host, which allows what the workspace's rules allow.
 //
-// "run" takes serve's place in a Command's sandbox, which holds no workspace: it confines itself the
-// same way, joins the proxy port the same way, and runs one command on its own standard streams,
-// ending with the command's exit code.
+// "run" takes serve's place in the sandbox hostworkspace.Sandbox.Check builds, which holds no
+// workspace and sends nothing out: it confines itself the same way and runs one command on its own
+// standard streams, ending with the command's exit code.
 package guest
 
 import (
@@ -56,7 +56,7 @@ func Main(args []string, stderr io.Writer) int {
 	}
 	var exit exitError
 	if errors.As(err, &exit) {
-		// A Command's exit code is its own answer, and its standard error is the caller's.
+		// The command's exit code is its own answer, and its standard error is the caller's.
 		if args[0] != "run" {
 			fmt.Fprintln(stderr, "sandbox-guest:", err)
 		}

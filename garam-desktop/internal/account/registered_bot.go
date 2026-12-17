@@ -80,22 +80,6 @@ func (p RegisteredBots) Get(ctx context.Context, org, slug string) (registeredbo
 	return remote(*resp.JSON200)
 }
 
-// Answer implements registeredbot.Platform.
-func (p RegisteredBots) Answer(ctx context.Context, org, slug string, o registeredbot.Offer) (registeredbot.Remote, error) {
-	api, err := p.Client.session.SignedIn(ctx)
-	if err != nil {
-		return registeredbot.Remote{}, err
-	}
-	resp, err := api.AnswerBotInvitationWithResponse(ctx, org, slug, offer(o))
-	if err != nil {
-		return registeredbot.Remote{}, errorx.Wrap(err, "answer the invitation", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return registeredbot.Remote{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return remote(*resp.JSON200)
-}
-
 // End implements registeredbot.Platform.
 func (p RegisteredBots) End(ctx context.Context, org, slug string) error {
 	api, err := p.Client.session.SignedIn(ctx)
@@ -265,7 +249,7 @@ func offer(o registeredbot.Offer) platformsdk.BotOffer {
 	if o.Isolation == string(platformsdk.Isolated) {
 		isolation = platformsdk.Isolated
 	}
-	return platformsdk.BotOffer{Name: o.Name, Soul: o.SOUL, RunsOn: platformsdk.BotRunsOnMemberPc, Isolation: isolation}
+	return platformsdk.BotOffer{Name: o.Name, Soul: o.SOUL, Isolation: isolation}
 }
 
 func remote(b platformsdk.RegisteredBot) (registeredbot.Remote, error) {
@@ -274,7 +258,7 @@ func remote(b platformsdk.RegisteredBot) (registeredbot.Remote, error) {
 		return registeredbot.Remote{}, err
 	}
 	r := registeredbot.Remote{
-		Slug: slug, Name: b.Name, State: registeredbot.State(b.State), StartedBy: string(b.StartedBy), Owner: b.Owner.Grn,
+		Slug: slug, Name: b.Name, State: registeredbot.State(b.State), Owner: b.Owner.Grn,
 	}
 	if b.SoulVersion != nil {
 		r.SoulVersion = *b.SoulVersion

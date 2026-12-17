@@ -10,7 +10,6 @@ import { BotScreen } from "./BotScreen";
 import { Cowork } from "./Cowork";
 import { Chat } from "./Chat";
 import { ClaudeLogin } from "./ClaudeLogin";
-import { ClusterLeftBehind } from "./ClusterLeftBehind";
 import { BotList } from "./BotList";
 import { Inbox } from "./Inbox";
 import { OrgAdmin, type AdminSection } from "./OrgAdmin";
@@ -981,12 +980,6 @@ function Content({
           />
         )}
       </BotList>
-      <div className="px-6 empty:hidden">
-        <ClusterLeftBehind
-          core={core}
-          bots={read.bots.map((bot) => bot.name)}
-        />
-      </div>
     </>
   );
 }

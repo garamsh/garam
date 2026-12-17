@@ -1,4 +1,4 @@
-# ADR 0335: A to-do's accountable is a participant, a person or a bot, the assignee by default
+# ADR 0336: A to-do's accountable is a participant, a person or a bot, the assignee by default
 
 > Status: accepted
 > Date: 2026-12-17

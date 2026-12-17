@@ -12,7 +12,7 @@ import (
 )
 
 // A schedule and a to-do carry fixed fields beside the properties their
-// drawer gives them (ADR-0294, ADR-0335), as an organization's do, whose
+// drawer gives them (ADR-0294, ADR-0336), as an organization's do, whose
 // rules this file copies from garam-server's
 // platform/internal/document/agenda.go: a schedule its time, its
 // attendees and the chat room it is held in, a to-do who does it, who
@@ -98,7 +98,7 @@ type Todo struct {
 	// Assignee is the participant doing it, by ID, if anyone.
 	Assignee string `json:"assignee,omitempty"`
 	// Accountable is the participant who answers for it, a person or a
-	// bot, the assignee by default (ADR-0335).
+	// bot, the assignee by default (ADR-0336).
 	Accountable string     `json:"accountable"`
 	Status      TodoStatus `json:"status"`
 	// Due is a YYYY-MM-DD date, if it has one.
@@ -149,7 +149,7 @@ func (s Schedule) Valid() (Schedule, error) {
 // Prepare checks a to-do editor wrote and answers it with its defaults
 // filled: planned where it names no status, and accountable the
 // participant it names, else its assignee, a person or a bot alike, else
-// the editor (ADR-0335). runs are the runs it already has, which a write
+// the editor (ADR-0336). runs are the runs it already has, which a write
 // never changes.
 func (t Todo) Prepare(editor string, runs []TodoRun) (Todo, error) {
 	if t.Status == "" {
@@ -291,7 +291,7 @@ type Person struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	// Bot says the one is a bot, which a to-do can keep accountable
-	// for too (ADR-0335).
+	// for too (ADR-0336).
 	Bot bool `json:"bot"`
 	// You says the one is the person reading.
 	You bool `json:"you"`

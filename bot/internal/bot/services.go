@@ -38,7 +38,7 @@ type ServiceStatus struct {
 // placeAudiences are the audiences a place's own services accept (interface 1's TOOL-2). The
 // Kubernetes API server's, which default to its service account issuer, are read from the place
 // credential's iss.
-var placeAudiences = []string{"garam-workspace", "garam-connector", "garam-model-gateway", "garam-tool-proxy"}
+var placeAudiences = []string{"garam-workspace", "garam-connector", "garam-tool-proxy"}
 
 // Services answers the declared services a session names: those not held unavailable (interface 1's
 // SVC-2). One whose exchange failed stays named, its token file being read again at each call.

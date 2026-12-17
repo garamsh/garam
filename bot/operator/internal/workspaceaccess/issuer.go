@@ -8,17 +8,15 @@ import (
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
-// ModelIssuer obtains a Bot's model token from its place's model gateway (TOK-1), and answers the roots
-// that gateway's certificate chains to (TRUST-1).
+// ModelIssuer answers a Bot's model key from its place's binding of the Bot's model route by name: the
+// placeholder the egress gateway's listener replaces with the route's own key (TOK-1, bot ADR 0096).
+// No place binds a route yet (garam#2715), so a released connector has none.
 type ModelIssuer interface {
-	// Available answers whether the gateway can issue now. A call without is answered
+	// Available answers whether the place binds a route for the Bot now. A call without is answered
 	// waiting_for_gateway, and takes nothing from the Bot's limit.
 	Available(ctx context.Context) bool
-	// ModelToken answers bot's model token, living an hour at most. uid is the Bot's UID.
-	ModelToken(ctx context.Context, bot Bot, uid string) (access.Token, error)
-	// Trust answers the roots the gateway's certificate chains to, PEM, and "" where the workspace's
-	// system roots verify it.
-	Trust(ctx context.Context) (string, error)
+	// ModelKey answers bot's model key, to be asked again within an hour. uid is the Bot's UID.
+	ModelKey(ctx context.Context, bot Bot, uid string) (access.Token, error)
 }
 
 // ToolIssuer is a place's tool proxy as the server reaches it: the tools the place holds available for a

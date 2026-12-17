@@ -123,11 +123,11 @@ func TestServer(t *testing.T) {
 	t.Run("server/watch/holds-16-requests-at-once", watchHolds16)
 	t.Run("server/restart/expires-cursors-keys-and-registrations", restartExpires)
 	t.Run("server/logins/answers-each-login", since040(loginsAnswerEach))
-	t.Run("server/logins/reports-what-the-harness-check-finds", since040(loginsReportTheCheck))
-	t.Run("server/logins/a-session-answers-a-url-then-takes-the-code", since040(loginsSessionSignsIn))
+	t.Run("server/logins/read-no-login", since0230(loginsReadNone))
+	t.Run("server/logins/a-session-answers-a-url-and-ends-as-the-engines-login-does", since040(loginsSessionSignsIn))
 	t.Run("server/logins/refuses-a-second-session-until-the-first-ends", since040(loginsRefuseASecondSession))
 	t.Run("server/logins/takes-one-code-of-the-current-session", since040(loginsTakeOneCode))
-	t.Run("server/logins/a-refused-code-fails-the-session-and-leaves-the-login", since040(loginsRefusedCodeFails))
+	t.Run("server/logins/a-sign-in-the-engine-refuses-fails-the-session-and-leaves-the-login", since040(loginsRefusedSignInFails))
 	t.Run("server/logins/never-answers-the-code", since040(loginsNeverAnswerTheCode))
 	t.Run("server/logins/answers-an-https-url-alone", since040(loginsAnswerHTTPSAlone))
 	t.Run("server/logins/a-restart-drops-the-session-and-keeps-the-login", since040(loginsRestartDropsTheSession))
@@ -1219,6 +1219,12 @@ func since0160(test func(t *testing.T, harness string)) func(*testing.T) {
 // an earlier one, and runs it with the first harness the place keeps a login for.
 func since0170(test func(t *testing.T, harness string)) func(*testing.T) {
 	return sinceLoginRelease(17, test)
+}
+
+// since0230 skips a test of the launch-only sign-in, release 0.23.0's, against a daemon that serves an
+// earlier one, and runs it with the first harness the place keeps a login for.
+func since0230(test func(t *testing.T, harness string)) func(*testing.T) {
+	return sinceLoginRelease(23, test)
 }
 
 // sinceLoginRelease skips test against a daemon that serves a release before 0.minor.0, and runs it

@@ -11,7 +11,7 @@ import (
 // maxTokenLife bounds a session token's life (TOK-1).
 const maxTokenLife = time.Hour
 
-// tokens answers the session's model and tool tokens from the issuers, keeping none past the answer,
+// tokens answers the session's model key and tool tokens from the issuers, keeping none past the answer,
 // and no subject the call carries (TOK-1).
 func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error {
 	request, err := tokensRequest(r)
@@ -47,8 +47,8 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 		return providerError(err)
 	}
 	answer := access.SessionTokens{Tools: map[string]access.Token{}}
-	if answer.Model, err = model.ModelToken(ctx, c.bot, c.declared.UID); err != nil {
-		return fmt.Errorf("obtain the session's model token: %w", err)
+	if answer.Model, err = model.ModelKey(ctx, c.bot, c.declared.UID); err != nil {
+		return fmt.Errorf("obtain the session's model key: %w", err)
 	}
 	if len(tools) > 0 {
 		if answer.Tools, err = issuer.ToolTokens(ctx, c.bot, c.declared.UID, tools, request.Subjects); err != nil {
@@ -57,7 +57,7 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	}
 	life := int64(maxTokenLife / time.Second)
 	if answer.Model.Token == "" || answer.Model.ExpiresIn > life || len(answer.Tools) != len(tools) {
-		return fmt.Errorf("the issuer answered an empty model token, one past an hour, or not one per tool")
+		return fmt.Errorf("the issuer answered an empty model key, one past an hour, or not one per tool")
 	}
 	for _, tool := range tools {
 		if token, ok := answer.Tools[tool.Name]; !ok || token.Token == "" || token.ExpiresIn > life {

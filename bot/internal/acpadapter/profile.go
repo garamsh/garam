@@ -23,7 +23,7 @@ type Profile struct {
 	// the user's login (MODEL-1), beside HOME, USER, LOGNAME and the XDG base directories: where the
 	// agent keeps its login when the user moved it.
 	LoginEnv []string
-	// Gateway points the agent at the model gateway through the loopback proxy at base, writing what
+	// Gateway points the agent at the egress gateway's listener through the loopback proxy at base, writing what
 	// it needs under home, the session's own folder, which the adapter writes again at each start of
 	// the agent, and answers the
 	// variables it adds to the agent's environment. Nothing it writes or answers is a credential:

@@ -83,7 +83,6 @@ func TestServer(t *testing.T) {
 		{"DIAL-4/a dial closes when its bot is gone", dialClosesWithBot},
 		{"DIAL-4/a dial closes when its workspace stops", dialClosesWithWorkspace},
 		{"DIAL-4/a dial closes when its bot is unassigned from its host", dialClosesWithAssignment},
-		{"TRUST-1/a model's trust is PEM roots, as CheckTrust takes them", trustAnswered},
 		{"TRUST-1/a tool's trust, where answered, is PEM roots, as CheckTrust takes them", toolTrustAnswered},
 		{"WS-1/a tool the place obtains by exchange names its audience", federatedAnswered},
 		{"WS-1/a tool the place holds unavailable is absent, and session tokens wait on none", unavailableAbsent},
@@ -413,20 +412,6 @@ func acquireIdempotent(t *testing.T) {
 	assert.NotEmpty(t, w.Tools[0].URL)
 }
 
-// trustAnswered holds an acquire's and a read's model.trust to what CheckTrust takes, and to the same
-// roots in both. A server whose workspaces verify their gateway with their system roots answers none,
-// which CheckTrust takes too.
-func trustAnswered(t *testing.T) {
-	b := newBot(t)
-	acquired := b.acquire(t, "main")
-	require.Equal(t, http.StatusOK, acquired.status, acquired.raw)
-	read := b.call(t, http.MethodGet, ws("main"), nil)
-	require.Equal(t, http.StatusOK, read.status, read.raw)
-	trust := workspaceOf(t, acquired).Model.Trust
-	assert.NoError(t, v1alpha1.CheckTrust(trust))
-	assert.Equal(t, trust, workspaceOf(t, read).Model.Trust, "a read answers other roots than the acquire before it")
-}
-
 func toolTrustAnswered(t *testing.T) {
 	b := newBot(t, "--tool", "github")
 	acquired := b.acquire(t, "main")
@@ -513,7 +498,7 @@ func tokensForSubject(t *testing.T) {
 	waiting := b.call(t, http.MethodPost, ws("main")+v1alpha1.TokensSuffix, nil)
 	assert.Equal(t, http.StatusServiceUnavailable, waiting.status, waiting.raw)
 	assert.Equal(t, v1alpha1.CodeWaitingForGateway, waiting.code, "a federated tool with no subject")
-	assert.NotContains(t, waiting.raw, "reference_model_", "the wait answers the model's token")
+	assert.NotContains(t, waiting.raw, "reference_placeholder_", "the wait answers the model's key")
 	a := b.call(t, http.MethodPost, ws("main")+v1alpha1.TokensSuffix, subjectFor("deploy", b.subjectOf(t, "sts.example.com")))
 	require.Equal(t, http.StatusOK, a.status, a.raw)
 	var tokens v1alpha1.SessionTokens

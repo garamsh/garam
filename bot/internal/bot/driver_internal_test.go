@@ -143,7 +143,7 @@ func (k *keeper) write(ctx context.Context) error {
 	return nil
 }
 
-func TestTokenFiles_AsksForNoModelTokenWhereTheSessionNeedsNone(t *testing.T) {
+func TestTokenFiles_AsksForNoModelKeyWhereTheSessionNeedsNone(t *testing.T) {
 	tokens := &access.SessionTokens{Tools: map[string]access.Token{"search": {Token: "t", ExpiresIn: 3600}}}
 
 	_, files, stand, err := tokenFiles(tokens, access.Workspace{}, false)
@@ -153,7 +153,7 @@ func TestTokenFiles_AsksForNoModelTokenWhereTheSessionNeedsNone(t *testing.T) {
 	assert.Equal(t, renewal(3600), stand)
 
 	_, _, _, err = tokenFiles(tokens, access.Workspace{}, true)
-	assert.Error(t, err, "control: a session that needs the model token is not given tokens without one")
+	assert.Error(t, err, "control: a session that needs the model's key is not given tokens without one")
 }
 
 func TestTaskRun_KeepsEachMessagesRunsUniqueWithinTheIdentifierBound(t *testing.T) {

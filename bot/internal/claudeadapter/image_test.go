@@ -25,12 +25,12 @@ import (
 // is the one tmpfs the container's user may write, as the volumes of a workspace are.
 const (
 	adapterTokenPath = v1alpha1.TokenPath
-	modelTokenPath   = "/run/garam-bot/model/token"
+	modelKeyPath     = "/run/garam-bot/model/key"
 	toolTokenPath    = "/run/garam-bot/tools/stub/token"
 )
 
 // TestImage_PassesTheConformanceSuite runs the suite against the built claude-code image, with the
-// real Claude Code CLI in it, a stand-in for the model gateway and an MCP server of one tool. It
+// real Claude Code CLI in it, a stand-in for the egress gateway's LLM listener and an MCP server of one tool. It
 // is `make test-claude-code`'s, and needs docker and the image named by CLAUDE_ADAPTER_IMAGE.
 func TestImage_PassesTheConformanceSuite(t *testing.T) {
 	image := os.Getenv("CLAUDE_ADAPTER_IMAGE")
@@ -41,11 +41,11 @@ func TestImage_PassesTheConformanceSuite(t *testing.T) {
 	gatewayURL, toolURL := serveOnLoopback(t, gateway), serveOnLoopback(t, tool)
 	c := startContainer(t, image)
 	c.write(t, adapterTokenPath, "adapter-token")
-	c.write(t, modelTokenPath, "model-token-1")
+	c.write(t, modelKeyPath, "model-key-1")
 	c.write(t, toolTokenPath, "tool-token-1")
 	spec := v1alpha1.SessionSpec{
 		Bot:        v1alpha1.Bot{Name: "bot"},
-		Model:      v1alpha1.Model{BaseURL: gatewayURL, TokenFile: modelTokenPath},
+		Model:      v1alpha1.Model{BaseURL: gatewayURL, KeyFile: modelKeyPath},
 		Tools:      []v1alpha1.Tool{{Name: "stub", URL: toolURL + "/mcp", TokenFile: toolTokenPath}},
 		WorkingDir: "/workspace",
 	}
@@ -65,12 +65,12 @@ func TestImage_PassesTheConformanceSuite(t *testing.T) {
 	r.spec.Bot.Name = "extra"
 
 	// MODEL-1: what the suite leaves pending, run here against the harness itself.
-	t.Run("MODEL-1 the model token is read for each request", func(t *testing.T) {
+	t.Run("MODEL-1 the model key is read for each request", func(t *testing.T) {
 		before := len(gateway.Seen())
 		r.start("model")
 		defer r.do(http.MethodDelete, "sessions/model", nil)
 		assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, r.run("model", "one", "Reply with the word ready.")).Outcome)
-		c.write(t, modelTokenPath, "model-token-2")
+		c.write(t, modelKeyPath, "model-key-2")
 		assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, r.run("model", "two", "Reply with the word ready.")).Outcome)
 
 		var tokens []string
@@ -81,10 +81,10 @@ func TestImage_PassesTheConformanceSuite(t *testing.T) {
 			}
 		}
 		require.NotEmpty(t, tokens)
-		assert.Contains(t, tokens, "Bearer model-token-1")
-		assert.Contains(t, tokens, "Bearer model-token-2", "the replaced token is the one sent")
+		assert.Contains(t, tokens, "Bearer model-key-1")
+		assert.Contains(t, tokens, "Bearer model-key-2", "the replaced key is the one sent")
 		for _, token := range tokens {
-			assert.Contains(t, []string{"Bearer model-token-1", "Bearer model-token-2"}, token, "no other credential reaches the gateway")
+			assert.Contains(t, []string{"Bearer model-key-1", "Bearer model-key-2"}, token, "no other credential reaches the gateway")
 		}
 	})
 

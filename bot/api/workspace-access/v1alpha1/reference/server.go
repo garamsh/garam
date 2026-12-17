@@ -37,8 +37,8 @@ const (
 	Audience = "workspace-access-reference"
 	// issuer is the iss of the place's credentials.
 	issuer = "workspace-access-reference"
-	// ModelBaseURL is the model gateway every workspace of the reference reaches.
-	ModelBaseURL = "https://gateway.reference.invalid/v1"
+	// ModelBaseURL is the egress gateway's LLM listener every workspace of the reference reaches.
+	ModelBaseURL = "http://egress.reference.invalid/v1"
 	// toolProxy is the tool proxy every workspace of the reference reaches, a tool's URL below it.
 	toolProxy = "https://tools.reference.invalid/"
 	// tokenLife is how long a session token lives (TOK-1).
@@ -51,8 +51,8 @@ type server struct {
 	origin  *url.URL
 	keys    jose.JSONWebKeySet
 	started time.Time
-	// trust is the root the reference answers as its gateway's (TRUST-1): it has no gateway, so the
-	// root is one it makes at start, and no certificate chains to it.
+	// trust is the root the reference answers as its tool proxy's (TRUST-1): it has no tool proxy, so
+	// the root is one it makes at start, and no certificate chains to it.
 	trust string
 }
 
@@ -494,9 +494,9 @@ func (s *server) answer(c caller, sp *space) v1alpha1.Workspace {
 	}
 	answer := v1alpha1.Workspace{Attachment: c.attachment, Phase: sp.phase, Reason: sp.reason, Tools: tools}
 	if !c.bot.userLogin {
-		// A bot that reaches its model by the owner's login is named no model, whose token TOK-1
-		// does not answer it (release 0.9.0).
-		answer.Model = v1alpha1.Model{BaseURL: ModelBaseURL, Trust: s.trust}
+		// A bot that reaches its model by the owner's login is named no model, whose key TOK-1 does
+		// not answer it (release 0.9.0).
+		answer.Model = v1alpha1.Model{BaseURL: ModelBaseURL}
 	}
 	return answer
 }
@@ -610,7 +610,8 @@ func (s *server) tokens(w http.ResponseWriter, r *http.Request, c caller) {
 	life := int64(tokenLife / time.Second)
 	answer := v1alpha1.SessionTokens{Tools: map[string]v1alpha1.Token{}}
 	if !c.bot.userLogin {
-		answer.Model = v1alpha1.Token{Token: "reference_model_" + newID(), ExpiresIn: life}
+		// The reference binds no model route, so its placeholder is one it draws for the answer.
+		answer.Model = v1alpha1.Token{Token: "reference_placeholder_" + newID(), ExpiresIn: life}
 	}
 	for _, name := range c.bot.sortedTools() {
 		answer.Tools[name] = v1alpha1.Token{Token: "reference_tool_" + newID(), ExpiresIn: life}

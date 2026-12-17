@@ -119,8 +119,10 @@ func (p *referenceProcess) pass(ctx context.Context, acquired *bool) (time.Durat
 	if err := json.Unmarshal(body, &space); err != nil {
 		return 0, err
 	}
-	if err := v1alpha1.CheckTrust(space.Model.Trust); err != nil {
-		return 0, err
+	for _, tool := range space.Tools {
+		if err := v1alpha1.CheckTrust(tool.Trust); err != nil {
+			return 0, err
+		}
 	}
 	body, _, err = p.call(ctx, http.MethodPost, v1alpha1.TokensSuffix, nil)
 	if err != nil {
@@ -130,9 +132,11 @@ func (p *referenceProcess) pass(ctx context.Context, acquired *bool) (time.Durat
 	if err := json.Unmarshal(body, &tokens); err != nil {
 		return 0, err
 	}
-	files := []v1alpha1.File{adapterToken(), {Path: modelToken, Content: []byte(tokens.Model.Token)}}
-	if space.Model.Trust != "" {
-		files = append(files, v1alpha1.File{Path: modelTrust, Content: []byte(space.Model.Trust)})
+	files := []v1alpha1.File{adapterToken(), {Path: modelKey, Content: []byte(tokens.Model.Token)}}
+	for _, tool := range space.Tools {
+		if tool.Trust != "" {
+			files = append(files, v1alpha1.File{Path: v1alpha1.TokenDir + "tools/" + tool.Name + "/trust.pem", Content: []byte(tool.Trust)})
+		}
 	}
 	shortest := tokens.Model.ExpiresIn
 	for name, token := range tokens.Tools {

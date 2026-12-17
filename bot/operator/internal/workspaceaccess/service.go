@@ -27,14 +27,13 @@ const (
 // reach and may send to (ADR 0099 decision 7).
 type Place struct {
 	Provider workspace.Provider
-	// ModelURL is the model gateway its workspaces reach, and ToolProxyURL the tool proxy each tool's
-	// URL is below.
+	// ModelURL is the egress gateway's LLM listener its workspaces reach their model at, and
+	// ToolProxyURL the tool proxy each tool's URL is below.
 	ModelURL     string
 	ToolProxyURL string
 	// Egress are the rules every workspace of the provider is given.
 	Egress []workspace.EgressRule
-	// Model issues its workspaces' model tokens and answers their model's trust, and Tools their tool
-	// tokens. A place without Model answers every session tokens call waiting_for_gateway, and one
+	// Model answers its workspaces' model keys, and Tools their tool tokens. A place without Model answers every session tokens call waiting_for_gateway, and one
 	// without Tools answers a Bot that declares tools so (TOK-1).
 	Model ModelIssuer
 	Tools ToolIssuer

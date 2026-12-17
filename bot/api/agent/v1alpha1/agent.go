@@ -3,7 +3,7 @@ package v1alpha1
 import "encoding/json"
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.10.0"
+const SpecRelease = "0.11.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -84,19 +84,17 @@ type Bot struct {
 
 // Model is where the harness sends its model requests (MODEL-1).
 type Model struct {
-	// BaseURL is the model gateway's base URL, interface 5's, empty with UserLogin.
+	// BaseURL is the LLM listener of the place's egress gateway, which puts the model key in, empty
+	// with UserLogin.
 	BaseURL string `json:"baseUrl,omitempty"`
-	// TokenFile is the workspace file holding the short-lived token the gateway takes, empty with
-	// UserLogin.
-	TokenFile string `json:"tokenFile,omitempty"`
-	// TrustFile is the workspace file holding the PEM roots the gateway's certificate is verified
-	// against, alone, read again when it changes. Empty, the system's roots verify it (MODEL-2).
-	// Added in release 0.2.0.
-	TrustFile string `json:"trustFile,omitempty"`
+	// KeyFile is the workspace file holding the placeholder the place's model route gives the
+	// workspace as its key, which the egress gateway replaces with the route's own key, empty with
+	// UserLogin. Added in release 0.11.0, in place of the model gateway's tokenFile and trustFile.
+	KeyFile string `json:"keyFile,omitempty"`
 	// Name is the model the harness asks for, the harness's default when empty.
 	Name string `json:"name,omitempty"`
 	// UserLogin has the harness use the user's own login, as the user set it up, instead of the
-	// model gateway. A caller sets it only at a PC. False, the gateway is used (MODEL-1).
+	// egress gateway. A caller sets it only at a PC. False, the gateway is used (MODEL-1).
 	// Added in release 0.4.0.
 	UserLogin bool `json:"userLogin,omitempty"`
 }

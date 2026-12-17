@@ -84,11 +84,12 @@ func get(ctx context.Context, c Conn, path string, into any) error {
 // so one late Keep does not break it.
 const referenceLife = 30 * time.Minute
 
-// Tokens writes the adapter's token, the model's, each tool's and each service's, and Keep replaces each when it
-// is half an hour old. Every token is 128 bits from the system's CSPRNG: the reference has no
-// issuer to ask, and a bot's driver asks the gateway, the tool proxies and the controller for theirs.
+// Tokens writes the adapter's token, the model's key, each tool's token and each service's, and Keep
+// replaces each when it is half an hour old. Every one is 128 bits from the system's CSPRNG: the
+// reference has no place to ask, and a bot's driver asks its place for the model's placeholder and the
+// tool proxies and the controller for their tokens.
 func (ReferenceCaller) Tokens(ctx context.Context, files Files, spec v1alpha1.SessionSpec, place Place) (TokenKeeper, error) {
-	paths := []string{v1alpha1.TokenPath, spec.Model.TokenFile}
+	paths := []string{v1alpha1.TokenPath, spec.Model.KeyFile}
 	for _, tool := range spec.Tools {
 		paths = append(paths, tool.TokenFile)
 	}

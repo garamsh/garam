@@ -56,11 +56,11 @@ func newRig(t *testing.T) *rig {
 	t.Cleanup(gateway.Close)
 	t.Cleanup(tool.Close)
 	r.write("adapter", r.token)
-	r.write("model", "model-token-1")
+	r.write("model", "model-key-1")
 	r.write("tool", "tool-token-1")
 	r.spec = v1alpha1.SessionSpec{
 		Bot:        v1alpha1.Bot{Name: "bot"},
-		Model:      v1alpha1.Model{BaseURL: gateway.URL, TokenFile: filepath.Join(r.files, "model")},
+		Model:      v1alpha1.Model{BaseURL: gateway.URL, KeyFile: filepath.Join(r.files, "model")},
 		Tools:      []v1alpha1.Tool{{Name: "stub", URL: tool.URL, TokenFile: filepath.Join(r.files, "tool")}},
 		WorkingDir: t.TempDir(),
 	}
@@ -216,18 +216,18 @@ func TestAdapter_ReadsItsTokenAtEachRequest(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, status, "a missing token file takes no request")
 }
 
-func TestAdapter_SendsTheModelTokenReadAtEachRequest(t *testing.T) {
+func TestAdapter_SendsTheModelKeyReadAtEachRequest(t *testing.T) {
 	r := newRig(t)
 	r.start("s")
-	r.write("model", "model-token-1")
+	r.write("model", "model-key-1")
 	assert.Equal(t, "200 ", said(t, r.run("s", "one", askGateway)))
-	r.write("model", "model-token-2")
+	r.write("model", "model-key-2")
 	assert.Equal(t, "200 ", said(t, r.run("s", "two", askGateway)))
 
 	seen := r.gateway.Seen()
 	require.Len(t, seen, 2)
-	assert.Equal(t, "Bearer model-token-1", seen[0].Authorization)
-	assert.Equal(t, "Bearer model-token-2", seen[1].Authorization)
+	assert.Equal(t, "Bearer model-key-1", seen[0].Authorization)
+	assert.Equal(t, "Bearer model-key-2", seen[1].Authorization)
 	assert.Empty(t, seen[0].APIKey, "the key the harness sent is not forwarded")
 }
 
@@ -340,7 +340,7 @@ func TestAdapter_GivesTheHarnessNoCredentialOfItsOwn(t *testing.T) {
 
 	env := strings.Join(seen.Env, "\n")
 	assert.NotContains(t, env, "of-the-workspace")
-	assert.NotContains(t, env, "model-token", "the model token is the proxy's, and not the harness's")
+	assert.NotContains(t, env, "model-key", "the model key is the proxy's, and not the harness's")
 	assert.NotContains(t, env, "tool-token")
 	assert.Contains(t, env, "ANTHROPIC_AUTH_TOKEN=garam-bot-proxy", "the control: the harness has its placeholder")
 	var base string
@@ -485,30 +485,6 @@ func TestAdapter_DeleteEndsTheSessionsHarnessProxiesAndFiles(t *testing.T) {
 	entries, err = os.ReadDir(r.state)
 	require.NoError(t, err)
 	assert.Empty(t, entries, "the session's files are removed")
-}
-
-func TestAdapter_VerifiesTheGatewayAgainstTheTrustFilesRootsAloneReadAgainWhenTheyChange(t *testing.T) {
-	r := newRig(t)
-	gateway := httptest.NewTLSServer(r.gateway)
-	t.Cleanup(gateway.Close)
-	root := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: gateway.Certificate().Raw})
-	// Every httptest TLS server serves one built-in certificate, so the other root is made here.
-	otherRoot := selfSignedRoot(t)
-	trust := filepath.Join(r.files, "trust")
-	r.spec.Model = v1alpha1.Model{BaseURL: gateway.URL, TokenFile: r.spec.Model.TokenFile, TrustFile: trust}
-	r.start("s")
-
-	require.NoError(t, os.WriteFile(trust, otherRoot, 0o600))
-	assert.NotEqual(t, "200 ", said(t, r.run("s", "untrusted", askGateway)))
-	assert.Empty(t, r.gateway.Seen(), "a call reached a gateway whose root the trust file does not hold")
-
-	require.NoError(t, os.WriteFile(trust, root, 0o600))
-	assert.Equal(t, "200 ", said(t, r.run("s", "trusted", askGateway)), "the trust file was not read again")
-	require.Len(t, r.gateway.Seen(), 1)
-
-	require.NoError(t, os.Remove(trust))
-	assert.NotEqual(t, "200 ", said(t, r.run("s", "gone", askGateway)))
-	assert.Len(t, r.gateway.Seen(), 1, "a call was forwarded with no trust file to verify the gateway with")
 }
 
 // selfSignedRoot is a root no server's certificate chains to.

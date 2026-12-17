@@ -1,4 +1,4 @@
-.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-podworkspace test-containerworkspace test-claude-code test-acp-engines build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-model-gateway conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-podworkspace test-containerworkspace test-claude-code test-acp-engines build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -521,41 +521,6 @@ conformance-hosting-reference conformance-hosting-production: conformance-hostin
 	test "$$passed" -gt 0 || exit 1; \
 	exit $$status
 
-# Interface 5's server suite against gatewayfake, its reference gateway
-# (api/model-gateway/v1alpha1/conformance.md), served and counted as
-# interface 7's is above. It runs once per profile (PRO-1, PRO-2): the place
-# profile with the gateway's base URL below a path of its own, and the model
-# profile at the root (T-2). A third run is the place profile again, with the
-# issue surface served apart, on a base URL of its own (T-2).
-MODEL_GATEWAY_REFERENCE = $(CURDIR)/.cache/model-gateway-reference
-model_gateway_base_place = /gateway
-model_gateway_base_model =
-model_gateway_base_apart = /gateway
-model_gateway_profile_place = place
-model_gateway_profile_model = model
-model_gateway_profile_apart = place
-model_gateway_serve_apart = --issue-apart
-
-conformance-model-gateway: conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart
-
-conformance-model-gateway-place conformance-model-gateway-model conformance-model-gateway-apart: conformance-model-gateway-%:
-	cd api && go build -o "$(MODEL_GATEWAY_REFERENCE)" ./model-gateway/v1alpha1/gatewayfake/cmd/model-gateway-reference
-	@dir=$$(mktemp -d); status=0; \
-	"$(MODEL_GATEWAY_REFERENCE)" --dir "$$dir" serve --base-path "$(model_gateway_base_$*)" $(model_gateway_serve_$*) >"$$dir/ready" 2>"$$dir/server.log" & pid=$$!; \
-	trap 'kill $$pid 2>/dev/null; rm -r -- "$${dir:?}"' EXIT; \
-	for _ in $$(seq 100); do [ -s "$$dir/ready" ] && break; sleep 0.1; done; \
-	[ -s "$$dir/ready" ] || { cat "$$dir/server.log" >&2; exit 1; }; \
-	cd api || exit 1; \
-	CONFORMANCE_PROFILE=$(model_gateway_profile_$*) CONFORMANCE_BASE_URL="$$(cat "$$dir/url")" CONFORMANCE_TRUST_FILE="$$dir/ca.pem" \
-	CONFORMANCE_ISSUE_BASE_URL="$$(cat "$$dir/issue-url" 2>/dev/null)" CONFORMANCE_FIXTURE="$(MODEL_GATEWAY_REFERENCE) --dir $$dir" \
-		go test -tags=conformance ./model-gateway/v1alpha1/conformance/server/ -v -count=1 >"$$dir/log" 2>&1 || status=$$?; \
-	cat "$$dir/log"; \
-	passed=$$(grep -c '^    --- PASS' "$$dir/log"); \
-	echo "conformance-model-gateway: conformance.md's server suite against gatewayfake, run $*, profile $(model_gateway_profile_$*), base path '$(model_gateway_base_$*)':" \
-		"$$passed passed, $$(grep -c '^    --- FAIL' "$$dir/log") failed, $$(grep -c '^    --- SKIP' "$$dir/log") skipped"; \
-	test "$$passed" -gt 0 || exit 1; \
-	exit $$status
-
 # Interface 12's server suite (api/daemon/v1alpha1/conformance.md), served
 # and counted as interface 6's is above, once against its reference daemon and
 # once against garam-bot's own daemon (internal/daemon). The daemon serves Unix
@@ -570,7 +535,7 @@ daemon_build_production = go test -c -o "$(DAEMON_FIXTURE)" ./cmd/garam-bot
 daemon_command_reference = $(DAEMON_REFERENCE)
 daemon_command_production = $(DAEMON_FIXTURE) daemon-fixture
 # The reference daemon names the person running the suite as the place's login (T-5), as the
-# package's daemon names an admitted person; the production daemon serves no login to name.
+# package's daemon names an admitted person; garam-bot's fixture names the same person in its own code.
 daemon_serve_reference = serve --login-uid=$$(id -u)
 daemon_serve_production = serve
 daemon_served_reference = the reference daemon
@@ -595,7 +560,7 @@ conformance-daemon-reference conformance-daemon-production: conformance-daemon-%
 	test "$$passed" -gt 0 || exit 1; \
 	exit $$status
 
-ci: lint format generate proto-breaking test build conformance-bot-token conformance-workspace-access conformance-hosting conformance-model-gateway conformance-daemon
+ci: lint format generate proto-breaking test build conformance-bot-token conformance-workspace-access conformance-hosting conformance-daemon
 
 proto:
 	buf lint

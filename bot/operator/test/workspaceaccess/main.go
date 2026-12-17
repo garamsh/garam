@@ -162,11 +162,6 @@ func serve(ctx context.Context, dir string) error {
 		}
 	}
 	p := newPlace(&issuerKey.PublicKey)
-	gateway, err := issued.Issue("gateway.harness.invalid", []string{"gateway.harness.invalid"}, time.Now(), time.Hour)
-	if err != nil {
-		return err
-	}
-	p.trust = string(issued.Bundle(gateway))
 	proxy, err := issued.Issue("tool-proxy.harness.invalid", []string{"tool-proxy.harness.invalid"}, time.Now(), time.Hour)
 	if err != nil {
 		return err
@@ -227,9 +222,8 @@ type place struct {
 	bots   map[workspaceaccess.Bot]*bot
 	pods   map[string]*pod // by instance
 	issuer bool
-	// trust is the root of the place's gateway, answered as its workspaces' model trust, and toolTrust
-	// that of its tool proxy, answered as each tool's.
-	trust, toolTrust string
+	// toolTrust is the root of the place's tool proxy, answered as each tool's trust.
+	toolTrust string
 }
 
 type bot struct {
@@ -322,11 +316,9 @@ func (p *place) Available(context.Context) bool {
 	return p.issuer
 }
 
-func (p *place) ModelToken(context.Context, workspaceaccess.Bot, string) (access.Token, error) {
-	return access.Token{Token: "harness_model_" + rand.Text(), ExpiresIn: 3600}, nil
+func (p *place) ModelKey(context.Context, workspaceaccess.Bot, string) (access.Token, error) {
+	return access.Token{Token: "harness_placeholder_" + rand.Text(), ExpiresIn: 3600}, nil
 }
-
-func (p *place) Trust(context.Context) (string, error) { return p.trust, nil }
 
 // Tools answers each tool the Bot declares but those the place holds unavailable, each federated one
 // with its subject's audience, as a Bot's tool catalog names them.

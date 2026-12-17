@@ -182,7 +182,7 @@ func (r *recorder) WriteFile(_ context.Context, path string, content []byte) err
 func writesOnlyShortLivedTokens(t *testing.T, c Caller) {
 	spec := v1alpha1.SessionSpec{
 		Bot:   v1alpha1.Bot{Name: "b"},
-		Model: v1alpha1.Model{BaseURL: "https://gateway.example", TokenFile: "/run/garam-bot/model/token"},
+		Model: v1alpha1.Model{BaseURL: "http://egress.example", KeyFile: "/run/garam-bot/model/key"},
 		Tools: []v1alpha1.Tool{
 			{Name: "memory", URL: "https://tools.example/memory", TokenFile: "/run/garam-bot/tools/memory/token"},
 			{Name: "mail", URL: "https://tools.example/mail", TokenFile: "/run/garam-bot/tools/mail/token"},
@@ -192,7 +192,7 @@ func writesOnlyShortLivedTokens(t *testing.T, c Caller) {
 			TokenFile: v1alpha1.ServiceTokenDir + v1alpha1.ServiceCodehub + "/token",
 		}},
 	}
-	named := []string{v1alpha1.TokenPath, spec.Model.TokenFile, spec.Tools[0].TokenFile, spec.Tools[1].TokenFile, spec.Services[0].TokenFile}
+	named := []string{v1alpha1.TokenPath, spec.Model.KeyFile, spec.Tools[0].TokenFile, spec.Tools[1].TokenFile, spec.Services[0].TokenFile}
 	start := time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
 	now := start
 	files := &recorder{now: func() time.Time { return now }}

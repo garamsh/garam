@@ -64,7 +64,7 @@ func Cases() []Case {
 		{Requirement: "TOK-2", Name: "a client writes the adapter's token and the session's tokens, and writes them again before two thirds of the shortest life have passed", run: writesTokensAndRenews},
 		{Requirement: "TOK-2", Name: "a client writes its tokens again at 40 minutes at most, whatever their life", run: renewsAtFortyMinutes},
 		{Requirement: "TOK-2", Name: "a client writes the token of a tool answered at a socket as any tool's, and no trust for it", run: writesASocketToolsToken},
-		{Requirement: "TRUST-2", Name: "a client writes the model's trust with its tokens, from a read made for each write, and none where there is none", run: writesTheTrustWithTheTokens},
+		{Requirement: "TRUST-2", Name: "a client writes a tool's trust with its tokens, from a read made for each write, and none where there is none", run: writesTheTrustWithTheTokens},
 		{Requirement: "TRUST-2", Name: "a client writes no trust CheckTrust refuses, and no tokens with it", run: refusesATrustCheckTrustRefuses},
 		{Requirement: "REN-1", Name: "a client waits a Retry-After at least, and at most 60 seconds", run: waitsRetryAfter},
 	}

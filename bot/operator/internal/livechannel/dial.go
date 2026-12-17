@@ -65,9 +65,16 @@ func (d Dialer) Dial(ctx context.Context, token string) (net.Conn, error) {
 	default:
 		return nil, fmt.Errorf("the channel is opened over HTTPS, not %s", target.Scheme)
 	}
+	// The handshake is HTTP/1.1's (CH-1). d.TLS is the garam transport's, which net/http gives h2
+	// once used, and garam's listener would take h2 and never see the handshake.
+	tlsConfig := &tls.Config{}
+	if d.TLS != nil {
+		tlsConfig = d.TLS.Clone()
+	}
+	tlsConfig.NextProtos = []string{"http/1.1"}
 	dialer := websocket.Dialer{
 		Proxy:            d.Proxy,
-		TLSClientConfig:  d.TLS,
+		TLSClientConfig:  tlsConfig,
 		HandshakeTimeout: handshakeTimeout,
 		Subprotocols:     []string{v1alpha2.Subprotocol},
 	}

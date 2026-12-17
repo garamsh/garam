@@ -2,6 +2,7 @@ package livechannel_test
 
 import (
 	"context"
+	"crypto/tls"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -64,7 +65,12 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{t: t, peers: make(chan *v1alpha2.Peer, 8), waits: make(chan time.Duration, 64), sandboxes: map[string]*unstructured.Unstructured{},
 		bots: map[string]livechannel.AppliedBot{botID: mira}}
-	h.garam = httptest.NewTLSServer(http.HandlerFunc(h.serveGaram))
+	// garam's machine listener offers HTTP/2 beside HTTP/1.1, as the fake does; the channel's
+	// handshake is HTTP/1.1's alone (CH-1).
+	h.garam = httptest.NewUnstartedServer(http.HandlerFunc(h.serveGaram))
+	h.garam.EnableHTTP2 = true
+	h.garam.TLS = &tls.Config{NextProtos: []string{"h2", "http/1.1"}}
+	h.garam.StartTLS()
 	t.Cleanup(h.garam.Close)
 	h.node = httptest.NewUnstartedServer(http.HandlerFunc(h.serveNode))
 	h.node.EnableHTTP2 = true
@@ -170,7 +176,11 @@ func (h *harness) run() *v1alpha2.Peer {
 			h.t.Error("Run did not return at its context's end")
 		}
 	})
-	dialer := livechannel.Dialer{BaseURL: h.garam.URL, TLS: h.garam.Client().Transport.(*http.Transport).TLSClientConfig}
+	// The connector hands the dialer its garam transport's TLS, which net/http has given h2 by the
+	// time the channel opens, since registration and the declarations went through it first.
+	garamTLS := h.garam.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	garamTLS.NextProtos = []string{"h2", "http/1.1"}
+	dialer := livechannel.Dialer{BaseURL: h.garam.URL, TLS: garamTLS}
 	go func() {
 		done <- livechannel.Run(ctx, livechannel.Config{
 			Dial:       dialer.Dial,

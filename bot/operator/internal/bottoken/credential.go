@@ -65,8 +65,7 @@ func newCredentials(keys Keys, audience string, now func() time.Time) *credentia
 // claim is a credential verified and held for one request: no other request takes it until release.
 type claim struct {
 	bot Bot
-	// bound is what the credential was issued to, which must run the Bot (CRED-2): its Pod, or the marker
-	// Secret of its Machine (operator ADR 0110).
+	// bound is the Pod the credential was issued to, which must run the Bot (CRED-2).
 	bound  placebinding.Object
 	digest [sha256.Size]byte
 	expiry time.Time
@@ -109,8 +108,8 @@ func (c *credentials) release(cl claim, obtained bool) {
 	}
 }
 
-// verify answers the ServiceAccount raw names, the Bot of the same namespace and name, the Pod or marker
-// Secret it was issued to, and when it expires.
+// verify answers the ServiceAccount raw names, the Bot of the same namespace and name, the Pod it was
+// issued to, and when it expires.
 func (c *credentials) verify(ctx context.Context, raw string) (claim, error) {
 	token, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256, jose.ES256})
 	if err != nil {

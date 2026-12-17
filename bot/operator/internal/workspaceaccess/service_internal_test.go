@@ -29,9 +29,6 @@ func (p pods) Pod(_ context.Context, _, name string) (Pod, bool, error) {
 	return pod, ok, nil
 }
 
-// Marker answers no marker: these tests bind every credential to a Pod.
-func (p pods) Marker(context.Context, string, string) (Pod, bool, error) { return Pod{}, false, nil }
-
 type noKeys struct{}
 
 func (noKeys) Keys(context.Context) (Issuer, error) { return Issuer{Keys: jose.JSONWebKeySet{}}, nil }

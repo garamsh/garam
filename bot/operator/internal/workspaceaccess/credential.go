@@ -54,8 +54,8 @@ func newCredentials(keys Keys, audience string, now func() time.Time) *credentia
 	return &credentials{keys: keys, audience: audience, now: now, startedAt: now().Truncate(time.Second)}
 }
 
-// bound is what a verified credential names: the Bot whose ServiceAccount it is, and the object it was
-// issued to, its Pod or the marker Secret of its Machine (operator ADR 0110).
+// bound is what a verified credential names: the Bot whose ServiceAccount it is, and the Pod it was
+// issued to.
 type bound struct {
 	bot    Bot
 	object placebinding.Object
@@ -63,8 +63,7 @@ type bound struct {
 
 // verify answers what raw names, or errCredential where it does not verify against the API server's
 // keys, has expired, names another audience, lives longer than an hour, carries no iat, was issued
-// before this process started, or is bound to no Pod of its ServiceAccount and to no marker Secret of its
-// Bot (CRED-2, operator ADR 0110).
+// before this process started, or is bound to no Pod of its ServiceAccount (CRED-2).
 func (c *credentials) verify(ctx context.Context, raw string) (bound, error) {
 	if raw == "" || len(raw) > maxCredential {
 		return bound{}, fmt.Errorf("%w: it is missing or too long", errCredential)
@@ -78,7 +77,7 @@ func (c *credentials) verify(ctx context.Context, raw string) (bound, error) {
 
 // subject answers what raw, a Bot's own token for a federated tool, names, or an error where it does
 // not verify against the API server's keys, names an audience other than audience alone, carries no
-// exp or no iat, has expired, lives longer than an hour, or is bound to no Pod or marker of its Bot, as
+// exp or no iat, has expired, lives longer than an hour, or is bound to no Pod of its Bot, as
 // the credential is checked (TOK-1). A subject issued before this process started is taken: it pins
 // nothing.
 func (c *credentials) subject(ctx context.Context, raw, audience string) (bound, error) {

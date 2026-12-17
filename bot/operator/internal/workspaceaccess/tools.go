@@ -87,8 +87,7 @@ func (s *service) checkSubjects(ctx context.Context, c caller, tools []PlaceTool
 		if err != nil {
 			return fmt.Errorf("%w: the subject for %q: %w", errInvalid, name, err)
 		}
-		if held.bot != c.bot || held.object.Kind != c.instance.kind || held.object.Name != c.instance.name ||
-			held.object.UID != c.instance.pod {
+		if held.bot != c.bot || held.object.Name != c.instance.name || held.object.UID != c.instance.pod {
 			return fmt.Errorf("%w: the subject for %q names another workload than the call's", errInvalid, name)
 		}
 	}

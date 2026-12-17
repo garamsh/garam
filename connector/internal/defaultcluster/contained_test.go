@@ -78,20 +78,19 @@ func TestContained_EachOrganizationAppliesOnlyInItsNamespaceAndReportsOnlyItsObj
 	}
 }
 
-func TestContained_APersonAppliesOnlyInTheirOwnNamespace(t *testing.T) {
+// A person holds nothing on a cluster (ADR-0323): an instance that
+// names a person applies nowhere.
+func TestContained_APersonAppliesNowhere(t *testing.T) {
 	kube := clustertest.New()
 	applier := defaultcluster.NewContained(kube, limits(t), managerRelease)
 	ada := defaultcluster.Instance{GRN: "grn:user-ada/iam/instance/1", Org: "grn:root/iam/user/ada"}
 
-	assert.Equal(t, declaration.Applied,
+	assert.Equal(t, declaration.Invalid,
 		apply(t, applier, ada, "id", object(t, "Bot", "user-ada", "bot", nil)).Result)
-	assert.Equal(t, 1, kube.Count("user-ada", "Bot"))
-	conflict := apply(t, applier, ada, "id3", object(t, "Bot", "org-a", "other", nil))
-	assert.Equal(t, declaration.Conflict, conflict.Result)
-	assert.Contains(t, conflict.Message, `"user-ada"`)
+	assert.Equal(t, 0, kube.Count("user-ada", "Bot"))
 	seen, err := applier.Observe(t.Context(), ada)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"user-ada"}, seen.Namespaces)
+	assert.Empty(t, seen.Namespaces)
 }
 
 func TestContained_NeitherOrganizationTouchesTheOthersNamespace(t *testing.T) {

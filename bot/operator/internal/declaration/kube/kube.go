@@ -7,10 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	coordinationv1 "k8s.io/api/coordination/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -31,11 +35,23 @@ const FieldManager = "garam-connector"
 
 // Objects is declaration.Objects over the API server cfg reaches.
 type Objects struct {
-	cache   cache.Cache
-	client  client.Client
+	cache  cache.Cache
+	client client.Client
+	// direct reads the declared kinds' definitions from the API server, by name and metadata alone: they
+	// are cluster-scoped, and the cache holds the watched namespaces alone.
+	direct  client.Reader
 	changed chan struct{}
 	// namespaces are the watched namespaces, the only ones written to.
 	namespaces map[string]bool
+}
+
+// definitionNames are the CustomResourceDefinitions of the declared kinds, by kind: interface 1's plural
+// of each in its group.
+var definitionNames = map[string]string{
+	"Bot":            "bots.bot.garam.sh",
+	"Workspace":      "workspaces.bot.garam.sh",
+	"WorkspaceClass": "workspaceclasses.bot.garam.sh",
+	"BotPool":        "botpools.bot.garam.sh",
 }
 
 // ErrNotWatched is a write to a namespace the Objects do not watch, which is never sent.
@@ -74,7 +90,11 @@ func New(cfg *rest.Config, namespaces []string) (*Objects, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the Kubernetes client: %w", err)
 	}
-	return &Objects{cache: objects, client: c, changed: make(chan struct{}, 1), namespaces: watched}, nil
+	direct, err := client.New(cfg, client.Options{Scheme: scheme})
+	if err != nil {
+		return nil, fmt.Errorf("build the Kubernetes client of the definitions: %w", err)
+	}
+	return &Objects{cache: objects, client: c, direct: direct, changed: make(chan struct{}, 1), namespaces: watched}, nil
 }
 
 // Start watches the declared kinds and the claims, signals Changed on each change, and runs the cache
@@ -119,6 +139,106 @@ func (o *Objects) signal() {
 }
 
 func (o *Objects) Changed() <-chan struct{} { return o.changed }
+
+// DefinitionReleases reads each declared kind's CustomResourceDefinition by name. One the connector may
+// not read, which it may where its chart grants it (ADR 0115), or the cluster does not hold, is left out.
+func (o *Objects) DefinitionReleases(ctx context.Context) (map[string]string, error) {
+	releases := make(map[string]string, len(declaration.Kinds))
+	for _, kind := range declaration.Kinds {
+		definition := &metav1.PartialObjectMetadata{}
+		definition.SetGroupVersionKind(apiextensionsv1.SchemeGroupVersion.WithKind("CustomResourceDefinition"))
+		name := definitionNames[kind]
+		err := o.direct.Get(ctx, client.ObjectKey{Name: name}, definition)
+		switch {
+		case apierrors.IsForbidden(err), apierrors.IsNotFound(err):
+			continue
+		case err != nil:
+			return nil, fmt.Errorf("read the definition %s: %w", name, err)
+		}
+		releases[kind] = definition.GetAnnotations()[botv1.AnnotationSpecRelease]
+	}
+	return releases, nil
+}
+
+// trustPolicy is mvmd's cluster-scoped TrustPolicy, which the connector reads and writes as an
+// unstructured object, by its CRD's field names, so the connector pins no module of mvmd's.
+var trustPolicy = schema.GroupVersionKind{Group: "mvmd.garam.sh", Version: "v1alpha1", Kind: "TrustPolicy"}
+
+// trustPolicyName is the name of a cluster's one TrustPolicy (mvmd ADR 0149 decision 1).
+const trustPolicyName = "default"
+
+// TrustPolicy reads the cluster's TrustPolicy named default, by name and from the API server: it is
+// cluster-scoped, and the cache holds the watched namespaces alone.
+func (o *Objects) TrustPolicy(ctx context.Context) (connection.TrustPolicySpec, bool, error) {
+	policy := &unstructured.Unstructured{}
+	policy.SetGroupVersionKind(trustPolicy)
+	err := o.direct.Get(ctx, client.ObjectKey{Name: trustPolicyName}, policy)
+	switch {
+	case apierrors.IsNotFound(err):
+		return connection.TrustPolicySpec{}, false, nil
+	case err != nil:
+		return connection.TrustPolicySpec{}, false, fmt.Errorf("read the TrustPolicy %s: %w", trustPolicyName, err)
+	}
+	spec, err := trustPolicySpec(policy)
+	return spec, err == nil, err
+}
+
+// WriteTrustPolicy makes the cluster's TrustPolicy named default hold spec, as the whole of its spec: a
+// create where the cluster holds none, and otherwise an update carrying the resourceVersion read, so a
+// write that lost a race is tried again by the next pass.
+func (o *Objects) WriteTrustPolicy(ctx context.Context, spec connection.TrustPolicySpec) error {
+	content, err := trustPolicyContent(spec)
+	if err != nil {
+		return err
+	}
+	policy := &unstructured.Unstructured{}
+	policy.SetGroupVersionKind(trustPolicy)
+	err = o.direct.Get(ctx, client.ObjectKey{Name: trustPolicyName}, policy)
+	switch {
+	case apierrors.IsNotFound(err):
+		created := &unstructured.Unstructured{Object: map[string]any{"spec": content}}
+		created.SetGroupVersionKind(trustPolicy)
+		created.SetName(trustPolicyName)
+		if err := o.client.Create(ctx, created, client.FieldOwner(FieldManager)); err != nil {
+			return fmt.Errorf("create the TrustPolicy %s: %w", trustPolicyName, err)
+		}
+		return nil
+	case err != nil:
+		return fmt.Errorf("read the TrustPolicy %s: %w", trustPolicyName, err)
+	}
+	policy.Object["spec"] = content
+	if err := o.client.Update(ctx, policy, client.FieldOwner(FieldManager)); err != nil {
+		return fmt.Errorf("update the TrustPolicy %s: %w", trustPolicyName, err)
+	}
+	return nil
+}
+
+// trustPolicySpec reads a TrustPolicy's spec as the protocol carries it; a member the protocol does not
+// name is left out.
+func trustPolicySpec(policy *unstructured.Unstructured) (connection.TrustPolicySpec, error) {
+	var spec connection.TrustPolicySpec
+	encoded, err := json.Marshal(policy.Object["spec"])
+	if err == nil {
+		err = json.Unmarshal(encoded, &spec)
+	}
+	if err != nil {
+		return connection.TrustPolicySpec{}, fmt.Errorf("read the TrustPolicy %s's spec: %w", trustPolicyName, err)
+	}
+	return spec, nil
+}
+
+// trustPolicyContent is spec as an unstructured object's spec.
+func trustPolicyContent(spec connection.TrustPolicySpec) (map[string]any, error) {
+	encoded, err := json.Marshal(spec)
+	if err != nil {
+		return nil, fmt.Errorf("encode the trusted signers: %w", err)
+	}
+	var content map[string]any
+	if err := json.Unmarshal(encoded, &content); err != nil {
+		return nil, fmt.Errorf("encode the trusted signers: %w", err)
+	}
+	return content, nil
+}
 
 func (o *Objects) Claim(ctx context.Context, namespace string) (string, bool, error) {
 	var claim coordinationv1.Lease

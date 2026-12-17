@@ -2,8 +2,11 @@ package declaration_test
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -452,4 +455,61 @@ func keys[V any](m map[string]V) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// definitionsOf is a report's connector.definitions, nil where it carries none.
+func definitionsOf(r map[string]any) any {
+	connector, _ := r["connector"].(map[string]any)
+	return connector["definitions"]
+}
+
+func TestRun_ReportsTheLowestReleaseTheDeclaredKindsDefinitionsCarry(t *testing.T) {
+	h := newHarness(t)
+	h.declare(poolA, pool(watched, "a", 1))
+	h.objects.setReleases(map[string]string{"Bot": "0.15.0", "Workspace": "0.10.0", "WorkspaceClass": "0.9.0",
+		"BotPool": "0.15.0"}, nil)
+	cfg, _ := pacedReports(h.config())
+
+	h.run(cfg)
+
+	h.lastReport(func(r map[string]any) bool {
+		return reflect.DeepEqual(definitionsOf(r), map[string]any{"release": "0.9.0"})
+	})
+}
+
+func TestRun_ReportsNoReleaseWhereTheDefinitionsCannotAllBeRead(t *testing.T) {
+	all := map[string]string{"Bot": "0.15.0", "Workspace": "0.15.0", "WorkspaceClass": "0.15.0", "BotPool": "0.15.0"}
+	without := func(kind string) map[string]string {
+		r := maps.Clone(all)
+		delete(r, kind)
+		return r
+	}
+	with := func(kind, release string) map[string]string {
+		r := maps.Clone(all)
+		r[kind] = release
+		return r
+	}
+	h := newHarness(t)
+	h.declare(poolA, pool(watched, "a", 1))
+	h.objects.setReleases(all, nil)
+	cfg, _ := pacedReports(h.config())
+	h.run(cfg)
+	h.lastReport(func(r map[string]any) bool { return definitionsOf(r) != nil })
+
+	for name, releases := range map[string]struct {
+		releases map[string]string
+		err      error
+	}{
+		"a definition it may not read": {releases: without("BotPool")},
+		"a definition with no release": {releases: with("Workspace", "")},
+		"a release that is not one":    {releases: with("Bot", "0.15")},
+		"a release with a leading 0":   {releases: with("Bot", "0.015.0")},
+		"a read that failed":           {err: errors.New("the API server is away")},
+	} {
+		h.objects.setReleases(releases.releases, releases.err)
+		h.lastReport(func(r map[string]any) bool { return carries("a")(r) && definitionsOf(r) == nil })
+		h.objects.setReleases(all, nil)
+		h.lastReport(func(r map[string]any) bool { return definitionsOf(r) != nil })
+		t.Log("REP-12: no release for", name)
+	}
 }

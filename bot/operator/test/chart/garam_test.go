@@ -28,6 +28,7 @@ func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 	for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
 		for _, flag := range []string{
 			"--garam-", "--registration-token-file", "--report-only", "--rotation-period", "--identity-secret",
+			"--trust-policy-access",
 		} {
 			if strings.HasPrefix(arg, flag) {
 				found = append(found, "argument "+arg)
@@ -67,8 +68,8 @@ func writes(t *testing.T, objects []unstructured.Unstructured) []right {
 func TestChart_RendersNothingOfGaramWithGaramOff(t *testing.T) {
 	// Control: with garam on, each part is rendered.
 	on := render(t)
-	if got := garamParts(t, on); len(got) != 10 {
-		t.Fatalf("with garam on the render holds %q, want the six arguments, two volumes, Secret and right", got)
+	if got := garamParts(t, on); len(got) != 11 {
+		t.Fatalf("with garam on the render holds %q, want the seven arguments, two volumes, Secret and right", got)
 	}
 	if len(writes(t, on)) == 0 {
 		t.Fatal("with garam on the connector writes no Bot")
@@ -288,4 +289,87 @@ func hasSecret(objects []unstructured.Unstructured, name string) bool {
 	return slices.ContainsFunc(objects, func(o unstructured.Unstructured) bool {
 		return o.GetKind() == secretKind && o.GetNamespace() == releaseNamespace && o.GetName() == name
 	})
+}
+
+// With connector.readDefinitions the connector reads the declared kinds' definitions by name, and nothing
+// else: the one cluster right is get on those four CustomResourceDefinitions, bound to the connector's
+// ServiceAccount alone (operator ADR 0115). Off, the default, or with garam off, the chart renders none.
+func TestChart_GrantsTheConnectorTheDefinitionsReadAloneWhereReadDefinitionsIsOn(t *testing.T) {
+	const on = "--set=connector.readDefinitions=true"
+	objects := render(t, on)
+	name := releaseName + "-connector-definitions"
+	if found := forbidden(objects); !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+		t.Fatalf("the cluster rights rendered = %q, want the connector's definitions ClusterRole and its binding", found)
+	}
+	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
+	want := []rbacv1.PolicyRule{{
+		APIGroups: []string{"apiextensions.k8s.io"}, Resources: []string{"customresourcedefinitions"},
+		ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
+			"botpools.bot.garam.sh"},
+		Verbs: []string{"get"},
+	}}
+	if !reflect.DeepEqual(role.Rules, want) {
+		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
+	}
+	binding := named[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding", "", name)
+	if binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+		binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
+			binding.RoleRef.Name, binding.Subjects, name)
+	}
+	if found := forbidden(render(t, append(slices.Clone(garamOffValues), on)...)); len(found) > 0 {
+		t.Errorf("with garam off the chart renders %q, want no cluster right", found)
+	}
+}
+
+// connector.trustPolicy.access gives the connector its right on the cluster's TrustPolicy and no other:
+// none, the default, renders no cluster right; read renders get, list and watch on trustpolicies; write
+// adds create and update; each bound to the connector's ServiceAccount alone, and the connector told the
+// access it holds, which it reports (operator ADR 0116, cluster-connection REP-13). With garam off the
+// chart renders none, and it refuses an access it does not name.
+func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T) {
+	name := releaseName + "-connector-trust-policy"
+	for access, verbs := range map[string][]string{
+		"none":  nil,
+		"read":  {"get", "list", "watch"},
+		"write": {"get", "list", "watch", "create", "update"},
+	} {
+		t.Run(access, func(t *testing.T) {
+			objects := render(t, "--set=connector.trustPolicy.access="+access)
+			connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+			if args := connector.Spec.Template.Spec.Containers[0].Args; !slices.Contains(args,
+				"--trust-policy-access="+access) {
+				t.Errorf("the connector's arguments = %q, want --trust-policy-access=%s", args, access)
+			}
+			found := forbidden(objects)
+			if verbs == nil {
+				if len(found) > 0 {
+					t.Errorf("with access none the chart renders %q, want no cluster right", found)
+				}
+				return
+			}
+			if !slices.Equal(found, []string{"ClusterRole " + name, "ClusterRoleBinding " + name}) {
+				t.Fatalf("the cluster rights rendered = %q, want the connector's TrustPolicy ClusterRole and its binding", found)
+			}
+			role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
+			want := []rbacv1.PolicyRule{{APIGroups: []string{"mvmd.garam.sh"}, Resources: []string{"trustpolicies"}, Verbs: verbs}}
+			if !reflect.DeepEqual(role.Rules, want) {
+				t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
+			}
+			binding := named[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding", "", name)
+			if binding.RoleRef.Name != name || len(binding.Subjects) != 1 ||
+				binding.Subjects[0].Name != releaseName+"-connector" || binding.Subjects[0].Namespace != releaseNamespace {
+				t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
+					binding.RoleRef.Name, binding.Subjects, name)
+			}
+			if found := forbidden(render(t, append(slices.Clone(garamOffValues),
+				"--set=connector.trustPolicy.access="+access)...)); len(found) > 0 {
+				t.Errorf("with garam off the chart renders %q, want no cluster right", found)
+			}
+		})
+	}
+	if _, err := template(t, "--set=connector.trustPolicy.access=admin"); err == nil ||
+		!strings.Contains(err.Error(), "connector.trustPolicy.access must be none, read or write") {
+		t.Errorf("helm template with access admin = %v, want refused", err)
+	}
 }

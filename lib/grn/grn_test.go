@@ -284,7 +284,7 @@ func TestGRN_EveryParentIsAGRN(t *testing.T) {
 func TestService_AgreesWithTheCatalogue(t *testing.T) {
 	want := map[string]string{
 		"user": "iam", "bot": "iam", "org": "iam", "group": "iam",
-		"project": "iam", "operator": "iam", "supervisor": "iam",
+		"project": "iam", "operator": "iam",
 		"policy": "iam", "installation": "iam",
 		"repo": "codehub",
 	}

@@ -1,27 +1,36 @@
 # Clusters
 
-What an organization records about a cluster it connected: a user's
-own cluster, EKS or any conformant one, whose connector dials garam
-and authenticates as that record
+What an organization records about a cluster it connected, as the units
+here meet it: a user's own cluster, EKS or any conformant one, whose
+connector dials garam and authenticates as that record
 ([ADR-0184](./adr/0184-a-connected-cluster-is-a-machine-identity-that-registers-once-with-a-one-time-token-and-a-key-it-generates.md)).
 The record is an instance of the organization's installation of the
 `garam-bot-connector` app, `grn:<org>/iam/instance/<id>`, and what it
-authenticates with is every instance's, in garam-server's
-`platform/internal/app` ([apps.md](./apps.md)), superseding ADR-0184
-decisions 1, 2 and 9
+authenticates with is every instance's ([apps.md](./apps.md)),
+superseding ADR-0184 decisions 1, 2 and 9
 ([ADR-0192](./adr/0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md)).
 What garam declares for it, what it reports and its bots' tokens are
-the bot domain's, garam-server's `platform/internal/bot`
-([bots.md](./bots.md)). The wire between garam and the connector is
-`garamsh/garam-bot-operator`'s interface
-`interfaces/cluster-connection/v1alpha1/`, whose server garam owes and
-serves from garam-server's `platform/internal/machineapi`
-§ClusterConnection.
+the bot domain's ([bots.md](./bots.md)).
 
-No package is a cluster's own: this document holds what is true of an
-instance because it is a connected cluster, and the terms the
-app system's registration, exchange and rotation hold for every
-instance, first met here.
+Four specifications are authoritative for the wire, and this document
+states only what a client here relies on of them:
+
+- `bot/api/cluster-connection/v1alpha1/openapi.yaml`, interface 4, for
+  what a connector calls (registration, the exchange, rotation, the
+  declarations and the report), with `README.md` beside it for the
+  behaviour;
+- `bot/api/cluster-connection/v1alpha2/README.md`, interface 4's live
+  channel, for the calls garam sends a connector;
+- `api/openapi.yaml`, tag `instance`, for what a person's client calls
+  (an instance, its registration token and its keys);
+- `api/machine.yaml`, tags `identity` and `default-cluster`, for the
+  token exchange and the default cluster's operator.
+
+No unit is a cluster's own: this document holds what is true of an
+instance because it is a connected cluster, and the terms the app
+system's registration, exchange and rotation hold for every instance,
+first met here. How garam-server stores and serves them is
+garam-server's `clusters.md`.
 
 ## Current decisions
 
@@ -61,18 +70,14 @@ instance, first met here.
   no-store`. A record holds one at a time: minting another replaces
   it. It is refused an hour after it was minted (REG-5), and it is
   spent when it is presented, however the registration fares (REG-3):
-  the store deletes its row before the key is read. An expired hash
-  is deleted on the next mint or spend of any instance's token, so with
-  no traffic one lingers, granting nothing. A record deleted between
-  the spend and the bind is refused as an unknown token is.
+  it is spent before the key is read. A record deleted between the
+  spend and the bind is refused as an unknown token is.
 - **Registration is throttled per source address before the token is
   read** (REG-8): `GARAM_INSTANCE_REGISTRATION_LIMIT` a minute, ten
   unless set, past which a request is answered 429 and spends
-  nothing. The binary refuses `0`, so no deployment runs without the
-  bound, and a conformance run raises it
-  (garam-server's `deploy/charts/garam/README.md` is authoritative for
-  the value). A listener with no token endpoint configured serves no
-  registration, since it would have no `tokenUrl` to answer.
+  nothing. No deployment runs without the bound, and a conformance
+  run raises it. A listener with no token endpoint configured serves
+  no registration, since it would have no `tokenUrl` to answer.
 - **`tokenUrl` is the one a caller outside the cluster reaches**
   ([ADR-0214](./adr/0214-the-token-endpoint-is-also-accepted-and-answered-under-the-machine-issuer.md)): `<GARAM_MACHINE_ISSUER>/oauth/token` where
   the issuer's host differs from the configured token URL's, and the
@@ -91,23 +96,20 @@ instance, first met here.
   profile by `client_id`'s GRN type, and an instance's token names no
   audience.
   A token is `garam_ct_` and 256 bits, valid for an hour, stored only
-  as a hash, and read on every request joined to the record and the
+  as a hash, and read on every request against the record and the
   key it was exchanged under, so a deleted record or a withdrawn key
-  refuses it on the next request (AUTH-2). The listener's token
-  resolution is garam-server's `platform/internal/cli/machine_token.go`
-  §identityTokens.
+  refuses it on the next request (AUTH-2).
 - **A cluster's token reaches the cluster-connection routes alone**
-  (AUTH-4): `machineapi.ConfineApps` refuses an instance's token on
-  every route of `api/machine.yaml` its app's machine
-  operations do not list, and garam-bot-connector lists none of them.
-  The declarations and reports routes refuse with 401 a token of an
-  instance whose app does not list them, and any other caller's; the
-  registration and the rotation are the app system's own, which every
-  instance reaches. The bot-token mint AUTH-4 also names is the bot
-  domain's exchange ([bots.md](./bots.md)).
+  (AUTH-4): garam refuses an instance's token on every route of
+  `api/machine.yaml` its app's machine operations do not list, and
+  garam-bot-connector lists none of them. The declarations and reports
+  routes refuse with 401 a token of an instance whose app does not list
+  them, and any other caller's; the registration and the rotation are
+  the app system's own, which every instance reaches. The bot-token mint
+  AUTH-4 also names is the bot domain's exchange ([bots.md](./bots.md)).
 - **A rotation needs the current key's authorization and the
-  successor's proof** (ROT-1, ROT-2), verified before the store is
-  asked, so the bearer token alone rotates nothing. Each cluster's
+  successor's proof** (ROT-1, ROT-2), verified before anything is
+  written, so the bearer token alone rotates nothing. Each cluster's
   rotations are bounded, ten a minute, before any signature is
   verified, and past it answered 429 `throttled`. A listener whose
   token URL does not end in `/oauth/token` serves no rotation, and
@@ -129,18 +131,14 @@ instance, first met here.
   ([bots.md](./bots.md)). `listInstanceKeys` answers each key held,
   with its state.
 - **`lastContactAt` is the time a record's token last resolved**, to
-  within a second (ADR-0188 decision 4). The query that resolves an
-  instance's token, in garam-server's `platform/internal/app/postgres`,
-  records it in `instance_contacts` and skips the write while the kept
-  time is under a second old, so a busy record writes once a second.
+  within a second (ADR-0188 decision 4).
 - **The wire is the interface's own specification, read in place**
   ([ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md),
   superseded in part by ADR-0196).
   `bot/api/cluster-connection/v1alpha1/openapi.yaml` is authoritative
   for the shapes, and `README.md` beside it for the behaviour;
-  `make -C platform gen` generates the routes from that file, and no
-  copy, pin or `check-vendor` remains. garam serves every route the
-  interface defines.
+  garam-server generates its routes from that file and serves every
+  route the interface defines, and no copy of it remains.
 - **A connector is told apart by the address it connects from and by
   its subject**
   ([ADR-0200](./adr/0200-the-machine-listener-reads-a-clients-address-from-a-proxy-protocol-header-only-from-configured-proxies-and-labels-an-exchange-by-the-subject-it-issued-to.md)).
@@ -163,8 +161,8 @@ instance, first met here.
   #2502). A platform app,
   `garam-default-cluster`, is installed automatically in every
   organization with the fixed policy `iam:bot.host`, and its one
-  instance; both are written with the organization and by
-  migration 000106 for those that existed, and the system `permit`
+  instance; both are written with the organization, and were written
+  for every organization that existed before, and the system `permit`
   `installation-bot-host` lets the installation host bots on itself
   (#2711, built). The organization lists it (`defaultCluster: true` on the
   instance), places and tombstones declarations on it, and gets 403 on
@@ -281,35 +279,31 @@ instance, first met here.
     gateway's public key (HPKE, from the gateway-keys route of the
     Machine API) and sent through mvmd's secrets API; garam can never
     open them. A bot uses them by three paths: a model API key through
-    the LLM
-    gateway inside `mvm-egress` (the engine's base URL is
+    the LLM gateway inside `mvm-egress` (the engine's base URL is
     `http://<machine gateway>:8090/llm/<binding>/`, its key a
-    per-Machine placeholder, with an `llm` field of `{provider,
-    allowedModels, limits}` on the sealed secret and the events
-    `machine.llm-usage` and `machine.llm-limit`, `garamsh/mvmd#1029`);
-    an HTTP secret by egress substitution to its allowed addresses; and
-    a secret that is not HTTP inside the bot, shown as not protected,
-    whose way to the machine is an interface mvmd has not specified.
-    Model use is only shown to the organization and is never counted
-    in a limit garam sets. The model-key path is built on garam's side
+    per-Machine placeholder, with an `llm` field of
+    `{provider, allowedModels, limits}` on the sealed secret and the
+    events `machine.llm-usage` and `machine.llm-limit`,
+    `garamsh/mvmd#1029`); an HTTP secret by egress substitution to its
+    allowed addresses; and a secret that is not HTTP inside the bot,
+    shown as not protected, whose way to the machine is an interface
+    mvmd has not specified. Model use is only shown to the organization
+    and is never counted in a limit garam sets. The model-key path is
+    built on garam's side
     ([ADR-0307](./adr/0307-the-platform-seals-an-organizations-model-key-for-a-garam-run-clusters-gateway-and-the-default-cluster-connector-binds-each-bot-to-its-own-organizations-key.md),
-    #2715): `serve api` reads the clusters it seals for from
-    `GARAM_MODEL_KEY_CLUSTERS_FILE` (the chart's `api.modelKeys`), each
-    with its Machine API, garam's caller certificate and the one
-    gateway key id it trusts; `PUT /v1/orgs/{org}/model-keys/{name}`
-    (`iam:org.update`) seals the key to that key alone, puts `sealed`,
-    `keyId`, `hosts` and `llm` under the binding `grn.ModelKeyBinding`
-    gives, as an llm secret of 1 to 64 allowed models (mvmd ADR 0111),
-    and keeps only the sealed value in `model_keys`; the list
-    and the answers never carry it, and `DELETE` takes it out of the
-    Machine API first. The Settings screen of the console enters,
-    lists and deletes keys, and `garam api model-keys` is its CLI. A
-    Bot uses a key with `agent.auth: apiKey` and the key's name first in
-    `agent.accounts`; placing one that names another organization's
-    key, or a model the key does not allow, is refused, and the
-    default-cluster connector writes `llm.garam.sh/binding`,
-    `llm.garam.sh/host` (the model API's `host:port`) and
-    `llm.garam.sh/env` (the engine's base URL through
+    #2715): the deployment names the clusters it seals for, each by the
+    one gateway key id it trusts; `PUT /v1/orgs/{org}/model-keys/{name}`
+    (`iam:org.update`) seals the key to that key alone and puts it under
+    the binding `grn.ModelKeyBinding` gives, as an llm secret of 1 to 64
+    allowed models (mvmd ADR 0111); no answer carries the key, and
+    `DELETE` takes it out of the Machine API first. The Settings screen
+    of the console enters, lists and deletes keys, and
+    `garam api model-keys` is its CLI. A Bot uses a key with
+    `agent.auth: apiKey` and the key's name first in `agent.accounts`;
+    placing one that names another organization's key, or a model the
+    key does not allow, is refused, and the default-cluster connector
+    writes `llm.garam.sh/binding`, `llm.garam.sh/host` (the model API's
+    `host:port`) and `llm.garam.sh/env` (the engine's base URL through
     `$(MACHINE_GATEWAY)` and its key `$(MACHINE_LLM_TOKEN)`) from the
     instance's organization alone. The manager binds the Bot's machine
     to the binding's secret under a token it draws once for that
@@ -324,6 +318,20 @@ instance, first met here.
     events from the Machine API's event log and shows each bot's usage
     of a model key on the Secrets screen
     ([ADR-0304](./adr/0304-the-desktop-reads-the-llm-gateways-usage-and-limit-events-from-mvmds-event-log-and-shows-each-bots-model-usage-of-a-model-key-as-information.md)).
+- **A connector dials garam a live channel**
+  ([ADR-0338](./adr/0338-a-connector-dials-garam-a-live-channel-that-carries-fixed-workspace-calls-garam-authorizes-the-person-and-the-connector-checks-the-workspace.md)),
+  interface 4 v1alpha2 (`bot/api/cluster-connection/v1alpha2/README.md`):
+  a WebSocket at `/cluster-connection/v1alpha2/clusters/self/channel`
+  under the record's token, carrying HTTP/2 on which garam is the
+  client. garam sends on it only the version's fixed calls on a bot's
+  workspace (wake, pause, terminal, files, ports and a port's preview),
+  after authorizing the person, and only on the channel of the record
+  the bot's declaration is placed on; the connector serves only a
+  workspace it made. It holds one channel per record, the newest
+  replacing the one before. Making, changing and deleting a workspace
+  stay declarations. The server's end is `Accept` in that package;
+  garam-server serves the route. The browser API's routes for the
+  calls are their own work.
 - **garam has no connector of a PC.** A PC is not a place garam
   places an organization's bots on: an organization's bots run on its
   cluster, and a personal bot on its owner's PC, declared there by the
@@ -357,10 +365,8 @@ instance, first met here.
   interface 4 registers today, waits for the interface's place version
   (garam#2084).
 - Not yet built, each its own issue: the server conformance suite in
-  CI (#2047), which waits for garam-bot-operator#439 to build it. The
-  fixture the suite will run, garam-server's
-  `platform/tests/clusterfixture` (its `README.md` is the contract),
-  carries every subcommand the suite names.
+  CI (#2047), which waits for garam-bot-operator#439 to build it; the
+  fixture it will run is garam-server's (its `clusters.md`).
 - A rotation from a key already retiring answers that key's earlier
   deadline, which can be under ROT-3's 24 hours; the interface's
   answer for that case is garam-bot-operator#451's.

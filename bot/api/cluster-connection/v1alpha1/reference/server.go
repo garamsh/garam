@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -78,6 +79,9 @@ type cluster struct {
 	purgedThrough int64
 	report        *Report
 	lastContactAt time.Time
+	// trustPolicy is the trusted signers the record's organization keeps (DECL-17), nil where it keeps
+	// none. The reference server keeps it on the record, as it keeps nothing of an organization apart.
+	trustPolicy json.RawMessage
 	// wake is closed and replaced on every write a held poll may answer.
 	wake chan struct{}
 }

@@ -176,6 +176,7 @@ var tests = []suite.Test{
 	{Name: "client/reports/waits-retry-after-up-to-60s", Run: reportsWaitRetryAfterUpTo60},
 	{Name: "client/reports/sends-degraded-form-over-4mib", Run: reportsSendDegradedFormWhenOver4MiB},
 	{Name: "client/reports/after-restart", Run: reportsAfterRestart},
+	{Name: "client/reports/carries-definitions-release", Run: carriesDefinitionsRelease},
 }
 
 // TestClient runs the suite under conformance.md's names.

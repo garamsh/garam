@@ -1,6 +1,12 @@
 # Adapter Contract
 
-What the adapter garam ships must do, and what it rests on to do it.
+What an adapter between garam's message API and a bot runtime must
+do, and what it rests on to do it. `api/machine.yaml`, tag `message`,
+is authoritative for the routes it calls, and §Activation and runtime
+status names what is authoritative for the lifecycle authority's.
+garam-server builds the one adapter, and how it is built, which code
+enforces each rule below and the tests that hold them are
+garam-server's `adapter.md` (garamsh/garam-server#41).
 
 ## Contents
 - What it is
@@ -27,7 +33,7 @@ posts into the platform's gateway over loopback, watches the gateway's
 event stream, reports back, and forwards the replies the platform
 records in its outbox. It first obtains the activation of the
 platform's running generation from the lifecycle authority
-(§Activation and runtime status). garam writes it as a
+(§Activation and runtime status). garam-server builds it as a
 library with a thin binary and an orchestrator deploys it
 ([ADR-0013](./adr/0013-agent-messaging.md)); we own its correctness and
 they own its placement.
@@ -57,7 +63,7 @@ files current; the adapter reads them and never mints, so a stolen
 token cannot renew itself (ADR-0100 §Rejected alternatives). This
 section is the contract a deployment writes against: the Operator for a
 managed bot. garam runs no host supervisor that writes these files
-(ADR-0328). The tests named last hold it.
+(ADR-0328).
 
 | Setting | Holds | Where it is set |
 |---|---|---|
@@ -68,8 +74,7 @@ managed bot. garam runs no host supervisor that writes these files
 
 - **Both token files are required.** An adapter naming
   `GARAM_ADAPTER_TOKEN_FILE` or `GARAM_ADAPTER_CONTROL_TOKEN_FILE`
-  without the other refuses to start, and so does one naming neither
-  (garam-server's `platform/internal/cli/delivery.go`).
+  without the other refuses to start, and so does one naming neither.
 - **The file format is the token alone**: `garam_at_` and 64 lowercase
   hex characters, which `api/machine.yaml` spells for
   `BotAccessToken`. Carriage returns and newlines after it are ignored; any
@@ -117,15 +122,6 @@ managed bot. garam runs no host supervisor that writes these files
   bot resumes on the next generation or placement its assignee
   starts.
 
-garam-server's `platform/internal/delivery/token_mode_test.go` holds the
-adapter's reading, retrying and re-arming against stand-ins.
-garam-server's `platform/tests/integration/adapter_token_test.go` holds
-the two audiences and a recovery against the real listener,
-garam-server's `platform/tests/integration/adapter_test.go` the delivery
-loop, a replacement and a replay across restart, and
-garam-server's `platform/internal/cli/delivery_test.go` holds the
-settings.
-
 ## API access after common enrollment
 
 **Built for the direct connector; consuming `agent-enrollment.v1` is
@@ -163,8 +159,7 @@ setting or route.
   per-caller authorization above the platform; a local ACL needs a
   separate owner decision and is not a prerequisite of the tokens.
 
-garam-server's `platform/internal/cli/delivery.go`, §Token mode and
-§Activation and runtime status are authoritative for what the adapter
+§Token mode and §Activation and runtime status state what the adapter
 runs now. A direct adapter runs as a host process, under an account
 of its own, in the runtime's network namespace, which on a host
 running Sherlock directly is the host's own.
@@ -182,8 +177,7 @@ running Sherlock directly is the host's own.
   and each token file before every call.
 - **It forwards nothing written under an earlier ID.** It sets aside
   every outbox entry whose `agent_id` is not the bot's GRN before
-  any call to garam, and leaves the file in place
-  (garam-server's `platform/internal/delivery/forward.go` `outboundOf`).
+  any call to garam, and leaves the file in place.
   A runtime restarted under its GRN leaves such entries behind, and they
   stay.
 
@@ -260,12 +254,10 @@ that is neither completed nor redelivered — a third state, and the
 least visible of the three.
 
 **The lease and the attempt count are fixed at their defaults, and the
-defaults are narrow.** No deployment moves them: `garam serve machine`
-builds the message service on the zero-value configuration, and no
-flag, environment variable or chart value names a lease, a ceiling, an
-attempt count, a wait or a poll interval. Widening one is an edit to
-the Go defaults, which is what the rest of this section is addressed
-to.
+defaults are narrow.** No deployment moves them: nothing a
+deployment sets names a lease, a ceiling, an attempt count, a wait or
+a poll interval. Widening one is a change to garam-server's message
+service, which is what the rest of this section is addressed to.
 
 The reason those defaults are narrow is dated, and the date is later
 than it looks: a repeated *turn* is unmeasured — an exact repeated fact
@@ -292,10 +284,9 @@ before they do.
 
 **The adapter's half is unbuilt.** garam's is there: a claim and a
 renewal both answer with the watcher count, and the machine listener
-serves the route a forward arrives on. Nothing under
-garam-server's `platform/internal/delivery/` reads that count or posts a
-turn event, so what follows is the rule the adapter takes when it is
-built rather than a description of what runs.
+serves the route a forward arrives on. The adapter reads no count and
+posts no turn event, so what follows is the rule the adapter takes when
+it is built rather than a description of what runs.
 [overview.md](./overview.md) §Out of scope (today) records it, beside
 the §Readiness half.
 
@@ -321,13 +312,11 @@ who opened the view mid-turn is first seen.
 
 ## Subscriptions
 
-**One of these exists.** `readTurns`
-(garam-server's `platform/internal/delivery/service.go`) opens the
-single subscription the loop holds, and it carries turn endings —
-consuming and completing together. Forwarding and readiness are unbuilt
-(§Watching, §Readiness), so what follows is the rule the built one
-already keeps and the rule the others take when they are built, rather
-than a description of what runs.
+**One of these exists.** The loop holds a single subscription, and it
+carries turn endings — consuming and completing together. Forwarding and
+readiness are unbuilt (§Watching, §Readiness), so what follows is the
+rule the built one already keeps and the rule the others take when they
+are built, rather than a description of what runs.
 
 Consuming, completing and forwarding use separate subscriptions. A slow
 consumer must not degrade the signal that decides what it completed:
@@ -339,9 +328,8 @@ a subscription of its own (below), and puts watching on a third
 ## Readiness
 
 **Nothing implements this.** The mechanism below is decided
-([ADR-0013](./adr/0013-agent-messaging.md)) and unbuilt: nothing under
-garam-server's `platform/internal/delivery/` or garam-server's
-`platform/internal/cli/delivery.go` opens a readiness subscription.
+([ADR-0013](./adr/0013-agent-messaging.md)) and unbuilt: the adapter
+opens no readiness subscription.
 [overview.md](./overview.md) §Out of scope (today) records it, beside
 the §Watching half.
 
@@ -427,7 +415,7 @@ contract binds:
 | `GET /agents/{agent}/messages/{id}` answers `pending`, `completed` or `unknown` | `internal/gateway/handler.go` | A lost event could not be recovered |
 | `GET /agents/{agent}/status` answers `contract_version` 1 with the bot, epoch, generation, revision, state and start | `internal/gateway/handler.go` | Nothing could be activated |
 | The ingress body is bounded at 1 MiB | `internal/gateway/handler.go` | A maximal envelope could be cut |
-| An outbox entry is `<id>.json`, written whole under a dot-prefixed temporary name, carrying `created_at` once | `tools/message_send/message_send.go`, garam-server's `platform/internal/message/message.go` | The forwarder could read a partial entry or invent an age |
+| An outbox entry is `<id>.json`, written whole under a dot-prefixed temporary name, carrying `created_at` once | `tools/message_send/message_send.go` | The forwarder could read a partial entry or invent an age |
 
 Read in Sherlock at
 [`v0.8.0`](https://github.com/garamsh/sherlock/tree/162499052312c8830a0ac585021d9e14a2f3ce08)
@@ -486,9 +474,9 @@ pins it for this adapter.
   The adapter posts that content byte for byte and never encodes it
   again. It encodes the members above itself only for a garam whose
   claim answers no content, which predates ADR-0101, and then sends no
-  signature: a signature goes only beside the octets garam signed.
-  garam-server's `platform/tests/integration/adapter_test.go` holds that
-  the bytes the runtime receives verify against the set garam publishes.
+  signature: a signature goes only beside the octets garam signed, and
+  the bytes the runtime receives verify against the set garam
+  publishes.
 - **Signing is a deployment's switch, off by default.**
   `GARAM_ADAPTER_SIGN_MESSAGES` sends garam's signature in the
   ingress member `signature`, beside `id` and `content`. Nothing the
@@ -548,7 +536,7 @@ pins it for this adapter.
   and in-reply-to, never its content.
 - **Every adapter forwards an outbox.** `GARAM_ADAPTER_OUTBOX_DIR` is
   required beside the control settings, and an adapter naming none
-  refuses to start (garam-server's `platform/internal/cli/delivery.go`).
+  refuses to start.
 - **What is still not promised.** A turn interrupted before it
   committed may repeat its effects. Delivery stays at-least-once and
   completion stays §Completion's rule.
@@ -569,8 +557,8 @@ contract, under `agent-execution.v2` (§Token mode), which garam owns
 and the lifecycle authority serves: the Operator control service.
 
 - **Every adapter is fenced.** The three control settings are required
-  together, and an adapter naming none or some refuses to start
-  (garam-server's `platform/internal/cli/delivery.go`): garam admits no
+  together, and an adapter naming none or some refuses to start:
+  garam admits no
   bot's write without an activation's token
   ([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)),
   so an adapter with no lifecycle authority to ask could carry nothing.

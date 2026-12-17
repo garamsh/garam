@@ -6,6 +6,7 @@ package clustertest
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"sync"
 
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -31,6 +32,8 @@ type Memory struct {
 	namespaces map[string]*namespace
 	// Calls records each call as "<call> <namespace>[/<kind>/<name>]".
 	calls []string
+	// releases are what DefinitionReleases answers, which records no call.
+	releases map[string]string
 }
 
 type namespace struct {
@@ -40,6 +43,21 @@ type namespace struct {
 }
 
 var _ defaultcluster.Cluster = (*Memory)(nil)
+
+// SetDefinitionReleases has the declared kinds' definitions carry
+// releases, by kind, from now on; nil holds no definition.
+func (m *Memory) SetDefinitionReleases(releases map[string]string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.releases = maps.Clone(releases)
+}
+
+// DefinitionReleases implements defaultcluster.Cluster.
+func (m *Memory) DefinitionReleases(context.Context) (map[string]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.releases), nil
+}
 
 // New answers an empty cluster.
 func New() *Memory { return &Memory{namespaces: map[string]*namespace{}} }

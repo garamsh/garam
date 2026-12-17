@@ -29,4 +29,8 @@ type Observation struct {
 	Namespaces []string
 	// Objects are the objects of those namespaces.
 	Objects []report.ReportedObject
+	// DefinitionsRelease is the lowest release of interface 1 the
+	// declared kinds' definitions carry, empty where it could not be
+	// read of all four (REP-12).
+	DefinitionsRelease string
 }

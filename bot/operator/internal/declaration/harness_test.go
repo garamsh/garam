@@ -8,13 +8,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -286,6 +289,14 @@ type memObjects struct {
 	refuse func(op string, object *unstructured.Unstructured) error
 	// unlistable fails every List, so no pass finishes.
 	unlistable bool
+	// releases are the declared kinds' definitions' releases DefinitionReleases answers, and
+	// releasesErr its error.
+	releases    map[string]string
+	releasesErr error
+	// trustPolicy is the cluster's TrustPolicy, nil where it holds none, and trustPolicyWrites the specs
+	// WriteTrustPolicy was given, in order.
+	trustPolicy       *connection.TrustPolicySpec
+	trustPolicyWrites []connection.TrustPolicySpec
 }
 
 func newMemObjects() *memObjects {
@@ -305,6 +316,45 @@ func (m *memObjects) signal() {
 }
 
 func (m *memObjects) Changed() <-chan struct{} { return m.changed }
+
+func (m *memObjects) TrustPolicy(context.Context) (connection.TrustPolicySpec, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.trustPolicy == nil {
+		return connection.TrustPolicySpec{}, false, nil
+	}
+	return *m.trustPolicy, true, nil
+}
+
+func (m *memObjects) WriteTrustPolicy(_ context.Context, spec connection.TrustPolicySpec) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.trustPolicy = &spec
+	m.trustPolicyWrites = append(m.trustPolicyWrites, spec)
+	return nil
+}
+
+// writtenTrustPolicies are the specs WriteTrustPolicy was given so far.
+func (m *memObjects) writtenTrustPolicies() []connection.TrustPolicySpec {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.trustPolicyWrites)
+}
+
+func (m *memObjects) DefinitionReleases(context.Context) (map[string]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.releases), m.releasesErr
+}
+
+// setReleases has the cluster's definitions carry releases from now on, and signals Changed so a pass
+// reads them.
+func (m *memObjects) setReleases(releases map[string]string, err error) {
+	m.mu.Lock()
+	m.releases, m.releasesErr = releases, err
+	m.mu.Unlock()
+	m.signal()
+}
 
 func (m *memObjects) claim(namespace, holder string) {
 	m.mu.Lock()

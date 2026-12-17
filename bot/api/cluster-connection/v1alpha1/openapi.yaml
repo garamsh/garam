@@ -212,6 +212,42 @@ components:
         changes:
           type: array
           items: { $ref: "#/components/schemas/Change" }
+        trustPolicy:
+          $ref: "#/components/schemas/TrustPolicySpec"
+          description: >-
+            The organization's trusted signers for its clusters (DECL-17, release 0.11.0). Absent where the organization
+            keeps none; a client then changes nothing on its cluster.
+    TrustPolicySpec:
+      type: object
+      description: >-
+        The spec of mvmd's cluster-scoped TrustPolicy (mvmd.garam.sh/v1alpha1), named default: the trusted signers of
+        workspace plugins and images, and whether a signature is required. Keys, certificates and identities are
+        public; it holds no secret.
+      properties:
+        requireSignature: { type: boolean, default: false }
+        cosign:
+          type: object
+          properties:
+            publicKeys: { type: array, items: { type: string }, description: PEM public keys, each trusted alone. }
+            identities:
+              type: array
+              description: Keyless signers, a Fulcio certificate's issuer and subject, each exact or a regular expression.
+              items:
+                type: object
+                properties:
+                  issuer: { type: string, minLength: 1 }
+                  issuerRegExp: { type: string, minLength: 1 }
+                  subject: { type: string, minLength: 1 }
+                  subjectRegExp: { type: string, minLength: 1 }
+            trustedRoot: { type: string, description: A Sigstore trusted root in JSON; absent means the public-good root. }
+        notation:
+          type: object
+          properties:
+            certificates: { type: array, items: { type: string }, description: PEM certificates a signature's chain must reach. }
+            identities:
+              type: array
+              description: '"*" or "x509.subject: <distinguished name>".'
+              items: { type: string }
     DeclarationOutcome:
       type: object
       required: [id, generation, outcome]
@@ -261,6 +297,29 @@ components:
               type: array
               description: Watched namespaces with no claim, or a claim naming another release (CLAIM-2).
               items: { type: string }
+            trustPolicyAccess:
+              enum: [none, read, write]
+              description: >-
+                The right the client's installer gave it on its cluster's TrustPolicy (REP-13, release 0.11.0). A
+                server reads a report without it as none.
+            trustPolicy:
+              $ref: "#/components/schemas/TrustPolicySpec"
+              description: >-
+                The spec of the cluster's TrustPolicy named default, as the client read it, where trustPolicyAccess is
+                read or write and the cluster holds one (REP-13). Display data (REP-9).
+            definitions:
+              type: object
+              description: >-
+                The cluster's definitions of interface 1 (REP-12, release 0.10.0). Absent where the client could not
+                read the release of all four declared kinds; a server then does not know the cluster's release.
+              required: [release]
+              properties:
+                release:
+                  type: string
+                  pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+                  description: >-
+                    The lowest release of interface 1's v1alpha1 that the CustomResourceDefinitions of the declared kinds
+                    carry, under bot.garam.sh/spec-release.v1alpha1 (interface 1 VER-1).
         declarations:
           type: array
           items: { $ref: "#/components/schemas/DeclarationOutcome" }

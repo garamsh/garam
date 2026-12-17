@@ -18,6 +18,14 @@ type FixtureRequest struct {
 	Expired bool            `json:"expired,omitempty"`
 	ID      string          `json:"id,omitempty"`
 	Object  json.RawMessage `json:"object,omitempty"`
+	// TrustPolicy is trust-policy's setting, null to clear it.
+	TrustPolicy json.RawMessage `json:"trustPolicy,omitempty"`
+}
+
+// TrustPolicySet is the fixture's answer to trust-policy.
+type TrustPolicySet struct {
+	Cluster     GRN             `json:"cluster"`
+	TrustPolicy json.RawMessage `json:"trustPolicy"`
 }
 
 // ClusterChanged is the fixture's answer to revoke-keys, revoke-key and delete-cluster.
@@ -39,6 +47,7 @@ func (s *Server) Fixture() http.Handler {
 		"revoke-key":     func(q FixtureRequest) (any, error) { return s.revokeKey(q.Cluster, keyID(q.KID)) },
 		"delete-cluster": func(q FixtureRequest) (any, error) { return s.deleteCluster(q.Cluster) },
 		"expire-cursors": func(q FixtureRequest) (any, error) { return s.expireCursors(q.Cluster) },
+		"trust-policy":   func(q FixtureRequest) (any, error) { return s.setTrustPolicy(q.Cluster, q.TrustPolicy) },
 	}
 	mux := http.NewServeMux()
 	for name, act := range actions {
@@ -99,4 +108,30 @@ func (s *Server) deleteCluster(grn GRN) (ClusterChanged, error) {
 	delete(s.clusters, grn)
 	c.notify()
 	return ClusterChanged{Cluster: grn}, nil
+}
+
+// setTrustPolicy keeps policy as the trusted signers the record's organization keeps, and a null or
+// absent policy as none (DECL-17). Every declarations answer from then on carries it.
+func (s *Server) setTrustPolicy(grn GRN, policy json.RawMessage) (TrustPolicySet, error) {
+	if len(policy) > 0 && string(policy) != "null" {
+		var spec map[string]json.RawMessage
+		if err := json.Unmarshal(policy, &spec); err != nil {
+			return TrustPolicySet{}, refuse(http.StatusBadRequest, codeInvalidRequest, "trustPolicy is not an object")
+		}
+	} else {
+		policy = nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.clusters[grn]
+	if !ok {
+		return TrustPolicySet{}, errNoCluster
+	}
+	c.trustPolicy = policy
+	c.notify()
+	answer := TrustPolicySet{Cluster: grn, TrustPolicy: policy}
+	if answer.TrustPolicy == nil {
+		answer.TrustPolicy = json.RawMessage("null")
+	}
+	return answer, nil
 }

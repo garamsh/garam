@@ -253,6 +253,53 @@ func refusesContactIntervalOutOfRange(t *testing.T) {
 		"control: a whole number of seconds in range")
 }
 
+// withDefinitions is a report whose connector member carries definitions (REP-12).
+func withDefinitions(definitions any) map[string]any {
+	r := emptyReport()
+	r["connector"].(map[string]any)["definitions"] = definitions
+	return r
+}
+
+func keepsDefinitionsRelease(t *testing.T) {
+	record, bearer := target.Connect(t)
+
+	got := target.Post(t, reportsPath, bearer, withDefinitions(map[string]any{"release": "0.15.0"}))
+
+	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
+	connector, _ := latest(t, record.Cluster)["connector"].(map[string]any)
+	assert.Equal(t, map[string]any{"release": "0.15.0"}, connector["definitions"], "REP-12: the member is kept")
+}
+
+func refusesMalformedDefinitionsRelease(t *testing.T) {
+	record, bearer := target.Connect(t)
+	for _, definitions := range []any{
+		map[string]any{}, map[string]any{"release": ""}, map[string]any{"release": "0.15"},
+		map[string]any{"release": "v0.15.0"}, map[string]any{"release": "0.15.0-rc.1"},
+		map[string]any{"release": "01.2.3"}, map[string]any{"release": 15},
+	} {
+		t.Run(fmt.Sprint(definitions), func(t *testing.T) {
+			got := target.Post(t, reportsPath, bearer, withDefinitions(definitions))
+
+			assert.Equal(t, http.StatusBadRequest, got.Status, string(got.Body))
+			assert.Equal(t, "invalid_request", got.ErrorCode(t))
+		})
+	}
+	assert.Nil(t, latest(t, record.Cluster), "no refused report is kept")
+	assert.Equal(t, http.StatusNoContent,
+		target.Post(t, reportsPath, bearer, withDefinitions(map[string]any{"release": "0.10.0"})).Status,
+		"control: a release")
+}
+
+func acceptsReportWithoutDefinitions(t *testing.T) {
+	record, bearer := target.Connect(t)
+
+	got := target.Post(t, reportsPath, bearer, emptyReport())
+
+	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
+	connector, _ := latest(t, record.Cluster)["connector"].(map[string]any)
+	assert.NotContains(t, connector, "definitions", "REP-12: a report of a client that read no release is kept as sent")
+}
+
 // orphanOf is a garam-owned object reported as an orphan of declaration id.
 func orphanOf(cluster, name, id string) map[string]any {
 	object := garamObject(cluster, name, id)
@@ -302,4 +349,49 @@ func resendsNoTombstoneForOrphanNeverDeleted(t *testing.T) {
 		[]map[string]any{orphanOf(record.Cluster, "deleted", deleted)})).Status)
 	assert.Equal(t, []string{"delete:" + deleted}, target.Poll(t, bearer, cursor, 0).Page(t).Ops(),
 		"control: the orphan of a deleted declaration")
+}
+
+// trustPolicy is a TrustPolicy spec of one cosign key (DECL-17, REP-13).
+var trustPolicy = map[string]any{"requireSignature": true,
+	"cosign": map[string]any{"publicKeys": []any{"-----BEGIN PUBLIC KEY-----\nconformance\n-----END PUBLIC KEY-----\n"}}}
+
+// withTrustPolicy is a report whose connector member carries access and, where it is not nil, policy (REP-13).
+func withTrustPolicy(access any, policy map[string]any) map[string]any {
+	r := emptyReport()
+	connector := r["connector"].(map[string]any)
+	connector["trustPolicyAccess"] = access
+	if policy != nil {
+		connector["trustPolicy"] = policy
+	}
+	return r
+}
+
+func keepsTrustPolicyAccess(t *testing.T) {
+	record, bearer := target.Connect(t)
+
+	got := target.Post(t, reportsPath, bearer, withTrustPolicy("read", trustPolicy))
+
+	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
+	connector, _ := latest(t, record.Cluster)["connector"].(map[string]any)
+	assert.Equal(t, "read", connector["trustPolicyAccess"], "REP-13: the access is kept")
+	assert.Equal(t, trustPolicy, connector["trustPolicy"], "REP-13: the cluster's policy is kept as sent")
+}
+
+func refusesUnknownTrustPolicyAccess(t *testing.T) {
+	record, bearer := target.Connect(t)
+	for name, report := range map[string]map[string]any{
+		"an access it does not name":         withTrustPolicy("admin", nil),
+		"an access that is not a string":     withTrustPolicy(true, nil),
+		"a policy with no access to read it": withTrustPolicy("none", trustPolicy),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := target.Post(t, reportsPath, bearer, report)
+
+			assert.Equal(t, http.StatusBadRequest, got.Status, string(got.Body))
+			assert.Equal(t, "invalid_request", got.ErrorCode(t))
+		})
+	}
+	assert.Nil(t, latest(t, record.Cluster), "no refused report is kept")
+	assert.Equal(t, http.StatusNoContent, target.Post(t, reportsPath, bearer, withTrustPolicy("write", nil)).Status,
+		"control: write, with no policy read")
 }

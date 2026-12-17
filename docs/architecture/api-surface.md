@@ -1,8 +1,10 @@
 # API Surface
 
-What garam serves to a caller outside it: which listeners exist, what
-admits a caller to each, and what the file describing each one is
-authoritative for.
+What garam-server serves to a caller outside it, as the units here
+meet it: which listeners exist, what admits a caller to each, and what
+the file describing each one is authoritative for. How garam-server
+builds, generates and tests its listeners is garam-server's
+`api-surface.md`.
 
 ## Contents
 - What it is
@@ -29,15 +31,14 @@ authenticates as rather than what a process contains
 ([ADR-0019](./adr/0019-machine-openapi-spec.md)). That split is what
 this document holds.
 
-It describes no operation. `api/openapi.yaml`,
-`api/machine.yaml` and the vendored
-garam-server's `platform/api/cluster-connection/v1alpha1/openapi.yaml`
-are the source of truth for those
+It describes no operation. `api/openapi.yaml`, `api/machine.yaml` and
+`bot/api/cluster-connection/v1alpha1/openapi.yaml` are the source of
+truth for those
 ([ADR-0004](./adr/0004-openapi-first-api.md), ADR-0019,
-[ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md)),
-the chart at
-garam-server's `deploy/charts/garam/` is authoritative for the address
-each process listens on and for what may stand in front of it
+[ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md),
+[ADR-0196](./adr/0196-garams-connectors-are-the-module-connector-tagged-and-released-on-their-own-and-interface-4-is-garams-lib-cluster-connection.md)),
+garam-server's chart is authoritative for the address each process
+listens on and for what may stand in front of it
 ([ADR-0042](./adr/0042-a-chart-is-the-description-of-a-garam-deployment.md)),
 and a fact one of them already answers is named here rather than
 repeated. A second copy is a second thing to keep true.
@@ -48,15 +49,15 @@ repeated. A second copy is a second thing to keep true.
 |---|---|---|---|
 | Browser-facing HTTP | `garam serve api` | `api/openapi.yaml` | a signed-in person, through the web app's same-origin `/api/*` rewrite (ADR-0009) |
 | Machine | `garam serve machine` | `api/machine.yaml` | an operator or a bot presenting a token garam issued (ADR-0100, ADR-0118, ADR-0337) |
-| Cluster connection | `garam serve machine`, on the machine listener, under `/cluster-connection/v1alpha1/` | garam-server's `platform/api/cluster-connection/v1alpha1/openapi.yaml`, garam-bot-operator's, vendored (ADR-0186) | a connected cluster's connector, an instance of `garam-bot-connector`: registering with no token, then presenting an instance's token (ADR-0184, ADR-0192) |
+| Cluster connection | `garam serve machine`, on the machine listener, under `/cluster-connection/v1alpha1/` | `bot/api/cluster-connection/v1alpha1/openapi.yaml`, interface 4, read in place (ADR-0186, ADR-0196) | a connected cluster's connector, an instance of `garam-bot-connector`: registering with no token, then presenting an instance's token (ADR-0184, ADR-0192) |
 | Probes | every serve command, and the web app | no specification | anything that can open the port (ADR-0021, ADR-0023) |
 | Metrics | `garam serve api`, on the listener it already runs, and `garam serve machine`, on its probe port | no specification | anything that can open the port (§Not decided) |
 
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,
-fed on the machine one — and Postgres is the crossing rather than a
-request between them
+fed on the machine one — and garam-server carries it across rather
+than one listener calling the other
 ([ADR-0027](./adr/0027-a-watch-crosses-processes-through-postgres.md)).
 
 No garam process dials a caller. A bot is reached through a queue it
@@ -191,17 +192,17 @@ reference in a `Garam-Operation` header, since the token takes
 under one value, and a request naming none or another is refused naming
 that value.
 
-**The listener asks for no client certificate**
-(garam-server's `platform/internal/machine/listener.go`), so a handshake
+**The listener asks for no client certificate**, so a handshake
 completes for every caller, and what authenticates a request is the
 token it presents. A request presenting none carries no identity, and a
 token that proves nothing leaves its request with none and the reason
 beside it; every operation but four refuses a request that carries none.
 Which operations opt out is read from `api/machine.yaml` rather than
-remembered: `enrollStandaloneBot` carries `security: []`, as an
-operation on the browser-facing listener does, and is authenticated by
-the bootstrap secret it spends instead. `getMessageSigningKeys` carries
-it too and is authenticated by nothing, because what it answers is
+remembered. `pollBotMailbox` and `ackBotMailbox` take a bot's token
+bound to its process's key, under `botDPoP`
+([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)).
+`getMessageSigningKeys` carries `security: []` and is authenticated by
+nothing, because what it answers is
 public: the keys a verifier anywhere checks garam's signature on a
 message with
 ([ADR-0101](./adr/0101-garam-signs-every-message-it-delivers-and-the-agent-verifies-it-alone.md)),
@@ -217,23 +218,11 @@ not accepted, and nothing about which organizations exist. A token
 that resolves nothing is recorded as ordinary traffic; a read that
 could not be made is recorded as an anomaly.
 
-**Each handler makes that refusal itself, and a test is what makes it
-true of every route.** garam-server's
-`platform/internal/machineapi/identity_test.go`, in
-`TestServer_TheExemptRoutesAreTheOnlyOnesAnUnauthenticatedCallerReaches`,
-is authoritative for that: every operation `api/machine.yaml`
-declares except `GET /message-signing-keys` and `POST /oauth/token`
-answers `401` naming the missing
-identity to a caller carrying none, sent from the same client those two
-answer, so what admitted those two was the route rather than a listener
-that had stopped checking. The routes it sends to are derived and not
-listed — read off the registration `make gen` writes from that
-specification, and held against the operation count of the generated
-interface — so an operation added there arrives in the test with no case
-added by hand, and one added without the guard fails it. That derivation
-is the whole of its value: read as a fixture the test is a handful of
-paths someone chose, and a route added unauthenticated would read as one
-nobody thought to cover rather than as one this already covers.
+**Every operation refuses a caller carrying no identity** but
+`GET /message-signing-keys` and `POST /oauth/token`, answering `401`
+naming the missing identity. An operation added to `api/machine.yaml`
+without that guard is a defect of garam-server's, whose test of it
+is its `api-surface.md`'s.
 
 **`registerOperator` writes the record and issues nothing.** An
 operator enters by a key that `issueOperatorKey` issues on the
@@ -546,21 +535,15 @@ and not in the same place on every surface.
     tells no one what exists.
   - **deny or unknown** for an action a mint decides together with a
     delegation grant: `iam:bot.create`, `iam:bot.configure`,
-    `iam:bot.recover`, `iam:bot.replace`,
-    `iam:bot-template.publish`,
+    `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`,
     `iam:execution-profile.read` and `iam:bot.execution-read`
     ([ADR-0078](./adr/0078-a-lifecycle-authority-activates-a-runtime-generation-and-old-generations-and-lineages-are-fenced.md)).
-    The pair is put to the check the mint runs, through the one
-    function both call
-    (garam-server's `platform/internal/operator/authority_service.go`,
-    `AuthorizeOperation`). A deny there is the mint's refusal, so it is
-    answered deny. An allow leaves the grant, which `checkPermissions`
-    does not read, so it is answered unknown.
+    The pair is put to the check the mint runs. A deny there is the
+    mint's refusal, so it is answered deny. An allow leaves the grant,
+    which `checkPermissions` does not read, so it is answered unknown.
   - **allow or deny** for `iam:operator.delegate`. It is put to the
     check every write of a delegation and of a control endpoint runs,
-    through the one function they all call
-    (garam-server's `platform/internal/operator/authority_service.go`,
-    `AuthorizeDelegation`), and that check is all of their authority.
+    and that check is all of their authority.
 
   So `unknown` is answered exactly where a delegation grant is left to
   decide, and nowhere else.
@@ -748,8 +731,7 @@ What each limit covers is in the two files, named here and not copied.
 
 A caller meets one more limit, which neither file states. **Both
 listeners bound a request body at 1 MiB before anything decodes it**,
-the figure the composition root holds as `maxRequestBody` in
-garam-server's `platform/internal/cli/cli.go`. The browser listener
+a figure garam-server holds. The browser listener
 answers a body past it with 413 and its `Error`, kind
 `invalid_argument`, from the one decoder every browser handler reads a
 body through. The machine listener refuses it as an invalid argument
@@ -764,10 +746,8 @@ invitation used against one that lapsed, and each rule a policy document
 breaks, with `path`, a JSON Pointer into the document. The codes are
 listed in `api/openapi.yaml` `Error.reason`; a client branches
 on them and never on `detail`, and one that does not know a code reads
-the kind as before. A reason the policy relay's gRPC client reads from
-the service's `ErrorInfo` status detail
-(garam-server's `platform/internal/wire/error.go`) is the code the API
-answers unchanged.
+the kind as before. A reason the policy service gives is the code the
+API answers unchanged.
 
 **A provider sign-in can land on a path of one of garam's apps.**
 `POST /v1/auth/login/{provider}` starts the same flow as `GET` and takes
@@ -776,69 +756,47 @@ which is also the choice where it is absent, and any other value is
 refused
 ([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)).
 A path off that app is dropped by the rule the site applies to the
-password sign-in (garam-server's `platform/internal/api/return_path.go`,
-`lib/platform-sdk-ts/src/return-path.ts`), which bounds it in UTF-8
-bytes and is tested on both sides against one table,
-garam-server's
-`platform/internal/api/testdata/return-path-vectors.json`. What is kept
-is held on the login's `oauth_states` row: the console path. It is spent
-with the state by the callback that completes and expires with it. The
+password sign-in, which bounds it in UTF-8 bytes; garam-server and
+`lib/platform-sdk-ts/src/return-path.ts` are tested against one table,
+`api/return-path-vectors.json`. What is kept is held with the login's
+state, spent by the callback that completes and expiring with it. The
 callback redirects to it, checked again, or to `/console`, and no answer
 repeats it. A cross-site form can start such a login, and the most it
 decides is where inside one of garam's apps that login lands.
 
-The other surfaces are fixed differently. The earlier engine's wire
-contract, garam-server's `platform/proto/garam/authz/v1`, is removed
-with it. The probes have no specification at all: their paths, and the
-ports they answer on, are interface rather than implementation, so
-changing one supersedes the ADR that set it instead of editing a handler
-(ADR-0021, [ADR-0023](./adr/0023-web-probes.md)). The metrics surface is
-fixed by nothing at all (§Not decided).
+The other surfaces are fixed differently. The probes have no
+specification at all: their paths, and the ports they answer on, are
+interface rather than implementation, so changing one supersedes the ADR
+that set it instead of editing a handler (ADR-0021,
+[ADR-0023](./adr/0023-web-probes.md)). The metrics surface is fixed by
+nothing at all (§Not decided).
 
 ## What nothing checks
 
-**Generation copies prose and reads none of it.** Which prose it copies
-differs by kind, measured on 2026-09-03 by perturbing one description
-of each kind in each specification and running `make gen` and
-garam-server's `make -C platform-web gen`: a schema's `description`
-reaches garam-server's `platform/api/server.gen.go`, garam-server's
-`platform/api/machine/server.gen.go` and garam-server's
-`platform-web/src/types/api.ts`, an operation's reaches garam-server's
-`platform-web/src/types/api.ts` alone, and a tag's reaches none of the
-three. So `make check-gen` and garam-server's
-`make -C platform-web check-gen` fail on a schema description edited
-without regenerating, and pass on any text at all: each compares one
-specification against its own output, never one against the other, and
-never prose against what the code does. A decision that changes what an
-operation does leaves the text stating the old behaviour with every
-check green.
+**Generation copies prose and reads none of it.** `make check-gen`
+compares each specification against what `make gen` writes from it —
+`lib/platform-sdk-go/`, `lib/platform-sdk-ts/` and the commands of
+`garam-cli/` — and garam-server's own `make check-gen` does the same
+for its servers and its web client's types. Neither compares one
+specification against the other, nor prose against what the code
+does. A decision that changes what an operation does leaves the text
+stating the old behaviour with every check green. Which prose reaches
+which of garam-server's generated files is its `api-surface.md`
+§What nothing checks.
 
 That is not hypothetical. ADR-0035 changed what garam does with a
 message it may not route. garam-server's `domains.md` moved with it and
-`api/machine.yaml` did not, in two places: `postMessage`'s
-description stated the new behaviour as explicitly not what happens,
-corrected in
-#530, and the `message` tag's description, corrected in #532. Neither
-is a schema description and no TypeScript output is generated from that
-file, so on the reach stated above neither moved a generated byte. Both
+`api/machine.yaml` did not, in two places: `postMessage`'s description
+stated the new behaviour as explicitly not what happens, corrected in
+#530, and the `message` tag's description, corrected in #532. Both
 were found by someone running the service rather than by anything in
 the repository.
 
-**Nor does it cover which statuses an operation declares.** A response
-is not part of what oapi-codegen writes: adding a `'500'` to one
-operation and running `make gen` leaves garam-server's
-`platform/api/server.gen.go` byte-identical, so `make check-gen` reads a
-response set in neither direction — a status declared that cannot occur,
-and one that occurs undeclared, are both invisible to it. #698 is the
-same fact in the history: it changed four operations' response sets and
-moved no generated Go file. What does move is garam-server's
-`platform-web/src/types/api.ts`, generated from `api/openapi.yaml` and
-held against it by garam-server's `make -C platform-web check-gen`, so
-the browser client's types follow a response set while the server's do
-not — and `api/machine.yaml` has no consumer of that kind at all. What
-`make gen` writes from it is the generated Go §What a specification is
-authoritative for names, which a response set leaves as untouched as it
-leaves garam-server's `platform/api/server.gen.go`.
+**Nor does it cover which statuses an operation declares.** No check
+reads a response set against what a listener answers, so a status
+declared that cannot occur, and one that occurs undeclared, are both
+invisible to it. #698 changed four operations' response sets and moved
+no generated server file of garam-server's.
 
 **Nor does it cover the two specifications against each other.**
 `BotProvisioningState` and `ProvisioningState` describe one stored
@@ -878,19 +836,14 @@ The browser listener's contract is versioned by its paths
 - **A path is deprecated before it is removed, and answers at least
   ninety days after.** From the change that marks its operation
   `deprecated: true`, every answer carries `Deprecation: @<unix
-  seconds>` (RFC 9745) and `Sunset: <HTTP-date>` (RFC 8594). The table
-  of deprecated routes is `deprecatedRoutes` in
-  garam-server's `platform/internal/api/deprecation.go`, keyed by the
-  route pattern the router matched and applied by the `Deprecations`
-  middleware `serve api` wraps every route in; a test holds each entry
-  to the ninety days. It is empty: nothing under `/v1` is deprecated.
+  seconds>` (RFC 9745) and `Sunset: <HTTP-date>` (RFC 8594). Nothing
+  under `/v1` is deprecated; where garam-server keeps the list is its
+  `api-surface.md`.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,
-  `reason`, `path` and `resource` as extension members. The one writer
-  is `writeError` in garam-server's `platform/internal/api/error.go`;
-  the schema is `Error` in the specification, which states the members'
-  meaning.
+  `reason`, `path` and `resource` as extension members. The schema is
+  `Error` in the specification, which states the members' meaning.
 
 ## Where a change to a surface lands
 
@@ -935,8 +888,7 @@ an author having read this far, which is weaker than a check;
   the exception: it serves `/metrics` on its probe port because
   ADR-0100's migration plan gated removing the certificate path on a
   count of the listener's requests by how each authenticated,
-  `garam_machine_requests_total`
-  (garam-server's `platform/internal/cli/machine_token.go`). That
+  `garam_machine_requests_total`. That
   decides that this process exposes the count, and nothing about what
   `serve api` exposes.
 - **Whether anything outside the cluster reaches any listener.** The

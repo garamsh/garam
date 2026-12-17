@@ -4,134 +4,98 @@ Who is calling on the listener a machine identity authenticates on
 (ADR-0100), what a bot presents to the browser-facing listener
 (ADR-0123), how a first-party service acts in an organization
 (ADR-0129), and the evidence of how each caller authenticated
-(ADR-0109). Implemented by garam-server's `platform/internal/machine`.
+(ADR-0109), as the units here meet it.
 
-Every machine caller authenticates by a token it presents, and the
-listener asks for no client certificate
-([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)):
-garam signs no certificate for a machine caller, and the table of
-`certificate_authorities` an earlier release left is dropped
-([ADR-0121](./adr/0121-garam-drops-the-retired-certificate-authorities-and-the-deletion-preview-stops-naming-one.md)). A
-bot's generation has no legacy cohort: every bot's protected call
-waits for an activation (ADR-0118). An operator's shared-secret
-credential, its exchange and its enrollment token are gone
-([ADR-0117](./adr/0117-garam-keeps-no-legacy-path-no-live-deployment-uses.md));
-the supervisor's shared-secret exchange and its `garam_st_` tokens
-went with every supervisor ([ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)), and `machine-token.v1` names
-`mintBotAccessToken` alone. What below still describes a supervisor
-describes what that record removed.
-A connected cluster is another caller that authenticates by signing
-with a private key it holds, as an operator and a first-party service
-principal do ([ADR-0184](./adr/0184-a-connected-cluster-is-a-machine-identity-that-registers-once-with-a-one-time-token-and-a-key-it-generates.md)).
-Its registration, its exchange, its rotation and their revocation are
-built (#2046), and [clusters.md](./clusters.md) holds their current
-decisions; the bot-token mint a cluster's token also reaches is the
-bot domain's ([bots.md](./bots.md)).
-It registers once by spending a one-time token with a key it generated,
-which supersedes ADR-0117 in part for a cluster only, because that key
-never leaves the cluster. After that it exchanges `private_key_jwt`
-assertions under `machine-token.v2`, as an operator does, and it
-rotates its key only under its current key's signature. Every cluster
-garam reaches connects this way, the one garam's own deployment runs
-on included, and garam issues no PEM for a cluster
-([ADR-0185](./adr/0185-every-cluster-garam-reaches-aurora-included-connects-by-the-connector-and-its-one-time-token.md)).
+Three specifications are authoritative for the wire, and this document
+states only what a client here relies on of them:
 
-**Built in part: one app system replaces the per-kind callers**
-([ADR-0192](./adr/0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md),
-[apps.md](./apps.md)). Built (#2081): a connected cluster is an
-instance of the `garam-bot-connector` app's installation in its
-organization, and its registration, exchange, rotation and revocation
-are every instance's. An installation exchanges an assertion signed by
-a key its app publishes at its JWKS URL, or the service keys file holds
-under its app's slug, for the
-issuer's JWT of an audience its app lists (apps.md §Current
-decisions). codehub is a platform app installed in every
-organization, `grn:<org>/iam/installation/<slug>`, and its
-deployment key is its app key. An app an organization registers
-authenticates by the same two paths. What follows describes the
-callers as built.
+- `api/machine.yaml` for the machine listener: the token exchange and
+  introspection (tag `identity`), a bot's tokens and its execution
+  fence (tags `bot` and `execution`), and the security schemes every
+  operation names;
+- `bot/api/cluster-connection/v1alpha1/openapi.yaml`, interface 4, for
+  a connected cluster's registration, exchange and rotation;
+- `api/openapi.yaml`, tags `issuer` and `org`, for the issuer's
+  endpoints and an organization's credential events.
 
-| Type | Responsibility |
-|------|----------------|
-| `Identity` | the GRN a live token names, and the token's own serial and dates — which is what the execution fence judges a bot's request by (ADR-0080) |
-| `Recheck` | reads again, for one decision, what admitted an identity: its token's dates against the clock, and the organization's record of it |
-| `Registration` | answers whether the organization still holds its record of an identity: an operator's record (ADR-0070) or a supervisor's current registration (ADR-0082) |
-| `ServerCertificate` | supplies the certificate the listener presents, asked per handshake so a replaced one needs no restart (ADR-0040) |
-| `Tokens` | answers what a token a request presents stands for, read for that request beside the record it rests on (ADR-0100) |
-| `Evidence` | notes each caller's authentication by path, at most once a minute per caller and path per process, and never fails a request (ADR-0109) |
-| `Recorder` | keeps that evidence; satisfied by garam-server's `platform/internal/machine/postgres` |
+How garam-server resolves, records and serves these is garam-server's
+`machine-identity.md`.
 
-A bot, an operator and a supervisor are the same kind of caller
-here and the listener does not branch on which. It asks one question
-of each and the branch is in the seam that answers it: an operator is
-admitted while its organization still holds the record (ADR-0070), a
-supervisor while its registration is current — a revocation or a
-replacement ends it (ADR-0082) — and a bot is admitted by its
-assignment and its token's lineage, which its token's read already
-joins. What the token asserts is the GRN it was issued to and nothing
-beside it: no user row, no session, no membership, so no foreign key on
-`users` is touched and no handler taking a `*user.User` changes. The
-identity carries the token's own serial and dates as well, which
-assert nothing and describe which token authenticated — a bot
-token's serial is what the execution fence judges its request by
-(§Generation and lineage).
+## Current decisions
 
-The package holds no store and reaches no database; the one store
-beside it, garam-server's `platform/internal/machine/postgres`, keeps
-the evidence §Authentication evidence describes behind `Recorder`.
-`Tokens` and `Registration` are seams the composition root satisfies
-(garam-server's `platform/internal/cli/machine.go`): `Tokens` from the
-domain a token's prefix names, and `Registration` from garam-server's
-`platform/internal/operator` for an operator and from garam-server's
-`platform/internal/bot` for a supervisor. A token's read joins the
-record it rests on, so an organization deleting an operator, or revoking
-a supervisor, refuses the next request on a connection already open
-(§Tokens) — no list, no responder, just the record the organization
-already keeps.
+- **Every machine caller authenticates by a token it presents, and the
+  listener asks for no client certificate**
+  ([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)).
+  garam signs no certificate for a machine caller
+  ([ADR-0121](./adr/0121-garam-drops-the-retired-certificate-authorities-and-the-deletion-preview-stops-naming-one.md)).
+  A bot's generation has no legacy cohort: every bot's protected call
+  waits for an activation (ADR-0118).
+- **What is gone.** An operator's shared-secret credential, its
+  exchange and its enrollment token
+  ([ADR-0117](./adr/0117-garam-keeps-no-legacy-path-no-live-deployment-uses.md));
+  the supervisor's shared-secret exchange and its `garam_st_` tokens,
+  with every supervisor
+  ([ADR-0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)).
+  `machine-token.v1` names `mintBotAccessToken` alone. What below
+  still describes a supervisor describes what that record removed.
+- **A connected cluster signs with a private key it holds**, as an
+  operator and a first-party service principal do
+  ([ADR-0184](./adr/0184-a-connected-cluster-is-a-machine-identity-that-registers-once-with-a-one-time-token-and-a-key-it-generates.md)).
+  It registers once by spending a one-time token with a key it
+  generated, which supersedes ADR-0117 in part for a cluster only,
+  because that key never leaves the cluster. After that it exchanges
+  `private_key_jwt` assertions under `machine-token.v2`, as an
+  operator does, and rotates its key only under its current key's
+  signature. Every cluster garam reaches connects this way, and garam
+  issues no PEM for a cluster
+  ([ADR-0185](./adr/0185-every-cluster-garam-reaches-aurora-included-connects-by-the-connector-and-its-one-time-token.md)).
+  [clusters.md](./clusters.md) holds the current decisions; the
+  bot-token mint a cluster's token also reaches is the bot domain's
+  ([bots.md](./bots.md)).
+- **One app system replaces the per-kind callers**
+  ([ADR-0192](./adr/0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md),
+  [apps.md](./apps.md)). A connected cluster is an instance of the
+  `garam-bot-connector` app's installation in its organization. An
+  installation exchanges an assertion signed by its app's key for the
+  issuer's JWT of an audience its app lists ([apps.md](./apps.md)
+  §Current decisions). codehub is a platform app installed in every
+  organization, `grn:<org>/iam/installation/<slug>`, and its
+  deployment key is its app key. An app an organization registers
+  authenticates by the same two paths.
+- **A bot, an operator and an instance are the same kind of caller.**
+  An operator is admitted while its organization still holds the
+  record (ADR-0070), an instance while its record and key are live,
+  and a bot by its assignment and its token's lineage. What the token
+  asserts is the GRN it was issued to and nothing beside it: no user,
+  no session, no membership. A revocation or a deleted record refuses
+  the next request on a connection already open (§Tokens).
+- **Three kinds of route read the identity again for their
+  decision:**
+  - the controller proof ([operators.md](./operators.md) §Controller
+    proof) reads the caller's token dates and record again, and proves
+    the controller token it forwards under `operation-authority.v2`;
+  - the execution lifecycle routes read the caller the same way, and
+    prove the bot access token it forwards under `execution-fence.v2`:
+    that it names the bot and was minted to be shown to the caller.
+    Whether it is valid now and in the current lineage is the
+    execution fence's to judge (§Generation and lineage), so an
+    expired or superseded bot access token is answered as fenced
+    rather than as unproven;
+  - a bot's protected calls are judged by the execution fence on the
+    token the request presented (§Generation and lineage).
 
-Three kinds of route read them again for their decision:
-
-- **The controller proof**
-  ([operators.md](./operators.md) §Controller proof) asks `Recheck` of
-  the caller's identity — its token's dates against the clock, then its
-  record — and the operator domain proves the controller token the
-  caller forwards under `operation-authority.v2`.
-- **The execution lifecycle routes** ask `Recheck` of the caller the
-  same way, and the bot domain proves the bot access token the caller
-  forwards under `execution-fence.v2`: that it names the bot and was
-  minted to be shown to the caller, or by a supervisor caller for
-  garam. Whether it is valid now and in the current lineage is the
-  execution fence's to judge (§Generation and lineage), so an expired or
-  superseded bot access token is answered as fenced rather than as unproven.
-- **A bot's protected calls** are judged by the execution fence on
-  the token's serial and dates as the request's read answered them
-  (§Generation and lineage).
-
-Every other route relies on listener admission, which reads them on
-every request. `ServerCertificate` is the other seam, satisfied from
-garam-server's `platform/internal/keyfile`, and what it answers with is
-the certificate every machine caller verifies garam by: it chains to the
-one root every organization shares (ADR-0040), which garam answers as
-`serverRootPem` beside every bot access token it mints and every
-supervisor credential it issues.
-
-`garam serve machine` is where the listener runs — its own process and
-its own port (ADR-0017), terminating TLS itself with the pair it holds
-as two paths and re-reads per handshake, the private key under the
-owner-only rule garam-server's `platform/internal/keyfile` holds, and
-the root that signed that pair beside them. It terminates TLS itself, so
-the certificate a caller pins that root against is the one garam
-presents (ADR-0040). It is part of the local Docker stack: the one-shot
-`machine-material` service writes its TLS pair and key-encryption key
-as the account the image runs as, and the `machine` service serves it
-(garam-server's `deploy/local/docker-compose.yml`, garam-server's
-`deploy/local/machine-material.sh`). The Kubernetes stacks under
-`deploy/` have the same step — an init container copies the key material
-as the UID the listener runs as.
+  Every other route relies on listener admission, which reads the
+  token on every request.
+- **Every machine caller verifies garam against the garam server
+  root** (ADR-0040): the machine listener terminates TLS itself on a
+  port of its own (ADR-0017) and presents a certificate that chains to
+  the one root every organization shares, which garam answers as
+  `serverRootPem` beside every bot access token it mints. A replaced
+  certificate needs no restart of a caller.
 
 ## Asymmetric Operator exchange
 
-**Built at garam; no Operator release exchanges yet.**
+**Served by garam; no Operator release exchanges yet.**
 [ADR-0102](./adr/0102-an-operator-proves-its-identity-by-private-key-jwt-and-agents-share-enrollment.md)'s
 signed client assertions are how an operator obtains a token, the
 shared-secret exchange beside them being gone (ADR-0117).
@@ -140,107 +104,45 @@ for the exchange's wire and refusals, and §machineBearer for the alias.
 
 - **`exchangeClientAssertion`, `POST /oauth/token`, is the client
   credentials grant authenticated by private_key_jwt under
-  `machine-token.v2`.** It reads no `Authorization` header — one
-  refuses as `invalid_request` — so a caller holds one credential there
-  and falls back to none. Its RS256,
-  identity, endpoint audience, lifetime and duplicate-member checks are
-  garam-server's `platform/internal/operator` `ParseClientAssertion` and
-  `ClientAssertion.Verify`; the key is looked up by `kid` within the
-  `client_id`'s registration alone. Every authentication failure is one
-  `invalid_client`, apart from an instance's key garam withdrew on a
-  record it still holds, which is told apart with `reason`
-  `client_revoked` (`machine.yaml` `OAuthError.reason`).
+  `machine-token.v2`.** It reads no `Authorization` header — one refuses
+  as `invalid_request` — so a caller holds one credential there and
+  falls back to none. The assertion is RS256, names the endpoint as its
+  audience, is short-lived and carries no member twice; the key is
+  looked up by `kid` within the `client_id`'s registration alone. Every
+  authentication failure is one `invalid_client`, apart from an
+  instance's key garam withdrew on a record it still holds, which is
+  told apart with `reason` `client_revoked` (`machine.yaml`
+  `OAuthError.reason`).
 - **One assertion yields one token on every replica and across
-  restarts.** garam-server's `platform/migrations/000043`'s
-  `operator_assertions` primary key, `(operator_grn, jti)`, is spent in
-  the transaction that records the token and keeps the jti until `exp`
-  plus the skew. The same transaction holds the key's row under the lock
-  a withdrawal's update takes and measures the assertion's dates at the
-  database's time, so a withdrawal either commits first and the exchange
-  records nothing, or waits and deletes the token the exchange recorded.
-  It holds the registration's row first, as an issuance does before it
-  withdraws or retires a key, so whichever of an exchange and a rotation
-  comes second waits for the first to commit, and neither holds a row
-  the other is waiting on (#1399). A refused assertion spends no jti.
-- **A store write acting for an operator takes that operator's
-  registration row first, and a transaction holding several takes them
-  in GRN byte order** (garam-server's
-  `platform/internal/operator/postgres` `Store`).
-  - An exchange holds it `FOR KEY SHARE` for the client, and for the
-    audience when the token names one.
-  - An issuance, a withdrawal and a deletion hold it `FOR UPDATE`.
-  - Deleting an organization holds every one of its operators' `FOR
-    UPDATE` before its cascade deletes them, by the trigger on `orgs`
-    garam-server's `platform/migrations/000047` defines, after its bots'
-    execution rows ([bot-records.md](./bot-records.md) §Tokens in place
-    of certificates states why). An audience is an operator of the
-    client's organization, so the registrations an exchange holds are
-    among them.
-
-  The `FOR KEY SHARE` holders hold it together. Every other pair acting
-  for one operator waits on the registration for the first to commit,
-  before either touches a key or a token, and none waits on one
-  registration while holding a later one (#1418, #1424). One write
-  reaches past the operator it acts for: a deletion also deletes other
-  operators' tokens that name it as audience, holding only its own
-  registration, and against those operators' writers the order is the
-  `token_hash` order below.
-
-  A writer taking it `FOR UPDATE` waits for every exchange in flight,
-  and Postgres does not queue it ahead of later shared holders. What
-  keeps that wait finite is the exchanges' per-process bound below, so
-  a leaked key cannot hold off the withdrawal that answers it.
-- **A transaction waits on operator tokens in one statement at most,
-  which takes them in `token_hash` order and holds none before it but a
-  token the transaction just wrote** (#1424). An operator's deletion
-  then waits on the bot access tokens naming it too, holding its operator
-  tokens ([bot-records.md](./bot-records.md) §Tokens in place of certificates);
-  that cannot cycle, since no holder of a bot access token waits on an
-  operator token.
-  - A withdrawal's and an immediate rotation's deletion of a key's
-    tokens, and a deletion's of every token the operator holds or is
-    the audience of, are each that statement. The deletion runs its
-    before the registration goes, so the cascades of
-    garam-server's `platform/migrations/000043` and `000041` find none;
-    `000046` indexes `audience_grn` for the deletion's.
-  - An exchange records its token, trims its key's tokens to the newest
-    five live ones, and then sweeps the operator's expired tokens. The
-    trim is that statement; the sweep skips a token another transaction
-    holds, which that transaction is deleting or a later sweep takes, so
-    it never waits.
-  - An organization's deletion takes its operators' tokens in its
-    cascade's order and waits on none: every other writer of them
-    holds a registration the deletion already holds.
-- **Token reads join the live key.** A token is resolved with the key
-  it was exchanged under unwithdrawn and inside any rollover, so a
+  restarts.** Its `jti` is spent with the token it yields and kept
+  until `exp` plus the skew, so a replay is refused. A withdrawal of
+  the key either lands first and the exchange yields nothing, or lands
+  after and refuses the token the exchange yielded. A refused assertion
+  spends no `jti`.
+- **A token is read against its live key.** A token is accepted only
+  while the key it was exchanged under is unwithdrawn and inside any
+  rollover, so a
   withdrawal, an immediate replacement or a passed rollover refuses the
   next request on a connection already open
   ([operators.md](./operators.md) §Issued PEM identity). A read that
   cannot be made refuses rather than extending a cached proof.
 - **`Authorization: Bearer <token>` is the same token as
-  `Garam-Token`.** `machine.PresentedToken` is the one reading of that
-  header the listener and the routes share, so the alias takes the
-  same resolver, operations, contract values and header placement;
-  `api/machine.yaml` lists `machineBearer` beside every
-  `machineToken` and a test holds the two lists equal. The scheme
+  `Garam-Token`.** The alias takes the same operations, contract
+  values and header placement; `api/machine.yaml` lists
+  `machineBearer` beside every `machineToken`. The scheme
   matches case-insensitively, and a `Bearer` value with no token after
   it is refused rather than read as no token at all.
-- **One process answers at most 60 exchanges per client address and 10
-  authenticated ones per operator per minute**
-  (garam-server's `platform/internal/operator` `ExchangesPerSource`,
-  `ExchangesPerClient`), 429 with `Retry-After` past either. Each bound
-  is per replica, so at the balancer in front of N replicas the ceiling
-  is N times it: 60N per address and 10N per operator
+- **Exchanges are rate-limited per client address and per operator**,
+  answered 429 with `Retry-After` past either bound. Each bound is per
+  replica, so at the balancer in front of N replicas the ceiling is N
+  times it
   ([ADR-0178](./adr/0178-every-workload-runs-two-replicas-spread-across-nodes-and-the-database-stays-the-coordinator.md)
-  §The per-replica rate limiters). Each exchange holds the operator's
-  registration, which is what the bound
-  keeps a writer from waiting on for long. The address's count is taken
-  before anything is read, so a flood from one address holds back no
-  other; the operator's starts once its key verified, so a stranger
-  knowing the GRN cannot lock the operator out. The listener terminates
-  TLS itself, so the address is the peer's, and clients behind one NAT
-  share it. An unconfigured token endpoint answers 503 and issues
-  nothing.
+  §The per-replica rate limiters). The address's count is taken before
+  anything is read, so a flood from one address holds back no other;
+  the operator's starts once its key verified, so a stranger knowing
+  the GRN cannot lock the operator out. Clients behind one NAT share
+  an address. An unconfigured token endpoint answers 503 and issues
+  nothing. The bounds are garam-server's.
 - **What tells the cohorts apart.**
   `garam_machine_token_exchanges_total` counts exchanges by method —
   supervisor shared secret, operator private_key_jwt, or a credential
@@ -254,8 +156,8 @@ for the exchange's wire and refusals, and §machineBearer for the alias.
   issuer verification remain distinct. `agent-enrollment.v1` admits
   managed placement alone, and a standalone approval admits direct
   placement,
-  [bot-records.md](./bot-records.md) §Common managed and direct enrollment;
-  message verification is garam-server's `messaging.md`.
+  [bot-records.md](./bot-records.md) §Common managed and direct
+  enrollment; message verification is garam-server's `messaging.md`.
 
 ## Tokens
 
@@ -270,8 +172,8 @@ credential, and a bot holds the tokens its assignee mints for it
 
 - **A request presents a token**, as `Authorization: Garam-Token
   <token>` or, the same token, `Authorization: Bearer <token>`
-  (ADR-0102). The listener asks `Tokens` for that request, and the
-  identity it answers carries the GRN and the token's dates. A bot's
+  (ADR-0102). The identity it proves carries the GRN and the token's
+  dates. A bot's
   token carries a serial too — `t` and hex — and the execution fence
   reads it: current while the token is inside its dates, minted at the
   bot's present assignee and epoch, and in the lineage the execution
@@ -280,30 +182,27 @@ credential, and a bot holds the tokens its assignee mints for it
 - **The read is per request, not per connection.** A value that is not a
   token's shape is refused before it is read, and a refusal is logged at
   debug: it is the caller's to fix, and only a read that could not be
-  made is the listener's anomaly. The composition root satisfies
-  `Tokens` from the domain the token's prefix names. An operator's read
-  joins the token's row to the registration and its key, so deleting the
-  operator or withdrawing the key refuses the next request on a
-  connection already open; a bot's joins the bot's assignment and
-  execution, so a reassignment or a recovery does. A token minted for
+  made is the listener's anomaly. An operator's token is read against
+  its registration and its key, so deleting the operator or
+  withdrawing the key refuses the next request on a connection already
+  open; a bot's against the bot's assignment and execution, so a
+  reassignment or a recovery does. A token minted for
   another audience — a hosted operator it is to be shown to — answers as
   no token here; that operator forwards it in a request body instead,
   for the lifecycle decision it is shown for
   ([operators.md](./operators.md) §Controller proof,
   [bot-records.md](./bot-records.md) §Tokens in place of certificates).
-- **The read is bounded.** It runs under `machine.ResolveDeadline`, the
-  ten seconds the lifecycle routes hold their own reads to. A read the
-  deadline ends — a store waiting on a lock, say — is answered
-  unavailable rather than held until the store lets go (#1613).
+- **The read is bounded** at ten seconds, as the lifecycle routes'
+  own reads are. A read the bound ends is answered unavailable rather
+  than held (#1613).
 - **One `Authorization` header.** A request carrying more than one
   while any of them presents a token carries no identity, and the reason
   travels with it, as it does for a token that proved nothing, so the
   handler's refusal says why.
-- **Each contract has one value.**
-  garam-server's `platform/internal/machineapi/contract.go` holds the
-  ones the listener serves to a token — `operation-authority.v2`,
+- **Each contract has one value.** The listener serves a token
+  `operation-authority.v2`,
   `execution-fence.v2`, `managed-enrollment.v2` and
-  `durable-delivery.v2` — and a request under another value is refused
+  `durable-delivery.v2`, and a request under another value is refused
   with 400 naming the one served. A standalone host spends its approval
   under `standalone-enrollment.v2`, the supervisor's exchange and a bot
   access token's mint take `machine-token.v1` and the client assertion
@@ -313,15 +212,10 @@ credential, and a bot holds the tokens its assignee mints for it
   headers of their own, `Garam-Execution` and `Garam-Operation`.
 - **A token reaches the operations `api/machine.yaml` lists
   `machineToken` on.** Every operation lists it but the four that take
-  no token — a standalone enrollment, the two exchanges and the
-  published message signing keys — and a test in
-  garam-server's `platform/internal/machineapi` holds the specification
-  to that. What a caller may do there is its identity's: a route reading
-  a credential's serial refuses an operator's token, and
-  `ConfineSupervisors` keeps a supervisor to its identity, its lifecycle
-  routes and its bot's mint ([bot-records.md](./bot-records.md) §No
-  supervisor). `ConfineApps` refuses an instance's token on each its
-  app's machine operations do not list, and a connected cluster's app
+  no token. What a caller may do there is its identity's: a route
+  reading a credential's serial refuses an operator's token, and an
+  instance's token is refused 401 on each operation its app's machine
+  operations do not list, and a connected cluster's app
   lists none of them: it reaches the cluster-connection routes alone,
   which the same listener serves from the interface's own specification
   (ADR-0186, [clusters.md](./clusters.md), [bots.md](./bots.md),
@@ -367,8 +261,7 @@ and its place's connector obtains its token. The claims are garam-bot's
 `docs/architecture/bot-system.md` §Authentication at
 `18f95d28443ccdb47b1202ce8cf5bd16dc0db2a0`.
 
-- **An RFC 8693 exchange at the machine listener's token endpoint**
-  (garam-server's `platform/internal/machineapi/bot_token.go`).
+- **An RFC 8693 exchange at the machine listener's token endpoint.**
   `grant_type` is `urn:ietf:params:oauth:grant-type:token-exchange`,
   `actor_token` the connector's own access token, of type
   `urn:ietf:params:oauth:token-type:access_token`, and
@@ -405,48 +298,41 @@ and its place's connector obtains its token. The claims are garam-bot's
   decision 10). The exchange asks `iam:bot.host` of the actor's
   installation and refuses it 400 `invalid_request` where it is not
   granted ([bots.md](./bots.md)).
-- **The token is `garam_bt_` and opaque, accepted for an hour.**
-  `bot_tokens` (migration 000087, renamed by 000091) keeps its hash
-  beside its `sub`, the bot, by the declaration that places it; its
-  `act.sub`, the record; the connector key whose token acted; the
-  scope allowed, empty; and its `cnf.jkt` (000092). Its `aud` is
-  garam's. A record exchanges at most 600 a minute.
+- **The token is `garam_bt_` and opaque, accepted for an hour.** It
+  stands for its `sub`, the bot, by the declaration that places it; its
+  `act.sub`, the record; the connector key whose token acted; the scope
+  allowed, empty; and its `cnf.jkt`. Its `aud` is garam's. A record
+  exchanges at most 600 a minute.
 - **The token is bound to the bot's process's key by DPoP**
   ([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)).
   The exchange carries, in its `DPoP` header, a proof the bot's
   process signed with its own ES256 key, and is answered `token_type`
   `DPoP`; the key's RFC 7638 thumbprint is the token's `cnf.jkt`.
-  garam-server's `platform/internal/dpop` verifies the proof: its `typ`,
+  garam verifies the proof: its `typ`,
   `alg` and public `jwk`, its signature, `htm` and `htu` against the
   endpoint's method and `GARAM_MACHINE_TOKEN_URL` or the issuer's token
   endpoint (scheme and host case and a default port aside), `iat` within
   60 seconds, and a `nonce` that is the current or the previous
   five-minute period's. A proof without one is answered 400
   `use_dpop_nonce` with the current nonce in `DPoP-Nonce`, as every
-  answer of the exchange is. `dpop_nonces` holds one row per period,
-  made by the first replica to answer in it, and at most two. The bot
-  domain spends the `jti` once the actor resolved and the bot is placed,
-  before the token is kept, so a proof refused for anything else is not
-  spent and a request that authenticates nothing writes no `jti`. Spent
-  `jti`s live two minutes in `dpop_jtis`, swept by the next spend, so
-  every replica refuses a replay. Refusals carry a fixed description per
-  code and the cause goes to the request log. A token minted before the
-  binding was deleted by 000092, and `bot_tokens` refuses an empty `jkt`
-  itself.
-- **A token goes with what it rests on, in the transaction that
-  withdraws it.** Tombstoning its declaration or declaring another kind
-  under its identifier, revoking the connector key it was minted
-  under, registering the record again, and deleting the record each
-  delete it. A record's expired tokens are swept at its next exchange.
+  answer of the exchange is. The nonce is the same on every replica.
+  The proof's `jti` is spent once the actor resolved and the bot is
+  placed, so a proof refused for anything else is not spent, and a
+  spent `jti` is refused on every replica for two minutes. Refusals
+  carry a fixed description per code. No token is issued without a
+  `jkt`.
+- **A token goes with what it rests on, as it is withdrawn.**
+  Tombstoning its declaration or declaring another kind under its
+  identifier, revoking the connector key it was minted under,
+  registering the record again, and deleting the record each delete it.
 - **The resource side is reached by `pollBotMailbox` and
   `ackBotMailbox`**
   ([ADR-0194](./adr/0194-a-bots-process-long-polls-the-messages-addressed-to-its-grn-with-its-own-token-and-acknowledges-each-by-its-next-polls-cursor.md),
   [ADR-0205](./adr/0205-a-bot-acknowledges-its-last-message-by-a-call-of-its-own-that-claims-nothing.md),
-  garam-server's `messaging.md` §A bot's mailbox). The bot
-  domain's `ResolveBotToken` reads a live token with the key it is
-  bound to, refusing one malformed, past its expiry or whose
-  connector key is revoked or past its rollover. `dpop.Presented` and
-  `Verifier.Bound` hold ADR-0191 decision 6: the token arrives as
+  garam-server's `messaging.md` §A bot's mailbox). garam refuses a
+  token malformed, past its expiry or whose connector key is revoked
+  or past its rollover, and holds ADR-0191 decision 6: the token
+  arrives as
   `Authorization: DPoP`, `Bearer` is refused, and the proof is by the
   token's key, for the request's method and its URL at
   `GARAM_MACHINE_ISSUER`, with `ath` the token's hash, spent once the
@@ -548,16 +434,16 @@ Where its endpoints are served is
 [ADR-0192](./adr/0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md)
 makes it an automatic installation of every organization,
 `grn:<org>/iam/installation/codehub`. Built: the installation, written
-with the organization and by migration `000097` for each that existed,
+with the organization and for each organization that existed before,
 and an exchange that answers it the issuer's token for the policy
 service (§The issuer). Its app record lists its machine operations and
 its fixed policies ([apps.md](./apps.md)). Unbuilt: the hour-long
 machine token, its revocation and re-issue.
 
 - **One per organization.** The platform writes it with the
-  organization and a migration writes one for each existing one. No
-  route creates or removes one, and the organization's deletion takes it
-  by cascade.
+  organization, and wrote one for each organization that existed
+  before. No route creates or removes one, and the organization's
+  deletion takes it.
 - **One deployment key for every organization.** The app holds the
   private half in an owner-only file. The listener is configured with
   the public JWKs of each platform app under its slug, read per
@@ -626,59 +512,28 @@ machine token, its revocation and re-issue.
 
 ## Authentication evidence
 
-**Built**
-([ADR-0109](./adr/0109-each-machine-callers-last-authentication-by-each-path-is-kept-in-postgres-for-the-g3-gate.md)):
-the record of how each caller has authenticated by each path, which
-ADR-0118 read before the certificate path went. This section covers
-what records it.
-
-- **One row per caller and path** in `machine_authentication_evidence`
-  (garam-server's `platform/migrations/000052`). The paths written are
-  `token`, `exchange_shared_secret`, `exchange_private_key_jwt`,
-  `bot_mint` and `audience_token`, and `machine.Path` names them; a
-  `certificate` row an earlier release recorded stays, and the inventory
-  reads it. A row holds when its
-  path was first and last seen. For an issuance it also holds when the
-  last recorded token expires and the last refresh, meaning an issuance
-  made while that token was still accepted. No column holds a credential
-  or any part of one.
-- **Recorded where each path is decided.** `identify` notes the
-  token path of every request it hands an identity. The
-  exchange and mint handlers report what they issued through
-  `machine.ReportIssuance`, and `recordIssuances` in
-  garam-server's `platform/internal/cli/machine_token.go` records it
-  under the path the route and credential prefix name. A refused
-  issuance reports nothing.
-- **Best effort and coalesced.** One write per caller, path and process
-  a minute, bounded at a second. A failed write is logged and the
-  request goes on.
-- **Kept until the tenant goes.** Rows cascade from the organization,
-  and a deleted caller's rows stay as the evidence that it stopped.
-- **A restart is not visible here.** It stays with joint acceptance
-  (#1495).
-- **The read is garam-server's
-  `platform/internal/machine/postgres/inventory.sql`**, run with
-  `psql -f`. It is authoritative for the cohort each caller is counted
-  in and for what an idle caller looks like: a registered row with every
-  path empty.
+garam keeps, for each machine caller and each path it authenticated
+by, when it was first and last seen
+([ADR-0109](./adr/0109-each-machine-callers-last-authentication-by-each-path-is-kept-in-postgres-for-the-g3-gate.md)),
+which ADR-0118 read before the certificate path went. No route answers
+it and no column of it holds a credential; how it is recorded and read
+is garam-server's `machine-identity.md` §Authentication evidence.
 
 ## Credential events
 
 **Built**
 ([ADR-0114](./adr/0114-every-machine-credential-issuance-renewal-and-refusal-is-an-audit-event-read-on-the-subjects-own-read.md)).
-Every issuance and refusal of a supervisor credential or a bot access token
-is one row of `audit_credential_events` (garam-server's
-`platform/migrations/000054`; `000056` dropped the operator credential
-and enrollment token kinds with them), held by the audit domain
-(garam-server's `audit.md`); a row an earlier release wrote for an
-operator or a supervisor certificate stays and reads as it was. Unlike
-the evidence above, it is a record and not a sampling: one row per
-answer, none coalesced.
+Every issuance and refusal of a supervisor credential or a bot access
+token is one credential event, held by the audit domain (garam-server's
+`audit.md`) and read on `listCredentialEvents`; an event an earlier
+release recorded for an operator or a supervisor certificate stays and
+reads as it was. Unlike the evidence above, it is a record and not a
+sampling: one event per answer, none coalesced.
 
-- **What a row says.** The subject, the credential, `issue` or `renew`,
-  issued or refused, whether an issued answer replayed an earlier
-  identical one, a refusal's error kind, and for a token when it was
-  minted and until when it is accepted. No column holds a key, token,
+- **What an event says.** The subject, the credential, `issue` or
+  `renew`, issued or refused, whether an issued answer replayed an
+  earlier identical one, a refusal's error kind, and for a token when it
+  was minted and until when it is accepted. No event holds a key, token,
   credential or certificate.
 - **Where it is written.** `EnrollStandaloneBot` and
   `MintBotAccessToken` on this listener, after the outcome and before the
@@ -785,9 +640,8 @@ audience by the exchange of §A declared bot's token.
 Built, as §A platform app's principal states it:
 
 - **The record.** A new organization is written with codehub's
-  installation, and migration `000097` wrote it for each
-  organization that existed. The organization's deletion removes them by
-  cascade.
+  installation, which was written for each organization that existed
+  before. The organization's deletion removes them.
 - **One deployment key for every organization**, published at codehub's
   JWKS URL or held in the service keys file under the name `codehub`, at
   most two keys, RS256 as §A platform app's principal states it. A

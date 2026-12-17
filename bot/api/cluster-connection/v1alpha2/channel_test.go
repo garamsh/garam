@@ -1,0 +1,120 @@
+package v1alpha2_test
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/websocket"
+
+	v1alpha2 "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha2"
+)
+
+// accepting is a server whose channel route accepts with Accept and hands out each Peer.
+func accepting(t *testing.T) (*httptest.Server, chan *v1alpha2.Peer) {
+	t.Helper()
+	peers := make(chan *v1alpha2.Peer, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		v1alpha2.Accept(w, r, func(peer *v1alpha2.Peer) {
+			peers <- peer
+			<-peer.Done()
+		})
+	}))
+	t.Cleanup(server.Close)
+	return server, peers
+}
+
+// connect opens the channel to server as a client, with protocol, and serves handler on it.
+func connect(t *testing.T, server *httptest.Server, protocol string, handler http.Handler) (*websocket.Conn, error) {
+	t.Helper()
+	config, err := websocket.NewConfig("ws"+strings.TrimPrefix(server.URL, "http")+v1alpha2.ChannelPath, server.URL)
+	require.NoError(t, err)
+	config.Protocol = []string{protocol}
+	ws, err := websocket.DialConfig(config)
+	if err != nil {
+		return nil, err
+	}
+	ws.PayloadType = websocket.BinaryFrame
+	go (&http2.Server{}).ServeConn(ws, &http2.ServeConnOpts{Handler: handler})
+	return ws, nil
+}
+
+func TestAccept_CarriesACallToTheClientAndEndsWithIt(t *testing.T) {
+	server, peers := accepting(t)
+	ws, err := connect(t, server, v1alpha2.Subprotocol, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
+	}))
+	require.NoError(t, err)
+	peer := <-peers
+
+	req, err := http.NewRequest(http.MethodGet, v1alpha2.Workspace{Bot: "mira", Attachment: "main"}.
+		URL("files", url.Values{"path": {"/home"}}).String(), nil)
+	require.NoError(t, err)
+	resp, err := peer.RoundTrip(req)
+	require.NoError(t, err)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	assert.Equal(t, "GET /v1alpha2/bots/mira/workspaces/main/files?path=%2Fhome", string(body))
+
+	require.NoError(t, ws.Close())
+	select {
+	case <-peer.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the peer did not end with the client's end of the channel")
+	}
+}
+
+func TestAccept_RefusesAHandshakeThatDoesNotNameTheSubprotocol(t *testing.T) {
+	server, peers := accepting(t)
+	_, err := connect(t, server, "chat", http.NotFoundHandler())
+	assert.Error(t, err)
+	select {
+	case <-peers:
+		t.Fatal("a channel was opened without the subprotocol")
+	default:
+	}
+}
+
+func TestCalls_MapEachRouteToItsNodeAPICallAndQuery(t *testing.T) {
+	mux := http.NewServeMux()
+	got := map[string]string{}
+	for _, call := range v1alpha2.Calls() {
+		mux.HandleFunc(call.Route(), func(_ http.ResponseWriter, r *http.Request) {
+			got["suffix"] = call.NodeSuffixOf(r)
+			got["query"] = call.NodeQuery(r).Encode()
+			got["bot"] = v1alpha2.WorkspaceOf(r).Bot
+		})
+	}
+	for _, tc := range []struct{ method, suffix, query, wantSuffix, wantQuery string }{
+		{http.MethodGet, "file", "path=%2Fa&other=1", "file", "path=%2Fa"},
+		{http.MethodPut, "file", "path=%2Fa&owner=1%3A1", "file", "owner=1%3A1&path=%2Fa"},
+		{http.MethodGet, "files/search", "path=%2F&pattern=%2A.go", "files/search", "path=%2F&pattern=%2A.go"},
+		{http.MethodDelete, "ports/8080", "x=1", "ports/8080", ""},
+		{http.MethodPost, "ports/8080/proxy/a/b", "x=1", "ports/8080/proxy/a/b", "x=1"},
+		{http.MethodPost, "terminal", "path=%2F", "terminal", ""},
+	} {
+		clear(got)
+		u := v1alpha2.Workspace{Bot: "mira", Attachment: "main"}.URL(tc.suffix, nil)
+		u.RawQuery = tc.query
+		mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tc.method, u.String(), nil))
+		assert.Equal(t, tc.wantSuffix, got["suffix"], tc.method+" "+tc.suffix)
+		assert.Equal(t, tc.wantQuery, got["query"], tc.method+" "+tc.suffix)
+		assert.Equal(t, "mira", got["bot"])
+	}
+}
+
+func TestWorkspace_ValidTakesIdentifiersAlone(t *testing.T) {
+	assert.True(t, v1alpha2.Workspace{Bot: "bot-mira", Attachment: "main"}.Valid())
+	for _, w := range []v1alpha2.Workspace{{Bot: "", Attachment: "main"}, {Bot: "Mira", Attachment: "main"},
+		{Bot: "mira", Attachment: "a/b"}, {Bot: "mira", Attachment: ".."}} {
+		assert.False(t, w.Valid(), "%+v", w)
+	}
+}

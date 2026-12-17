@@ -38,7 +38,7 @@ be:
   (ADR-0007). The engine's own default is deny, so a caller that
   supplies nothing is refused everything.
 - The engine resolves the policies of the organization that owns the
-  **object** ([authz.md](../authz.md) §Statement collection), and an
+  **object** (garam-server's `authz.md` §Statement collection), and an
   attachment stays inside its policy's organization (ADR-0008).
 
 ## Decision
@@ -85,7 +85,7 @@ be:
   and garam has no identity to send one under: every message carries a
   sender GRN, `internal/message` mints no identity of its own, and the
   same gap already stands recorded for a message that exhausts its
-  attempts ([domains.md](../domains.md) `internal/message`). Inventing
+  attempts (garam-server's `domains.md` `internal/message`). Inventing
   one here would settle by accident a question that deserves its own
   decision.
 

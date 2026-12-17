@@ -6,7 +6,7 @@
 Drafted for #2926, under #2839. It completes
 [ADR-0282](./0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md),
 which kept the mail and left its reading to its own issue, and applies
-[ADR-0289](./0289-the-desktop-inbox-holds-messages-one-thread-for-each-counterpart-and-notifications-what-needs-the-owner-on-top-and-notices-that-point-elsewhere.md)
+[ADR-0289](./0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)
 to it.
 
 ## Context

@@ -39,13 +39,13 @@ because the code exists to interact with it: a controller's API server,
 not a database. Run that as a fixture and the test is still integration,
 because the subject is still in-process modules.
 
-**This project's integration layer runs against the Postgres
-`make db-up` starts, because the store implementations are the subject
-of those suites.** There, substituting the service means substituting
-the store: the stand-in goes where the code under test is rather than
-behind it, and the suite is left exercising the stand-in. The e2e row's
-obligation is met separately, by `platform/tests/e2e/`, which drives the
-built binary and fails without a store (#900).
+**Where a store implementation is the subject of a suite, the suite
+runs against the real store.** There, substituting the service means
+substituting the store: the stand-in goes where the code under test is
+rather than behind it, and the suite is left exercising the stand-in.
+The e2e row's obligation is met separately, by a suite that drives the
+built binary, as `bot/tests/garam_bot_binary_test.go` does for
+garam-bot's.
 
 **A test constructs what it puts under test** — the unit and whatever
 stands in for its dependencies, or the server its client is pointed at.

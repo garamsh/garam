@@ -6,7 +6,7 @@
 > Date: 2026-11-13
 
 Drafted for #1850, which reserves this number. It supersedes nothing:
-[deploy/charts/garam/](../../../deploy/charts/garam/) stays as it is.
+`deploy/charts/garam/` stays as it is.
 
 ## Context
 

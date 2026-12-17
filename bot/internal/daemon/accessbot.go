@@ -23,6 +23,9 @@ type AccessBot struct {
 	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
 	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
 	AuthKind string
+	// Subscription reports whether the Bot declares that it reaches its model by a login of an
+	// account the person signed in, so that no model key is given it.
+	Subscription bool
 	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
 	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
@@ -58,6 +61,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	answer := AccessBot{
 		UID: uid, Harness: bot.Spec.Agent.Harness, Attachments: slices.Clone(bot.Spec.Workspaces),
 		Egress: len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
+		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription,
 	}
 	if bot.Spec.WorkspaceStart != nil {
 		answer.WorkspaceStart = bot.Spec.WorkspaceStart.Time

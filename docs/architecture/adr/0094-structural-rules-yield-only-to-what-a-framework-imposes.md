@@ -115,7 +115,7 @@ stated.** Each one is named by its merge commit in
   matter under ADR-0047. The zone that refused every feature-to-feature
   import also refused every cycle; the zone that replaces it admits an
   import through the declared surface in both directions.
-- **This ADR pairs with the index, with [web-app.md](../web-app.md) and
+- **This ADR pairs with the index, with garam-server's `web-app.md` and
   with [structure.md](../structure.md).** Rule 8 is the index's
   ([ADR-0062](./0062-an-adr-deciding-a-rule-of-the-index-pairs-with-the-index.md)).
   The other two each held a statement this ADR made false: the first

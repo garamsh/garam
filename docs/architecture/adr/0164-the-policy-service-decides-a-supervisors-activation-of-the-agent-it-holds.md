@@ -1,6 +1,6 @@
 # ADR 0164: The policy service decides a supervisor's activation of the agent it holds
 
-> Status: accepted; built in `policy/` (#1905) for the policy service's
+> Status: superseded by [ADR-0337](./0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md); before it, accepted; built in `policy/` (#1905) for the policy service's
 > half; the platform feeds a supervisor and the agent it holds (#1917)
 > but does not yet ask the question, and still decides the activation
 > itself. Corrects row 6 of
@@ -12,7 +12,7 @@ Drafted for #1905, which reserves this number, under #1796 (decision
 1 of its plan). It records the policy service's half: the shape of the
 entity a supervisor is, who feeds it, and the one system policy that
 decides what it may do.
-[authz.md](../authz.md) §Every present capability has a place states
+garam-server's `authz.md` §Every present capability has a place states
 the result as built.
 
 ## Context

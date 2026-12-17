@@ -4,13 +4,12 @@ Current architecture of the system and the decisions behind it. This
 file is the index; workers read it before touching code, the PM keeps it
 honest.
 
-> **The server is garam-server's.** Since
-> [ADR-0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)
-> the folders `platform/`, `platform-web/`, `site-web/`, `policy/`,
-> `deploy/` and `lib/policy-sdk-go/` are in the private repository
-> garamsh/garam-server, and the API specifications are this
-> repository's `api/`. Where this document names one of those folders,
-> it describes garam-server's tree; #3047 rewrites it for this one.
+The system here is garam, what runs on a user's side
+([ADR-0334](./adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)).
+The server, its console and its deployment are the private repository
+garamsh/garam-server, whose own `docs/architecture/` describes them;
+the documents here describe garam-server only as far as a unit here
+relies on it through `api/`.
 
 ## Structure
 
@@ -19,7 +18,10 @@ honest.
   system is shaped *now*. To know the current state, read only these:
   what one of them does not hold itself, rule 1 requires it to route to.
 - **`adr/`** — the record of individual decisions: direction taken,
-  context, rejected alternatives.
+  context, rejected alternatives. It also holds the decisions taken
+  before ADR-0334 that bind garam-server alone; §Index marks each of
+  them `server-side`, and garam-server's copy of the record is where
+  such a decision is current.
 - **This file** — the index, and not one of those documents: §Index
   names every file that is one, and the current state stated here is
   this repository's own rather than the system's — where its checks run
@@ -42,10 +44,8 @@ honest.
    reach it — which is how the chart version rule came to sit in no
    responsibility document at all
    ([ADR-0058](./adr/0058-a-responsibility-document-routes-to-the-artifact-that-enforces-a-rule.md)).
-   [web-app.md](./web-app.md) and [api-surface.md](./api-surface.md)
-   route that way to `deploy/charts/garam/README.md`, and
-   [deployment-contract.md](./deployment-contract.md) §What it is names
-   `deploy/charts/garam/README.md` §Pinning a version.
+   [api-surface.md](./api-surface.md) routes that way to `api/` for
+   every operation garam-server serves.
 2. **ADRs are append-only.** Once merged, the body is frozen.
    Exceptions: updating the status field (`accepted` → `superseded by
    ADR-XXXX`), fixing typos or broken links, and appending a dated entry
@@ -83,13 +83,8 @@ honest.
    [ADR-0057](./adr/0057-a-template-edit-moves-the-chart-version-and-a-reviewer-is-what-checks-it.md)
    is one, confirming
    [ADR-0042](./adr/0042-a-chart-is-the-description-of-a-garam-deployment.md)'s
-   version rule. That rule is carried by
-   `deploy/charts/garam/README.md` §Pinning a version and by
-   `Chart.yaml`, and
-   [deployment-contract.md](./deployment-contract.md) §What it is
-   refuses to restate a value the chart carries, so writing it into a
-   responsibility document to satisfy the pairing would breach that
-   document's own boundary.
+   version rule; both are server-side now, and the chart that carries
+   the rule is garam-server's.
    **A pairing that arrives in a later pull request is a breach, and
    the pull request that performs it is where the breach is
    recorded.** By the time anyone can see the pairing did not come,
@@ -128,7 +123,7 @@ honest.
    #946 rewrote this rule and rule 3, put no passage in violation and
    sorted 40 of 40 the way the history already had, so it earned none.
    #953 put
-   [deployment-contract.md](./deployment-contract.md) §What it is in
+   garam-server's `deployment-contract.md` §What it is in
    violation until the same pull request repaired it, and
    [ADR-0058](./adr/0058-a-responsibility-document-routes-to-the-artifact-that-enforces-a-rule.md)
    was owed. This paragraph earned ADR-0060 on the second arm alone: it
@@ -179,7 +174,7 @@ honest.
    [adapter.md](./adapter.md) §Readiness and §Subscriptions open that
    way. A document with no `##` heading is one
    section: the fact opens its body, below the line naming what the
-   document governs, as [messaging.md](./messaging.md) does. An ADR is
+   document governs, as garam-server's `messaging.md` does. An ADR is
    outside this: a decision is unbuilt when it is taken, and rule 2
    freezes the body afterwards.
 10. **An ADR carries the four sections of
@@ -210,7 +205,7 @@ accumulate. It pairs an ADR with the responsibility documents it
 affects, and its unit is the file: it is satisfied once the affected
 document is in the pull request. Of the four cases #558's investigation
 read, rule 3 reached one and was breached there: #393 added ADR-0035 and
-paired [domains.md](./domains.md) without opening
+paired garam-server's `domains.md` without opening
 [overview.md](./overview.md). In the other three it did what it says —
 the affected document was opened and moved, or no ADR landed for it to
 trigger on. What stayed stale in those three was a further site of a
@@ -243,11 +238,9 @@ disagreement shows, and it is not evidence that no unit could be fixed.
 What holds either way is rule 1's ground: a document that does not
 accumulate the sites has nothing to enumerate.
 
-No pipeline stands behind this either: what `make ci` reads under
-`docs/` is what `site-web/src/app/(marketing)/__tests__/claims.test.ts`
-reads: the `> Status:` line of each ADR a landing-page claim names, and
-whether `docs/architecture/grn-model.md` exists. So no run of it passes
-or fails on anything this section describes. What this repository's
+No pipeline stands behind this either: no check of this repository's
+`make ci` reads `docs/`, so no run of it passes or fails on anything
+this section describes. What this repository's
 workflows do run is §Operation.
 
 [api-surface.md](./api-surface.md) §What nothing checks records the same
@@ -260,145 +253,64 @@ What this repository runs against itself. `docs/convention/ci.md`
 decides how a check is named and secured; this section records where one
 runs.
 
-Every job in `ci.yml`, `images.yml` and `release.yml` runs on
-GitHub-hosted `ubuntu-24.04`, and none runs on aurora's runners
+Every job in this repository's workflows runs on GitHub-hosted
+`ubuntu-24.04`, and none runs on aurora's runners
 ([ADR-0112](./adr/0112-promotions-run-on-github-hosted-runners-and-no-ci-job-moves-to-aurora.md)).
 A pull request into `dev` is verified by the PM's local run, and a
-promotion by those workflows, whose run is its verdict. The exception
-in `AGENTS.md` §Roles, "A run that was never dispatched is an absent
-check", no longer reaches a promotion. It did while the account's
-billing refused hosted minutes, when each job of promotion #1508's
-runs 39084547388 and 39084547402 showed `steps=0` with an annotation
-naming the account's payments. That ended once the repository went
-public on 2026-10-18: attempt 2 of run 39084547402 started its jobs
-on hosted runners.
+promotion by those workflows, whose run is its verdict. The server's
+images, its chart and its stack are garam-server's, and so are the
+workflows that build and test them (ADR-0334).
 
-- `.github/workflows/ci.yml` triggers on `pull_request` into `main` or
-  `dev` and on nothing else; `.github/workflows/images.yml` on the
-  same event and bases except where a pull request changes only
-  `docs/`;
-  `.github/workflows/release.yml` triggers on a `v*` tag (ADR-0039).
-  No workflow publishes the test image; since 2026-12-09 no registry
-  holds it, and the Make targets that pushed and pinned it are
-  retired (ADR-0093 §Errata).
-  `dev` is the default branch, and every pull request but the
-  promotion pull request targets it
-  (`docs/convention/git.md` §Promotion). The base filter names both
-  `main` and `dev`, so every pull request into either starts both
-  workflows (#1657). It named `main` alone from #1059 until then, on
-  the owner's decision that verification ran on the promotion.
+- `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml`
+  trigger on `pull_request` into `main`, `dev` or a `goal/**` branch
+  and on nothing else. `.github/workflows/release.yml` triggers on a
+  `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
+  `operator-release.yml` on a `bot/operator/v*` tag.
+  `operator-checks.yml` and `operator-test-e2e.yml` run only when
+  another workflow calls them. `dev` is the default branch, and every
+  pull request but the promotion pull request targets it
+  (`docs/convention/git.md` §Promotion).
 - **A pull request runs the modules it can affect, and one check
   reports them (#1661).** `ci.yml`'s `changes` job runs
   `make affected` against the pull request's base, which prints each
   module it selects with its reason: changed, depending on a changed
   one, or a root file changed (`tooling/ci/affected.sh`, over the
   table `tooling/ci/modules`). One `ci (<module>)` job runs
-  `make -C <module> ci` for each selected module, and one
-  `suites (<module>)` job runs `make -C <module> stack-up suites` for
-  each that has suites. `ci-ok` needs all of them and fails when one
-  failed, was cancelled, or was skipped while modules were selected for
-  it. A promotion into `main` selects every module. Neither `main` nor
-  `dev` has branch protection or a ruleset, measured on 2026-10-28, so
-  no required check names a job; requiring `ci-ok` is the owner's
-  setting.
+  `make -C <module> ci` for each selected module, and
+  `desktop-package` and `bundle-package` build and install-test the
+  packages when `garam-desktop` is selected. `ci-ok` needs all of them
+  and fails when one failed, was cancelled, or was skipped while
+  modules were selected for it. A promotion into `main` selects every
+  module. Requiring `ci-ok` is a repository setting and so the
+  account owner's.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
-  `images.yml` each declare a concurrency group keyed on
+  `bot-ci.yml` each declare a concurrency group keyed on
   `github.workflow` and `github.ref` — under their one trigger that ref
   is the pull request's merge ref, one value per pull request — with
   `cancel-in-progress`, so a push that replaces a head stops the run
-  reading the old one, up to the four job-runs a full merge costs.
-  `release.yml` declares none, and the absence is what enforces it: a
-  group cancels a pending run of that group when a newer one queues
-  behind it, whichever way `cancel-in-progress` is set, so a group there
-  could leave a release tag publishing nothing at all, and a run
-  cancelled mid-publish leaves the version half-published with the next
-  version as the only repair (ADR-0039 §Consequences). What reads the
-  guard is that `grep -n '^concurrency:' .github/workflows/*.yml` names
-  two files and not three (#899).
-- **Every image a release publishes is built on a pull request.**
-  `images.yml` builds the four from what `release.yml` says each is
-  built from, once each, and then checks the console's, the site's
-  and the policy service's. The web one is the
-  image a release used to be able to fail on irreversibly: the server
-  image was pushed before the web image was built, and immutability
-  makes the repair the next version (ADR-0039 §Consequences).
-  `release.yml` builds all six and pushes none until all are built
-  (#945), so what a build failure there now costs is the run. Until
-  #850 no image was built by any check.
-- **A pull request's image builds take their layers from the GitHub
-  Actions cache and their bases from `mirror.gcr.io`.**
-  The `suites` jobs' `make -C <module> stack-up` and `images`'
-  `make web-image-e2e` run with `IMAGE_BUILD_CACHE=gha`
-  (`tooling/make/stack.mk`), on the runner's Docker
-  switched to the containerd image store by
-  `tooling/enable-containerd-image-store.sh`, so a run reuses the
-  `go mod download` and `go build` layers an earlier run of the same
-  pull request wrote (#1519). GitHub restores a cache only from the
-  run's own ref and the default branch, and every cache here is written
-  on a `refs/pull/N/merge` ref, since both workflows run on pull
-  requests alone. A new promotion pull request therefore starts cold,
-  and `release.yml`'s tag run reads no cache (#1622). The server
-  image's `go mod download` is tried three times, 10 and 20 seconds
-  apart, so a transient proxy error costs a retry rather than the run
-  (#1622).
-  A cache does not remove the base's pull: every build reads its base's
-  manifest from the registry at `load metadata`, which probe #1521
-  measured. The bases come from Google's mirror of Docker's official
-  images, by the digests they had on ECR Public. Docker Hub refused
-  anonymous pulls past a per-address limit (#1337), and ECR Public caps
-  anonymous callers at 500GB of data a month across the addresses
-  hosted runners share. Its `429 toomanyrequests: Data limit exceeded`
-  failed both attempts of the release run 39120748198 of
-  `v0.1.0-dev.4` (then `v0.4.0`) (#1532).
+  reading the old one. `release.yml` declares none, and the absence is
+  what enforces it: a group cancels a pending run of that group when a
+  newer one queues behind it, whichever way `cancel-in-progress` is
+  set, so a group there could leave a release tag publishing nothing
+  at all, and a run cancelled mid-publish leaves the version
+  half-published with the next version as the only repair (ADR-0039
+  §Consequences).
 - **The package-install tests pull their base images from
-  `mirror.gcr.io` too.** `desktop-package` and `bundle-package` run
+  `mirror.gcr.io`.** `desktop-package` and `bundle-package` run
   `test-package-arch` and `test-packages` (ADR-0217), installing the
   built packages in unprivileged Arch, Debian and Fedora containers
   whose images — Docker's official `archlinux:base`,
   `debian:trixie-slim` and `fedora:44`, by the digests Docker Hub has —
   are defined once in `tooling/make/test-images.mk` and pulled from
-  Google's mirror for the reason above (#1337, #1532).
-- **No run here reaches a deployment, so `main` is not what a caller
-  meets.** `release.yml` publishes six images on a release tag
-  (ADR-0157) and no other workflow pushes one, so a merge to
-  `main` publishes nothing; an operator pushes the test image, from a
-  checkout, to a repository of the configured OCI registry no deployment pulls (ADR-0092,
-  ADR-0093);
-  the only cluster a recipe here reaches is the local minikube, and
-  what it runs there it built from the working tree (`Makefile`,
-  `minikube-images`). What a running garam serves is fixed by the image
-  reference its deployment set, and that reference is the deployment's
-  record rather than this repository's — for the cluster this project's
-  own bots call, it lives in `garamsh/gitops`. Resolving one back to
-  a surface is the half this repository holds, and #1020 moved it from
-  the tag onto the artifact: `release.yml` passes the commit
-  `git rev-parse HEAD` names in the run that built the image, and the
-  version of its release tag (ADR-0039, ADR-0157), to each
-  Dockerfile, which record the pair as
-  `org.opencontainers.image.revision` and `…version` — so
-  `docker image inspect -f '{{json .Config.Labels}}'` names the
-  commit whose `api/openapi.yaml` and
-  `api/machine.yaml` a caller of that deployment meets. **A
-  label is what the build claimed and not a property of the bytes.**
-  Nothing derives it from the layers, so this replaces an unenforced
-  step with a readable one rather than removing it: a release tag is
-  immutable, which makes its digest a fact the registry
-  enforces, and the single link left resting on trust is the git tag
-  still naming the commit it named. What the registry held when #1033
-  merged, 2026-09-04T16:44Z, was published before the change —
-  `0.1.0-dev.1` (then `0.1.0`) carried no labels at all and
-  `0.1.0-dev.2` (then `0.2.0`) a pair a person passed by hand — so the
-  first image carrying them because these files say so is a
-  release after that reading. A development build, which
-  `make image-build` produces when given `IMAGE_REGISTRY`, carries the
-  same two labels, the version being its tag (ADR-0071), and reaches
-  its repository only by a person's push (ADR-0134); without it the
-  target tags `:ci` and passes neither
-  label a value. A reference this repository did not publish is still
-  one only its builder can vouch for, which after the label is a claim
-  about where it came from and no longer about what code is in it. An
-  answer to "does this route exist" therefore names where it exists, and
-  `main` answers a different question than the caller asked (#886).
+  Google's mirror: Docker Hub refused anonymous pulls past a
+  per-address limit (#1337), and ECR Public caps anonymous callers at a
+  monthly data limit hosted runners share (#1532).
+- **No run here reaches a deployment.** `release.yml` publishes the
+  `garam` package to the release storage and a GitHub release on a
+  `v*` tag, and no other workflow of this repository publishes
+  anything garam-server deploys. What a running garam-server serves is
+  fixed by the version of `api/` it takes and the image its deployment
+  set, which are garam-server's record rather than this repository's.
 - **The after-merge run is not taken.** A `push: branches: [main]`
   trigger ran on `ci.yml` until #811. Both triggers read the merge
   result, so what that one alone covered is a `main` that moved between
@@ -408,56 +320,6 @@ on hosted runners.
   that the gap is covered and is not that statement. The mechanical
   replacement is a required status check with *branches must be up to
   date*, which is a repository setting and so the account owner's.
-- **Mutation testing runs in no workflow, and that is the decision
-  rather than an omission.** `make -C platform mutation` rewrites one
-  operator at a time under `platform/internal/` and reports the mutants
-  no test noticed. Four full runs on 2026-09-02 each spent around 35
-  minutes of CPU on twelve cores and took between 5 minutes 42 seconds
-  and 32 minutes of wall time; the spread is the per-mutant timeout,
-  accounted for below. A runner with four cores has a third of those and
-  slower ones. `platform/internal/` holds 33 of the module's 40 Go
-  packages; the seven outside it are `platform/cmd/garam`, the three
-  generated from `api/openapi.yaml`,
-  `api/machine.yaml` and `platform/proto/`, and `migrations`,
-  `platform/tests/e2e` and `platform/tests/integration`, which hold test
-  files only (`go list ./... | grep -v /internal/`). So triggering on
-  changes under it would exclude a pull request that changes Go outside
-  `platform/internal/` as well as the ones that change no Go at all, and
-  would still fire on almost every pull request that changes Go and
-  roughly double what it costs: of the 120 commits to
-  3fbcf9367ad6b66d1ae5e553eb5630471c589036, 47 changed a Go,
-  specification or migration file, and 41 of those touch
-  `platform/internal/` while six do not. A schedule spends the same
-  minutes on a report no pull request is waiting for, and attributes a
-  new survivor to no change rather than to the one that raised it. What
-  the run buys is an audit of the suite rather than a gate on one
-  change, which is why a person invokes it (#875).
-  `--timeout-coefficient` is a ratio and not a duration: gremlins allows
-  each mutant's `go test` the coverage run's own duration times it, and
-  that duration is whatever Go's test cache made it — two runs behind
-  #875 measured it at 5.6 seconds and at 0.49 seconds, so the target's
-  300 buys half an hour per mutant in the first and two and a half
-  minutes in the second. The smaller is enough for every mutant that is
-  not a genuine hang. A long budget is paid for only by a mutant that
-  hangs, which holds a worker for the whole of it: those two runs spent
-  the same 36 minutes of CPU and took 7 and 32 minutes of wall time, and
-  the nine mutants that hang in `platform/internal/delivery/gateway.go`
-  are the whole difference. gremlins' default of 3 buys a second and a
-  half either way, less than compiling one package takes, so every
-  mutant times out and gremlins prints `Test efficacy: 0.00%` and exits
-  0 having tested nothing — the run `docs/convention/ci.md` §One entry
-  point per task says has to be told apart from the one that did the
-  work. The target tells them apart by the counts in the report gremlins
-  writes rather than in its stream, which says the same on both; the
-  report is `json.Marshal` output, so each key is followed directly by
-  its value, which is what the target's parse reads. gremlins 0.6.0
-  copies the whole module directory into `TMPDIR` once per worker
-  (`internal/engine/workdir`), and a worker is a core by default: the Go
-  tree is four megabytes and the `platform-web/node_modules` and
-  `platform-web/.next` that `make install` and
-  `make -C platform-web build` leave behind are another 856, so a run on
-  twelve cores after `make ci` writes ten gigabytes — to RAM wherever
-  `TMPDIR` is a tmpfs.
 
 ## Index
 
@@ -465,14 +327,11 @@ Responsibility documents:
 
 - [structure.md](./structure.md) — the shape garam is partitioned into,
   what may reference what, and when a new boundary is earned
-- [overview.md](./overview.md) — what garam is and is not; module list
-- [domains.md](./domains.md) — garam's domains named by subject matter,
-  and what else under `platform/internal/` is not one
+- [overview.md](./overview.md) — what garam is and is not, and the
+  units it ships
 - [organizations.md](./organizations.md) — the tenant hierarchy: the
-  top-level tenant, what is grouped inside it, and who belongs to one
-- [users.md](./users.md) — human identity
-- [sign-in.md](./sign-in.md) — how a person proves who they are, and the
-  session that carries the proof afterwards
+  top-level tenant, what is grouped inside it, and who belongs to one;
+  server-side, to leave once #3072 lands (#3074)
 - [operators.md](./operators.md) — what an organization records about an
   operator and what it authenticates with
 - [clusters.md](./clusters.md) — a connected cluster, an instance of
@@ -484,23 +343,15 @@ Responsibility documents:
 - [apps.md](./apps.md) — how every system that connects to garam is
   registered, reviewed, installed in an organization and
   authenticated, and what each app's settings decide; built in part
-- [bot-records.md](./bot-records.md) — a bot record an operator or a
-  PC's supervisor holds: its assignment, execution, enrollment and
+- [bot-records.md](./bot-records.md) — a bot record an operator
+  holds: its assignment, execution, enrollment and
   tokens, provisioned outside garam
 - [machine-identity.md](./machine-identity.md) — who is calling on the
   listener a machine identity authenticates on, what a bot
   presents to the browser-facing one, and how a first-party service
   acts in an organization
-- [messaging.md](./messaging.md) — the durable queue a message reaches
-  a bot through, the mark of where its sender stands and
-  the public contact that lets one cross an organization boundary, and
-  the signature on every message garam hands out
-- [audit.md](./audit.md) — the record garam keeps of what it decided,
-  which holds message sends alone
 - [grn-model.md](./grn-model.md) — the GRN resource naming model, the
   format's single reference
-- [authz.md](./authz.md) — the authorization policy domain: the rules
-  that decide what a subject may do, and the engine that decides
 - [api-surface.md](./api-surface.md) — the listeners garam serves on,
   what admits a caller to each, and what each one's specification is
   authoritative for
@@ -509,14 +360,6 @@ Responsibility documents:
 - [cli.md](./cli.md) — the one client CLI, the `garam` binary
   `garam-cli/` builds: how a person signs one in, how a bot runs
   it, what it keeps between runs, and what it calls
-- [deployment-contract.md](./deployment-contract.md) — what a deployment
-  must plan for that no manifest carries: readiness, termination,
-  migration failure, key-material enforcement, and what is not
-  established
-- [deployment-needs.md](./deployment-needs.md) — what a deployment must
-  give each of the six images: settings, files, listeners, probes,
-  stop, order of start, what each calls, the public names, what
-  codehub must reach, the three databases, and what is not established
 - [ai-gateway.md](./ai-gateway.md) — how a bot reaches AI models:
   ai-gateway as an interface deployable at garam or in an
   organization's environment, and garam's gateway, the keys it holds,
@@ -526,10 +369,6 @@ Responsibility documents:
   and how a workspace reaches models; not yet built
 - [ui-words.md](./ui-words.md) — the words the web applications show
   for what the code calls by other names; built in part
-- [web-app.md](./web-app.md) — what the application a person uses garam
-  through is responsible for, the one seam it reaches the backend
-  through, the design system its pages are built on, and what it does
-  not decide
 - [desktop-app.md](./desktop-app.md) — the Linux desktop app: its two
   paths to the PC's daemon and to garam's public API, what it must not
   hold, the releases it requires and its packages; the PC's place,
@@ -545,28 +384,30 @@ ADRs:
   resources; the five-segment format and the `default` project segment
   are superseded by 0142
 - [0002](./adr/0002-iam-style-policy-model.md) — IAM-style policy
-  documents, native evaluator
+  documents, native evaluator; server-side
 - [0003](./adr/0003-single-cli-topology.md) — single cobra CLI,
-  independent api/authz packages
+  independent api/authz packages; server-side
 - [0004](./adr/0004-openapi-first-api.md) — OpenAPI spec as source of
   truth
-- [0005](./adr/0005-server-side-sessions.md) — server-side sessions
-- [0006](./adr/0006-invitation-tokens.md) — invitation tokens
+- [0005](./adr/0005-server-side-sessions.md) — server-side sessions;
+  server-side
+- [0006](./adr/0006-invitation-tokens.md) — invitation tokens;
+  server-side
 - [0007](./adr/0007-hybrid-statement-collection.md) — hybrid statement
-  collection
+  collection; server-side
 - [0008](./adr/0008-identity-based-policy-attachments.md) —
-  identity-based policy attachments
+  identity-based policy attachments; server-side
 - [0009](./adr/0009-web-frontend.md) — Next.js web frontend in
-  `platform-web/`
+  garam-server's `platform-web/`; server-side
 - [0010](./adr/0010-dev-auth-provider.md) — development-only sign-in
-  provider behind GARAM_DEV_AUTH; superseded by 0044
+  provider behind GARAM_DEV_AUTH; superseded by 0044; server-side
 - [0011](./adr/0011-console-shell.md) — console sidebar shell over org
-  sections
+  sections; server-side
 - [0012](./adr/0012-agent-operator-model.md) — bots provisioned by
   operators garam never dials
 - [0013](./adr/0013-agent-messaging.md) — bot messaging through a
   garam API an adapter polls; its per-organization authority issuing
-  the adapter's certificates is superseded by 0100
+  the adapter's certificates is superseded by 0100; server-side
 - [0014](./adr/0014-agent-authentication.md) — bots authenticate with
   mTLS on a listener of their own; a bot's revocation by lifetime is
   superseded by 0078, and the client certificate, its authority and
@@ -576,9 +417,10 @@ ADRs:
   out-of-band first certificate and the shared expiry are superseded by
   0100, and an operator obtaining a bot's certificate by 0118
 - [0016](./adr/0016-ca-key-custody.md) — a certificate authority's key
-  is sealed by a key the process holds; superseded by 0100 and 0118
+  is sealed by a key the process holds; superseded by 0100 and 0118;
+  server-side
 - [0017](./adr/0017-machine-process.md) — machine identities are served
-  by a process of their own
+  by a process of their own; server-side
 - [0018](./adr/0018-delivery-acknowledgement.md) — a message is
   completed by the turn-end event that names it; its in-memory pairing
   is superseded by 0079
@@ -586,13 +428,13 @@ ADRs:
   carries an OpenAPI specification of its own; superseded in part by
   0186 for paths under `/cluster-connection/v1alpha1/`
 - [0020](./adr/0020-published-artifacts.md) — garam publishes images and
-  a contract, not manifests; superseded by 0042
+  a contract, not manifests; superseded by 0042; server-side
 - [0021](./adr/0021-liveness-and-readiness.md) — liveness and readiness
   answer on a port that carries no credential
 - [0022](./adr/0022-watching-an-agent.md) — a bot is watched only
   while someone is watching
 - [0023](./adr/0023-web-probes.md) — the web app answers the same two
-  probes as the rest
+  probes as the rest; server-side
 - [0024](./adr/0024-policy-decides-what-an-agent-sends.md) — a policy
   decides what a bot may send; the refusal of another organization's
   recipient before the engine is superseded by 0147
@@ -603,7 +445,7 @@ ADRs:
   values are superseded by 0077, the define route by 0090, and the
   definition garam holds by 0118
 - [0027](./adr/0027-a-watch-crosses-processes-through-postgres.md) — a
-  watch crosses between processes through Postgres
+  watch crosses between processes through Postgres; server-side
 - [0028](./adr/0028-oauth-state-is-a-server-side-record.md) — a login's
   state is a server-side record the callback spends
 - [0029](./adr/0029-readiness-reports-what-a-replica-cannot-serve-without.md)
@@ -650,17 +492,17 @@ ADRs:
   superseded by 0100
 - [0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)
   — a password is garam's own credential, verified by Argon2id and
-  minted by an invitation
+  minted by an invitation; server-side
 - [0042](./adr/0042-a-chart-is-the-description-of-a-garam-deployment.md)
-  — a chart at `deploy/charts/garam/` describes the deployment,
-  superseding ADR-0020; its "nothing publishes the chart" and pinning
-  by git ref are superseded in part by 0181
+  — a chart at garam-server's `deploy/charts/garam/` describes the
+  deployment, superseding ADR-0020; its "nothing publishes the chart"
+  and pinning by git ref are superseded in part by 0181; server-side
 - [0043](./adr/0043-a-workloads-account-is-named-by-a-value-and-the-chart-creates-none-by-default.md)
   — a workload's account is named by a value the deployment sets, and
-  the chart creates none by default
+  the chart creates none by default; server-side
 - [0044](./adr/0044-the-development-only-sign-in-provider-is-removed.md)
   — the development-only sign-in provider is removed, superseding
-  ADR-0010
+  ADR-0010; server-side
 - [0045](./adr/0045-an-organization-registers-an-operator.md) — an
   organization registers an operator, and a definition may name no
   other; that a registration issues no credential is superseded by
@@ -684,7 +526,8 @@ ADRs:
 - [0051](./adr/0051-an-aggregate-exposes-what-it-persists.md) — an
   aggregate exposes what it persists; its accessor and its answer for
   the three aggregates are superseded by ADR-0069, and its ruling that
-  the `policies` field and column stay where they are still stands
+  the `policies` field and column stay where they are still stands;
+  server-side
 - [0052](./adr/0052-a-concern-is-owned-by-the-boundary-whose-subject-matter-it-is.md)
   — a concern is owned by the boundary whose subject matter it is, not
   by the one it was extracted from
@@ -696,15 +539,15 @@ ADRs:
   — the concrete-types rule binds every boundary, not only a domain
 - [0055](./adr/0055-a-sender-reads-the-state-of-a-message-it-sent.md) —
   a sender reads the state of a message it sent, and garam announces
-  nothing
+  nothing; server-side
 - [0056](./adr/0056-a-published-web-image-is-bound-to-the-release-name-garam-and-make-ci-checks-the-binding.md)
   — a published web image reaches the api Service a release named
   `garam` renders, and `make ci` compares the two; superseded in full
-  by 0150
+  by 0150; server-side
 - [0057](./adr/0057-a-template-edit-moves-the-chart-version-and-a-reviewer-is-what-checks-it.md)
   — a template edit that changes the render moves the chart version,
   confirming ADR-0042 rather than superseding it, and review is what
-  holds it
+  holds it; server-side
 - [0058](./adr/0058-a-responsibility-document-routes-to-the-artifact-that-enforces-a-rule.md)
   — a responsibility document routes to the artifact that enforces a
   rule, and a boundary that only refuses is not a route
@@ -732,7 +575,7 @@ ADRs:
 - [0065](./adr/0065-garam-states-what-deleting-an-organization-destroys-before-the-act.md)
   — garam answers what deleting an organization would destroy before
   the act, counting on the server and naming the certificate authority
-  separately as the one thing that cannot be made again
+  separately as the one thing that cannot be made again; server-side
 - [0066](./adr/0066-no-aggregate-gains-an-exported-restore-path-to-satisfy-a-layout-rule.md)
   — no aggregate gains an exported restore path in order to satisfy a
   layout rule, so a domain's store stays beside its aggregate and
@@ -747,10 +590,11 @@ ADRs:
   — the aggregates are data carriers, so the driver leaves the domain
   package: no method on one assigns a field, so the fields are exported,
   the accessors go, and the store moves to
-  `platform/internal/<domain>/postgres/` named for the technology it
-  implements against. Supersedes ADR-0066 whole and ADR-0051 in part;
-  `platform/internal/user` is the pilot and the other nine domains
-  follow in their own pull requests
+  garam-server's `platform/internal/<domain>/postgres/` named for the
+  technology it implements against. Supersedes ADR-0066 whole and
+  ADR-0051 in part; garam-server's `platform/internal/user` is the pilot
+  and the other nine domains follow in their own pull requests;
+  server-side
 - [0070](./adr/0070-an-organization-deletes-an-operator-and-the-record-it-withdraws-is-what-that-operator-authenticated-on.md)
   — an organization deletes an operator, and the record it withdraws is
   what that operator authenticated on: the machine listener reads the
@@ -774,7 +618,7 @@ ADRs:
   — the console presents a group as a team with a page of its own:
   Teams and People replace Groups and Members in the console, a team
   list opens a page per team for its membership and settings, and the
-  group's API, identity and authorization are unchanged
+  group's API, identity and authorization are unchanged; server-side
 - [0073](./adr/0073-the-console-manages-policies-and-their-attachments-under-permissions.md)
   — the console manages policies and their attachments under
   Permissions: a Policies and an Attachments view over the existing
@@ -782,7 +626,8 @@ ADRs:
   confirmed scope before a policy evaluates, and a subject's policies
   sorted by source with what was not read marked unchecked; its archive
   and "no delete" are superseded by 0117, and the console no longer
-  manages attachments or creates old-engine documents (0169, #1975)
+  manages attachments or creates old-engine documents (0169, #1975);
+  server-side
 - [0074](./adr/0074-an-operator-carries-a-name-and-description-and-the-console-gives-it-a-page-of-its-own.md)
   — an operator carries a name and description beside its GRN, changed
   on `iam:operator.update` and moving nothing it authenticates or enrols
@@ -830,11 +675,11 @@ ADRs:
   generation commits after its replacement; its legacy mode is
   superseded by 0117
 - [0081](./adr/0081-a-test-only-command-signs-in-the-first-principal-of-a-database-it-creates.md)
-  — a test-only command under `platform/tests/testprincipal` creates a
-  fresh local database and signs in its first principal under a
-  versioned contract; no Garam binary carries it, and everything after
-  that principal goes through public routes. Superseded in part by 0092,
-  whose test image carries it
+  — a test-only command under garam-server's
+  `platform/tests/testprincipal` creates a fresh local database and
+  signs in its first principal under a versioned contract; no Garam
+  binary carries it, and everything after that principal goes through
+  public routes. Superseded in part by 0092, whose test image carries it
 - [0082](./adr/0082-a-standalone-host-runs-its-agent-under-a-supervisor-an-administrator-approves-by-its-keys.md)
   — a standalone host's lifecycle authority is a supervisor garam
   registers for one bot on an administrator's approval of the host's
@@ -844,13 +689,13 @@ ADRs:
   by certificate requests and certificate renewal are superseded by
   0100; the browser's legacy `operatorGrn` is superseded by 0117; the
   host's preparing and running under garam's runner is superseded by
-  0328, and the approval, spending and credential stand
+  0328, and the approval, spending and credential stand; superseded by 0337
 - [0083](./adr/0083-a-durable-reply-is-admitted-under-a-fixed-budget-from-its-creation-and-its-key-is-answered-after-it.md)
   — `POST /outbox-messages` under `durable-delivery.v1` stores a
   durable reply only while its creation instant is inside a fixed
   seven-day budget, judged on the database's clock when the insert
   runs, and answers a key that already stores a message after the
-  budget too
+  budget too; server-side
 - [0084](./adr/0084-the-adapter-activates-its-generation-and-reports-runtime-status-under-a-contract-garam-owns.md)
   — the adapter activates the generation its runtime reports and
   reports that runtime's status under `agent-execution.v1`, a contract
@@ -939,9 +784,10 @@ ADRs:
   — a structural rule yields to a stack file only where the stack's
   framework imposes the case, taken from the conventions template at
   `b02fe378e81c03eaf38540372430f15bbfbc4396` with six more template
-  commits; `platform-web/` is governed by `structure.md` again, and
-  `db3291285a9f89edf571a41bcdaee8528d77b021` makes
-  `platform/internal/cli` the composition site `stack-go.md` provides
+  commits; garam-server's `platform-web/` is governed by `structure.md`
+  again, and `db3291285a9f89edf571a41bcdaee8528d77b021` makes
+  garam-server's `platform/internal/cli` the composition site
+  `stack-go.md` provides
 - [0095](./adr/0095-development-images-live-under-dev-and-garam-holds-releases-only.md)
   — development images live under `dev/`, and `garam/` holds
   releases only: `make image-build` names each image under `dev/`
@@ -974,7 +820,7 @@ ADRs:
   credential and tokens, and the tokens it mints for the bots it
   holds, are built with their per-request revocation (G1a, G1b), and
   the rest lands in the steps of
-  `docs/plans/2026-10-09-machine-identity-migration.md`
+  `docs/plans/2026-10-09-machine-identity-migration.md`; superseded in part by 0337
 - [0101](./adr/0101-garam-signs-every-message-it-delivers-and-the-agent-verifies-it-alone.md)
   — garam signs each message at every hand-out with an ES256 JWS beside
   the content, binding issuer, sender, audience, organization, message
@@ -1003,13 +849,15 @@ ADRs:
   permission-check API what a caller may do and hides or disables what
   is denied, while the server still enforces every write. The
   permission check is built; the rest is unbuilt; its navigation, page
-  model and hiding of a denied action are superseded in part by 0113
+  model and hiding of a denied action are superseded in part by 0113;
+  server-side
 - [0104](./adr/0104-message-signing-keys-may-be-held-by-an-openbao-transit-provider-and-the-file-key-encryption-key-stays-the-default.md)
   — a deployment may hold its message signing keys in an OpenBao or
   Vault Transit key that signs each hand-out inside the claim's
   transaction, behind a key-custody seam replacing `message.Sealer`
   as the keyring's; with no provider the file key-encryption key stays
-  the default, and the certificate authorities stay on it until G4
+  the default, and the certificate authorities stay on it until G4;
+  server-side
 - [0105](./adr/0105-garams-pipeline-runs-on-a-docker-capable-aurora-runner-class.md)
   — garam's six jobs run on one Docker-capable aurora runner class,
   keeping every entry point CI invokes today, rather than on the
@@ -1022,7 +870,7 @@ ADRs:
   — garam stays the only route a message takes, and every send it
   decides writes one audit event without a body in the transaction of
   its outcome, kept until either party's organization is deleted and
-  read by nobody through garam yet
+  read by nobody through garam yet; server-side
 - [0107](./adr/0107-a-managed-replacement-is-authorized-by-an-agent-replace-reference-naming-the-agent-its-assignment-and-the-controller-it-moves-to.md)
   — a managed replacement under `agent-enrollment.v1` is authorized
   by a new `iam:bot.replace` reference, held by owners and
@@ -1043,7 +891,7 @@ ADRs:
   written where each path is decided, at most once a minute per process,
   and never holds a credential. It goes with the tenant, outlives a
   deleted caller, and is read with
-  `platform/internal/machine/postgres/inventory.sql`
+  garam-server's `platform/internal/machine/postgres/inventory.sql`
 - [0110](./adr/0110-a-new-adr-carries-the-four-sections-of-the-adr-template-as-headings.md)
   — every ADR added after this one carries the template's four
   sections as `##` headings, further sections allowed; ADRs already
@@ -1057,7 +905,7 @@ ADRs:
   GRN, the audience Garam signs, after its predecessor exits, and
   outbox entries under the earlier ID are set aside and left in place;
   unbuilt; the attach mode is superseded by 0328, and direct
-  placement's admission stands
+  placement's admission stands; superseded by 0337
 - [0112](./adr/0112-promotions-run-on-github-hosted-runners-and-no-ci-job-moves-to-aurora.md)
   — a pull request into `dev` is verified by the PM's local run and a
   promotion by the GitHub workflows on hosted `ubuntu-24.04`; no job
@@ -1074,7 +922,7 @@ ADRs:
   ADR-0103's visual system stays; unbuilt, and the API for explaining
   access and the source of Home's feed and the timeline are open;
   supersedes 0103 in part; its Members list and its sidebar are
-  superseded by 0116
+  superseded by 0116; server-side
 - [0114](./adr/0114-every-machine-credential-issuance-renewal-and-refusal-is-an-audit-event-read-on-the-subjects-own-read.md)
   — every issuance, renewal and refusal of an operator's or a
   supervisor's certificate or credential, an operator enrollment token
@@ -1093,7 +941,7 @@ ADRs:
   Settings, with People and Bots two lists; a page explains only
   what is not self-evident, a consequence lives in the dialog that
   confirms it, and a page has one primary action; supersedes 0113 in
-  part; its sidebar is superseded by 0204
+  part; its sidebar is superseded by 0204; server-side
 - [0117](./adr/0117-garam-keeps-no-legacy-path-no-live-deployment-uses.md)
   — garam keeps no legacy path no live deployment uses: a policy is
   deleted rather than archived; the operator enrollment token and
@@ -1127,7 +975,8 @@ ADRs:
 - [0121](./adr/0121-garam-drops-the-retired-certificate-authorities-and-the-deletion-preview-stops-naming-one.md)
   — garam drops the retired `certificate_authorities` table by a
   migration with no down, and the organization deletion preview stops
-  naming a certificate authority; supersedes 0118's kept-rows clause
+  naming a certificate authority; supersedes 0118's kept-rows clause;
+  server-side
 - [0122](./adr/0122-the-cli-derives-a-command-for-every-browser-api-operation-and-writes-a-secret-to-a-file-alone.md)
   — the CLI derives a command for every browser API operation from
   `api/openapi.yaml`, with one grammar, output contract and set
@@ -1162,18 +1011,20 @@ ADRs:
   organization's key, and routes by `typesafe/jev-router`; not yet
   built; supersedes 0036 in part, on where a provider key may be held;
   superseded in part by 0190, on the single endpoint, the token and
-  the migration
+  the migration; server-side
 - [0127](./adr/0127-cowork-is-a-service-where-people-and-agents-co-edit-message-and-work-through-tools-an-ai-can-use.md)
   — cowork is one Go binary serving pages co-edited through Yjs,
   messages, tasks and artifacts to a pluggable web app, a CLI and an
   MCP server; it asks the platform who a caller is and what it may do,
   and keeps the rest behind ports; not yet built; its client commands
-  and `cowork mcp` are superseded by 0133; superseded by 0245
+  and `cowork mcp` are superseded by 0133; superseded by 0245;
+  server-side
 - [0128](./adr/0128-a-cowork-channels-participants-narrow-what-the-platform-allows-and-grant-nothing.md)
   — a cowork channel's participant list only narrows: reading or
   posting needs the platform's allow and, for a private channel or a
   direct message, a place on the list; supersedes 0127 in part, on
-  keeping a list; superseded in part by 0215; superseded by 0245
+  keeping a list; superseded in part by 0215; superseded by 0245;
+  server-side
 - [0129](./adr/0129-cowork-acts-in-each-organization-as-a-principal-the-platform-issues-with-it-proving-one-deployment-key.md)
   — each organization has one cowork principal,
   `grn:<org>/iam/service/cowork`, written with the organization;
@@ -1192,24 +1043,26 @@ ADRs:
   membership from an entity store its owners feed; not yet built;
   supersedes 0002, 0003, 0007, 0008, 0025 and 0038 in part; tenant
   isolation's form and the role templates' scopes are superseded by
-  0137, §3's one schema file by 0143 and §4's last clause by 0144
+  0137, §3's one schema file by 0143 and §4's last clause by 0144;
+  server-side
 - [0131](./adr/0131-the-session-cookie-is-host-only-and-the-site-hands-a-sign-in-to-another-app-by-a-one-time-code.md)
   — the session cookie stays host-only to each app; a person signs in
-  on `site-web/`, and another app is handed a session of its own by a
-  one-time code the site issues and the app redeems on its own host,
-  bound to a state the app holds; signing out on any host ends the
-  sign-in on all of them; the site redirects `/console/*` to the
-  console's origin; decision 2's return path is superseded by 0135
+  on garam-server's `site-web/`, and another app is handed a session of
+  its own by a one-time code the site issues and the app redeems on its
+  own host, bound to a state the app holds; signing out on any host ends
+  the sign-in on all of them; the site redirects `/console/*` to the
+  console's origin; decision 2's return path is superseded by 0135;
+  server-side
 - [0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)
   — a top-level folder is a service's own tree, an executable unit
-  named `<service>-<surface>` (`platform-web/`, `site-web/`,
-  `cowork-web/`, `platform-cli/`), or a supporting responsibility; a
-  code library more than one unit links sits under `lib/`, named for
-  what it is; an SDK is generated from its service's published API, and
-  a client unit reaches a server only through it; supersedes 0120 in
-  part, on where the commands live, and 0125 in part, on the root's
-  layout; the platform's client alone and `lib/clisession` as a
-  library are superseded by 0133
+  named `<service>-<surface>` (garam-server's `platform-web/`,
+  garam-server's `site-web/`, `cowork-web/`, `platform-cli/`), or a
+  supporting responsibility; a code library more than one unit links
+  sits under `lib/`, named for what it is; an SDK is generated from its
+  service's published API, and a client unit reaches a server only
+  through it; supersedes 0120 in part, on where the commands live, and
+  0125 in part, on the root's layout; the platform's client alone and
+  `lib/clisession` as a library are superseded by 0133
 - [0133](./adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md)
   — `garam` is the one client CLI, built from `garam-cli/`, named for
   the product as an exception to 0132's `<service>-<surface>`; it
@@ -1229,18 +1082,19 @@ ADRs:
   garamsh/aurora#711 creates it; supersedes 0097, 0093's repository URI
   and 0039's names and image count; superseded in part by 0150 and,
   for the release tag's form, by 0157
-  (§Decision 5, on the site baking the address)
+  (§Decision 5, on the site baking the address); server-side
 - [0135](./adr/0135-the-site-hands-a-sign-in-to-a-fixed-list-of-apps-and-cowork-shares-one-host-split-by-path.md)
   — the site hands a sign-in to a fixed list of apps, the console and
   cowork, named by identifier and never by origin; a return path is a
   path on the chosen app, under a per-app rule; cowork's server and web
   app share `cowork.garam.sh`, split by path at the gateway; supersedes
-  0131 in part, on decision 2's return path; its list of apps, now the console alone, and cowork's host are superseded by 0245
+  0131 in part, on decision 2's return path; its list of apps, now the
+  console alone, and cowork's host are superseded by 0245; server-side
 - [0136](./adr/0136-a-pending-invitation-is-listed-by-an-id-that-admits-no-one-and-revoking-deletes-it.md)
   — an invitation carries a random `id` that admits no one, by which
   the organization lists the pending ones and revokes one on
   `iam:org.invite`; revoking deletes the row, so its token is answered
-  as an unknown one, and a spent invitation is not revoked
+  as an unknown one, and a spent invitation is not revoked; server-side
 - [0137](./adr/0137-tenant-isolation-is-membership-and-the-policy-engine-fails-closed-on-any-evaluation-error.md)
   — tenant isolation is `principal in resource.org.members`, read from
   a group of each organization's members that no team or project sits
@@ -1248,18 +1102,18 @@ ADRs:
   transitive; any evaluation error is a deny; a role template's
   principal scope is `principal in ?principal`, and organization roles
   and team or project roles are two template sets; supersedes 0130 in
-  part
+  part; server-side
 - [0138](./adr/0138-a-caller-of-the-policy-service-presents-a-short-lived-signed-token-and-owners-write-entities-through-a-sequenced-rpc.md)
   — a caller of `policy/` presents a JWT signed by the platform, with
   the audience `policy` and at most five minutes to live, verified
   offline against a JWKS file of one or two RS256 keys; an owner writes
   entities through `ApplyEntityChanges`, whose per-entity sequence makes
-  a replayed or reordered delivery a no-op (#1689)
+  a replayed or reordered delivery a no-op (#1689); server-side
 - [0139](./adr/0139-an-open-cowork-websocket-is-asked-again-within-a-stated-bound.md)
   — an open cowork WebSocket asks the platform again every 30 seconds
   and closes within 40 of a refusal, with a code the client reads; a
   platform that cannot be reached closes nothing; supersedes 0129 in
-  part, on §7's last sentence; superseded by 0245
+  part, on §7's last sentence; superseded by 0245; server-side
 - [0140](./adr/0140-owners-feed-the-policy-service-from-a-dirty-set-of-entities-read-at-delivery-and-a-caller-is-a-closed-list-of-services.md)
   — a caller of `policy/` is one of a closed list of services read from
   its token's `sub`, `platform` alone until cowork calls, and it writes
@@ -1272,14 +1126,14 @@ ADRs:
   owns a type is superseded by 0143, and the feed's "off by default" by
   0146
 - [0141](./adr/0141-garam-is-an-oidc-issuer-that-exchanges-sessions-for-audience-bound-tokens-and-services-call-the-policy-service-directly.md)
-  — garam is an OIDC and OAuth issuer inside `platform/` that exchanges
-  a CLI session or a bot's token (RFC 8693) for a JWT of at most 300
-  seconds bound to one service from a closed static list, with an
-  introspection endpoint (RFC 7662) beside offline verification by the
-  JWKS of ADR-0138's signer; services call the policy service directly,
-  each owning a Cedar namespace and feeding its own entities; codehub
-  is the worked example; built: the issuer, the exchange of a CLI
-  session and introspection (#1757) and cowork's direct calls, in
+  — garam is an OIDC and OAuth issuer inside garam-server's `platform/`
+  that exchanges a CLI session or a bot's token (RFC 8693) for a JWT of
+  at most 300 seconds bound to one service from a closed static list,
+  with an introspection endpoint (RFC 7662) beside offline verification
+  by the JWKS of ADR-0138's signer; services call the policy service
+  directly, each owning a Cedar namespace and feeding its own entities;
+  codehub is the worked example; built: the issuer, the exchange of a
+  CLI session and introspection (#1757) and cowork's direct calls, in
   cowork (#1758), unbuilt: the exchange of a bot's browser token
   and the direct calls of every other service; supersedes 0127
   in part, on §5, and 0140 in part, on §2; the GRN forms of its
@@ -1307,7 +1161,7 @@ ADRs:
   supersedes 0130 in part, on
   §3's one schema file, 0140 in part, on §2's table of who owns a
   type, and 0141 in part, on §5 and §13; item 3's separator and group
-  spelling are superseded by 0145
+  spelling are superseded by 0145; server-side
 - [0144](./adr/0144-an-organization-may-write-permit-policies-over-resources-inside-itself.md)
   — an organization may write `permit` policies beside its role links
   and `forbid` guardrails, each scoped at the write to resources inside
@@ -1326,7 +1180,7 @@ ADRs:
   holds; a role group is `role-<name>`, the one id with no dot; writing
   a `permit` is `iam:permit.write`; built (#1783); supersedes 0143 in
   part, on item 3's separator and group spelling, and 0144 in part, on
-  item 7's action name
+  item 7's action name; server-side
 - [0146](./adr/0146-the-platform-decides-through-the-policy-service-which-stores-an-organizations-policies-and-holds-its-role-links.md)
   — the platform's browser and machine listeners decide through the
   policy service alone, `garam serve authz` and its tables removed and
@@ -1344,7 +1198,8 @@ ADRs:
   per operation (#1805) and serves the write (#1822), and the platform
   feeds an operator's operations and its place among its organization's
   members (#1891); supersedes 0140
-  in part, on the feed's "off by default" and its entities alone
+  in part, on the feed's "off by default" and its entities alone;
+  server-side
 - [0147](./adr/0147-a-message-between-two-consenting-organizations-is-tenant-isolations-one-exception.md)
   — a message between two bots of two organizations is tenant
   isolation's one exception, where each organization's `consents`
@@ -1367,7 +1222,7 @@ ADRs:
   record beyond; an organization's owners and administrators read them
   on `iam:audit.read`; built in the policy service (#1785), and the
   platform's relay of the read and the console's and the CLI's view of
-  it by ADR-0176; supersedes nothing
+  it by ADR-0176; supersedes nothing; server-side
 - [0149](./adr/0149-codehub-is-a-service-of-the-policy-service-whose-repositories-are-entities-and-whose-paths-are-context.md)
   — codehub is a service of the policy service: a `Codehub` manifest
   with the entity `Codehub::Repo`, named `grn:<org>/codehub/repo/<id>`
@@ -1381,7 +1236,8 @@ ADRs:
   repositories fed through an outbox with a sequence per entity; a
   runner as an `Iam::Bot` codehub registers; accepted, built in the
   policy service (#1815), not in codehub, its outbox or the runner;
-  supersedes 0141 in part, on its codehub example's answers 4 and 5
+  supersedes 0141 in part, on its codehub example's answers 4 and 5;
+  server-side
 - [0150](./adr/0150-a-web-image-reads-the-api-address-when-it-starts-and-a-published-image-is-bound-to-no-release-name.md)
   — a web image reads the API address when it starts: the `/api/*`
   rewrite is made in each app's `proxy.ts` from `GARAM_API_URL`, no
@@ -1390,7 +1246,7 @@ ADRs:
   `chart-rewrite` is removed; a release publishes six images (eight
   from 0156 to 0158, six again since 0158); supersedes
   0056 in full, 0039's bound-to-one-API-URL consequence and 0134's
-  site-bakes-the-address sentence
+  site-bakes-the-address sentence; server-side
 - [0151](./adr/0151-the-gaon-operator-is-a-service-here-that-runs-each-managed-agent-as-one-microvm.md)
   — the gaon operator is a service here that runs each managed bot as
   one MicroVM: a `gaon-operator/` folder with its own module and image,
@@ -1407,9 +1263,10 @@ ADRs:
   by a login where renewal is refused or a served token is answered
   403; gaon serves the token request only and has decided, not built,
   the file's writer, discovery and key set; accepted, built in
-  `platform/internal/message/transit`; superseded in part by ADR-0170
-  (the gaon-specific deployment clause and the consequence on
-  deployment-contract.md's gaon pointer); supersedes nothing
+  garam-server's `platform/internal/message/transit`; superseded in part
+  by ADR-0170 (the gaon-specific deployment clause and the consequence
+  on deployment-contract.md's gaon pointer); supersedes nothing;
+  server-side
 - [0153](./adr/0153-the-gaon-guest-runs-as-root-and-its-supervisor-drops-each-program-to-the-account-it-needs.md)
   — the gaon guest's MicroVM runs as `0:0` and its supervisor drops the
   runtime and the adapter to 65532 with no capability and keeps the
@@ -1434,9 +1291,10 @@ ADRs:
   — garam ships a second Helm chart, `garam-gaon`, that renders the gaon
   kinds of deployment-gaon.md and nothing else, with migrations held
   before services by a required `stage` value that gives two renders,
-  and checked in `make -C deploy/charts ci` against the settings the
-  source reads and a list of the fields gaon's files name; superseded
-  by ADR-0170 (`deploy/charts/garam-gaon/` is deleted)
+  and checked in garam-server's `make -C deploy/charts ci` against the
+  settings the source reads and a list of the fields gaon's files name;
+  superseded by ADR-0170 (garam-server's `deploy/charts/garam-gaon/` is
+  deleted); server-side
 - [0156](./adr/0156-a-release-publishes-eight-images-and-a-pull-request-builds-the-guest-only-to-its-build-stage.md)
   — a release publishes eight images, the six and `garam/gaon-operator`
   and `garam/gaon-guest`, all or none; the guest reads three private
@@ -1462,10 +1320,10 @@ ADRs:
   pull request, after
   garamsh/garam-agent-operator holds it at a commit passing its own
   checks, and CI builds and tests the module until then;
-  `deploy/charts/garam-gaon` stays; accepted, built in `release.yml`
-  and `tooling/image-build.sh`; supersedes 0156 in full and 0151 in
-  part; superseded in part by ADR-0170 (item 3's handover condition
-  and item 4, which kept the chart)
+  garam-server's `deploy/charts/garam-gaon` stays; accepted, built in
+  `release.yml` and `tooling/image-build.sh`; supersedes 0156 in full
+  and 0151 in part; superseded in part by ADR-0170 (item 3's handover
+  condition and item 4, which kept the chart)
 - [0159](./adr/0159-role-links-follow-the-entities-in-one-pass-the-platforms-tables-win-a-failed-write-and-a-request-finishes-its-work-before-it-waits.md)
   — a role link is delivered in the same pass and transaction as the
   entities, after them, ordered by its policy's name and not under a
@@ -1486,7 +1344,7 @@ ADRs:
   request is answered at once, 503 with the reason `change_refused`
   and the stored resource; accepted, built (#1882, first half);
   extends 0140 item 11 to a role link and supersedes 0159 in part, on
-  item 2 for a link refused for good
+  item 2 for a link refused for good; server-side
 - [0161](./adr/0161-the-platform-alone-writes-under-the-identifiers-of-a-members-role-links-and-only-that-members-link.md)
   — the identifiers opening `link-owner-`, `link-admin-` or
   `link-member-` are reserved to the platform's link of one member:
@@ -1496,7 +1354,8 @@ ADRs:
   accepted only for a policy whose every version is that link; every
   refusal is `PERMISSION_DENIED`, which ADR-0160 sets aside, and a
   writer's is recorded as a denial; no migration; accepted, built
-  (#1882, second half); supersedes 0146 in part; extended by 0163
+  (#1882, second half); supersedes 0146 in part; extended by 0163;
+  server-side
 - [0162](./adr/0162-a-groups-and-a-projects-roles-reach-the-policy-service-as-scoped-links-the-platform-writes-and-a-users-direct-roles-are-removed.md)
   — a group's and a project's roles are written as scoped role links
   under ADR-0163's identifier, from a third kind of mark,
@@ -1507,7 +1366,7 @@ ADRs:
   group or project are one operation; creating, updating and deleting
   a group or a project wait on the mark; a user's direct roles are
   removed with migration 000079; accepted, built (#1896); supersedes
-  0146 in part, on inventory row 2, and extends 0159 item 4
+  0146 in part, on inventory row 2, and extends 0159 item 4; server-side
 - [0163](./adr/0163-the-platform-alone-writes-under-the-identifier-of-the-scoped-link-it-derives-from-a-groups-or-a-projects-roles.md)
   — the identifiers opening `link-scoped-` are reserved to the scoped
   link the platform derives from a group's or a project's roles,
@@ -1517,7 +1376,7 @@ ADRs:
   principals or resources share one; only the caller `platform` with
   no writer creates there, and only a team's or a project's link on
   itself; every other rule of 0161 holds for it; no migration;
-  accepted, built (#1898); extends 0161
+  accepted, built (#1898); extends 0161; server-side
 - [0164](./adr/0164-the-policy-service-decides-a-supervisors-activation-of-the-agent-it-holds.md)
   — the policy service decides a supervisor's activation of the bot
   it holds: `Iam::Supervisor in [OrgMembers, Org]` carries an optional
@@ -1525,7 +1384,7 @@ ADRs:
   `iam:bot.activate` alone, and the system policy
   `supervisor-bot-activate` permits it where the resource is that
   bot; no `permit` of an organization reaches it; accepted, built in
-  the policy service (#1905); corrects row 6 of 0146's inventory
+  the policy service (#1905); corrects row 6 of 0146's inventory; superseded by 0337
 - [0165](./adr/0165-every-request-that-changes-a-fed-entity-answers-after-its-delivery-by-the-marks-its-own-write-raised.md)
   — every request whose write raises an outbox mark waits on those
   marks, read by their kind's state function under one bound and
@@ -1535,7 +1394,8 @@ ADRs:
   the bound, and a repeat one does not wait, nor does a replacement of
   a bot; the machine listener
   waits through a gate that observes the outbox with no loop, with no
-  new setting; accepted, built (#1909); extends 0159 and 0162
+  new setting; accepted, built (#1909); extends 0159 and 0162;
+  server-side
 - [0166](./adr/0166-a-cowork-create-or-delete-answers-after-the-policy-service-holds-the-change.md)
   — a cowork create, and a page's delete, wait on the mark of each
   entity they wrote (a deleted page's subtree too), after its commit, by a wrapper under the HTTP
@@ -1543,7 +1403,8 @@ ADRs:
   the stored entity at the bound; an update, a read and a write
   through a page's sync connection do not wait, since the service
   holds nothing they change; accepted, built (#1919); applies 0165 to
-  cowork, narrowed to creates and a page's delete; superseded by 0245
+  cowork, narrowed to creates and a page's delete; superseded by 0245;
+  server-side
 - [0167](./adr/0167-the-policy-service-names-a-refusal-for-a-principal-the-action-does-not-apply-to-and-the-client-reads-it-as-a-denial.md)
   — a question whose principal type the action does not apply to is
   refused with its own cause, `PRINCIPAL_NOT_APPLICABLE` in a
@@ -1572,13 +1433,13 @@ ADRs:
   stored; the platform names the policy, answers the service's refusal,
   and refuses a role link it derives from a membership; the old
   `/policies*` routes remain until round 11; accepted, built (#1969);
-  builds ADR-0146 item 3
+  builds ADR-0146 item 3; server-side
 - [0170](./adr/0170-garam-carries-no-gaon-integration-and-gaon-operator-leaves-without-a-handover.md)
   — garam carries no gaon integration: `gaon-operator/`,
-  `deploy/charts/garam-gaon/`, the pair-run harness and the documents
-  describing a gaon deployment are deleted, gaon having been
-  discontinued on 2026-11-13, without the handover ADR-0158 waited for;
-  accepted, built (#1946); supersedes 0151, 0153, 0154 and 0155 in
+  garam-server's `deploy/charts/garam-gaon/`, the pair-run harness and
+  the documents describing a gaon deployment are deleted, gaon having
+  been discontinued on 2026-11-13, without the handover ADR-0158 waited
+  for; accepted, built (#1946); supersedes 0151, 0153, 0154 and 0155 in
   whole, 0158 in part (item 3's condition and item 4) and 0152 in
   part (its gaon-specific deployment clause and one consequence; the
   login mechanism stands)
@@ -1606,7 +1467,7 @@ ADRs:
   either, in a plain Cedar text editor that shows the service's
   message; a new version is stored and not the default; each write is
   offered unless the server denies it; accepted, built (#1980); builds
-  ADR-0169
+  ADR-0169; server-side
 - [0174](./adr/0174-the-explanation-comes-from-the-policy-service-the-old-policy-endpoints-go-and-the-parity-matrix-is-retired.md)
   — `explainPermission` is the service's `Evaluate` as a probe and
   names the role link, guardrail, permit or system policy its reasons
@@ -1618,7 +1479,7 @@ ADRs:
   — `Evaluate` and `Evaluations` take `without_permits`, leaving the
   organization's `permit`s out as `PermitRight::ask` does, through one
   function the write and the option share; the HTTP binding does not
-  carry it; accepted, built (#1983); builds ADR-0172 item 6
+  carry it; accepted, built (#1983); builds ADR-0172 item 6; server-side
 - [0176](./adr/0176-the-platform-relays-the-policy-services-audit-record-to-the-console-and-the-cli.md)
   — `listAuditRecords` relays the policy service's `ListAuditRecords`
   as the signed-in user, newest first and paged, the service deciding
@@ -1628,8 +1489,8 @@ ADRs:
   (#1991); builds ADR-0148
 - [0177](./adr/0177-the-earlier-policy-engine-its-serve-command-its-protobuf-module-and-its-tables-are-removed.md)
   — the earlier policy engine is removed: `garam serve authz`,
-  `platform/internal/authz`, the protobuf module and its `buf`
-  configuration, the settings only they read, and the tables
+  garam-server's `platform/internal/authz`, the protobuf module and its
+  `buf` configuration, the settings only they read, and the tables
   `policies`, `policy_versions` and `policy_attachments` by migration
   000081, reversible empty; accepted, built (#2000); builds ADR-0146
   item 1; supersedes 0003 in part
@@ -1639,7 +1500,7 @@ ADRs:
   rolls rather than recreates, the policy client detects a lost Node
   by keepalive, and the measurable run for #2012 is defined; proposed,
   not built (#2015); supersedes the "replica safety above one is not
-  established" position of the deployment contract
+  established" position of the deployment contract; server-side
 - [0179](./adr/0179-garam-renames-agent-to-bot-and-agent-means-the-harness.md)
   — garam renames the managed resource from "agent" to "bot" in all
   new API resource names, the console, IAM GRN types and
@@ -1660,7 +1521,7 @@ ADRs:
   `garam/charts/garam` under the release version, in a job the release
   does not wait for, and a consumer pins it by digest; accepted, built
   (#2033); supersedes ADR-0042 in part on whether a release publishes the
-  chart and how a consumer pins it
+  chart and how a consumer pins it; server-side
 - [0184](./adr/0184-a-connected-cluster-is-a-machine-identity-that-registers-once-with-a-one-time-token-and-a-key-it-generates.md)
   — a connected cluster is a machine identity,
   `grn:<org>/iam/cluster/<id>`, that registers once by spending a
@@ -1823,7 +1684,7 @@ ADRs:
   the platform's send and change events on `iam:audit.read`, which the
   policy service decides; the policy service's records going with
   their organization is built (ADR-0148's trigger); accepted, built
-  (#2098)
+  (#2098); server-side
 - [0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)
   — the desktop app is `garam-desktop/`, a Wails v3 application with a
   Go core: its two paths, the daemon's interface 12 and garam's public
@@ -1841,7 +1702,8 @@ ADRs:
   `iam:bot.read`; `agent` merges into the `bot` package; only the
   machine routes and the token lifetime setting keep deprecated
   aliases; token prefixes and `Garam-Execution` stay; accepted
-  (#2156), built by #2159 to #2161; decision 5 superseded by 0330
+  (#2156), built by #2159 to #2161; decision 5 superseded by 0330;
+  server-side
 - [0204](./adr/0204-the-console-menu-is-home-projects-bots-and-people-and-teams-and-the-rest-sits-in-organization-settings.md)
   — the sidebar is Home, Projects, Bots and People & teams, and
   Organization settings holds Places, Apps, Permissions, App access
@@ -1864,7 +1726,7 @@ ADRs:
   — a platform app's server URL and audience are the platform's
   configuration, registered in each organization whose installation of
   the app is not revoked; no table and no per-organization write;
-  accepted, built in part (#2190)
+  accepted, built in part (#2190); server-side
 - [0208](./adr/0208-a-platform-apps-public-keys-are-read-from-the-jwks-url-it-publishes-and-the-keys-file-stays-for-an-app-with-none.md)
   — a platform app's public keys are read from the https JWKS URL set
   for its slug, cached at most an hour; the keys file stays for a slug
@@ -1904,7 +1766,7 @@ ADRs:
   pages extended into documents, the mention as the only call with a
   receipt and a work record, a bot's token on `/mcp`, and channels and
   tasks migrated; accepted, not yet built; supersedes 0127 and 0128 in
-  part; superseded by 0245
+  part; superseded by 0245; server-side
 - [0216](./adr/0216-the-desktop-apps-linux-artifacts-include-an-arch-package.md)
   — the desktop app's Linux artifacts include an Arch package, a
   `.pkg.tar.zst` built beside the `.deb`, the `.rpm` and the AppImage,
@@ -1964,7 +1826,7 @@ ADRs:
   reader, over Starred bots, Settings and the account; Settings holds
   every other section in one list; supersedes 0204 in part; accepted,
   built (#2460); its Chat and Documents entries are superseded by 0245
-  and its sidebar by 0260
+  and its sidebar by 0260; server-side
 - [0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — a PC joins an organization of the signed-in garam.sh account as one
   row of its hub, which stays this PC's: a representative bot (the
@@ -2064,7 +1926,7 @@ ADRs:
   form-post callback answers 303 to the `GET` callback, which carries
   the `SameSite=Lax` cookies, with the posted name in a cookie bound to
   the state; its subjects are `apple-` and a hash of Apple's, which no
-  other provider may assert; accepted, built (#2515)
+  other provider may assert; accepted, built (#2515); server-side
 - [0238](./adr/0238-a-canvas-keeps-the-bytes-of-its-images-in-the-hubs-database-and-the-hub-draws-them-as-data-images.md)
   — a canvas's images are rows of `canvas_images` in `hub.db` (png, jpeg,
   gif, webp; 2 MiB an image, 32 and 16 MiB a canvas), put by whoever edits
@@ -2078,7 +1940,7 @@ ADRs:
   — the chart runs `garam policy-feed ensure` as a post-install and
   post-upgrade hook, so the feed is on after install, upgrade and
   restore, and `status` reads it; refines 0140 §10; accepted, built
-  (#2198)
+  (#2198); server-side
 - [0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)
   — members are changed by role change, removal, leave and ownership
   transfer under the actions an administrator and an owner already hold;
@@ -2089,11 +1951,11 @@ ADRs:
   — a bot's `provisioning_since` and `runtime_since` and an
   `bot_events` table are kept by a trigger on `bots` and move only
   when a state changes; `listBotEvents` answers the latest, newest
-  first; accepted, built (#2206)
+  first; accepted, built (#2206); server-side
 - [0244](./adr/0244-an-agents-event-history-is-kept-to-its-newest-hundred-and-stamped-by-the-database-clock.md)
   — the trigger of 0243 stamps a change with the database's clock, not
   the writer's `updated_at`, and keeps a bot's newest 100 events;
-  refines 0243 items 1 and 5; accepted, built (#2206)
+  refines 0243 items 1 and 5; accepted, built (#2206); server-side
 - [0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)
   — cowork is removed from the repository and Documents, chat and mail
   take its role: the site hands a sign-in to the console alone, the
@@ -2193,12 +2055,12 @@ ADRs:
   completes 0251 decisions 9 and 12; accepted (#2775; desktop #2776,
   #2781)
 - [0256](./adr/0256-platform-web-takes-its-language-from-one-cookie-then-the-browser-and-words-its-screens-from-one-catalogue.md)
-  — platform-web takes its language from the `garam-locale` cookie, then
-  `Accept-Language`, then English, and words its screens from one
-  catalogue of English and Korean keys in the desktop's style; the
-  account menu sets the cookie; the registered-bot screens are the first
-  words in it; accepted, built in part (#2779; the rest of the console
-  is #2793)
+  — garam-server's console takes its language from the `garam-locale`
+  cookie, then `Accept-Language`, then English, and words its screens
+  from one catalogue of English and Korean keys in the desktop's style;
+  the account menu sets the cookie; the registered-bot screens are the
+  first words in it; accepted, built in part (#2779; the rest of the
+  console is #2793); server-side
 - [0257](./adr/0257-an-organization-asks-a-member-to-create-a-bot-and-an-acceptance-creates-it-as-the-organizations-own-agent.md)
   — an organization asks a member to create a bot with a SOUL it
   writes once; the member reads it and accepts or refuses; accepting
@@ -2230,7 +2092,7 @@ ADRs:
   account, and a list column that opens on the organization's menu
   (Bots, People, Admin for administrators) and drills into the entry
   chosen; the resizable sidebar, the reorderable menu and the stars go;
-  supersedes 0224 in part; accepted (#2809)
+  supersedes 0224 in part; accepted (#2809); server-side
 - [0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)
   — the desktop shell is a rail of spaces (the core's current
   organization), a column that drills from a space's menu to a list, a
@@ -2289,7 +2151,7 @@ ADRs:
   — Admin lists Overview, Members, Bots and Requests, each a section of
   its own, and People is a directory of the organization's people and
   bots; Overview shows only what the API answers; amends 0260; accepted
-  (#2809)
+  (#2809); server-side
 - [0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
   — the Store is an icon on both rails opening a shop window, a product,
   an order and my orders; the desktop's organization Products screen is
@@ -2304,7 +2166,7 @@ ADRs:
   — an organization has a chat between its members and bots, kept per
   organization and read with `iam:chat.read`; a direct message is seen
   by its two participants alone; the console lists Chat first in the
-  menu; amends 0260; accepted (#2816)
+  menu; amends 0260; accepted (#2816); server-side
 - [0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
   — an order carries attached documents and result files kept behind
   `product.Market`, a product a kind and a duration, a product's page its
@@ -2372,12 +2234,12 @@ ADRs:
   — an organization keeps its Cowork as a tree of typed nodes in
   drawers three deep, each drawer a schema for what it holds, with a
   trash, the bots' memory, a version per change, scoped search and a
-  size limit; extends 0277; accepted (#2881)
+  size limit; extends 0277; accepted (#2881); server-side
 - [0288](./adr/0288-an-organization-pins-cowork-nodes-reads-its-whole-tree-at-once-and-the-web-console-draws-its-cowork.md)
   — an organization pins Cowork nodes, reads its whole tree at once, and
   the web console draws its Cowork as mockup 14 does: the tree, pins,
   trash and memory in the list column, the root drawer as home;
-  extends 0287; accepted (#2884)
+  extends 0287; accepted (#2884); server-side
 - [0289](./adr/0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)
   — the desktop's Inbox holds messages, a thread for each counterpart,
   and notifications that point to where something happened, what needs
@@ -2601,7 +2463,7 @@ ADRs:
   approval, spending and supervisor credential a member's PC enrolls
   with (0315) and direct placement's admission stay, and so do the
   machine routes #2127 named; supersedes 0085, 0087 and 0089, and 0082
-  and 0111 in part; accepted (#2588)
+  and 0111 in part; accepted (#2588); superseded in part by 0337
 - [0329](./adr/0329-every-list-of-the-browser-api-pages-by-pagesize-and-an-opaque-pagetoken-naming-its-last-entrys-sort-value-and-id.md)
   — every paged list of the browser API takes `pageSize` and an opaque
   `pageToken` and answers `nextPageToken`; the token names the last
@@ -2649,3 +2511,11 @@ ADRs:
   assignee answers by default, the writer where it is assigned to no
   one; mine is unchanged; supersedes 0294 decision 2 and 0295
   decision 6 in part; accepted (#2916)
+- [0337](./adr/0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)
+  — garam keeps no standalone host's supervisor: the organization's
+  lists of host approvals and supervisors, their withdrawal and
+  revocation, `exchangeToken`, the supervisor's credential and `garam_st_` tokens
+  go with no alias, and garam-server drops their tables; a bot a
+  supervisor held stays fenced, recorded credential events stay
+  readable, and the policy manifests follow (#3081); supersedes 0082,
+  0111 and 0164, and 0100 and 0328 in part; accepted (#3062)

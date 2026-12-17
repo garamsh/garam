@@ -14,7 +14,7 @@ Drafted for #1979, which reserves this number, under #1796. It builds
 the list filter's share of
 [ADR-0146](./0146-the-platform-decides-through-the-policy-service-which-stores-an-organizations-policies-and-holds-its-role-links.md),
 which ADR-0171 item 6 left on the platform's engine.
-[authz.md](../authz.md) and [api-surface.md](../api-surface.md) state
+garam-server's `authz.md` and [api-surface.md](../api-surface.md) state
 the rule beside the code it governs.
 
 ## Context

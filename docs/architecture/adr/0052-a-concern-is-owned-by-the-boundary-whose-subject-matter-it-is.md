@@ -31,7 +31,7 @@ say what owning is.
 `internal/listfilter` is where the omission has to be paid for. `#786`
 settled its count at two — `org` and `agent`, with `internal/api` a
 delivery surface and not counted — which is under the threshold, while
-[domains.md](../domains.md) recorded it as earning its place. The row
+garam-server's `domains.md` recorded it as earning its place. The row
 contradicted the rule in its own middle column, and correcting it
 requires knowing where a two-boundary concern goes.
 
@@ -63,7 +63,7 @@ only where it came from, which is exactly the reading in question.
   imports reports zero domain-to-domain edges, against a control of
   `internal/api`, which reaches six of them. The fold would create the
   first.
-- [domains.md](../domains.md) §What a domain is here states the rule
+- garam-server's `domains.md` §What a domain is here states the rule
   that edge would break: domains cooperate through `grn.GRN`, "never
   through each other's concrete types". `Filter` is a concrete type.
 - `90a3898` (`#736`) added `Parse`, which refuses a page the `integer`
@@ -121,7 +121,7 @@ in §Context are what it rests on.
 ## Consequences
 
 - **`internal/listfilter`'s standing is decided by this and not by its
-  count.** [domains.md](../domains.md) §Shared code below the domains
+  count.** garam-server's `domains.md` §Shared code below the domains
   records it that way, as it already does for `internal/wire`, which
   the wire-format carve-out places rather than the count.
 - **A reviewer asks whose subject a shared concern is**, not who had

@@ -289,8 +289,9 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 	return s.writeWorkspace(w, c, t, ws)
 }
 
-// writeWorkspace records ws in the place and answers it. The answer names no model: the Bot's
-// harness reaches its model by the owner's login. It answers the Bot's
+// writeWorkspace records ws in the place and answers it. The answer names the PC's egress gateway's
+// LLM listener where the gateway puts in a model key for the Bot, and no model otherwise: the Bot's
+// harness then reaches its model by the owner's login. It answers the Bot's
 // controller-mode tools at the sockets it serves them at. It links no tool proxy, so it holds no view of
 // a tool with a server: a Bot that declares one waits (WS-1).
 func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
@@ -305,12 +306,16 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 	if err != nil {
 		return err
 	}
+	model, err := modelOf(c, t)
+	if err != nil {
+		return err
+	}
 	if phase == workspace.PhasePending {
 		retryAfter(w, 0)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, access.Workspace{
-		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Tools: tools,
+		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Model: model, Tools: tools,
 	})
 	return nil
 }
@@ -433,9 +438,10 @@ func (s *accessServer) running(ctx context.Context, t target) error {
 }
 
 // tokens answers the session's tokens at a PC: a token of each controller-mode tool the workspace
-// reaches, which the place issues itself (TOK-1, interface 8's CTRL-1), and no model token, since
-// the harness reaches its model by the owner's own login. Elsewhere it answers waiting_for_gateway: the daemon
-// has no model gateway to issue a model token.
+// reaches, which the place issues itself (TOK-1, interface 8's CTRL-1), and, where the PC's egress
+// gateway puts in a model key for the Bot, the key's placeholder as its model token; with none, no
+// model token, since the harness reaches its model by the owner's own login. Elsewhere it answers
+// waiting_for_gateway: the daemon has no model gateway to issue a model token.
 func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) error {
 	var body access.TokensRequest
 	if err := optionalBody(http.MaxBytesReader(w, r.Body, maxFilesBody), &body); err != nil {
@@ -471,6 +477,13 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 		return err
 	}
 	tokens := access.SessionTokens{Tools: map[string]access.Token{}}
+	model, ok, err := gatewayModel(c, t)
+	if err != nil {
+		return err
+	}
+	if ok {
+		tokens.Model = access.Token{Token: model.Placeholder, ExpiresIn: modelKeyLife}
+	}
 	for _, tool := range tools {
 		token, err := s.tools.issue(r.Context(), c, tool.Name)
 		if err != nil {

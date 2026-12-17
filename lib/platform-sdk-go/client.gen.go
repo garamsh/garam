@@ -248,66 +248,6 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
-// Defines values for BotEnrollmentPlacement.
-const (
-	Direct     BotEnrollmentPlacement = "direct"
-	Standalone BotEnrollmentPlacement = "standalone"
-)
-
-// Valid indicates whether the value is a known member of the BotEnrollmentPlacement enum.
-func (e BotEnrollmentPlacement) Valid() bool {
-	switch e {
-	case Direct:
-		return true
-	case Standalone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotEnrollmentListingPlacement.
-const (
-	ListingPlacementDirect     BotEnrollmentListingPlacement = "direct"
-	ListingPlacementStandalone BotEnrollmentListingPlacement = "standalone"
-)
-
-// Valid indicates whether the value is a known member of the BotEnrollmentListingPlacement enum.
-func (e BotEnrollmentListingPlacement) Valid() bool {
-	switch e {
-	case ListingPlacementDirect:
-		return true
-	case ListingPlacementStandalone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotEnrollmentListingState.
-const (
-	EnrollmentExpired   BotEnrollmentListingState = "expired"
-	EnrollmentPending   BotEnrollmentListingState = "pending"
-	EnrollmentSpent     BotEnrollmentListingState = "spent"
-	EnrollmentWithdrawn BotEnrollmentListingState = "withdrawn"
-)
-
-// Valid indicates whether the value is a known member of the BotEnrollmentListingState enum.
-func (e BotEnrollmentListingState) Valid() bool {
-	switch e {
-	case EnrollmentExpired:
-		return true
-	case EnrollmentPending:
-		return true
-	case EnrollmentSpent:
-		return true
-	case EnrollmentWithdrawn:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for BotEventKind.
 const (
 	Provisioning BotEventKind = "provisioning"
@@ -461,63 +401,6 @@ func (e BotRuntimeState) Valid() bool {
 	case BotRuntimeStateDisconnected:
 		return true
 	case BotRuntimeStateUnknown:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotSupervisorIsolation.
-const (
-	SupervisorIsolated         BotSupervisorIsolation = "isolated"
-	SupervisorIsolationUnknown BotSupervisorIsolation = "unknown"
-	SupervisorOnThisPC         BotSupervisorIsolation = "on_this_pc"
-)
-
-// Valid indicates whether the value is a known member of the BotSupervisorIsolation enum.
-func (e BotSupervisorIsolation) Valid() bool {
-	switch e {
-	case SupervisorIsolated:
-		return true
-	case SupervisorIsolationUnknown:
-		return true
-	case SupervisorOnThisPC:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotSupervisorPlacement.
-const (
-	SupervisorPlacementDirect     BotSupervisorPlacement = "direct"
-	SupervisorPlacementStandalone BotSupervisorPlacement = "standalone"
-)
-
-// Valid indicates whether the value is a known member of the BotSupervisorPlacement enum.
-func (e BotSupervisorPlacement) Valid() bool {
-	switch e {
-	case SupervisorPlacementDirect:
-		return true
-	case SupervisorPlacementStandalone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BotSupervisorState.
-const (
-	SupervisorActive  BotSupervisorState = "active"
-	SupervisorRevoked BotSupervisorState = "revoked"
-)
-
-// Valid indicates whether the value is a known member of the BotSupervisorState enum.
-func (e BotSupervisorState) Valid() bool {
-	switch e {
-	case SupervisorActive:
-		return true
-	case SupervisorRevoked:
 		return true
 	default:
 		return false
@@ -2283,7 +2166,7 @@ type AuditRecordPage struct {
 
 // Bot A bot an operator provisioned outside garam. Provisioning state and runtime state are separate facts reported by different parties, and neither substitutes for the other. `assignment` is absent while no operator holds the bot, and `updatedAt` is when a state report last landed — either party's report moves it.
 type Bot struct {
-	// Assignment What holds a bot, at the epoch that binding is on: an operator, or the supervisor of a standalone host (ADR-0082). Every assignment raises the epoch and fences the assignee it replaced.
+	// Assignment What holds a bot, at the epoch that binding is on: an operator (ADR-0337). Every assignment raises the epoch and fences the assignee it replaced.
 	Assignment *BotAssignment `json:"assignment,omitempty"`
 
 	// ContactPublic Whether a bot of another organization may send this bot a message (ADR-0321). False until the organization sets it with `setBotContact`; a message from another organization reaches the bot marked `out_of_org`.
@@ -2359,7 +2242,7 @@ type BotApproval struct {
 	SoulVersion int `json:"soulVersion"`
 }
 
-// BotAssignment What holds a bot, at the epoch that binding is on: an operator, or the supervisor of a standalone host (ADR-0082). Every assignment raises the epoch and fences the assignee it replaced.
+// BotAssignment What holds a bot, at the epoch that binding is on: an operator (ADR-0337). Every assignment raises the epoch and fences the assignee it replaced.
 type BotAssignment struct {
 	// AssigneeGrn Example: grn:acme/iam/operator/field-one
 	AssigneeGrn string `json:"assigneeGrn"`
@@ -2408,66 +2291,6 @@ type BotAvailabilityStatus string
 // BotContact Whether a bot's contact is public (ADR-0321).
 type BotContact struct {
 	Public bool `json:"public"`
-}
-
-// BotEnrollment defines model for BotEnrollment.
-type BotEnrollment struct {
-	BotGrn    string                 `json:"botGrn"`
-	ExpiresAt time.Time              `json:"expiresAt"`
-	HostName  string                 `json:"hostName"`
-	Id        openapi_types.UUID     `json:"id"`
-	Placement BotEnrollmentPlacement `json:"placement"`
-
-	// Spent Whether the host has enrolled with it.
-	Spent         bool   `json:"spent"`
-	SupervisorGrn string `json:"supervisorGrn"`
-}
-
-// BotEnrollmentPlacement defines model for BotEnrollment.Placement.
-type BotEnrollmentPlacement string
-
-// BotEnrollmentListing An approval as listed. `replaces` is present for a replacement; `spentAt` and `epoch` once a host enrolled; `withdrawnAt` once withdrawn.
-type BotEnrollmentListing struct {
-	// ApprovedBy The GRN of the user who approved it.
-	ApprovedBy string    `json:"approvedBy"`
-	BotGrn     string    `json:"botGrn"`
-	CreatedAt  time.Time `json:"createdAt"`
-
-	// Epoch The assignment epoch spending it gave the bot.
-	Epoch     *int                          `json:"epoch,omitempty"`
-	ExpiresAt time.Time                     `json:"expiresAt"`
-	HostName  string                        `json:"hostName"`
-	Id        openapi_types.UUID            `json:"id"`
-	Placement BotEnrollmentListingPlacement `json:"placement"`
-
-	// Replaces The assignment a replacement replaces, exactly as it stands when approved.
-	Replaces      *BotEnrollmentReplacement `json:"replaces,omitempty"`
-	SpentAt       *time.Time                `json:"spentAt,omitempty"`
-	State         BotEnrollmentListingState `json:"state"`
-	SupervisorGrn string                    `json:"supervisorGrn"`
-	WithdrawnAt   *time.Time                `json:"withdrawnAt,omitempty"`
-}
-
-// BotEnrollmentListingPlacement defines model for BotEnrollmentListing.Placement.
-type BotEnrollmentListingPlacement string
-
-// BotEnrollmentListingState defines model for BotEnrollmentListing.State.
-type BotEnrollmentListingState string
-
-// BotEnrollmentPage defines model for BotEnrollmentPage.
-type BotEnrollmentPage struct {
-	Enrollments []BotEnrollmentListing `json:"enrollments"`
-
-	// NextPageToken Reads the next page; absent at the end.
-	NextPageToken *string `json:"nextPageToken,omitempty"`
-}
-
-// BotEnrollmentReplacement The assignment a replacement replaces, exactly as it stands when approved.
-type BotEnrollmentReplacement struct {
-	// AssigneeGrn The supervisor holding the bot now.
-	AssigneeGrn string `json:"assigneeGrn"`
-	BotGrn      string `json:"botGrn"`
-	Epoch       int    `json:"epoch"`
 }
 
 // BotEvent One change of a bot's state.
@@ -2669,43 +2492,6 @@ type BotRuntimeState string
 // BotSoul defines model for BotSoul.
 type BotSoul struct {
 	Soul string `json:"soul"`
-}
-
-// BotSupervisor defines model for BotSupervisor.
-type BotSupervisor struct {
-	BotGrn string `json:"botGrn"`
-
-	// EndedAt When the registration ended; absent while active.
-	EndedAt      *time.Time         `json:"endedAt,omitempty"`
-	EnrollmentId openapi_types.UUID `json:"enrollmentId"`
-	Epoch        int                `json:"epoch"`
-	Grn          string             `json:"grn"`
-	HostName     string             `json:"hostName"`
-
-	// Isolation How the host isolates the bot, as it last reported: `on_this_pc` reaches the PC's files. `unknown` is a host that reported none (ADR-0315).
-	Isolation BotSupervisorIsolation `json:"isolation"`
-
-	// LastActivatedAt The latest activation of the bot at this supervisor's epoch; absent where it never activated.
-	LastActivatedAt *time.Time             `json:"lastActivatedAt,omitempty"`
-	Placement       BotSupervisorPlacement `json:"placement"`
-	RegisteredAt    time.Time              `json:"registeredAt"`
-	State           BotSupervisorState     `json:"state"`
-}
-
-// BotSupervisorIsolation How the host isolates the bot, as it last reported: `on_this_pc` reaches the PC's files. `unknown` is a host that reported none (ADR-0315).
-type BotSupervisorIsolation string
-
-// BotSupervisorPlacement defines model for BotSupervisor.Placement.
-type BotSupervisorPlacement string
-
-// BotSupervisorState defines model for BotSupervisor.State.
-type BotSupervisorState string
-
-// BotSupervisorPage defines model for BotSupervisorPage.
-type BotSupervisorPage struct {
-	// NextPageToken Reads the next page; absent at the end.
-	NextPageToken *string         `json:"nextPageToken,omitempty"`
-	Supervisors   []BotSupervisor `json:"supervisors"`
 }
 
 // BotUsage An organization's month of stops of its bots' workspaces (ADR-0326).
@@ -5663,24 +5449,6 @@ type ListAuditRecordsParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
-// ListBotEnrollmentsParams defines parameters for ListBotEnrollments.
-type ListBotEnrollmentsParams struct {
-	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
-	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-
-	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
-	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
-}
-
-// ListBotSupervisorsParams defines parameters for ListBotSupervisors.
-type ListBotSupervisorsParams struct {
-	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
-	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-
-	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
-	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
-}
-
 // ListBotsParams defines parameters for ListBots.
 type ListBotsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -6991,46 +6759,12 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotEnrollments List the organization's standalone approvals. Requires `iam:bot.read`.
-	//
-	// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
-	//
-	// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
-	//
-	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
-	//
-	// Corresponds with GET /v1/orgs/{org}/bot-enrollments (the `ListBotEnrollments` operationId).
-	ListBotEnrollments(ctx context.Context, org Org, params *ListBotEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// WithdrawBotEnrollment Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
-	//
-	// Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeBotSupervisor`.
-	//
-	// Corresponds with DELETE /v1/orgs/{org}/bot-enrollments/{enrollment} (the `WithdrawBotEnrollment` operationId).
-	WithdrawBotEnrollment(ctx context.Context, org Org, enrollmentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
 	ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListBotSupervisors List the organization's standalone supervisors. Requires `iam:bot.read`.
-	//
-	// Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeBotSupervisor` or by a replacement taking its bot (ADR-0082). Each names its host, its bot, the epoch its enrollment assigned and when its bot last activated at that epoch, absent where it never did.
-	//
-	// No certificate, serial, credential or token is answered. Authorization and paging are `listBotEnrollments`'.
-	//
-	// Corresponds with GET /v1/orgs/{org}/bot-supervisors (the `ListBotSupervisors` operationId).
-	ListBotSupervisors(ctx context.Context, org Org, params *ListBotSupervisorsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RevokeBotSupervisor Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
-	//
-	// Ends the supervisor's registration, the bot's current activation and every unspent approval for that bot, in one transaction under the bot's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the bot's protected writes are refused from its next request, because no activation admits them. The bot, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the bot. A supervisor the organization holds no current registration of answers 404.
-	//
-	// Corresponds with DELETE /v1/orgs/{org}/bot-supervisors/{supervisor} (the `RevokeBotSupervisor` operationId).
-	RevokeBotSupervisor(ctx context.Context, org Org, supervisorSlug string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBotUsage Read the stops of the organization's bots this month. Requires the `member` role.
 	//
@@ -8378,7 +8112,7 @@ type ClientInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -8393,7 +8127,7 @@ type ClientInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -8412,7 +8146,7 @@ type ClientInterface interface {
 	//
 	// A guardrail or a permit is named with its `name` and its `text` only where the caller holds `iam:policy.read` on the organization, the check `getIamPolicy` makes. Every other one is named without them. A guardrail of another organization that denies a message to the caller's is named by its kind alone.
 	//
-	// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes or standalone host approvals run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
+	// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
 	//
 	// The pair is the query's `action`, `resourceType` and `resourceId`, refused with 400 as `checkPermissions` refuses one, and where only one of the last two is given. A caller who is not a member of the organization is refused with 403. A policy service that does not answer is 503.
 	//
@@ -10734,44 +10468,6 @@ func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAudi
 	return c.Client.Do(req)
 }
 
-// ListBotEnrollments List the organization's standalone approvals. Requires `iam:bot.read`.
-//
-// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
-//
-// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
-//
-// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
-//
-// Corresponds with GET /v1/orgs/{org}/bot-enrollments (the `ListBotEnrollments` operationId).
-func (c *Client) ListBotEnrollments(ctx context.Context, org Org, params *ListBotEnrollmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListBotEnrollmentsRequest(c.Server, org, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// WithdrawBotEnrollment Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
-//
-// Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeBotSupervisor`.
-//
-// Corresponds with DELETE /v1/orgs/{org}/bot-enrollments/{enrollment} (the `WithdrawBotEnrollment` operationId).
-func (c *Client) WithdrawBotEnrollment(ctx context.Context, org Org, enrollmentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewWithdrawBotEnrollmentRequest(c.Server, org, enrollmentID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 //
 // A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
@@ -10779,42 +10475,6 @@ func (c *Client) WithdrawBotEnrollment(ctx context.Context, org Org, enrollmentI
 // Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
 func (c *Client) ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotRegistrationsRequest(c.Server, org)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ListBotSupervisors List the organization's standalone supervisors. Requires `iam:bot.read`.
-//
-// Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeBotSupervisor` or by a replacement taking its bot (ADR-0082). Each names its host, its bot, the epoch its enrollment assigned and when its bot last activated at that epoch, absent where it never did.
-//
-// No certificate, serial, credential or token is answered. Authorization and paging are `listBotEnrollments`'.
-//
-// Corresponds with GET /v1/orgs/{org}/bot-supervisors (the `ListBotSupervisors` operationId).
-func (c *Client) ListBotSupervisors(ctx context.Context, org Org, params *ListBotSupervisorsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListBotSupervisorsRequest(c.Server, org, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RevokeBotSupervisor Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
-//
-// Ends the supervisor's registration, the bot's current activation and every unspent approval for that bot, in one transaction under the bot's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the bot's protected writes are refused from its next request, because no activation admits them. The bot, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the bot. A supervisor the organization holds no current registration of answers 404.
-//
-// Corresponds with DELETE /v1/orgs/{org}/bot-supervisors/{supervisor} (the `RevokeBotSupervisor` operationId).
-func (c *Client) RevokeBotSupervisor(ctx context.Context, org Org, supervisorSlug string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRevokeBotSupervisorRequest(c.Server, org, supervisorSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -13831,7 +13491,7 @@ func (c *Client) SetOperatorManager(ctx context.Context, org Org, operatorSlug O
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -13856,7 +13516,7 @@ func (c *Client) CheckPermissionsWithBody(ctx context.Context, org Org, contentT
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -13885,7 +13545,7 @@ func (c *Client) CheckPermissions(ctx context.Context, org Org, body CheckPermis
 //
 // A guardrail or a permit is named with its `name` and its `text` only where the caller holds `iam:policy.read` on the organization, the check `getIamPolicy` makes. Every other one is named without them. A guardrail of another organization that denies a message to the caller's is named by its kind alone.
 //
-// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes or standalone host approvals run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
+// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
 //
 // The pair is the query's `action`, `resourceType` and `resourceId`, refused with 400 as `checkPermissions` refuses one, and where only one of the last two is given. A caller who is not a member of the organization is refused with 403. A policy service that does not answer is 503.
 //
@@ -18267,120 +17927,6 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 	return req, nil
 }
 
-// NewListBotEnrollmentsRequest constructs an http.Request for the ListBotEnrollments method
-func NewListBotEnrollmentsRequest(server string, org Org, params *ListBotEnrollmentsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-enrollments"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.PageSize != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.PageToken != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewWithdrawBotEnrollmentRequest constructs an http.Request for the WithdrawBotEnrollment method
-func NewWithdrawBotEnrollmentRequest(server string, org Org, enrollmentID openapi_types.UUID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "enrollment", enrollmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-enrollments/" + pathParam1
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewListBotRegistrationsRequest constructs an http.Request for the ListBotRegistrations method
 func NewListBotRegistrationsRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -18408,120 +17954,6 @@ func NewListBotRegistrationsRequest(server string, org Org) (*http.Request, erro
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListBotSupervisorsRequest constructs an http.Request for the ListBotSupervisors method
-func NewListBotSupervisorsRequest(server string, org Org, params *ListBotSupervisorsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-supervisors"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.PageSize != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.PageToken != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewRevokeBotSupervisorRequest constructs an http.Request for the RevokeBotSupervisor method
-func NewRevokeBotSupervisorRequest(server string, org Org, supervisorSlug string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "supervisor", supervisorSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/orgs/" + pathParam0 + "/bot-supervisors/" + pathParam1
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -30108,28 +29540,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
 
-	// ListBotEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:bot.read`.
-	//
-	// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
-	//
-	// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
-	//
-	// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/orgs/{org}/bot-enrollments (the `ListBotEnrollments` operationId).
-	ListBotEnrollmentsWithResponse(ctx context.Context, org Org, params *ListBotEnrollmentsParams, reqEditors ...RequestEditorFn) (*ListBotEnrollmentsResponse, error)
-
-	// WithdrawBotEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
-	//
-	// Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeBotSupervisor`.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /v1/orgs/{org}/bot-enrollments/{enrollment} (the `WithdrawBotEnrollment` operationId).
-	WithdrawBotEnrollmentWithResponse(ctx context.Context, org Org, enrollmentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*WithdrawBotEnrollmentResponse, error)
-
 	// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
@@ -30138,26 +29548,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
 	ListBotRegistrationsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotRegistrationsResponse, error)
-
-	// ListBotSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:bot.read`.
-	//
-	// Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeBotSupervisor` or by a replacement taking its bot (ADR-0082). Each names its host, its bot, the epoch its enrollment assigned and when its bot last activated at that epoch, absent where it never did.
-	//
-	// No certificate, serial, credential or token is answered. Authorization and paging are `listBotEnrollments`'.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/orgs/{org}/bot-supervisors (the `ListBotSupervisors` operationId).
-	ListBotSupervisorsWithResponse(ctx context.Context, org Org, params *ListBotSupervisorsParams, reqEditors ...RequestEditorFn) (*ListBotSupervisorsResponse, error)
-
-	// RevokeBotSupervisorWithResponse Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
-	//
-	// Ends the supervisor's registration, the bot's current activation and every unspent approval for that bot, in one transaction under the bot's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the bot's protected writes are refused from its next request, because no activation admits them. The bot, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the bot. A supervisor the organization holds no current registration of answers 404.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /v1/orgs/{org}/bot-supervisors/{supervisor} (the `RevokeBotSupervisor` operationId).
-	RevokeBotSupervisorWithResponse(ctx context.Context, org Org, supervisorSlug string, reqEditors ...RequestEditorFn) (*RevokeBotSupervisorResponse, error)
 
 	// GetBotUsageWithResponse Read the stops of the organization's bots this month. Requires the `member` role.
 	//
@@ -31671,7 +31061,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -31686,7 +31076,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 	//
-	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+	// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 	//
 	// A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 	//
@@ -31705,7 +31095,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A guardrail or a permit is named with its `name` and its `text` only where the caller holds `iam:policy.read` on the organization, the check `getIamPolicy` makes. Every other one is named without them. A guardrail of another organization that denies a message to the caller's is named by its kind alone.
 	//
-	// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes or standalone host approvals run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
+	// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
 	//
 	// The pair is the query's `action`, `resourceType` and `resourceId`, refused with 400 as `checkPermissions` refuses one, and where only one of the last two is given. A caller who is not a member of the organization is refused with 403. A policy service that does not answer is 503.
 	//
@@ -35914,137 +35304,6 @@ func (r ListAuditRecordsResponse) ContentType() string {
 	return ""
 }
 
-type ListBotEnrollmentsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotEnrollmentPage
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListBotEnrollmentsResponse) GetJSON200() *BotEnrollmentPage {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListBotEnrollmentsResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListBotEnrollmentsResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListBotEnrollmentsResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetBody returns the raw response body bytes
-func (r ListBotEnrollmentsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListBotEnrollmentsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListBotEnrollmentsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListBotEnrollmentsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type WithdrawBotEnrollmentResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationproblemJSON409 *Error
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r WithdrawBotEnrollmentResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r WithdrawBotEnrollmentResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r WithdrawBotEnrollmentResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r WithdrawBotEnrollmentResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r WithdrawBotEnrollmentResponse) GetApplicationproblemJSON409() *Error {
-	return r.ApplicationproblemJSON409
-}
-
-// GetBody returns the raw response body bytes
-func (r WithdrawBotEnrollmentResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r WithdrawBotEnrollmentResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r WithdrawBotEnrollmentResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r WithdrawBotEnrollmentResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ListBotRegistrationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36108,130 +35367,6 @@ func (r ListBotRegistrationsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListBotRegistrationsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListBotSupervisorsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *BotSupervisorPage
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListBotSupervisorsResponse) GetJSON200() *BotSupervisorPage {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListBotSupervisorsResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListBotSupervisorsResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListBotSupervisorsResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetBody returns the raw response body bytes
-func (r ListBotSupervisorsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListBotSupervisorsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListBotSupervisorsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListBotSupervisorsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type RevokeBotSupervisorResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r RevokeBotSupervisorResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r RevokeBotSupervisorResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r RevokeBotSupervisorResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r RevokeBotSupervisorResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r RevokeBotSupervisorResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r RevokeBotSupervisorResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RevokeBotSupervisorResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r RevokeBotSupervisorResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -52906,40 +52041,6 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 	return ParseListAuditRecordsResponse(rsp)
 }
 
-// ListBotEnrollmentsWithResponse List the organization's standalone approvals. Requires `iam:bot.read`.
-//
-// Lists every approval the organization holds, oldest first: pending, spent, withdrawn and expired, for standalone and direct placement alike (ADR-0082, ADR-0111). `state` is where each stands when this answers; an unspent approval past `expiresAt` is `expired` and never revived.
-//
-// An entry names what the approval binds and what spending it made, and nothing a host spends or proves with: no bootstrap secret or its hash, no key fingerprint, no request digest, no certificate and no credential.
-//
-// Authorization is `iam:bot.read` on the organization, decided from current membership, roles, groups and persisted policies, as the writes beside it are decided; an explicit Deny wins. Oldest first, at most 100 to a page.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/orgs/{org}/bot-enrollments (the `ListBotEnrollments` operationId).
-func (c *ClientWithResponses) ListBotEnrollmentsWithResponse(ctx context.Context, org Org, params *ListBotEnrollmentsParams, reqEditors ...RequestEditorFn) (*ListBotEnrollmentsResponse, error) {
-	rsp, err := c.ListBotEnrollments(ctx, org, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListBotEnrollmentsResponse(rsp)
-}
-
-// WithdrawBotEnrollmentWithResponse Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
-//
-// Withdraws an approval no host has spent. Spending it afterwards is refused as an unknown bootstrap would be, and a withdrawal and a spending of one approval never both take effect. A withdrawn one answers 204 again; a spent one is refused with 409, because what it registered is ended by `revokeBotSupervisor`.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /v1/orgs/{org}/bot-enrollments/{enrollment} (the `WithdrawBotEnrollment` operationId).
-func (c *ClientWithResponses) WithdrawBotEnrollmentWithResponse(ctx context.Context, org Org, enrollmentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*WithdrawBotEnrollmentResponse, error) {
-	rsp, err := c.WithdrawBotEnrollment(ctx, org, enrollmentID, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseWithdrawBotEnrollmentResponse(rsp)
-}
-
 // ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 //
 // A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
@@ -52953,38 +52054,6 @@ func (c *ClientWithResponses) ListBotRegistrationsWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseListBotRegistrationsResponse(rsp)
-}
-
-// ListBotSupervisorsWithResponse List the organization's standalone supervisors. Requires `iam:bot.read`.
-//
-// Lists every supervisor registration the organization holds, oldest first: `active` while current, `revoked` once ended by `revokeBotSupervisor` or by a replacement taking its bot (ADR-0082). Each names its host, its bot, the epoch its enrollment assigned and when its bot last activated at that epoch, absent where it never did.
-//
-// No certificate, serial, credential or token is answered. Authorization and paging are `listBotEnrollments`'.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/orgs/{org}/bot-supervisors (the `ListBotSupervisors` operationId).
-func (c *ClientWithResponses) ListBotSupervisorsWithResponse(ctx context.Context, org Org, params *ListBotSupervisorsParams, reqEditors ...RequestEditorFn) (*ListBotSupervisorsResponse, error) {
-	rsp, err := c.ListBotSupervisors(ctx, org, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListBotSupervisorsResponse(rsp)
-}
-
-// RevokeBotSupervisorWithResponse Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
-//
-// Ends the supervisor's registration, the bot's current activation and every unspent approval for that bot, in one transaction under the bot's execution lock (ADR-0082). The supervisor's credential and every token exchanged for it are refused from the next request; the bot's protected writes are refused from its next request, because no activation admits them. The bot, its GRN and the memory its host keeps are untouched, and only a new approval stands a supervisor up for it again. Authorization is decided on the bot. A supervisor the organization holds no current registration of answers 404.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /v1/orgs/{org}/bot-supervisors/{supervisor} (the `RevokeBotSupervisor` operationId).
-func (c *ClientWithResponses) RevokeBotSupervisorWithResponse(ctx context.Context, org Org, supervisorSlug string, reqEditors ...RequestEditorFn) (*RevokeBotSupervisorResponse, error) {
-	rsp, err := c.RevokeBotSupervisor(ctx, org, supervisorSlug, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRevokeBotSupervisorResponse(rsp)
 }
 
 // GetBotUsageWithResponse Read the stops of the organization's bots this month. Requires the `member` role.
@@ -55495,7 +54564,7 @@ func (c *ClientWithResponses) SetOperatorManagerWithResponse(ctx context.Context
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -55516,7 +54585,7 @@ func (c *ClientWithResponses) CheckPermissionsWithBodyWithResponse(ctx context.C
 //
 // Answers each pair with the decision enforcement would reach for the same caller, action and resource: the policy service's decision, asked of it one pair at a time. The answer is `allow` or `deny` and never why, so no policy is named. It reads a decision and grants nothing: every write is checked again when it arrives, and a decision can change between this answer and that write.
 //
-// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `iam:bot.enroll` is put to the check `withdrawBotEnrollment` and `revokeBotSupervisor` run, on the same current policy, on the bot they act on; that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
+// Some actions are decided by more than the policy service's decision. `iam:bot.create`, `iam:bot.configure`, `iam:bot.recover`, `iam:bot.replace`, `iam:bot-template.publish`, `iam:execution-profile.read` and `iam:bot.execution-read` are minted through `mintOperationAuthority`, which reads a delegation grant to the operator (ADR-0078), holds the operation against it, and decides the caller's authority last. Each is put to that last check, with the same caller, action and resource, on the organization's current policy read past the policy service's cache. Where it denies, the answer is `deny`, and the mint would refuse. Where it allows, the answer is `unknown`: this operation reads no grant, so the grant is left to decide. `iam:operator.delegate` is put to the check `writeOperatorDelegation`, `endOperatorDelegation`, `setOperatorControlEndpoint` and `clearOperatorControlEndpoint` run, on the same current policy, and that check is all of their authority, so it is answered `allow` or `deny`. `unknown` is answered only where a delegation grant is left to decide. A caller renders the control for `unknown` and lets the operation decide.
 //
 // A pair without `resource` asks about the organization itself. Each action is checked on the organization or on resources of the kinds its operations address, and a pair naming any other kind is refused with 400, naming the pair: no operation asks it, so the answer would describe nothing. An action garam does not define is answered `deny` rather than refused, because a wildcard in a role or a policy would otherwise allow a name no operation checks.
 //
@@ -55541,7 +54610,7 @@ func (c *ClientWithResponses) CheckPermissionsWithResponse(ctx context.Context, 
 //
 // A guardrail or a permit is named with its `name` and its `text` only where the caller holds `iam:policy.read` on the organization, the check `getIamPolicy` makes. Every other one is named without them. A guardrail of another organization that denies a message to the caller's is named by its kind alone.
 //
-// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes or standalone host approvals run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
+// The actions `checkPermissions` puts to more than the policy service — a delegation grant, or the check delegation writes run — are explained no further than its answer: `basis` is `operation`, `grounds` is empty, and the operation decides. An action garam does not define is answered `deny` with `basis` `undefined-action`.
 //
 // The pair is the query's `action`, `resourceType` and `resourceId`, refused with 400 as `checkPermissions` refuses one, and where only one of the last two is given. A caller who is not a member of the organization is refused with 403. A policy service that does not answer is 503.
 //
@@ -59806,110 +58875,6 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 	return response, nil
 }
 
-// ParseListBotEnrollmentsResponse parses an HTTP response from a ListBotEnrollmentsWithResponse call
-func ParseListBotEnrollmentsResponse(rsp *http.Response) (*ListBotEnrollmentsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListBotEnrollmentsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotEnrollmentPage
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseWithdrawBotEnrollmentResponse parses an HTTP response from a WithdrawBotEnrollmentWithResponse call
-func ParseWithdrawBotEnrollmentResponse(rsp *http.Response) (*WithdrawBotEnrollmentResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &WithdrawBotEnrollmentResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON409 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListBotRegistrationsResponse parses an HTTP response from a ListBotRegistrationsWithResponse call
 func ParseListBotRegistrationsResponse(rsp *http.Response) (*ListBotRegistrationsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59958,103 +58923,6 @@ func ParseListBotRegistrationsResponse(rsp *http.Response) (*ListBotRegistration
 			return nil, err
 		}
 		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListBotSupervisorsResponse parses an HTTP response from a ListBotSupervisorsWithResponse call
-func ParseListBotSupervisorsResponse(rsp *http.Response) (*ListBotSupervisorsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListBotSupervisorsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BotSupervisorPage
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRevokeBotSupervisorResponse parses an HTTP response from a RevokeBotSupervisorWithResponse call
-func ParseRevokeBotSupervisorResponse(rsp *http.Response) (*RevokeBotSupervisorResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RevokeBotSupervisorResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
 
 	}
 

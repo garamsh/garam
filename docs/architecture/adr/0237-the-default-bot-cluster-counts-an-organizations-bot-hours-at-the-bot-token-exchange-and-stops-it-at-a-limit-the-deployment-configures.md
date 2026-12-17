@@ -22,7 +22,7 @@ Drafted for #2484. The coordinator reserved 0237 and platform migration
   instance of garam-bot-connector
   ([ADR-0192](./0192-every-system-that-connects-to-garam-is-an-app-installed-in-an-organization-and-each-running-copy-is-an-instance-with-its-own-key.md)).
   The connector exchanges its instance's token for a bot's token
-  ([ADR-0189](./0189-a-bot-is-a-principal-of-its-own-and-its-token-is-exchanged-by-the-connector.md)),
+  ([ADR-0189](./0189-a-bot-garam-declares-is-an-iam-principal-whose-connector-exchanges-for-its-token-and-one-cedar-policy-decides-what-it-may-do.md)),
   which lives `BotTokenTTL`, one hour. Nothing yet says which cluster
   is the default one: #2481 builds the cluster's own provisioning and
   has not landed.

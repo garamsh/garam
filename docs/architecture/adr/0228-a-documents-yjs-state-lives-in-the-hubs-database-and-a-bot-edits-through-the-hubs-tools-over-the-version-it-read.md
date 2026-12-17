@@ -28,7 +28,7 @@ on `dev` and in the open pull requests, which hold 0225 to 0227.
   browser holds a `Y.Doc`, the server merges updates through the same
   Yjs bundled into a script its Go core runs in goja, and keeps a
   snapshot and the updates after it
-  ([cowork.md](../../../cowork/docs/cowork.md),
+  (`cowork.md`,
   [ADR-0127](./0127-cowork-is-a-service-where-people-and-agents-co-edit-message-and-work-through-tools-an-ai-can-use.md)).
   The desktop hub runs in the app's process over SQLite with one
   connection (ADR-0219 decision 1), with no server to hold rooms.

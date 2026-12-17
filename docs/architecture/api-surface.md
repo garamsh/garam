@@ -31,12 +31,13 @@ this document holds.
 
 It describes no operation. `api/openapi.yaml`,
 `api/machine.yaml` and the vendored
-`platform/api/cluster-connection/v1alpha1/openapi.yaml` are the source
-of truth for those
+garam-server's `platform/api/cluster-connection/v1alpha1/openapi.yaml`
+are the source of truth for those
 ([ADR-0004](./adr/0004-openapi-first-api.md), ADR-0019,
-[ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md)), the chart at
-`deploy/charts/garam/` is authoritative for the address each process
-listens on and for what may stand in front of it
+[ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md)),
+the chart at
+garam-server's `deploy/charts/garam/` is authoritative for the address
+each process listens on and for what may stand in front of it
 ([ADR-0042](./adr/0042-a-chart-is-the-description-of-a-garam-deployment.md)),
 and a fact one of them already answers is named here rather than
 repeated. A second copy is a second thing to keep true.
@@ -46,8 +47,8 @@ repeated. A second copy is a second thing to keep true.
 | Surface | Served by | Described by | A caller reaches it as |
 |---|---|---|---|
 | Browser-facing HTTP | `garam serve api` | `api/openapi.yaml` | a signed-in person, through the web app's same-origin `/api/*` rewrite (ADR-0009) |
-| Machine | `garam serve machine` | `api/machine.yaml` | an operator, a bot or a standalone host's supervisor presenting a token garam issued (ADR-0100, ADR-0118) |
-| Cluster connection | `garam serve machine`, on the machine listener, under `/cluster-connection/v1alpha1/` | `platform/api/cluster-connection/v1alpha1/openapi.yaml`, garam-bot-operator's, vendored (ADR-0186) | a connected cluster's connector, an instance of `garam-bot-connector`: registering with no token, then presenting an instance's token (ADR-0184, ADR-0192) |
+| Machine | `garam serve machine` | `api/machine.yaml` | an operator or a bot presenting a token garam issued (ADR-0100, ADR-0118, ADR-0337) |
+| Cluster connection | `garam serve machine`, on the machine listener, under `/cluster-connection/v1alpha1/` | garam-server's `platform/api/cluster-connection/v1alpha1/openapi.yaml`, garam-bot-operator's, vendored (ADR-0186) | a connected cluster's connector, an instance of `garam-bot-connector`: registering with no token, then presenting an instance's token (ADR-0184, ADR-0192) |
 | Probes | every serve command, and the web app | no specification | anything that can open the port (ADR-0021, ADR-0023) |
 | Metrics | `garam serve api`, on the listener it already runs, and `garam serve machine`, on its probe port | no specification | anything that can open the port (§Not decided) |
 
@@ -132,8 +133,8 @@ polling the token endpoint carry no credential, and approving a code is
 done on a session. Issuing is bounded at the store as a login state is,
 and a poll earlier than its code's interval answers `slow_down`
 ([ADR-0120](./adr/0120-a-person-signs-the-cli-in-by-the-device-grant-and-holds-a-server-side-session-as-a-bearer.md);
-[sign-in.md](./sign-in.md) §The CLI's session). A callback that finds no
-live record of the login it claims to complete is refused as
+garam-server's `sign-in.md` §The CLI's session). A callback that finds
+no live record of the login it claims to complete is refused as
 unauthenticated
 ([ADR-0028](./adr/0028-oauth-state-is-a-server-side-record.md)). Reading
 an invitation (`GET /v1/invitations/{token}`) admits on the token alone,
@@ -157,10 +158,9 @@ no client certificate
 [ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)).
 An operator exchanges a client assertion its key signed for a one-hour
 token at `exchangeClientAssertion`. A bot's token is minted by its
-operator, or by the supervisor holding it, at `mintBotAccessToken` and read
-against the bot's current assignment and lineage. A standalone
-host's supervisor exchanges the credential its enrollment answered for
-a token at `exchangeToken`, prefixed `garam_st_`. The token is read on
+operator at `mintBotAccessToken` and read
+against the bot's current assignment and lineage; no other machine
+caller obtains a token (ADR-0337). The token is read on
 every request, beside the registration, key or assignment it rests on,
 so a deleted operator, a withdrawn key, a reassignment or a recovery is
 refused from the next request on a connection already open
@@ -189,29 +189,27 @@ Beside the token, a fenced bot's execution token travels in a
 reference in a `Garam-Operation` header, since the token takes
 `Authorization`. Every versioned contract on this listener is served
 under one value, and a request naming none or another is refused naming
-that value. `ConfineSupervisors` bounds a supervisor's token to the
-routes it holds, which standalone enrollment below names.
+that value.
 
 **The listener asks for no client certificate**
-(`platform/internal/machine/listener.go`), so a handshake completes for
-every caller, and what authenticates a request is the token it presents.
-A request presenting none carries no identity, and a token that proves
-nothing leaves its request with none and the reason beside it; every
-operation but four refuses a request that carries none. Which operations
-opt out is read from `api/machine.yaml` rather than remembered:
-`enrollStandaloneBot` carries `security: []`, as an operation on the
-browser-facing listener does, and is authenticated by the bootstrap
-secret it spends instead. `getMessageSigningKeys` carries it too and is
-authenticated by nothing, because what it answers is public: the keys a
-verifier anywhere checks garam's signature on a message with
+(garam-server's `platform/internal/machine/listener.go`), so a handshake
+completes for every caller, and what authenticates a request is the
+token it presents. A request presenting none carries no identity, and a
+token that proves nothing leaves its request with none and the reason
+beside it; every operation but four refuses a request that carries none.
+Which operations opt out is read from `api/machine.yaml` rather than
+remembered: `enrollStandaloneBot` carries `security: []`, as an
+operation on the browser-facing listener does, and is authenticated by
+the bootstrap secret it spends instead. `getMessageSigningKeys` carries
+it too and is authenticated by nothing, because what it answers is
+public: the keys a verifier anywhere checks garam's signature on a
+message with
 ([ADR-0101](./adr/0101-garam-signs-every-message-it-delivers-and-the-agent-verifies-it-alone.md)),
 read at the issuer followed by `/message-signing-keys`.
 `exchangeClientAssertion` carries it as well, and is authenticated by
 the client assertion in its body, refusing an `Authorization` header
 beside it
 ([ADR-0102](./adr/0102-an-operator-proves-its-identity-by-private-key-jwt-and-agents-share-enrollment.md)).
-`exchangeToken` carries `machineCredential`, and is authenticated by a
-supervisor's credential.
 
 Why a token did not authenticate is written to the listener's own log
 and nowhere else: what crosses the wire says only that the token was
@@ -220,14 +218,14 @@ that resolves nothing is recorded as ordinary traffic; a read that
 could not be made is recorded as an anomaly.
 
 **Each handler makes that refusal itself, and a test is what makes it
-true of every route.** `platform/internal/machineapi/identity_test.go`,
-in
+true of every route.** garam-server's
+`platform/internal/machineapi/identity_test.go`, in
 `TestServer_TheExemptRoutesAreTheOnlyOnesAnUnauthenticatedCallerReaches`,
 is authoritative for that: every operation `api/machine.yaml`
-declares except `POST /bot-enrollments`, `GET /message-signing-keys`,
-`POST /tokens` and `POST /oauth/token` answers `401` naming the missing
-identity to a caller carrying none, sent from the same client those four
-answer, so what admitted those four was the route rather than a listener
+declares except `GET /message-signing-keys` and `POST /oauth/token`
+answers `401` naming the missing
+identity to a caller carrying none, sent from the same client those two
+answer, so what admitted those two was the route rather than a listener
 that had stopped checking. The routes it sends to are derived and not
 listed — read off the registration `make gen` writes from that
 specification, and held against the operation count of the generated
@@ -236,13 +234,6 @@ added by hand, and one added without the guard fails it. That derivation
 is the whole of its value: read as a fixture the test is a handful of
 paths someone chose, and a route added unauthenticated would read as one
 nobody thought to cover rather than as one this already covers.
-
-**A standalone host enrolls without a token.** Its supervisor obtains
-its credential with `enrollStandaloneBot`, presenting the bootstrap
-secret whose hash an administrator approved with
-`approveBotEnrollment` (ADR-0082, ADR-0100). **What the enrollment
-answers is the approval's to say and never the request's**, and garam
-keeps only the credential's hash.
 
 **`registerOperator` writes the record and issues nothing.** An
 operator enters by a key that `issueOperatorKey` issues on the
@@ -264,7 +255,8 @@ the field does and does not say.
 **No operation serves a bot definition or names a bot**: garam
 holds neither ([ADR-0118](./adr/0118-every-legacy-path-goes-now-with-nothing-migrated-and-the-certificate-path-goes-with-them.md)).
 **No operation serves a template of garam's own**: they are gone
-([ADR-0117](./adr/0117-garam-keeps-no-legacy-path-no-live-deployment-uses.md)). `iam:bot-template.read` authorizes reading the templates the
+([ADR-0117](./adr/0117-garam-keeps-no-legacy-path-no-live-deployment-uses.md)).
+`iam:bot-template.read` authorizes reading the templates the
 control service publishes, on the organization.
 
 **`deleteOperator` is on the same listener and is the one operation
@@ -311,23 +303,6 @@ for what they decide. No route adds a 5xx of its own (ADR-0050): an
 answer that cannot be decided from current state is the listener's
 503.
 
-**Standalone enrollment is a versioned contract on both listeners**
-(ADR-0082). `approveBotEnrollment`, `withdrawBotEnrollment` and
-`revokeBotSupervisor` on the browser-facing listener are each
-decided on `iam:bot.enroll` from current state and carry no contract
-version, as an operator's registration does not, and
-`listBotEnrollments` and `listBotSupervisors` beside them are
-decided on `iam:bot.read` the same way and answer no secret, hash, key
-fingerprint, certificate or credential; on the machine
-listener `enrollStandaloneBot` requires and answers
-`Garam-Contract-Version: standalone-enrollment.v2`, and an approval
-binds no key (ADR-0100, ADR-0118). A supervisor's token is admitted to
-`getIdentity`, to the three execution routes it holds authority on and
-to its bot's token mint, and refused on every other route at the
-router before a handler runs (`ConfineSupervisors`). The
-specifications are authoritative for their forms, and
-[bot-records.md](./bot-records.md) §A PC's supervisor for what they decide.
-
 **`checkBotPermissions`** answers, on `iam:bot.read` on the organization,
 what the organization's policy decides for a bot of it taking up to fifty
 actions on its PC (`tool-call`, `site-reach`, `secret-use`, each on a
@@ -364,7 +339,7 @@ branches on these answers, each carrying the header:
 | 404 | — | a garam without the route |
 
 `api/machine.yaml` is authoritative for the wire, and
-[messaging.md](./messaging.md) for what the budget decides.
+garam-server's `messaging.md` for what the budget decides.
 
 **Policy engine.** Removed. The platform no longer serves a decision
 surface; the policy service is a service of its own with its own
@@ -393,7 +368,7 @@ and not in the same place on every surface.
   explanation is the service's too (ADR-0174). The probes are
   each `checkPermissions` pair, each holder candidate, each search
   kind and each object a list filters. How it decides is
-  [authz.md](./authz.md).
+  garam-server's `authz.md`.
 - **Machine**: by construction more often than by policy. A read is
   scoped by the caller's own identity, so there is nothing to authorize
   past the token there. A state report is decided the same way and by a
@@ -420,7 +395,7 @@ and not in the same place on every surface.
   refused unasked, and a bot is asked of the service, whose tenant
   isolation holds the boundary. The refusal returns to the sender as a
   message and tells it nothing of the other organization.
-  [authz.md](./authz.md) says how the service decides.
+  garam-server's `authz.md` says how the service decides.
 - **Watching a bot is its own grant**, separate from reading one
   ([ADR-0022](./adr/0022-watching-an-agent.md)).
 - **Delegated operation authority is decided from current state on both
@@ -439,7 +414,7 @@ and not in the same place on every surface.
   delete it. Authorizing the description as the act keeps the two
   answers together: a caller who may not perform the delete is told
   nothing about it. No role gained an action for this, because the owner
-  already holds `iam:org.*` ([authz.md](./authz.md) §Statement
+  already holds `iam:org.*` (garam-server's `authz.md` §Statement
   collection).
 - **A machine identity's credential events are read on its own
   read.** `listCredentialEvents` answers what garam issued, renewed and
@@ -458,7 +433,7 @@ and not in the same place on every surface.
   paged like any list; the policy service
   decides the action
   ([ADR-0201](./adr/0201-garam-records-a-membership-change-in-the-change-itself-and-reads-send-and-change-events-through-two-routes-on-iam-audit-read.md),
-  [audit.md](./audit.md)).
+  garam-server's `audit.md`).
 - **An organization's policy writes and denials are read on
   `iam:audit.read`.** `listAuditRecords`
   (`GET /v1/orgs/{org}/audit-records`, with `pageSize` and `pageToken`)
@@ -470,7 +445,7 @@ and not in the same place on every surface.
   a reader it refuses, 400 for a token it never issued, 503 when it
   cannot be reached and 504 when the call times out. The platform
   stores and filters nothing
-  ([audit.md](./audit.md) §The policy service's record). The CLI
+  (garam-server's `audit.md` §The policy service's record). The CLI
   derives `garam audit-records list` from it.
 - **An organization's events, its mail to every member and its bots'
   access log are the platform's own.** `listOrgEvents`
@@ -497,7 +472,7 @@ and not in the same place on every surface.
   ([ADR-0174](./adr/0174-the-explanation-comes-from-the-policy-service-the-old-policy-endpoints-go-and-the-parity-matrix-is-retired.md)),
   and the store and tables behind them wait for round 14 of #1796
   ([ADR-0169](./adr/0169-the-platform-relays-an-organizations-role-links-guardrails-and-permits-to-the-policy-service.md),
-  [authz.md](./authz.md) §Managing policies over HTTP).
+  garam-server's `authz.md` §Managing policies over HTTP).
 - **Every list pages one way.** A paged list takes `pageSize` (absent
   or 0 is the list's bound, 100 unless the list names its own; negative
   is a 400) and `pageToken`, the `nextPageToken` the previous page
@@ -519,8 +494,8 @@ and not in the same place on every surface.
   the service is a 503 `unavailable`, never an empty page; a policy is
   asked on its organization, so it is hidden only with the whole list
   ([ADR-0172](./adr/0172-the-lists-and-search-filter-through-the-policy-services-evaluations-as-probes-and-checkpermissions-answers-permit-write.md),
-  [authz.md](./authz.md)). **A short page does not mean the end.** The
-  page is filtered as read, so `pageSize` counts the stored rows and
+  garam-server's `authz.md`). **A short page does not mean the end.**
+  The page is filtered as read, so `pageSize` counts the stored rows and
   `nextPageToken` names the last row read, and a page can hold fewer
   objects than its size, or none, with more after it; a client pages
   until a page comes back without `nextPageToken`. Lists gated
@@ -545,7 +520,8 @@ and not in the same place on every surface.
   above do (ADR-0172). A person is found by nickname or identifier, and
   a bot
   by its name or identifier, answered with its name where it has one
-  ([ADR-0119](./adr/0119-a-managed-agent-carries-a-display-name-on-its-own-record-set-at-creation-and-renamed-on-agent-rename.md)). Each kind answers its
+  ([ADR-0119](./adr/0119-a-managed-agent-carries-a-display-name-on-its-own-record-set-at-creation-and-renamed-on-agent-rename.md)).
+  Each kind answers its
   first `limit` objects (1 to 20, 5 by default) in its list's order,
   and counts the readable matches past them. The match runs in each
   store, so a search reads the rows that match and not the whole list.
@@ -561,7 +537,8 @@ and not in the same place on every surface.
   identifier segment its own path takes. Every write is still decided
   when it arrives, so an answer is a hint the console renders by and
   not a grant
-  ([ADR-0103](./adr/0103-the-console-has-one-design-system-and-asks-the-server-what-a-caller-may-do.md) §Role-aware UI).
+  ([ADR-0103](./adr/0103-the-console-has-one-design-system-and-asks-the-server-what-a-caller-may-do.md)
+  §Role-aware UI).
   Each pair is answered allow, deny or unknown:
   - **allow or deny**, where enforcement is the policy service's
     decision alone, put as enforcement puts it. No answer says why. A
@@ -575,22 +552,15 @@ and not in the same place on every surface.
     ([ADR-0078](./adr/0078-a-lifecycle-authority-activates-a-runtime-generation-and-old-generations-and-lineages-are-fenced.md)).
     The pair is put to the check the mint runs, through the one
     function both call
-    (`platform/internal/operator/authority_service.go`,
+    (garam-server's `platform/internal/operator/authority_service.go`,
     `AuthorizeOperation`). A deny there is the mint's refusal, so it is
     answered deny. An allow leaves the grant, which `checkPermissions`
     does not read, so it is answered unknown.
   - **allow or deny** for `iam:operator.delegate`. It is put to the
     check every write of a delegation and of a control endpoint runs,
     through the one function they all call
-    (`platform/internal/operator/authority_service.go`,
+    (garam-server's `platform/internal/operator/authority_service.go`,
     `AuthorizeDelegation`), and that check is all of their authority.
-  - **allow or deny** for `iam:bot.enroll`. It is put to the check
-    every approval, withdrawal and revoke of a standalone host runs, on
-    the policy service's current decision, through the one function
-    they all call (`platform/internal/bot/standalone_service.go`,
-    `AuthorizeEnroll`), and that check is all of their authority. A new
-    host is asked on the organization, and an approval, withdrawal or
-    revoke that acts on a bot on that bot.
 
   So `unknown` is answered exactly where a delegation grant is left to
   decide, and nowhere else.
@@ -618,8 +588,8 @@ and not in the same place on every surface.
     caller holds `iam:policy.read` on the organization; otherwise it
     is named by its identifier alone.
   - **An action decided past the check is explained no further than
-    its decision**: the mint-decided actions, `iam:operator.delegate`
-    and `iam:bot.enroll` answer `checkPermissions`' decision with no
+    its decision**: the mint-decided actions and
+    `iam:operator.delegate` answer `checkPermissions`' decision with no
     grounds, since their operation is what decides. An action garam
     does not define is answered deny as such.
 - **Who holds an action is a list read on `iam:org.member-list`.**
@@ -640,7 +610,7 @@ and not in the same place on every surface.
 One of ADR-0036's decisions is a commitment rather than a rule deciding
 anything today: **no surface serves a secret's value**, garam's
 listeners included. garam has no secret to serve — `secret` is a domain
-it does not have yet ([domains.md](./domains.md) §Future domains) — so
+it does not have yet (garam-server's `domains.md` §Future domains) — so
 what the commitment binds is the surface that serves that domain when it
 arrives
 ([ADR-0036](./adr/0036-a-secret-in-garam-is-a-reference-not-a-value.md)).
@@ -677,7 +647,7 @@ and `api/openapi.yaml` declares no scheme for anything else.
   beside the bot's assignment and lineage
   ([machine-identity.md](./machine-identity.md) §Browser tokens).
 - **What decides the rest** is the policy service, on the bot's GRN
-  and its groups with no role statements ([authz.md](./authz.md) §A
+  and its groups with no role statements (garam-server's `authz.md` §A
   bot on the browser-facing listener).
 - **What it never reaches**, whatever a policy grants: any operation
   outside `/v1/orgs/{org}` for the organization its GRN names — sign-in,
@@ -746,12 +716,14 @@ That prose lives in the two files rather than here: each
 enum's `description` is authoritative for what its members mean to that
 caller. Nothing compares one file with the other (§What nothing checks).
 
-That authority is enforced rather than asserted. `make gen` writes
-`platform/api/server.gen.go` and `platform/api/machine/server.gen.go`
-from the two specifications, `platform/internal/api` and
-`platform/internal/machineapi` implement what is generated, and
-`make check-gen` — which `make ci` runs — fails when the committed
-output and the specifications disagree. A path, a parameter or a model
+That authority is enforced rather than asserted. Here, `make gen`
+writes the clients from the two specifications —
+`lib/platform-sdk-go/`, `lib/platform-sdk-ts/` and the commands of
+`garam-cli/` — and `make check-gen`, which `make ci` runs, fails when
+the committed output and the specifications disagree. garam-server
+generates its servers from the same files, taken from `api/` by
+version, and holds them to the files the same way in its own `make
+check-gen` (ADR-0334). A path, a parameter or a model
 therefore cannot diverge from the file describing it.
 
 It is authority over the shape of what the listener serves, and not
@@ -777,13 +749,13 @@ What each limit covers is in the two files, named here and not copied.
 A caller meets one more limit, which neither file states. **Both
 listeners bound a request body at 1 MiB before anything decodes it**,
 the figure the composition root holds as `maxRequestBody` in
-`platform/internal/cli/cli.go`. The browser listener answers a body past
-it with 413 and its `Error`, kind `invalid_argument`, from the one
-decoder every browser handler reads a body through. The machine listener
-refuses it as an invalid argument with 400, because each of its handlers
-decodes on its own. The bound is on the request rather than a field,
-which is what leaves it standing where §What nothing checks says a
-declared constraint does not.
+garam-server's `platform/internal/cli/cli.go`. The browser listener
+answers a body past it with 413 and its `Error`, kind
+`invalid_argument`, from the one decoder every browser handler reads a
+body through. The machine listener refuses it as an invalid argument
+with 400, because each of its handlers decodes on its own. The bound is
+on the request rather than a field, which is what leaves it standing
+where §What nothing checks says a declared constraint does not.
 
 **A refusal names its rule where the kind cannot.** The browser
 listener's `Error` carries an optional `reason`, a stable code, where
@@ -794,8 +766,8 @@ listed in `api/openapi.yaml` `Error.reason`; a client branches
 on them and never on `detail`, and one that does not know a code reads
 the kind as before. A reason the policy relay's gRPC client reads from
 the service's `ErrorInfo` status detail
-(`platform/internal/wire/error.go`) is the code the API answers
-unchanged.
+(garam-server's `platform/internal/wire/error.go`) is the code the API
+answers unchanged.
 
 **A provider sign-in can land on a path of one of garam's apps.**
 `POST /v1/auth/login/{provider}` starts the same flow as `GET` and takes
@@ -804,9 +776,10 @@ which is also the choice where it is absent, and any other value is
 refused
 ([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)).
 A path off that app is dropped by the rule the site applies to the
-password sign-in (`platform/internal/api/return_path.go`,
+password sign-in (garam-server's `platform/internal/api/return_path.go`,
 `lib/platform-sdk-ts/src/return-path.ts`), which bounds it in UTF-8
 bytes and is tested on both sides against one table,
+garam-server's
 `platform/internal/api/testdata/return-path-vectors.json`. What is kept
 is held on the login's `oauth_states` row: the console path. It is spent
 with the state by the callback that completes and expires with it. The
@@ -815,8 +788,8 @@ repeats it. A cross-site form can start such a login, and the most it
 decides is where inside one of garam's apps that login lands.
 
 The other surfaces are fixed differently. The earlier engine's wire
-contract, `platform/proto/garam/authz/v1`, is removed with it. The
-probes have no specification at all: their paths, and the
+contract, garam-server's `platform/proto/garam/authz/v1`, is removed
+with it. The probes have no specification at all: their paths, and the
 ports they answer on, are interface rather than implementation, so
 changing one supersedes the ADR that set it instead of editing a handler
 (ADR-0021, [ADR-0023](./adr/0023-web-probes.md)). The metrics surface is
@@ -827,19 +800,21 @@ fixed by nothing at all (§Not decided).
 **Generation copies prose and reads none of it.** Which prose it copies
 differs by kind, measured on 2026-09-03 by perturbing one description
 of each kind in each specification and running `make gen` and
-`make -C platform-web gen`: a schema's `description` reaches
-`platform/api/server.gen.go`, `platform/api/machine/server.gen.go` and
-`platform-web/src/types/api.ts`, an operation's reaches
+garam-server's `make -C platform-web gen`: a schema's `description`
+reaches garam-server's `platform/api/server.gen.go`, garam-server's
+`platform/api/machine/server.gen.go` and garam-server's
+`platform-web/src/types/api.ts`, an operation's reaches garam-server's
 `platform-web/src/types/api.ts` alone, and a tag's reaches none of the
-three. So `make check-gen` and `make -C platform-web check-gen` fail on
-a schema description edited without regenerating, and pass on any text
-at all: each compares one specification against its own output, never
-one against the other, and never prose against what the code does. A
-decision that changes what an operation does leaves the text stating the
-old behaviour with every check green.
+three. So `make check-gen` and garam-server's
+`make -C platform-web check-gen` fail on a schema description edited
+without regenerating, and pass on any text at all: each compares one
+specification against its own output, never one against the other, and
+never prose against what the code does. A decision that changes what an
+operation does leaves the text stating the old behaviour with every
+check green.
 
 That is not hypothetical. ADR-0035 changed what garam does with a
-message it may not route. [domains.md](./domains.md) moved with it and
+message it may not route. garam-server's `domains.md` moved with it and
 `api/machine.yaml` did not, in two places: `postMessage`'s
 description stated the new behaviour as explicitly not what happens,
 corrected in
@@ -851,19 +826,19 @@ the repository.
 
 **Nor does it cover which statuses an operation declares.** A response
 is not part of what oapi-codegen writes: adding a `'500'` to one
-operation and running `make gen` leaves `platform/api/server.gen.go`
-byte-identical, so `make check-gen` reads a response set in neither
-direction — a status declared that cannot occur, and one that occurs
-undeclared, are both invisible to it. #698 is the same fact in the
-history: it changed four operations' response sets and moved no
-generated Go file. What does move is `platform-web/src/types/api.ts`,
-generated from `api/openapi.yaml` and held against it by
-`make -C platform-web check-gen`, so the browser client's types follow a
-response set while the server's do not — and `api/machine.yaml`
-has no consumer of that kind at all. What `make gen` writes from it is
-the generated Go §What a specification is authoritative for names, which
-a response set leaves as untouched as it leaves
-`platform/api/server.gen.go`.
+operation and running `make gen` leaves garam-server's
+`platform/api/server.gen.go` byte-identical, so `make check-gen` reads a
+response set in neither direction — a status declared that cannot occur,
+and one that occurs undeclared, are both invisible to it. #698 is the
+same fact in the history: it changed four operations' response sets and
+moved no generated Go file. What does move is garam-server's
+`platform-web/src/types/api.ts`, generated from `api/openapi.yaml` and
+held against it by garam-server's `make -C platform-web check-gen`, so
+the browser client's types follow a response set while the server's do
+not — and `api/machine.yaml` has no consumer of that kind at all. What
+`make gen` writes from it is the generated Go §What a specification is
+authoritative for names, which a response set leaves as untouched as it
+leaves garam-server's `platform/api/server.gen.go`.
 
 **Nor does it cover the two specifications against each other.**
 `BotProvisioningState` and `ProvisioningState` describe one stored
@@ -905,16 +880,17 @@ The browser listener's contract is versioned by its paths
   `deprecated: true`, every answer carries `Deprecation: @<unix
   seconds>` (RFC 9745) and `Sunset: <HTTP-date>` (RFC 8594). The table
   of deprecated routes is `deprecatedRoutes` in
-  `platform/internal/api/deprecation.go`, keyed by the route pattern
-  the router matched and applied by the `Deprecations` middleware
-  `serve api` wraps every route in; a test holds each entry to the
-  ninety days. It is empty: nothing under `/v1` is deprecated.
+  garam-server's `platform/internal/api/deprecation.go`, keyed by the
+  route pattern the router matched and applied by the `Deprecations`
+  middleware `serve api` wraps every route in; a test holds each entry
+  to the ninety days. It is empty: nothing under `/v1` is deprecated.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,
   `reason`, `path` and `resource` as extension members. The one writer
-  is `writeError` in `platform/internal/api/error.go`; the schema is
-  `Error` in the specification, which states the members' meaning.
+  is `writeError` in garam-server's `platform/internal/api/error.go`;
+  the schema is `Error` in the specification, which states the members'
+  meaning.
 
 ## Where a change to a surface lands
 
@@ -960,13 +936,15 @@ an author having read this far, which is weaker than a check;
   ADR-0100's migration plan gated removing the certificate path on a
   count of the listener's requests by how each authenticated,
   `garam_machine_requests_total`
-  (`platform/internal/cli/machine_token.go`). That decides that this
-  process exposes the count, and nothing about what `serve api` exposes.
+  (garam-server's `platform/internal/cli/machine_token.go`). That
+  decides that this process exposes the count, and nothing about what
+  `serve api` exposes.
 - **Whether anything outside the cluster reaches any listener.** The
   chart renders four `ClusterIP` Services and refuses to offer a value
   that would expose one (ADR-0042), so exposure is the deployment's
   decision. What may stand in front of each listener differs between
-  them, and `deploy/charts/garam/README.md` is where that is stated.
+  them, and garam-server's `deploy/charts/garam/README.md` is where that
+  is stated.
 
 ## Decisions this rests on
 

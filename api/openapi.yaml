@@ -985,11 +985,7 @@ paths:
         `writeOperatorDelegation`, `endOperatorDelegation`,
         `setOperatorControlEndpoint` and `clearOperatorControlEndpoint`
         run, on the same current policy, and that check is all of their
-        authority, so it is answered `allow` or `deny`. `iam:bot.enroll`
-        is put to the check `withdrawBotEnrollment` and
-        `revokeBotSupervisor` run, on the same current policy, on the
-        bot they act on; that check is all of
-        their authority, so it is answered `allow` or `deny`. `unknown`
+        authority, so it is answered `allow` or `deny`. `unknown`
         is answered only where a delegation grant is left to decide. A
         caller renders the control for `unknown` and lets the operation
         decide.
@@ -1063,8 +1059,8 @@ paths:
 
 
         The actions `checkPermissions` puts to more than the policy
-        service — a delegation grant, or the check delegation writes or
-        standalone host approvals run — are explained no further
+        service — a delegation grant, or the check delegation writes
+        run — are explained no further
         than its answer: `basis` is `operation`, `grounds` is empty,
         and the operation decides. An action garam does not define is
         answered `deny` with `basis` `undefined-action`.
@@ -1950,150 +1946,6 @@ paths:
             text/event-stream:
               schema:
                 type: string
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-  /v1/orgs/{org}/bot-enrollments:
-    get:
-      operationId: listBotEnrollments
-      tags: [bot]
-      summary: List the organization's standalone approvals. Requires `iam:bot.read`.
-      description: >-
-        Lists every approval the organization holds, oldest first:
-        pending, spent, withdrawn and expired, for standalone and direct
-        placement alike (ADR-0082, ADR-0111). `state` is where each
-        stands when this answers; an unspent approval past `expiresAt`
-        is `expired` and never revived.
-
-
-        An entry names what the approval binds and what spending it
-        made, and nothing a host spends or proves with: no bootstrap
-        secret or its hash, no key fingerprint, no request digest, no
-        certificate and no credential.
-
-
-        Authorization is `iam:bot.read` on the organization, decided from
-        current membership, roles, groups and persisted policies, as the
-        writes beside it are decided; an explicit Deny wins. Oldest
-        first, at most 100 to a page.
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/pageSize'
-        - $ref: '#/components/parameters/pageToken'
-      responses:
-        '200':
-          description: The organization's approvals.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BotEnrollmentPage'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-  /v1/orgs/{org}/bot-enrollments/{enrollment}:
-    delete:
-      operationId: withdrawBotEnrollment
-      tags: [bot]
-      summary: Withdraw an unspent standalone approval. Requires current `iam:bot.enroll`.
-      description: >-
-        Withdraws an approval no host has spent. Spending it afterwards
-        is refused as an unknown bootstrap would be, and a withdrawal
-        and a spending of one approval never both take effect. A
-        withdrawn one answers 204 again; a spent one is refused with
-        409, because what it registered is ended by
-        `revokeBotSupervisor`.
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - name: enrollment
-          in: path
-          required: true
-          description: Approval identifier.
-          x-go-name: EnrollmentID
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '204':
-          description: Approval withdrawn.
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
-  /v1/orgs/{org}/bot-supervisors:
-    get:
-      operationId: listBotSupervisors
-      tags: [bot]
-      summary: List the organization's standalone supervisors. Requires `iam:bot.read`.
-      description: >-
-        Lists every supervisor registration the organization holds,
-        oldest first: `active` while current, `revoked` once ended by
-        `revokeBotSupervisor` or by a replacement taking its bot
-        (ADR-0082). Each names its host, its bot, the epoch its
-        enrollment assigned and when its bot last activated at that
-        epoch, absent where it never did.
-
-
-        No certificate, serial, credential or token is answered.
-        Authorization and paging are `listBotEnrollments`'.
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - $ref: '#/components/parameters/pageSize'
-        - $ref: '#/components/parameters/pageToken'
-      responses:
-        '200':
-          description: The organization's supervisors.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BotSupervisorPage'
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-  /v1/orgs/{org}/bot-supervisors/{supervisor}:
-    delete:
-      operationId: revokeBotSupervisor
-      tags: [bot]
-      summary: Revoke a standalone host's supervisor. Requires current `iam:bot.enroll`.
-      description: >-
-        Ends the supervisor's registration, the bot's current
-        activation and every unspent approval for that bot, in one
-        transaction under the bot's execution lock (ADR-0082). The
-        supervisor's credential and every token exchanged for it are
-        refused from the next request; the bot's protected writes are refused from its next request,
-        because no activation admits them. The bot, its GRN and the
-        memory its host keeps are untouched, and only a new approval
-        stands a supervisor up for it again. Authorization is decided
-        on the bot. A supervisor the organization holds no current
-        registration of answers 404.
-      parameters:
-        - $ref: '#/components/parameters/org'
-        - name: supervisor
-          in: path
-          required: true
-          description: Supervisor identifier (the last GRN segment).
-          x-go-name: SupervisorSlug
-          schema:
-            type: string
-      responses:
-        '204':
-          description: Supervisor revoked.
-        '400':
-          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -10336,28 +10188,6 @@ components:
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
-    BotEnrollmentPage:
-      type: object
-      required: [enrollments]
-      properties:
-        enrollments:
-          type: array
-          items:
-            $ref: '#/components/schemas/BotEnrollmentListing'
-        nextPageToken:
-          type: string
-          description: Reads the next page; absent at the end.
-    BotSupervisorPage:
-      type: object
-      required: [supervisors]
-      properties:
-        supervisors:
-          type: array
-          items:
-            $ref: '#/components/schemas/BotSupervisor'
-        nextPageToken:
-          type: string
-          description: Reads the next page; absent at the end.
     CredentialEventPage:
       type: object
       required: [events]
@@ -10553,138 +10383,11 @@ components:
         it, so each names what the bot last said rather than what is
         true now.
       enum: [unknown, connected, disconnected]
-    BotEnrollmentReplacement:
-      type: object
-      description: The assignment a replacement replaces, exactly as it stands when approved.
-      required: [botGrn, assigneeGrn, epoch]
-      properties:
-        botGrn:
-          type: string
-        assigneeGrn:
-          type: string
-          description: The supervisor holding the bot now.
-        epoch:
-          type: integer
-          minimum: 1
-    BotEnrollment:
-      type: object
-      required: [id, botGrn, supervisorGrn, hostName, expiresAt, spent, placement]
-      properties:
-        id:
-          type: string
-          format: uuid
-        placement:
-          type: string
-          enum: [standalone, direct]
-        botGrn:
-          type: string
-        supervisorGrn:
-          type: string
-        hostName:
-          type: string
-        expiresAt:
-          type: string
-          format: date-time
-        spent:
-          type: boolean
-          description: Whether the host has enrolled with it.
-    BotEnrollmentListing:
-      type: object
-      description: >-
-        An approval as listed. `replaces` is present for a replacement;
-        `spentAt` and `epoch` once a host enrolled; `withdrawnAt` once
-        withdrawn.
-      required: [id, placement, state, botGrn, supervisorGrn, hostName, approvedBy, createdAt, expiresAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        placement:
-          type: string
-          enum: [standalone, direct]
-          x-enum-varnames: [ListingPlacementStandalone, ListingPlacementDirect]
-        state:
-          type: string
-          enum: [pending, spent, withdrawn, expired]
-          x-enum-varnames: [EnrollmentPending, EnrollmentSpent, EnrollmentWithdrawn, EnrollmentExpired]
-        botGrn:
-          type: string
-        supervisorGrn:
-          type: string
-        hostName:
-          type: string
-        replaces:
-          $ref: '#/components/schemas/BotEnrollmentReplacement'
-        approvedBy:
-          type: string
-          description: The GRN of the user who approved it.
-        createdAt:
-          type: string
-          format: date-time
-        expiresAt:
-          type: string
-          format: date-time
-        spentAt:
-          type: string
-          format: date-time
-        withdrawnAt:
-          type: string
-          format: date-time
-        epoch:
-          type: integer
-          minimum: 1
-          description: The assignment epoch spending it gave the bot.
-    BotSupervisor:
-      type: object
-      required: [grn, botGrn, enrollmentId, placement, state, hostName, epoch, registeredAt, isolation]
-      properties:
-        grn:
-          type: string
-        botGrn:
-          type: string
-        enrollmentId:
-          type: string
-          format: uuid
-        placement:
-          type: string
-          enum: [standalone, direct]
-          x-enum-varnames: [SupervisorPlacementStandalone, SupervisorPlacementDirect]
-        state:
-          type: string
-          enum: [active, revoked]
-          x-enum-varnames: [SupervisorActive, SupervisorRevoked]
-        hostName:
-          type: string
-        epoch:
-          type: integer
-          minimum: 1
-        registeredAt:
-          type: string
-          format: date-time
-        endedAt:
-          type: string
-          format: date-time
-          description: When the registration ended; absent while active.
-        lastActivatedAt:
-          type: string
-          format: date-time
-          description: >-
-            The latest activation of the bot at this supervisor's
-            epoch; absent where it never activated.
-        isolation:
-          type: string
-          enum: [isolated, on_this_pc, unknown]
-          x-enum-varnames: [SupervisorIsolated, SupervisorOnThisPC, SupervisorIsolationUnknown]
-          description: >-
-            How the host isolates the bot, as it last reported:
-            `on_this_pc` reaches the PC's files. `unknown` is a host that
-            reported none (ADR-0315).
     BotAssignment:
       type: object
       description: >-
         What holds a bot, at the epoch that binding is on: an
-        operator, or the supervisor of a standalone host (ADR-0082).
-        Every assignment raises the epoch and fences the assignee it
+        operator (ADR-0337). Every assignment raises the epoch and fences the assignee it
         replaced.
       required: [assigneeGrn, epoch, since]
       properties:

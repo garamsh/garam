@@ -11,7 +11,7 @@ Drafted for #1898, which reserves this number. It records the policy
 service's half of #1896: the platform is to write a group's and a
 project's roles as scoped role links, and the identifier it writes
 them under must be as much its own as a member's is.
-[authz.md](../authz.md) §Role links states the result as built.
+garam-server's `authz.md` §Role links states the result as built.
 
 ## Context
 

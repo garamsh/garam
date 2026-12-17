@@ -89,6 +89,7 @@ VERSION ?= 0.0.0-dev
 OUT := packaging/out
 DIST := $(OUT)/dist
 APPIMAGE := $(DIST)/garam-desktop-x86_64.AppImage
+APPDIR := $(OUT)/appimage/garam-desktop-x86_64.AppDir
 
 # No bot proposes a bump of nfpm, linuxdeploy or the AppImage runtime
 # and no scheduled review is named, so they are the PM's to move. The
@@ -120,12 +121,17 @@ package-deps: system-deps
 fetch = curl -fsSL -o '$(3)' '$(1)' && echo '$(2)  $(3)' | sha256sum -c - && chmod +x '$(3)'
 
 # The binary is built as Wails' own Linux build does it: the
-# `production` tag leaves out the development server and tools.
+# `production` tag leaves out the development server and tools. sluice,
+# the egress gateway the app runs (garam-bot ADR 0096 decision 5), is
+# built from the release go.mod names as a tool, the one whose
+# egressapi and sealed modules the app links, as that release builds
+# its own: static, trimmed, with no VCS stamp.
 package: package-deps
 	rm -rf $(OUT)
 	mkdir -p $(DIST) $(OUT)/appimage
 	@$(MAKE) --no-print-directory -C frontend install build
 	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(OUT)/garam-desktop ./cmd/garam-desktop
+	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o $(OUT)/sluice github.com/garamsh/sluice/cmd/sluice
 	cp packaging/garam-desktop.svg $(OUT)/garam-desktop.svg
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
@@ -135,6 +141,15 @@ package: package-deps
 	LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
 		$(WAILS3) generate appimage -binary $(OUT)/garam-desktop -icon $(OUT)/garam-desktop.svg \
 		-desktopfile packaging/garam-desktop.desktop -outputdir $(DIST) -builddir $(OUT)/appimage
+	@# wails3 lays the AppDir out from the app's binary alone, and leaves
+	@# it in the build folder: sluice is put in it, and the AppImage and
+	@# its .zsync are packed again from it as wails3's last step packs
+	@# them, with the same linuxdeploy, runtime and update information.
+	install -D -m 0755 $(OUT)/sluice $(APPDIR)/usr/lib/garam/sluice
+	cd $(OUT)/appimage && OUTPUT=garam-desktop-x86_64.AppImage NO_STRIP=1 \
+		LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
+		./linuxdeploy-x86_64.AppImage --appimage-extract-and-run --appdir garam-desktop-x86_64.AppDir --output appimage
+	mv $(OUT)/appimage/garam-desktop-x86_64.AppImage $(APPIMAGE)
 	cp $(OUT)/appimage/garam-desktop-x86_64.AppImage.zsync $(DIST)/
 	@# Each artifact is read back: its metadata, and the files it holds.
 	dpkg-deb --info '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
@@ -144,7 +159,7 @@ package: package-deps
 	bsdtar -tf '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'
 	test "$$($(APPIMAGE) --appimage-updateinformation)" = '$(UPDATE_INFORMATION)'
 	cd $(OUT)/appimage && ../dist/garam-desktop-x86_64.AppImage --appimage-extract >/dev/null && \
-		test -x squashfs-root/usr/bin/garam-desktop && \
+		test -x squashfs-root/usr/bin/garam-desktop && test -x squashfs-root/usr/lib/garam/sluice && \
 		find squashfs-root -name WebKitNetworkProcess | grep .
 	@# Each is installed, and ldd then names no library as missing.
 	@if test -n "$$CI"; then \

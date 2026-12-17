@@ -13,7 +13,7 @@
 > Date: 2026-11-14
 
 Drafted for #1909, which reserves this number.
-[authz.md](../authz.md) §Role links states the result as built.
+garam-server's `authz.md` §Role links states the result as built.
 
 ## Context
 
@@ -61,7 +61,7 @@ What the outbox raises is read from the triggers of migration 000079
    ADR-0160; no new reason is added, since a mark that is held or
    set aside is exactly what those two say. A route that raised no mark
    answers at once whatever older mark is present. The routes and what
-   each raises are in [authz.md](../authz.md) §Role links, and a test
+   each raises are in garam-server's `authz.md` §Role links, and a test
    reads both API specs and fails on a writing operation the table does
    not decide.
 2. **A request that raised several marks waits on all of them, under
@@ -193,5 +193,5 @@ What the outbox raises is read from the triggers of migration 000079
   does not wait on is the agent's own mark, which it does not raise,
   and an admission replacing an operator's agent raises no mark and
   answers at once. A creation, including a replayed one, still waits
-  on the agent's mark. [authz.md](../authz.md) §Supervisors states the
+  on the agent's mark. garam-server's `authz.md` §Supervisors states the
   present routes.

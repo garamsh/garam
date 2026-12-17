@@ -207,14 +207,14 @@ its assignee keeps current.**
 - The agent's live tokens span three audiences, so the bound on live
   tokens per agent rises from two audiences' worth to three.
 - No audit event records a browser act by anyone yet: decision and
-  change events are unbuilt ([audit.md](../audit.md)). Until they
+  change events are unbuilt (garam-server's `audit.md`). Until they
   are, an agent's acts are recorded by the request line and by the
   credential events of its tokens.
 - The responsibility documents this changes are paired in this pull
   request: [machine-identity.md](../machine-identity.md),
-  [authz.md](../authz.md), [api-surface.md](../api-surface.md),
+  garam-server's `authz.md`, [api-surface.md](../api-surface.md),
   [cli.md](../cli.md), [agents.md](../bot-records.md) and
-  [audit.md](../audit.md).
+  garam-server's `audit.md`.
 
 ## Signs the decision was wrong
 

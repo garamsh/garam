@@ -14,7 +14,7 @@ The console is to show which images each of an organization's operators runs, an
 
 What this service already holds:
 - **Contact.** Every controller request is authenticated as that controller, on garam's proof ([ADR 0072](0072-authenticate-the-manager-and-the-control-service-to-garam-with-their-own-private-keys.md)). The proof names the controller's organization.
-- **Images.** The images a controller runs are its own configuration, never a profile or definition field ([ADR 0007](0007-claim-definitions-from-a-poller-beside-the-reconciler.md)). The flags name four: `--agent-image`, `--agent-adapter-image`, `--agent-copy-image` and `--agent-workspace-image`. No flag names the manager's own image, which kustomize sets on the container.
+- **Images.** The images a controller runs are its own configuration, never a profile or definition field ([ADR 0007](0007-claim-definitions-from-a-poller.md)). The flags name four: `--agent-image`, `--agent-adapter-image`, `--agent-copy-image` and `--agent-workspace-image`. No flag names the manager's own image, which kustomize sets on the container.
 
 ## Decision
 

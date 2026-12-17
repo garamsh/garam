@@ -329,9 +329,6 @@ Responsibility documents:
   what may reference what, and when a new boundary is earned
 - [overview.md](./overview.md) — what garam is and is not, and the
   units it ships
-- [organizations.md](./organizations.md) — the tenant hierarchy: the
-  top-level tenant, what is grouped inside it, and who belongs to one;
-  server-side, to leave once #3072 lands (#3074)
 - [operators.md](./operators.md) — what an organization records about an
   operator and what it authenticates with
 - [clusters.md](./clusters.md) — a connected cluster, an instance of
@@ -367,8 +364,8 @@ Responsibility documents:
 - [workspace.md](./workspace.md) — the workspace a bot runs in,
   its WorkspaceClass and BotPool resources, the declaration paths,
   and how a workspace reaches models; not yet built
-- [ui-words.md](./ui-words.md) — the words the web applications show
-  for what the code calls by other names; built in part
+- [ui-words.md](./ui-words.md) — the words the desktop and the console
+  show for what the code calls by other names; built in part
 - [desktop-app.md](./desktop-app.md) — the Linux desktop app: its two
   paths to the PC's daemon and to garam's public API, what it must not
   hold, the releases it requires and its packages; the PC's place,
@@ -2295,14 +2292,6 @@ ADRs:
   HTTP secret to it with HPKE, only where the Machine API lists that
   key with the same bytes; it reads the file at each put, so a setup
   run again rotates it; amends 0263; accepted (#2795)
-- [0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)
-  — a schedule (start, end, attendees, room) and a to-do (assignee, a
-  person accountable, status, due day) are nodes with fixed fields; the
-  bot assigned a to-do records its runs on it; each Cowork home lists
-  the person's own schedule and to-dos, and the views read the fixed
-  fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
-  superseded in part by 0336, on decision 2: the accountable may be a
-  bot and the default is the assignee
 - [0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)
   — a Cowork body links a node as `[name](node:<id>)` and mentions a
   person or a bot as `[@name](person:<id>)`, typed with `#` and `@` in

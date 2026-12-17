@@ -1,148 +1,72 @@
 # Roadmap
 
-garam is built bottom-up: identity first, authorization second,
-workflow last. Each tier depends only on the tier below it.
+What garam, the user's side of the product, builds toward and in which
+order. The server's own plan is garam-server's; this one names the
+server only where a unit here waits on it through `api/`.
+
+The order of the work is not kept here. Two artifacts hold it, and this
+file routes to them rather than copying them, since a copy goes stale
+the first time either moves:
+
+- **The board**, issue garamsh/garam#2343, orders the open work in its
+  table and says what each line waits on (its "먼저" column).
+- **The milestones** say when: `첫 판` is the first release, v0.1.0,
+  and `다음 판` is what comes after it, which nobody picks up now.
 
 ## Contents
-- MVP — Authentication + org permissions (done)
-- P1 — authz engine (done, and removed)
-- P2 — authz persistence & policy versioning (done, and removed)
-- Web console (in progress)
-- P3 — Workflow core (not started)
-- P4 — Operational (partly done)
-- Collaboration platform (decided, not started)
+- The first release
+- After the first release
 - Sequencing rules
 
-## MVP — Authentication + org permissions (done)
+## The first release
 
-- GRN value type, `errorx`, domain types and `Store` interfaces for
-  `org` / `user`.
-- garam-server's `platform/internal/authn/` — OAuth provider abstraction
-  (OIDC) with Google as the first provider; more providers plug in later
-  without touching call sites.
-- `org` gains an `Invitation` aggregate: orgs grow by invitation and
-  acceptance, not open signup. Minimal org roles (`owner`, `admin`,
-  `member`) on membership, expressed as IAM-style policy statements
-  and enforced by the authz service (ADR-0002).
-- Single cobra CLI (garam-server's `platform/cmd/garam`): `serve api`
-  (OpenAPI HTTP) and `serve authz` (gRPC policy engine) run as
-  independent packages (ADR-0003).
-- The `bot` domain stayed excluded, and was decided after this tier
-  (ADR-0012, ADR-0013, ADR-0026, ADR-0033).
-- Postgres-backed `Store` implementations via sqlc. No in-memory
-  domain stores.
-- OpenAPI spec as the source of truth for the HTTP API; server code
-  generated from the spec (oapi-codegen, stdlib `net/http`).
-- Migrations under garam-server's `platform/migrations/`
-  (golang-migrate). Dockerised Postgres for dev; e2e store round-trips
-  against real Postgres.
+v0.1.0 ships what runs on a user's side as one install, on Linux only.
 
-## P1 — authz engine (done, and removed)
+- **One package.** `make package` builds the `garam` package carrying
+  the desktop app and garam-bot's daemon, with sluice, as deb, rpm and
+  Arch packages
+  ([ADR-0217](../architecture/adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
+  `packaging/README.md`), signed with the garam packages key
+  ([ADR-0322](../architecture/adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
+- **A person's own bots on their PC.** A desktop bot runs its engine
+  unmodified on the PC's own login, the whole process in an OS sandbox,
+  and reaches the network and its secrets through sluice (garam-bot's
+  [ADR 0099](../../bot/docs/architecture/adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md)
+  and [ADR 0100](../../bot/docs/architecture/adr/0100-the-pc-daemon-runs-as-the-signed-in-users-own-service.md),
+  [desktop-app.md](../architecture/desktop-app.md)). A microVM on the
+  PC waits for a later release.
+- **The desktop's own records.** Chat, the Inbox and Cowork are kept by
+  the desktop's hub for one person and their bots
+  ([desktop-hub.md](../architecture/desktop-hub.md)).
+- **An organization's bots on its own cluster.** An organization runs
+  its bots on a cluster it registers and operates
+  ([ADR-0325](../architecture/adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md)),
+  through the operator it installs there
+  ([operators.md](../architecture/operators.md),
+  [clusters.md](../architecture/clusters.md)). A PC is not such a
+  place
+  ([ADR-0331](../architecture/adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)):
+  an owner applies to register a bot of their own and an administrator
+  approves
+  ([ADR-0335](../architecture/adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)).
+- **The contract.** `api/openapi.yaml` and `api/machine.yaml` are what
+  the desktop, the CLI, the connector and garam-bot call, and what
+  garam-server takes by version
+  ([ADR-0334](../architecture/adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md),
+  [api-surface.md](../architecture/api-surface.md)). What is hard to
+  change after a release (the public specifications, names,
+  authentication and storage formats) is settled before v0.1.0.
 
-The engine this tier built is removed: the policy service replaced it
-(ADR-0130) and [ADR-0177](../architecture/adr/0177-the-earlier-policy-engine-its-serve-command-its-protobuf-module-and-its-tables-are-removed.md)
-deleted it, its serve command, its protobuf module and its tables.
+## After the first release
 
-- IAM-style `Statement` model and native `StatementEvaluator`
-  (ADR-0002); org roles evaluated as statements.
-- gRPC transport (ADR-0003 stage 2): `garam serve authz` runs the
-  engine as a separate process; the api server authorizes through the
-  gRPC client only.
-- Full wildcard semantics (`*`, `?`) in statement patterns.
-
-## P2 — authz persistence & policy versioning (done, and removed)
-
-The tables and the cache this tier built are removed with the engine
-([ADR-0177](../architecture/adr/0177-the-earlier-policy-engine-its-serve-command-its-protobuf-module-and-its-tables-are-removed.md)).
-
-- Postgres `policies` + append-only `policy_versions` (ADR-0002);
-  policies became org-managed data the engine owns.
-- Evaluation over a per-org parsed statement set, cached in the
-  engine and invalidated on policy change (`LISTEN`/`NOTIFY`).
-- Policy lifecycle RPCs on the authz service (create, add version,
-  list, activate, roll back); every version records its author.
-- Statement collection stayed hybrid rather than moving fully
-  engine-side: role-derived statements remain caller-supplied and the
-  engine unions them with the org's persisted policies (ADR-0007).
-- Output: policy state survives restarts; every policy change is
-  versioned and auditable.
-
-## Web console (in progress)
-
-Not a tier in the dependency stack — a surface over what P1 and P2
-already expose, built in parallel rather than gating P3.
-
-- garam-server's `platform-web/`: Next.js App Router, Tailwind v4,
-  shadcn/ui, three test layers (ADR-0009). Its own toolchain and gate,
-  garam-server's `make -C platform-web ci`, which `make ci` runs.
-- A public landing page at `/`, sign-in at `/login`, and the signed-in
-  application under `/console`.
-- Sign-in with a username and a password beside Google, registered
-  from an invitation (ADR-0041).
-- What each section of an organization reads and writes — Teams,
-  People, Bots, Projects, Operators, Consents and Permissions — is
-  garam-server's `web-app.md` §What it serves.
-
-## P3 — Workflow core (not started)
-
-- `internal/workflow` — workflow definition, state machine, execution.
-- Workflows are themselves GRN-addressed resources.
-- authz remains the gate at every transition.
-
-## P4 — Operational (partly done)
-
-- Structured logging (`log/slog`) with `trace_id` propagation — done.
-  Handlers log the route pattern, never the concrete path, so an
-  invitation token cannot reach a log line.
-- Prometheus metrics and OpenTelemetry tracing — metrics done for
-  `serve api`, on the listener it already runs, and for `serve machine`,
-  on its probe port
-  ([api-surface.md](../architecture/api-surface.md) §The surfaces).
-  Spans are minted and propagated but not exported: there is nowhere to
-  ship them yet.
-- Container image and a minimal deploy path — built. The images come
-  from garam-server's `deploy/local/Dockerfile` and `Dockerfile.web`,
-  and the chart at garam-server's `deploy/charts/garam/` is the
-  description of a deployment (ADR-0042), checked by garam-server's
-  `make -C deploy/charts ci` inside `make ci`. What a deployment must
-  plan for is garam-server's `deployment-contract.md`.
-  Publishing is built and exercised: `.github/workflows/release.yml`
-  publishes the images on a release tag push under the tag rule
-  ADR-0039 fixed, which until launch is ADR-0157's, and
-  `v0.1.0-dev.1` (then `v0.1.0`) ran it on 2026-09-01. Both
-  repositories it then wrote held `0.1.0-dev.1` (then `0.1.0`) when
-  ADR-0039's erratum of 2026-09-02 read them, and the release that tag
-  created records each image's digest beside it. Each image now has
-  one repository, `garam/<image>`, and `release.yml` publishes five
-  (ADR-0134); no tag has yet run that version of it. A development
-  build goes into the same repository under a commit-derived or
-  prerelease tag: `make image-build` builds one locally and a person
-  pushes it (ADR-0071, ADR-0134).
-
-## Collaboration platform (decided, not started)
-
-The owner decided on 2026-10-27 that garam grows into a bot-based
-collaboration platform: documents, chat and mail
-([ADR-0245](../architecture/adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)),
-product management, bots working beside people, and organization-level
-model configuration. #1655 records the decisions and orders the work.
-
-- The repository becomes a monorepo of services (ADR-0125). #1659
-  moves today's tree, #1661 runs CI per affected module, and #1660
-  splits the web app into garam-server's `site-web/` and garam-server's
-  `platform-web/`.
-- Bots reach models through an AI gateway (#1658).
-- `ai-gateway/` is filed once that decision is recorded. Product
-  management has no design yet.
-
-P3's workflow core is not dropped. Where it lands among these
-services is decided when its work starts.
+Deferred by decision, under the `다음 판` milestone: a microVM for a
+desktop bot, macOS, and a bot cluster garam.sh runs for organizations.
 
 ## Sequencing rules
 
-- A later level cannot start until the previous level is green. The web
-  console is not a level: it consumes finished tiers and does not gate
-  the next one.
-- Cross-cutting changes (logging, metrics) enter in P4, not earlier.
-- If a level uncovers a design hole, fix it before moving on — no
-  exceptions for "we can clean this up later."
+- A change that touches the whole repository (a rename, a move of
+  modules) goes before the work that would conflict with it; the board
+  lists those first.
+- Lines with nothing left to wait on may run side by side.
+- Each change merges with the tests and build of what it changed; the
+  whole CI and the checks on a real PC run once, before the release.

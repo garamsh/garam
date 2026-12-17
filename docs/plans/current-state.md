@@ -1,23 +1,14 @@
 # Current State
 
-What neither the roadmap, the ADRs, nor the issue tracker records. Tier
-progress lives in [roadmap.md](./roadmap.md); shipped work is in the git
+What neither the roadmap, the ADRs, nor the issue tracker records. The
+plan lives in [roadmap.md](./roadmap.md); shipped work is in the git
 log and the closed issues; open work is `gh issue list`. Do not mirror
 them here — this file went stale twice doing exactly that (#65).
 
-## Standing deferrals
-
-Known gaps that are deliberate, not backlog. None has an issue, because
-none is scheduled.
-
-- **Resource-based policies** — a statement names no `Principal`, so a
-  policy reaches subjects through an identity attachment only
-  (ADR-0008).
-- **`Condition` in policy documents** — reserved: a statement carries
-  one through the parse boundary and reads it back as it was written,
-  and nothing evaluates it (ADR-0002). The `Statement` type in
-  garam-server's `platform/internal/authz` that held it is removed with
-  the earlier engine (ADR-0177).
+The standing deferrals and corrections of the server (its policy
+documents, its integration suite, its dev databases) moved with it to
+garam-server
+([ADR-0334](../architecture/adr/0334-garam-is-the-public-repository-of-what-runs-on-a-users-side-and-garam-server-takes-it-by-version.md)).
 
 ## Known corrections applied
 
@@ -26,20 +17,10 @@ mislead.
 
 - The module path is `github.com/garamsh/garam`. It spent a period
   under an interim name and was renamed back (#96); the name is uniform
-  across the module path, garam-server's `platform/cmd/garam`, `GARAM_*`
-  variables and session cookies. The proto package `garam.authz.v1` and
-  the `garam_policy_change` NOTIFY channel it once covered are removed
-  with the earlier engine (ADR-0177).
-- Authorization was once headed for Rego/OPA. That is superseded by
-  IAM-style documents (ADR-0002) and the legacy interfaces were removed
-  (#28, #40, #47, #59). No Rego package exists.
-- The in-process suite against real Postgres lives in
-  garam-server's `platform/tests/integration/` with a root-relative
-  migrations path, after several attempts to place it (#53, #58, #64,
-  #70) and a rename out of garam-server's `platform/tests/e2e/` (#874), which now holds only what drives
-  the built binary.
-- There is one dev Postgres per machine, not per worktree, and `make
-  integration e2e` owns databases apart from the stack's because the
-  first of the two truncates (#112): `garam_test`, and one suffixed
-  database per linked worktree (#205).
-  garam-server's `deploy/local/README.md` §Databases is the detail.
+  across the module paths, the `GARAM_*` variables and the `garam`
+  package and command.
+- "Agent" is the harness and "bot" is what garam runs with it
+  ([ADR-0179](../architecture/adr/0179-garam-renames-agent-to-bot-and-agent-means-the-harness.md)).
+  A name that still says agent for a bot is one the rename has not
+  reached yet, not a second concept; [ui-words.md](../architecture/ui-words.md)
+  lists the words a screen shows.

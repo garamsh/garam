@@ -1,14 +1,16 @@
 # UI words
 
-The words the web applications show for what garam's code, API and
-documents call by other names, and the words a bot's state is shown in.
+The words the screens show for what garam's code, API and documents
+call by other names, and the words a bot's state is shown in. The
+screens are the desktop app here and garam-server's console, which
+takes the same words; the bot state words are `@garam/design`'s, in
+`lib/design/`, which both build on.
 
-**The glossary is built in part.** The bot state words below are on the
-console's bot list and detail, as are "Setup on its place" and
-"Connection" there, and the Places, Bots and Audit
-log words on its menu, its settings navigation and the pages they name
-(ADR-0204). A screen takes the other words when it
-is rebuilt; until then it shows the word it showed before.
+**The glossary is built in part.** The console shows the bot state
+words below, and "Setup on its place", "Connection", Places, Bots and
+Audit log on its pages and menus (ADR-0204, garam-server's). A screen
+takes the other words when it is rebuilt; until then it shows the word
+it showed before.
 
 ## Screen words
 
@@ -40,15 +42,11 @@ is rebuilt; until then it shows the word it showed before.
 ## Bot state
 
 `lib/design/src/lib/bot-status.ts` is authoritative for the word and
-colour of each state a bot is shown in. Which state a bot is in is the
-console's derivation. A bot record's is from its two reports
-(garam-server's
-`platform-web/src/app/console/_components/agent-status.ts`); a declared
-bot's, on its place's page, is from garam's availability judgement and
-the place's report (garam-server's
-`platform-web/src/app/console/orgs/[org]/apps/[app]/[instance]/_components/declared-bot-state.ts`), which alone derives "Place offline", "Stopped" and "No report yet" as
-states.
-
-A bot's list row and its page's Status card say the same one sentence
-under the state (`botSentence` in `agent-status.ts`), naming the place
-and never the bot.
+colour of each state a bot is shown in (`BOT_STATUS`), and its tests
+for the set of states. Which state a given bot is in is not decided
+here: the screen that shows the bot derives it from what `api/`
+answers for it — a bot record's two reports, or a declared bot's
+availability and its place's report (`api/openapi.yaml`, tag `bot`).
+The console's derivation, the one sentence it shows under the state
+and the states only it derives ("Place offline", "Stopped", "No report
+yet") are garam-server's.

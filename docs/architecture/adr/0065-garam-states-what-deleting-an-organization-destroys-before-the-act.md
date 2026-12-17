@@ -122,7 +122,7 @@ api` still reads no key-encryption key and still opens nothing.
   other organization is still a side of, without that organization
   acting (ADR-0035); and `invitations` goes, which #1013's own list
   did not name. Both are in
-  [organizations.md](../organizations.md).
+  garam-server's `organizations.md`.
 - **Four domains gained a count method each.** They are counts and not
   listings because a list that pages answers for one page, which is
   the defect this operation exists to remove.

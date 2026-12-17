@@ -447,7 +447,7 @@ The v0.1.0 rows above still hold for an unsigned message.
 | A signed message is keyed by the verified `(iss, sub)` and its `id`, where an unsigned one is keyed by the transport caller | `docs/architecture/gateway.md` §Signed messages | Two attempts of one signed message would be two sources |
 | The lookup answers the transport principal that posted, signed or not, `pending`, `completed` or `unknown` | `docs/architecture/gateway.md` §Signed messages | A lost event on a signed message could not be recovered |
 | A signature is refused with 403 `signature rejected: <check>`, a missing one under `require-signature` with 403 `signature required`, and an issuer with no usable key set with 503 `issuer keys unavailable` | `docs/architecture/gateway.md` §Signed messages | A refusal would not read as a message not delivered |
-| A trusted issuer is an exact `iss` in the runtime's `issuers` | `docs/architecture/gateway.md` §Signed messages | garam's `GARAM_MACHINE_ISSUER` would not need to match it byte for byte (deployment-contract.md §The message issuer is kept for the deployment's life) |
+| A trusted issuer is an exact `iss` in the runtime's `issuers` | `docs/architecture/gateway.md` §Signed messages | garam's `GARAM_MACHINE_ISSUER` would not need to match it byte for byte (garam-server's `deployment-contract.md` §The message issuer is kept for the deployment's life) |
 
 garam calls the runtime's `/agents/{agent}/...` routes with the bot
 segment percent-encoded, because a bot's GRN holds `/`

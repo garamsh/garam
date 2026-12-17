@@ -90,7 +90,7 @@ The standards are ADR 0037's.
 
 | Party | Standard | Token | What exists | What is to build |
 |---|---|---|---|---|
-| A person in the console | OIDC authorization code with PKCE | garam's session | garam `docs/architecture/sign-in.md`, Google as provider | — |
+| A person in the console | OIDC authorization code with PKCE | garam's session | garam-server's `docs/architecture/sign-in.md`, Google as provider | — |
 | The CLI | RFC 8628 device authorization | a session held as a bearer | garam ADR-0120 | — |
 | The PC app | RFC 8628 device authorization | a session held as a bearer | — | goal ⑤, on the CLI's endpoints, in garam (garam#2128) |
 | A connector | `private_key_jwt` (RFC 7523) | one hour, read on every request | garam ADR-0184, garam#2046 | the PC and mvmd-host place records (§Goals ④ and ⑤, 5.1) |
@@ -129,7 +129,7 @@ The standards are ADR 0037's.
   - each first-party service's assertion key;
   - naru's authorities.
 
-  garam's OIDC issuer signs with the policy feed's key today (garam `docs/architecture/deployment-contract.md` §The identity issuer is off until it is named), which garam#2061 splits.
+  garam's OIDC issuer signs with the policy feed's key today (garam-server's `docs/architecture/deployment-contract.md` §The identity issuer is off until it is named), which garam#2061 splits.
 - **Internal TLS is issued automatically:**
   - cert-manager in a cluster, with an OpenBao PKI issuer where a CA is shared;
   - naru's signer for naru's own parties, renewed by the holder;
@@ -336,7 +336,7 @@ These are designed in goal ④ and built in goal ⑤ (sauce, comment 19857097; A
 Every issued PEM, hand-made certificate, hand-made key and signing key shared across purposes found in the seven code bases. Names only.
 
 **Method.** At each repository's revision above, the following were read, and no secret was:
-- **garam:** `deploy/charts/`, `deploy/local/`, and `docs/architecture/deployment-contract.md` and `machine-identity.md`;
+- **garam:** `deploy/charts/`, `deploy/local/`, and `docs/architecture/deployment-contract.md` and `machine-identity.md` (`deploy/` and `deployment-contract.md` are garam-server's since garam ADR-0334);
 - **garam-bot-operator:** `deploy/charts/` and `docs/architecture/configuration.md` and `connector.md`;
 - **naru:** `docs/architecture/signer.md`, `orch.md`, `machines.md` and `proxy.md`;
 - **codehub:** `docs/guide/deployment.md` and `docs/architecture/registry.md`;

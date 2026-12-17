@@ -1,6 +1,6 @@
 # ADR 0100: Every machine caller authenticates with a Garam-issued credential and short-lived tokens over server TLS
 
-> Status: superseded in part by ADR-0102
+> Status: superseded in part by ADR-0102 and [ADR-0337](./0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md)
 > Date: 2026-10-09
 
 Drafted for #1251, which reserved this number. The direction is the

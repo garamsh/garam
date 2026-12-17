@@ -26,19 +26,19 @@ func CheckModelKeyName(key string) error {
 }
 
 // ModelKeyBinding answers the name of the sealed secret that holds the
-// model key named key of owner, an organization or a person, in a
-// garam-run cluster's gateway, which is also the binding of the LLM
-// gateway's base URL (ADR-0247 decision 4, ADR-0307). The cluster's
-// caller holds every owner's secrets under one namespace of names, so
-// the name is a digest of the canonical owner and the key: one owner's
-// key never names another's secret, and the platform, which puts the
-// secret, and the default-cluster connector, which binds a bot to it,
-// read this one rule.
+// model key named key of the organization owner names, in a garam-run
+// cluster's gateway, which is also the binding of the LLM gateway's
+// base URL (ADR-0247 decision 4, ADR-0307). The cluster's caller holds
+// every organization's secrets under one namespace of names, so the
+// name is a digest of the canonical organization and the key: one
+// organization's key never names another's secret, and the platform,
+// which puts the secret, and the default-cluster connector, which binds
+// a bot to it, read this one rule.
 func ModelKeyBinding(owner, key string) (string, error) {
 	if err := CheckModelKeyName(key); err != nil {
 		return "", err
 	}
-	canonical, err := CanonicalOwner(owner)
+	canonical, err := CanonicalOrganization(owner)
 	if err != nil {
 		return "", err
 	}

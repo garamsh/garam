@@ -1,6 +1,6 @@
 # ADR 0082: A standalone host runs its agent under a supervisor an administrator approves by its keys
 
-> Status: accepted — the host's key pairs, spending by certificate
+> Status: superseded by [ADR-0337](./0337-garam-keeps-no-standalone-hosts-supervisor-and-its-approvals-and-routes-go-with-no-alias.md); before it, accepted — the host's key pairs, spending by certificate
 > requests and the supervisor's certificate renewal are superseded by
 > [ADR-0100](./0100-every-machine-caller-authenticates-with-a-garam-issued-credential-and-short-lived-tokens-over-server-tls.md);
 > the browser's legacy `operatorGrn` is superseded by

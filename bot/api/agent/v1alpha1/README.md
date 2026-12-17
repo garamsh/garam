@@ -22,7 +22,7 @@ The normative specification of garam-bot's interface 2, the agent, at version `v
 - **One brain per session.** A session runs one harness. Another agent a bot works with is an MCP tool of the session, not a second harness in it.
 - **What the protocol carries:** a session (who the bot is, its instructions, where its model and its tools are), the tasks the bot gives it from its mailbox, and the events the harness produces. Through the events the bot's process keeps the bot's memory, so the memory belongs to the bot and not to the harness.
 
-The package's types are the schema, as `garamsh/mvmd`'s `lib/machineapi` holds its API's, and `check.go` holds the rules every adapter applies (`CheckSession`, `TaskRequest.Check`).
+The package's types are the schema, and `check.go` holds the rules every adapter applies (`CheckSession`, `TaskRequest.Check`).
 
 | Implementation | Harness | State |
 |---|---|---|

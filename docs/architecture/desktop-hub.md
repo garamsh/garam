@@ -421,14 +421,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   release a value goes in plaintext over mutual TLS to the PC.
   Interface 3's release 0.12.0 lets a Machine bind a stand-in to such
   a secret by name, so its value stays in the gateway
-  (garam-bot ADR 0085). `app.MvmdLink` hands the daemon, over
-  interface 12's `PUT .../providers/mvmd/link`, the Machine API, the
-  loopback mvm-proxy, the caller's certificate and key read from their
-  files, and each bot's bindings from `secret.Service.Bindings`, at the
-  app's start and each minute where the link changed or the daemon's
-  mvmd provider is not ready; it alone renews (ADR-0296, garam-bot ADR
-  0086). A link with a model key's binding goes to a daemon of
-  interface 12's 0.20.0 or later alone (LINK-6).
+  (garam-bot ADR 0085). The hub hands the daemon no link to mvmd any
+  more: the daemon's mvmd provider and interface 12's
+  `PUT .../providers/mvmd/link` are removed with mvmd's Machine API
+  (garam-bot ADR 0095), so no bot on this PC runs in a Machine, and
+  the caller certificate is renewed at the app's start alone.
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
   given it, each with where the value lives: "Kept outside the bot", "Inside

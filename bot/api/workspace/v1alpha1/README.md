@@ -12,7 +12,6 @@ The normative specification of garam-bot's interface 3, the workspace provider, 
 - Snapshots
 - Errors
 - The wire
-- Mapping onto naru's Machine API
 - Mapping onto the other implementations
 - Versioning and compatibility
 - Open questions
@@ -26,7 +25,7 @@ The interface is the Go interface `Provider` in this package, a driver API: an i
 | Implementation | Backend | Places | State |
 |---|---|---|---|
 | `workspacefake` | memory | the conformance suite | the reference implementation, built, passing the suite |
-| naru Machine | naru's Machine API `machines/v1alpha1` | a mvmd host | first production implementation; built (`pkg/naruworkspace`), passing the suite against naru's `machineapifake`; the run against orch is pending |
+| naru Machine | naru's Machine API `machines/v1alpha1` | a mvmd host | removed with mvmd's Machine API (garam-bot ADR 0095); an organization's cluster reaches mvmd through the agent-sandbox provider |
 | Pod | the Kubernetes API | a cluster | built (`pkg/podworkspace`), passing the suite against a kind cluster |
 | container | a container engine's API: Docker or Podman, or Apple's container framework | a Linux PC, a Mac | built for Docker and Podman on Linux (`pkg/containerworkspace`), passing the suite against Docker's engine; Apple's container framework is to build (garam-bot#1263) |
 | host sandbox | bubblewrap and Landlock on the host itself, no image (ADR-0220) | a Linux PC | built (`pkg/hostworkspace`), passing the suite against bubblewrap on Linux |
@@ -177,65 +176,6 @@ How a caller reaches an implementation that it does not link (ADR 0052, release 
 
   - **Deadlines and cancellation are gRPC's.** A call's deadline is its context's, and a call the caller cancels is cancelled at the implementation.
 - **WIRE-8. State outlives the process.** A workspace or a snapshot made before the provider's process restarts MUST be answered after it, since the caller cannot tell that it restarted: a provider's state is its backend's. `workspacefake`, the reference, keeps its state in memory and holds it for its own life only.
-
-## Mapping onto naru's Machine API
-
-The naru Machine provider is a client of `machines/v1alpha1` (`garamsh/naru` `lib/machineapi` at `fd356f26c62aa97bec8eab3252d46966a24cca87`, `docs/architecture/machines.md` §The API), linked by the program that runs bots at the place, the cluster connector first. It holds a `caller` certificate that it gets by registering once with a one-time token and a key it makes on site, and renews itself (`garamsh/naru#409`). One workspace is one Machine, named by the workspace's name.
-
-- **Idempotency is naru's.** Every field of a spec reaches the Machine API as written (`cpu` is whole CPUs on both sides), so naru's create comparison is `SameSpec`'s, and the provider compares nothing itself.
-- **A read is the provider's own record.** naru answers env values as `<set>` and file content not at all, so the provider answers `Get` from the spec as naru's read answers it, which is the spec it created with, its env redacted as LIFE-2 requires, and naru's status. It lists the Machines when it starts, so a restart keeps the record.
-- **Status is followed, not polled.** naru's `machines.md` §The first user has a use "follow `GET .../events` for status, not polling". The provider follows the event log itself and answers `Get` and `List` from what it learned, listing again on `cursor-expired`. naru's `GET .../events` answers at once, holding nothing open, so the provider asks again a second after a page that held no event. A caller's `Get` reaches no naru call.
-- **`Dial` goes through mvm-proxy** (mvmd `docs/architecture/naru/proxy.md`), which on a cluster serves a service that is not caller-only to whoever reaches it. The adapter's own token (interface 2's AUTH-1) is what refuses anyone else. On a single host set up by `mvmctl setup single-host`, the proxy listens on the host's loopback (`127.0.0.1:7643`, setup's `proxy`, trusted through its `proxyCa`) and routes every service to the Machine's caller alone (mvmd ADR 0108), so the provider presents the caller's certificate wherever the proxy asks for one; a cluster's proxy asks for none on a service that is not caller-only, and nothing changes there (garamsh/garam#2813).
-
-| Provider | Machine API |
-|---|---|
-| `Create(name, spec)` | `PUT .../machines/{name}`, `state` running. 201 is created, 200 is the same spec, 409 `conflict` is `ErrConflict`, 409 `deleting` is `ErrDeleting` |
-| `spec.Image` | `image`, the same digest reference |
-| `spec.Resources.CPU` | `cpu` |
-| `spec.Resources.MemoryBytes` | `memoryBytes` |
-| `spec.Resources.DiskBytes` | one volume `{name: workspace, sizeBytes, mountPath: /workspace}`. `rootDiskBytes` is the provider's configuration |
-| `spec.Env` | `env`. A read answers each value as `<set>` |
-| `spec.Ports` | `services`, one `tcp` service per port, named `p<port>` |
-| `spec.Egress` | `networkPolicy.egress`, one rule each: `prefix` in canonical form, `protocol` and `ports`. `Capabilities.Egress` is true |
-| `spec.GatewayHosts` | `gatewayHosts`, as written (mvmd spec release 4). `Capabilities.GatewayHosts` is true |
-| `spec.SecretBindings` | `secretBindings`, one `{placeholder, secret}` each, as written (mvmd spec release 4, MA-53). 422 `secret-not-found` is `ErrInvalid`. A secret the caller deletes later leaves the Machine's binding, and the gateway refuses a request that needs it. `Capabilities.SecretBindings` is true |
-| `spec.FromSnapshot` | `fromSnapshot.snapshot`. 422 `snapshot-not-found` is `ErrSnapshotNotFound`, and 422 `snapshot-mismatch` is `ErrInvalid` |
-| `Get`, `List` | the provider's record, kept current from `GET .../machines` and `GET .../events?since=` |
-| `Start`, `Stop(grace)` | `POST .../start`, `POST .../stop` with `graceSeconds`, `grace` rounded up to whole seconds. Above naru's bound, 240 seconds, the 422 `invalid` is `ErrInvalid` |
-| `Delete` | `DELETE .../machines/{name}`, 202. Its volumes go, its snapshots stay, and the name is held until the volumes are gone |
-| `Exec` | `POST .../machines/{name}/exec`: `command`, `timeoutSeconds`. The Machine API takes no input (naru ADR 0118), so `Capabilities.Stdin` is false and a non-empty `Stdin` is `ErrUnsupported` (EXEC-2). `Timeout` is rounded up to whole seconds, and 0 is naru's bound, 600 seconds; above it the 422 `invalid` is `ErrInvalid`. A command ended at its timeout or by a signal is a result: its `exitCode` is 128 plus the signal |
-| `ReadFile`, `WriteFile` | `GET`, `PUT .../machines/{name}/files?path=`. The Machine API promises nothing about links, so the provider does not hold FILE-3 until naru#455 asks it of the file write, and reports `BoundedRead` false unless the place states `Config.BoundedRead` of its Machine API, which then reads through no link, and that waits for garamsh/mvmd#1020. The Machine API has no bound on a read, so the provider reads the response to `limit`+1 bytes and closes it |
-| `Dial(port)` | TLS to mvm-proxy with the SNI of the port's service, presenting the caller's certificate where the proxy asks for it, then plain TCP to the Machine. The first of `spec.Ports` is the Machine's default service, named by the Machine's `address.name`, `m-<id>.<zone>`; another is `m-p<port>--<id>.<zone>` under the same zone (naru ADR 0120) |
-| `Snapshot(name, of)` | `PUT .../snapshots/{name}` with `machine`. Phases map one to one, and `DiskBytes` is the snapshot spec's one volume's `sizeBytes` |
-| `GetSnapshot`, `DeleteSnapshot` | `GET`, `DELETE .../snapshots/{name}` |
-| `Capabilities.Snapshot` | true: `capabilities.snapshot` always holds `volumes` |
-| `Capabilities.Stdin` | false |
-| `Capabilities.GrowDisk` | false: naru's Machine API changes no Machine, so a larger disk is `ErrConflict` (LIFE-8) |
-| `Capabilities.Labels` | false: a Machine carries no label of its caller's. Its shape's `labels` are values a host must carry, not marks on the Machine. naru#453 asks for caller-set Machine metadata labels, after which the provider maps `Labels` onto them and reports true |
-
-| Machine phase | Workspace phase |
-|---|---|
-| `pending`, `starting`, `moving` | `pending` |
-| `running` | `running` |
-| `stopping`, `deleting` | `stopping` |
-| `stopped` | `stopped`, with `status.stopReason` as `Status.Reason` where the host stopped it on its own (mvmd MA-64, LIFE-6), and the `time` of the `status` event that first carried that reason as `Status.StoppedAt`; a stop the provider learns of from a list or a read of the Machine, which carry no time, is stamped with the time the provider learned it. The host's words for the stop go to `Config.Warn`, once a stop |
-| `failed` | `failed` |
-| `lost`: its host was abandoned, and it does not come back by itself | `failed`, with naru's reason. The caller deletes it |
-| `unknown`, and any phase the client reads as `unknown` | `unknown` |
-
-| Machine API code | Provider error |
-|---|---|
-| `invalid`, `snapshot-mismatch` | `ErrInvalid` |
-| `not-found`, `machine-not-found` | `ErrNotFound` |
-| `snapshot-not-found` | `ErrSnapshotNotFound` |
-| `conflict` | `ErrConflict` |
-| `deleting` | `ErrDeleting` |
-| `not-running` | `ErrNotRunning` |
-| `file-not-found` | `ErrFileNotFound` |
-| a capability's 409 | `ErrUnsupported` |
-| `forbidden`, `internal` and any other | a failure that matches no sentinel. `cursor-expired` is the provider's own to handle |
-
-What the Machine API offers that this version does not use: aliases and the shape (`region`, `labels`, `gpu`).
 
 ## Mapping onto the other implementations
 

@@ -14,7 +14,7 @@ import (
 )
 
 // WorkspaceSigner signs Claude Code in inside a Bot's own workspace (LOGIN-11, bot ADR 0079): the
-// sign-in of a container or mvmd Bot, whose login lives in its workspace and which the daemon neither
+// sign-in of a container Bot, whose login lives in its workspace and which the daemon neither
 // reads nor copies (bot ADR 0077).
 type WorkspaceSigner interface {
 	// Prepare finds the Bot's workspace and answers what starts the sign-in in it. It refuses a Bot

@@ -173,3 +173,12 @@ func kindClass(kind WorkspaceKind) declared.WorkspaceClass {
 	class.Spec.Provider = string(kind)
 	return class
 }
+
+// OnMvmd reports whether the bot name works in a workspace of mvmd.
+func (c *Client) OnMvmd(ctx context.Context, name string) (bool, error) {
+	bot, err := c.Describe(ctx, name)
+	if err != nil {
+		return false, err
+	}
+	return bot.Settings.Environment.Size == KindMvmd.Class(), nil
+}

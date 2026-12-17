@@ -46,3 +46,38 @@ func TestHosts_AreWrittenReadAndRemoved(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, hosts)
 }
+
+func TestCA_IsWrittenAndRead(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	ca, err := egresssocket.ReadCA(dir, "bot")
+	require.NoError(t, err)
+	assert.Empty(t, ca)
+
+	require.NoError(t, egresssocket.WriteCA(dir, "bot", "-----BEGIN CERTIFICATE-----\n"))
+	ca, err = egresssocket.ReadCA(dir, "bot")
+	require.NoError(t, err)
+	assert.Equal(t, "-----BEGIN CERTIFICATE-----\n", ca)
+	info, err := os.Stat(egresssocket.CAFile(dir, "bot"))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+}
+
+func TestModels_AreWrittenAndRead(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	models, err := egresssocket.ReadModels(dir, "bot")
+	require.NoError(t, err)
+	assert.Empty(t, models)
+
+	want := []egresssocket.Model{{Provider: "anthropic", Secret: "gabc", Placeholder: "garam-secret-1"}}
+	require.NoError(t, egresssocket.WriteModels(dir, "bot", want))
+	models, err = egresssocket.ReadModels(dir, "bot")
+	require.NoError(t, err)
+	assert.Equal(t, want, models)
+	assert.Equal(t, egresssocket.Sockets(dir), filepath.Dir(egresssocket.ModelsFile(dir, "bot")))
+}
+
+func TestLLMURL_IsTheListenersBaseURLForTheSecret(t *testing.T) {
+	assert.Equal(t, "http://egress/llm/gabc/", egresssocket.LLMURL("gabc"))
+}

@@ -127,6 +127,9 @@ type sandboxSpec struct {
 	placeholders []string
 	// loginHosts are the engine's own sign-in and model hosts its egress proxy lets through.
 	loginHosts []string
+	// trust names the file of trusted roots in its egress proxy's folder to its tools, where it
+	// reaches the PC's egress gateway (trustBundleName).
+	trust bool
 	// unsandboxed is developer mode: no namespace but the user's, the mounts' and the network's, and
 	// folders are its files whole, the system paths not laid out beneath them.
 	unsandboxed bool
@@ -151,6 +154,11 @@ func (s sandboxSpec) environment() map[string]string {
 		}
 		for _, k := range []string{"NO_PROXY", "no_proxy"} {
 			env[k] = "localhost,127.0.0.1,::1"
+		}
+		if s.trust {
+			for _, k := range trustVariables {
+				env[k] = egressMount + "/" + trustBundleName
+			}
 		}
 	}
 

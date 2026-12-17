@@ -268,6 +268,13 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 			return nil, err
 		}
 		if serves {
+			// The workspace trusts the CA the gateway made for its Bot before the gateway opens TLS
+			// for it: a secret given after the workspace started has its CA written since.
+			if g.trust != nil {
+				if err := g.trust.refresh(g.dir, g.bot); err != nil {
+					e.log.Warn("the egress gateway's CA could not be given to the workspace", "error", err)
+				}
+			}
 			return g.dial(ctx, net.JoinHostPort(strings.ToLower(strings.TrimSuffix(host, ".")), portText))
 		}
 	}
@@ -313,9 +320,13 @@ func isLLMHost(host string) bool {
 // gateway's folder, where the Bot's sockets and the list of its destinations the gateway serves are
 // (package egresssocket). The gateway resolves and checks a destination itself, refusing the PC's
 // own and private addresses, and puts in a secret bound for it or tunnels it unopened (decision 6).
+// The workspace trusts the CA the gateway makes for the Bot, which its TLS for a secret chains to.
 type gatewayRoute struct {
 	dir string
 	bot string
+	// trust, where set, is the workspace's file of trusted roots, the gateway's CA for the Bot among
+	// them.
+	trust *gatewayTrust
 }
 
 // serves reports whether the gateway serves the destination host:port for the Bot, as its list

@@ -90,8 +90,14 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 		rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
 		rules.any = p.cfg.Unsandboxed
 		rules.login = sb.loginHosts
-		if bot := spec.Labels[labelBotName]; p.cfg.EgressGateway != "" && bot != "" {
-			rules.gateway = &gatewayRoute{dir: p.cfg.EgressGateway, bot: bot}
+		if bot := p.gatewayBot(spec); bot != "" {
+			trust, err := newGatewayTrust(l.egress, p.cfg.EgressGateway, bot, hostRoots(hostRootFiles))
+			if err != nil {
+				cleanup()
+				return nil, fmt.Errorf("the egress gateway's CA: %w", err)
+			}
+			rules.gateway = &gatewayRoute{dir: p.cfg.EgressGateway, bot: bot, trust: trust}
+			sb.trust = trust != nil
 		}
 		if egress, err = startEgress(filepath.Join(l.egress, egressSocketName), rules, p.log.With("workspace", name)); err != nil {
 			cleanup()

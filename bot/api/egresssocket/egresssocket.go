@@ -1,8 +1,9 @@
 // Package egresssocket names the files of a PC's egress gateway, sluice run on its own as the
 // person's process by the desktop app (bot ADR 0096 decision 5): its control socket, each bot's
-// proxy and LLM sockets, and the list of destinations the desktop routes through a bot's proxy
-// socket. The desktop, which sets the gateway's table, and the daemon, whose host sandbox forwards
-// a bot's traffic to its sockets, both name them here, so they name the same files.
+// proxy and LLM sockets, the list of destinations the desktop routes through a bot's proxy socket,
+// the CA the gateway makes for the bot, and the model keys the bot reaches its model with. The
+// desktop, which sets the gateway's table, and the daemon, whose host sandbox forwards a bot's
+// traffic to its sockets, both name them here, so they name the same files.
 //
 // Every path is in Dir's sock folder, which the desktop makes mode 0700: a socket's mode alone does
 // not keep another of the person's processes out of it.
@@ -61,12 +62,39 @@ func LLM(dir, bot string) string { return filepath.Join(dir, sockDir, ID(bot)+".
 // HostsFile is the path of the list of bot's destinations the gateway serves, in dir.
 func HostsFile(dir, bot string) string { return filepath.Join(dir, sockDir, ID(bot)+".hosts") }
 
+// CAFile is the path of the PEM of the CA the gateway makes for bot, which the bot trusts for the
+// destinations the gateway opens TLS for, in dir.
+func CAFile(dir, bot string) string { return filepath.Join(dir, sockDir, ID(bot)+".ca") }
+
+// ModelsFile is the path of the list of bot's model keys the gateway's LLM listener puts in, in dir.
+func ModelsFile(dir, bot string) string { return filepath.Join(dir, sockDir, ID(bot)+".models") }
+
 // LLMHost is the host name a bot's model client names in an absolute http URL, through its proxy,
 // to reach its LLM socket: http://egress/llm/<secret>/ (sluice docs/egress-gateway.md).
 const LLMHost = "egress"
 
 // maxHostsFile bounds a destination list read: 256 destinations of 259 bytes and their JSON.
 const maxHostsFile = 1 << 17
+
+// maxCAFile bounds a CA read: one certificate's PEM is a few kilobytes.
+const maxCAFile = 1 << 16
+
+// maxModelsFile bounds a model key list read.
+const maxModelsFile = 1 << 16
+
+// LLMURL is the base URL of a model API at bot's LLM listener for the gateway's secret named
+// secret, which a bot's model client reaches through its proxy: http://egress/llm/<secret>/.
+func LLMURL(secret string) string { return "http://" + LLMHost + "/llm/" + secret + "/" }
+
+// Model is one model key the gateway's LLM listener puts in for a bot: the model API it is a key
+// of (sluice's llm provider, "anthropic" or "openai"), the gateway's name of the bot's copy of it,
+// and the placeholder the bot sends as its key. A placeholder is no secret: the gateway answers it
+// only from the bot's own LLM socket.
+type Model struct {
+	Provider    string `json:"provider"`
+	Secret      string `json:"secret"`
+	Placeholder string `json:"placeholder"`
+}
 
 // WriteHosts writes hosts, each a destination in sluice's grammar (a lowercase name, or "*." and a
 // domain, with an optional port, 443 by default), as bot's destination list in dir, mode 0600, in
@@ -79,7 +107,32 @@ func WriteHosts(dir, bot string, hosts []string) error {
 	if err != nil {
 		return err
 	}
-	path := HostsFile(dir, bot)
+
+	return replace(HostsFile(dir, bot), data)
+}
+
+// WriteCA writes certificate, the PEM of the CA the gateway makes for bot, as bot's CA in dir, in
+// place of the one there.
+func WriteCA(dir, bot, certificate string) error {
+	return replace(CAFile(dir, bot), []byte(certificate))
+}
+
+// WriteModels writes models as the list of bot's model keys in dir, in place of the one there.
+func WriteModels(dir, bot string, models []Model) error {
+	if models == nil {
+		models = []Model{}
+	}
+	data, err := json.Marshal(models)
+	if err != nil {
+		return err
+	}
+
+	return replace(ModelsFile(dir, bot), data)
+}
+
+// replace writes data as the file path, mode 0600, by a rename, so that a reader sees the whole of
+// the old file or of the new one.
+func replace(path string, data []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
 		return err
@@ -110,7 +163,52 @@ func RemoveHosts(dir, bot string) error {
 // ReadHosts reads bot's destination list in dir: none where the gateway serves no destination of
 // the bot's.
 func ReadHosts(dir, bot string) ([]string, error) {
-	f, err := os.Open(HostsFile(dir, bot))
+	var hosts []string
+	if err := readJSON(HostsFile(dir, bot), maxHostsFile, &hosts); err != nil {
+		return nil, err
+	}
+
+	return hosts, nil
+}
+
+// ReadCA reads the PEM of the CA the gateway makes for bot in dir: "" where the desktop wrote none,
+// as for a bot the gateway binds no secret of.
+func ReadCA(dir, bot string) (string, error) {
+	data, err := read(CAFile(dir, bot), maxCAFile)
+	if err != nil {
+		return "", err
+	}
+
+	return string(data), nil
+}
+
+// ReadModels reads the list of bot's model keys in dir: none where the gateway puts in none for it.
+func ReadModels(dir, bot string) ([]Model, error) {
+	var models []Model
+	if err := readJSON(ModelsFile(dir, bot), maxModelsFile, &models); err != nil {
+		return nil, err
+	}
+
+	return models, nil
+}
+
+// readJSON reads the JSON of the file path, at most limit bytes, into v, and leaves v as it is
+// where there is no such file.
+func readJSON(path string, limit int64, v any) error {
+	data, err := read(path, limit)
+	if err != nil || data == nil {
+		return err
+	}
+	if err := json.Unmarshal(data, v); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+
+	return nil
+}
+
+// read reads the file path, at most limit bytes, and answers nil where there is no such file.
+func read(path string, limit int64) ([]byte, error) {
+	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -118,17 +216,16 @@ func ReadHosts(dir, bot string) ([]string, error) {
 		return nil, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxHostsFile+1))
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > maxHostsFile {
-		return nil, fmt.Errorf("%s is above %d bytes", f.Name(), maxHostsFile)
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s is above %d bytes", path, limit)
 	}
-	var hosts []string
-	if err := json.Unmarshal(data, &hosts); err != nil {
-		return nil, fmt.Errorf("%s: %w", f.Name(), err)
+	if data == nil {
+		data = []byte{}
 	}
 
-	return hosts, nil
+	return data, nil
 }

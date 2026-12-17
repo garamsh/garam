@@ -255,7 +255,7 @@ var _ = Describe("Bot tools", func() {
 			docsTool: toolsecret.ModeFederated, trackerTool: toolsecret.ModeSecretRef,
 			"wrong-server": toolsecret.ModeSecretRef, "wrong-bot": toolsecret.ModeSecretRef,
 			"no-opt-in": toolsecret.ModeSecretRef,
-			"absent":    toolsecret.ModeSecretRef, garamTool: toolsecret.ModeGaram,
+			"absent":    toolsecret.ModeSecretRef, garamTool: toolsecret.ModeController,
 		}))
 		Expect(credentials).To(Equal(map[string]string{trackerTool: toolCredential}))
 		Expect(secret.Data).To(HaveKeyWithValue("credential-tracker", []byte(toolCredential)), "the credential is copied trimmed")

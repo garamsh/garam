@@ -17,9 +17,9 @@ type AccessBot struct {
 	// Egress reports whether the Bot declares any of permissions.egress.
 	Egress bool
 	// ServerTools reports whether the Bot declares a tools entry with a server, which the daemon has
-	// no tool proxy for, and GaramTools names its garam-mode entries, which it serves at sockets.
-	ServerTools bool
-	GaramTools  []string
+	// no tool proxy for, and ControllerTools names its controller-mode entries, which it serves at sockets.
+	ServerTools     bool
+	ControllerTools []string
 	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
 	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
 	AuthKind string
@@ -64,7 +64,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	}
 	for _, t := range bot.Spec.Permissions.Tools {
 		if t.Server == "" {
-			answer.GaramTools = append(answer.GaramTools, t.Name)
+			answer.ControllerTools = append(answer.ControllerTools, t.Name)
 		} else {
 			answer.ServerTools = true
 		}

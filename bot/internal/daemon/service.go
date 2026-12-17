@@ -63,7 +63,7 @@ type Service interface {
 	// TakeMessage drops a message whose task has ended (MSG-7).
 	TakeMessage(name, id string) error
 
-	// PutToolList gives the list of the MCP tools a Bot's garam-mode entry offers (TOOLS-1, TOOLS-2).
+	// PutToolList gives the list of the MCP tools a Bot's controller-mode entry offers (TOOLS-1, TOOLS-2).
 	PutToolList(name, tool string, list v1alpha1.ToolList) (v1alpha1.ToolList, error)
 	// ToolList is one list the daemon holds (TOOLS-3).
 	ToolList(name, tool string) (v1alpha1.ToolList, error)
@@ -73,11 +73,11 @@ type Service interface {
 	TakeToolCalls(ctx context.Context, wait time.Duration) []v1alpha1.ToolCall
 	// AnswerToolCall ends a taken call with the client's answer (CALL-5).
 	AnswerToolCall(id string, answer v1alpha1.ToolAnswer) error
-	// Tools is the list a Bot's harness is told of for its garam-mode entry tool, nil where the client
+	// Tools is the list a Bot's harness is told of for its controller-mode entry tool, nil where the client
 	// gave none (TOOLS-4). It answers ErrToolNotDeclared where the Bot declares no such entry, and
 	// ErrNotFound where the place holds no Bot of the name.
 	Tools(name, tool string) ([]v1alpha1.Tool, error)
-	// CallTool is a Bot's harness calling the MCP tool mcpName of its garam-mode entry tool (DMN-9). It
+	// CallTool is a Bot's harness calling the MCP tool mcpName of its controller-mode entry tool (DMN-9). It
 	// holds the call for the client until it ends (CALL-1 to CALL-9), and answers ErrUnknownTool for a
 	// name absent from the list (CALL-10).
 	CallTool(ctx context.Context, name, tool, mcpName string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error)

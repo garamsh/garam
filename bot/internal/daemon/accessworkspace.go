@@ -291,7 +291,7 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 
 // writeWorkspace records ws in the place and answers it. The answer names no model: the Bot's
 // harness reaches its model by the owner's login. It answers the Bot's
-// garam-mode tools at the sockets it serves them at. It links no tool proxy, so it holds no view of
+// controller-mode tools at the sockets it serves them at. It links no tool proxy, so it holds no view of
 // a tool with a server: a Bot that declares one waits (WS-1).
 func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
 	phase := knownPhase(ws.Status.Phase)
@@ -315,7 +315,7 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 	return nil
 }
 
-// toolsOf is the tools the Bot reaches in ws: its garam-mode entries, each at its socket, where the
+// toolsOf is the tools the Bot reaches in ws: its controller-mode entries, each at its socket, where the
 // daemon serves tool sockets and ws binds their directory, and none otherwise, as tools the place
 // holds unavailable (WS-1). A Bot that declares a tool with a server waits: the daemon has no tool
 // proxy, and so no view of which it holds available.
@@ -323,10 +323,10 @@ func (s *accessServer) toolsOf(c caller, ws workspace.Workspace) ([]access.Tool,
 	if c.bot.ServerTools {
 		return nil, waiting("the place holds no view of the bot's tools")
 	}
-	if len(c.bot.GaramTools) == 0 || s.tools == nil || !s.tools.served(ws) {
+	if len(c.bot.ControllerTools) == 0 || s.tools == nil || !s.tools.served(ws) {
 		return []access.Tool{}, nil
 	}
-	return s.tools.serve(c, ws.Name, c.bot.GaramTools)
+	return s.tools.serve(c, ws.Name, c.bot.ControllerTools)
 }
 
 func waiting(why string) error {
@@ -432,8 +432,8 @@ func (s *accessServer) running(ctx context.Context, t target) error {
 	return nil
 }
 
-// tokens answers the session's tokens at a PC: a token of each garam-mode tool the workspace
-// reaches, which the place issues itself (TOK-1, interface 8's GARAM-1), and no model token, since
+// tokens answers the session's tokens at a PC: a token of each controller-mode tool the workspace
+// reaches, which the place issues itself (TOK-1, interface 8's CTRL-1), and no model token, since
 // the harness reaches its model by the owner's own login. Elsewhere it answers waiting_for_gateway: the daemon
 // has no model gateway to issue a model token.
 func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) error {

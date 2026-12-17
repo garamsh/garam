@@ -184,7 +184,7 @@ func (s *toolSecrets) setBot(b conformance.Bot) {
 	held := toolsecret.Bot{Namespace: b.Namespace, Name: b.Name, UID: b.UID, Tools: []toolsecret.Tool{}}
 	credentials := map[string]string{}
 	for _, tool := range b.Tools {
-		written := toolsecret.Tool{Name: tool.Name, Server: tool.Server, Mode: toolsecret.ModeGaram}
+		written := toolsecret.Tool{Name: tool.Name, Server: tool.Server, Mode: toolsecret.ModeController}
 		switch {
 		case tool.Secret != "":
 			written.Mode = toolsecret.ModeSecretRef

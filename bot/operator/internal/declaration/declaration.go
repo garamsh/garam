@@ -62,7 +62,7 @@ type Object struct {
 	Ref        Ref
 	UID        string
 	Generation int64
-	Owner      botv1.Owner
+	Owner      string
 	// DeclarationID and Orphaned are a garam-owned object's, and Spec a cluster-owned object's.
 	DeclarationID string
 	Orphaned      bool

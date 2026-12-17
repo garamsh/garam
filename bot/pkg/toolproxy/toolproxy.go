@@ -14,8 +14,8 @@ type Bot struct {
 type Mode int
 
 const (
-	// ModeGaram is a tool whose token garam issues. This release answers it unsupported.
-	ModeGaram Mode = iota
+	// ModeController is a tool whose token the Bot's controller issues. This release answers it unsupported.
+	ModeController Mode = iota
 	// ModeSecretRef is a tool whose credential is a bearer token the place holds, answered with the tool
 	// by Place.Tool.
 	ModeSecretRef

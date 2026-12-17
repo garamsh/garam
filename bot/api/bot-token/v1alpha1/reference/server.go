@@ -65,13 +65,12 @@ const (
 	limitEvery = 30 * time.Second
 )
 
-// Owner is who changes a bot at the place: garam, which declared it, or the place itself.
+// Owner is who changes a bot at the place: the controller binding whose controller declared it, by
+// the binding's name, or the place itself, OwnerCluster.
 type Owner string
 
-const (
-	OwnerGaram   Owner = "garam"
-	OwnerCluster Owner = "cluster"
-)
+// OwnerCluster is the place's own bot, which no controller declared (interface 1's OWN-1).
+const OwnerCluster Owner = "cluster"
 
 // Bots are the bots the place runs, keyed by "<namespace>/<name>".
 type Bots map[string]Owner
@@ -221,8 +220,8 @@ func (s *server) botOf(subject string, named []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if bots[bot] != OwnerGaram {
-		return "", unknownBot("the place runs no such bot under a garam identity")
+	if owner, ok := bots[bot]; !ok || owner == OwnerCluster {
+		return "", unknownBot("the place runs no such bot of a controller binding")
 	}
 	return bot, nil
 }

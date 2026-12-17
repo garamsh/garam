@@ -114,6 +114,9 @@ func reported(record string, objects []Held, orphans []Ref) []Object {
 		switch {
 		case garamOwned && applied.Cluster != record:
 			continue
+		case !garamOwned && held.Marker.Owner() != botv1.ManagedByCluster:
+			// Another controller binding's object is neither this record's nor the cluster's.
+			continue
 		case garamOwned:
 			object.DeclarationID, object.Orphaned = applied.ID, slices.Contains(orphans, held.Ref)
 		default:
@@ -175,8 +178,10 @@ func heldOtherwise(record, id string, object Held) string {
 	}
 	applied, garamOwned := object.Marker.Garam()
 	switch {
-	case !garamOwned:
+	case !garamOwned && object.Marker.Owner() == botv1.ManagedByCluster:
 		return "a cluster-owned object"
+	case !garamOwned:
+		return "an object of the controller binding " + object.Marker.Owner()
 	case applied.Cluster != record:
 		return "a garam-owned object of another cluster record"
 	case applied.ID != id:
@@ -187,7 +192,7 @@ func heldOtherwise(record, id string, object Held) string {
 
 // ownID answers the declaration identifier of record's own garam-owned object.
 func ownID(record string, object Held) (string, bool) {
-	if object.MarkerErr != nil || object.Marker.Owner() != botv1.OwnerGaram {
+	if object.MarkerErr != nil || object.Marker.Owner() != Controller {
 		return "", false
 	}
 	applied, _ := object.Marker.Garam()

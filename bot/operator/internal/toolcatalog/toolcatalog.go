@@ -21,7 +21,7 @@ const (
 	maxCatalog = 64 << 10
 )
 
-// The modes a catalog names. A tool the place holds unavailable is not listed: a garam tool, a
+// The modes a catalog names. A tool the place holds unavailable is not listed: a controller-mode tool, a
 // secretRef tool whose Secret does not opt in, and a federated tool of an audience of the place's own.
 const (
 	ModeSecretRef = "secretRef"

@@ -19,96 +19,96 @@ import (
 	v1alpha1 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
-// GaramBot is one bot a place of the garam mode holds: its identity and its garam-mode entries,
-// each with the MCP tools the place's client offers for it (GARAM-3). An entry with a nil list is
+// ControllerBot is one bot a place of the controller mode holds: its identity and its controller-mode entries,
+// each with the MCP tools the place's client offers for it (CTRL-3). An entry with a nil list is
 // one the client gave no list for.
-type GaramBot struct {
+type ControllerBot struct {
 	Namespace, Name, UID string
-	Entries              map[string][]GaramTool
+	Entries              map[string][]ControllerTool
 }
 
-// GaramTool is one MCP tool a client offers.
-type GaramTool struct {
+// ControllerTool is one MCP tool a client offers.
+type ControllerTool struct {
 	Name, Description string
 	InputSchema       json.RawMessage
 }
 
-// GaramCall is one call the place hands its client: the bot its token names, the entry and the MCP
+// ControllerCall is one call the place hands its client: the bot its token names, the entry and the MCP
 // tool called, and the arguments as the harness sent them.
-type GaramCall struct {
-	Bot       GaramBot
+type ControllerCall struct {
+	Bot       ControllerBot
 	Entry     string
 	Name      string
 	Arguments json.RawMessage
 }
 
-// GaramAnswer is a client's answer to a call: the one text of a CallToolResult, and whether it is a
+// ControllerAnswer is a client's answer to a call: the one text of a CallToolResult, and whether it is a
 // tool error.
-type GaramAnswer struct {
+type ControllerAnswer struct {
 	Text    string
 	IsError bool
 }
 
-// GaramPlace is a place serving the garam mode, as its GaramSubject started it for one case.
-type GaramPlace struct {
-	// Issue issues a tool token of bot's garam-mode entry, as the place's issuer does, and answers its
-	// life in seconds (GARAM-1). It fails for a bot or entry the place does not hold.
-	Issue func(bot GaramBot, entry string) (token string, expiresIn int64, err error)
-	// Socket is the path of the Unix socket the entry's tool surface is served on (GARAM-2).
+// ControllerPlace is a place serving the controller mode, as its ControllerSubject started it for one case.
+type ControllerPlace struct {
+	// Issue issues a tool token of bot's controller-mode entry, as the place's issuer does, and answers its
+	// life in seconds (CTRL-1). It fails for a bot or entry the place does not hold.
+	Issue func(bot ControllerBot, entry string) (token string, expiresIn int64, err error)
+	// Socket is the path of the Unix socket the entry's tool surface is served on (CTRL-2).
 	Socket func(entry string) string
 	// SetBot holds b at the place, replacing the bot of its UID. RemoveBot drops it.
-	SetBot    func(b GaramBot)
+	SetBot    func(b ControllerBot)
 	RemoveBot func(uid string)
 }
 
-// GaramSubject starts a place of the garam mode for one case, whose client answers each call by
+// ControllerSubject starts a place of the controller mode for one case, whose client answers each call by
 // answer.
-type GaramSubject struct {
-	Start func(t *testing.T, answer func(GaramCall) GaramAnswer) *GaramPlace
+type ControllerSubject struct {
+	Start func(t *testing.T, answer func(ControllerCall) ControllerAnswer) *ControllerPlace
 }
 
-// GaramCase is one case of the garam suite.
-type GaramCase struct {
+// ControllerCase is one case of the controller-mode suite.
+type ControllerCase struct {
 	Requirement, Name string
-	run               func(t *testing.T, g *garamEnv)
+	run               func(t *testing.T, g *controllerEnv)
 }
 
-// RunGaram runs every case of the garam mode against subject, each a subtest named
+// RunController runs every case of the controller mode against subject, each a subtest named
 // <requirement>/<case>.
-func RunGaram(t *testing.T, subject GaramSubject) {
+func RunController(t *testing.T, subject ControllerSubject) {
 	t.Helper()
-	for _, c := range GaramCases() {
+	for _, c := range ControllerCases() {
 		t.Run(c.Requirement+"/"+c.Name, func(t *testing.T) {
-			g := &garamEnv{}
+			g := &controllerEnv{}
 			g.place = subject.Start(t, g.answer)
 			c.run(t, g)
 		})
 	}
 }
 
-// GaramCases are the cases of the garam mode (README.md §The garam mode).
-func GaramCases() []GaramCase {
-	return []GaramCase{
-		{"GARAM-1", "the place issues a token of a garam-mode entry it holds, and none of another", garamIssue},
-		{"GARAM-2", "an entry's socket serves its root alone", garamRootOnly},
-		{"GARAM-2", "a call without the token of its entry is refused, as CALL-2 refuses it", garamToken},
-		{"GARAM-3", "the surface answers initialize and lists exactly the client's tools", garamList},
-		{"GARAM-3", "a call reaches the client as the token's bot, and its answer reaches the harness", garamCall},
-		{"GARAM-3", "a call of a tool absent from the list is an unknown tool, and reaches no client", garamUnknown},
+// ControllerCases are the cases of the controller mode (README.md §The controller mode).
+func ControllerCases() []ControllerCase {
+	return []ControllerCase{
+		{"CTRL-1", "the place issues a token of a controller-mode entry it holds, and none of another", controllerIssue},
+		{"CTRL-2", "an entry's socket serves its root alone", controllerRootOnly},
+		{"CTRL-2", "a call without the token of its entry is refused, as CALL-2 refuses it", controllerToken},
+		{"CTRL-3", "the surface answers initialize and lists exactly the client's tools", controllerList},
+		{"CTRL-3", "a call reaches the client as the token's bot, and its answer reaches the harness", controllerCall},
+		{"CTRL-3", "a call of a tool absent from the list is an unknown tool, and reaches no client", controllerUnknown},
 	}
 }
 
-// garamEnv is one case's place and the calls its client took.
-type garamEnv struct {
-	place *GaramPlace
+// controllerEnv is one case's place and the calls its client took.
+type controllerEnv struct {
+	place *ControllerPlace
 
 	mu    sync.Mutex
-	calls []GaramCall
+	calls []ControllerCall
 }
 
 // answer is the case's client: it records each call and answers its arguments' text, a tool error
 // where they say so.
-func (g *garamEnv) answer(call GaramCall) GaramAnswer {
+func (g *controllerEnv) answer(call ControllerCall) ControllerAnswer {
 	g.mu.Lock()
 	g.calls = append(g.calls, call)
 	g.mu.Unlock()
@@ -118,21 +118,21 @@ func (g *garamEnv) answer(call GaramCall) GaramAnswer {
 	}
 	_ = json.Unmarshal(call.Arguments, &args)
 
-	return GaramAnswer{Text: args.Text, IsError: args.Fail}
+	return ControllerAnswer{Text: args.Text, IsError: args.Fail}
 }
 
-func (g *garamEnv) taken() []GaramCall {
+func (g *controllerEnv) taken() []ControllerCall {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
 	return slices.Clone(g.calls)
 }
 
-// garamBot is the bot each case holds: entry hub offers echo, entry mail no list.
-func garamBot() GaramBot {
-	return GaramBot{
+// controllerBot is the bot each case holds: entry hub offers echo, entry mail no list.
+func controllerBot() ControllerBot {
+	return ControllerBot{
 		Namespace: "default", Name: "ada", UID: "2f9c4d0e-6a51-4d8e-9a77-3b1c0e5f7a10",
-		Entries: map[string][]GaramTool{
+		Entries: map[string][]ControllerTool{
 			"hub": {{
 				Name: "echo", Description: "answers its text",
 				InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`),
@@ -143,9 +143,9 @@ func garamBot() GaramBot {
 }
 
 // held holds the case's bot and answers it with a token of entry.
-func (g *garamEnv) held(t *testing.T, entry string) (GaramBot, string) {
+func (g *controllerEnv) held(t *testing.T, entry string) (ControllerBot, string) {
 	t.Helper()
-	bot := garamBot()
+	bot := controllerBot()
 	g.place.SetBot(bot)
 	token, _, err := g.place.Issue(bot, entry)
 	require.NoError(t, err, "issue a token of the held bot's entry %s", entry)
@@ -166,7 +166,7 @@ type rpcAnswer struct {
 
 // post sends one JSON-RPC request to path on entry's socket, as MCP's Streamable HTTP transport
 // does, with token, and reads its answer.
-func (g *garamEnv) post(t *testing.T, entry, path, token, method string, params any) rpcAnswer {
+func (g *controllerEnv) post(t *testing.T, entry, path, token, method string, params any) rpcAnswer {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 	require.NoError(t, err)
@@ -221,7 +221,7 @@ func initializeParams() map[string]any {
 	}
 }
 
-func garamIssue(t *testing.T, g *garamEnv) {
+func controllerIssue(t *testing.T, g *controllerEnv) {
 	bot, token := g.held(t, "hub")
 	assert.NotEmpty(t, token)
 	_, expiresIn, err := g.place.Issue(bot, "mail")
@@ -237,7 +237,7 @@ func garamIssue(t *testing.T, g *garamEnv) {
 	require.Error(t, err, "a bot of the name the place does not hold")
 }
 
-func garamRootOnly(t *testing.T, g *garamEnv) {
+func controllerRootOnly(t *testing.T, g *controllerEnv) {
 	_, token := g.held(t, "hub")
 	for _, path := range []string{"/mcp", v1alpha1.ToolsPath + "hub", "/%2F"} {
 		a := g.post(t, "hub", path, token, "initialize", initializeParams())
@@ -249,7 +249,7 @@ func garamRootOnly(t *testing.T, g *garamEnv) {
 	assert.Empty(t, g.taken(), "nothing reached the client")
 }
 
-func garamToken(t *testing.T, g *garamEnv) {
+func controllerToken(t *testing.T, g *controllerEnv) {
 	bot, hub := g.held(t, "hub")
 	mail, _, err := g.place.Issue(bot, "mail")
 	require.NoError(t, err)
@@ -273,7 +273,7 @@ func garamToken(t *testing.T, g *garamEnv) {
 	assert.Empty(t, g.taken(), "nothing reached the client")
 }
 
-func garamList(t *testing.T, g *garamEnv) {
+func controllerList(t *testing.T, g *controllerEnv) {
 	bot, hub := g.held(t, "hub")
 	a := g.post(t, "hub", "/", hub, "initialize", initializeParams())
 	require.Equal(t, http.StatusOK, a.status, "initialize: %s", a.body)
@@ -314,7 +314,7 @@ func garamList(t *testing.T, g *garamEnv) {
 	assert.Equal(t, []string{}, names("mail", mail), "an entry the client gave no list for lists none")
 }
 
-func garamCall(t *testing.T, g *garamEnv) {
+func controllerCall(t *testing.T, g *controllerEnv) {
 	bot, hub := g.held(t, "hub")
 	call := func(arguments string) (string, bool) {
 		a := g.post(t, "hub", "/", hub, "tools/call", map[string]any{"name": "echo", "arguments": json.RawMessage(arguments)})
@@ -349,7 +349,7 @@ func garamCall(t *testing.T, g *garamEnv) {
 	assert.JSONEq(t, `{"text":"hello"}`, string(got.Arguments))
 }
 
-func garamUnknown(t *testing.T, g *garamEnv) {
+func controllerUnknown(t *testing.T, g *controllerEnv) {
 	_, hub := g.held(t, "hub")
 	a := g.post(t, "hub", "/", hub, "tools/call", map[string]any{"name": "absent", "arguments": map[string]any{}})
 	require.Equal(t, http.StatusOK, a.status, "%s", a.body)

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -70,7 +69,7 @@ func applyObject(record string, d declared, parsed manifest.Object) (*unstructur
 	applied.SetName(d.ref.Name)
 	applied.SetLabels(parsed.GetLabels())
 	applied.SetAnnotations(parsed.GetAnnotations())
-	err = botv1.MarkGaramOwned(applied, botv1.GaramDeclaration{Cluster: record, ID: d.id, Generation: d.generation})
+	err = Mark(applied, d.ref.Kind, Origin{Cluster: record, ID: d.id, Generation: d.generation})
 	if err != nil {
 		return nil, fmt.Errorf("the declaration cannot be marked: %w", err)
 	}

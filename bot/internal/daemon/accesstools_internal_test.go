@@ -25,7 +25,7 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 )
 
-// hubBot declares the garam-mode entry hub.
+// hubBot declares the controller-mode entry hub.
 const hubBot = `,"permissions":{"tools":[{"name":"hub"}]}`
 
 // socketAccess is a server of a place of kind whose provider binds socket directories and that
@@ -124,10 +124,10 @@ func rpc(t *testing.T, socket, token, method string, params any) (int, json.RawM
 	return response.StatusCode, answer.Result
 }
 
-// A Bot's garam-mode entry is answered at its socket in the workspace, the workspace binds the
+// A Bot's controller-mode entry is answered at its socket in the workspace, the workspace binds the
 // socket's directory there, and the socket serves the entry to a harness holding its token: a Bot
 // with no network reaches the client's tools (ADR 0063).
-func TestAccessServer_ServesAGaramModeEntryAtASocketTheWorkspaceBinds(t *testing.T) {
+func TestAccessServer_ServesAControllerModeEntryAtASocketTheWorkspaceBinds(t *testing.T) {
 	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, hubBot)
 	_, err := svc.PutToolList("ada", "hub", v1alpha1.ToolList{Tools: []v1alpha1.Tool{{Name: "echo", InputSchema: json.RawMessage(`{"type":"object"}`)}}})
 	require.NoError(t, err)
@@ -198,7 +198,7 @@ func TestAccessServer_EndsACallAtASocketThatNoClientTakesWithAToolError(t *testi
 	assert.Contains(t, answer.Content[0].Text, v1alpha1.ToolErrNoClient)
 }
 
-// Away from a PC the daemon has no model gateway, so the session's tokens wait, garam tools or none.
+// Away from a PC the daemon has no model gateway, so the session's tokens wait, controller-mode tools or none.
 func TestAccessServer_WaitsForTheTokensOfASessionAwayFromAPC(t *testing.T) {
 	s, place, _, _ := socketAccess(t, v1alpha1.PlaceMvmdHost, hubBot)
 	key := newKey(t)
@@ -221,7 +221,7 @@ func TestAccessServer_WaitsForABotThatDeclaresAToolWithAServer(t *testing.T) {
 
 // A workspace the provider holds without the socket directory, made before the daemon served tool
 // sockets, is replaced at the first acquire after the upgrade with its data kept, so its Bot
-// reaches its garam-mode tools at once; a later acquire keeps it.
+// reaches its controller-mode tools at once; a later acquire keeps it.
 func TestAccessServer_ReplacesAWorkspaceMadeWithoutTheSocketDirectoryOnce(t *testing.T) {
 	s, place, provider, _ := socketAccess(t, v1alpha1.PlacePC, hubBot)
 	tools := s.tools

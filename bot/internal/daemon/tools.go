@@ -15,7 +15,7 @@ import (
 
 // The refusals of the tool routes (TOOLS-2, CALL-10).
 var (
-	// ErrToolNotDeclared is a Bot that declares no garam-mode tools entry of the name (TOOLS-2).
+	// ErrToolNotDeclared is a Bot that declares no controller-mode tools entry of the name (TOOLS-2).
 	ErrToolNotDeclared = errors.New("tool not declared")
 	// ErrUnknownTool is a call of an MCP tool absent from the list the daemon holds, which the harness
 	// is answered as MCP answers an unknown tool (CALL-10).
@@ -49,7 +49,7 @@ func newTools() tools {
 	}
 }
 
-// garamToolLocked reports whether the Bot name declares a garam-mode tools entry named tool: one with
+// garamToolLocked reports whether the Bot name declares a controller-mode tools entry named tool: one with
 // no server, which interface 1 admits only with no credential either (TOOL-1). s.mu is held.
 func (s *service) garamToolLocked(name, tool string) bool {
 	o, ok := s.objects[v1alpha1.KindBot+"/"+name]
@@ -62,7 +62,7 @@ func (s *service) garamToolLocked(name, tool string) bool {
 	})
 }
 
-// pruneToolsLocked drops the lists of name's entries that are no longer garam-mode ones, all of them
+// pruneToolsLocked drops the lists of name's entries that are no longer controller-mode ones, all of them
 // where the Bot is gone (TOOLS-4), and ends its open calls where it is gone (CALL-7). s.mu is held.
 func (s *service) pruneToolsLocked(name string) {
 	for tool := range s.tools.lists[name] {
@@ -83,7 +83,7 @@ func (s *service) pruneToolsLocked(name string) {
 	}
 }
 
-// keptToolsLocked is the lists DMN-4 keeps: those of garam-mode entries of Bots the place holds. s.mu
+// keptToolsLocked is the lists DMN-4 keeps: those of controller-mode entries of Bots the place holds. s.mu
 // is held.
 func (s *service) keptToolsLocked() map[string]map[string]v1alpha1.ToolList {
 	var kept map[string]map[string]v1alpha1.ToolList
@@ -105,7 +105,7 @@ func (s *service) keptToolsLocked() map[string]map[string]v1alpha1.ToolList {
 }
 
 // restoreToolsLocked takes the lists DMN-4 kept, dropping those of an entry that is no longer a
-// garam-mode one or that break TOOLS-1, and reports whether it dropped any. s.mu is held.
+// controller-mode one or that break TOOLS-1, and reports whether it dropped any. s.mu is held.
 func (s *service) restoreToolsLocked(kept map[string]map[string]v1alpha1.ToolList) bool {
 	dropped := false
 	for name, lists := range kept {
@@ -133,7 +133,7 @@ func (s *service) PutToolList(name, tool string, list v1alpha1.ToolList) (v1alph
 		return v1alpha1.ToolList{}, fmt.Errorf("%w: no Bot %s", ErrNotFound, name)
 	}
 	if !s.garamToolLocked(name, tool) {
-		return v1alpha1.ToolList{}, fmt.Errorf("%w: the Bot declares no garam-mode tool %s", ErrToolNotDeclared, tool)
+		return v1alpha1.ToolList{}, fmt.Errorf("%w: the Bot declares no controller-mode tool %s", ErrToolNotDeclared, tool)
 	}
 	if err := v1alpha1.CheckToolList(list); err != nil {
 		return v1alpha1.ToolList{}, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
@@ -241,7 +241,7 @@ func (s *service) Tools(name, tool string) ([]v1alpha1.Tool, error) {
 		return nil, fmt.Errorf("%w: no Bot %s", ErrNotFound, name)
 	}
 	if !s.garamToolLocked(name, tool) {
-		return nil, fmt.Errorf("%w: the Bot declares no garam-mode tool %s", ErrToolNotDeclared, tool)
+		return nil, fmt.Errorf("%w: the Bot declares no controller-mode tool %s", ErrToolNotDeclared, tool)
 	}
 	return slices.Clone(s.tools.lists[name][tool].Tools), nil
 }
@@ -250,7 +250,7 @@ func (s *service) CallTool(ctx context.Context, name, tool, mcpName string, argu
 	s.mu.Lock()
 	if !s.garamToolLocked(name, tool) {
 		s.mu.Unlock()
-		return v1alpha1.ToolAnswer{}, fmt.Errorf("%w: %s declares no garam-mode tool %s", ErrNotFound, name, tool)
+		return v1alpha1.ToolAnswer{}, fmt.Errorf("%w: %s declares no controller-mode tool %s", ErrNotFound, name, tool)
 	}
 	open := 0
 	for _, c := range s.tools.calls {

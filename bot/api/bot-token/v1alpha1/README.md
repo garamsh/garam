@@ -1,6 +1,6 @@
 # Bot token v1alpha1
 
-The normative specification of garam-bot's interface 6, the bot token, at version `v1alpha1`: the protocol by which a bot's process obtains its garam token from its execution place's connector. The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. The schemas are `openapi.yaml` beside this file. The conformance tests are `conformance.md` beside this file.
+The normative specification of garam-bot's interface 6, the bot token, at version `v1alpha1`: the protocol by which a bot's process obtains its controller's token, the token the controller of the bot's controller binding issues it (interface 1's OWN-1), from the token server that binding names. The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. The schemas are `openapi.yaml` beside this file. The conformance tests are `conformance.md` beside this file.
 
 ## Contents
 - Scope and implementations
@@ -16,9 +16,9 @@ The normative specification of garam-bot's interface 6, the bot token, at versio
 
 ## Scope and implementations
 
-- **The client is a bot's process, and the server is its place's connector** (ADR 0042). Every token garam issues to a bot is bound to a key the bot's process makes and holds (garam ADR-0191, `docs/architecture/bot-system.md` §Authentication). The connector holds the place's garam identity and makes the RFC 8693 exchange. The process holds the key and signs the exchange's DPoP proof. This protocol carries the proof from the process to the connector, and the token back.
+- **The client is a bot's process, and the server is the token server its controller binding names** (ADR 0042, ADR 0051 decision 2). Every token a controller issues to a bot is bound to a key the bot's process makes and holds. The server holds the place's identity at the controller and obtains the token from it (EXCH-1). The process holds the key and signs the exchange's DPoP proof. This protocol carries the proof from the process to the connector, and the token back.
 - **The server never holds the client's key, and the client never holds the place's.** The proof passes through the server unchanged, and the place's own token never reaches the client.
-- **What the protocol carries:** one call, which answers garam's bot token for the bot the place's credential names, bound to the key that signed the proof.
+- **What the protocol carries:** one call, which answers the controller's token for the bot the place's credential names, bound to the key that signed the proof.
 - **A host of Bots.** A host, interface 9's client, runs a part for each Bot its place assigns it (ADR 0047 decision 6). Each part makes this call for its bot under the host's credential, naming its bot in the `Garam-Bot` header (BOT-3).
 
 The package's constants are the schema's names: the path, the headers, `Garam-Bot` among them, and the error codes.
@@ -26,7 +26,7 @@ The package's constants are the schema's names: the path, the headers, `Garam-Bo
 | Implementation | Place | State |
 |---|---|---|
 | `reference` | none: it issues its own place credentials, holds its bots in memory and mints its own tokens | the reference implementation, built, passing the server suite |
-| `operator/cmd/connector` | a user's cluster (`operator/docs/architecture/connector.md`) | first production implementation, built; passing the server suite, checked by `make -C operator conformance-bot-token`, which skips the cases of a host; it serves no host of Bots (BOT-3) until `garam-bot#1357` |
+| `operator/cmd/connector`, garam's connector | a user's cluster (`operator/docs/architecture/connector.md`) | first production implementation, built, serving the binding `garam`; passing the server suite, checked by `make -C operator conformance-bot-token`, which skips the cases of a host; it serves no host of Bots (BOT-3) until `garam-bot#1357` |
 | garam's host connector, in garam's repository | a PC (ADR 0039) | removed by garam ADR-0331 (garam#3017); no PC serves interface 6 |
 
 ## Transport
@@ -37,14 +37,14 @@ The package's constants are the schema's names: the path, the headers, `Garam-Bo
 
 | Status | Code | Meaning |
 |---|---|---|
-| 200 | — | `Token`: garam's token, bound to the proof's key |
+| 200 | — | `Token`: the controller's token, bound to the proof's key |
 | 400 | `use_dpop_nonce` | Sign the proof again with the nonce in `DPoP-Nonce`, for the URL in `htu` (NONCE-1) |
-| 400 | `invalid_dpop_proof` | garam refused the proof |
+| 400 | `invalid_dpop_proof` | the controller refused the proof |
 | 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, is not bound to the bot's running workload, was issued before the server started, or was spent (CRED-2, CRED-3) |
-| 403 | `unknown_bot` | The credential names no bot the place runs under a garam identity, or a host's request names in `Garam-Bot` no bot the place assigned the host (BOT-1, BOT-3) |
-| 403 | `refused` | garam refused the exchange for this bot (BOT-2) |
-| 429 | `temporarily_unavailable` | The bot's limit, or garam's, is reached: try again after `Retry-After` (LIMIT-1, REN-3) |
-| 503 | `temporarily_unavailable` | garam or the server cannot answer now: try again after `Retry-After` where it is given (BOT-2, REN-3) |
+| 403 | `unknown_bot` | The credential names no bot the place runs of the server's controller binding, or a host's request names in `Garam-Bot` no bot the place assigned the host (BOT-1, BOT-3) |
+| 403 | `refused` | the controller refused the bot its token (BOT-2) |
+| 429 | `temporarily_unavailable` | The bot's limit, or the controller's, is reached: try again after `Retry-After` (LIMIT-1, REN-3) |
+| 503 | `temporarily_unavailable` | the controller or the server cannot answer now: try again after `Retry-After` where it is given (BOT-2, REN-3) |
 
 ## The place's credential
 
@@ -58,34 +58,35 @@ The package's constants are the schema's names: the path, the headers, `Garam-Bo
 ## The proof
 
 - **KEY-1.** The client MUST make an ES256 key when its process starts, and MUST NOT write the private key to a file, send it or give it to another process. A new process makes a new key, and so obtains a new token.
-- **PROOF-1.** The request carries in `DPoP` one proof the client signed with that key, as garam's token endpoint requires: a compact JWS with `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and claims `htm` `POST`, `htu` the URL the server answered in `htu`, `iat`, a fresh `jti`, and `nonce` the one the server answered in `DPoP-Nonce`. garam's `platform/api/machine.yaml` §exchangeClientAssertion, at garam `371af83ebcc3a3af033929578e0b12abf54ed872`, is authoritative for its form.
-- **PROOF-2.** The server MUST pass the proof to garam unchanged, as the exchange's `DPoP` header, and MUST NOT sign one.
-- **NONCE-1.** A request with no proof, or with a proof that carries no nonce, MUST be answered 400 `use_dpop_nonce` with `htu`, garam's token endpoint URL, in the body, and with garam's current nonce in `DPoP-Nonce` where the server holds one. The server MUST keep the nonce garam last answered and answer the first request from it, so a client usually needs one request before the one that obtains a token. A nonce garam no longer accepts is answered by garam, and the server relays that answer with `htu` added. The client signs once more with the nonce answered, and MUST NOT retry `use_dpop_nonce` more than twice in a row without a pause.
+- **PROOF-1.** The request carries in `DPoP` one proof the client signed with that key, as the controller's token endpoint requires: a compact JWS with `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and claims `htm` `POST`, `htu` the URL the server answered in `htu`, `iat`, a fresh `jti`, and `nonce` the one the server answered in `DPoP-Nonce`. *Note (non-normative).* For garam's exchange, garam's `platform/api/machine.yaml` §exchangeClientAssertion, at garam `371af83ebcc3a3af033929578e0b12abf54ed872`, is authoritative for the proof's form.
+- **PROOF-2.** The server MUST pass the proof to the controller unchanged, as the exchange's `DPoP` header, and MUST NOT sign one.
+- **NONCE-1.** A request with no proof, or with a proof that carries no nonce, MUST be answered 400 `use_dpop_nonce` with `htu`, the controller's token endpoint URL, in the body, and with the controller's current nonce in `DPoP-Nonce` where the server holds one. The server MUST keep the nonce the controller last answered and answer the first request from it, so a client usually needs one request before the one that obtains a token. A nonce the controller no longer accepts is answered by the controller, and the server relays that answer with `htu` added. The client signs once more with the nonce answered, and MUST NOT retry `use_dpop_nonce` more than twice in a row without a pause.
 
 ## The exchange
 
-- **BOT-1.** The server MUST answer 403 `unknown_bot`, without asking garam, a credential that names no bot the place runs under a garam identity: a bot the place does not hold, one declared at the place rather than in garam, or one another place's record applied.
-  - **What the server trusts.** It MUST resolve the bot, and its declaration, from what the place itself applied, and MUST NOT take them from a mark on the bot that another writer at the place can set. So a bot marked as garam's by hand, one a moved declaration left behind, one whose declaration was deleted, and one made in place of the bot the place applied are each unknown.
+- **BOT-1.** The server MUST answer 403 `unknown_bot`, without asking the controller, a credential that names no bot the place runs of the server's controller binding: a bot the place does not hold, one declared at the place (`cluster`) or by another binding's controller, or one another place's record applied.
+  - **What the server trusts.** It MUST resolve the bot, and its declaration, from what the place itself applied, and MUST NOT take them from a mark on the bot that another writer at the place can set. So a bot marked as the controller's by hand, one a moved declaration left behind, one whose declaration was deleted, and one made in place of the bot the place applied are each unknown.
 - **BOT-3.** A host's request MUST name its bot in one `Garam-Bot` header, the bot's name in the host's namespace.
-  - **A host's request.** The server MUST resolve the host, its namespace and the Bots the place assigned it from the credential and what the place runs, as interface 9's HOST-1 does, never from the request. It MUST answer 403 `unknown_bot`, without asking garam, a request that names no bot, names one the place did not assign the host, or gives the header more than once. A bot it names is then held to BOT-1 as a single bot's credential is.
+  - **A host's request.** The server MUST resolve the host, its namespace and the Bots the place assigned it from the credential and what the place runs, as interface 9's HOST-1 does, never from the request. It MUST answer 403 `unknown_bot`, without asking the controller, a request that names no bot, names one the place did not assign the host, or gives the header more than once. A bot it names is then held to BOT-1 as a single bot's credential is.
   - **A single bot's request.** A request under a single bot's credential MAY carry the header, and the server MUST answer it 403 `unknown_bot` where the header names another bot than the credential's or is given more than once. The header never widens what a credential reaches.
   - **A host is one trust boundary.** Bots hosted in one instance share a trust boundary, since every part of a host holds the host's credential, so Shared Bots of one pool can act for each other through their host. A user who wants a bot isolated declares it Dedicated, which runs it as a host of one under its own ServiceAccount (ADR 0047 decision 7).
-- **EXCH-1.** For a bot it runs under a garam identity, the server MUST make garam's bot token exchange (RFC 8693): its own access token as `actor_token`, the bot's GRN `grn:<org>/iam/bot/<declaration id>` as `subject_token`, no `scope` while garam defines none, and the client's proof as `DPoP`.
-- **BOT-2.** garam's answers are mapped so:
-  - garam's refusal of the bot, 400 `invalid_request` or `invalid_grant` (no live declaration places it on the place's record), MUST be answered 403 `refused`.
-  - garam's 429 MUST be answered 429 with its `Retry-After`.
-  - garam's `use_dpop_nonce` and `invalid_dpop_proof` MUST be relayed with garam's `DPoP-Nonce`.
-  - garam's 401 refuses the server's own token. The server MUST obtain a fresh token of its own and make the exchange once more, with the same proof, which garam has not spent. A second 401 MUST be answered 503.
-  - Any other answer of garam, a 5xx, or no answer MUST be answered 503 `temporarily_unavailable`, never `refused`: they are garam's or the server's to cure, not the bot's.
-- **TOK-1.** The server MUST answer garam's token as `Token`, with garam's `access_token`, `token_type` (`DPoP`) and `expires_in`, and MUST NOT keep it once answered.
+- **EXCH-1.** For a bot of its binding, the server MUST obtain the bot's token from the controller as the controller defines, with the client's proof as `DPoP`, and with nothing of the client's but the proof.
+  - *Note (non-normative).* garam's connector makes garam's bot token exchange (RFC 8693): its own access token as `actor_token`, the bot's record at garam, its `bot.garam.sh/source` (interface 1's OWN-2), as `subject_token`, and no `scope`.
+- **BOT-2.** The controller's answers are mapped so:
+  - the controller's refusal of the bot, an RFC 6749 400 `invalid_request` or `invalid_grant` (it places no such bot on the place's record), MUST be answered 403 `refused`.
+  - the controller's 429 MUST be answered 429 with its `Retry-After`.
+  - the controller's `use_dpop_nonce` and `invalid_dpop_proof` MUST be relayed with its `DPoP-Nonce`.
+  - the controller's 401 refuses the server's own token. The server MUST obtain a fresh token of its own and ask once more, with the same proof, which the controller has not spent. A second 401 MUST be answered 503.
+  - Any other answer of the controller, a 5xx, or no answer MUST be answered 503 `temporarily_unavailable`, never `refused`: they are the controller's or the server's to cure, not the bot's.
+- **TOK-1.** The server MUST answer the controller's token as `Token`, with its `access_token`, `token_type` (`DPoP`) and `expires_in`, and MUST NOT keep it once answered.
 
 ## The limit
 
-- **LIMIT-1.** The server MUST limit, for each bot, a host's each bot among them, the exchanges it makes with garam, and answer a request past the limit 429 `temporarily_unavailable` with `Retry-After`, without asking garam. A request answered without asking garam takes nothing from a limit, and no bot's requests take from another bot's. The limit is the server's to choose, and MUST leave a process room for its renewals, each of which makes up to three exchanges.
+- **LIMIT-1.** The server MUST limit, for each bot, a host's each bot among them, the tokens it asks the controller for, and answer a request past the limit 429 `temporarily_unavailable` with `Retry-After`, without asking the controller. A request answered without asking the controller takes nothing from a limit, and no bot's requests take from another bot's. The limit is the server's to choose, and MUST leave a process room for its renewals, each of which asks up to three times.
 
 ## Renewal
 
-- **REN-1.** The client MUST obtain a new token before two thirds of the current one's `expires_in` have passed, and at once when garam refuses the current one with 401. It MUST keep using the current token while it lives until a new one is answered, and MUST NOT use it once `expires_in` has passed or garam refused it.
+- **REN-1.** The client MUST obtain a new token before two thirds of the current one's `expires_in` have passed, and at once when the controller refuses the current one with 401. It MUST keep using the current token while it lives until a new one is answered, and MUST NOT use it once `expires_in` has passed or the controller refused it.
 - **REN-2.** A client whose request failed MUST wait before the next: from 1 second, doubling to 60 seconds, reset by a 200. A 401 `invalid_credential` is waited out the same way, because the place replaces a spent credential with a fresh one in its own time.
 - **REN-3.** A 429 or 503 carrying `Retry-After` MUST be waited at least that long, at most 60 seconds.
 
@@ -97,7 +98,7 @@ The package's constants are the schema's names: the path, the headers, `Garam-Bo
 
 - **A release of `v1alpha1` may add** a member of an answer, an error code, or a header the server reads where it is optional. A client ignores an answer member it does not know (T-2), and acts on the status of a code it does not know (T-3).
 - **A new version is required** to remove or rename anything, change the path, make a request header required, or change what a status means or when a credential is spent. A new version is served at a new path, beside the earlier one while clients move.
-- **A new requirement of the server** that no conforming client relies on, a tightening, is a release. Release 0.2.0 is one: CRED-2 refuses a credential whose `aud` names the server's own audience with another. A Kubernetes TokenRequest asked for the server's audience alone gives exactly that, so no conforming client relies on a credential of several. Release 0.3.0 adds `Garam-Bot` (BOT-3): the header is required only with a host's credential, which no earlier client holds, and a single bot's request without it is answered as before. Release 0.4.0 changes the conformance suite alone: a fixture may answer `cannotModel` to a subcommand it cannot do at its place, and the case that asked skips (`conformance.md` §The fixture).
+- **A new requirement of the server** that no conforming client relies on, a tightening, is a release. Release 0.2.0 is one: CRED-2 refuses a credential whose `aud` names the server's own audience with another. A Kubernetes TokenRequest asked for the server's audience alone gives exactly that, so no conforming client relies on a credential of several. Release 0.3.0 adds `Garam-Bot` (BOT-3): the header is required only with a host's credential, which no earlier client holds, and a single bot's request without it is answered as before. Release 0.4.0 changes the conformance suite alone: a fixture may answer `cannotModel` to a subcommand it cannot do at its place, and the case that asked skips (`conformance.md` §The fixture). Release 0.5.0 names the bot's controller where earlier releases named garam (ADR 0051 decision 3, ADR 0101): a bot of a binding, the controller's token and its answers. No wire value changes, garam's connector meets it as it met 0.4.0, and the fixture's `bot` takes `--owner <binding>` where it took `garam`.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

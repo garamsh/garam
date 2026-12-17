@@ -33,8 +33,8 @@ type bot struct {
 	federated map[string]string
 	// unavailable are tools the bot declares that the place holds unavailable (WS-1).
 	unavailable []string
-	// sockets are the garam tools the place serves at a socket in the workspace (WS-1), whose tokens
-	// are its own to issue (interface 8's GARAM-1).
+	// sockets are the controller-mode tools the place serves at a socket in the workspace (WS-1), whose tokens
+	// are its own to issue (interface 8's CTRL-1).
 	sockets []string
 	// userLogin is a bot whose harness reaches its model by the place owner's own login, as at a PC:
 	// its workspace names no model, and its session tokens no model token (WS-1, TOK-1).
@@ -237,7 +237,7 @@ func (b *bot) sortedTools() []string {
 }
 
 // needsIssuer reports whether a token the bot's session tokens name is one the place's issuers give: a
-// model token, or a tool's at the tool proxy. A garam tool's at a socket is the place's own (TOK-1).
+// model token, or a tool's at the tool proxy. A controller-mode tool's at a socket is the place's own (TOK-1).
 func (b *bot) needsIssuer() bool {
 	return !b.userLogin || slices.ContainsFunc(b.sortedTools(), func(name string) bool { return !slices.Contains(b.sockets, name) })
 }

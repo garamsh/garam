@@ -7,173 +7,146 @@ import (
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // The ownership marker an object of a declared kind carries in its metadata.
 const (
-	// LabelManagedBy is the label naming the object's owner, OwnerGaram or OwnerCluster. An object
-	// without it is the execution place's own, at a cluster, a PC or a mvmd-host place alike.
+	// LabelManagedBy is the label naming the object's owner: ManagedByCluster, or the name of the
+	// controller binding whose controller applied it. An object without it is the execution place's
+	// own, at a cluster, a PC or a mvmd-host place alike.
 	LabelManagedBy = "bot.garam.sh/managed-by"
-	// AnnotationCluster is the GRN of the cluster record that applied a garam-owned object.
-	AnnotationCluster = "bot.garam.sh/cluster"
-	// AnnotationDeclaration is the identifier of the garam declaration a garam-owned object is applied from.
-	AnnotationDeclaration = "bot.garam.sh/declaration"
-	// AnnotationDeclarationGeneration is the generation of that declaration, a decimal integer from 1.
-	AnnotationDeclarationGeneration = "bot.garam.sh/declaration-generation"
+	// AnnotationSource is the controller's own record of a controller-owned object, opaque to the
+	// place.
+	AnnotationSource = "bot.garam.sh/source"
+	// AnnotationSourceGeneration is the generation of that record, a decimal integer from 1.
+	AnnotationSourceGeneration = "bot.garam.sh/source-generation"
 )
 
-// Owner is the one side that changes an object.
-type Owner string
-
-const (
-	// OwnerGaram is garam: the object is applied from a garam declaration.
-	OwnerGaram Owner = "garam"
-	// OwnerCluster is the execution place itself, whatever kind of place it is: the object is written
-	// there, by hand, from a file or by GitOps. The value stays "cluster" at every kind of place.
-	OwnerCluster Owner = "cluster"
-)
+// ManagedByCluster is the LabelManagedBy value of the execution place's own object, whatever kind
+// of place it is: the object is written there, by hand, from a file or by GitOps. It names no
+// controller binding.
+const ManagedByCluster = "cluster"
 
 // ErrInvalidMarker is returned for an object whose ownership marker is malformed.
 var ErrInvalidMarker = errors.New("invalid ownership marker")
 
-// maxDeclarationIDLength bounds a declaration identifier.
-const maxDeclarationIDLength = 256
+// maxSourceLength bounds a source.
+const maxSourceLength = 256
 
-// GaramDeclaration is where a garam-owned object comes from.
-type GaramDeclaration struct {
-	// Cluster is the GRN of the cluster record that applied the object, grn:<org>/iam/<type>/<id>.
-	Cluster string
-	// ID is the declaration's identifier, opaque to the cluster.
-	ID string
-	// Generation is the declaration's generation, from 1.
+// Source is where a controller-owned object comes from.
+type Source struct {
+	// Controller is the name of the controller binding whose controller applied the object, a DNS
+	// label other than ManagedByCluster.
+	Controller string
+	// Record is the controller's own record of the object, opaque to the place.
+	Record string
+	// Generation is the record's generation, from 1.
 	Generation int64
 }
 
 // Management is an object's parsed ownership marker.
 type Management struct {
-	garam *GaramDeclaration
+	source *Source
 }
 
-// Owner returns the object's owner.
-func (m Management) Owner() Owner {
-	if m.garam != nil {
-		return OwnerGaram
+// Controller returns the name of the controller binding a controller-owned object names, and ""
+// for the place's own.
+func (m Management) Controller() string {
+	if m.source == nil {
+		return ""
 	}
 
-	return OwnerCluster
+	return m.source.Controller
 }
 
-// Garam returns the declaration a garam-owned object comes from, and false for a cluster-owned one.
-func (m Management) Garam() (GaramDeclaration, bool) {
-	if m.garam == nil {
-		return GaramDeclaration{}, false
+// Source returns where a controller-owned object comes from, and false for the place's own.
+func (m Management) Source() (Source, bool) {
+	if m.source == nil {
+		return Source{}, false
 	}
 
-	return *m.garam, true
+	return *m.source, true
 }
 
 // ManagementOf parses obj's ownership marker. A malformed marker returns an error wrapping
 // ErrInvalidMarker.
 func ManagementOf(obj metav1.Object) (Management, error) {
 	annotations := obj.GetAnnotations()
-	switch owner, labelled := obj.GetLabels()[LabelManagedBy]; {
-	case !labelled || Owner(owner) == OwnerCluster:
-		for _, key := range []string{AnnotationCluster, AnnotationDeclaration, AnnotationDeclarationGeneration} {
+	owner, labelled := obj.GetLabels()[LabelManagedBy]
+	if !labelled || owner == ManagedByCluster {
+		for _, key := range []string{AnnotationSource, AnnotationSourceGeneration} {
 			if _, ok := annotations[key]; ok {
 				return Management{}, fmt.Errorf("%w: a cluster-owned object carries %s", ErrInvalidMarker, key)
 			}
 		}
 
 		return Management{}, nil
-	case Owner(owner) == OwnerGaram:
-		declaration, err := parseGaramDeclaration(annotations)
-		if err != nil {
-			return Management{}, err
-		}
-
-		return Management{garam: &declaration}, nil
-	default:
-		return Management{}, fmt.Errorf("%w: %s is %q, not %q or %q", ErrInvalidMarker, LabelManagedBy, owner, OwnerGaram, OwnerCluster)
 	}
+	source, err := parseSource(owner, annotations)
+	if err != nil {
+		return Management{}, err
+	}
+
+	return Management{source: &source}, nil
 }
 
-// MarkGaramOwned sets obj's ownership marker to garam and d, replacing any marker it carried.
-func MarkGaramOwned(obj metav1.Object, d GaramDeclaration) error {
-	if err := d.validate(); err != nil {
+// MarkControlled sets obj's ownership marker to s, replacing any marker it carried.
+func MarkControlled(obj metav1.Object, s Source) error {
+	if err := s.validate(); err != nil {
 		return err
 	}
 	labels := obj.GetLabels()
 	if labels == nil {
 		labels = map[string]string{}
 	}
-	labels[LabelManagedBy] = string(OwnerGaram)
+	labels[LabelManagedBy] = s.Controller
 	obj.SetLabels(labels)
 	annotations := obj.GetAnnotations()
 	if annotations == nil {
 		annotations = map[string]string{}
 	}
-	annotations[AnnotationCluster] = d.Cluster
-	annotations[AnnotationDeclaration] = d.ID
-	annotations[AnnotationDeclarationGeneration] = strconv.FormatInt(d.Generation, 10)
+	annotations[AnnotationSource] = s.Record
+	annotations[AnnotationSourceGeneration] = strconv.FormatInt(s.Generation, 10)
 	obj.SetAnnotations(annotations)
 
 	return nil
 }
 
-func parseGaramDeclaration(annotations map[string]string) (GaramDeclaration, error) {
-	values := make(map[string]string, 3)
-	for _, key := range []string{AnnotationCluster, AnnotationDeclaration, AnnotationDeclarationGeneration} {
+func parseSource(controller string, annotations map[string]string) (Source, error) {
+	values := make(map[string]string, 2)
+	for _, key := range []string{AnnotationSource, AnnotationSourceGeneration} {
 		value, ok := annotations[key]
 		if !ok {
-			return GaramDeclaration{}, fmt.Errorf("%w: a garam-owned object lacks %s", ErrInvalidMarker, key)
+			return Source{}, fmt.Errorf("%w: a controller-owned object lacks %s", ErrInvalidMarker, key)
 		}
 		values[key] = value
 	}
-	generation, err := strconv.ParseInt(values[AnnotationDeclarationGeneration], 10, 64)
+	generation, err := strconv.ParseInt(values[AnnotationSourceGeneration], 10, 64)
 	// The round trip refuses a sign or leading zeros, so one generation has one spelling.
-	if err != nil || strconv.FormatInt(generation, 10) != values[AnnotationDeclarationGeneration] {
-		return GaramDeclaration{}, fmt.Errorf("%w: %s is %q, not a decimal integer", ErrInvalidMarker, AnnotationDeclarationGeneration, values[AnnotationDeclarationGeneration])
+	if err != nil || strconv.FormatInt(generation, 10) != values[AnnotationSourceGeneration] {
+		return Source{}, fmt.Errorf("%w: %s is %q, not a decimal integer", ErrInvalidMarker, AnnotationSourceGeneration, values[AnnotationSourceGeneration])
 	}
-	d := GaramDeclaration{Cluster: values[AnnotationCluster], ID: values[AnnotationDeclaration], Generation: generation}
-	if err := d.validate(); err != nil {
-		return GaramDeclaration{}, err
+	s := Source{Controller: controller, Record: values[AnnotationSource], Generation: generation}
+	if err := s.validate(); err != nil {
+		return Source{}, err
 	}
 
-	return d, nil
+	return s, nil
 }
 
-func (d GaramDeclaration) validate() error {
-	if !isRecordGRN(d.Cluster) {
-		return fmt.Errorf("%w: %s is %q, not grn:<org>/iam/<type>/<id>", ErrInvalidMarker, AnnotationCluster, d.Cluster)
+func (s Source) validate() error {
+	if s.Controller == ManagedByCluster || len(validation.IsDNS1123Label(s.Controller)) > 0 {
+		return fmt.Errorf("%w: %s is %q, not %q or a controller binding's name, a DNS label", ErrInvalidMarker, LabelManagedBy, s.Controller, ManagedByCluster)
 	}
-	if d.ID == "" || len(d.ID) > maxDeclarationIDLength || strings.ContainsFunc(d.ID, notVisibleASCII) {
-		return fmt.Errorf("%w: %s is %q, not 1 to %d visible ASCII characters", ErrInvalidMarker, AnnotationDeclaration, d.ID, maxDeclarationIDLength)
+	if s.Record == "" || len(s.Record) > maxSourceLength || strings.ContainsFunc(s.Record, notVisibleASCII) {
+		return fmt.Errorf("%w: %s is %q, not 1 to %d visible ASCII characters", ErrInvalidMarker, AnnotationSource, s.Record, maxSourceLength)
 	}
-	if d.Generation < 1 {
-		return fmt.Errorf("%w: %s is %d, not at least 1", ErrInvalidMarker, AnnotationDeclarationGeneration, d.Generation)
+	if s.Generation < 1 {
+		return fmt.Errorf("%w: %s is %d, not at least 1", ErrInvalidMarker, AnnotationSourceGeneration, s.Generation)
 	}
 
 	return nil
-}
-
-// isRecordGRN reports whether grn is grn:<org>/iam/<type>/<id>, each part non-empty visible ASCII
-// with no "/".
-func isRecordGRN(grn string) bool {
-	rest, ok := strings.CutPrefix(grn, "grn:")
-	if !ok {
-		return false
-	}
-	parts := strings.Split(rest, "/")
-	if len(parts) != 4 || parts[1] != "iam" {
-		return false
-	}
-	for _, part := range []string{parts[0], parts[2], parts[3]} {
-		if part == "" || strings.ContainsFunc(part, notVisibleASCII) {
-			return false
-		}
-	}
-
-	return true
 }
 
 func notVisibleASCII(r rune) bool {

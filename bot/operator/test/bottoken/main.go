@@ -39,6 +39,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 )
@@ -236,17 +237,18 @@ func (p *place) Pod(_ context.Context, namespace, name string) (bottoken.Pod, bo
 func podName(bot bottoken.Bot) string { return bot.Name + "-0" }
 func podUID(bot bottoken.Bot) string  { return "pod-" + bot.Namespace + "-" + bot.Name }
 
-// add places bot with its running Pod. A Bot of the cluster's own is not one the connector applied.
+// add places bot with its running Pod. A Bot of a controller binding is one the connector applied, and
+// a Bot of the cluster's own is not.
 func (p *place) add(args []string) (any, error) {
-	if len(args) != 4 || args[2] != "--owner" || (args[3] != "garam" && args[3] != "cluster") {
-		return nil, errors.New("bot takes NAMESPACE NAME --owner garam|cluster")
+	if len(args) != 4 || args[2] != "--owner" || len(validation.IsDNS1123Label(args[3])) > 0 {
+		return nil, errors.New("bot takes NAMESPACE NAME --owner cluster|<binding>")
 	}
 	bot, owner := bottoken.Bot{Namespace: args[0], Name: args[1]}, args[3]
 	uid := rand.Text()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.pods[bot] = bottoken.Pod{UID: podUID(bot), ServiceAccount: bot.Name, BotUID: uid}
-	if owner == "garam" {
+	if owner != "cluster" {
 		p.applied[bot] = bottoken.Applied{DeclarationID: "decl-" + uid, UID: uid}
 	} else {
 		delete(p.applied, bot)

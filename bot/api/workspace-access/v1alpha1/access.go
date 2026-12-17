@@ -77,8 +77,8 @@ type Tool struct {
 	Name string `json:"name"`
 	// URL is the tool's URL at the place's tool proxy, empty for a tool answered at Socket.
 	URL string `json:"url,omitempty"`
-	// Socket is the absolute path in the workspace of the Unix socket a garam tool is served at, its
-	// MCP endpoint at its root (interface 8's GARAM-2), empty for a tool answered at URL. Added in
+	// Socket is the absolute path in the workspace of the Unix socket a controller-mode tool is served at, its
+	// MCP endpoint at its root (interface 8's CTRL-2), empty for a tool answered at URL. Added in
 	// release 0.7.0.
 	Socket string `json:"socket,omitempty"`
 	// Trust is the PEM of the roots the tool proxy's certificate chains to, where the workspace's

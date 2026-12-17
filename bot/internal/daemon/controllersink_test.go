@@ -15,7 +15,7 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-// toolBot is a Bot that declares the garam-mode entry hub and the entry web, which names a server.
+// toolBot is a Bot that declares the controller-mode entry hub and the entry web, which names a server.
 func toolBot(name string) []byte {
 	return []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"` + name + `"},` +
 		`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"},` +
@@ -46,11 +46,11 @@ func startTask(t *testing.T, svc daemon.Service, message string) {
 	require.NoError(t, svc.ReportTask("child-1", "ada", "t-1", hosting.Task{Summary: "Uses a tool", Message: message}))
 }
 
-func TestNewGaramSink_ListsTheToolsOfTheBotATokenNames(t *testing.T) {
+func TestNewControllerSink_ListsTheToolsOfTheBotATokenNames(t *testing.T) {
 	svc, ada := sinkPlace(t)
-	sink := daemon.NewGaramSink(svc)
+	sink := daemon.NewControllerSink(svc)
 
-	got, err := sink.GaramTools(t.Context(), ada, "hub")
+	got, err := sink.ControllerTools(t.Context(), ada, "hub")
 	require.NoError(t, err)
 	assert.Equal(t, []v1alpha1.Tool{echo}, got)
 
@@ -58,12 +58,12 @@ func TestNewGaramSink_ListsTheToolsOfTheBotATokenNames(t *testing.T) {
 	require.NoError(t, err)
 	bea, _, err := svc.AccessBot("bea")
 	require.NoError(t, err)
-	got, err = sink.GaramTools(t.Context(), toolproxy.Bot{Name: "bea", UID: bea.UID}, "hub")
+	got, err = sink.ControllerTools(t.Context(), toolproxy.Bot{Name: "bea", UID: bea.UID}, "hub")
 	require.NoError(t, err)
 	assert.Empty(t, got, "a declared entry the client gave no list has none")
 }
 
-func TestNewGaramSink_RefusesABotOrEntryThePlaceDoesNotHold(t *testing.T) {
+func TestNewControllerSink_RefusesABotOrEntryThePlaceDoesNotHold(t *testing.T) {
 	tests := []struct {
 		name string
 		bot  func(ada toolproxy.Bot) toolproxy.Bot
@@ -77,20 +77,20 @@ func TestNewGaramSink_RefusesABotOrEntryThePlaceDoesNotHold(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, ada := sinkPlace(t)
-			sink := daemon.NewGaramSink(svc)
+			sink := daemon.NewControllerSink(svc)
 
-			_, err := sink.GaramTools(t.Context(), tt.bot(ada), tt.tool)
+			_, err := sink.ControllerTools(t.Context(), tt.bot(ada), tt.tool)
 			require.ErrorIs(t, err, toolproxy.ErrUnknown)
-			_, err = sink.CallGaramTool(t.Context(), tt.bot(ada), tt.tool, "echo", json.RawMessage(`{}`))
+			_, err = sink.CallControllerTool(t.Context(), tt.bot(ada), tt.tool, "echo", json.RawMessage(`{}`))
 			require.ErrorIs(t, err, toolproxy.ErrUnknown)
 		})
 	}
 }
 
 // A token of a deleted Bot names its uid, which a later Bot of the same name does not have.
-func TestNewGaramSink_RefusesATokenOfADeletedBotToALaterBotOfItsName(t *testing.T) {
+func TestNewControllerSink_RefusesATokenOfADeletedBotToALaterBotOfItsName(t *testing.T) {
 	svc, ada := sinkPlace(t)
-	sink := daemon.NewGaramSink(svc)
+	sink := daemon.NewControllerSink(svc)
 	require.NoError(t, svc.DeleteObject(v1alpha1.KindBot, "ada", "", daemon.Precondition{}))
 	_, _, err := svc.PutObject(v1alpha1.KindBot, "ada", toolBot("ada"), daemon.Precondition{})
 	require.NoError(t, err)
@@ -100,13 +100,13 @@ func TestNewGaramSink_RefusesATokenOfADeletedBotToALaterBotOfItsName(t *testing.
 	require.NoError(t, err)
 	require.NotEqual(t, ada.UID, later.UID)
 
-	_, err = sink.GaramTools(t.Context(), ada, "hub")
+	_, err = sink.ControllerTools(t.Context(), ada, "hub")
 	require.ErrorIs(t, err, toolproxy.ErrUnknown)
 }
 
-func TestNewGaramSink_HandsACallToTheClientAsTheBotOfTheToken(t *testing.T) {
+func TestNewControllerSink_HandsACallToTheClientAsTheBotOfTheToken(t *testing.T) {
 	svc, ada := sinkPlace(t)
-	sink := daemon.NewGaramSink(svc)
+	sink := daemon.NewControllerSink(svc)
 	startTask(t, svc, "m-1")
 
 	type ended struct {
@@ -115,7 +115,7 @@ func TestNewGaramSink_HandsACallToTheClientAsTheBotOfTheToken(t *testing.T) {
 	}
 	done := make(chan ended, 1)
 	go func() {
-		answer, err := sink.CallGaramTool(context.Background(), ada, "hub", "echo", json.RawMessage(`{"text":"hi"}`))
+		answer, err := sink.CallControllerTool(context.Background(), ada, "hub", "echo", json.RawMessage(`{"text":"hi"}`))
 		done <- ended{answer, err}
 	}()
 	taken := svc.TakeToolCalls(t.Context(), 5*time.Second)
@@ -133,11 +133,11 @@ func TestNewGaramSink_HandsACallToTheClientAsTheBotOfTheToken(t *testing.T) {
 	assert.Equal(t, answer, got.answer)
 }
 
-func TestNewGaramSink_AnswersAToolAbsentFromTheListAsUnknown(t *testing.T) {
+func TestNewControllerSink_AnswersAToolAbsentFromTheListAsUnknown(t *testing.T) {
 	svc, ada := sinkPlace(t)
-	sink := daemon.NewGaramSink(svc)
+	sink := daemon.NewControllerSink(svc)
 	startTask(t, svc, "m-1")
 
-	_, err := sink.CallGaramTool(t.Context(), ada, "hub", "shout", json.RawMessage(`{}`))
+	_, err := sink.CallControllerTool(t.Context(), ada, "hub", "shout", json.RawMessage(`{}`))
 	require.ErrorIs(t, err, toolproxy.ErrUnknownTool)
 }

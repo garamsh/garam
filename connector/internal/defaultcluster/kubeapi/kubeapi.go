@@ -20,6 +20,7 @@ import (
 
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
+	"github.com/garamsh/garam/connector/internal/declaration"
 	"github.com/garamsh/garam/connector/internal/defaultcluster"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -349,9 +350,8 @@ func (c *Client) List(ctx context.Context, namespace string) ([]defaultcluster.S
 				APIVersion: declared.GroupVersion.String(), Kind: r.kind,
 				Name: item.Metadata.Name, UID: item.Metadata.UID,
 				Generation: item.Metadata.Generation, Spec: item.Spec, Status: item.Status}
-			if item.Metadata.Labels[declared.LabelManagedBy] == string(declared.OwnerGaram) {
-				object.Cluster = item.Metadata.Annotations[declared.AnnotationCluster]
-				object.DeclarationID = item.Metadata.Annotations[declared.AnnotationDeclaration]
+			if record, id, ok := declaration.OriginOf(item.Metadata.Labels, item.Metadata.Annotations); ok {
+				object.Cluster, object.DeclarationID = record, id
 			}
 			stored = append(stored, object)
 		}

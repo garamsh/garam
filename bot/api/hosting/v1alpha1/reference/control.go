@@ -216,7 +216,7 @@ func (p *place) assign(args []string) (any, error) {
 		return nil, err
 	}
 	name := positional[1]
-	owner := string(declaration.OwnerCluster)
+	owner := declaration.ManagedByCluster
 	if *binding != "" {
 		owner = *binding
 	}

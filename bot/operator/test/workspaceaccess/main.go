@@ -492,10 +492,10 @@ func (p *place) addBot(args []string) (any, error) {
 	if len(args) < 2 {
 		return nil, errors.New("bot takes NAMESPACE NAME and its flags")
 	}
-	// A cluster serves no garam tool until B6, and has no place owner's login.
+	// A cluster serves no controller-mode tool until B6, and has no place owner's login.
 	if slices.Contains(args, "--socket-tool") || slices.Contains(args, "--user-login") {
 		return map[string]string{
-			"cannotModel": "a cluster serves no garam tool at a socket, and has no place owner's login",
+			"cannotModel": "a cluster serves no controller-mode tool at a socket, and has no place owner's login",
 		}, nil
 	}
 	key := workspaceaccess.Bot{Namespace: args[0], Name: args[1]}

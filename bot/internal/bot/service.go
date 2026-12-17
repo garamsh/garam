@@ -42,13 +42,13 @@ type Options struct {
 	HostingURL            string
 	HostingTrustFile      string
 	HostingCredentialFile string
-	// ConnectorURL is the base URL of the place's connector, which answers the bot's garam token
-	// (interface 6). Empty runs the bot with no garam identity.
+	// ConnectorURL is the base URL of the place's connector, which answers the bot's controller token
+	// (interface 6). Empty runs the bot with no controller token.
 	ConnectorURL string
 	// ConnectorTrustFile holds the certificates the connector is trusted by, read again as it changes.
 	ConnectorTrustFile string
 	// CredentialFile holds the place's credential naming the bot for interface 6, read again for each
-	// request. Empty, the bot runs with no garam identity.
+	// request. Empty, the bot runs with no controller token.
 	CredentialFile string
 	// WorkspaceCredentialFile holds the place's credential naming the bot for interface 7, read again
 	// for each request. Empty, or for a Bot with no attachment, the bot runs with no workspace.
@@ -62,14 +62,11 @@ type Options struct {
 	// MessagesDir holds the records of the messages a daemon gave the bot, which the driver ends with
 	// each task's outcome and result. Empty, none is kept.
 	MessagesDir string
-	// MailboxURL, MailboxOrigin, GaramRootFile and BotGRN, given together, have a garam-owned bot's
-	// messages come from its garam mailbox: garam's machine listener as dialled, its origin, the root
-	// its certificate chains to, and the bot's GRN. They need CredentialFile, the bot's garam identity,
-	// and exclude InboxDir.
-	MailboxURL    string
-	MailboxOrigin string
-	GaramRootFile string
-	BotGRN        string
+	// ControllerBindingFile holds the controller binding a Bot of a binding is given (runtime.md §The
+	// controller binding): its messages come from the mailbox of the binding's message source, under
+	// the binding's origin and trust, addressed to the Bot's source (interface 1's OWN-2). It needs
+	// CredentialFile, the bot's controller token, and excludes InboxDir.
+	ControllerBindingFile string
 	// BindingCredentialDir holds the place's credential for each controller binding's interface 6
 	// server, one file named by the binding, read again for each request. A host of an assignment then
 	// obtains the token of each Bot whose assignment carries a binding from that binding's server.
@@ -151,11 +148,15 @@ func (s *service) Run(ctx context.Context) error {
 func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 	o := s.options
 	var stops []func()
-	token, space, err := s.placeClients(bot)
+	binding, err := readMessageBinding(o.ControllerBindingFile)
 	if err != nil {
 		return err
 	}
-	messages, err := s.messages(token)
+	token, space, err := s.placeClients(bot, binding)
+	if err != nil {
+		return err
+	}
+	messages, err := s.messages(bot, binding, token)
 	if err != nil {
 		return err
 	}
@@ -244,7 +245,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		s.started()
 	}
 	o.Logger.Info("bot running", "namespace", ref.Namespace, "name", ref.Name, "generation", ref.Generation,
-		"harness", bot.Spec.Agent.Harness, "garamIdentity", token != nil, "workspace", space != nil)
+		"harness", bot.Spec.Agent.Harness, "controllerToken", token != nil, "workspace", space != nil)
 
 	heartbeat := time.NewTicker(o.HeartbeatInterval)
 	defer heartbeat.Stop()
@@ -267,7 +268,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 // key the process makes (KEY-1): interface 6's token source, of the Bot's controller binding where the
 // host holds a credential for it and else of a given credential file, and interface 7's workspace of
 // the Bot's first attachment where a workspace credential file is given and the Bot has one.
-func (s *service) placeClients(bot *v1alpha1.Bot) (*TokenSource, *Workspace, error) {
+func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*TokenSource, *Workspace, error) {
 	o := s.options
 	var controller *controllerBinding
 	if o.BindingCredentialDir != "" && s.binding != nil {
@@ -306,9 +307,11 @@ func (s *service) placeClients(bot *v1alpha1.Bot) (*TokenSource, *Workspace, err
 	var identity ServiceExchanger
 	if token != nil {
 		token.bot = s.botHeader
-		// The controller's token endpoint is reached where the place configured its controller, as the
-		// mailbox is (ADR 0054 decision 2).
-		token.ExchangeAt(o.MailboxURL, o.MailboxOrigin, o.GaramRootFile)
+		// The controller's token endpoint is reached where the place's binding names its controller, as
+		// the mailbox is (ADR 0054 decision 2).
+		if binding != nil {
+			token.ExchangeAt(binding.MessageSourceURL, binding.MessageOrigin, binding.TrustFile)
+		}
 		identity = token
 	}
 	var space *Workspace
@@ -325,32 +328,39 @@ func (s *service) placeClients(bot *v1alpha1.Bot) (*TokenSource, *Workspace, err
 	return token, space, nil
 }
 
-// messages is the bot's message source: its garam mailbox where it is configured, the inbox where
-// that is, and none otherwise.
-func (s *service) messages(token *TokenSource) (MessageSource, error) {
+// messages is the bot's message source: the mailbox of its controller binding where it is given one,
+// the inbox where that is, and none otherwise.
+func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, error) {
 	o := s.options
-	// NewMailbox refuses some of the mailbox's options without the rest.
-	mailbox := o.MailboxURL != "" || o.MailboxOrigin != "" || o.GaramRootFile != "" || o.BotGRN != ""
 	switch {
-	case !mailbox && o.InboxDir != "":
+	case binding == nil && o.InboxDir != "":
 		return NewInbox(o.InboxDir, 0, o.Sleep, o.Logger), nil
-	case !mailbox:
+	case binding == nil:
 		return nil, nil
 	case token == nil:
-		return nil, errMailboxIdentity
+		return nil, errBindingToken
 	case o.InboxDir != "":
 		return nil, errTwoSources
 	}
+	management, err := v1alpha1.ManagementOf(bot)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBotInvalid, err)
+	}
+	source, controlled := management.Source()
+	if !controlled || source.Controller != binding.Name {
+		// A Bot its binding does not name would poll a mailbox its controller holds for another.
+		return nil, fmt.Errorf("%w: the Bot is not of the controller binding %s, so it has no source there", ErrBotInvalid, binding.Name)
+	}
 	return NewMailbox(MailboxConfig{
-		URL: o.MailboxURL, Origin: o.MailboxOrigin, RootFile: o.GaramRootFile, GRN: o.BotGRN,
-		Identity: token, Now: o.Now, Logger: o.Logger,
+		URL: binding.MessageSourceURL, Origin: binding.MessageOrigin, RootFile: binding.TrustFile,
+		Address: source.Record, Identity: token, Now: o.Now, Logger: o.Logger,
 	})
 }
 
-// The mailbox's configurations that fail the start.
+// The controller binding's configurations that fail the start.
 var (
-	errMailboxIdentity = errors.New("--mailbox-url needs --credential-file, the bot's garam identity")
-	errTwoSources      = errors.New("--mailbox-url and --inbox-dir are two message sources; give one")
+	errBindingToken = errors.New("--controller-binding-file needs --credential-file, the bot's controller token")
+	errTwoSources   = errors.New("--controller-binding-file and --inbox-dir are two message sources; give one")
 )
 
 // errNoConnector is a credential file given with no connector to present it to.

@@ -183,17 +183,17 @@ func TestCacheOptions_ReadsOnlyWhatTheChartsRolesName(t *testing.T) {
 	}
 }
 
-// TestRootCacheOptions_ReadsGaramsRootAlone checks the cache of garam's root against the chart's Role,
-// which names that one ConfigMap of the release namespace.
-func TestRootCacheOptions_ReadsGaramsRootAlone(t *testing.T) {
-	options := controller.RootCacheOptions("garam-system", "garam-root")
+// TestTrustCacheOptions_ReadsABindingsTrustAlone checks the cache of a controller binding's trust
+// against the chart's Role, which names that one ConfigMap of the release namespace.
+func TestTrustCacheOptions_ReadsABindingsTrustAlone(t *testing.T) {
+	options := controller.TrustCacheOptions("garam-system", "example-trust")
 
 	if got := slices.Sorted(maps.Keys(options.DefaultNamespaces)); !slices.Equal(got, []string{"garam-system"}) {
-		t.Errorf("garam's root is cached in %v, want the release namespace alone", got)
+		t.Errorf("the binding's trust is cached in %v, want the release namespace alone", got)
 	}
 	if selector := options.DefaultNamespaces["garam-system"].FieldSelector; selector == nil ||
-		selector.String() != "metadata.name=garam-root" {
-		t.Errorf("the release namespace is cached by %v, want garam's root alone", selector)
+		selector.String() != "metadata.name=example-trust" {
+		t.Errorf("the release namespace is cached by %v, want the binding's trust alone", selector)
 	}
 }
 

@@ -33,13 +33,13 @@ func since060(test func(t *testing.T)) func(*testing.T) {
 	}
 }
 
-// The entries of toolBot: hub is a garam-mode one, web one with a server.
+// The entries of toolBot: hub is a controller-mode one, web one with a server.
 const (
 	hubTool = "hub"
 	webTool = "web"
 )
 
-// toolBot puts a Bot that declares hubTool in garam mode and webTool with a server.
+// toolBot puts a Bot that declares hubTool in controller mode and webTool with a server.
 func toolBot(t *testing.T, name string) {
 	t.Helper()
 	tools := `,"permissions":{"tools":[{"name":"hub"},{"name":"web","server":"https://tools.example.com/mcp",` +

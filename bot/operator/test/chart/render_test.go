@@ -46,6 +46,7 @@ var chartDir = filepath.Join("..", "..", "deploy", "charts", "garam-connector")
 const (
 	leaseKind        = "Lease"
 	secretKind       = "Secret"
+	configMapKind    = "ConfigMap"
 	releaseName      = "garam"
 	releaseNamespace = "garam-system"
 	claimName        = "garam-connector-claim"
@@ -229,8 +230,8 @@ metadata: {name: allowed}
 
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
 // proxy, metrics on, the release namespace watched alone, the bots' workspaces, with the agent-sandbox
-// place too, garam off, garam's mailbox, directly and through a proxy, and the model gateway, alone and
-// beside the agent-sandbox place.
+// place too, garam off, garam's mailbox, directly and through a proxy, a controller binding of the
+// place's own, and the model gateway, alone and beside the agent-sandbox place.
 var valueSets = map[string][]string{
 	"full":          nil,
 	"connector off": {"--set=connector.enabled=false"},
@@ -246,6 +247,7 @@ var valueSets = map[string][]string{
 	"garam off workspaces":     append(slices.Clone(garamOffValues), workspaceValues...),
 	"mailbox":                  mailboxValues,
 	"mailbox proxy":            mailboxProxyValues,
+	"controllers":              controllerValues,
 	"model gateway":            gatewayValues,
 	"agent-sandbox model gateway": append(slices.DeleteFunc(slices.Clone(sandboxWorkspaceValues), func(arg string) bool {
 		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")

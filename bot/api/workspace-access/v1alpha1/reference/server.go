@@ -484,7 +484,7 @@ func (s *server) answer(c caller, sp *space) v1alpha1.Workspace {
 	for _, name := range c.bot.sortedTools() {
 		tool := v1alpha1.Tool{Name: name, URL: toolProxy + name, Trust: s.trust}
 		if slices.Contains(c.bot.sockets, name) {
-			// A garam tool at a socket the place binds into the workspace (interface 8's GARAM-2).
+			// A controller-mode tool at a socket the place binds into the workspace (interface 8's CTRL-2).
 			tool = v1alpha1.Tool{Name: name, Socket: SocketDir + name}
 		}
 		if audience, ok := c.bot.exchanged(name); ok {

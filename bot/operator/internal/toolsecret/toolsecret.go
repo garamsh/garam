@@ -33,12 +33,12 @@ const (
 	maxBot = 256 << 10
 )
 
-// The modes a tool Secret names. A tool the place holds unavailable is never written, and a garam tool
+// The modes a tool Secret names. A tool the place holds unavailable is never written, and a controller-mode tool
 // is written so the proxy answers it unsupported (interface 8's ISS-2).
 const (
-	ModeSecretRef = "secretRef"
-	ModeFederated = "federated"
-	ModeGaram     = "garam"
+	ModeSecretRef  = "secretRef"
+	ModeFederated  = "federated"
+	ModeController = "controller"
 )
 
 // uidPattern is a Kubernetes UID's form, which a Secret's name can carry.

@@ -29,17 +29,26 @@ func admit(object json.RawMessage) (target, error) {
 }
 
 // mark answers object owned by garam under marker (DECL-11), with
-// every other member kept as written.
+// every other member kept as written: interface 1's marker naming the
+// controller binding garam and the object's record at garam, and
+// garam's record annotation.
 func mark(object json.RawMessage, marker Marker) ([]byte, error) {
 	var read unstructured.Unstructured
 	if err := json.Unmarshal(object, &read.Object); err != nil {
 		return nil, errorx.Wrap(ErrInvalidObject, "the object does not parse")
 	}
-	err := declared.MarkGaramOwned(&read, declared.GaramDeclaration{
-		Cluster: marker.Record, ID: marker.ID, Generation: marker.Generation})
+	source, err := sourceOf(read.GetKind(), marker)
+	if err != nil {
+		return nil, err
+	}
+	err = declared.MarkControlled(&read, declared.Source{
+		Controller: Controller, Record: source, Generation: marker.Generation})
 	if err != nil {
 		return nil, errorx.Wrap(ErrInvalidObject, err.Error())
 	}
+	annotations := read.GetAnnotations()
+	annotations[AnnotationRecord] = marker.Record
+	read.SetAnnotations(annotations)
 	marked, err := json.Marshal(read.Object)
 	if err != nil {
 		return nil, errorx.Wrap(err, "encode an object", errorx.KindInternal)

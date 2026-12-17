@@ -106,23 +106,29 @@ type GaramBot struct {
 }
 
 // garamBotOf reads the garam declaration an object's ownership
-// marker names, nil where the place owns it or the marker does not
-// read.
+// marker names: a Bot of garam's controller binding, whose source is
+// the bot's GRN at garam, grn:<org>/iam/bot/<declaration id>. It is nil
+// where another controller or the place owns the Bot, or the marker
+// does not read.
 func garamBotOf(meta *metav1.ObjectMeta) *GaramBot {
 	management, err := declared.ManagementOf(meta)
-	if err != nil {
+	if err != nil || management.Controller() != garamBinding {
 		return nil
 	}
-	garam, ok := management.Garam()
+	source, ok := management.Source()
 	if !ok {
 		return nil
 	}
-	cluster, err := grn.Parse(garam.Cluster)
-	if err != nil {
+	bot, err := grn.Parse(source.Record)
+	if err != nil || bot.Service != "iam" || bot.ServiceType != "bot" || bot.Ancestors != "" {
 		return nil
 	}
-	return &GaramBot{Org: cluster.Organization, ID: garam.ID}
+	return &GaramBot{Org: bot.Organization, ID: bot.Identifier}
 }
+
+// garamBinding is the controller binding garam's connector names in
+// interface 1's bot.garam.sh/managed-by.
+const garamBinding = "garam"
 
 // Availability says whether a Bot can take a message, and why not.
 // Reason is open (VER-2): a reader that does not know it uses Status.

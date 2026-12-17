@@ -79,7 +79,7 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 	h.objects.put(made)
 	h.objects.put(garamOwned(watched, "gone", h.record, "pool-gone", 2))
 	h.objects.put(garamOwned(watched, "theirs", "grn:acme/iam/cluster/another", "pool-x", 1))
-	h.objects.put(object(watched, "malformed", map[string]string{botv1.LabelManagedBy: string(botv1.OwnerGaram)}))
+	h.objects.put(object(watched, "malformed", map[string]string{botv1.LabelManagedBy: declaration.Controller}))
 	h.objects.put(object(other, "elsewhere", nil))
 	h.declare(poolA, pool(watched, "a", 3))
 	h.declare("pool-n", pool("unwatched", "n", 1))
@@ -95,7 +95,7 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 	assert.ElementsMatch(t, []string{"a", "cluster-made", "gone"}, keys(objects),
 		"REP-1: own objects of claimed namespaces alone; another record's and a malformed one are neither (CLAIM-3, OWN-4)")
 	applied := objects["a"]
-	assert.Equal(t, string(botv1.OwnerGaram), applied["owner"])
+	assert.Equal(t, declaration.Controller, applied["owner"])
 	assert.Equal(t, h.record, applied["cluster"])
 	assert.Equal(t, poolA, applied["declarationId"])
 	assert.Equal(t, false, applied["orphaned"])

@@ -85,7 +85,7 @@ var bots atomic.Int32
 func garamBot(t *testing.T) (string, string) {
 	t.Helper()
 	namespace, name := fmt.Sprintf("conformance-%d", bots.Add(1)), "mira"
-	run(t, "bot", namespace, name, "--owner", "garam")
+	run(t, "bot", namespace, name, "--owner", "example")
 	return namespace, name
 }
 
@@ -242,7 +242,7 @@ func garamHost(t *testing.T, names ...string) (string, string, string, []process
 	args := []string{"host", id, namespace}
 	parts := make([]process, len(names))
 	for i, name := range names {
-		run(t, "bot", namespace, name, "--owner", "garam")
+		run(t, "bot", namespace, name, "--owner", "example")
 		args = append(args, "--bot", name)
 		parts[i] = newProcess(t)
 		parts[i].as = name
@@ -265,7 +265,7 @@ func botHostAssigned(t *testing.T) {
 
 func botHostUnassigned(t *testing.T) {
 	id, namespace, credential, _ := garamHost(t, "mira", "zora")
-	run(t, "bot", namespace, "ines", "--owner", "garam")
+	run(t, "bot", namespace, "ines", "--owner", "example")
 	// The place takes zora from the host.
 	run(t, "host", id, namespace, "--bot", "mira")
 	other, otherName := garamBot(t)
@@ -298,7 +298,7 @@ func botHostUnassigned(t *testing.T) {
 
 func botHeaderDisagrees(t *testing.T) {
 	namespace, name := garamBot(t)
-	run(t, "bot", namespace, "zora", "--owner", "garam")
+	run(t, "bot", namespace, "zora", "--owner", "example")
 	credential := credential(t, namespace, name)
 
 	p := newProcess(t)

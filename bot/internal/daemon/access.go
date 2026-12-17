@@ -114,7 +114,7 @@ type AccessOptions struct {
 	Workspaces []WorkspaceProvider
 	// ToolSockets is the host directory the daemon makes each workspace's tool sockets under, one
 	// directory per workspace that its provider binds into it (ADR 0063). Empty, or with a provider
-	// that binds none (interface 3's SOCK-1), a Bot's garam-mode tools are unavailable to it.
+	// that binds none (interface 3's SOCK-1), a Bot's controller-mode tools are unavailable to it.
 	ToolSockets string
 	// Origin is the URL the server is reached at, which a proof's htu names (PROOF-1).
 	Origin string
@@ -148,7 +148,7 @@ type accessServer struct {
 	// place is the daemon's own, where Run reports the provider.
 	place           func(v1alpha1.Provider)
 	providerTimeout time.Duration
-	// tools serves the Bots' garam-mode tools at sockets, and is nil where the daemon serves none.
+	// tools serves the Bots' controller-mode tools at sockets, and is nil where the daemon serves none.
 	tools *toolSockets
 
 	mu        sync.Mutex

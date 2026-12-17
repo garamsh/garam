@@ -194,7 +194,7 @@ func (p *Proxy) issue(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, v1alpha1.CodeUnknownTool, "the place holds no such bot, or it declares no such tool")
 		return
 	case !tool.Secret && !federated:
-		writeError(w, http.StatusUnprocessableEntity, v1alpha1.CodeUnsupported, "the garam mode is not served in this release")
+		writeError(w, http.StatusUnprocessableEntity, v1alpha1.CodeUnsupported, "the controller mode is not served in this release")
 		return
 	case heldUnavailable(tool):
 		writeError(w, http.StatusUnprocessableEntity, v1alpha1.CodeUnsupported, "the tool's server or token URL is not https, or is an IP literal")

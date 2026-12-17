@@ -3,6 +3,9 @@
 package chart
 
 import (
+	"encoding/json"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -109,7 +112,7 @@ func TestChart_RefusesGaramHalfOnAndAProxyWithGaramOff(t *testing.T) {
 	}
 }
 
-// mailboxValues give garam-owned Bots garam's mailbox.
+// mailboxValues render garam's controller binding, garam's mailbox.
 // The URL is not the origin, as behind a proxy, and garam's root is under a key other than the default.
 var mailboxValues = []string{
 	"--set=connector.garamMachine.url=https://garam-machine.proxy-side.example:8443",
@@ -117,9 +120,15 @@ var mailboxValues = []string{
 	"--set=connector.garamRoot.key=root.pem",
 }
 
-// mailboxProxyValues give garam-owned Bots garam's mailbox through a proxy.
+// mailboxProxyValues render garam's controller binding through a proxy.
 var mailboxProxyValues = append(slices.Clone(mailboxValues),
 	"--set=proxy.url=http://proxy.example:3128", "--set=proxy.cidr=10.9.0.0/24")
+
+// controllerValues render a controller binding of the place's own, example, its trust under the
+// default key.
+var controllerValues = []string{`--set-json=controllers=[{"name":"example",` +
+	`"messageSourceUrl":"https://messages.example.test","messageOrigin":"https://messages.example.test",` +
+	`"trust":{"configMap":"example-trust"}}]`}
 
 // managerArgs are the manager's arguments in a render.
 func managerArgs(t *testing.T, objects []unstructured.Unstructured) []string {
@@ -128,49 +137,113 @@ func managerArgs(t *testing.T, objects []unstructured.Unstructured) []string {
 	return manager.Spec.Template.Spec.Containers[0].Args
 }
 
-// mailboxArgs are the manager's arguments that give garam-owned Bots garam's mailbox.
-func mailboxArgs(args []string) []string {
-	var found []string
-	for _, arg := range args {
-		for _, flag := range []string{"--mailbox-", "--garam-root-", "--bot-https-proxy", "--bot-no-proxy"} {
+// bindings are the controller bindings a render gives the manager, decoded from its ConfigMap, nil
+// where it renders none, and the manager's arguments that name them.
+func bindings(t *testing.T, objects []unstructured.Unstructured) ([]map[string]any, []string) {
+	t.Helper()
+	var args []string
+	for _, arg := range managerArgs(t, objects) {
+		for _, flag := range []string{"--controller-", "--mailbox-", "--garam-root-", "--bot-https-proxy", "--bot-no-proxy"} {
 			if strings.HasPrefix(arg, flag) {
-				found = append(found, arg)
+				args = append(args, arg)
 			}
 		}
 	}
-	return found
+	for _, object := range objects {
+		if object.GetKind() != configMapKind || object.GetName() != releaseName+"-controllers" {
+			continue
+		}
+		data, _, _ := unstructured.NestedString(object.Object, "data", "bindings.json")
+		var found []map[string]any
+		if err := json.Unmarshal([]byte(data), &found); err != nil {
+			t.Fatalf("the bindings file: %v", err)
+		}
+		return found, args
+	}
+	return nil, args
 }
 
-func TestChart_GivesGaramOwnedBotsTheMailboxDirectlyOrThroughTheProxy(t *testing.T) {
-	mailbox := []string{
-		"--mailbox-url=https://garam-machine.proxy-side.example:8443",
-		"--mailbox-origin=https://machine.garam.example",
-		"--garam-root-configmap=garam-root",
-		"--garam-root-key=root.pem",
+func TestChart_GivesTheManagerTheControllerBindingsGaramsAmongThem(t *testing.T) {
+	garam := map[string]any{
+		"name": "garam", "messageSourceUrl": "https://garam-machine.proxy-side.example:8443",
+		"messageOrigin": "https://machine.garam.example",
+		"trust":         map[string]any{"configMap": "garam-root", "key": "root.pem"},
+	}
+	proxied := maps.Clone(garam)
+	proxied["httpsProxy"] = "http://proxy.example:3128"
+	proxied["noProxy"] = "garam-connector.garam-system.svc,.svc,.cluster.local,localhost,127.0.0.1"
+	example := map[string]any{
+		"name": "example", "messageSourceUrl": "https://messages.example.test",
+		"messageOrigin": "https://messages.example.test",
+		"trust":         map[string]any{"configMap": "example-trust", "key": "ca.crt"},
 	}
 	for name, test := range map[string]struct {
 		set  []string
-		want []string
+		want []map[string]any
 	}{
-		"no mailbox": {nil, nil},
-		"direct":     {valueSets["mailbox"], mailbox},
-		"proxied": {valueSets["mailbox proxy"], append(slices.Clone(mailbox),
-			"--bot-https-proxy=http://proxy.example:3128",
-			"--bot-no-proxy=garam-connector.garam-system.svc,.svc,.cluster.local,localhost,127.0.0.1")},
+		"no binding":         {nil, nil},
+		"garam's, direct":    {valueSets["mailbox"], []map[string]any{garam}},
+		"garam's, proxied":   {valueSets["mailbox proxy"], []map[string]any{proxied}},
+		"the place's own":    {valueSets["controllers"], []map[string]any{example}},
+		"both, garam's last": {append(slices.Clone(mailboxValues), controllerValues...), []map[string]any{example, garam}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			objects := render(t, test.set...)
-			if got := mailboxArgs(managerArgs(t, objects)); !slices.Equal(got, test.want) {
-				t.Errorf("the manager's mailbox arguments = %q, want %q", got, test.want)
+			got, args := bindings(t, objects)
+			if !reflect.DeepEqual(got, test.want) {
+				t.Errorf("the manager's bindings = %v, want %v", got, test.want)
 			}
-			reads := false
+			wantArgs := []string(nil)
+			if test.want != nil {
+				wantArgs = []string{"--controller-bindings-file=/etc/garam-connector/controllers/bindings.json"}
+			}
+			if !slices.Equal(args, wantArgs) {
+				t.Errorf("the manager's binding arguments = %q, want %q", args, wantArgs)
+			}
+			var read []string
 			for _, rule := range roles(t, objects)[releaseNamespace+"/"+releaseName+"-manager"].Rules {
-				if slices.Contains(rule.ResourceNames, "garam-root") {
-					reads = slices.Equal(rule.Verbs, readVerbs)
+				if slices.Equal(rule.Verbs, readVerbs) && len(rule.ResourceNames) == 1 &&
+					rule.ResourceNames[0] != "garam-connector-trust" {
+					read = append(read, rule.ResourceNames[0])
 				}
 			}
-			if reads != (test.want != nil) {
-				t.Errorf("the manager gets garam's root: %v, want %v", reads, test.want != nil)
+			var wantRead []string
+			for _, binding := range test.want {
+				wantRead = append(wantRead, binding["trust"].(map[string]any)["configMap"].(string))
+			}
+			if !slices.Equal(read, wantRead) {
+				t.Errorf("the manager reads the trusts %q, want %q, each by name alone", read, wantRead)
+			}
+		})
+	}
+}
+
+func TestChart_RefusesABindingWithoutTheConnectorMisnamedOrHalfDefined(t *testing.T) {
+	if _, err := template(t, controllerValues...); err != nil {
+		t.Fatalf("control: the binding renders: %v", err)
+	}
+	binding := func(entries string) []string { return []string{"--set-json=controllers=[" + entries + "]"} }
+	whole := `"messageSourceUrl":"https://m.example","messageOrigin":"https://m.example","trust":{"configMap":"t"}`
+	for name, test := range map[string]struct {
+		set  []string
+		want string
+	}{
+		"the connector off": {append(slices.Clone(controllerValues), "--set=connector.enabled=false"),
+			"where the connector is off"},
+		"named cluster":         {binding(`{"name":"cluster",` + whole + `}`), "not a DNS label other than cluster"},
+		"named by no DNS label": {binding(`{"name":"Example",` + whole + `}`), "not a DNS label other than cluster"},
+		"named twice": {binding(`{"name":"example",` + whole + `},{"name":"example",` + whole + `}`),
+			"named twice"},
+		"named garam beside garam's": {append(binding(`{"name":"garam",`+whole+`}`), mailboxValues...),
+			"named twice, or is garam's"},
+		"no message source": {binding(`{"name":"example","messageOrigin":"https://m.example","trust":{"configMap":"t"}}`),
+			"needs messageSourceUrl"},
+		"no trust": {binding(`{"name":"example","messageSourceUrl":"https://m.example","messageOrigin":"https://m.example"}`),
+			"needs trust.configMap"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := template(t, test.set...); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("a render with %v = %v, want refused with %q", test.set, err, test.want)
 			}
 		})
 	}

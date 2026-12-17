@@ -10,84 +10,81 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
-const clusterGRN = "grn:acme/iam/cluster/c-1"
-
 func object(labels, annotations map[string]string) *v1alpha1.Bot {
 	return &v1alpha1.Bot{ObjectMeta: metav1.ObjectMeta{Name: "mira", Labels: labels, Annotations: annotations}}
 }
 
-func garamMarker() (map[string]string, map[string]string) {
-	return map[string]string{v1alpha1.LabelManagedBy: "garam"}, map[string]string{
-		v1alpha1.AnnotationCluster:               clusterGRN,
-		v1alpha1.AnnotationDeclaration:           "decl-42",
-		v1alpha1.AnnotationDeclarationGeneration: "3",
+func controllerMarker() (map[string]string, map[string]string) {
+	return map[string]string{v1alpha1.LabelManagedBy: "example"}, map[string]string{
+		v1alpha1.AnnotationSource:           "record-42",
+		v1alpha1.AnnotationSourceGeneration: "3",
 	}
 }
 
 func TestManagementOf_OWN1_AnObjectWithoutTheLabelIsTheClusters(t *testing.T) {
 	for name, labels := range map[string]map[string]string{
 		"no label":      nil,
-		"label cluster": {v1alpha1.LabelManagedBy: "cluster"},
+		"label cluster": {v1alpha1.LabelManagedBy: v1alpha1.ManagedByCluster},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, err := v1alpha1.ManagementOf(object(labels, nil))
 			require.NoError(t, err)
-			assert.Equal(t, v1alpha1.OwnerCluster, m.Owner())
-			_, garam := m.Garam()
-			assert.False(t, garam)
+			assert.Empty(t, m.Controller())
+			_, controlled := m.Source()
+			assert.False(t, controlled)
 		})
 	}
 }
 
-func TestManagementOf_OWN1_AnotherLabelValueIsRefused(t *testing.T) {
-	_, err := v1alpha1.ManagementOf(object(map[string]string{v1alpha1.LabelManagedBy: "argocd"}, nil))
-	require.ErrorIs(t, err, v1alpha1.ErrInvalidMarker)
+func TestManagementOf_OWN1_ALabelValueThatIsNoDNSLabelIsRefused(t *testing.T) {
+	_, annotations := controllerMarker()
+	for _, value := range []string{"", "Example", "an example", "example.com", "-example"} {
+		t.Run(value, func(t *testing.T) {
+			_, err := v1alpha1.ManagementOf(object(map[string]string{v1alpha1.LabelManagedBy: value}, annotations))
+			require.ErrorIs(t, err, v1alpha1.ErrInvalidMarker)
+		})
+	}
 }
 
-func TestManagementOf_OWN2_AGaramOwnedObjectNamesItsDeclaration(t *testing.T) {
-	labels, annotations := garamMarker()
+func TestManagementOf_OWN2_AControllerOwnedObjectNamesItsControllerAndSource(t *testing.T) {
+	labels, annotations := controllerMarker()
 	m, err := v1alpha1.ManagementOf(object(labels, annotations))
 	require.NoError(t, err)
-	assert.Equal(t, v1alpha1.OwnerGaram, m.Owner())
-	d, garam := m.Garam()
-	require.True(t, garam)
-	assert.Equal(t, v1alpha1.GaramDeclaration{Cluster: clusterGRN, ID: "decl-42", Generation: 3}, d)
+	assert.Equal(t, "example", m.Controller())
+	s, controlled := m.Source()
+	require.True(t, controlled)
+	assert.Equal(t, v1alpha1.Source{Controller: "example", Record: "record-42", Generation: 3}, s)
 }
 
-func TestManagementOf_OWN2_ARecordOfAnyIAMTypeIsAccepted(t *testing.T) {
-	labels, annotations := garamMarker()
-	annotations[v1alpha1.AnnotationCluster] = "grn:acme/iam/instance/i-1"
+func TestManagementOf_OWN2_TheSourceIsOpaque(t *testing.T) {
+	labels, annotations := controllerMarker()
+	annotations[v1alpha1.AnnotationSource] = "grn:acme/iam/bot/decl-42"
 
 	m, err := v1alpha1.ManagementOf(object(labels, annotations))
 
 	require.NoError(t, err)
-	d, garam := m.Garam()
-	require.True(t, garam)
-	assert.Equal(t, "grn:acme/iam/instance/i-1", d.Cluster)
+	s, controlled := m.Source()
+	require.True(t, controlled)
+	assert.Equal(t, "grn:acme/iam/bot/decl-42", s.Record)
 }
 
-func TestManagementOf_OWN2_AGaramOwnedObjectWithAMalformedDeclarationIsRefused(t *testing.T) {
+func TestManagementOf_OWN2_AControllerOwnedObjectWithAMalformedSourceIsRefused(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, value string
 		drop             bool
 	}{
-		{name: "no cluster", key: v1alpha1.AnnotationCluster, drop: true},
-		{name: "no declaration", key: v1alpha1.AnnotationDeclaration, drop: true},
-		{name: "no generation", key: v1alpha1.AnnotationDeclarationGeneration, drop: true},
-		{name: "a GRN of another resource", key: v1alpha1.AnnotationCluster, value: "grn:acme/platform/bot/mira"},
-		{name: "a GRN without an organization", key: v1alpha1.AnnotationCluster, value: "grn:/iam/cluster/c-1"},
-		{name: "a record without a type", key: v1alpha1.AnnotationCluster, value: "grn:acme/iam//i-1"},
-		{name: "a record without an id", key: v1alpha1.AnnotationCluster, value: "grn:acme/iam/instance/"},
-		{name: "not a GRN", key: v1alpha1.AnnotationCluster, value: "c-1"},
-		{name: "an empty declaration", key: v1alpha1.AnnotationDeclaration, value: ""},
-		{name: "a declaration with a space", key: v1alpha1.AnnotationDeclaration, value: "decl 42"},
-		{name: "generation zero", key: v1alpha1.AnnotationDeclarationGeneration, value: "0"},
-		{name: "a negative generation", key: v1alpha1.AnnotationDeclarationGeneration, value: "-3"},
-		{name: "a generation with a leading zero", key: v1alpha1.AnnotationDeclarationGeneration, value: "03"},
-		{name: "a generation that is not a number", key: v1alpha1.AnnotationDeclarationGeneration, value: "three"},
+		{name: "no source", key: v1alpha1.AnnotationSource, drop: true},
+		{name: "no generation", key: v1alpha1.AnnotationSourceGeneration, drop: true},
+		{name: "an empty source", key: v1alpha1.AnnotationSource, value: ""},
+		{name: "a source with a space", key: v1alpha1.AnnotationSource, value: "record 42"},
+		{name: "a source past 256 characters", key: v1alpha1.AnnotationSource, value: string(make([]byte, 257))},
+		{name: "generation zero", key: v1alpha1.AnnotationSourceGeneration, value: "0"},
+		{name: "a negative generation", key: v1alpha1.AnnotationSourceGeneration, value: "-3"},
+		{name: "a generation with a leading zero", key: v1alpha1.AnnotationSourceGeneration, value: "03"},
+		{name: "a generation that is not a number", key: v1alpha1.AnnotationSourceGeneration, value: "three"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			labels, annotations := garamMarker()
+			labels, annotations := controllerMarker()
 			// The control: the marker is accepted before the one change the case makes.
 			_, err := v1alpha1.ManagementOf(object(labels, annotations))
 			require.NoError(t, err)
@@ -103,8 +100,8 @@ func TestManagementOf_OWN2_AGaramOwnedObjectWithAMalformedDeclarationIsRefused(t
 	}
 }
 
-func TestManagementOf_OWN3_AClusterOwnedObjectCarryingADeclarationIsRefused(t *testing.T) {
-	_, annotations := garamMarker()
+func TestManagementOf_OWN3_AClusterOwnedObjectCarryingASourceIsRefused(t *testing.T) {
+	_, annotations := controllerMarker()
 	for key, value := range annotations {
 		t.Run(key, func(t *testing.T) {
 			_, err := v1alpha1.ManagementOf(object(nil, map[string]string{key: value}))
@@ -113,22 +110,30 @@ func TestManagementOf_OWN3_AClusterOwnedObjectCarryingADeclarationIsRefused(t *t
 	}
 }
 
-func TestMarkGaramOwned_WritesTheMarkerManagementOfReads(t *testing.T) {
-	bot := object(map[string]string{v1alpha1.LabelManagedBy: "cluster", "team": "game"}, nil)
-	d := v1alpha1.GaramDeclaration{Cluster: clusterGRN, ID: "decl-42", Generation: 3}
-	require.NoError(t, v1alpha1.MarkGaramOwned(bot, d))
+func TestMarkControlled_WritesTheMarkerManagementOfReads(t *testing.T) {
+	bot := object(map[string]string{v1alpha1.LabelManagedBy: v1alpha1.ManagedByCluster, "team": "game"}, nil)
+	s := v1alpha1.Source{Controller: "example", Record: "record-42", Generation: 3}
+	require.NoError(t, v1alpha1.MarkControlled(bot, s))
 
 	m, err := v1alpha1.ManagementOf(bot)
 	require.NoError(t, err)
-	got, garam := m.Garam()
-	require.True(t, garam)
-	assert.Equal(t, d, got)
+	got, controlled := m.Source()
+	require.True(t, controlled)
+	assert.Equal(t, s, got)
 	assert.Equal(t, "game", bot.Labels["team"])
 }
 
-func TestMarkGaramOwned_RefusesAMalformedDeclaration(t *testing.T) {
-	bot := object(nil, nil)
-	err := v1alpha1.MarkGaramOwned(bot, v1alpha1.GaramDeclaration{Cluster: clusterGRN, ID: "decl-42"})
-	require.ErrorIs(t, err, v1alpha1.ErrInvalidMarker)
-	assert.Empty(t, bot.Labels)
+func TestMarkControlled_RefusesAMalformedSource(t *testing.T) {
+	for name, s := range map[string]v1alpha1.Source{
+		"no generation":       {Controller: "example", Record: "record-42"},
+		"the cluster's name":  {Controller: v1alpha1.ManagedByCluster, Record: "record-42", Generation: 1},
+		"a name no DNS label": {Controller: "Example", Record: "record-42", Generation: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bot := object(nil, nil)
+			err := v1alpha1.MarkControlled(bot, s)
+			require.ErrorIs(t, err, v1alpha1.ErrInvalidMarker)
+			assert.Empty(t, bot.Labels)
+		})
+	}
 }

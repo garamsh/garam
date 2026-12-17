@@ -144,6 +144,10 @@ const BY_REASON: Record<string, () => string> = {
     "This garam doesn't issue operator keys: its machine token URL isn't set. Whoever runs garam sets it.",
   last_owner: () =>
     "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
+  no_model_route: () =>
+    "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
+  plugins_unsupported: () =>
+    "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
 };
 
 /** The reasons this file writes a sentence for. */

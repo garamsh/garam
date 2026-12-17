@@ -1160,6 +1160,41 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listPlugins", Method: "GET", Path: "/v1/orgs/{org}/plugins",
+		Words: []string{"plugins"}, Verb: "list", Short: "List the workspace plugins an organization's bot can be given. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "repository", "source", "baked"},
+		Rows:    "plugins",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPluginsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "putPluginReferences", Method: "PUT", Path: "/v1/orgs/{org}/plugin-references",
+		Words: []string{"plugin-references"}, Verb: "put", Short: "Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "repositories", In: "body", Kind: "strings", Required: true, Help: "The organization's plugin repositories, `<registry>/<repository>`."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutPluginReferencesRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "listPluginVersions", Method: "GET", Path: "/v1/orgs/{org}/plugin-versions",
+		Words: []string{"plugin-versions"}, Verb: "list", Short: "List one plugin repository's versions, newest first. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "reference", In: "query", Kind: "string", Required: true, Help: "The plugin's OCI reference, `<registry>/<repository>`."},
+		},
+		Columns: []string{"tag", "digest", "name", "version", "stable", "needsRestart"},
+		Rows:    "versions",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPluginVersionsRequest(server, path[0], nil)
+		},
+	},
+	{
 		ID: "getBotUsage", Method: "GET", Path: "/v1/orgs/{org}/bot-usage",
 		Words: []string{"bot-usage"}, Verb: "get", Short: "Read the organization's use of the default bot cluster this month. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
@@ -1188,6 +1223,38 @@ var apiOperations = []apiOperation{
 		Args: []string{"bot"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewStartBotWorkspaceRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "getBotPlugins", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/plugins",
+		Words: []string{"bots", "plugins"}, Verb: "get", Short: "Read a bot's workspace plugins and their state in each workspace. Requires `iam:bot.read` on the organization.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"name", "ref", "repository", "version", "enabled"},
+		Rows:    "plugins",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotPluginsRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "putBotPlugins", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/plugins",
+		Words: []string{"bots", "plugins"}, Verb: "put", Short: "Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "plugins", In: "body", Kind: "json", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"name", "ref", "repository", "version", "enabled"},
+		Rows:     "plugins",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPutBotPluginsRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "restartBotWorkspaces", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/restart",
+		Words: []string{"bots"}, Verb: "restart", Short: "Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.",
+		Args: []string{"bot"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRestartBotWorkspacesRequest(server, path[0], path[1])
 		},
 	},
 	{

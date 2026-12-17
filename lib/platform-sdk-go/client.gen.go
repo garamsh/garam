@@ -1871,6 +1871,24 @@ func (e PermissionResourceType) Valid() bool {
 	}
 }
 
+// Defines values for PluginCatalogEntrySource.
+const (
+	PluginCatalogEntrySourceGaram        PluginCatalogEntrySource = "garam"
+	PluginCatalogEntrySourceOrganization PluginCatalogEntrySource = "organization"
+)
+
+// Valid indicates whether the value is a known member of the PluginCatalogEntrySource enum.
+func (e PluginCatalogEntrySource) Valid() bool {
+	switch e {
+	case PluginCatalogEntrySourceGaram:
+		return true
+	case PluginCatalogEntrySourceOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyStatus.
 const (
 	PolicyStatusActive PolicyStatus = "active"
@@ -2826,6 +2844,67 @@ type BotPermissionCheckResult struct {
 
 // BotPermissionCheckResultDecision defines model for BotPermissionCheckResult.Decision.
 type BotPermissionCheckResultDecision string
+
+// BotPlugin defines model for BotPlugin.
+type BotPlugin struct {
+	Enabled bool `json:"enabled"`
+
+	// Name The Feature's id.
+	Name    string             `json:"name"`
+	Options *map[string]string `json:"options,omitempty"`
+
+	// Ref The plugin's reference pinned by digest, `<repository>@sha256:…`.
+	Ref        string `json:"ref"`
+	Repository string `json:"repository"`
+
+	// States The plugin's state in each workspace, as the place last reported it. Display data.
+	States []BotPluginState `json:"states"`
+
+	// Version The tag the digest was resolved from.
+	Version string `json:"version"`
+}
+
+// BotPluginState defines model for BotPluginState.
+type BotPluginState struct {
+	// Attachment The workspace's attachment name.
+	Attachment string     `json:"attachment"`
+	Digest     *string    `json:"digest,omitempty"`
+	Message    *string    `json:"message,omitempty"`
+	Reason     *string    `json:"reason,omitempty"`
+	Since      *time.Time `json:"since,omitempty"`
+
+	// State `Pulling`, `Applied`, `Disabled`, `RestartRequired` or `Failed`; a later release may add one, shown as it is.
+	State string `json:"state"`
+}
+
+// BotPluginWrite One plugin to declare. `reference` names a repository and a tag (`<repository>:<tag>`), or a repository with the tag in `version`, or a digest already pinned.
+type BotPluginWrite struct {
+	Enabled   bool               `json:"enabled"`
+	Options   *map[string]string `json:"options,omitempty"`
+	Reference string             `json:"reference"`
+
+	// Version The tag, where `reference` names none.
+	Version *string `json:"version,omitempty"`
+}
+
+// BotPlugins A bot's workspace plugins and their state (garam-bot ADR 0098).
+type BotPlugins struct {
+	Plugins []BotPlugin `json:"plugins"`
+
+	// RestartRequired Whether a plugin is `RestartRequired` in a workspace and no restart was asked since the latest one observed.
+	RestartRequired bool `json:"restartRequired"`
+
+	// WorkspaceRestart When a restart of the bot's workspaces was last asked for.
+	WorkspaceRestart *time.Time `json:"workspaceRestart,omitempty"`
+
+	// WorkspaceRestartObserved The latest restart every workspace of the bot restarted for, as its place reported.
+	WorkspaceRestartObserved *time.Time `json:"workspaceRestartObserved,omitempty"`
+}
+
+// BotPluginsWrite defines model for BotPluginsWrite.
+type BotPluginsWrite struct {
+	Plugins []BotPluginWrite `json:"plugins"`
+}
 
 // BotPresenceReport defines model for BotPresenceReport.
 type BotPresenceReport struct {
@@ -4991,6 +5070,73 @@ type PermissionResource struct {
 // PermissionResourceType defines model for PermissionResourceType.
 type PermissionResourceType string
 
+// PluginCatalog defines model for PluginCatalog.
+type PluginCatalog struct {
+	Plugins []PluginCatalogEntry `json:"plugins"`
+}
+
+// PluginCatalogEntry One plugin the bot settings offer (garam#3002).
+type PluginCatalogEntry struct {
+	// Baked Whether the template image already holds it: shown as included and never turned off.
+	Baked bool `json:"baked"`
+
+	// Description A short line by language, `en` and `ko`; garam's list alone carries one.
+	Description *map[string]string `json:"description,omitempty"`
+
+	// Id The Feature's id, the repository's last segment.
+	Id string `json:"id"`
+
+	// Repository The plugin's OCI repository, `<registry>/<repository>`.
+	Repository string `json:"repository"`
+
+	// Source Whether garam's list or the organization's names it.
+	Source PluginCatalogEntrySource `json:"source"`
+}
+
+// PluginCatalogEntrySource Whether garam's list or the organization's names it.
+type PluginCatalogEntrySource string
+
+// PluginReferences defines model for PluginReferences.
+type PluginReferences struct {
+	// Repositories The organization's plugin repositories, `<registry>/<repository>`.
+	Repositories []string `json:"repositories"`
+}
+
+// PluginVersion One tag of a plugin's repository, as its config blob describes it.
+type PluginVersion struct {
+	// Digest The manifest's digest, which a declaration pins.
+	Digest string `json:"digest"`
+
+	// Name The Feature's id, which a declaration names the plugin by.
+	Name string `json:"name"`
+
+	// NeedsRestart Whether the plugin needs what a running workspace cannot be given, so it waits for a restart (PLUG-3).
+	NeedsRestart bool `json:"needsRestart"`
+
+	// Options The Feature's options as devcontainer-feature.json writes them, by name: each one's type, default, description and proposals.
+	Options *map[string]any `json:"options,omitempty"`
+
+	// Stable Whether the version is a release, a semantic version with no pre-release.
+	Stable bool   `json:"stable"`
+	Tag    string `json:"tag"`
+
+	// Version The Feature's version.
+	Version string `json:"version"`
+}
+
+// PluginVersionList defines model for PluginVersionList.
+type PluginVersionList struct {
+	// ReadAt When the versions were read from the registry.
+	ReadAt     time.Time `json:"readAt"`
+	Repository string    `json:"repository"`
+
+	// Stale Whether the registry could not be read just now, so these are the last versions read.
+	Stale bool `json:"stale"`
+
+	// Versions Newest first; a release before its pre-releases.
+	Versions []PluginVersion `json:"versions"`
+}
+
 // PolicyRollback defines model for PolicyRollback.
 type PolicyRollback struct {
 	// Version A stored version of the policy, older or newer than its current default.
@@ -6009,6 +6155,12 @@ type ListPermissionHoldersParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListPluginVersionsParams defines parameters for ListPluginVersions.
+type ListPluginVersionsParams struct {
+	// Reference The plugin's OCI reference, `<registry>/<repository>`. A tag or a digest after it is ignored.
+	Reference string `form:"reference" json:"reference"`
+}
+
 // AddOrderResultParams defines parameters for AddOrderResult.
 type AddOrderResultParams struct {
 	// Name The file's name, without a path.
@@ -6216,6 +6368,9 @@ type SetBotContactJSONRequestBody = BotContact
 // CheckBotPermissionsJSONRequestBody defines body for CheckBotPermissions for application/json ContentType.
 type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
+// PutBotPluginsJSONRequestBody defines body for PutBotPlugins for application/json ContentType.
+type PutBotPluginsJSONRequestBody = BotPluginsWrite
+
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
 
@@ -6329,6 +6484,9 @@ type SetOperatorManagerJSONRequestBody = OperatorManagerWrite
 
 // CheckPermissionsJSONRequestBody defines body for CheckPermissions for application/json ContentType.
 type CheckPermissionsJSONRequestBody = PermissionCheckRequest
+
+// PutPluginReferencesJSONRequestBody defines body for PutPluginReferences for application/json ContentType.
+type PutPluginReferencesJSONRequestBody = PluginReferences
 
 // ReportPresenceJSONRequestBody defines body for ReportPresence for application/json ContentType.
 type ReportPresenceJSONRequestBody = PresenceReport
@@ -7366,6 +7524,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
 	CheckBotPermissions(ctx context.Context, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBotPlugins Read a bot's workspace plugins and their state in each workspace. Requires `iam:bot.read` on the organization.
+	//
+	// The bot's declared `spec.plugins` (interface 1 PLUG-1), each with the states its place last reported of it in each workspace (PLUG-2, display data), and the restart asked for and the one observed (PLUG-3). `restartRequired` is whether a plugin waits for a restart asked after the latest one observed. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/plugins (the `GetBotPlugins` operationId).
+	GetBotPlugins(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBotPluginsWithBody Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+	PutBotPluginsWithBody(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBotPlugins Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+	PutBotPlugins(ctx context.Context, org Org, botDeclaration BotDeclaration, body PutBotPluginsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartBotWorkspaces Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/restart (the `RestartBotWorkspaces` operationId).
+	RestartBotWorkspaces(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 	//
@@ -8646,6 +8836,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/permission-holders (the `ListPermissionHolders` operationId).
 	ListPermissionHolders(ctx context.Context, org Org, params *ListPermissionHoldersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutPluginReferencesWithBody Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+	//
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+	PutPluginReferencesWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutPluginReferences Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+	//
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+	PutPluginReferences(ctx context.Context, org Org, body PutPluginReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPluginVersions List one plugin repository's versions, newest first. Requires the `member` role.
+	//
+	// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/plugin-versions (the `ListPluginVersions` operationId).
+	ListPluginVersions(ctx context.Context, org Org, params *ListPluginVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPlugins List the workspace plugins an organization's bot can be given. Requires the `member` role.
+	//
+	// The plugins the bot settings offer (garam#3002, garam-bot ADR 0098): garam's default list, under the registry the platform publishes it to, then the repositories the organization added with `putPluginReferences`. A default the template image already holds is `baked`: it is shown as included and never turned off. The list names repositories; `listPluginVersions` reads each one's versions. Where the platform names no registry for its defaults, the list holds the organization's own alone. Authorized as `iam:org.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/plugins (the `ListPlugins` operationId).
+	ListPlugins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPresence Who of the organization is online. Requires `iam:presence.read`.
 	//
@@ -11502,6 +11724,78 @@ func (c *Client) CheckBotPermissions(ctx context.Context, org Org, botDeclaratio
 	return c.Client.Do(req)
 }
 
+// GetBotPlugins Read a bot's workspace plugins and their state in each workspace. Requires `iam:bot.read` on the organization.
+//
+// The bot's declared `spec.plugins` (interface 1 PLUG-1), each with the states its place last reported of it in each workspace (PLUG-2, display data), and the restart asked for and the one observed (PLUG-3). `restartRequired` is whether a plugin waits for a restart asked after the latest one observed. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/plugins (the `GetBotPlugins` operationId).
+func (c *Client) GetBotPlugins(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotPluginsRequest(c.Server, org, botDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBotPluginsWithBody Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+//
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+func (c *Client) PutBotPluginsWithBody(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBotPluginsRequestWithBody(c.Server, org, botDeclaration, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBotPlugins Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+//
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+func (c *Client) PutBotPlugins(ctx context.Context, org Org, botDeclaration BotDeclaration, body PutBotPluginsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBotPluginsRequest(c.Server, org, botDeclaration, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartBotWorkspaces Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
+//
+// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/restart (the `RestartBotWorkspaces` operationId).
+func (c *Client) RestartBotWorkspaces(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartBotWorkspacesRequest(c.Server, org, botDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 //
 // Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
@@ -14322,6 +14616,78 @@ func (c *Client) ExplainPermission(ctx context.Context, org Org, params *Explain
 // Corresponds with GET /v1/orgs/{org}/permission-holders (the `ListPermissionHolders` operationId).
 func (c *Client) ListPermissionHolders(ctx context.Context, org Org, params *ListPermissionHoldersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListPermissionHoldersRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutPluginReferencesWithBody Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+//
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+func (c *Client) PutPluginReferencesWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPluginReferencesRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutPluginReferences Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+//
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+func (c *Client) PutPluginReferences(ctx context.Context, org Org, body PutPluginReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPluginReferencesRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPluginVersions List one plugin repository's versions, newest first. Requires the `member` role.
+//
+// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/plugin-versions (the `ListPluginVersions` operationId).
+func (c *Client) ListPluginVersions(ctx context.Context, org Org, params *ListPluginVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPluginVersionsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPlugins List the workspace plugins an organization's bot can be given. Requires the `member` role.
+//
+// The plugins the bot settings offer (garam#3002, garam-bot ADR 0098): garam's default list, under the registry the platform publishes it to, then the repositories the organization added with `putPluginReferences`. A default the template image already holds is `baked`: it is shown as included and never turned off. The list names repositories; `listPluginVersions` reads each one's versions. Where the platform names no registry for its defaults, the list holds the organization's own alone. Authorized as `iam:org.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/plugins (the `ListPlugins` operationId).
+func (c *Client) ListPlugins(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPluginsRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -19773,6 +20139,142 @@ func NewCheckBotPermissionsRequestWithBody(server string, org Org, botDeclaratio
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetBotPluginsRequest constructs an http.Request for the GetBotPlugins method
+func NewGetBotPluginsRequest(server string, org Org, botDeclaration BotDeclaration) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/plugins"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutBotPluginsRequest calls the generic PutBotPlugins builder with application/json body
+func NewPutBotPluginsRequest(server string, org Org, botDeclaration BotDeclaration, body PutBotPluginsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutBotPluginsRequestWithBody(server, org, botDeclaration, "application/json", bodyReader)
+}
+
+// NewPutBotPluginsRequestWithBody constructs an http.Request for the PutBotPlugins method, with any body, and a specified content type
+func NewPutBotPluginsRequestWithBody(server string, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/plugins"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestartBotWorkspacesRequest constructs an http.Request for the RestartBotWorkspaces method
+func NewRestartBotWorkspacesRequest(server string, org Org, botDeclaration BotDeclaration) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/restart"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -25708,6 +26210,144 @@ func NewListPermissionHoldersRequest(server string, org Org, params *ListPermiss
 	return req, nil
 }
 
+// NewPutPluginReferencesRequest calls the generic PutPluginReferences builder with application/json body
+func NewPutPluginReferencesRequest(server string, org Org, body PutPluginReferencesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutPluginReferencesRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewPutPluginReferencesRequestWithBody constructs an http.Request for the PutPluginReferences method, with any body, and a specified content type
+func NewPutPluginReferencesRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/plugin-references"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListPluginVersionsRequest constructs an http.Request for the ListPluginVersions method
+func NewListPluginVersionsRequest(server string, org Org, params *ListPluginVersionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/plugin-versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reference", params.Reference, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListPluginsRequest constructs an http.Request for the ListPlugins method
+func NewListPluginsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/plugins"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListPresenceRequest constructs an http.Request for the ListPresence method
 func NewListPresenceRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -30884,6 +31524,42 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/permission-checks (the `CheckBotPermissions` operationId).
 	CheckBotPermissionsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckBotPermissionsResponse, error)
 
+	// GetBotPluginsWithResponse Read a bot's workspace plugins and their state in each workspace. Requires `iam:bot.read` on the organization.
+	//
+	// The bot's declared `spec.plugins` (interface 1 PLUG-1), each with the states its place last reported of it in each workspace (PLUG-2, display data), and the restart asked for and the one observed (PLUG-3). `restartRequired` is whether a plugin waits for a restart asked after the latest one observed. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/plugins (the `GetBotPlugins` operationId).
+	GetBotPluginsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*GetBotPluginsResponse, error)
+
+	// PutBotPluginsWithBodyWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+	PutBotPluginsWithBodyWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBotPluginsResponse, error)
+
+	// PutBotPluginsWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+	PutBotPluginsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, body PutBotPluginsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutBotPluginsResponse, error)
+
+	// RestartBotWorkspacesWithResponse Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/restart (the `RestartBotWorkspaces` operationId).
+	RestartBotWorkspacesWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*RestartBotWorkspacesResponse, error)
+
 	// StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 	//
 	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
@@ -32319,6 +32995,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/permission-holders (the `ListPermissionHolders` operationId).
 	ListPermissionHoldersWithResponse(ctx context.Context, org Org, params *ListPermissionHoldersParams, reqEditors ...RequestEditorFn) (*ListPermissionHoldersResponse, error)
+
+	// PutPluginReferencesWithBodyWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+	//
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+	PutPluginReferencesWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPluginReferencesResponse, error)
+
+	// PutPluginReferencesWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+	//
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+	PutPluginReferencesWithResponse(ctx context.Context, org Org, body PutPluginReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPluginReferencesResponse, error)
+
+	// ListPluginVersionsWithResponse List one plugin repository's versions, newest first. Requires the `member` role.
+	//
+	// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/plugin-versions (the `ListPluginVersions` operationId).
+	ListPluginVersionsWithResponse(ctx context.Context, org Org, params *ListPluginVersionsParams, reqEditors ...RequestEditorFn) (*ListPluginVersionsResponse, error)
+
+	// ListPluginsWithResponse List the workspace plugins an organization's bot can be given. Requires the `member` role.
+	//
+	// The plugins the bot settings offer (garam#3002, garam-bot ADR 0098): garam's default list, under the registry the platform publishes it to, then the repositories the organization added with `putPluginReferences`. A default the template image already holds is `baked`: it is shown as included and never turned off. The list names repositories; `listPluginVersions` reads each one's versions. Where the platform names no registry for its defaults, the list holds the organization's own alone. Authorized as `iam:org.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/plugins (the `ListPlugins` operationId).
+	ListPluginsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPluginsResponse, error)
 
 	// ListPresenceWithResponse Who of the organization is online. Requires `iam:presence.read`.
 	//
@@ -38126,6 +38838,227 @@ func (r CheckBotPermissionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CheckBotPermissionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotPluginsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotPlugins
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotPluginsResponse) GetJSON200() *BotPlugins {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetBotPluginsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetBotPluginsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetBotPluginsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetBotPluginsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotPluginsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotPluginsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotPluginsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotPluginsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutBotPluginsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotPlugins
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutBotPluginsResponse) GetJSON200() *BotPlugins {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutBotPluginsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutBotPluginsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutBotPluginsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutBotPluginsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r PutBotPluginsResponse) GetApplicationproblemJSON422() *Error {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutBotPluginsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutBotPluginsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutBotPluginsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutBotPluginsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutBotPluginsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestartBotWorkspacesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RestartBotWorkspacesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RestartBotWorkspacesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RestartBotWorkspacesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r RestartBotWorkspacesResponse) GetApplicationproblemJSON422() *Error {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RestartBotWorkspacesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RestartBotWorkspacesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestartBotWorkspacesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestartBotWorkspacesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestartBotWorkspacesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -46758,6 +47691,234 @@ func (r ListPermissionHoldersResponse) ContentType() string {
 	return ""
 }
 
+type PutPluginReferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginReferences
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutPluginReferencesResponse) GetJSON200() *PluginReferences {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutPluginReferencesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutPluginReferencesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutPluginReferencesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutPluginReferencesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutPluginReferencesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutPluginReferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutPluginReferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutPluginReferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutPluginReferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPluginVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginVersionList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPluginVersionsResponse) GetJSON200() *PluginVersionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListPluginVersionsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListPluginVersionsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListPluginVersionsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListPluginVersionsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ListPluginVersionsResponse) GetApplicationproblemJSON422() *Error {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListPluginVersionsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPluginVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPluginVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPluginVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPluginVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPluginsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginCatalog
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPluginsResponse) GetJSON200() *PluginCatalog {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListPluginsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListPluginsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListPluginsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListPluginsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPluginsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPluginsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPluginsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPluginsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPresenceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -54229,6 +55390,66 @@ func (c *ClientWithResponses) CheckBotPermissionsWithResponse(ctx context.Contex
 	return ParseCheckBotPermissionsResponse(rsp)
 }
 
+// GetBotPluginsWithResponse Read a bot's workspace plugins and their state in each workspace. Requires `iam:bot.read` on the organization.
+//
+// The bot's declared `spec.plugins` (interface 1 PLUG-1), each with the states its place last reported of it in each workspace (PLUG-2, display data), and the restart asked for and the one observed (PLUG-3). `restartRequired` is whether a plugin waits for a restart asked after the latest one observed. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/plugins (the `GetBotPlugins` operationId).
+func (c *ClientWithResponses) GetBotPluginsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*GetBotPluginsResponse, error) {
+	rsp, err := c.GetBotPlugins(ctx, org, botDeclaration, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotPluginsResponse(rsp)
+}
+
+// PutBotPluginsWithBodyWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+//
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+func (c *ClientWithResponses) PutBotPluginsWithBodyWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBotPluginsResponse, error) {
+	rsp, err := c.PutBotPluginsWithBody(ctx, org, botDeclaration, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBotPluginsResponse(rsp)
+}
+
+// PutBotPluginsWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
+//
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/plugins (the `PutBotPlugins` operationId).
+func (c *ClientWithResponses) PutBotPluginsWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, body PutBotPluginsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutBotPluginsResponse, error) {
+	rsp, err := c.PutBotPlugins(ctx, org, botDeclaration, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBotPluginsResponse(rsp)
+}
+
+// RestartBotWorkspacesWithResponse Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
+//
+// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/restart (the `RestartBotWorkspaces` operationId).
+func (c *ClientWithResponses) RestartBotWorkspacesWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*RestartBotWorkspacesResponse, error) {
+	rsp, err := c.RestartBotWorkspaces(ctx, org, botDeclaration, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartBotWorkspacesResponse(rsp)
+}
+
 // StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 //
 // Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a default-cluster Machine stopped because it filled its disk, which the manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
@@ -56593,6 +57814,66 @@ func (c *ClientWithResponses) ListPermissionHoldersWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseListPermissionHoldersResponse(rsp)
+}
+
+// PutPluginReferencesWithBodyWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+//
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+func (c *ClientWithResponses) PutPluginReferencesWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPluginReferencesResponse, error) {
+	rsp, err := c.PutPluginReferencesWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPluginReferencesResponse(rsp)
+}
+
+// PutPluginReferencesWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
+//
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/plugin-references (the `PutPluginReferences` operationId).
+func (c *ClientWithResponses) PutPluginReferencesWithResponse(ctx context.Context, org Org, body PutPluginReferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPluginReferencesResponse, error) {
+	rsp, err := c.PutPluginReferences(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPluginReferencesResponse(rsp)
+}
+
+// ListPluginVersionsWithResponse List one plugin repository's versions, newest first. Requires the `member` role.
+//
+// Reads the repository's tags from its registry (`tags/list`) and each tag's manifest and config blob, which carry the Feature's id, version and option schema (mvmd ADR 0122). A tag that is not a built plugin, such as a signature's, is left out. The reference is any of the list's repositories or one a person typed: only a repository of built plugins is taken, and one whose tags hold none answers 422, as does one that is not an OCI reference. A read is kept for a few minutes; where the registry cannot be reached the last read is answered with `stale`, and with none kept 503. Authorized as `iam:org.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/plugin-versions (the `ListPluginVersions` operationId).
+func (c *ClientWithResponses) ListPluginVersionsWithResponse(ctx context.Context, org Org, params *ListPluginVersionsParams, reqEditors ...RequestEditorFn) (*ListPluginVersionsResponse, error) {
+	rsp, err := c.ListPluginVersions(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPluginVersionsResponse(rsp)
+}
+
+// ListPluginsWithResponse List the workspace plugins an organization's bot can be given. Requires the `member` role.
+//
+// The plugins the bot settings offer (garam#3002, garam-bot ADR 0098): garam's default list, under the registry the platform publishes it to, then the repositories the organization added with `putPluginReferences`. A default the template image already holds is `baked`: it is shown as included and never turned off. The list names repositories; `listPluginVersions` reads each one's versions. Where the platform names no registry for its defaults, the list holds the organization's own alone. Authorized as `iam:org.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/plugins (the `ListPlugins` operationId).
+func (c *ClientWithResponses) ListPluginsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListPluginsResponse, error) {
+	rsp, err := c.ListPlugins(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPluginsResponse(rsp)
 }
 
 // ListPresenceWithResponse Who of the organization is online. Requires `iam:presence.read`.
@@ -62066,6 +63347,185 @@ func ParseCheckBotPermissionsResponse(rsp *http.Response) (*CheckBotPermissionsR
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotPluginsResponse parses an HTTP response from a GetBotPluginsWithResponse call
+func ParseGetBotPluginsResponse(rsp *http.Response) (*GetBotPluginsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotPluginsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotPlugins
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutBotPluginsResponse parses an HTTP response from a PutBotPluginsWithResponse call
+func ParsePutBotPluginsResponse(rsp *http.Response) (*PutBotPluginsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutBotPluginsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotPlugins
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestartBotWorkspacesResponse parses an HTTP response from a RestartBotWorkspacesWithResponse call
+func ParseRestartBotWorkspacesResponse(rsp *http.Response) (*RestartBotWorkspacesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestartBotWorkspacesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -69154,6 +70614,189 @@ func ParseListPermissionHoldersResponse(rsp *http.Response) (*ListPermissionHold
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutPluginReferencesResponse parses an HTTP response from a PutPluginReferencesWithResponse call
+func ParsePutPluginReferencesResponse(rsp *http.Response) (*PutPluginReferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutPluginReferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginReferences
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPluginVersionsResponse parses an HTTP response from a ListPluginVersionsWithResponse call
+func ParseListPluginVersionsResponse(rsp *http.Response) (*ListPluginVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPluginVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginVersionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPluginsResponse parses an HTTP response from a ListPluginsWithResponse call
+func ParseListPluginsResponse(rsp *http.Response) (*ListPluginsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPluginsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginCatalog
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

@@ -4,6 +4,7 @@ What this project publishes, where its output lands in a cluster, and who owns e
 
 ## Current decisions
 
+- **Organizations pull from `registry.garam.sh`** ([ADR 0114](adr/0114-ship-the-operator-as-a-product-an-organization-installs-on-its-own-cluster-and-watch-no-release-namespace.md) decision 8). Nothing is published there yet: garamsh/garam#3040 publishes the images and the chart there for every release. Until then, the repositories below are where releases land, and they are our own installer's, not an organization's.
 - This project builds four images and publishes them, each to one ECR repository of its own in AWS account `486152169996`, region `ap-northeast-2`. A repository is named `garam/bot/operator-<image>` and holds that image's release and development images, told apart by tag (ADR 0078, garam-bot ADR 0041). This project publishes no other image and reaches no other registry.
 
 | Image | Entry point | Dockerfile | Repository |

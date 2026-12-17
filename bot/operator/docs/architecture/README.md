@@ -37,7 +37,7 @@ Before a delta between this file and the template is called stale, read it again
 | Document | Covers |
 |---|---|
 | `configuration.md` | How this project's binaries are configured, and which repository owns each value |
-| `connector.md` | How a user's own cluster connects to garam: the connector chart and its two programs, registration and identity, declarations synced both ways, rights in the cluster, and what garam owes |
+| `connector.md` | How an organization's own cluster connects to garam: the product its administrator installs, the chart and its programs, registration and identity, declarations synced both ways, rights in the cluster, and what garam owes |
 | `delivery.md` | The images this project publishes, the reference a deployment uses, and where its output lands in a cluster |
 | `structure.md` | What a unit of this code is, what may reference what, and when a new unit is earned |
 | `integration.md` | How a change reaches `dev` and then `main`, and which checks run at each step |
@@ -126,7 +126,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0076-create-a-managed-agent-through-garams-agent-enrollment-v1-prepared-then-admitted.md` | Create a managed agent through garam's agent-enrollment.v1, prepared then admitted | superseded by ADR-0102; earlier, its operation names superseded by ADR-0080 |
 | `adr/0077-build-agents-only-from-the-control-services-feed-and-remove-the-legacy-path-and-the-cut-over.md` | Build agents only from the control service's feed, and remove the legacy path and the cut-over | superseded by ADR-0102 |
 | `adr/0078-publish-each-image-to-one-repository-and-tell-release-from-development-by-tag.md` | Publish each image to one repository, and tell release from development by tag | accepted; the release version form superseded by ADR-0081; the repository names amended by garam-bot ADR 0041 |
-| `adr/0079-run-only-on-our-own-system-and-keep-the-seams-that-allow-a-bring-your-own-operator.md` | Run only on our own system, and keep the seams that allow a bring-your-own operator | accepted; decisions 1 and 2 superseded in part, for the connector chart, by ADR-0087; decisions 2 to 5, the seams for a bring-your-own operator, superseded by ADR-0102 |
+| `adr/0079-run-only-on-our-own-system-and-keep-the-seams-that-allow-a-bring-your-own-operator.md` | Run only on our own system, and keep the seams that allow a bring-your-own operator | superseded by ADR-0114; earlier, decisions 1 and 2 superseded in part, for the connector chart, by ADR-0087; decisions 2 to 5, the seams for a bring-your-own operator, superseded by ADR-0102 |
 | `adr/0080-name-garams-resources-and-operations-as-garam-v0-7-0-does.md` | Name garam's resources and operations as garam `v0.7.0` does | superseded by ADR-0102 |
 | `adr/0081-release-as-0-1-0-dev-n-and-0-1-0-rc-n-until-launch-and-0-1-0-at-launch.md` | Release as `0.1.0-dev.N` and `0.1.0-rc.N` until launch, and `0.1.0` at launch | accepted; the tag form amended by ADR-0095 |
 | `adr/0082-import-garams-gaon-operator-and-keep-it-in-this-repository.md` | Import garam's gaon operator and keep it in this repository | superseded by ADR-0096; the gaon operator discontinued and not released by ADR-0086; the module path amended by ADR-0095 |
@@ -160,6 +160,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0110-give-a-default-cluster-bots-machine-its-own-connector-credential-bound-to-a-marker-secret-the-bot-controls.md` | Give a default-cluster Bot's Machine its own connector credential, bound to a marker Secret the Bot controls | superseded by garam-bot ADR 0095 (garam#2992); decision 4's rule removed from `bot/pkg/placebinding` and the connector's servers (garam#3030); it amended ADR-0100 decision 8 and ADR-0091 decision 4 while they ran |
 | `adr/0112-give-the-connector-a-read-of-storage-classes-cluster-wide-where-its-administrator-asks-so-a-pod-workspaces-claim-grows-in-place.md` | Give the connector a read of storage classes cluster-wide where its administrator asks, so a Pod workspace's claim grows in place | accepted; amends ADR-0091 decision 1 |
 | `adr/0113-give-each-bot-of-a-controller-binding-the-binding-and-its-trust-from-the-charts-controllers.md` | Give each Bot of a controller binding the binding and its trust, from the chart's controllers | accepted |
+| `adr/0114-ship-the-operator-as-a-product-an-organization-installs-on-its-own-cluster-and-watch-no-release-namespace.md` | Ship the operator as a product an organization installs on its own cluster, and watch no release namespace | accepted; supersedes ADR-0079 |
 
 ### A note on ADR-0083
 

@@ -92,8 +92,8 @@ subjects:
 {{- end }}
 {{- range $namespace := $watched }}
 ---
-# The manager, in a watched namespace, under its own name since the release namespace may be watched
-# too: each Bot and its status, and what it builds for it (ADR 0098).
+# The manager, in a watched namespace, under a name apart from its Role in the release namespace: each
+# Bot and its status, and what it builds for it (ADR 0098).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

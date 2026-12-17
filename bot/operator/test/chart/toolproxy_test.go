@@ -573,10 +573,6 @@ func TestChart_RefusesAnIncompleteToolProxy(t *testing.T) {
 			gatewayIn(credentialsNamespace),
 			credentialsOverlapRefusal,
 		},
-		"where the release namespace is watched, as by default": {
-			[]string{releaseNamespaceAlone},
-			"toolProxy.enabled needs watchNamespaces that leave out the release namespace",
-		},
 		"where NetworkPolicy is not enforced": {
 			[]string{"--set=workspaces.pod.enforcesNetworkPolicy=false"},
 			"toolProxy.enabled needs workspaces.pod.enforcesNetworkPolicy",

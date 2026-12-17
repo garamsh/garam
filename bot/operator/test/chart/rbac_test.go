@@ -166,7 +166,7 @@ func TestChart_GrantsTheConnectorOnlyItsRightsInAWatchedNamespace(t *testing.T) 
 }
 
 // TestChart_NarrowsEveryRule checks what holds of the programs' Roles in every render: no wildcard;
-// no right on a Secret outside the release namespace, the model gateway's and the tool proxy's, and
+// no right on a Secret outside the release namespace and the tool proxy's, and
 // there by name alone, but the proxy's read of the tool Secrets, the manager's writes of them and their
 // catalogs, and its read of a Secret in a watched namespace; ConfigMaps by name alone outside the
 // watched namespaces; and the claim read alone, by name.
@@ -210,8 +210,8 @@ func checkRule(t *testing.T, key string, watchedNamespace bool, rule rbacv1.Poli
 				slices.Equal(rule.Verbs, readVerbs[:1]) && len(rule.ResourceNames) == 0:
 				// The manager reads the Secret a Bot's secretRef tool names, not known ahead, and lists
 				// none (ADR 0101 decision 3).
-			case namespace != releaseNamespace && namespace != gatewayNamespace && namespace != proxyNamespace:
-				t.Errorf("Role %s grants %v on Secrets outside the release, the gateway's and the proxy's namespaces",
+			case namespace != releaseNamespace && namespace != proxyNamespace:
+				t.Errorf("Role %s grants %v on Secrets outside the release and the proxy's namespaces",
 					key, rule.Verbs)
 			case len(rule.ResourceNames) == 0 || slices.ContainsFunc(rule.Verbs, unnarrowable):
 				t.Errorf("Role %s grants %v on Secrets, not by name", key, rule.Verbs)
@@ -262,7 +262,7 @@ func claimedNamespaces(objects []unstructured.Unstructured) []string {
 }
 
 func TestChart_BindsEachRoleToItsProgramAlone(t *testing.T) {
-	objects := render(t, gatewayValues...)
+	objects := render(t, proxyValues...)
 	known := roles(t, objects)
 	for _, binding := range typed[rbacv1.RoleBinding](t, objects, "RoleBinding") {
 		key := binding.Namespace + "/" + binding.Name
@@ -273,16 +273,22 @@ func TestChart_BindsEachRoleToItsProgramAlone(t *testing.T) {
 			t.Errorf("RoleBinding %s binds no rendered Role", key)
 		}
 		account := releaseNamespace + "/" + strings.TrimSuffix(strings.TrimSuffix(binding.Name, "-watched"), "-workspaces")
-		// The model gateway's Roles are bound across its namespace and the release's (ADR 0100).
-		switch binding.Name {
-		case gatewayName, gatewayName + "-pods":
-			account = gatewayNamespace + "/" + gatewayName
-		case releaseName + "-connector-model-gateway":
-			account = releaseNamespace + "/" + releaseName + "-connector"
-		}
 		if len(binding.Subjects) != 1 || binding.Subjects[0].Kind != rbacv1.ServiceAccountKind ||
 			binding.Subjects[0].Namespace+"/"+binding.Subjects[0].Name != account {
 			t.Errorf("RoleBinding %s binds %+v, want the ServiceAccount %s alone", key, binding.Subjects, account)
 		}
 	}
+}
+
+// describedRights describes each rule's verbs as "<resource> <verb> <resourceNames>", in the rule's order.
+func describedRights(rules []rbacv1.PolicyRule) []string {
+	var described []string
+	for _, rule := range rules {
+		for _, resource := range rule.Resources {
+			for _, verb := range rule.Verbs {
+				described = append(described, fmt.Sprintf("%s %s %v", resource, verb, rule.ResourceNames))
+			}
+		}
+	}
+	return described
 }

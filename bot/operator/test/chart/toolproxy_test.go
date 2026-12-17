@@ -486,24 +486,15 @@ func TestChart_AdmitsTheConnectorAndThePodWorkspacesToTheProxyAlone(t *testing.T
 }
 
 // proxyOverlapRefusal is the chart's refusal of a proxy namespace another's is.
-const proxyOverlapRefusal = "is the release namespace, a watched one, the workspace namespace or the model gateway's"
+const proxyOverlapRefusal = "is the release namespace, a watched one or the workspace namespace"
 
 // credentialsOverlapRefusal is the chart's refusal of a tool credentials' namespace another's is.
-const credentialsOverlapRefusal = "is the proxy's namespace, the release namespace, a watched one, the workspace " +
-	"namespace or the model gateway's"
-
-// gatewayIn are the values that run the chart's model gateway in namespace, beside the proxy.
-func gatewayIn(namespace string) []string {
-	return []string{"--set=modelGateway.enabled=true", "--set=modelGateway.namespace=" + namespace,
-		"--set=images.modelGateway=" + gatewayImage, "--set=workspaces.pod.modelGatewayURL="}
-}
+const credentialsOverlapRefusal = "is the proxy's namespace, the release namespace, a watched one or the " +
+	"workspace namespace"
 
 func TestChart_RefusesAnIncompleteToolProxy(t *testing.T) {
 	if _, err := template(t, proxyValues...); err != nil {
 		t.Fatalf("control: helm template with the proxy on: %v", err)
-	}
-	if _, err := template(t, valueSets["model gateway tool proxy"]...); err != nil {
-		t.Fatalf("control: helm template with the gateway and the proxy on: %v", err)
 	}
 	for name, c := range map[string]struct {
 		args []string
@@ -545,10 +536,6 @@ func TestChart_RefusesAnIncompleteToolProxy(t *testing.T) {
 			[]string{"--set=toolProxy.namespace=" + workspaceNamespace},
 			proxyOverlapRefusal,
 		},
-		"in the model gateway's namespace": {
-			gatewayIn(proxyNamespace),
-			proxyOverlapRefusal,
-		},
 		"without its credentials' namespace": {
 			[]string{"--set=toolProxy.credentialsNamespace="},
 			"toolProxy.credentialsNamespace is required",
@@ -567,10 +554,6 @@ func TestChart_RefusesAnIncompleteToolProxy(t *testing.T) {
 		},
 		"with its credentials in the workspace namespace": {
 			[]string{"--set=toolProxy.credentialsNamespace=" + workspaceNamespace},
-			credentialsOverlapRefusal,
-		},
-		"with its credentials in the model gateway's namespace": {
-			gatewayIn(credentialsNamespace),
 			credentialsOverlapRefusal,
 		},
 		"where NetworkPolicy is not enforced": {
@@ -634,4 +617,9 @@ func TestChart_GivesTheConnectorACredentialOfTheProxysAudienceAndAWayToItsIssueS
 	}) {
 		t.Errorf("with toolProxy off the connector's egress = %v, want no way to a proxy", got)
 	}
+}
+
+// workloads are the resources a Pod is made through.
+var workloads = []string{
+	string(corev1.ResourcePods), "deployments", "statefulsets", "daemonsets", "replicasets", "jobs", "cronjobs",
 }

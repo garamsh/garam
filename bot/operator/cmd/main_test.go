@@ -224,7 +224,7 @@ func TestToolAudiences_AreTheSharedSetTheConnectorReadsToo(t *testing.T) {
 
 	got := toolAudiences(bots)
 
-	want := []string{"garam-workspace", "garam-connector", "garam-model-gateway", "garam-tool-proxy", apiAudience}
+	want := []string{"garam-workspace", "garam-connector", "garam-tool-proxy", apiAudience}
 	if !slices.Equal(got, want) {
 		t.Errorf("toolAudiences = %v, want %v", got, want)
 	}

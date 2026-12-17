@@ -11,9 +11,9 @@ import (
 // apiAudience stands for an audience the API server accepts besides its URL.
 const apiAudience = "api"
 
-func TestOf_AreInterface7sInterface6sTheGatewaysTheProxysAndTheAPIServersOthers(t *testing.T) {
+func TestOf_AreInterface7sInterface6sTheProxysAndTheAPIServersOthers(t *testing.T) {
 	assert.Equal(t, []string{
-		"garam-workspace", "garam-connector", "garam-model-gateway", "garam-tool-proxy",
+		"garam-workspace", "garam-connector", "garam-tool-proxy",
 		"https://kubernetes.default.svc", apiAudience,
 	}, ownaudience.Of("garam-workspace", "garam-connector", []string{"https://kubernetes.default.svc", apiAudience}))
 }

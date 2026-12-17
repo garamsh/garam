@@ -25,7 +25,6 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
-	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/gatewayissuer"
 	workspacekube "github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/proxyissuer"
 	"github.com/garamsh/garam/bot/pkg/podworkspace"
@@ -53,12 +52,6 @@ type workspaceOptions struct {
 	sandboxStopGrace    time.Duration
 	sandboxModelURL     string
 	sandboxToolProxyURL string
-	// gatewayCredentialFile is the Pod place's issuer's credential, podIssueURL the base URL of its
-	// gateway's issue surface, and podGatewayTrust the trust ConfigMap that gateway publishes its roots
-	// to, as <namespace>/<name> (garam-bot-operator ADR 0100).
-	gatewayCredentialFile string
-	podIssueURL           string
-	podGatewayTrust       string
 	// toolCredentialFile is the Pod place's tool issuer's credential, podToolIssueURL the base URL of
 	// its tool proxy's issue surface, podToolTrust the trust ConfigMap that proxy publishes its roots to,
 	// as <namespace>/<name>, and podToolCatalogs the namespace of the Bots' tool catalogs
@@ -90,7 +83,8 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.BoolVar(&o.podEnforcesEgress, "pod-workspace-enforces-egress", true,
 		"Whether the cluster's network plugin enforces NetworkPolicy egress. "+
 			"False, a Pod workspace with egress rules is refused.")
-	fs.StringVar(&o.podModelURL, "pod-model-gateway-url", "", "The model gateway a Pod workspace reaches.")
+	fs.StringVar(&o.podModelURL, "pod-model-gateway-url", "",
+		"The LLM listener of the egress gateway a Pod workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.podToolProxyURL, "pod-tool-proxy-url", "", "The tool proxy a Pod workspace reaches.")
 	fs.StringVar(&o.podEgress, "pod-workspace-egress", "",
 		"Comma-separated egress rules of every Pod workspace, each <cidr>/<protocol>/<port>[-<port>].")
@@ -102,23 +96,10 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.DurationVar(&o.sandboxStopGrace, "agent-sandbox-stop-grace", 30*time.Second,
 		"The termination grace of a Sandbox's Pod, which a stop ends it with.")
 	fs.StringVar(&o.sandboxModelURL, "agent-sandbox-model-gateway-url", "",
-		"The model gateway an agent-sandbox workspace reaches.")
+		"The LLM listener of the egress gateway an agent-sandbox workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
 		"The tool proxy an agent-sandbox workspace reaches.")
 	fs.IntVar(&o.maxDials, "max-dials", workspaceaccess.DefaultMaxDials, "The most dials open in all (DIAL-3).")
-	fs.StringVar(&o.gatewayCredentialFile, "model-gateway-credential-file", "",
-		"File of the connector's projected ServiceAccount token of the audience garam-model-gateway, with which the "+
-			"Pod place's issuer obtains its Bots' model tokens from the chart's gateway. Set with "+
-			"--pod-model-gateway-issue-url and --pod-model-gateway-trust-configmap. Empty, no place has an issuer, "+
-			"and every session tokens call is answered waiting_for_gateway. The agent-sandbox place has none either "+
-			"way (ADR 0100 decision 7).")
-	fs.StringVar(&o.podGatewayTrust, "pod-model-gateway-trust-configmap", "",
-		"The ConfigMap, as <namespace>/<name>, the Pod workspaces' model gateway publishes its roots to, under "+
-			servingkube.TrustKey+": the gateway is verified against them alone, and they are answered as the model's "+
-			"trust. Set with --model-gateway-credential-file.")
-	fs.StringVar(&o.podIssueURL, "pod-model-gateway-issue-url", "",
-		"The base URL of the Pod workspaces' model gateway's issue surface, apart from "+
-			"--pod-model-gateway-url so the workspaces cannot reach it. Set with --model-gateway-credential-file.")
 	fs.StringVar(&o.toolCredentialFile, "tool-proxy-credential-file", "",
 		"File of the connector's projected ServiceAccount token of the audience "+interface8.Audience+", with which "+
 			"the Pod place's tool issuer obtains its Bots' tool tokens from the chart's tool proxy. Set with "+
@@ -250,12 +231,14 @@ func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, 
 }
 
 // placesOf are the places the connector serves workspaces at: the Pod place, and the agent-sandbox
-// place where its provider runs (bot ADR 0095). The Pod place's issuer is the chart's model gateway's,
-// verified against the roots it publishes, and its tool issuer the chart's tool proxy's, verified so
-// too (ADR 0103). The agent-sandbox place has neither in v1, since a credential of the chart's
-// services' audiences is not sent to a service the chart does not run for it (ADR 0100 decision 7), so
-// its Bots wait for one. It is given no egress rule, which its provider refuses until mvmd publishes
-// EgressPolicy's schema.
+// place where its provider runs (bot ADR 0095). Neither place has a model issuer: garam runs no model
+// gateway, and a workspace reaches its model at the egress gateway's LLM listener with the placeholder
+// of the model route its place binds by name (bot ADR 0096), which garamsh/garam#2715 gives a place, so
+// until then a Bot that reaches its model with an API key waits for one. The Pod place's tool issuer is
+// the chart's tool proxy's, verified against the roots it publishes (ADR 0103); the agent-sandbox place
+// has none in v1, since a credential of the chart's services' audiences is not sent to a service the
+// chart does not run for it (ADR 0100 decision 7). The agent-sandbox place is given no egress rule,
+// which its provider refuses until mvmd publishes EgressPolicy's schema.
 func placesOf(
 	o workspaceOptions, env workspaceEnv, pod workspace.Provider, podEgress []workspace.EgressRule,
 	sandboxes workspace.Provider,
@@ -263,25 +246,7 @@ func placesOf(
 	podPlace := workspaceaccess.Place{
 		Provider: pod, ModelURL: o.podModelURL, ToolProxyURL: o.podToolProxyURL, Egress: podEgress,
 	}
-	switch {
-	case (o.podGatewayTrust == "") != (o.gatewayCredentialFile == "") ||
-		(o.podIssueURL == "") != (o.gatewayCredentialFile == ""):
-		return nil, errors.New("--model-gateway-credential-file, --pod-model-gateway-issue-url and " +
-			"--pod-model-gateway-trust-configmap are set together")
-	case o.podGatewayTrust != "":
-		namespace, name, ok := strings.Cut(o.podGatewayTrust, "/")
-		if !ok || namespace == "" || name == "" || strings.Contains(name, "/") {
-			return nil, errors.New("--pod-model-gateway-trust-configmap is <namespace>/<name>")
-		}
-		issuer, err := gatewayissuer.New(gatewayissuer.Config{
-			BaseURL: o.podIssueURL, CredentialFile: o.gatewayCredentialFile, Log: env.log,
-			Roots: workspacekube.PublishedRoots{Kube: env.kube, Namespace: namespace, Name: name, Key: servingkube.TrustKey},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("the Pod place's issuer: %w", err)
-		}
-		podPlace.Model = issuer
-	case stubModelIssuer != nil:
+	if stubModelIssuer != nil {
 		podPlace.Model = stubModelIssuer()
 	}
 	tools, err := toolIssuerOf(o, env)

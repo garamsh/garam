@@ -230,7 +230,7 @@ metadata: {name: allowed}
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
 // proxy, metrics on, the bots' workspaces, with the agent-sandbox
 // place too, garam off, garam's mailbox, directly and through a proxy, a controller binding of the
-// place's own, and the model gateway, alone and beside the agent-sandbox place.
+// place's own, and the tool proxy.
 var valueSets = map[string][]string{
 	"full":          nil,
 	"connector off": {"--set=connector.enabled=false"},
@@ -246,16 +246,7 @@ var valueSets = map[string][]string{
 	"mailbox":                  mailboxValues,
 	"mailbox proxy":            mailboxProxyValues,
 	"controllers":              controllerValues,
-	"model gateway":            gatewayValues,
-	"agent-sandbox model gateway": append(slices.DeleteFunc(slices.Clone(sandboxWorkspaceValues), func(arg string) bool {
-		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
-	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
-		"--set=images.modelGateway="+gatewayImage),
-	"tool proxy": proxyValues,
-	"model gateway tool proxy": append(slices.DeleteFunc(slices.Clone(proxyValues), func(arg string) bool {
-		return strings.HasPrefix(arg, "--set=workspaces.pod.modelGatewayURL=")
-	}), "--set=modelGateway.enabled=true", "--set=modelGateway.namespace="+gatewayNamespace,
-		"--set=images.modelGateway="+gatewayImage),
+	"tool proxy":               proxyValues,
 }
 
 func TestChart_RendersNoClusterRightAndNoInboundPathFromOutside(t *testing.T) {

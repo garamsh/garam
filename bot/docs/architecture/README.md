@@ -134,6 +134,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0093` — A workspace its place stopped runs again once, on a word in the Bot's spec given after the stop
 - `0094` — A larger disk grows a workspace's data volume in place where the provider reports it, and a smaller one stays refused
 - `0095` — An organization's cluster reaches mvmd through one agent-sandbox provider, and the Machine resource and its paths go
+- `0096` — A bot reaches its model through the egress gateway, and garam runs no model gateway of its own
 - `0097` — garam keeps, copies and puts in no subscription token, and an organization's Bot reaches its model with an API key by default
 - `0099` — A desktop Bot's engine runs unmodified on the PC's own login, with the whole process in an OS sandbox
 - `0100` — The PC daemon runs as the signed-in user's own service

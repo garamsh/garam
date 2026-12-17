@@ -3,15 +3,6 @@ package loginrun
 import (
 	"regexp"
 	"strings"
-	"time"
-)
-
-const (
-	// verifyTimeout bounds a verification: the harness retries a provider it cannot reach for as long
-	// as it runs, so a verification that outlasts this reached no verdict (LOGIN-2).
-	verifyTimeout = 2 * time.Minute
-	// runPath is the PATH of a run on the host, after the harness's own folders.
-	runPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 )
 
 var (

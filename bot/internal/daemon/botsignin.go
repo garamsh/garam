@@ -104,7 +104,7 @@ func (w *workspaceSigner) Prepare(ctx context.Context, bot string) (func(context
 }
 
 // workspaceRun is Claude Code's sign-in running in a Bot's workspace. The login it makes is written by
-// Claude Code in the workspace, so the daemon holds no digest of it and writes no store (LOGIN-11).
+// Claude Code in the workspace, and the daemon reads none of it (LOGIN-11, ADR 0097).
 type workspaceRun struct {
 	sign    *workspacelogin.SignIn
 	address string
@@ -127,35 +127,34 @@ func (r *workspaceRun) URL() string { return r.address }
 
 // Code hands Claude Code the code, then asks it whether the workspace is signed in, until it says so
 // or the wait ends. The answers it gives carry nothing the daemon shows (LOGIN-7).
-func (r *workspaceRun) Code(code string) (string, error) {
+func (r *workspaceRun) Code(code string) error {
 	ctx, cancel := context.WithTimeout(r.ctx, r.wait+time.Minute)
 	defer cancel()
 	if err := r.sign.SubmitCode(ctx, code); err != nil {
 		r.End()
-		return "", errors.New("the code could not be handed to Claude Code: its sign-in is no longer running")
+		return errors.New("the code could not be handed to Claude Code: its sign-in is no longer running")
 	}
 	deadline := time.Now().Add(r.wait)
 	for {
 		signedIn, err := r.sign.SignedIn(ctx)
 		if err == nil && signedIn {
 			r.End()
-			return "", nil
+			return nil
 		}
 		if time.Now().After(deadline) {
 			r.End()
-			return "", errors.New("the workspace was not reported signed in by Claude Code after the code; start a new sign-in")
+			return errors.New("the workspace was not reported signed in by Claude Code after the code; start a new sign-in")
 		}
 		select {
 		case <-ctx.Done():
-			return "", errors.New("the sign-in ended before Claude Code reported the workspace signed in")
+			return errors.New("the sign-in ended before Claude Code reported the workspace signed in")
 		case <-time.After(botCodePoll):
 		}
 	}
 }
 
-// End ends Claude Code's login in the workspace. It answers true: the run writes no store of the
-// daemon's, so a cancel always stops it.
-func (r *workspaceRun) End() bool {
+// End ends Claude Code's login in the workspace.
+func (r *workspaceRun) End() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.ended {
@@ -163,6 +162,4 @@ func (r *workspaceRun) End() bool {
 		r.stop()
 		_ = r.sign.Cancel(context.WithoutCancel(context.Background()))
 	}
-
-	return true
 }

@@ -139,9 +139,6 @@ type Service interface {
 	// CancelLogin ends the running session of the place's own login, or of bot's workspace sign-in where
 	// bot is not empty (LOGIN-8, LOGIN-11).
 	CancelLogin(harness, bot string) (v1alpha1.Login, error)
-	// SetLoginState records a login's state as a verification would (LOGIN-2). The conformance
-	// fixture drives it, since it keeps a stand-in for the harness.
-	SetLoginState(harness, state, account string) error
 	// LoginOwners are the uids the place names as its login's (T-5).
 	LoginOwners() []int
 
@@ -244,9 +241,6 @@ type service struct {
 	bindings      map[string]v1alpha1.Binding
 	registrations map[string]*registration
 	logins        map[string]*login
-	// loginRun serializes the harness runs against the place's login store, so a session and a
-	// check never reach it at once (DMN-8).
-	loginRun sync.Mutex
 	// botSlots hold the session of each Bot's workspace sign-in, by Bot (LOGIN-11).
 	botSlots map[string]*login
 	keys     []*signingKey
@@ -356,13 +350,9 @@ func (s *service) start() error {
 		State: v1alpha1.HostStopped, Since: s.opts.Now().UTC().Truncate(time.Second),
 		Message: "the host child has not started",
 	}
-	// A login the place keeps starts unknown until a verification finds otherwise (LOGIN-2),
-	// and no session runs (LOGIN-9).
+	// The place keeps Claude's sign-in sessions alone, where it runs Claude Code's own login; the
+	// daemon reads no login, so its state stays unknown, and no session runs at a start (LOGIN-9).
 	s.logins = map[string]*login{}
-	for _, harness := range s.opts.LoginHarnesses {
-		name := harness.Harness()
-		s.logins[name] = &login{Login: v1alpha1.Login{Harness: name, State: v1alpha1.LoginUnknown}, harness: harness}
-	}
 	if s.opts.ClaudeSigner != nil {
 		s.logins[hostworkspace.ClaudeHarness] = &login{Login: v1alpha1.Login{
 			Harness: hostworkspace.ClaudeHarness, State: v1alpha1.LoginUnknown,
@@ -404,11 +394,6 @@ func (s *service) start() error {
 }
 
 func (s *service) Run(ctx context.Context) {
-	// A login is verified at the daemon's start and checked every CheckEvery after (LOGIN-2). The runs
-	// are off the loop, since each reaches the harness's image (DMN-8).
-	if s.opts.LoginChecks {
-		go s.runLoginChecks(ctx)
-	}
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
 	for {
@@ -428,22 +413,6 @@ func (s *service) Run(ctx context.Context) {
 			s.ageLoginsLocked()
 			s.refreshAccountBotsLocked()
 			s.mu.Unlock()
-		}
-	}
-}
-
-// runLoginChecks verifies or checks each login whose turn is due, one at a time, until ctx ends
-// (LOGIN-2).
-func (s *service) runLoginChecks(ctx context.Context) {
-	s.checkLogins(ctx)
-	ticker := time.NewTicker(tickInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.checkLogins(ctx)
 		}
 	}
 }

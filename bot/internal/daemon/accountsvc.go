@@ -359,17 +359,3 @@ func (s *service) afterAccountChange(harness string) {
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.moveBotsLocked(harness)
 }
-
-// accountSignInLocked is the sign-in a session of the account starts (ACCT-5): Claude's for a Claude
-// account, and the harness's own for its one login, the PC's own folder (bot ADR 0099). Another
-// engine keeps no further account, so one is refused. s.mu is held.
-func (s *service) accountSignInLocked(l *login, harness, account string) (func(context.Context) (LoginSignIn, error), error) {
-	if l.harness == nil {
-		return s.claudeSignInLocked(harness, account)
-	}
-	if account != "" && account != accounts.DefaultID {
-		return nil, fmt.Errorf("%w: %s keeps one login, the PC's own, and no further account", ErrInvalidRequest, harness)
-	}
-
-	return l.harness.SignIn, nil
-}

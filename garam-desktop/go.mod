@@ -9,8 +9,8 @@ require (
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/platform-sdk-go v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/session v0.0.0-00010101000000-000000000000
-	github.com/garamsh/mvmd/lib/machineapi v0.0.0-20261214142538-a83ba902577c
-	github.com/garamsh/mvmd/lib/sealed v0.0.0-20261214142538-a83ba902577c
+	github.com/garamsh/sluice/egressapi v0.1.0-dev.2
+	github.com/garamsh/sluice/sealed v0.1.0-dev.2
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/google/uuid v1.6.0
 	github.com/microcosm-cc/bluemonday v1.0.27

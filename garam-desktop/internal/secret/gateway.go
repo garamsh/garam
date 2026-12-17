@@ -12,30 +12,31 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// Gateway is where the hub keeps, beside the keyring, a copy of the
-// value of each HTTP secret and model key given to a bot on a PC that
-// runs mvmd for garam (#2467, ADR-0263, ADR-0314): an HTTP secret with
-// its sites, which mvmd's egress gateway puts in a bot's requests, and
-// a model key with its LLM settings, which mvmd's LLM gateway puts in a
-// bot's model requests. A secret of another kind never reaches it, as
-// it is no HTTP value.
+// Gateway is the PC's egress gateway, sluice run on its own as the
+// owner's process (bot ADR 0096 decision 5), where the hub keeps, beside
+// the keyring, a copy of the value of each HTTP secret and model key
+// given to a bot: an HTTP secret with its sites, which the gateway puts
+// in the bot's requests to them, and a model key with its LLM settings,
+// which the gateway's LLM listener puts in the bot's model requests. A
+// secret of another kind never reaches it, as it is no HTTP value.
 type Gateway interface {
-	// Ready reports whether the gateway keeps secrets now. The hub asks
-	// nothing more of one that does not, so a PC without mvmd takes the
-	// same steps as before the gateway was added.
+	// Ready reports whether the gateway runs now. The hub asks nothing
+	// more of one that does not, so a PC without the gateway takes the
+	// same steps as before it was added.
 	Ready(ctx context.Context) (bool, error)
-	// Put keeps value under name, a copy's GatewayName, sent only to
-	// sites, in place of what the gateway held under name. llm is nil
-	// for an HTTP secret, and for a model key the LLM settings the LLM
-	// gateway holds it to. A PC with no gateway answers nil and keeps
-	// nothing.
-	Put(ctx context.Context, name string, value Value, sites []string, llm *LLM) error
-	// Delete forgets the copy name. One the gateway does not hold is no
-	// error.
-	Delete(ctx context.Context, name string) error
-	// Held answers the names of the copies the gateway holds, none on a
-	// PC with no gateway.
-	Held(ctx context.Context) ([]string, error)
+	// Set gives the gateway every copy it keeps, in place of all it kept
+	// before: the gateway's table is set whole, so a copy left out is
+	// forgotten.
+	Set(ctx context.Context, copies []Copy) error
+}
+
+// Copy is one secret's value as the gateway keeps it for one bot.
+type Copy struct {
+	Bot     string
+	Binding Binding
+	Value   Value
+	// LLM is a model key's LLM settings, nil for an HTTP secret.
+	LLM *LLM
 }
 
 // LLM is what the LLM gateway holds a model key's copy to beside its
@@ -49,24 +50,24 @@ type LLM struct {
 }
 
 // ErrNoModels is a model key kept from before a key had to name its
-// models, which the LLM gateway does not take: the hub keeps no copy of
-// it, and no bot on mvmd reaches its model with it until the owner
+// models, which the gateway's LLM listener does not take: the hub keeps
+// no copy of it, and no bot reaches its model with it until the owner
 // names the models it allows.
 var ErrNoModels = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.no_models",
-	"the model key allows no named model, and mvmd's LLM gateway takes a key only for the models it names; name them", nil)
+	"the model key allows no named model, and the egress gateway takes a key only for the models it names; name them", nil)
 
 // ErrGateway is a secret the hub keeps in the keyring and the gateway
 // did not take, or did not forget. The hub tries again when it next
 // brings the gateway in step (Service.SyncGateway). No message it
 // carries holds the value.
 var ErrGateway = errorx.NewWithCode(errorx.KindUnavailable, "secret.gateway_refused",
-	"the secret is kept in the keyring, and mvmd's egress gateway did not take the change", nil)
+	"the secret is kept in the keyring, and the egress gateway did not take the change", nil)
 
 // Option sets what NewService is not given positionally.
 type Option func(*service)
 
 // WithGateway keeps each HTTP secret in gateway too. Without it the hub
-// has no gateway, as on a PC without mvmd.
+// has no gateway.
 func WithGateway(gateway Gateway) Option {
 	return func(s *service) { s.gateway = gateway }
 }
@@ -74,10 +75,8 @@ func WithGateway(gateway Gateway) Option {
 // noGateway is the Gateway of a PC without one.
 type noGateway struct{}
 
-func (noGateway) Ready(context.Context) (bool, error)                      { return false, nil }
-func (noGateway) Put(context.Context, string, Value, []string, *LLM) error { return nil }
-func (noGateway) Delete(context.Context, string) error                     { return nil }
-func (noGateway) Held(context.Context) ([]string, error)                   { return nil, nil }
+func (noGateway) Ready(context.Context) (bool, error) { return false, nil }
+func (noGateway) Set(context.Context, []Copy) error   { return nil }
 
 // gatewayFailed reads a gateway's failure as ErrGateway, with what the
 // gateway said.
@@ -91,8 +90,8 @@ func gatewayFailed(err error) error {
 // GatewayName is the gateway's name of the copy of the secret id it
 // keeps for bot. Each bot given a secret has a copy of its own, so
 // taking the secret back from one bot deletes that copy alone, which is
-// the secret that bot's Machine binds (ADR-0296, bot ADR 0086). It is a
-// DNS label, as a Machine API name is.
+// the secret that bot's workspace binds (ADR-0296). It is a DNS label,
+// as the gateway's name of a secret is.
 func GatewayName(id, bot string) string {
 	sum := sha256.Sum256([]byte("gateway\x00" + id + "\x00" + bot))
 	return "g" + hex.EncodeToString(sum[:20])
@@ -109,9 +108,8 @@ func StandIn(id, bot string) string {
 // Binding is one secret a bot's workspace binds where the gateway puts
 // its secrets in: the stand-in the bot sends, the gateway's name of the
 // copy kept for the bot, and the sites it is put in for. A model key's
-// binding names its model API and has no stand-in: the daemon draws one
-// at random for each Machine, which the bot's engine sends to the LLM
-// gateway as its key (mvmd ADR 0111 item 4, bot ADR 0092).
+// binding names its model API too, and its stand-in is what the bot's
+// engine sends the gateway's LLM listener as its key (bot ADR 0096).
 type Binding struct {
 	// Secret is the hub's identifier of the secret.
 	Secret      string
@@ -136,26 +134,17 @@ func WithStandIns(works func(ctx context.Context, bot string) (bool, error)) Opt
 	return func(s *service) { s.standIns = works }
 }
 
-// copyOf is one secret's value as the gateway keeps it for one bot.
-type copyOf struct {
-	bot     string
-	binding Binding
-	value   Value
-	// llm is a model key's LLM settings, nil for an HTTP secret.
-	llm *LLM
-}
-
 // copies answers the copy of every HTTP secret and model key the
 // keyring holds a value of, for every bot granted it and allowed it
 // now, in identifier and then bot order, and the identifiers of the
 // model keys given to a bot that the LLM gateway does not take, as they
 // name no model.
-func (s *service) copies(ctx context.Context) ([]copyOf, []string, error) {
+func (s *service) copies(ctx context.Context) ([]Copy, []string, error) {
 	kept, err := s.repository.List(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	var all []copyOf
+	var all []Copy
 	var unfit []string
 	for _, k := range kept {
 		if k.Kind != KindHTTP && k.Kind != KindModel {
@@ -197,26 +186,24 @@ func (s *service) copies(ctx context.Context) ([]copyOf, []string, error) {
 }
 
 // copyFor is the copy of the secret k with value that the gateway keeps
-// for bot: an HTTP secret's with the stand-in the bot sends, and a model
-// key's with its LLM settings and no stand-in.
-func copyFor(k Secret, bot string, value Value) copyOf {
-	c := copyOf{bot: bot, value: value, binding: Binding{Secret: k.ID, Gateway: GatewayName(k.ID, bot), Sites: slices.Clone(k.Sites)}}
+// for bot, with the stand-in the bot sends: a model key's with its LLM
+// settings too.
+func copyFor(k Secret, bot string, value Value) Copy {
+	c := Copy{Bot: bot, Value: value, Binding: Binding{Secret: k.ID, Gateway: GatewayName(k.ID, bot),
+		Placeholder: StandIn(k.ID, bot), Sites: slices.Clone(k.Sites)}}
 	if k.Kind == KindModel {
-		c.binding.Model = k.Provider
-		c.llm = &LLM{Provider: k.Provider, AllowedModels: slices.Clone(k.AllowedModels), Limits: k.Limits}
-		return c
+		c.Binding.Model = k.Provider
+		c.LLM = &LLM{Provider: k.Provider, AllowedModels: slices.Clone(k.AllowedModels), Limits: k.Limits}
 	}
-	c.binding.Placeholder = StandIn(k.ID, bot)
 	return c
 }
 
-// SyncGateway puts, for every bot granted and allowed an HTTP secret or
-// a model key, its copy with the value the keyring holds now in the
-// gateway, and has it forget every other. A secret whose value the
-// keyring no longer holds, and one taken back from a bot, is forgotten
-// there. It goes on past a copy the gateway refuses, and answers
-// ErrGateway naming each, and ErrNoModels naming each model key given
-// to a bot that names no model.
+// SyncGateway sets the gateway's copies to those of every bot granted
+// and allowed an HTTP secret or a model key, with the value the keyring
+// holds now: a secret whose value the keyring no longer holds, and one
+// taken back from a bot, is forgotten there. A table the gateway
+// refuses is ErrGateway, and it keeps the copies it had; each model key
+// given to a bot that names no model is ErrNoModels.
 func (s *service) SyncGateway(ctx context.Context) error {
 	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
 		return gatewayFailed(err)
@@ -225,31 +212,11 @@ func (s *service) SyncGateway(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var failed []error
-	held := map[string]bool{}
-	for _, c := range copies {
-		held[c.binding.Gateway] = true
-		if err := s.gateway.Put(ctx, c.binding.Gateway, c.value, c.binding.Sites, c.llm); err != nil {
-			failed = append(failed, errorx.Wrap(err, c.binding.Secret+" for "+c.bot))
-		}
-	}
-	there, err := s.gateway.Held(ctx)
-	if err != nil {
-		return gatewayFailed(err)
-	}
-	slices.Sort(there)
-	for _, name := range there {
-		if held[name] {
-			continue
-		}
-		if err := s.gateway.Delete(ctx, name); err != nil {
-			failed = append(failed, errorx.Wrap(err, name))
-		}
-	}
+	failed := gatewayFailed(s.gateway.Set(ctx, copies))
 	if len(unfit) > 0 {
-		return errors.Join(gatewayFailed(errors.Join(failed...)), errorx.Wrap(ErrNoModels, strings.Join(unfit, ", ")))
+		return errors.Join(failed, errorx.Wrap(ErrNoModels, strings.Join(unfit, ", ")))
 	}
-	return gatewayFailed(errors.Join(failed...))
+	return failed
 }
 
 // Bindings answers, by bot, the bindings of every copy the gateway
@@ -264,7 +231,7 @@ func (s *service) Bindings(ctx context.Context) (map[string][]Binding, error) {
 	}
 	bound := map[string][]Binding{}
 	for _, c := range copies {
-		bound[c.bot] = append(bound[c.bot], c.binding)
+		bound[c.Bot] = append(bound[c.Bot], c.Binding)
 	}
 	return bound, nil
 }

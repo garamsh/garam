@@ -47,6 +47,12 @@ type Config struct {
 	// proxy, and nothing private, link-local or of the host (NET-1). Off, such a workspace sends
 	// nothing out.
 	PublicNetwork bool
+	// EgressGateway is the folder of the PC's egress gateway, sluice run on its own by the desktop
+	// app (package egresssocket, bot ADR 0096 decision 5). Set, a workspace whose spec names its Bot
+	// sends each destination the gateway serves for that Bot through the Bot's proxy socket, and an
+	// absolute http URL of the host egresssocket.LLMHost to the Bot's LLM socket; every other
+	// destination is held to the rules above as without it. Empty, no workspace reaches a gateway.
+	EgressGateway string
 	// LoginDir is the PC's own Claude Code configuration folder, the default account (bot ADR 0077).
 	// A claude-code workspace sees its account's folder read-write at .claude below its HOME, with
 	// the configuration in it read-only (bot ADR 0099). The daemon writes nothing to it and reads

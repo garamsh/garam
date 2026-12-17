@@ -7,7 +7,6 @@ import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotRequestService from "./botrequestservice.js";
 import * as BotStatusService from "./botstatusservice.js";
-import * as ClusterService from "./clusterservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
@@ -41,7 +40,6 @@ export {
     BotPermissionService,
     BotRequestService,
     BotStatusService,
-    ClusterService,
     ConnectorService,
     CoworkRoomService,
     CoworkService,
@@ -102,7 +100,6 @@ export type {
     MixedOrganizations,
     Offer,
     OrganizationDecisions,
-    Placed,
     SecretAnswer,
     Sender,
     StopAnswer,

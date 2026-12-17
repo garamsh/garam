@@ -7,7 +7,6 @@ import {
   StartOutcome,
 } from "./place";
 import { stubAccount } from "./stubAccount";
-import { stubCluster } from "./stubCluster";
 import { stubCowork } from "./stubCowork";
 import { stubHub } from "./stubHub";
 import { stubLogin } from "./stubLogin";
@@ -25,7 +24,6 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   ...stubOrganization,
   ...stubCowork,
   ...stubRegisteredBots,
-  ...stubCluster,
   ...stubWorkspace,
   listBots: async () => ({
     state: ListingState.ListingRead,

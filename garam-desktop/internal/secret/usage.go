@@ -7,36 +7,34 @@ import (
 	"time"
 )
 
-// UsageEvent is one machine.llm-usage or machine.llm-limit event of
-// mvmd's LLM gateway (garamsh/mvmd#1029): what one Machine's binding of
-// a model key used of one model, or that it reached one of its limits.
-// Binding is the name of the caller's secret the Machine binds, which
-// is the GatewayName of the copy kept for one bot, so it names the
+// UsageEvent is one record of the egress gateway's LLM listener (bot
+// ADR 0096 decision 5): what one workspace's binding of a model key used
+// of one model in one minute, or that it reached one of its limits.
+// Binding is the name of the gateway's secret the workspace binds,
+// which is the GatewayName of the copy kept for one bot, so it names the
 // secret and the bot. It holds no value and no prompt.
 type UsageEvent struct {
-	// ID is the event's identifier in the Machine API's event log.
-	ID string
-	// Machine is the Machine the event is of.
-	Machine string
-	At      time.Time
-	Binding string
-	Model   string
+	// Workspace is the gateway's id of the workspace the record is of.
+	Workspace string
+	At        time.Time
+	Binding   string
+	Model     string
 	// Requests, InputTokens, OutputTokens and Refused are what the
-	// binding used of the model since its event before: the requests
+	// binding used of the model in the record's minute: the requests
 	// sent, the tokens in and out, and the requests the gateway refused.
 	Requests     int64
 	InputTokens  int64
 	OutputTokens int64
 	Refused      int64
-	// Reached marks a machine.llm-limit event: the binding reached
-	// Limit, the limit as the gateway names it, which may be empty.
+	// Reached marks a limit's record: the binding reached Limit, the
+	// limit as the gateway names it.
 	Reached bool
 	Limit   string
 }
 
 // ModelUsage is what a bot used of one model through one model key, as
-// the LLM gateway reported it. It is information only and no part of a
-// plan limit (ADR-0247).
+// the gateway's LLM listener recorded it. It is information only and no
+// part of a plan limit (ADR-0247).
 type ModelUsage struct {
 	Model        string `json:"model"`
 	Requests     int64  `json:"requests"`
@@ -52,10 +50,10 @@ type ModelUsage struct {
 	LimitAt *time.Time `json:"limitAt"`
 }
 
-// Ledger keeps, in memory, the model usage the LLM gateway reported
-// for each binding. The hub builds it again from the Machine API's
-// event log at every start, so it counts what that log keeps
-// (ADR-0304).
+// Ledger keeps, in memory, the model usage the gateway's LLM listener
+// recorded for each binding. The hub reads the gateway's records into
+// it and has the gateway forget them, so it counts what the gateway
+// recorded while the app ran.
 type Ledger struct {
 	mu sync.Mutex
 	// by is each binding's usage, by model.
@@ -101,14 +99,6 @@ func (l *Ledger) Add(events ...UsageEvent) {
 		u.OutputTokens += max(e.OutputTokens, 0)
 		u.Refused += max(e.Refused, 0)
 	}
-}
-
-// Reset forgets every count, before the log is read again from its
-// start.
-func (l *Ledger) Reset() {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.by = map[string]map[string]*ModelUsage{}
 }
 
 // Of answers the usage of binding by model, in model order, and none

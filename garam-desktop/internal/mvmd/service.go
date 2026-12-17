@@ -15,8 +15,7 @@ type Repository interface {
 	Put(ctx context.Context, host Host) error
 }
 
-// Service sets this PC up to run mvmd for garam and keeps its caller
-// certificate current.
+// Service sets this PC up to run mvmd for garam.
 type Service struct {
 	repository Repository
 	runner     Runner
@@ -24,8 +23,8 @@ type Service struct {
 	mvmctl string
 	login  string
 	now    func() time.Time
-	// mu holds one setup or renewal at a time, so the owner is never
-	// asked twice at once.
+	// mu holds one setup at a time, so the owner is never asked twice at
+	// once.
 	mu sync.Mutex
 }
 
@@ -88,24 +87,4 @@ func (s *Service) setUp(ctx context.Context) (Host, error) {
 		return Host{}, err
 	}
 	return host, nil
-}
-
-// Renew renews the caller certificate of a PC set up where it is in its
-// last 30 days, and keeps its new end. A PC not set up, or whose
-// certificate is not due, is left alone.
-func (s *Service) Renew(ctx context.Context) (Host, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	host, err := s.repository.Get(ctx)
-	if err != nil || !host.Ready() {
-		return host, err
-	}
-	renewed, err := renew(ctx, host, s.now())
-	if err != nil || renewed.NotAfter.Equal(host.NotAfter) {
-		return host, err
-	}
-	if err := s.repository.Put(ctx, renewed); err != nil {
-		return host, err
-	}
-	return renewed, nil
 }

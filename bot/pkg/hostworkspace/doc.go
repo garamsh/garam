@@ -19,6 +19,12 @@
 // rule and Config.PublicNetwork on, a public address alone, as package publicaddr decides it
 // (NET-1). UDP leaves no workspace.
 //
+// With Config.EgressGateway set, a workspace whose spec names its Bot reaches the PC's egress
+// gateway, sluice run on its own by the desktop app (bot ADR 0096): a destination on the list the
+// desktop wrote for the Bot goes, by CONNECT, through the Bot's proxy socket, which puts in a secret
+// bound for it or tunnels it, and an absolute http URL of the host "egress" goes to the Bot's LLM
+// socket. Every other destination is held to the rules above.
+//
 // A workspace runs its engine on the person's own login for it (bot ADR 0099): the engine's login
 // folder, as its Profile names it, is bound read-write at the same path below the workspace's HOME,
 // with the configuration in it read-only and a missing entry a read-only empty one, so that the

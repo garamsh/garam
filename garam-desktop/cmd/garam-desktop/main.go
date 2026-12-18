@@ -126,6 +126,9 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			application.NewService(app.NewOrgCoworkService(signedIn)),
+			application.NewService(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			})),
 			application.NewService(app.NewDocumentAskService(documentask.New(cowork, hub.Registered, chats, signedIn, signedIn))),
 			application.NewService(registeredBots),
 			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),

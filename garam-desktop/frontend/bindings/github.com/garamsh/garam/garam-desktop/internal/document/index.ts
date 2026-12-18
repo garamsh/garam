@@ -20,6 +20,7 @@ export type {
     Field,
     FileInfo,
     Image,
+    LiveSync,
     Meeting,
     MeetingDraft,
     Node,

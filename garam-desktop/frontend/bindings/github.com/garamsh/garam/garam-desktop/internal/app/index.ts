@@ -21,6 +21,7 @@ import * as MaterialService from "./materialservice.js";
 import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
 import * as MvmdService from "./mvmdservice.js";
+import * as OrgCoworkLiveService from "./orgcoworkliveservice.js";
 import * as OrgCoworkService from "./orgcoworkservice.js";
 import * as OrgKeyService from "./orgkeyservice.js";
 import * as OrgMailService from "./orgmailservice.js";
@@ -53,6 +54,7 @@ export {
     MemoryService,
     MessageService,
     MvmdService,
+    OrgCoworkLiveService,
     OrgCoworkService,
     OrgKeyService,
     OrgMailService,

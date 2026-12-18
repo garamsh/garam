@@ -7,7 +7,7 @@ const panicked = /\.[A-Za-z]+Service\.\w+: panic: /;
 
 // The code an error carries from the core (errorx.NewWithCode), which
 // the binding puts in the error's cause, and the values its words fill.
-const codeOf = (error: unknown) => {
+export const codeOf = (error: unknown) => {
   const cause = error instanceof Error ? error.cause : undefined;
   if (typeof cause !== "object" || cause === null) return undefined;
   const { code, params } = cause as { code?: unknown; params?: unknown };

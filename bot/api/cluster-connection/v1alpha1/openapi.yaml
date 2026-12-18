@@ -332,3 +332,47 @@ components:
           description: >-
             The degraded form (REP-6): the number of own objects the client left out of a report that would
             be over 4 MiB. Then objects is empty, and the objects are unknown, not gone.
+        usage:
+          type: array
+          maxItems: 1000
+          description: >-
+            The egress gateway's events the client took and no accepted report carried, oldest first (REP-14,
+            release 0.12.0). The one member of a report that is not the whole view. A server keeps an event once
+            by its source and id.
+          items: { $ref: "#/components/schemas/UsageEvent" }
+        usageDropped:
+          type: integer
+          minimum: 1
+          description: >-
+            The events the client dropped, oldest first, since the last report the server accepted, because it held
+            more than it could (REP-14).
+    UsageEvent:
+      type: object
+      description: >-
+        One CloudEvent of the cluster's egress gateway (garamsh/sluice ADR 0006), with its workspace named as the Bot
+        it runs (REP-14). A server ignores an item of a type it does not know.
+      required: [id, source, type, time, data]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 256, description: "The event's id, unique for its source." }
+        source: { type: string, minLength: 1, maxLength: 512, description: "The event's source, as the gateway sent it." }
+        type:
+          type: string
+          description: >-
+            sh.garam.sluice.llm.usage, a workspace's use of one model route for one model in one minute, or
+            sh.garam.sluice.llm.limit, a request refused at one of the route's limits.
+          example: sh.garam.sluice.llm.usage
+        time: { type: string, format: date-time, description: "The usage's minute, or when the limit refused a request." }
+        data: { $ref: "#/components/schemas/UsageData" }
+    UsageData:
+      type: object
+      required: [declarationId, route, model]
+      properties:
+        declarationId: { type: string, minLength: 1, description: "The declaration identifier of the garam-owned Bot whose workspace the event names." }
+        route: { type: string, minLength: 1, maxLength: 253, description: "The model route (the gateway's secret) the requests went through. Display data (REP-9)." }
+        model: { type: string, minLength: 1, maxLength: 253, description: Display data (REP-9). }
+        requests: { type: integer, minimum: 0, description: "Usage: the requests the gateway carried." }
+        inputTokens: { type: integer, minimum: 0, description: "Usage: the tokens of the requests." }
+        outputTokens: { type: integer, minimum: 0, description: "Usage: the tokens of the answers." }
+        refused: { type: integer, minimum: 0, description: "Usage: the requests refused for the model or a limit." }
+        limit: { enum: [requestsPerMinute, tokensPerDay], description: "Limit: the limit the request was refused at." }
+        retryAfter: { type: string, format: date-time, description: "Limit: until when the limit refuses." }

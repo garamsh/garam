@@ -89,6 +89,17 @@ connector:
     # write adds create and update, and the connector writes the organization's trusted signers garam
     # sends (DECL-17), so garam lets your organization's administrators edit them. It needs garam on.
     access: none
+  # usage names the egress gateways (garamsh/sluice) whose LLM usage and limit events the connector takes
+  # and carries in its reports, so garam shows each org bot's model usage (operator ADR 0119,
+  # cluster-connection REP-14). Each sender is {namespace, serviceAccount, podLabels}: the gateway's
+  # ServiceAccount, whose projected token naming audience the connector admits, and the labels of its
+  # Pods, which the connector's NetworkPolicy lets in on the bot token port. A gateway posts to
+  # https://<release>-connector... as the chart's Service names it, at /usage/v1alpha1/events, with
+  # --events-sink, --events-token-file (a projected token for audience) and --events-ca-file (ca.crt of
+  # the connector's trust ConfigMap). Empty, the connector takes none. It needs garam on.
+  usage:
+    audience: garam-connector-usage
+    senders: []
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:

@@ -1966,6 +1966,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/bot-model-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the model usage of the organization's bots this month. Requires the `member` role.
+         * @description Each of the organization's bots' calls to models this calendar month (UTC), per model route and model, as the egress gateway of the cluster the bot runs on counted them and the cluster's connector reported them (garam#3103, cluster-connection REP-14). The counts are display data: garam sets no limit on them, and a limit the gateway reached is its route's. Authorized as `iam:bot.read` on the organization.
+         */
+        get: operations["getBotModelUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bots/{bot}/availability": {
         parameters: {
             query?: never;
@@ -5589,12 +5609,15 @@ export interface components {
         };
         OrgEvent: {
             id: string;
-            /** @enum {string} */
-            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent";
+            /**
+             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
+             * @enum {string}
+             */
+            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit";
             /** @description The GRN of the principal it concerns. */
             who: string;
             whoName: string;
-            /** @description The role a member came in with, the bot's name, or the mail's subject. */
+            /** @description The role a member came in with, the bot's name, the mail's subject, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
             detail: string;
             /** Format: date-time */
             at: string;
@@ -5875,6 +5898,49 @@ export interface components {
                 /** @description The GRN of the bot the notice names. */
                 bot: string;
             }[];
+        };
+        /** @description An organization's month of its bots' model usage (garam#3103). */
+        BotModelUsageMonth: {
+            /**
+             * Format: date
+             * @description The first day of the month, UTC.
+             */
+            period: string;
+            /** @description One item per bot, model route and model that had a call or a limit this month, by bot GRN and then route and model. */
+            models: components["schemas"]["BotModelUsage"][];
+        };
+        /** @description A bot's month of calls to one model through one model route, as its cluster's egress gateway counted them (garam#3103). */
+        BotModelUsage: {
+            /** @description The bot's GRN. */
+            bot: string;
+            /** @description The name of the model route the calls went through, display data. */
+            route: string;
+            /** @description The model the calls named, display data. */
+            model: string;
+            /**
+             * Format: int64
+             * @description The calls the gateway passed.
+             */
+            requests: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /**
+             * Format: int64
+             * @description The calls the gateway refused under a limit.
+             */
+            refused: number;
+            /**
+             * Format: int64
+             * @description How many times the gateway reported reaching a limit of the route.
+             */
+            limits: number;
+            /**
+             * Format: date-time
+             * @description When the gateway last reported reaching a limit, where it did this month.
+             */
+            lastLimitAt?: string;
         };
         /** @description Whether a bot can take a message, as garam judges it from what its place reported and by garam's own clock (ADR-0197). */
         BotAvailability: {
@@ -10762,6 +10828,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BotUsage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotModelUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month's model usage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotModelUsageMonth"];
                 };
             };
             401: components["responses"]["Error"];

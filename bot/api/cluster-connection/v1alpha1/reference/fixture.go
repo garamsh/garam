@@ -48,6 +48,7 @@ func (s *Server) Fixture() http.Handler {
 		"delete-cluster": func(q FixtureRequest) (any, error) { return s.deleteCluster(q.Cluster) },
 		"expire-cursors": func(q FixtureRequest) (any, error) { return s.expireCursors(q.Cluster) },
 		"trust-policy":   func(q FixtureRequest) (any, error) { return s.setTrustPolicy(q.Cluster, q.TrustPolicy) },
+		"usage":          func(q FixtureRequest) (any, error) { return s.usageOf(q.Cluster) },
 	}
 	mux := http.NewServeMux()
 	for name, act := range actions {

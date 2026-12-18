@@ -301,3 +301,21 @@ otherwise.
 {{- end -}}
 {{- $access -}}
 {{- end -}}
+
+{{/*
+garam-connector.usageSenders is --usage-senders: each connector.usage.senders entry's
+<namespace>/<serviceAccount>, comma-separated (operator ADR 0119). The senders need garam on, since only a
+report carries what they send.
+*/}}
+{{- define "garam-connector.usageSenders" -}}
+{{- if not (include "garam-connector.garamOn" .) -}}
+{{- fail "connector.usage.senders needs garam on: only a report to garam carries what they send" -}}
+{{- end -}}
+{{- $senders := list -}}
+{{- range .Values.connector.usage.senders -}}
+{{- $namespace := required "each connector.usage.senders entry needs namespace" .namespace -}}
+{{- $account := required "each connector.usage.senders entry needs serviceAccount" .serviceAccount -}}
+{{- $senders = append $senders (printf "%s/%s" $namespace $account) -}}
+{{- end -}}
+{{- join "," $senders -}}
+{{- end -}}

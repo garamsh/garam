@@ -1129,6 +1129,16 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getBotModelUsage", Method: "GET", Path: "/v1/orgs/{org}/bot-model-usage",
+		Words: []string{"bot-model-usage"}, Verb: "get", Short: "Read the model usage of the organization's bots this month. Requires the `member` role.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"bot", "route", "model", "requests", "inputTokens", "outputTokens", "refused", "limits", "lastLimitAt"},
+		Rows:    "models",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotModelUsageRequest(server, path[0])
+		},
+	},
+	{
 		ID: "getBotAvailability", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/availability",
 		Words: []string{"bots", "availability"}, Verb: "get", Short: "Read whether a bot can take a message, optionally holding for a change. Requires the `member` role.",
 		Args: []string{"bot"}, FromOrg: true,

@@ -84,6 +84,10 @@ spec:
             - --bot-token-service={{ include "garam-connector.serviceName" . }}
             - --bot-token-audience={{ include "garam-connector.audience" . }}
             - --trust-configmap={{ include "garam-connector.trustConfigMap" . }}
+            {{- with $c.usage.senders }}
+            - --usage-senders={{ include "garam-connector.usageSenders" $ }}
+            - --usage-audience={{ required "connector.usage.audience is required where connector.usage.senders is set" $c.usage.audience }}
+            {{- end }}
             {{- if include "garam-connector.workspacesOn" . }}
             {{- with .Values.workspaces }}
             - --workspace-namespace={{ .namespace }}
@@ -250,6 +254,18 @@ spec:
       ports:
         - protocol: TCP
           port: {{ include "garam-connector.botTokenPort" . }}
+    {{- range .Values.connector.usage.senders }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "each connector.usage.senders entry needs namespace" .namespace }}
+          podSelector:
+            matchLabels:
+              {{- required "each connector.usage.senders entry needs podLabels" .podLabels | toYaml | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ include "garam-connector.botTokenPort" $ }}
+    {{- end }}
   egress:
     {{- if not $garam }}
     {{- else if .Values.proxy.url }}

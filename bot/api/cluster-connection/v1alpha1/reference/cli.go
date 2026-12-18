@@ -40,6 +40,7 @@ const usage = `usage: cluster-connection-reference --dir DIR <subcommand> [argum
   revoke-key GRN KID
   delete-cluster GRN
   expire-cursors GRN
+  usage GRN
 `
 
 // Main runs one subcommand: serve, or a fixture subcommand printing its answer as JSON. It answers the
@@ -231,6 +232,7 @@ func runFixture(ctx context.Context, dir, name string, args []string, stdout io.
 func fixtureRequest(name string, args []string) (FixtureRequest, error) {
 	byCluster := map[string]bool{
 		"latest-report": true, "revoke-keys": true, "delete-cluster": true, "expire-cursors": true,
+		"usage": true,
 	}
 	switch {
 	case name == "mint-token":

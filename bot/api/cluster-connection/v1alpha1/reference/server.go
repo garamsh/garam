@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 )
 
 const (
@@ -79,6 +81,8 @@ type cluster struct {
 	purgedThrough int64
 	report        *Report
 	lastContactAt time.Time
+	// usage are the egress gateway events kept for the record, once each by source and id (REP-14).
+	usage map[usageKey]connection.UsageEvent
 	// trustPolicy is the trusted signers the record's organization keeps (DECL-17), nil where it keeps
 	// none. The reference server keeps it on the record, as it keeps nothing of an organization apart.
 	trustPolicy json.RawMessage

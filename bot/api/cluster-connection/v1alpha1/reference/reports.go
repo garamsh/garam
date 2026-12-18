@@ -1,11 +1,14 @@
 package reference
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"regexp"
 	"slices"
 	"time"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 )
 
 // maxReportBytes is REP-6's bound.
@@ -28,6 +31,11 @@ type Report struct {
 	Objects      []ReportedObject     `json:"objects"`
 	// ObjectsOmitted is REP-6's degraded form: how many own objects a report over 4 MiB leaves out.
 	ObjectsOmitted *int `json:"objectsOmitted,omitempty"`
+	// Usage is REP-14's egress gateway events, which this server keeps apart, once each by source and id,
+	// and not with the report.
+	Usage []connection.UsageEvent `json:"usage,omitempty"`
+	// UsageDropped is the events the client dropped since the last report accepted (REP-14).
+	UsageDropped *int `json:"usageDropped,omitempty"`
 }
 
 // ReportConnector is a report's connector member.
@@ -93,6 +101,11 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) error {
 	if err := checkReport(report); err != nil {
 		return err
 	}
+	usage, err := connection.CheckUsage(report.Usage)
+	if err != nil {
+		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
+	}
+	report.Usage = nil
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -103,6 +116,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) error {
 	// REP-5: the last report accepted is kept, whatever its observedAt.
 	kept := s.placedOn(c.grn, report)
 	c.report = &kept
+	s.keepUsage(c, usage)
 	s.resendTombstones(c, kept)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
@@ -129,6 +143,8 @@ func checkReport(report Report) error {
 	case len(report.Connector.TrustPolicy) > 0 &&
 		(report.Connector.TrustPolicyAccess == "" || report.Connector.TrustPolicyAccess == "none"):
 		return invalid("REP-13: connector.trustPolicy is sent with no access to read it")
+	case report.UsageDropped != nil && *report.UsageDropped < 1:
+		return invalid("REP-14: usageDropped is 1 or more")
 	case report.ObjectsOmitted != nil && (*report.ObjectsOmitted < 1 || len(report.Objects) > 0):
 		return invalid("REP-6: objectsOmitted is 1 or more, and a report that carries it carries no object")
 	case report.Connector.Namespaces == nil || report.Declarations == nil || report.Objects == nil:
@@ -208,5 +224,92 @@ func (s *Server) latestReport(grn GRN) (LatestReport, error) {
 		contact := c.lastContactAt
 		answer.LastContactAt = &contact
 	}
+	return answer, nil
+}
+
+// usageKey is what REP-14 keeps an event once by.
+type usageKey struct {
+	source, id string
+}
+
+// keepUsage keeps each event of a Bot declaration placed on c once by its source and id, and ignores
+// the rest (REP-14, REP-8). The caller holds s.mu.
+func (s *Server) keepUsage(c *cluster, usage []connection.UsageEvent) {
+	for _, e := range usage {
+		d, ok := s.declarations[e.Data.DeclarationID]
+		if !ok || d.cluster != c.grn || !isBot(d.object) {
+			continue
+		}
+		key := usageKey{e.Source, e.ID}
+		if _, kept := c.usage[key]; kept {
+			continue
+		}
+		if c.usage == nil {
+			c.usage = map[usageKey]connection.UsageEvent{}
+		}
+		c.usage[key] = e
+	}
+}
+
+func isBot(object json.RawMessage) bool {
+	var o struct {
+		Kind string `json:"kind"`
+	}
+	return json.Unmarshal(object, &o) == nil && o.Kind == "Bot"
+}
+
+// UsageTotal is one line of the fixture's usage answer: what the events kept for one Bot, route and
+// model sum to.
+type UsageTotal struct {
+	DeclarationID string `json:"declarationId"`
+	Route         string `json:"route"`
+	Model         string `json:"model"`
+	Requests      int64  `json:"requests"`
+	InputTokens   int64  `json:"inputTokens"`
+	OutputTokens  int64  `json:"outputTokens"`
+	Refused       int64  `json:"refused"`
+	Limits        int64  `json:"limits"`
+}
+
+// UsageAnswer is the fixture's usage answer.
+type UsageAnswer struct {
+	Cluster GRN          `json:"cluster"`
+	Usage   []UsageTotal `json:"usage"`
+}
+
+func (s *Server) usageOf(grn GRN) (UsageAnswer, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.clusters[grn]
+	if !ok {
+		return UsageAnswer{}, errNoCluster
+	}
+	type line struct{ declaration, route, model string }
+	sums := map[line]*UsageTotal{}
+	for _, e := range c.usage {
+		k := line{e.Data.DeclarationID, e.Data.Route, e.Data.Model}
+		t := sums[k]
+		if t == nil {
+			t = &UsageTotal{DeclarationID: k.declaration, Route: k.route, Model: k.model}
+			sums[k] = t
+		}
+		switch e.Type {
+		case connection.UsageTypeLLMUsage:
+			t.Requests += e.Data.Requests
+			t.InputTokens += e.Data.InputTokens
+			t.OutputTokens += e.Data.OutputTokens
+			t.Refused += e.Data.Refused
+		case connection.UsageTypeLLMLimit:
+			t.Limits++
+		}
+	}
+	answer := UsageAnswer{Cluster: grn, Usage: []UsageTotal{}}
+	for _, t := range sums {
+		answer.Usage = append(answer.Usage, *t)
+	}
+	slices.SortFunc(answer.Usage, func(a, b UsageTotal) int {
+		return cmp.Or(cmp.Compare(a.DeclarationID, b.DeclarationID), cmp.Compare(a.Route, b.Route),
+			cmp.Compare(a.Model, b.Model))
+	})
 	return answer, nil
 }

@@ -26,6 +26,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -38,6 +39,7 @@ import (
 	kubeobjects "github.com/garamsh/garam/bot/operator/internal/declaration/kube"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
+	"github.com/garamsh/garam/bot/operator/internal/usage"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	workspacekube "github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
 )
@@ -64,6 +66,8 @@ type options struct {
 	botTokenService  string
 	botTokenAudience string
 	trustConfigMap   string
+	usageSenders     string
+	usageAudience    string
 	workspaces       workspaceOptions
 }
 
@@ -103,6 +107,11 @@ func main() {
 	flag.StringVar(&o.trustConfigMap, "trust-configmap", "garam-connector-trust",
 		"The ConfigMap in the release namespace the serving certificates are published to, under "+trustKey+
 			". The chart creates it empty.")
+	flag.StringVar(&o.usageSenders, "usage-senders", "",
+		"Comma-separated <namespace>/<name> ServiceAccounts of the egress gateways whose LLM usage and limit "+
+			"events the connector takes and reports (operator ADR 0119). Empty, it takes none.")
+	flag.StringVar(&o.usageAudience, "usage-audience", usage.DefaultAudience,
+		"The audience a usage sender's projected ServiceAccount token names.")
 	o.workspaces.register(flag.CommandLine)
 	flag.Parse()
 	o.workspaces.visit(flag.CommandLine)
@@ -136,6 +145,9 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	case connection.TrustPolicyAccessNone, connection.TrustPolicyAccessRead, connection.TrustPolicyAccessWrite:
 	default:
 		return fmt.Errorf("--trust-policy-access is %q, and must be none, read or write", o.trustPolicy)
+	}
+	if _, err := usageSenders(o.usageSenders); err != nil {
+		return err
 	}
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
@@ -203,7 +215,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {
 		env := garamEnv{http: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
-			release: release, log: log}
+			release: release, log: log, keys: botkube.Keys{Kube: kube}}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -265,6 +277,8 @@ type garamEnv struct {
 	rest    *rest.Config
 	release workspaceaccess.Release
 	log     *slog.Logger
+	// keys verify the usage senders' tokens.
+	keys bottoken.Keys
 }
 
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
@@ -285,6 +299,16 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	env.log.Info("connected", "cluster", connection.Cluster())
+	senders, err := usageSenders(o.usageSenders)
+	if err != nil {
+		return err
+	}
+	var buffer *usage.Buffer
+	var reported declaration.Usage
+	if len(senders) > 0 {
+		buffer = usage.NewBuffer()
+		reported = buffer
+	}
 	declarations := declaration.NewService(declaration.Config{
 		BaseURL:           o.garamURL,
 		HTTP:              connection.Client(),
@@ -295,6 +319,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		TrustPolicyAccess: o.trustPolicy,
 		Version:           version,
 		Objects:           env.objects,
+		Usage:             reported,
 		Log:               env.log,
 	})
 	tokens.Record = string(connection.Cluster())
@@ -303,6 +328,18 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	tokens.TokenURL = connection.TokenURL
 	tokens.Actor = connection.Token
 	tokens.Invalidate = connection.Invalidate
+	if buffer != nil {
+		dynamicClient, err := dynamic.NewForConfig(env.rest)
+		if err != nil {
+			return fmt.Errorf("build the workspaces' client: %w", err)
+		}
+		receiver := usageReceiver(o, o.workspaces, usageEnv{
+			kube: env.kube, dynamic: dynamicClient, keys: env.keys, release: env.release,
+			declarations: declarations, buffer: buffer, log: env.log,
+		}, senders)
+		tokens.Beside = besideWithUsage(tokens.Beside, receiver)
+		env.log.Info("the egress gateways' usage is taken", "senders", senders)
+	}
 	channel, err := liveChannel(o.workspaces, liveChannelEnv{
 		rest: env.rest, release: env.release, declarations: declarations, baseURL: o.garamURL, garam: env.http,
 		token: connection.Token, invalidate: connection.Invalidate,

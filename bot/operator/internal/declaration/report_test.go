@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1/reference"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 )
@@ -91,7 +92,7 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 
 	report := h.lastReport(carries("a", "cluster-made", "gone"))
 	assert.Equal(t, map[string]any{"version": version, "mode": "apply", "namespaces": []any{watched},
-		"claimedElsewhere": []any{other}}, report["connector"])
+		"claimedElsewhere": []any{other}, "trustPolicyAccess": connection.TrustPolicyAccessNone}, report["connector"])
 	assert.Equal(t, map[string]string{poolA: "applied", "pool-n": "namespaceNotWatched"}, outcomes(report))
 	assert.NotEmpty(t, report["observedAt"])
 	objects := reportedObjects(report)

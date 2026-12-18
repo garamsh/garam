@@ -4221,6 +4221,36 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bot-model-usage:
+    get:
+      operationId: getBotModelUsage
+      tags: [bot]
+      summary: Read the model usage of the organization's bots this month. Requires the `member` role.
+      description: >-
+        Each of the organization's bots' calls to models this calendar
+        month (UTC), per model route and model, as the egress gateway of
+        the cluster the bot runs on counted them and the cluster's
+        connector reported them (garam#3103, cluster-connection REP-14).
+        The counts are display data: garam sets no limit on them, and a
+        limit the gateway reached is its route's. Authorized as
+        `iam:bot.read` on the organization.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The month's model usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotModelUsageMonth'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/availability:
     get:
       operationId: getBotAvailability
@@ -12400,6 +12430,65 @@ components:
               bot:
                 type: string
                 description: The GRN of the bot the notice names.
+    BotModelUsageMonth:
+      type: object
+      description: An organization's month of its bots' model usage (garam#3103).
+      required: [period, models]
+      properties:
+        period:
+          type: string
+          format: date
+          description: The first day of the month, UTC.
+        models:
+          type: array
+          description: >-
+            One item per bot, model route and model that had a call or a
+            limit this month, by bot GRN and then route and model.
+          items:
+            $ref: '#/components/schemas/BotModelUsage'
+    BotModelUsage:
+      type: object
+      description: >-
+        A bot's month of calls to one model through one model route, as
+        its cluster's egress gateway counted them (garam#3103).
+      required: [bot, route, model, requests, inputTokens, outputTokens, refused, limits]
+      properties:
+        bot:
+          type: string
+          description: The bot's GRN.
+        route:
+          type: string
+          description: The name of the model route the calls went through, display data.
+        model:
+          type: string
+          description: The model the calls named, display data.
+        requests:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The calls the gateway passed.
+        inputTokens:
+          type: integer
+          format: int64
+          minimum: 0
+        outputTokens:
+          type: integer
+          format: int64
+          minimum: 0
+        refused:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The calls the gateway refused under a limit.
+        limits:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many times the gateway reported reaching a limit of the route.
+        lastLimitAt:
+          type: string
+          format: date-time
+          description: When the gateway last reported reaching a limit, where it did this month.
     BotAvailability:
       type: object
       description: >-

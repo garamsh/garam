@@ -37,7 +37,37 @@ type report struct {
 	Objects      []reportedObject `json:"objects"`
 	// ObjectsOmitted is REP-6's degraded form: the own objects left out of a report that would be over 4 MiB.
 	ObjectsOmitted int `json:"objectsOmitted,omitempty"`
+	// Usage and UsageDropped are REP-14's: the egress gateway's events no accepted report carried, and
+	// how many were dropped since the last one. The degraded form keeps them.
+	Usage        []connection.UsageEvent `json:"usage,omitempty"`
+	UsageDropped int                     `json:"usageDropped,omitempty"`
 }
+
+// Usage hands the reports the egress gateway's events the connector took (REP-14).
+type Usage interface {
+	// Pending answers the events no accepted report carried, oldest first and at most max, the number
+	// dropped since the last accepted report, and the mark Taken takes back.
+	Pending(max int) ([]connection.UsageEvent, int, UsageMark)
+	// Taken forgets the events and the drops a report carried, once garam accepted it (204).
+	Taken(mark UsageMark)
+	// Changed is signalled when an event is taken or dropped: a change the client observed (REP-4).
+	Changed() <-chan struct{}
+}
+
+// UsageMark names what one report carried of Usage: the events up to Through and Dropped drops.
+type UsageMark struct {
+	Through int64
+	Dropped int
+}
+
+// pendingUsage is what the next report carries of Usage.
+type pendingUsage struct {
+	events  []connection.UsageEvent
+	dropped int
+	mark    UsageMark
+}
+
+func (p pendingUsage) any() bool { return len(p.events) > 0 || p.dropped > 0 }
 
 type reportConnector struct {
 	Version          string             `json:"version"`
@@ -86,6 +116,10 @@ func (s *service) reports(ctx context.Context) error {
 	var notBefore time.Time
 	wait := firstBackoff
 	held := false
+	var usageChanged <-chan struct{}
+	if s.cfg.Usage != nil {
+		usageChanged = s.cfg.Usage.Changed()
+	}
 	for {
 		next := due
 		if held {
@@ -99,6 +133,11 @@ func (s *service) reports(ctx context.Context) error {
 			if s.cfg.Now().Before(notBefore) {
 				continue
 			}
+		case <-usageChanged:
+			held = true
+			if s.cfg.Now().Before(notBefore) {
+				continue
+			}
 		case <-s.cfg.After(max(next.Sub(s.cfg.Now()), 0)):
 		}
 		now := s.cfg.Now()
@@ -106,16 +145,21 @@ func (s *service) reports(ctx context.Context) error {
 			sent = nil
 		}
 		status, ok := s.Status()
-		if !ok || (sent != nil && sameView(*sent, status)) {
+		usage := s.pendingUsage()
+		if !ok || (sent != nil && sameView(*sent, status) && !usage.any()) {
 			held = false
 			continue
 		}
-		err := s.send(ctx, status)
+		err := s.send(ctx, status, usage)
 		// T-6's waits run from the answer, not from the send.
 		answered := s.cfg.Now()
 		var refused *unanswered
 		switch {
 		case err == nil, errors.Is(err, errReportTooLarge):
+			if err == nil && usage.any() {
+				// REP-14: an event a report garam accepted carried is not sent again.
+				s.cfg.Usage.Taken(usage.mark)
+			}
 			if err != nil {
 				// REP-6: reported, and declarations go on being applied. The next change is reported again.
 				s.cfg.Log.Error("the report is too large for garam; it is sent again when the view changes",
@@ -153,17 +197,28 @@ func sameView(a, b Status) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// send posts status as one report.
-func (s *service) send(ctx context.Context, status Status) error {
+// pendingUsage is what the next report carries of the egress gateway's events, none without Usage.
+func (s *service) pendingUsage() pendingUsage {
+	if s.cfg.Usage == nil {
+		return pendingUsage{}
+	}
+	events, dropped, mark := s.cfg.Usage.Pending(connection.MaxUsagePerReport)
+	return pendingUsage{events: events, dropped: dropped, mark: mark}
+}
+
+// send posts status, with usage, as one report.
+func (s *service) send(ctx context.Context, status Status, usage pendingUsage) error {
 	ctx, cancel := context.WithTimeout(ctx, reportTimeout)
 	defer cancel()
-	body, err := json.Marshal(s.reportOf(status))
+	full := s.reportOf(status)
+	full.Usage, full.UsageDropped = usage.events, usage.dropped
+	body, err := json.Marshal(full)
 	if err != nil {
 		return fmt.Errorf("encode the report: %w", err)
 	}
 	if len(body) > largestReport {
 		// REP-6: the degraded form keeps the outcomes and names how many objects it leaves out.
-		degraded := s.reportOf(status)
+		degraded := full
 		degraded.Objects, degraded.ObjectsOmitted = []reportedObject{}, len(status.Objects)
 		if body, err = json.Marshal(degraded); err != nil {
 			return fmt.Errorf("encode the degraded report: %w", err)

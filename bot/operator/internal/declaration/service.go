@@ -42,8 +42,10 @@ type Config struct {
 	// TrustPolicyAccess is the right the chart gave the connector on the cluster's TrustPolicy: none,
 	// read or write (REP-13). Empty is none.
 	TrustPolicyAccess string
-	Objects           Objects
-	Log               *slog.Logger
+	// Usage, where set, hands each report the egress gateway's events the connector took (REP-14).
+	Usage   Usage
+	Objects Objects
+	Log     *slog.Logger
 	// Now, Sleep and After default to the clock, a timer and time.After.
 	Now   func() time.Time
 	Sleep func(ctx context.Context, d time.Duration) error

@@ -111,21 +111,26 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 `POST /cluster-connection/v1alpha1/clusters/self/reports`
 
-- **REP-1.** A report is the client's whole view, never a delta. It carries:
+- **REP-1.** A report is the client's whole view, never a delta, but for its `usage` (REP-14). It carries:
   - `observedAt`, when the client observed the view;
   - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, the watched namespaces it found `claimedElsewhere`, where it read them its cluster's `definitions` (REP-12), and its `trustPolicyAccess` with, where it read one, its cluster's `trustPolicy` (REP-13);
   - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid`, `namespaceNotWatched` or `refused`, with the generation and a message;
-  - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release.
+  - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release;
+  - where the client takes its cluster's egress gateway's events, `usage`, the events no accepted report carried yet (REP-14).
 - **REP-2.** Each object carries `apiVersion`, `kind`, `namespace`, `name`, `uid`, `owner`, `generation` and `status`. A garam-owned object also carries its `declarationId` and `orphaned`. A cluster-owned object also carries its `spec`.
 - **REP-3.** A report MUST NOT carry a Secret, a ConfigMap, or any object of a kind that is not declared. A secret is named only as DECL-8 names it.
 - **REP-4.** The client MUST send a report within 10 seconds of a change it observed, and at least every 5 minutes. It MUST NOT send a report while an earlier one is unanswered, unless it has given that request up.
 - **REP-5.** The server answers 204 to a report it accepts. It keeps the report it accepted last, whatever its `observedAt`: `observedAt` is the client's clock, which a replacement Pod may have set behind its predecessor's, and orders nothing. It records the time of every authenticated request as the record's `lastContactAt`.
-- **REP-6.** A body over 4 MiB MAY be answered 413 `report_too_large`. The client then reports the error and goes on applying declarations. A client whose report, in the form REP-1 gives, would be over 4 MiB MUST send the degraded form instead: the same report with `objects` empty and `objectsOmitted` the number of own objects it left out, a whole number of 1 or more. The server MUST accept a degraded report as it accepts any report, and MUST NOT take it as a statement that an object is absent; the objects it names none of are unknown, not gone. A server MUST refuse, with 400 `invalid_request`, a report that carries `objectsOmitted` with any object. A degraded report that is still over 4 MiB is answered and handled as the first sentence says.
+- **REP-6.** A body over 4 MiB MAY be answered 413 `report_too_large`. The client then reports the error and goes on applying declarations. A client whose report, in the form REP-1 gives, would be over 4 MiB MUST send the degraded form instead: the same report with `objects` empty and `objectsOmitted` the number of own objects it left out, a whole number of 1 or more, and its `usage` as it was. The server MUST accept a degraded report as it accepts any report, and MUST NOT take it as a statement that an object is absent; the objects it names none of are unknown, not gone. A server MUST refuse, with 400 `invalid_request`, a report that carries `objectsOmitted` with any object. A degraded report that is still over 4 MiB is answered and handled as the first sentence says.
 - **REP-7.** A report is untrusted input. The server MUST refuse, with 400 `invalid_request`, a report carrying an object of a kind that is not declared, or a Secret or ConfigMap.
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 is the one exception.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, and REP-13 of release 0.11.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, and REP-14 of release 0.12.0.
+
+Release 0.12.0 (garamsh/garam#3103, garam-bot-operator ADR 0119):
+
+- **REP-14, added members.** A report may carry `usage`, the egress gateway's usage and limit events the client took and no accepted report carried, and `usageDropped`. They are the one part of a report that is not the whole view (REP-1). A server of 0.11.0 or earlier ignores both (T-4), so its 204 drops the events: a client that sends `usage` to such a server loses them, and loses nothing else. A server of 0.12.0 reads a report without `usage`, a client of 0.11.0 or earlier's among them, as one that took no event.
 
 Release 0.11.0 (garamsh/garam#3054, garam-bot-operator ADR 0116):
 
@@ -184,6 +189,15 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 - **REP-13.** A client SHOULD send `connector.trustPolicyAccess`, the right its installer gave it on its cluster's `TrustPolicy` (DECL-17): `none`, `read` (read alone) or `write` (read, create and update). Where it is `read` or `write` and the cluster holds a `TrustPolicy` named `default`, the client SHOULD also send that policy's `spec` as `connector.trustPolicy`, as it read it, and MUST leave the member out otherwise.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `trustPolicyAccess` is not one of the three, or that carries `trustPolicy` with an access of `none` or none sent.
   - A server MUST read a report without `trustPolicyAccess` as `none`. It MAY read the access to decide whether the organization's setting can reach this cluster, and to say so where the setting is shown. It MUST treat `trustPolicy` as display data (REP-9): the cluster's policy is its administrator's, shown as the policy in force, and never taken as the organization's setting.
+
+- **REP-14.** A client MAY take its cluster's egress gateway's events (garamsh/sluice ADR 0006) and report them in `usage`. Each item is one CloudEvent the gateway sent, carrying its `id`, `source`, `type` and `time` as they came and, as `data`, the event's `data` with its workspace named as the Bot it runs:
+  - `type` is `sh.garam.sluice.llm.usage`, a workspace's use of one model route for one model in one minute, or `sh.garam.sluice.llm.limit`, a request the gateway refused at one of the route's limits. These are the types of the gateway's release the client takes events from, as it names them.
+  - `data` carries `declarationId`, the declaration identifier of the garam-owned Bot whose workspace the event names; `route`, the name of the model route (the gateway's secret) the request went through; and `model`. A usage event's `data` also carries `requests`, `inputTokens`, `outputTokens` and `refused`, whole numbers of 0 or more; a limit event's carries `limit`, `requestsPerMinute` or `tokensPerDay`, and `retryAfter`.
+  - The client MUST send only an event whose workspace it resolved to a garam-owned Bot of its own record that it applied from a declaration it holds, and MUST NOT send an event it could not resolve. It MUST NOT send more than 1000 items in one report, oldest first.
+  - Once the server answers 204 to a report, the client MUST NOT send again an event that report carried. After any other answer, or none, it sends those events again in a later report. An event it took is a change it observed (REP-4).
+  - A client that holds events it has not yet sent MAY bound them, dropping the oldest. It then sends `usageDropped`, the number it dropped since the last report the server accepted, a whole number of 1 or more, and starts that count again at the 204.
+  - A server MUST refuse, with 400 `invalid_request`, a report whose `usage` holds more than 1000 items, an item missing `id`, `source`, `type` or `time`, or an item of a type this rule names whose `data` is missing or misses `declarationId`, `route` or `model`, carries a count below 0, or names a `limit` this rule does not name. It MUST ignore an item of a type it does not know, and an item whose `declarationId` is not a Bot declaration placed on the reporting record (REP-8).
+  - A server MUST keep an event of the record at most once by its `source` and `id`: an event it kept and receives again, in the same report or another, changes nothing. It MAY show the events, and MUST treat `route` and `model` as display data (REP-9).
 
 ## Compatibility
 

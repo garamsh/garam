@@ -2487,6 +2487,41 @@ type BotMailList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
+// BotModelUsage A bot's month of calls to one model through one model route, as its cluster's egress gateway counted them (garam#3103).
+type BotModelUsage struct {
+	// Bot The bot's GRN.
+	Bot         string `json:"bot"`
+	InputTokens int64  `json:"inputTokens"`
+
+	// LastLimitAt When the gateway last reported reaching a limit, where it did this month.
+	LastLimitAt *time.Time `json:"lastLimitAt,omitempty"`
+
+	// Limits How many times the gateway reported reaching a limit of the route.
+	Limits int64 `json:"limits"`
+
+	// Model The model the calls named, display data.
+	Model        string `json:"model"`
+	OutputTokens int64  `json:"outputTokens"`
+
+	// Refused The calls the gateway refused under a limit.
+	Refused int64 `json:"refused"`
+
+	// Requests The calls the gateway passed.
+	Requests int64 `json:"requests"`
+
+	// Route The name of the model route the calls went through, display data.
+	Route string `json:"route"`
+}
+
+// BotModelUsageMonth An organization's month of its bots' model usage (garam#3103).
+type BotModelUsageMonth struct {
+	// Models One item per bot, model route and model that had a call or a limit this month, by bot GRN and then route and model.
+	Models []BotModelUsage `json:"models"`
+
+	// Period The first day of the month, UTC.
+	Period openapi_types.Date `json:"period"`
+}
+
 // BotOffer What a registration hands over, the bot's SOUL and how its owner's PC isolates it, and nothing else of the bot.
 type BotOffer struct {
 	Isolation BotIsolation `json:"isolation"`
@@ -7239,6 +7274,13 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBotModelUsage Read the model usage of the organization's bots this month. Requires the `member` role.
+	//
+	// Each of the organization's bots' calls to models this calendar month (UTC), per model route and model, as the egress gateway of the cluster the bot runs on counted them and the cluster's connector reported them (garam#3103, cluster-connection REP-14). The counts are display data: garam sets no limit on them, and a limit the gateway reached is its route's. Authorized as `iam:bot.read` on the organization.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bot-model-usage (the `GetBotModelUsage` operationId).
+	GetBotModelUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
@@ -11027,6 +11069,23 @@ func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid
 // Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAuditRecordsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBotModelUsage Read the model usage of the organization's bots this month. Requires the `member` role.
+//
+// Each of the organization's bots' calls to models this calendar month (UTC), per model route and model, as the egress gateway of the cluster the bot runs on counted them and the cluster's connector reported them (garam#3103, cluster-connection REP-14). The counts are display data: garam sets no limit on them, and a limit the gateway reached is its route's. Authorized as `iam:bot.read` on the organization.
+//
+// Corresponds with GET /v1/orgs/{org}/bot-model-usage (the `GetBotModelUsage` operationId).
+func (c *Client) GetBotModelUsage(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotModelUsageRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -18754,6 +18813,40 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBotModelUsageRequest constructs an http.Request for the GetBotModelUsage method
+func NewGetBotModelUsageRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bot-model-usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -30525,6 +30618,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecordsWithResponse(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*ListAuditRecordsResponse, error)
 
+	// GetBotModelUsageWithResponse Read the model usage of the organization's bots this month. Requires the `member` role.
+	//
+	// Each of the organization's bots' calls to models this calendar month (UTC), per model route and model, as the egress gateway of the cluster the bot runs on counted them and the cluster's connector reported them (garam#3103, cluster-connection REP-14). The counts are display data: garam sets no limit on them, and a limit the gateway reached is its route's. Authorized as `iam:bot.read` on the organization.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bot-model-usage (the `GetBotModelUsage` operationId).
+	GetBotModelUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetBotModelUsageResponse, error)
+
 	// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
@@ -36463,6 +36565,75 @@ func (r ListAuditRecordsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotModelUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotModelUsageMonth
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotModelUsageResponse) GetJSON200() *BotModelUsageMonth {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetBotModelUsageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetBotModelUsageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetBotModelUsageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetBotModelUsageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotModelUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotModelUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotModelUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotModelUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53478,6 +53649,21 @@ func (c *ClientWithResponses) ListAuditRecordsWithResponse(ctx context.Context, 
 	return ParseListAuditRecordsResponse(rsp)
 }
 
+// GetBotModelUsageWithResponse Read the model usage of the organization's bots this month. Requires the `member` role.
+//
+// Each of the organization's bots' calls to models this calendar month (UTC), per model route and model, as the egress gateway of the cluster the bot runs on counted them and the cluster's connector reported them (garam#3103, cluster-connection REP-14). The counts are display data: garam sets no limit on them, and a limit the gateway reached is its route's. Authorized as `iam:bot.read` on the organization.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bot-model-usage (the `GetBotModelUsage` operationId).
+func (c *ClientWithResponses) GetBotModelUsageWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetBotModelUsageResponse, error) {
+	rsp, err := c.GetBotModelUsage(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotModelUsageResponse(rsp)
+}
+
 // ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 //
 // A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
@@ -60501,6 +60687,60 @@ func ParseListAuditRecordsResponse(rsp *http.Response) (*ListAuditRecordsRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotModelUsageResponse parses an HTTP response from a GetBotModelUsageWithResponse call
+func ParseGetBotModelUsageResponse(rsp *http.Response) (*GetBotModelUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotModelUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotModelUsageMonth
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

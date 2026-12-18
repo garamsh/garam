@@ -143,6 +143,8 @@ func newTestAccess(t *testing.T, log *bytes.Buffer) (*accessServer, *onePlace, *
 		Places: place, Origin: testOrigin, Logger: slog.New(slog.NewTextHandler(log, nil)),
 		Workspaces: []WorkspaceProvider{{Name: "container", Provider: provider, Images: map[string]string{
 			"claude-code": "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+			"opencode":    "registry.example/opencode@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+			"antigravity": "registry.example/antigravity@sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		}}},
 	})
 	require.NoError(t, err)

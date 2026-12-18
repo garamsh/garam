@@ -336,6 +336,8 @@ test("labels each use as kept outside the bot wherever it works, and explains th
     name: "Kept outside the bot",
   });
   expect(within(key).queryByRole("note")).toBeNull();
+  // No bot here runs on a harness that cannot take a model key.
+  expect(within(key).queryByText(/cannot be given a model key/)).toBeNull();
   fireEvent.click(label);
   expect(within(key).getByRole("note").textContent).toMatch(
     /stand-in value.*tricked cannot send it out/,
@@ -390,6 +392,35 @@ test("shows where each Claude bot's login lives, and no value", async () => {
     "AdaInside the isolated bot",
     "BoOn this PC as isTurn on mvmd to isolate it",
   ]);
+});
+
+test("says on a model key which bots cannot be given one", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        participants: async () => [
+          { ...PEOPLE[0], harness: "antigravity" },
+          PEOPLE[1],
+        ],
+        secrets: async () => [
+          { ...CLAUDE_KEY, uses: [] },
+          { ...STRIPE, uses: [] },
+        ],
+      }}
+    />,
+  );
+
+  const key = await screen.findByRole("article", { name: "Claude key" });
+  const note = await within(key).findByText(/cannot be given a model key/);
+  expect(note.textContent).toMatch(
+    /Antigravity signs in with a Google login alone.*Ada cannot be given a model key/,
+  );
+
+  // A secret that is not a model key says nothing of it.
+  const stripe = screen.getByRole("article", { name: "Stripe" });
+  expect(within(stripe).queryByText(/cannot be given a model key/)).toBeNull();
 });
 
 test("adds a model key with its provider, allowed models and limits", async () => {

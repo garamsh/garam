@@ -3,6 +3,7 @@ package daemon
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
@@ -13,11 +14,26 @@ import (
 const modelKeyLife = 10 * 60
 
 // harnessModels is the model API each harness reaches its model at with an API key: the provider of
-// the model keys the PC's egress gateway puts in that it takes. A harness not named here runs on the
-// owner's login alone.
+// the model keys the PC's egress gateway puts in that it takes. A harness not named here reaches its
+// model by the owner's login alone, except opencode, whose model names the API it reaches at.
 var harnessModels = map[string]string{
 	"claude-code": "anthropic",
 	"codex":       "openai",
+}
+
+// gatewayProvider answers the model API of the model keys the PC's egress gateway takes for c's
+// Bot, and false where it takes none: the provider the harness names, except opencode, whose model
+// names the provider it reaches, provider/model (MODEL-1), taken where the provider is one of the
+// two the desktop gives model keys for.
+func gatewayProvider(c caller) (string, bool) {
+	if provider, ok := harnessModels[c.bot.Harness]; ok {
+		return provider, true
+	}
+	if c.bot.Harness != "opencode" {
+		return "", false
+	}
+	provider, _, ok := strings.Cut(c.bot.Model, "/")
+	return provider, ok && (provider == "anthropic" || provider == "openai")
 }
 
 // gatewayModel answers the model key the PC's egress gateway puts in for the Bot of c in t's
@@ -28,7 +44,7 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 	if t.provider == nil || t.provider.EgressGateway == "" || c.bot.Subscription {
 		return egresssocket.Model{}, false, nil
 	}
-	provider, ok := harnessModels[c.bot.Harness]
+	provider, ok := gatewayProvider(c)
 	if !ok {
 		return egresssocket.Model{}, false, nil
 	}

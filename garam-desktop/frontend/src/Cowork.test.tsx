@@ -18,6 +18,7 @@ import {
   TodoStatus,
 } from "./cowork";
 import { LanguageProvider } from "./i18n";
+import type { LiveEditor } from "./liveEditor";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 afterEach(() => {
@@ -288,6 +289,36 @@ test("a canvas, as a document drawn on this PC became, is drawn and not shown as
   fireEvent.click(await tree().findByRole("button", { name: "Sketch" }));
   expect(await screen.findByText("This canvas can’t be read.")).toBeTruthy();
   expect(screen.getByText("not a canvas").tagName).toBe("PRE");
+});
+
+test("a page edited live opens its editor and Done sends what is left", async () => {
+  const edits: string[] = [];
+  let closed = 0;
+  const editor: LiveEditor = {
+    text: () => "Live body",
+    replace: (next) => void edits.push(next),
+    onRemote: () => () => undefined,
+    onState: () => () => undefined,
+    close: async () => void closed++,
+    leave: async () => undefined,
+  };
+  show({
+    ...fakeCowork([coworkNode("Notes", NodeType.NodePage, { body: "Old" })]),
+    live: async () => editor,
+  });
+
+  fireEvent.click(await tree().findByRole("button", { name: "Notes" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const box = await screen.findByRole("combobox", { name: "Body" });
+  expect((box as HTMLTextAreaElement).value).toBe("Live body");
+  fireEvent.change(box, { target: { value: "Live body, more" } });
+  expect(edits).toEqual(["Live body, more"]);
+  button("Done");
+
+  await waitFor(() => expect(closed).toBe(1));
+  await waitFor(() =>
+    expect(screen.queryByRole("combobox", { name: "Body" })).toBeNull(),
+  );
 });
 
 test("a page's body links a page with # and mentions with @, and the page linked lists it", async () => {

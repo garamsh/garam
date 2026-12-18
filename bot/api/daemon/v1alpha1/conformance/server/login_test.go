@@ -295,6 +295,29 @@ func loginsTakeOneCode(t *testing.T, harness string) {
 	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, repeated.code, "a session takes one code (LOGIN-6)")
 }
 
+// loginsSayWhetherTheyTakeACode holds LOGIN-3 since 0.24.0: a session says whether it takes a pasted
+// code, `true` where its engine's login takes one (LOGIN-6), on the place's own session where it does
+// and else on a Bot's (LOGIN-11). Where the fixture's engine takes no code for the place's own login,
+// that session says it takes none, and a code sent to it is refused (LOGIN-10).
+func loginsSayWhetherTheyTakeACode(t *testing.T, harness string) {
+	session, code := codeSession(t, harness)
+	assert.True(t, session.TakesCode, "a session whose engine's login takes a code says so (LOGIN-3)")
+	require.Equal(t, http.StatusOK, sendCode(t, harness, session.ID, code).status, "the code the session showed ends it (LOGIN-6)")
+	// Control on the place's own session, which waits while the fixture is asked for its code: where
+	// the engine's login takes no code for it, that session says it takes none, a code sent to it is
+	// refused, and it ends by itself at its address (LOGIN-10).
+	own := startSession(t, harness)
+	if fixtureCode(t, harness, "") != "" {
+		finishSession(t, harness, own, false)
+		t.Skip("the fixture's engine takes a code for the place's own login")
+	}
+	assert.False(t, own.TakesCode, "a device sign-in's session takes no code (LOGIN-3, LOGIN-10)")
+	refused := sendCode(t, harness, own.ID, "a-code")
+	assert.Equal(t, http.StatusConflict, refused.status, refused.raw)
+	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, refused.code, "a device sign-in's session takes no code (LOGIN-10)")
+	finishSession(t, harness, own, false)
+}
+
 func loginsRefusedSignInFails(t *testing.T, harness string) {
 	before := loginOf(t, harness)
 	session := startSession(t, harness)

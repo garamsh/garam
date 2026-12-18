@@ -88,6 +88,8 @@ var tests = []suite.Test{
 	{Name: "server/reports/keeps-usage-event-once", Run: keepsUsageEventOnce},
 	{Name: "server/reports/refuses-malformed-usage", Run: refusesMalformedUsage},
 	{Name: "server/reports/ignores-usage-of-foreign-declaration", Run: ignoresUsageOfForeignDeclaration},
+	{Name: "server/reports/keeps-routes", Run: keepsRoutes},
+	{Name: "server/reports/refuses-malformed-routes", Run: refusesMalformedRoutes},
 	{Name: "server/declarations/carries-organizations-trust-policy", Run: carriesOrganizationsTrustPolicy},
 	{Name: "server/transport/ignores-unknown-members", Run: ignoresUnknownMembers},
 	{Name: "server/transport/error-body-shape", Run: errorBodyShape},

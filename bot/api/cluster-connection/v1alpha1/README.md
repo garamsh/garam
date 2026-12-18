@@ -116,17 +116,22 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   - `connector`, with its `version`, its `mode` (`apply` or `reportOnly`), the `namespaces` whose claim names its release, the watched namespaces it found `claimedElsewhere`, where it read them its cluster's `definitions` (REP-12), and its `trustPolicyAccess` with, where it read one, its cluster's `trustPolicy` (REP-13);
   - `declarations`, the outcome of each identifier the client last received: `applied`, `conflict`, `invalid`, `namespaceNotWatched` or `refused`, with the generation and a message;
   - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release;
-  - where the client takes its cluster's egress gateway's events, `usage`, the events no accepted report carried yet (REP-14).
+  - where the client takes its cluster's egress gateway's events, `usage`, the events no accepted report carried yet (REP-14);
+  - where the client can list them, `routes`, every model and API route of its cluster, by name (REP-15).
 - **REP-2.** Each object carries `apiVersion`, `kind`, `namespace`, `name`, `uid`, `owner`, `generation` and `status`. A garam-owned object also carries its `declarationId` and `orphaned`. A cluster-owned object also carries its `spec`.
 - **REP-3.** A report MUST NOT carry a Secret, a ConfigMap, or any object of a kind that is not declared. A secret is named only as DECL-8 names it.
 - **REP-4.** The client MUST send a report within 10 seconds of a change it observed, and at least every 5 minutes. It MUST NOT send a report while an earlier one is unanswered, unless it has given that request up.
 - **REP-5.** The server answers 204 to a report it accepts. It keeps the report it accepted last, whatever its `observedAt`: `observedAt` is the client's clock, which a replacement Pod may have set behind its predecessor's, and orders nothing. It records the time of every authenticated request as the record's `lastContactAt`.
-- **REP-6.** A body over 4 MiB MAY be answered 413 `report_too_large`. The client then reports the error and goes on applying declarations. A client whose report, in the form REP-1 gives, would be over 4 MiB MUST send the degraded form instead: the same report with `objects` empty and `objectsOmitted` the number of own objects it left out, a whole number of 1 or more, and its `usage` as it was. The server MUST accept a degraded report as it accepts any report, and MUST NOT take it as a statement that an object is absent; the objects it names none of are unknown, not gone. A server MUST refuse, with 400 `invalid_request`, a report that carries `objectsOmitted` with any object. A degraded report that is still over 4 MiB is answered and handled as the first sentence says.
+- **REP-6.** A body over 4 MiB MAY be answered 413 `report_too_large`. The client then reports the error and goes on applying declarations. A client whose report, in the form REP-1 gives, would be over 4 MiB MUST send the degraded form instead: the same report with `objects` empty and `objectsOmitted` the number of own objects it left out, a whole number of 1 or more, and its `usage` and `routes` as they were. The server MUST accept a degraded report as it accepts any report, and MUST NOT take it as a statement that an object is absent; the objects it names none of are unknown, not gone. A server MUST refuse, with 400 `invalid_request`, a report that carries `objectsOmitted` with any object. A degraded report that is still over 4 MiB is answered and handled as the first sentence says.
 - **REP-7.** A report is untrusted input. The server MUST refuse, with 400 `invalid_request`, a report carrying an object of a kind that is not declared, or a Secret or ConfigMap.
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
-- **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 is the one exception.
+- **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, and REP-14 of release 0.12.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, and REP-15 of release 0.13.0.
+
+Release 0.13.0 (garamsh/garam#2715, garam root ADR-0341, garam-bot-operator ADR 0120):
+
+- **REP-15, an added member.** A report may carry `routes`. A server of 0.12.0 or earlier ignores it (T-4), and a server of 0.13.0 reads a report without it, a client of 0.12.0 or earlier's among them, as one from a cluster whose routes it does not know.
 
 Release 0.12.0 (garamsh/garam#3103, garam-bot-operator ADR 0119):
 
@@ -198,6 +203,15 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
   - A client that holds events it has not yet sent MAY bound them, dropping the oldest. It then sends `usageDropped`, the number it dropped since the last report the server accepted, a whole number of 1 or more, and starts that count again at the 204.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `usage` holds more than 1000 items, an item missing `id`, `source`, `type` or `time`, or an item of a type this rule names whose `data` is missing or misses `declarationId`, `route` or `model`, carries a count below 0, or names a `limit` this rule does not name. It MUST ignore an item of a type it does not know, and an item whose `declarationId` is not a Bot declaration placed on the reporting record (REP-8).
   - A server MUST keep an event of the record at most once by its `source` and `id`: an event it kept and receives again, in the same report or another, changes nothing. It MAY show the events, and MUST treat `route` and `model` as display data (REP-9).
+- **REP-15.** A client SHOULD send `routes`: every model or API route its cluster's administrator registered, mvmd's cluster-scoped `EgressRoute` (`mvmd.garam.sh/v1alpha1`, mvmd ADR 0175), where it can list them, and MUST leave the member out where it could not, so that a server tells a cluster with no route from one whose routes it does not know. Each item carries:
+  - `name`, the route's name, the name an `EgressPolicy` names it by;
+  - `hosts`, the route's hosts as its spec names them;
+  - `llm`, for a model route alone, with its `provider` and its `allowedModels` as the route's `spec.llm` names them;
+  - `ready`, the route's `Ready` condition: its `status`, `True`, `False` or `Unknown` where no condition is written yet, and its `reason` and `message` as the cluster wrote them.
+
+  An item carries no key, nor where the key is kept: neither the route's `secretRef` nor its `connection`. A route's key never leaves its cluster, and the client never reads it.
+  - A server MUST refuse, with 400 `invalid_request`, a report whose `routes` holds more than 1000 items, an item whose `name` is not a DNS label of at most 63 characters or names the same route as another item, or an item whose `ready.status` is not one of the three.
+  - A server MAY read an item's `name`, `llm` and `ready.status` to offer the route to the record's Bots as an account (interface 1's ACCT-1) and to check a Bot's model against the models it allows, and MUST NOT read them for anything else. It MUST NOT offer a route of a report that does not name it, nor one of another record. `hosts`, `reason` and `message` are display data (REP-9).
 
 ## Compatibility
 
@@ -212,4 +226,3 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 
 - Whether a cluster-owned bot gets a garam identity, and how.
 - An explicit action to adopt or release an object, which changes its owner.
-- Sealed static keys sent to the cluster: the owner's decision of 2026-11-21, item 5, deferred past this version.

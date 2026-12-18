@@ -1,4 +1,4 @@
-# ADR 0339: garam's apps sign in as public OIDC clients by the authorization code with PKCE, and the handoff goes
+# ADR 0340: garam's apps sign in as public OIDC clients by the authorization code with PKCE, and the handoff goes
 
 > Status: accepted; supersedes
 > [ADR-0131](./0131-the-session-cookie-is-host-only-and-the-site-hands-a-sign-in-to-another-app-by-a-one-time-code.md)

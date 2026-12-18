@@ -5,7 +5,7 @@
 > and superseded in part by
 > [ADR-0245](./0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md) (the list of apps
 > is the console alone, and cowork's host is gone) and by
-> [ADR-0339](./0339-garams-apps-sign-in-as-public-oidc-clients-by-the-authorization-code-with-pkce-and-the-handoff-goes.md)
+> [ADR-0340](./0340-garams-apps-sign-in-as-public-oidc-clients-by-the-authorization-code-with-pkce-and-the-handoff-goes.md)
 > (the handoff and its list of apps, which registered OIDC clients replace)
 > Date: 2026-10-30
 

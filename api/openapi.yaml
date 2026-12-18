@@ -49,7 +49,8 @@ info:
     Every path here is under `/v1` except the issuer's
     `/.well-known/openid-configuration`, `/oauth/authorize`,
     `/oauth/jwks`, `/oauth/token` and `/oauth/userinfo`, which stay
-    where OpenID Connect discovery puts them (ADR-0327, ADR-0339). `/v1` is the contract's major version: a change that
+    where OpenID Connect discovery puts them (ADR-0327, ADR-0340).
+    `/v1` is the contract's major version: a change that
     breaks a caller of a `/v1` path is not made under `/v1`. A path
     garam means to remove is first marked deprecated, and from then on
     it answers with `Deprecation: @<unix seconds>` (RFC 9745), the time
@@ -577,7 +578,7 @@ paths:
       summary: Start a sign-in of one of garam's registered clients.
       description: >-
         OpenID Connect's authorization endpoint, under the authorization
-        code flow with PKCE (ADR-0339). Only `response_type` `code` is
+        code flow with PKCE (ADR-0340). Only `response_type` `code` is
         served, `scope` holds `openid`, and `code_challenge_method` is
         `S256`: a request without a challenge, or with `plain`, is
         refused. `client_id` names a client the deployment registered
@@ -698,7 +699,7 @@ paths:
         client is public, so none authenticates: the credential is the
         code with its verifier, the refresh token, or the subject token.
 
-        `authorization_code` (ADR-0339) spends a code `/oauth/authorize`
+        `authorization_code` (ADR-0340) spends a code `/oauth/authorize`
         issued, once, with the same `client_id` and `redirect_uri` and
         the `code_verifier` whose S256 is the code's challenge. A code
         that is unknown, lapsed, already spent, or presented with
@@ -766,7 +767,7 @@ paths:
       tags: [issuer]
       summary: Read who a session's access token signs in.
       description: >-
-        OpenID Connect's UserInfo endpoint (ADR-0339). The access token a
+        OpenID Connect's UserInfo endpoint (ADR-0340). The access token a
         token request answered, presented as `Authorization: Bearer`,
         is read as the session it is, and the answer is that session's
         person: `sub`, equal to the ID token's, and `name`. A token that
@@ -9372,7 +9373,7 @@ components:
       type: object
       description: >-
         The OIDC discovery document of garam as an issuer (ADR-0141,
-        ADR-0339). Every URL is the `issuer` followed by the path the
+        ADR-0340). Every URL is the `issuer` followed by the path the
         operation of this file is served at.
       required: [issuer, authorization_endpoint, jwks_uri, token_endpoint, userinfo_endpoint, grant_types_supported, response_types_supported, response_modes_supported, scopes_supported, code_challenge_methods_supported, subject_types_supported, id_token_signing_alg_values_supported, token_endpoint_auth_methods_supported, claims_supported, authorization_response_iss_parameter_supported]
       properties:
@@ -9486,7 +9487,7 @@ components:
           type: string
     AuthorizationCodeTokenRequest:
       type: object
-      description: RFC 6749's access token request under the authorization code grant, with RFC 7636's verifier (ADR-0339).
+      description: RFC 6749's access token request under the authorization code grant, with RFC 7636's verifier (ADR-0340).
       required: [grant_type, code, redirect_uri, client_id, code_verifier]
       properties:
         grant_type:
@@ -9506,7 +9507,7 @@ components:
           description: 43 to 128 characters of RFC 7636's unreserved set.
     ClientRefreshTokenRequest:
       type: object
-      description: RFC 6749's refresh request of a native client (ADR-0339).
+      description: RFC 6749's refresh request of a native client (ADR-0340).
       required: [grant_type, refresh_token, client_id]
       properties:
         grant_type:
@@ -9522,7 +9523,7 @@ components:
       description: >-
         RFC 6749's successful token response to a registered client,
         with OpenID Connect's `id_token` after an authorization code
-        (ADR-0339).
+        (ADR-0340).
       required: [access_token, token_type, expires_in]
       properties:
         access_token:
@@ -9548,7 +9549,7 @@ components:
           description: The scope granted, space-separated.
     UserInfo:
       type: object
-      description: OpenID Connect's UserInfo response (ADR-0339).
+      description: OpenID Connect's UserInfo response (ADR-0340).
       required: [sub]
       properties:
         sub:
@@ -9617,7 +9618,7 @@ components:
             token endpoint `invalid_client` is a `client_id` no
             registered client has, and `invalid_grant` an authorization
             code or refresh token that is not live for that client or
-            whose verifier does not match (ADR-0339).
+            whose verifier does not match (ADR-0340).
         error_description:
           type: string
         interval:

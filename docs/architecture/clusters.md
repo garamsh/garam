@@ -328,6 +328,21 @@ garam-server's `clusters.md`.
   stay declarations. The server's end is `Accept` in that package;
   garam-server serves the route. The browser API's routes for the
   calls are their own work.
+- **A guest port is previewed at its own subdomain**
+  ([ADR-0343](./adr/0343-a-bot-workspaces-guest-port-is-previewed-at-its-own-subdomain-by-a-member-who-may-read-the-bot-under-a-session-of-that-subdomain-alone.md)),
+  `https://{port}-{sandbox}.preview.<host>/`, `<host>` the deployment's
+  setting, without which there is no preview. A person opens and closes
+  a port on the bot's page (`openBotWorkspacePort`,
+  `closeBotWorkspacePort`, `iam:bot.configure`) and lists them with
+  their addresses (`listBotWorkspacePorts`, `iam:bot.read`); each is the
+  node API's call on the live channel. The preview host answers only in
+  a session of that subdomain, started by a one-time code
+  `openBotWorkspacePortPreview` answers to a person allowed
+  `iam:bot.read`, and asks again at least each minute; nothing opens a
+  port publicly. Neither garam's cookie nor an `Authorization` header
+  reaches the workspace. A preview's WebSocket is v1alpha2's socket
+  call (CH-13), and the connector names the Sandbox on every answer
+  (CH-14), from which garam builds the address and checks the answer.
 - **An organization's app connections are garam-server's**
   ([ADR-0342](./adr/0342-garam-server-keeps-an-organizations-app-connection-tokens-sealed-and-renews-them-in-one-place-and-a-gateway-gets-only-a-short-access-token-for-an-allowed-bot.md)),
   `api/openapi.yaml` tag `connection`. An app the organization signs in

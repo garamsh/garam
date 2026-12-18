@@ -28,6 +28,8 @@ type Target struct {
 	Endpoint  *url.URL
 	Namespace string
 	Name      string
+	// UID is the Sandbox's, named on every answer relayed from it (CH-14).
+	UID string
 }
 
 // Targets resolves a workspace the channel names to its Target, answering ErrUnknownWorkspace for one
@@ -104,6 +106,10 @@ func (h callHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		logged.Error("the node API credential could not be read", "error", err)
 		return
 	}
+	if h.call.Socket {
+		h.socket(w, r, target, token, logged)
+		return
+	}
 	status := 0
 	proxy := &httputil.ReverseProxy{
 		Rewrite:   func(pr *httputil.ProxyRequest) { h.rewrite(pr, target, token) },
@@ -113,6 +119,7 @@ func (h callHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if !h.call.Proxy {
 				keep(resp.Header)
 			}
+			resp.Header.Set(v1alpha2.SandboxHeader, target.UID)
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
@@ -133,13 +140,7 @@ func (h callHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // connector's credential, and only the headers the call passes (CH-8).
 func (h callHandler) rewrite(pr *httputil.ProxyRequest, target Target, token string) {
 	out := pr.Out
-	out.URL = &url.URL{
-		Scheme: target.Endpoint.Scheme,
-		Host:   target.Endpoint.Host,
-		Path: "/v1/namespaces/" + target.Namespace + "/sandboxes/" + target.Name + "/" +
-			strings.TrimPrefix(h.call.NodeSuffixOf(pr.In), "/"),
-		RawQuery: h.call.NodeQuery(pr.In).Encode(),
-	}
+	out.URL = h.nodeURL(pr.In, target)
 	out.Host = ""
 	if !h.call.Proxy {
 		keep(out.Header)
@@ -147,6 +148,17 @@ func (h callHandler) rewrite(pr *httputil.ProxyRequest, target Target, token str
 	out.Header.Del("Authorization")
 	out.Header.Del("Proxy-Authorization")
 	out.Header.Set("Authorization", "Bearer "+token)
+}
+
+// nodeURL is the node API's URL of the call r on target, with the call's query alone.
+func (h callHandler) nodeURL(r *http.Request, target Target) *url.URL {
+	return &url.URL{
+		Scheme: target.Endpoint.Scheme,
+		Host:   target.Endpoint.Host,
+		Path: "/v1/namespaces/" + target.Namespace + "/sandboxes/" + target.Name + "/" +
+			strings.TrimPrefix(h.call.NodeSuffixOf(r), "/"),
+		RawQuery: h.call.NodeQuery(r).Encode(),
+	}
 }
 
 // keep leaves in header only the headers a call other than the port proxy passes.

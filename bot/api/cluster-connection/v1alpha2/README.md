@@ -6,7 +6,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them.
 
 ## Status and what it holds
 
-- **Version:** `v1alpha2`, pre-stable. **Release:** `SpecRelease` in this package, from `0.1.0`.
+- **Version:** `v1alpha2`, pre-stable. **Release:** `SpecRelease` in this package, from `0.1.0`; this text is `0.2.0`.
 - **v1alpha1 stays as it is.** Every requirement of [`../v1alpha1/README.md`](../v1alpha1/README.md) holds in v1alpha2 unchanged, at its v1alpha1 paths: registration, authentication, key rotation, declarations, namespace claims and reports. v1alpha2 adds the channel and changes nothing of them. A client of v1alpha1 alone opens no channel, and garam then sends no call to its cluster.
 - **What carries what.** Making, changing and deleting a workspace go by declaration alone (v1alpha1). The channel carries the calls below and nothing else: no Kubernetes API call, and no call that makes, changes or deletes a workspace.
 - **Implementations:** the server end is `Accept` in this package, which garam's connection service in `garamsh/garam-server` runs; the client end is the connector's `internal/livechannel` in `bot/operator`.
@@ -31,10 +31,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them.
   | GET | `ports` | port list | none |
   | PUT, DELETE | `ports/{port}` | port expose, close | none |
   | any | `ports/{port}/proxy/{path...}` | port proxy (preview) | all |
+  | POST | `ports/{port}/socket/{path...}` | port proxy, a WebSocket (CH-13) | all |
 
   Exec and restart are not calls of this release. Every request names the authority `connector`.
 - **CH-7. Whose workspace.** The client serves a call only on a workspace it made: of a Bot it applied itself from a declaration of its record it still holds, at the place that declaration names and with the UID of the object it made (the bots interface 6 answers, AUTH-5), and of that Bot's attachment, the workspace its release made for it. Any other, a Bot of another record, a cluster-owned Bot and an attachment with no such workspace among them, is answered `unknown-workspace`, and none is told apart from a Bot that does not exist.
-- **CH-8. What reaches the node.** The client passes a call to the node API of the node that runs the workspace, at the call's node API path on that workspace's Sandbox, with the query parameters the table names and no other, and with its own credential for the node API (mvmd ADR 0125) in `Authorization`. Of the request's headers it passes `Content-Type` and `Accept` alone, and of the answer's the same; the port proxy passes the end-to-end headers both ways but `Authorization`, which it replaces with its own. HTTP/2 carries no protocol upgrade (RFC 9113 §8.2.2), so a WebSocket to a guest port is not a call of this release.
+- **CH-8. What reaches the node.** The client passes a call to the node API of the node that runs the workspace, at the call's node API path on that workspace's Sandbox, with the query parameters the table names and no other, and with its own credential for the node API (mvmd ADR 0125) in `Authorization`. Of the request's headers it passes `Content-Type` and `Accept` alone, and of the answer's the same; the port proxy passes the end-to-end headers both ways but `Authorization`, which it replaces with its own. HTTP/2 carries no protocol upgrade (RFC 9113 §8.2.2), so a WebSocket to a guest port is the socket call of CH-13 rather than an upgrade of the port proxy.
 - **CH-9. Who may ask.** The server authorizes the person, or the program acting for one, before it sends a call, and sends it only on the channel of the record the bot's declaration is placed on, which is of the bot's own organization. The client does not learn who asked: it checks only CH-6 and CH-7.
 - **CH-10. Nothing of a call is logged.** Neither side logs a request's or an answer's body, a query value or a header value. The client logs a call's bot, attachment, call and status.
 - **CH-11. The client's own answers.** Where the client answers a call itself, rather than relaying the node's answer, it answers an RFC 9457 problem (`application/problem+json`) whose `type` is `tag:garam.sh,2026:cluster-connection/v1alpha2/<name>`:
@@ -47,7 +48,14 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them.
 
   A node API's own problem (`tag:mvmd.garam.sh,2026:node-api/<name>`) is relayed as the node answered it.
 - **CH-12. A channel's end changes nothing in the cluster.** Ending a channel, or failing to open one, ends only the calls in flight. The client goes on applying declarations, reporting, answering interface 6 and serving workspaces, and every running workspace keeps running.
+- **CH-13. A guest port's WebSocket.** The socket call carries one WebSocket (RFC 6455) between garam and a guest port, its opening handshake's headers in the call's headers and its frames, as bytes, in the call's request and answer bodies, both streamed at once (CH-2). The server sends it for an opening handshake it was asked, with that handshake's `Sec-WebSocket-Key`, `Sec-WebSocket-Version`, `Sec-WebSocket-Protocol` and `Sec-WebSocket-Extensions` and its other end-to-end headers, and without `Connection` and `Upgrade`. The client makes that handshake to the node API's port proxy at the call's path and query, over HTTP/1.1, as CH-8 says of the port proxy. Where the node answers 101, the client answers 200 carrying the node's `Sec-WebSocket-Accept`, `Sec-WebSocket-Protocol` and `Sec-WebSocket-Extensions`, and then writes to the answer's body every byte the node sends and to the node every byte of the request's body, until either side ends; the server takes only that 200 as the WebSocket's opening. Any other answer of the node is relayed as the port proxy relays one, without `Sec-WebSocket-Accept`. The client neither reads nor logs a frame (CH-10). This is mvmd's node API's own WebSocket at its port proxy (mvmd#1136); RFC 8441's extended CONNECT is not used, since Go's HTTP/2 server offers it only to a process started with `GODEBUG=http2xconnect=1` (garam root ADR-0343).
+- **CH-14. Which Sandbox answered.** On every answer the client relays from the node API, and on the 200 of CH-13, the client names the UID of the workspace's Sandbox in `Garam-Sandbox-Uid`. The server builds a guest port's preview address from it, and takes a preview's answer only from the Sandbox the address names (garam root ADR-0343). The client's own answers of CH-11 carry none.
 
 ## Compatibility
 
 v1alpha1's §Compatibility holds for v1alpha2: within it a release may add an optional member, a call, a problem or a query parameter, and anything else is a new version at a new path.
+
+Release 0.2.0 (garamsh/garam#3010, garam root ADR-0343):
+
+- **CH-13, an added call.** A client of 0.1.0 answers the socket call `unknown-call` (CH-6), and a server answers the WebSocket it was asked as not opened.
+- **CH-14, an added header.** A server reads an answer without `Garam-Sandbox-Uid`, a client of 0.1.0's among them, as one from a workspace whose Sandbox it does not know, and serves no preview of it.

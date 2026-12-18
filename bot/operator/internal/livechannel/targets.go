@@ -64,7 +64,7 @@ func (t SandboxTargets) Target(ctx context.Context, w v1alpha2.Workspace) (Targe
 	if err != nil {
 		return Target{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
-	return Target{Endpoint: endpoint, Namespace: t.Namespace, Name: name}, nil
+	return Target{Endpoint: endpoint, Namespace: t.Namespace, Name: name, UID: string(sandbox.GetUID())}, nil
 }
 
 // nodeEndpoint parses a node endpoint annotation: an https URL with a host and nothing else.

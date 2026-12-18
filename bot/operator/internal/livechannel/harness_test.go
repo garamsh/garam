@@ -16,6 +16,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1alpha2 "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha2"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
@@ -131,6 +132,7 @@ func (h *harness) sandbox(bot livechannel.AppliedBot, attachment, endpoint strin
 	s.SetKind("Sandbox")
 	s.SetNamespace(sandboxNS)
 	s.SetName(name)
+	s.SetUID(types.UID("sandbox-uid-" + bot.Name + "-" + attachment))
 	s.SetLabels(labels)
 	if endpoint != "" {
 		s.SetAnnotations(map[string]string{livechannel.AnnotationNodeEndpoint: endpoint})

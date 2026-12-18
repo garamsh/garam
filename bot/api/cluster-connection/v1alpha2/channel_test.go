@@ -72,6 +72,35 @@ func TestAccept_CarriesACallToTheClientAndEndsWithIt(t *testing.T) {
 	}
 }
 
+func TestAccept_KeepsTheChannelPastTheListenersReadTimeout(t *testing.T) {
+	peers := make(chan *v1alpha2.Peer, 1)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		v1alpha2.Accept(w, r, func(peer *v1alpha2.Peer) {
+			peers <- peer
+			<-peer.Done()
+		})
+	}))
+	server.Config.ReadTimeout = 50 * time.Millisecond
+	server.Config.WriteTimeout = 50 * time.Millisecond
+	server.Start()
+	t.Cleanup(server.Close)
+	_, err := connect(t, server, v1alpha2.Subprotocol, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "still open")
+	}))
+	require.NoError(t, err)
+	peer := <-peers
+
+	time.Sleep(200 * time.Millisecond)
+	req, err := http.NewRequest(http.MethodPost, v1alpha2.Workspace{Bot: "mira", Attachment: "main"}.URL("wake", nil).String(), nil)
+	require.NoError(t, err)
+	resp, err := peer.RoundTrip(req)
+	require.NoError(t, err, "a call after the listener's timeouts still reaches the client")
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	assert.Equal(t, "still open", string(body))
+}
+
 func TestAccept_RefusesAHandshakeThatDoesNotNameTheSubprotocol(t *testing.T) {
 	server, peers := accepting(t)
 	_, err := connect(t, server, "chat", http.NotFoundHandler())
@@ -99,6 +128,7 @@ func TestCalls_MapEachRouteToItsNodeAPICallAndQuery(t *testing.T) {
 		{http.MethodGet, "files/search", "path=%2F&pattern=%2A.go", "files/search", "path=%2F&pattern=%2A.go"},
 		{http.MethodDelete, "ports/8080", "x=1", "ports/8080", ""},
 		{http.MethodPost, "ports/8080/proxy/a/b", "x=1", "ports/8080/proxy/a/b", "x=1"},
+		{http.MethodPost, "ports/8080/socket/a/b", "x=1", "ports/8080/proxy/a/b", "x=1"},
 		{http.MethodPost, "terminal", "path=%2F", "terminal", ""},
 	} {
 		clear(got)

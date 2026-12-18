@@ -36,6 +36,9 @@ type Call struct {
 	Query []string
 	// Proxy marks the port proxy, which passes the request's end-to-end headers to the guest.
 	Proxy bool
+	// Socket marks the guest port's WebSocket (CH-13): the client opens the WebSocket at the node API's
+	// port proxy over HTTP/1.1 and carries its bytes in the call's request and answer bodies.
+	Socket bool
 }
 
 // The node API's query parameters a call names (mvmd's lib/nodeapi).
@@ -63,13 +66,27 @@ var (
 	CallPortClose  = Call{Method: http.MethodDelete, Pattern: "ports/{port}", NodeSuffix: "ports/{port}"}
 	CallPortProxy  = Call{Pattern: "ports/{port}/proxy/{path...}", NodeSuffix: "ports/{port}/proxy/{path...}",
 		Proxy: true}
+	CallPortSocket = Call{Method: http.MethodPost, Pattern: "ports/{port}/socket/{path...}",
+		NodeSuffix: "ports/{port}/proxy/{path...}", Proxy: true, Socket: true}
 )
 
 // Calls answers every call of this release.
 func Calls() []Call {
 	return []Call{CallWake, CallPause, CallTerminal, CallFileRead, CallFileWrite, CallFilePatch, CallFileRemove,
-		CallFileList, CallFileSearch, CallPortList, CallPortExpose, CallPortClose, CallPortProxy}
+		CallFileList, CallFileSearch, CallPortList, CallPortExpose, CallPortClose, CallPortProxy, CallPortSocket}
 }
+
+// SandboxHeader names, on every answer the client relays from the node API, the UID of the Sandbox the
+// workspace is (CH-14). garam builds a guest port's preview address from it.
+const SandboxHeader = "Garam-Sandbox-Uid"
+
+// SocketRequestHeaders are the opening handshake's headers a socket call carries to the guest (CH-13),
+// and SocketAnswerHeaders the ones of the guest's handshake answer its 200 carries back.
+var (
+	SocketRequestHeaders = []string{"Sec-Websocket-Key", "Sec-Websocket-Version", "Sec-Websocket-Protocol",
+		"Sec-Websocket-Extensions"}
+	SocketAnswerHeaders = []string{"Sec-Websocket-Accept", "Sec-Websocket-Protocol", "Sec-Websocket-Extensions"}
+)
 
 // Route is the call's pattern on the channel, as net/http's ServeMux takes it.
 func (c Call) Route() string {

@@ -6,4 +6,4 @@
 package v1alpha2
 
 // SpecRelease is the release of v1alpha2's specification this package states.
-const SpecRelease = "0.1.0"
+const SpecRelease = "0.2.0"

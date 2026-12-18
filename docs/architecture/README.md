@@ -2563,3 +2563,13 @@ ADRs:
   connection's allow list names, decided from the caller's credential
   and garam's placement records; no API key is kept there; accepted
   (#3120)
+- [0343](./adr/0343-a-bot-workspaces-guest-port-is-previewed-at-its-own-subdomain-by-a-member-who-may-read-the-bot-under-a-session-of-that-subdomain-alone.md)
+  — a bot workspace's guest port is previewed at
+  `https://{port}-{sandbox}.preview.<host>/`, its own origin, served
+  only in a session of that subdomain that a code answered to a member
+  allowed `iam:bot.read` starts, and never publicly; neither garam's
+  cookie nor an `Authorization` reaches the workspace; a person opens
+  and closes a port on the bot's page (`iam:bot.configure`); a
+  preview's WebSocket travels the live channel as v1alpha2's socket
+  call, and the connector names the Sandbox on every answer; accepted
+  (#3010)

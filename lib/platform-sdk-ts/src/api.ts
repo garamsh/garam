@@ -2111,6 +2111,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the guest ports open for preview in a bot's workspace. Requires `iam:bot.read` on the bot.
+         * @description The ports of the workspace that its node passes requests to, as the node answers them through the live channel of the cluster the bot is placed on (root ADR-0338, ADR-0343), lowest first, each with its preview address where this garam serves previews. The list answers whole. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make. A bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.read` on the bot.
+         */
+        get: operations["listBotWorkspacePorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open a guest port of a bot's workspace for preview. Requires `iam:bot.configure` on the bot.
+         * @description Asks the workspace's node to pass requests to the guest port (mvmd's port expose), through the live channel of the cluster the bot is placed on. Opening a port already open answers the same. The port is reached only through its preview address and only by a person who may read the bot (ADR-0343): nothing opens it to the public. A bot of another organization and one that does not exist are both 404, as is a workspace its cluster did not make; a bot whose cluster holds no live channel now is 503 `bot_not_connected`. Authorized as `iam:bot.configure` on the bot, which the owner and administrator roles hold.
+         */
+        put: operations["openBotWorkspacePort"];
+        post?: never;
+        /**
+         * Close a guest port of a bot's workspace. Requires `iam:bot.configure` on the bot.
+         * @description Asks the workspace's node to stop passing requests to the guest port (mvmd's port close), through the live channel of the cluster the bot is placed on. Closing a port that is not open answers the same. Its preview address answers 404 from then on. Refusals are those of `openBotWorkspacePort`. Authorized as `iam:bot.configure` on the bot.
+         */
+        delete: operations["closeBotWorkspacePort"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/workspaces/{workspace}/ports/{port}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an address that opens a guest port's preview in the browser. Requires `iam:bot.read` on the bot.
+         * @description Answers the port's preview address with a code that the preview host takes once, within a minute, to start the caller's own preview session there (ADR-0343). The session is the preview host's alone: garam's session cookie never reaches it, and neither cookie nor `Authorization` reaches the workspace. It lasts an hour, and its requests are refused within a minute of the caller no longer being allowed to read the bot. Opening the address with no session answers 401 there. Where this garam serves no preview, 409 `preview_unconfigured`. The other refusals are those of `listBotWorkspacePorts`, and a port the workspace has not open is 404. Authorized as `iam:bot.read` on the bot.
+         */
+        post: operations["openBotWorkspacePortPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bots/{bot}/permission-checks": {
         parameters: {
             query?: never;
@@ -6001,6 +6065,27 @@ export interface components {
             /** @description The cluster's policy as the connector read it, display data. Absent where the access is `none` or the cluster holds none. */
             trustPolicy?: components["schemas"]["TrustPolicySpec"];
         };
+        /** @description The guest ports open for preview in a bot's workspace, lowest first. */
+        BotWorkspacePorts: {
+            ports: components["schemas"]["BotWorkspacePort"][];
+        };
+        /** @description A guest port open for preview (ADR-0343). */
+        BotWorkspacePort: {
+            port: number;
+            /**
+             * Format: uri
+             * @description The port's preview address, `https://{port}-{sandbox}.preview.<host>/`, where `{sandbox}` is the workspace's Sandbox UID without its hyphens. Absent where this garam serves no preview, or where the workspace's cluster did not name its Sandbox. Opening it needs a preview session, which `openBotWorkspacePortPreview` starts.
+             */
+            url?: string;
+        };
+        /** @description An address that opens a guest port's preview and starts the caller's preview session there. */
+        BotWorkspacePortPreview: {
+            /**
+             * Format: uri
+             * @description The port's preview address with a one-time code, good for a minute. A client opens it in the browser and keeps it nowhere.
+             */
+            url: string;
+        };
         /** @description A bot's workspace plugins and their state (garam-bot ADR 0098). */
         BotPlugins: {
             plugins: components["schemas"]["BotPlugin"][];
@@ -6337,7 +6422,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -7220,6 +7305,10 @@ export interface components {
         installation: string;
         /** @description The bot's declaration identifier (the last GRN segment). */
         botDeclaration: string;
+        /** @description The name of one of the bot's workspace attachments (interface 1's `spec.workspaces[].name`). */
+        botWorkspace: string;
+        /** @description A guest port of the workspace. */
+        guestPort: number;
         /** @description The `version` of the availability the caller holds. The answer waits for one that differs. */
         availabilityAfter: number;
         /** @description Seconds to hold for a change, 0 to 50; 0 where absent. */
@@ -11295,6 +11384,138 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotWorkspacePorts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+                /** @description The name of one of the bot's workspace attachments (interface 1's `spec.workspaces[].name`). */
+                workspace: components["parameters"]["botWorkspace"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's open ports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWorkspacePorts"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    openBotWorkspacePort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+                /** @description The name of one of the bot's workspace attachments (interface 1's `spec.workspaces[].name`). */
+                workspace: components["parameters"]["botWorkspace"];
+                /** @description A guest port of the workspace. */
+                port: components["parameters"]["guestPort"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The port, open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWorkspacePort"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    closeBotWorkspacePort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+                /** @description The name of one of the bot's workspace attachments (interface 1's `spec.workspaces[].name`). */
+                workspace: components["parameters"]["botWorkspace"];
+                /** @description A guest port of the workspace. */
+                port: components["parameters"]["guestPort"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The port is closed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    openBotWorkspacePortPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+                /** @description The name of one of the bot's workspace attachments (interface 1's `spec.workspaces[].name`). */
+                workspace: components["parameters"]["botWorkspace"];
+                /** @description A guest port of the workspace. */
+                port: components["parameters"]["guestPort"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address to open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWorkspacePortPreview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

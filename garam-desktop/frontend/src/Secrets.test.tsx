@@ -309,8 +309,9 @@ test("keeps a model key and an HTTP secret outside the bot, and gives another se
   expect(placeOf(SecretKind.KindHTTP)).toBe("outside");
   expect(placeOf(SecretKind.KindOther)).toBeUndefined();
   expect(loginPlaceOf(undefined)).toBeUndefined();
-  expect(loginPlaceOf(true)).toBe("inside");
-  expect(loginPlaceOf(false)).toBe("pc");
+  expect(loginPlaceOf(WorkspaceKind.KindMvmd)).toBe("inside");
+  expect(loginPlaceOf(WorkspaceKind.KindContainer)).toBe("inside");
+  expect(loginPlaceOf(WorkspaceKind.KindHostSandbox)).toBe("pc");
 });
 
 test("labels each use as kept outside the bot wherever it works, and explains the label on a click", async () => {
@@ -379,6 +380,12 @@ test("shows where each Claude bot's login lives, and no value", async () => {
         participants: async () => [
           { ...PEOPLE[0], workspaceKind: WorkspaceKind.KindMvmd },
           PEOPLE[1],
+          {
+            ...PEOPLE[0],
+            id: "kit",
+            name: "Kit",
+            workspaceKind: WorkspaceKind.KindContainer,
+          },
           { ...PEOPLE[2], harness: "other-engine" },
           { ...PEOPLE[2], id: "cy", name: "Cy", harness: "other-engine" },
         ],
@@ -391,6 +398,9 @@ test("shows where each Claude bot's login lives, and no value", async () => {
   expect(rows.map((row) => row.textContent)).toEqual([
     "AdaInside the isolated bot",
     "BoOn this PC as isTurn on mvmd to isolate it",
+    // A container bot signs in inside its own workspace too (bot ADR
+    // 0077 decision 5), not on the PC.
+    "KitInside the isolated bot",
   ]);
 });
 

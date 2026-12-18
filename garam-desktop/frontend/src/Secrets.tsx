@@ -90,13 +90,10 @@ export function Secrets({
   useEffect(() => {
     core.workspaceDefault().then(setFallback, () => {});
   }, [core]);
-  // Whether the bot works in an mvmd microVM; unknown until the PC's
-  // default is known, which a bot of no kind of its own follows.
-  const onMvmd = (bot: string) => {
-    const own = participants?.find((p) => p.id === bot)?.workspaceKind;
-    const kind = own || fallback;
-    return kind === undefined ? undefined : kind === WorkspaceKind.KindMvmd;
-  };
+  // Where the bot works: its own kind, or the PC's default where it
+  // names none, which is unknown until the default is known.
+  const kindOf = (bot: string): WorkspaceKind | undefined =>
+    participants?.find((p) => p.id === bot)?.workspaceKind || fallback;
   // The bots no model key can reach: the ones on a harness that signs
   // in on its own and cannot be pointed at a model API.
   const noKeyBots = (participants ?? [])
@@ -153,7 +150,7 @@ export function Secrets({
         bots={(participants ?? []).filter(
           (p) => p.kind === Kind.KindBot && (p.harness || CLAUDE) === CLAUDE,
         )}
-        onMvmd={onMvmd}
+        kindOf={kindOf}
       />
       <OrganizationKeys read={core.orgKeys} />
     </section>
@@ -789,10 +786,10 @@ function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
 // garam holds no login, so a place is all there is to show.
 function ClaudeLogins({
   bots,
-  onMvmd,
+  kindOf,
 }: {
   bots: Participant[];
-  onMvmd: (bot: string) => boolean | undefined;
+  kindOf: (bot: string) => WorkspaceKind | undefined;
 }) {
   const t = useT();
   if (bots.length === 0) return null;
@@ -807,7 +804,7 @@ function ClaudeLogins({
         {bots.map((bot) => (
           <li key={bot.id} className="flex items-center gap-2 text-sm">
             {bot.name}
-            <PlaceLabel place={loginPlaceOf(onMvmd(bot.id))} />
+            <PlaceLabel place={loginPlaceOf(kindOf(bot.id))} />
           </li>
         ))}
       </ul>

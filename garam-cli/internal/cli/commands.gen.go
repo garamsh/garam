@@ -1713,14 +1713,6 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "streamCoworkLive", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/live/stream",
-		Words: []string{"cowork", "nodes", "live"}, Verb: "stream", Short: "Follow the edits made to a page or a canvas. Requires `iam:document.write`.",
-		Args: []string{"node"}, FromOrg: true,
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewStreamCoworkLiveRequest(server, path[0], path[1])
-		},
-	},
-	{
 		ID: "moveCoworkNode", Method: "POST", Path: "/v1/orgs/{org}/cowork/nodes/{node}/move",
 		Words: []string{"cowork", "nodes"}, Verb: "move", Short: "Move or rename a node within the organization's Cowork. Requires `iam:document.write`.",
 		Args: []string{"node"}, FromOrg: true,

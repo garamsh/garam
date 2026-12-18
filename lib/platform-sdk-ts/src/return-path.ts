@@ -1,22 +1,34 @@
 /**
- * Where a visitor sent to sign in returns to afterwards. The proxy
- * carries the console address they asked for to `/login` as `next`,
- * and the sign-in and register forms hand it back once a session
- * exists — which is how an invitation link opened signed out keeps its
- * token through either.
+ * Where a visitor sent to sign in returns to afterwards. The console
+ * carries the console address they asked for as `next`, and an
+ * invitation among them keeps its token through the sign-in or the
+ * registering that follows. The issuer sends a visitor it found
+ * signed out to the site's `/login` with `continue`, its own
+ * authorization request, which every way in lands on once a session
+ * exists (ADR-0340).
  *
- * `next` arrives in a URL anyone can write, so only a path on the app
- * the sign-in is for is returned to (ADR-0135): inside `/console` for
- * the console. Anything else — another
- * origin, a protocol-relative `//host`, a backslash a browser reads as
- * a slash — is dropped, and the caller lands where it would have
- * without one.
+ * Both arrive in a URL anyone can write, so only a path on the console
+ * is taken as `next`, and only the issuer's authorization request as
+ * `continue`. Anything else — another origin, a protocol-relative
+ * `//host`, a backslash a browser reads as a slash, a path hidden
+ * behind percent-encoding — is dropped, and the caller lands where it
+ * would have without one.
  */
-
-import type { HandoffApp } from "./handoff";
 
 /** The parameter `/login` and `/register` read the return path from. */
 export const RETURN_PARAM = "next";
+
+/**
+ * The parameter the issuer sends a signed-out visitor to `/login`
+ * with: the authorization request to continue to (ADR-0340).
+ */
+export const CONTINUE_PARAM = "continue";
+
+/**
+ * What a path the issuer continues to starts with: its authorization
+ * endpoint on the site, under `/api`, with a query.
+ */
+const AUTHORIZE_PREFIX = "/api/oauth/authorize?";
 
 /**
  * The request header an app's `proxy.ts` stamps a request with: the path
@@ -32,39 +44,56 @@ const INVITATION_PATH = /^\/console\/invitations\/([^/?#]+)$/;
 /** The bound on a return path, in UTF-8 bytes, as the backend counts. */
 const MAX_RETURN_PATH_BYTES = 2048;
 
-/** Where a sign-in for each app lands when it carries no return path. */
-export const DEFAULT_RETURN_PATH: Record<HandoffApp, string> = {
-  console: "/console",
-};
+/** Where a sign-in lands when it carries no return path. */
+export const DEFAULT_RETURN_PATH = "/console";
 
 /**
- * `value` as a path on `app` to return to, or null where it is not one:
- * an absolute path with no host, inside `/console` for the console,
- * well-formed and at most `MAX_RETURN_PATH_BYTES` in UTF-8, with no
- * backslash, control character or dot segment.
- * garam-server's `platform/internal/api/return_path.go` holds the same
- * rule for the provider sign-in, and `api/return-path-vectors.json` is
- * the table both are tested against.
+ * `value` as a console path to return to, or null where it is not one:
+ * `/console` or a path below it, as `safePath` bounds a path.
  */
-export function safeReturnPath(
-  value: unknown,
-  app: HandoffApp = "console",
-): string | null {
+export function safeReturnPath(value: unknown): string | null {
+  const path = safePath(value);
+  return path !== null && (path === "/console" || path.startsWith("/console/"))
+    ? path
+    : null;
+}
+
+/**
+ * `value` as the issuer's authorization request to continue to, or
+ * null where it is not one: a path starting `/api/oauth/authorize?`, as
+ * `safePath` bounds a path. A `/login` given anything else lands as
+ * though it were given none, so it sends no one off the site.
+ */
+export function safeContinuePath(value: unknown): string | null {
+  const path = safePath(value);
+  return path !== null && path.startsWith(AUTHORIZE_PREFIX) ? path : null;
+}
+
+/**
+ * `value` as where a sign-in lands: the authorization request it
+ * continues to, or a console path. garam-server's
+ * `platform/internal/api/return_path.go` holds the same rule for the
+ * provider sign-in, and `api/return-path-vectors.json` is the table
+ * both are tested against.
+ */
+export function safeLandingPath(value: unknown): string | null {
+  return safeContinuePath(value) ?? safeReturnPath(value);
+}
+
+/**
+ * `value` as an absolute path with no host, well-formed and at most
+ * `MAX_RETURN_PATH_BYTES` in UTF-8, with no backslash, control
+ * character or dot segment; null otherwise.
+ */
+function safePath(value: unknown): string | null {
   if (typeof value !== "string" || !value.isWellFormed()) return null;
   if (new TextEncoder().encode(value).length > MAX_RETURN_PATH_BYTES) {
     return null;
   }
   if (!value.startsWith("/") || value.startsWith("//")) return null;
-  if (
-    app === "console" &&
-    value !== "/console" &&
-    !value.startsWith("/console/")
-  ) {
-    return null;
-  }
   // A backslash or a control character is read by some browsers as a
-  // path separator or dropped, either of which can turn a console path
-  // into another origin's.
+  // path separator or dropped, either of which can turn a path on this
+  // site into another origin's.
   if (/[\\\u0000-\u001f\u007f]/.test(value)) return null;
   if (hasDotSegment(value)) return null;
   return value;

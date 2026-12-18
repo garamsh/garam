@@ -18,8 +18,8 @@ export interface paths {
         get: operations["login"];
         put?: never;
         /**
-         * Start the OAuth flow, landing on a path of one of garam's apps afterwards.
-         * @description The `GET` flow, with where to land once it completes. `app` names the app the sign-in is for, the console where it is absent, and any other value is refused (ADR-0135). `next` is taken only where it is a path on that app (`/console` or below it for the console, at most 2048 characters, no backslash and no control character); anything else is dropped and the login lands on the app's default. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+         * Start the OAuth flow, landing on a console path or an authorization request afterwards.
+         * @description The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
          */
         post: operations["loginWithReturnPath"];
         delete?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Complete the OAuth authorization code flow.
-         * @description Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+         * @description Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
          */
         get: operations["oauthCallback"];
         put?: never;
@@ -63,46 +63,6 @@ export interface paths {
         put?: never;
         /** Revoke the current session and clear the cookie. */
         post: operations["logout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/auth/handoff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Hand the current sign-in to another of garam's apps.
-         * @description Issues a one-time code that hands the caller's sign-in to another app garam serves on a host of its own (ADR-0131). The session cookie is host-only, so the site, where a person signs in, issues the code and redirects to the app that asked; that app redeems it with `POST /v1/auth/handoff/redeem` and receives a session of its own. `state` is what the receiving app holds in a cookie of its own, so a code redeems only in the browser that asked for it. The code lives a minute and redeems once. Only a browser's session hands off: one presented as a bearer is refused with 401, so a CLI's session buys no browser session.
-         */
-        post: operations["issueSessionHandoff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/auth/handoff/redeem": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Redeem a handoff code for a session on this host.
-         * @description Spends a code `POST /v1/auth/handoff` issued, with the state it was issued for, and sets the `garam_session` cookie for a new session of the same person (ADR-0131). The new session ends with the sign-in it was handed off from, and signing out of either ends both. A code that is unknown, lapsed, already redeemed or presented with another state is refused with one 401.
-         */
-        post: operations["redeemSessionHandoff"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4571,18 +4531,6 @@ export interface components {
              */
             password: string;
         };
-        SessionHandoffRequest: {
-            /** @description The value the app receiving the handoff holds in a cookie of its own. Only its hash is stored. */
-            state: string;
-        };
-        SessionHandoff: {
-            /** @description The one-time code, redeemable once within a minute. Only its hash is stored. */
-            code: string;
-        };
-        SessionHandoffRedemption: {
-            code: string;
-            state: string;
-        };
         PasswordRegistration: {
             /** @description The invitation being accepted. It names the organization and the role the new account joins with. */
             invitationToken: string;
@@ -4837,12 +4785,7 @@ export interface components {
             expiresAt: string;
         };
         LoginReturnPath: {
-            /**
-             * @description The app the sign-in is for; the console where absent.
-             * @enum {string}
-             */
-            app?: "console";
-            /** @description The path on that app to land on once signed in. */
+            /** @description The path on the site to land on once signed in: a console path, or the issuer's authorization request the site's `/login` was sent to continue to (ADR-0340). */
             next?: string;
         };
         OAuthFormCallback: {
@@ -7169,56 +7112,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Error"];
-        };
-    };
-    issueSessionHandoff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SessionHandoffRequest"];
-            };
-        };
-        responses: {
-            /** @description The code, shown once. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SessionHandoff"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-        };
-    };
-    redeemSessionHandoff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SessionHandoffRedemption"];
-            };
-        };
-        responses: {
-            /** @description The session cookie is set. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
         };
     };

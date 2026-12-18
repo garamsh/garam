@@ -9,13 +9,11 @@
 # Operations no derived command serves, each with the reason.
 exclude:
   login: a browser redirect to the provider; the CLI signs in by the device grant (ADR-0120)
-  loginWithReturnPath: the same redirect, with the console path it lands on
+  loginWithReturnPath: the same redirect, with the console path or authorization request it lands on
   oauthCallback: the provider's redirect back to the browser
   oauthFormCallback: the provider's form post back to the browser
   loginPassword: the CLI never sees a password (ADR-0120)
   registerPassword: the CLI never sees a password (ADR-0120)
-  issueSessionHandoff: hands a browser's sign-in to another app's host; a bearer is refused (ADR-0131)
-  redeemSessionHandoff: the receiving app's server redeems it for a browser (ADR-0131)
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   getIssuerConfiguration: the OIDC discovery document a service reads, which the CLI never calls (ADR-0141)
   getIssuerKeys: the key set a service verifies tokens against, which the CLI never calls (ADR-0141)

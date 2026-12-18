@@ -3,9 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { HandoffApp } from "../handoff";
 import {
   invitationTokenOf,
+  safeContinuePath,
+  safeLandingPath,
   safeReturnPath,
   withReturnPath,
 } from "../return-path";
@@ -13,15 +14,16 @@ import {
 /**
  * The vectors the Go rule is tested against too
  * (garam-server's `platform/internal/api/auth_return_path_test.go`),
- * so a path one rule accepts and the other drops fails on one side. A
- * vector names the app it is a path on, the console where it names
- * none. A `goOnly` vector is raw bytes a JavaScript string cannot hold.
+ * so a path one rule accepts and the other drops fails on one side. An
+ * `authorize` vector is accepted as an authorization request and not
+ * as a console path. A `goOnly` vector is raw bytes a JavaScript
+ * string cannot hold.
  */
 const VECTORS: {
   name: string;
-  app?: HandoffApp;
   input?: string;
   accepted: boolean;
+  authorize?: boolean;
   goOnly?: boolean;
 }[] = JSON.parse(
   readFileSync(
@@ -30,23 +32,40 @@ const VECTORS: {
   ),
 ).vectors;
 
+const SHARED = VECTORS.filter((vector) => !vector.goOnly);
+
+describe("safeLandingPath", () => {
+  it("reads the shared vectors, of console paths and authorization requests", () => {
+    expect(SHARED.length).toBeGreaterThan(10);
+    expect(SHARED.some((vector) => vector.accepted && vector.authorize)).toBe(
+      true,
+    );
+    expect(SHARED.some((vector) => vector.accepted && !vector.authorize)).toBe(
+      true,
+    );
+  });
+
+  it.each(SHARED)("holds the shared vector: $name", ({ input, accepted }) => {
+    expect(safeLandingPath(input)).toBe(accepted ? input : null);
+  });
+});
+
+describe("safeContinuePath", () => {
+  it.each(SHARED)(
+    "takes only an authorization request: $name",
+    ({ input, accepted, authorize }) => {
+      expect(safeContinuePath(input)).toBe(
+        accepted && authorize ? input : null,
+      );
+    },
+  );
+});
+
 describe("safeReturnPath", () => {
-  it("reads the shared vectors", () => {
-    expect(VECTORS.filter((vector) => !vector.goOnly).length).toBeGreaterThan(
-      10,
-    );
-  });
-
-  it("reads vectors for the console", () => {
-    expect(new Set(VECTORS.map((vector) => vector.app ?? "console"))).toEqual(
-      new Set(["console"]),
-    );
-  });
-
-  it.each(VECTORS.filter((vector) => !vector.goOnly))(
-    "holds the shared vector: $name",
-    ({ app, input, accepted }) => {
-      expect(safeReturnPath(input, app)).toBe(accepted ? input : null);
+  it.each(SHARED)(
+    "takes only a console path: $name",
+    ({ input, accepted, authorize }) => {
+      expect(safeReturnPath(input)).toBe(accepted && !authorize ? input : null);
     },
   );
 

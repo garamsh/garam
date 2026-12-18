@@ -750,20 +750,21 @@ on them and never on `detail`, and one that does not know a code reads
 the kind as before. A reason the policy service gives is the code the
 API answers unchanged.
 
-**A provider sign-in can land on a path of one of garam's apps.**
-`POST /v1/auth/login/{provider}` starts the same flow as `GET` and takes
-`app` and `next` in its form body (ADR-0135). `app` names the console,
-which is also the choice where it is absent, and any other value is
-refused
-([ADR-0245](./adr/0245-cowork-is-removed-and-documents-chat-and-mail-take-its-role.md)).
-A path off that app is dropped by the rule the site applies to the
-password sign-in, which bounds it in UTF-8 bytes; garam-server and
+**A provider sign-in can land on a console path or an authorization
+request.** `POST /v1/auth/login/{provider}` starts the same flow as
+`GET` and takes `next` in its form body: `/console` or a path below it,
+or the issuer's authorization request the site's `/login` was sent to
+continue to, a path starting `/api/oauth/authorize?`
+([ADR-0340](./adr/0340-garams-apps-sign-in-as-public-oidc-clients-by-the-authorization-code-with-pkce-and-the-handoff-goes.md)).
+Anything else is dropped by the rule the site applies to the password
+sign-in, which bounds it in UTF-8 bytes; garam-server and
 `lib/platform-sdk-ts/src/return-path.ts` are tested against one table,
 `api/return-path-vectors.json`. What is kept is held with the login's
 state, spent by the callback that completes and expiring with it. The
 callback redirects to it, checked again, or to `/console`, and no answer
 repeats it. A cross-site form can start such a login, and the most it
-decides is where inside one of garam's apps that login lands.
+decides is which console page, or which authorization request of a
+client the deployment registered, that login lands on.
 
 The other surfaces are fixed differently. The probes have no
 specification at all: their paths, and the ports they answer on, are

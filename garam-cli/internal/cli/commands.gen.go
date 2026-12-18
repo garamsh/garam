@@ -648,7 +648,7 @@ var apiOperations = []apiOperation{
 		ID: "reissueInstanceRegistrationToken", Method: "POST", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/registration-token",
 		Words: []string{"installations", "instances", "registration-token"}, Verb: "reissue", Short: "Answer a new registration token for an instance. Requires the `admin` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
-		Columns: []string{"registrationToken", "expiresAt"},
+		Columns: []string{"registrationToken", "expiresAt", "connection.url", "connection.machineOrigin", "connection.rootCertificate"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewReissueInstanceRegistrationTokenRequest(server, path[0], path[1], path[2])
 		},

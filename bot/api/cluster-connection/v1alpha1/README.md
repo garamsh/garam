@@ -1,6 +1,6 @@
 # cluster-connection v1alpha1
 
-The protocol between garam's connection service (the server) and a connector running in a user's cluster (the client): registration, key rotation, declarations sent to the cluster, and reports sent back. Decided in ADR 0087 to ADR 0092 of `garamsh/garam-bot-operator`. The schemas are `openapi.yaml` beside this file. The conformance tests are `conformance.md`.
+The protocol between garam's connection service (the server) and a connector running in a user's cluster (the client): registration, key rotation, declarations sent to the cluster, reports sent back, and the app connection tokens the cluster's egress gateway asks for. Decided in ADR 0087 to ADR 0092 of `garamsh/garam-bot-operator`. The schemas are `openapi.yaml` beside this file. The conformance tests are `conformance.md`.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. Each requirement carries an identifier that `conformance.md` maps to a test.
 
@@ -108,6 +108,19 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **CLAIM-2.** The client MUST NOT create, update or delete a claim. It acts in a watched namespace only while that namespace's claim exists and names its own release. In any other watched namespace, it applies nothing, deletes nothing and reports nothing, and lists the namespace as `claimedElsewhere`.
 - **CLAIM-3.** The claim coordinates releases the cluster's administrator installed. It is not a security boundary. What keeps one record from changing or reporting another record's garam-owned objects is the record's GRN in their marker (DECL-11, DECL-14, REP-1).
 
+## Connection tokens
+
+`POST /cluster-connection/v1alpha1/connections/token`
+
+The client is its cluster's token broker: the egress gateway (garamsh/sluice) asks it, by sluice's `sluice.token.v1.TokenBroker/IssueToken`, for a short-lived access token of an app connection the record's organization keeps at garam, for one workspace, and the client asks the server here (garam root ADR-0342 and ADR-0344, mvmd ADR 0174, sluice ADR 0008). The server holds the connection's refresh token, which never leaves it. Release 0.15.0.
+
+- **CTOK-1.** The request carries `connection`, the connection's name as the gateway asked for it, 1 to 253 visible ASCII characters; `bot`, the declaration identifier of the Bot whose workspace asks; `sandbox`, that workspace's Sandbox by `namespace`, `name` and `uid`; and `principal`, the Sandbox's annotation `mvmd.garam.sh/principal` as the gateway passed it, 1 to 1024 bytes of UTF-8 with no control character. The server answers a request that does not read so 400 `invalid_request`.
+- **CTOK-2.** The client asks only for a workspace it made: a Sandbox, with the uid the gateway named, that its release made for a garam-owned Bot it applied from a declaration of its record it still holds (DECL-11), and that Bot's declaration identifier is `bot`. For any other it asks nothing and refuses the gateway itself. It decides nothing else of who may use a connection.
+- **CTOK-3.** The server decides from its own records, and takes `principal` for nothing but a comparison. It refuses with 403 `connection_not_allowed` a request whose `bot` names no Bot placed on the record the token authenticates by a live declaration (AUTH-5 reads the same), or whose `principal` is not that Bot's GRN, `grn:<org>/iam/bot/<bot>` with `<org>` the record's organization. It then answers 404 `connection_not_found` where the organization holds no connection of the name, 403 `connection_not_allowed` where the connection's allow list names neither that Bot nor every bot of the organization, and 409 `connection_unusable` where the connection must be connected again or was revoked. One answer covers each of the 403's causes, so a refusal tells a client nothing of the others.
+- **CTOK-4.** Otherwise the server answers 200 with `accessToken`, visible ASCII; `expiresAt`, after the time it answers; `hosts`, 1 to 256 destinations in the gateway's hosts grammar (sluice ADR 0007); and `header`, the `name` of the HTTP field the token goes in and the `scheme` put before it and a space, empty for none. A token due to expire within a minute is renewed with the provider first. A provider that cannot be reached is answered 503.
+- **CTOK-5.** No side stores, logs or reports an access token. The client holds it only to answer the one gateway request it asked for. The server records each token it issues and each refusal with the record, the Bot, the Sandbox and the connection, and no token.
+- **CTOK-6.** The client answers the gateway by the server's answer: a 200 whose members check as CTOK-4 says with the token; 403 with `PERMISSION_DENIED`; 404 with `NOT_FOUND`; 409 with `FAILED_PRECONDITION`; and any other answer, a 429, a 5xx and no answer among them, with `UNAVAILABLE`. A 401 is handled as AUTH-3 says. T-6 does not bind this route: the client answers the gateway at once rather than wait and send the request again, and the gateway asks again itself.
+
 ## Reports
 
 `POST /cluster-connection/v1alpha1/clusters/self/reports`
@@ -128,7 +141,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, and DECL-18 of release 0.14.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, and CTOK-1 to CTOK-6 of release 0.15.0.
+
+Release 0.15.0 (garamsh/garam#3120 and #3121, garam root ADR-0344):
+
+- **CTOK-1 to CTOK-6, an added route.** A server of 0.14.0 or earlier answers the route 404 `not_found`, which a client of 0.15.0 answers the gateway as `NOT_FOUND`, so an app connection is unusable on such a server and nothing else changes. A client of 0.14.0 or earlier never asks.
 
 Release 0.14.0 (garamsh/garam#3102, garam root ADR-0339):
 

@@ -22,6 +22,8 @@ type FixtureRequest struct {
 	Traceparent string `json:"traceparent,omitempty"`
 	// TrustPolicy is trust-policy's setting, null to clear it.
 	TrustPolicy json.RawMessage `json:"trustPolicy,omitempty"`
+	// Connection is connection's file, a ConnectionFile.
+	Connection json.RawMessage `json:"connection,omitempty"`
 }
 
 // TrustPolicySet is the fixture's answer to trust-policy.
@@ -51,6 +53,7 @@ func (s *Server) Fixture() http.Handler {
 		"expire-cursors": func(q FixtureRequest) (any, error) { return s.expireCursors(q.Cluster) },
 		"trust-policy":   func(q FixtureRequest) (any, error) { return s.setTrustPolicy(q.Cluster, q.TrustPolicy) },
 		"usage":          func(q FixtureRequest) (any, error) { return s.usageOf(q.Cluster) },
+		"connection":     func(q FixtureRequest) (any, error) { return s.keepConnection(q.Cluster, q.Connection) },
 	}
 	mux := http.NewServeMux()
 	for name, act := range actions {

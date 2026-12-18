@@ -41,6 +41,7 @@ const usage = `usage: cluster-connection-reference --dir DIR <subcommand> [argum
   delete-cluster GRN
   expire-cursors GRN
   usage GRN
+  connection GRN FILE     FILE is a ConnectionFile: the app connection the record's organization keeps
 `
 
 // Main runs one subcommand: serve, or a fixture subcommand printing its answer as JSON. It answers the
@@ -258,6 +259,15 @@ func fixtureRequest(name string, args []string) (FixtureRequest, error) {
 			return FixtureRequest{}, fmt.Errorf("read %s: %w", args[1], err)
 		}
 		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), TrustPolicy: read}, nil
+	case name == "connection":
+		if len(args) != 2 {
+			return FixtureRequest{}, usageError("connection takes a cluster and a file")
+		}
+		read, err := os.ReadFile(args[1])
+		if err != nil {
+			return FixtureRequest{}, fmt.Errorf("read %s: %w", args[1], err)
+		}
+		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), Connection: read}, nil
 	case len(args) != 1:
 		return FixtureRequest{}, usageError(fmt.Sprintf("%s takes one argument", name))
 	case name == "declare":

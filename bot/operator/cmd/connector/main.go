@@ -200,6 +200,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	// Whom a Bot's workspaces act for is known once garam is connected, before anything is served.
+	principals := &botPrincipals{}
 	env := workspaceEnv{
 		rest: workspaceRest, kube: workspaceKube, release: release, namespaces: namespaces,
 		keys: workspaceKeys{credentialkube.Keys{Kube: kube}}, pods: workspacekube.Pods{Kube: workspaceKube},
@@ -208,7 +210,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		},
 		liveBots: liveBots, pluginStatus: pluginStatus, routes: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
-		log: log,
+		principal: principals.of, log: log,
 	}
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
 	if err != nil {
@@ -232,7 +234,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
-			release: release, log: log, keys: botkube.Keys{Kube: kube}}
+			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -296,6 +298,8 @@ type garamEnv struct {
 	log     *slog.Logger
 	// keys verify the usage senders' tokens.
 	keys bottoken.Keys
+	// principals is bound to the declarations domain once it is built.
+	principals *botPrincipals
 }
 
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
@@ -341,6 +345,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	})
 	tokens.Record = string(connection.Cluster())
 	tokens.Bots = appliedBots{declarations}
+	env.principals.record, env.principals.declarations = string(connection.Cluster()), declarations
 	tokens.HTTP = env.link.Client
 	tokens.TokenURL = connection.TokenURL
 	tokens.Actor = connection.Token
@@ -394,6 +399,29 @@ type appliedBots struct {
 func (a appliedBots) Applied(bot bottoken.Bot) (bottoken.Applied, bool) {
 	applied, ok := a.declarations.Bot(bot.Namespace, bot.Name)
 	return bottoken.Applied{DeclarationID: applied.DeclarationID, UID: applied.UID}, ok
+}
+
+// botPrincipals answers whom a Bot's workspaces act for: the bot's GRN, where this record applied the Bot
+// from a declaration it holds, and no one for any other Bot or while garam is off (garam root ADR-0344).
+// connectGaram binds it before any workspace is served.
+type botPrincipals struct {
+	record       string
+	declarations declaration.Service
+}
+
+func (p *botPrincipals) of(bot workspaceaccess.Bot) string {
+	if p.declarations == nil {
+		return ""
+	}
+	applied, ok := p.declarations.Bot(bot.Namespace, bot.Name)
+	if !ok {
+		return ""
+	}
+	grn, err := bottoken.BotGRN(p.record, applied.DeclarationID)
+	if err != nil {
+		return ""
+	}
+	return string(grn)
 }
 
 // workspaceKeys are the API server's keys for interface 7.

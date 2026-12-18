@@ -3,8 +3,6 @@ package daemon_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -41,14 +39,11 @@ func TestGive_WaitsForADaemonOlderThanMessages(t *testing.T) {
 	t.Cleanup(func() { _ = server.Close() })
 	t.Setenv(v1alpha1.SocketEnv, socket)
 
-	err = daemon.New(place.New(nil), nil).Give(t.Context(), "mira", "m1", "hello", nil)
+	err = daemon.New(place.New(nil)).Give(t.Context(), "mira", "m1", "hello", nil)
 
 	assert.ErrorIs(t, err, message.ErrUnreachable)
 	assert.NotErrorIs(t, err, message.ErrGone)
 }
-
-// envValue stands for a secret the bot's owner granted.
-const envValue = "granted-secret-value-61b0"
 
 // fakeDaemon serves discovery at release and takes each message,
 // keeping the bodies it was given.
@@ -114,73 +109,23 @@ func (d *fakeDaemon) given() []v1alpha1.NewMessage {
 	return append([]v1alpha1.NewMessage(nil), d.bodies...)
 }
 
-// granted answers envValue as API_KEY for the bot bob alone.
-func granted(_ context.Context, bot string) (map[string]string, error) {
-	if bot == "bob" {
-		return map[string]string{"API_KEY": envValue}, nil
-	}
-	return map[string]string{}, nil
-}
-
-func TestGive_GivesEachMessageItsBotsEnvironmentReadThen(t *testing.T) {
-	d := startDaemon(t, "0.8.0")
-	bots := daemon.New(place.New(nil), granted)
+// No message carries an environment, so no secret reaches a bot as a
+// variable (ADR-0324), and a daemon of any release since messages is
+// given one.
+func TestGive_GivesNoMessageAnEnvironment(t *testing.T) {
+	d := startDaemon(t, "0.7.0")
+	bots := daemon.New(place.New(nil))
 
 	require.NoError(t, bots.Give(t.Context(), "bob", "m1", "hello", nil))
-	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello", nil))
 
 	given := d.given()
-	require.Len(t, given, 2)
-	assert.Equal(t, map[string]string{"API_KEY": envValue}, given[0].Environment, "a bot given the secret")
-	assert.Empty(t, given[1].Environment, "a bot not given it")
-}
-
-func TestGive_GivesAMessageWithAnEnvironmentNoDaemonBefore080(t *testing.T) {
-	d := startDaemon(t, "0.7.0")
-	bots := daemon.New(place.New(nil), granted)
-
-	err := bots.Give(t.Context(), "bob", "m1", "hello", nil)
-	require.ErrorIs(t, err, message.ErrUnreachable, "an earlier daemon would drop the variables")
-	assert.NotContains(t, err.Error(), envValue)
-	assert.Empty(t, d.given())
-
-	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello", nil), "control: a message with none is given")
-	assert.Len(t, d.given(), 1)
-}
-
-func TestGive_GivesNothingWhereTheEnvironmentIsNotRead(t *testing.T) {
-	d := startDaemon(t, "0.8.0")
-	bots := daemon.New(place.New(nil), func(context.Context, string) (map[string]string, error) {
-		return nil, errors.New("the keyring answered nothing")
-	})
-
-	err := bots.Give(t.Context(), "bob", "m1", "hello", nil)
-	require.Error(t, err)
-	assert.NotErrorIs(t, err, message.ErrRefused, "a keyring that does not answer is tried again")
-	assert.Empty(t, d.given(), "a message is not given without the variables its bot was given")
-
-	// A grant kept under a name the harness now reserves, as the hub's
-	// wiring answers it: the message ends refused, naming the variable.
-	bots = daemon.New(place.New(nil), func(context.Context, string) (map[string]string, error) {
-		return nil, fmt.Errorf("%w: %w", message.ErrRefused, errors.New("reserved variable LD_AUDIT"))
-	})
-	err = bots.Give(t.Context(), "bob", "m1", "hello", nil)
-	require.ErrorIs(t, err, message.ErrRefused)
-	assert.Contains(t, err.Error(), "LD_AUDIT")
-	assert.Empty(t, d.given())
-
-	bots = daemon.New(place.New(nil), func(context.Context, string) (map[string]string, error) {
-		return map[string]string{"API-KEY": envValue}, nil
-	})
-	err = bots.Give(t.Context(), "bob", "m1", "hello", nil)
-	require.ErrorIs(t, err, message.ErrRefused)
-	assert.NotContains(t, err.Error(), envValue, "a refusal names the variable, never its value")
-	assert.Empty(t, d.given())
+	require.Len(t, given, 1)
+	assert.Nil(t, given[0].Environment)
 }
 
 func TestGive_GivesAMessageItsFilesWhereTheDaemonTakesThem(t *testing.T) {
 	d := startDaemon(t, "0.12.0")
-	bots := daemon.New(place.New(nil), nil)
+	bots := daemon.New(place.New(nil))
 	files := []message.Upload{{Name: "a.txt", Type: "text/plain", Data: []byte("alpha")}, {Name: "b.bin", Data: []byte{0, 1, 2}}}
 
 	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", files))
@@ -195,7 +140,7 @@ func TestGive_GivesAMessageItsFilesWhereTheDaemonTakesThem(t *testing.T) {
 
 func TestGive_RefusesAMessageWithFilesToADaemonBefore0120SoItsTaskEnds(t *testing.T) {
 	d := startDaemon(t, "0.11.0")
-	bots := daemon.New(place.New(nil), nil)
+	bots := daemon.New(place.New(nil))
 
 	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "a.txt", Data: []byte("alpha")}})
 	require.ErrorIs(t, err, message.ErrRefused, "a daemon that waits shows the person nothing")
@@ -212,7 +157,7 @@ func TestGive_GivesAgainAfterTheDaemonAnswersBusyWaitingAsLongAsItSaysUpToABound
 	d := startDaemon(t, "0.12.0")
 	var waits []time.Duration
 	sleep := func(_ context.Context, w time.Duration) error { waits = append(waits, w); return nil }
-	bots := daemon.New(place.New(sleep), nil)
+	bots := daemon.New(place.New(sleep))
 	d.busy([]string{"2", "99", ""})
 
 	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", nil))
@@ -226,7 +171,7 @@ func TestGive_GivesUpWhereTheDaemonStaysBusy(t *testing.T) {
 	d := startDaemon(t, "0.12.0")
 	var waits int
 	sleep := func(context.Context, time.Duration) error { waits++; return nil }
-	bots := daemon.New(place.New(sleep), nil)
+	bots := daemon.New(place.New(sleep))
 	d.busy([]string{"1", "1", "1", "1", "1", "1"})
 
 	err := bots.Give(t.Context(), "ann", "m1", "hello", nil)
@@ -239,7 +184,7 @@ func TestGive_GivesUpWhereTheDaemonStaysBusy(t *testing.T) {
 
 func TestGive_RefusesFilesTheDaemonWouldRefuse(t *testing.T) {
 	d := startDaemon(t, "0.12.0")
-	bots := daemon.New(place.New(nil), nil)
+	bots := daemon.New(place.New(nil))
 
 	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "../x", Data: []byte("alpha")}})
 

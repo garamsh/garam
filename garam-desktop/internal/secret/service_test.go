@@ -127,8 +127,7 @@ func openWith(
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
 	permissions := permission.NewService(permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now, options...)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
-	secrets, err := secret.NewService(sqlite.New(db), k, permissions, messages, transport, reservedName)
-	require.NoError(t, err)
+	secrets := secret.NewService(sqlite.New(db), k, permissions, messages, transport)
 	return hub{secrets: secrets, messages: messages, keyring: k}
 }
 
@@ -236,8 +235,8 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 		Sites:         []string{"evil.example.com"},
 	})
 	require.NoError(t, err)
-	other, err := h.secrets.Add(t.Context(), secret.NewSecret{
-		Name: "Database password", Value: "pw", Kind: secret.KindOther, Sites: []string{"db.example.com"},
+	http, err := h.secrets.Add(t.Context(), secret.NewSecret{
+		Name: "Search key", Value: "pw", Kind: secret.KindHTTP, Sites: []string{"search.example.com"},
 		AllowedModels: []string{"claude-sonnet-5-5"}, Limits: secret.Limits{TokensPerDay: 5},
 	})
 	require.NoError(t, err)
@@ -249,13 +248,13 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 		Sites:         []string{"api.anthropic.com"}, Uses: []secret.Use{},
 	}, model, "a model key goes to its provider's host alone")
 	assert.Equal(t, secret.Secret{
-		ID: "database-password", Name: "Database password", Kind: secret.KindOther,
-		AllowedModels: []string{}, Sites: []string{}, Uses: []secret.Use{},
-	}, other, "a secret that is not a model key has no model, limit or site")
+		ID: "search-key", Name: "Search key", Kind: secret.KindHTTP,
+		AllowedModels: []string{}, Sites: []string{"search.example.com"}, Uses: []secret.Use{},
+	}, http, "a secret that is not a model key has no model or limit")
 
 	listed, err := open(t, path, h.keyring, nil).secrets.List(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []secret.Secret{model, other}, listed)
+	assert.Equal(t, []secret.Secret{model, http}, listed)
 
 	changed, err := h.secrets.Change(t.Context(), "claude-key", secret.Change{
 		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{RequestsPerMinute: 5},
@@ -318,30 +317,55 @@ func TestAdd_RefusesWhatItCannotKeep(t *testing.T) {
 	}
 }
 
-func TestGive_MarksAUseByEnvironmentVariableNotProtected(t *testing.T) {
+func TestGive_ListsEachBotGivenTheSecretWithNoVariable(t *testing.T) {
 	h, path := seeded(t, nil)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
 	require.NoError(t, err)
 
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "bob", "API_KEY"))
-	require.ErrorIs(t, h.secrets.Give(t.Context(), added.ID, "bob", "API-KEY"), secret.ErrEnv)
-	require.ErrorIs(t, h.secrets.Give(t.Context(), added.ID, "bob", "ANTHROPIC_API_KEY"), secret.ErrEnv, "a name the harness reserves")
-	require.ErrorIs(t, h.secrets.Give(t.Context(), "nothing", "bob", ""), secret.ErrNotFound)
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "bob"))
+	require.ErrorIs(t, h.secrets.Give(t.Context(), "nothing", "bob"), secret.ErrNotFound)
 
 	listed, err := open(t, path, h.keyring, nil).secrets.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
-	assert.Equal(t, []secret.Use{
-		{Bot: "ann", Protected: true},
-		{Bot: "bob", Env: "API_KEY", Protected: false},
-	}, listed[0].Uses)
+	assert.Equal(t, []secret.Use{{Bot: "ann"}, {Bot: "bob"}}, listed[0].Uses)
 
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "bob", ""))
 	require.NoError(t, h.secrets.TakeBack(t.Context(), added.ID, "ann"))
 	listed, err = h.secrets.List(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []secret.Use{{Bot: "bob", Protected: true}}, listed[0].Uses)
+	assert.Equal(t, []secret.Use{{Bot: "bob"}}, listed[0].Uses)
+}
+
+// A secret of kind other reaches no bot (ADR-0324): none is added, and
+// one kept from before is listed and removed but given and sent with by
+// no bot, and its owner is asked for no grant of it.
+func TestKindOther_IsAddedGivenAndSentWithByNoBot(t *testing.T) {
+	h, path := seeded(t, nil)
+	_, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "Database password", Value: "pw", Kind: secret.KindOther})
+	require.ErrorIs(t, err, secret.ErrNoRoute)
+
+	db, err := store.Open(t.Context(), path)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+	kept := secret.Secret{ID: "database-password", Name: "Database password", Kind: secret.KindOther}
+	require.NoError(t, sqlite.New(db).Add(t.Context(), kept))
+	require.NoError(t, h.keyring.Set(t.Context(), "secret/"+kept.ID, "pw"))
+
+	listed, err := h.secrets.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, secret.KindOther, listed[0].Kind)
+	require.ErrorIs(t, h.secrets.Give(t.Context(), kept.ID, "ann"), secret.ErrNoRoute)
+	_, err = h.secrets.Send(t.Context(), "ann", secret.Request{Secret: kept.ID, URL: "https://db.example.com/" + secret.Placeholder})
+	require.ErrorIs(t, err, secret.ErrNoRoute)
+	requests, err := h.messages.Requests(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, requests, "no grant of it is asked")
+
+	require.NoError(t, h.secrets.Remove(t.Context(), kept.ID))
+	_, err = h.keyring.Get(t.Context(), "secret/"+kept.ID)
+	require.ErrorIs(t, err, secret.ErrValueGone)
 }
 
 // No value reaches hub.db, a log, an error or what the page reads.
@@ -354,7 +378,7 @@ func TestValue_IsOnlyInTheKeyring(t *testing.T) {
 
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{"example.com"}})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", "API_KEY"))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 	listed, err := h.secrets.List(t.Context())
 	require.NoError(t, err)
 	got, err := h.keyring.Get(t.Context(), "secret/"+added.ID)
@@ -405,7 +429,7 @@ func TestSend_PutsTheValueInAndCutsItOutOfTheAnswer(t *testing.T) {
 	h, _ := seeded(t, s.server.Client().Transport)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 	r := bearer(s)
 	r.Secret = added.ID
 
@@ -429,7 +453,7 @@ func TestSend_IsRefusedByThePermissionCheckUntilTheBotIsGiven(t *testing.T) {
 	h, _ := seeded(t, s.server.Client().Transport)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "bob", ""))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "bob"))
 	r := bearer(s)
 	r.Secret = added.ID
 
@@ -472,7 +496,7 @@ func TestSend_GoesToTheSecretsSitesAlone(t *testing.T) {
 			h, _ := seeded(t, s.server.Client().Transport)
 			added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 			require.NoError(t, err)
-			require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+			require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 
 			_, err = h.secrets.Send(t.Context(), "ann", secret.Request{Secret: added.ID, URL: tt.url})
 			require.ErrorIs(t, err, tt.want)
@@ -495,7 +519,7 @@ func TestSend_FollowsNoRedirect(t *testing.T) {
 	h, _ := seeded(t, s.server.Client().Transport)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 
 	answer, err := h.secrets.Send(t.Context(), "ann", secret.Request{
 		Secret: added.ID, URL: s.server.URL + "/?key=" + secret.Placeholder,
@@ -533,7 +557,7 @@ func TestSend_CutsALongAnswerWithoutSplittingTheValue(t *testing.T) {
 			h, _ := seeded(t, s.server.Client().Transport)
 			added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 			require.NoError(t, err)
-			require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+			require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 
 			answer, err := h.secrets.Send(t.Context(), "ann", secret.Request{
 				Secret: added.ID, URL: s.server.URL + "/", Headers: map[string]string{"X-Key": secret.Placeholder},
@@ -553,7 +577,7 @@ func TestSend_RefusesARequestThatPutsTheValueNowhere(t *testing.T) {
 	h, _ := seeded(t, s.server.Client().Transport)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 
 	_, err = h.secrets.Send(t.Context(), "ann", secret.Request{Secret: added.ID, URL: s.server.URL + "/"})
 	require.ErrorIs(t, err, secret.ErrNoPlaceholder)
@@ -574,7 +598,7 @@ func TestSend_FailureHoldsNoValue(t *testing.T) {
 	h, _ := seeded(t, s.server.Client().Transport)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 	s.server.Close()
 
 	_, err = h.secrets.Send(t.Context(), "ann", secret.Request{
@@ -590,7 +614,7 @@ func TestRemove_PassesNoGrantToASecretOfTheSameName(t *testing.T) {
 	h, _ := seeded(t, nil)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", "API_KEY"))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 	_, err = h.secrets.Send(t.Context(), "bob", secret.Request{Secret: added.ID})
 	require.ErrorIs(t, err, message.ErrNeedsGrant)
 
@@ -604,114 +628,6 @@ func TestRemove_PassesNoGrantToASecretOfTheSameName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, requests, "the request for the secret removed is closed")
 }
-
-func TestEnvironment_IsTheBotsOwnGivenSecretsReadNow(t *testing.T) {
-	h, _ := seeded(t, nil)
-	key, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
-	require.NoError(t, err)
-	other, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "other key", Value: "other-value"})
-	require.NoError(t, err)
-	envOf := func(bot string) map[string]secret.Value {
-		env, err := h.secrets.Environment(t.Context(), bot)
-		require.NoError(t, err)
-		return env
-	}
-
-	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "API_KEY"))
-	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "ann", ""))
-	assert.Equal(t, map[string]secret.Value{"API_KEY": value}, envOf("bob"), "a bot given the secret with a variable")
-	assert.Empty(t, envOf("ann"), "a bot given it to use through the hub alone has no variable")
-	assert.Empty(t, envOf("carl"), "a bot not given it has none")
-
-	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", "API_KEY"))
-	assert.Equal(t, map[string]secret.Value{"API_KEY": value}, envOf("bob"),
-		"of two secrets naming one variable, the first in identifier order is given it")
-
-	require.NoError(t, h.secrets.TakeBack(t.Context(), key.ID, "bob"))
-	assert.Equal(t, map[string]secret.Value{"API_KEY": "other-value"}, envOf("bob"), "a secret taken back is in no later answer")
-
-	_, err = h.secrets.Change(t.Context(), other.ID, secret.Change{Name: "other key", Value: "changed-value"})
-	require.NoError(t, err)
-	assert.Equal(t, map[string]secret.Value{"API_KEY": "changed-value"}, envOf("bob"), "the value is read now")
-
-	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", ""))
-	assert.Empty(t, envOf("bob"), "a secret given again without a variable is given as none")
-
-	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", "OTHER_KEY"))
-	delete(h.keyring.values, "secret/"+other.ID)
-	assert.Empty(t, envOf("bob"), "a secret whose value the keyring lost is left out")
-
-	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "API_KEY"))
-	require.NoError(t, h.secrets.Remove(t.Context(), key.ID))
-	assert.Empty(t, envOf("bob"), "a secret removed is in no later answer")
-}
-
-func TestEnvironment_FollowsAGrantTheOwnerRevokes(t *testing.T) {
-	h, path := seeded(t, nil)
-	key, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
-	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "API_KEY"))
-
-	db, err := store.Open(t.Context(), path)
-	require.NoError(t, err)
-	defer func() { require.NoError(t, db.Close()) }()
-	require.NoError(t, permissionsqlite.New(db).RemoveGrant(t.Context(),
-		permission.Grant{Principal: "bob", Action: permission.ActionSecretUse, Resource: key.ID}))
-
-	env, err := h.secrets.Environment(t.Context(), "bob")
-	require.NoError(t, err)
-	assert.Empty(t, env, "the variable goes with the grant, however it is revoked")
-}
-
-func TestNewService_RefusesToBuildWithoutTheReservedNames(t *testing.T) {
-	secrets, err := secret.NewService(nil, nil, nil, nil, nil, nil)
-
-	require.ErrorIs(t, err, secret.ErrNoReserved)
-	assert.Nil(t, secrets)
-}
-
-// A grant kept under a name reserved since it was made is listed
-// refused, refuses the bot's environment naming the variable and no
-// value, and is mended by a new name or by taking the secret back.
-func TestEnvironment_RefusesAVariableReservedSinceItsGrant(t *testing.T) {
-	h, path := seeded(t, nil)
-	key, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
-	require.NoError(t, err)
-	other, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "other", Value: "other-value"})
-	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), other.ID, "bob", "OTHER_KEY"))
-	db, err := store.Open(t.Context(), path)
-	require.NoError(t, err)
-	defer func() { require.NoError(t, db.Close()) }()
-	// Kept as a hub before the name was reserved kept it.
-	require.NoError(t, sqlite.New(db).SetVariable(t.Context(), key.ID, "bob", "ANTHROPIC_BASE_URL"))
-	require.NoError(t, permissionsqlite.New(db).AddGrant(t.Context(),
-		permission.Grant{Principal: "bob", Action: permission.ActionSecretUse, Resource: key.ID}))
-
-	listed, err := h.secrets.List(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, []secret.Use{{Bot: "bob", Env: "ANTHROPIC_BASE_URL", Refused: true}}, listed[0].Uses)
-	assert.Equal(t, []secret.Use{{Bot: "bob", Env: "OTHER_KEY"}}, listed[1].Uses)
-	_, err = h.secrets.Environment(t.Context(), "bob")
-	require.ErrorIs(t, err, secret.ErrEnvRefused)
-	assert.Contains(t, err.Error(), "ANTHROPIC_BASE_URL", "the refusal names the variable")
-	assert.NotContains(t, err.Error(), value)
-	assert.NotContains(t, err.Error(), "other-value")
-
-	require.NoError(t, h.secrets.Give(t.Context(), key.ID, "bob", "BASE_URL"), "the owner renames it")
-	env, err := h.secrets.Environment(t.Context(), "bob")
-	require.NoError(t, err)
-	assert.Equal(t, map[string]secret.Value{"BASE_URL": value, "OTHER_KEY": "other-value"}, env)
-
-	require.NoError(t, sqlite.New(db).SetVariable(t.Context(), key.ID, "bob", "ANTHROPIC_BASE_URL"))
-	require.NoError(t, h.secrets.TakeBack(t.Context(), key.ID, "bob"), "or takes it back")
-	env, err = h.secrets.Environment(t.Context(), "bob")
-	require.NoError(t, err)
-	assert.Equal(t, map[string]secret.Value{"OTHER_KEY": "other-value"}, env)
-}
-
-// reservedName stands for the harness's own list, which the app wiring gives.
-func reservedName(name string) bool { return strings.HasPrefix(name, "ANTHROPIC_") }
 
 // denyingSites is an orgpolicy.Service whose organization denies the
 // sites it names and allows all else.
@@ -739,7 +655,7 @@ func TestSend_IsRefusedWhereTheOrganizationDeniesTheHostBeforeTheValueIsRead(t *
 	require.NoError(t, err)
 	added, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value, Sites: []string{s.host()}})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann", ""))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "ann"))
 	r := bearer(s)
 	r.Secret = added.ID
 	reads := k.reads

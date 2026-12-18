@@ -19,9 +19,6 @@ const wildcard = "*."
 // dnsName is a host name of letters, digits and '-' in labels.
 var dnsName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$`)
 
-// envName is the name of an environment variable a bot's code is given.
-var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
-
 // site is one place a value may go: a host and a port.
 type site struct {
 	host string

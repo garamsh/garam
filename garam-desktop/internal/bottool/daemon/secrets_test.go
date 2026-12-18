@@ -90,7 +90,7 @@ func TestServer_SendsWithAGivenSecretAndRefusesOneNotGiven(t *testing.T) {
 		Name: "API key", Value: value, Sites: []string{strings.TrimPrefix(site.URL, "https://")},
 	})
 	require.NoError(t, err)
-	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "mira", ""))
+	require.NoError(t, h.secrets.Give(t.Context(), added.ID, "mira"))
 	h.run(t, 0)
 	h.ask(t, "mira", "call the API")
 	h.ask(t, "noor", "call the API")

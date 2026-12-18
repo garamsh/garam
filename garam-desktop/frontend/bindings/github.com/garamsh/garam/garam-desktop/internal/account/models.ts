@@ -334,6 +334,19 @@ export interface Org {
 }
 
 /**
+ * OrgKey is an organization's API key as the desktop shows it: its name,
+ * its provider, the cluster it is registered on and the models it
+ * allows. It holds no value, and no route of the desktop takes one: an
+ * organization registers its keys on its own cluster (ADR-0324).
+ */
+export interface OrgKey {
+    "name": string;
+    "provider": string;
+    "cluster": string;
+    "allowedModels": string[] | null;
+}
+
+/**
  * OrgMail is one mail an organization's administrator sent to every
  * member, as the member who was sent it reads it (ADR-0282).
  */

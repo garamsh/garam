@@ -337,8 +337,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   token. A listing or a call ends after a minute and after 8 MiB read.
   A tool that reports failing is a failed answer, not an error. The
   connectors screen lists them, and the bots call them, below.
-- `internal/secret/` holds the owner's secrets (ADR-0227): a name, its
-  kind (a model key, an http secret or another, ADR-0247), the sites
+- `internal/secret/` holds the owner's secrets (ADR-0227, ADR-0324): a
+  name, its kind (a model key, an http secret or another, ADR-0247), the sites
   the value may be sent to and the value; a model key also keeps its
   provider, which fixes its one site, the models it allows and the
   owner's own limits for their bot, none of them a plan limit; the
@@ -351,21 +351,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   secret; no value reaches `hub.db`, a log, an error or the page, which
   sets one and never reads it back. A site is a host, or `*.` and a
   domain, with a port where it is not 443. The bots given a secret are
-  its `secret.use` grants, and a bot given it with an environment
-  variable's name is listed with that variable.
-  `Environment` reads those variables' values from the keyring when
-  the hub gives the bot a message, and `message/daemon/` gives them
-  with it to a daemon of interface 12's 0.8.0 or later alone, refusing
-  a message with variables to an earlier one, so the value reaches the
-  harness of that message's task and nothing the hub keeps (ADR 0227,
-  garam-bot ADR 0066). `NewService` takes the harness's reserved names
-  from the wiring and builds nothing without them. A grant kept under a
-  name reserved since (garam-bot ADR 0087) is listed `refused`, and
-  `Environment` answers `ErrEnvRefused` naming the variable and no
-  value, which the wiring ends the message with as refused rather than
-  give it without the variable; the Secrets page shows that use with
-  the reason and lets the owner rename the variable or take the secret
-  back.
+  its `secret.use` grants. No route gives a bot the value: the hub
+  keeps no environment variable and gives a daemon's message none
+  (ADR-0324), so a bot holds the stand-in the egress gateway swaps, or
+  sends through the hub. A secret of another kind reaches no bot: `Add`,
+  `Give` and `Send` answer `secret.ErrNoRoute`, and one kept from before
+  is listed and can be removed. `list_secrets` gives the calling bot
+  each HTTP secret given to it by name with its own stand-in.
   Removing a secret deletes its keyring entry, then closes the requests
   and takes back the grants on it, as removing a connector does.
   `internal/app/` binds adding, listing, changing, removing, giving and
@@ -434,15 +426,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   gateway.
 - The page's secrets screen, under Settings, lists each secret with its
   kind, its sites or its model key's models and limits, and the bots
-  given it, each with where the value lives: "Kept outside the bot", "Inside
-  the isolated bot" or "On this PC as is" (with "Turn on mvmd to isolate
-  it"), chosen from the secret's kind and whether the bot works in an
-  mvmd microVM, and explained when it is pressed (bot ADR 0077
-  decision 6). It lists each Claude bot's login by the same labels and
-  never a value. It asks the kind when it adds a secret, changes a
-  secret's sites, or a model key's models and limits, and removes it
-  once the owner confirms; it changes no name and no value, and gives
-  and takes back none. Under each bot given a model key it shows, by
+  given it, each "Kept outside the bot", explained when it is pressed,
+  with a take-back; a secret of another kind shows that no bot can use
+  it and no place (ADR-0324). It lists each Claude bot's login as
+  "Inside the isolated bot" or "On this PC as is" (with "Turn on mvmd
+  to isolate it"), from whether the bot works in an mvmd microVM (bot
+  ADR 0077 decision 6), and never a value. It asks the kind, a model
+  key or an HTTP secret, when it adds a secret, changes a secret's
+  sites, or a model key's models and limits, and removes it once the
+  owner confirms; it changes no name and no value, and gives none.
+  Below, `app.OrgKeyService.List` lists each organization the owner is
+  in with its API keys' names, providers and clusters from
+  `listModelKeys`, read-only: the organization registers its keys on
+  its cluster, and no desktop route takes a key's value (ADR-0324). Under each bot given a model key it shows, by
   model, the requests, the tokens in and out and the requests refused
   that the egress gateway recorded for that bot's binding, since when,
   and the last limit it reached, as information that never counts
@@ -672,11 +668,11 @@ hub decides is how a bot reaches them:
   organization registers, and its refresh token is in the keyring too
   (ADR-0222). An organization's apps stay with
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
-- A secret is a value in the keyring that the hub sends, for a bot
-  given it, to the secret's sites alone, so the bot never sees it; a
-  bot whose code must have it is given it as an environment variable,
-  listed as not protected (ADR-0227). Putting that variable in the
-  workspace waits on `bot/`'s interfaces (#2507).
+- A secret is a value in this PC's keychain that the hub, or the PC's
+  egress gateway in place of the bot's stand-in, sends for a bot given
+  it to the secret's sites alone, so the bot never sees it (ADR-0227,
+  ADR-0324). No route gives a bot the value, and an organization's API
+  keys are names the desktop only reads (ADR-0324).
 - Automations are chat from the owner on a schedule or on a message
   garam carried here that meets their condition, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
@@ -881,6 +877,10 @@ hub decides is how a bot reaches them:
 - [ADR 0227](./adr/0227-a-desktop-secret-is-a-keyring-value-with-its-sites-and-a-bot-sends-with-it-through-the-hub-or-is-given-it-as-an-unprotected-environment-variable.md)
   — a secret in the keyring with its sites, sent with by the hub or
   given as an unprotected environment variable
+- [ADR 0324](./adr/0324-a-personal-secret-is-kept-only-in-its-pcs-keychain-and-reaches-a-bot-only-as-a-stand-in-and-the-desktop-reads-an-organizations-api-keys-by-name-alone.md)
+  — a personal secret only in the PC's keychain, reaching a bot only as
+  a stand-in; no environment variable; an organization's keys read by
+  name; supersedes 0227 decision 5
 - [ADR 0228](./adr/0228-a-documents-yjs-state-lives-in-the-hubs-database-and-a-bot-edits-through-the-hubs-tools-over-the-version-it-read.md)
   — documents edited live through Yjs in `hub.db`, bots' changes merged
   over the version they read, versions, folders' rules, suggestions and

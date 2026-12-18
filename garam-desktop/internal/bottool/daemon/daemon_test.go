@@ -109,14 +109,13 @@ func placeHub(t *testing.T, bots ...string) *hub {
 	require.NoError(t, h.participants.EnsureOwner(t.Context(), "Ada"))
 	kept := messagesqlite.New(db)
 	h.permissions = permission.NewService(permissionsqlite.New(db), h.participants, kept, time.Now)
-	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local, nil), time.Now)
+	h.messages = message.NewService(kept, h.participants, h.permissions, messagedaemon.New(local), time.Now)
 	engine, err := documentgoja.New()
 	require.NoError(t, err)
 	h.documents = document.NewService(documentsqlite.New(db), h.participants, engine, time.Now)
 	h.connectors = connectors.NewService(connectorsqlite.New(db), h.keys, h.permissions, h.messages, connectormcp.New(),
 		oauth.New())
-	h.secrets, err = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h, func(string) bool { return false })
-	require.NoError(t, err)
+	h.secrets = secret.NewService(secretsqlite.New(db), h.values, h.permissions, h.messages, h)
 	for _, name := range bots {
 		_, err := h.participants.CreateBot(t.Context(),
 			participant.NewBot{Name: name, Role: "Writer", Harness: "claude-code"})

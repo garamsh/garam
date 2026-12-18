@@ -1,11 +1,11 @@
 // Package secret keeps the owner's secrets: each a name, the sites its
-// value may go to and the bots given it, its value in the Secret
-// Service keyring and nowhere else (ADR-0227, ADR-0036). The bots given
-// a secret are the secret.use grants on its identifier. A bot sends a
-// request through the hub, which puts the value in and sends it only to
-// the secret's sites, so the bot never sees the value; a bot whose code
-// must have it is given it as an environment variable, a use the owner
-// sees as not protected.
+// value may go to and the bots given it, its value in this PC's Secret
+// Service keyring and nowhere else (ADR-0227, ADR-0324, ADR-0036). The
+// bots given a secret are the secret.use grants on its identifier. A
+// bot holds a stand-in and never the value: the PC's egress gateway, or
+// the hub sending a request for the bot, puts the value in and sends it
+// only to the secret's sites. No route gives a bot the value, as an
+// environment variable or otherwise (ADR-0324).
 package secret
 
 import (
@@ -53,7 +53,9 @@ const (
 	// added without one.
 	KindHTTP Kind = "http"
 	// KindOther is a value that is not sent in an HTTP request, such as
-	// a database password or an SSH key. It has no site.
+	// a database password or an SSH key, kept from before ADR-0324. It
+	// has no site, and no route reaches a bot with it: no secret of it
+	// is added, and none is given (ErrNoRoute).
 	KindOther Kind = "other"
 )
 
@@ -103,19 +105,10 @@ type Secret struct {
 	Uses []Use `json:"uses"`
 }
 
-// Use is one bot given a secret.
+// Use is one bot given a secret, which it holds a stand-in of and never
+// the value (ADR-0324).
 type Use struct {
 	Bot string `json:"bot"`
-	// Env is the environment variable the bot's code is given the value
-	// as, empty where the bot uses the secret only through the hub.
-	Env string `json:"env"`
-	// Protected is a use in which the bot never sees the value: one
-	// with no Env.
-	Protected bool `json:"protected"`
-	// Refused is a use whose Env the bot's harness reserves, kept from
-	// before the name was reserved: no message reaches the bot until
-	// the owner gives it another name or takes the secret back.
-	Refused bool `json:"refused"`
 	// Usage is, for a model key, what the bot used of each model through
 	// it as mvmd's LLM gateway reported it, none where no report came,
 	// and nil for a secret of another kind. It is information only and
@@ -198,24 +191,16 @@ var (
 	// optional port, or more sites than MaxSites.
 	ErrSite = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.site",
 		"a site is a host name or address, or *. and a domain, with :port where it is not 443; at most 64", nil)
-	// ErrEnv is an environment variable's name that is not a letter or
-	// _ and then letters, digits or _, at most 128, or that the bot's
-	// harness reserves (ENV-1 of interface 2).
-	ErrEnv = errorx.New(errorx.KindInvalidArgument,
-		"an environment variable is named by a letter or _, then letters, digits or _, at most 128, and is not one the harness reserves")
-	// ErrEnvRefused is a bot given a secret under a variable its
-	// harness reserves, kept from before the name was reserved, which
-	// is given no message until the owner renames the variable or takes
-	// the secret back. What wraps it names the variable, never a value.
-	ErrEnvRefused = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.env_refused",
-		"the bot is given a secret under a variable its harness reserves; rename the variable or take the secret back", nil)
-	// ErrNoReserved is a Service built without the harness's reserved
-	// names, which it cannot hold a variable to.
-	ErrNoReserved = errorx.New(errorx.KindInternal, "the secrets are built without the harness's reserved variable names")
 	// ErrKind is a kind that is none of the three, or a model key whose
 	// provider is neither Anthropic nor OpenAI.
 	ErrKind = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.kind",
-		"a secret is a model key of anthropic or openai, an http secret or another", nil)
+		"a secret is a model key of anthropic or openai, or an http secret", nil)
+	// ErrNoRoute is a secret of KindOther added, given to a bot or sent
+	// with: a bot holds only a stand-in that the egress gateway or the
+	// hub puts the value in for, which takes an HTTP secret's sites or a
+	// model key's provider, and no other route reaches a bot (ADR-0324).
+	ErrNoRoute = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.no_route",
+		"a secret of kind other reaches no bot: add it as an http secret with its sites, or as a model key", nil)
 	// ErrModels is a model key that allows no model or more than
 	// MaxModels, or a model name that is empty, longer than
 	// MaxModelRunes, or holds other than visible ASCII or a quote or a

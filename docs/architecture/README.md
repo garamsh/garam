@@ -468,7 +468,7 @@ ADRs:
   the send-path precondition is superseded by 0147
 - [0036](./adr/0036-a-secret-in-garam-is-a-reference-not-a-value.md) — a
   secret in garam is a reference, not a value; narrowed for the
-  desktop's environment-variable use by 0227
+  desktop's environment-variable use by 0227, which 0324 removes
 - [0037](./adr/0037-the-machine-listener-presents-a-per-organization-certificate.md)
   — the machine listener presents a per-organization certificate
   (superseded by 0040)
@@ -1849,7 +1849,8 @@ ADRs:
   the keyring alone; a bot given it (`secret.use`) sends with it
   through the hub's `send_with_secret`, to its sites only, never
   seeing the value, or is given it as an environment variable listed
-  as not protected; narrows ADR-0036; accepted, built (#2478)
+  as not protected; narrows ADR-0036; the variable is superseded by
+  0324; accepted, built (#2478)
 - [0228](./adr/0228-a-documents-yjs-state-lives-in-the-hubs-database-and-a-bot-edits-through-the-hubs-tools-over-the-version-it-read.md)
   — a desktop document's content is a Yjs `Y.Text` kept in `hub.db`
   and merged through Yjs in goja, edited live by the page; a bot writes
@@ -2430,6 +2431,12 @@ ADRs:
   declaration on one; the routes by which a person held a cluster and
   their bots' namespace on it are removed (#2988, #2989); supersedes
   0250, 0252 and 0254; accepted (#2481)
+- [0324](./adr/0324-a-personal-secret-is-kept-only-in-its-pcs-keychain-and-reaches-a-bot-only-as-a-stand-in-and-the-desktop-reads-an-organizations-api-keys-by-name-alone.md)
+  — a personal secret's value is kept in its PC's keychain alone and
+  reaches a bot only as a stand-in the PC's egress gateway swaps; the
+  environment-variable route is removed, a secret of another kind
+  reaches no bot, and the desktop lists an organization's API keys by
+  name, read-only; supersedes 0227 decision 5; accepted, built (#2990)
 - [0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md)
   — garam.sh offers no bot cluster in the first release: an
   organization's bot runs on a cluster it registered and operates or on

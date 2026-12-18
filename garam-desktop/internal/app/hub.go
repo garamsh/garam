@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
@@ -186,14 +185,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
 		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations))
-	// The secrets ask the messages for a grant, so a message reads its
-	// bot's environment from them once both are made.
-	var secrets secret.Service
-	environment := func(ctx context.Context, bot string) (map[string]string, error) {
-		return botEnvironment(ctx, secrets, bot)
-	}
 	applications := &Applications{}
-	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon, environment), parts.Now,
+	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now,
 		message.WithRegistrar(applications))
 	platform2 := parts.Registered
 	if platform2 == nil {
@@ -240,22 +233,14 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		gateway = egress.New(parts.EgressDir)
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
 	}
-	secrets, err = secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
-		agent.ReservedEnvironmentName, append(gatewayOpts,
+	secrets := secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
+		append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
-			// its organization's decision included, and a bot whose requests
-			// go through the gateway is given stand-ins (ADR-0296, bot ADR
-			// 0096).
+			// its organization's decision included (ADR-0296, bot ADR 0096).
 			secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
 				answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
 				return answer == permission.AnswerAllow, err
-			}),
-			secret.WithStandIns(func(ctx context.Context, bot string) (bool, error) {
-				return throughGateway(ctx, parts.Daemon, bot)
 			}))...)
-	if err != nil {
-		return Hub{}, err
-	}
 	host := mvmd.NewService(hostRepository, setupRunner, mvmd.Mvmctl, parts.Login, now)
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Now)
 	if err != nil {
@@ -334,26 +319,6 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 		return true, nil
 	}
 	return a.automations.Permits(ctx, m.Automation, tool)
-}
-
-// botEnvironment is the variables a message to bot is given, the values
-// of the secrets it is given with a variable. A grant kept under a name
-// the harness now reserves ends the message refused, naming the variable
-// and no value, and the Secrets page shows the grant to rename or take
-// back (garam#2601).
-func botEnvironment(ctx context.Context, secrets secret.Service, bot string) (map[string]string, error) {
-	values, err := secrets.Environment(ctx, bot)
-	if errors.Is(err, secret.ErrEnvRefused) {
-		return nil, fmt.Errorf("%w: %w", message.ErrRefused, err)
-	}
-	if err != nil {
-		return nil, err
-	}
-	env := make(map[string]string, len(values))
-	for name, value := range values {
-		env[name] = string(value)
-	}
-	return env, nil
 }
 
 // llmUsageOf is the reading of gateway's records into ledger, and nil

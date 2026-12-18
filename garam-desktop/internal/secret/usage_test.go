@@ -46,8 +46,8 @@ func TestList_ShowsEachBotsModelUsageOfAModelKey(t *testing.T) {
 		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"},
 	})
 	require.NoError(t, err)
-	require.NoError(t, secrets.Give(t.Context(), key.ID, "ann", ""))
-	require.NoError(t, secrets.Give(t.Context(), key.ID, "bob", ""))
+	require.NoError(t, secrets.Give(t.Context(), key.ID, "ann"))
+	require.NoError(t, secrets.Give(t.Context(), key.ID, "bob"))
 	http := github(t, secrets, "ann")
 	ledger.Add(
 		secret.UsageEvent{Binding: secret.GatewayName(key.ID, "ann"), Model: "claude-opus", At: noon, Requests: 3, InputTokens: 30, OutputTokens: 12},

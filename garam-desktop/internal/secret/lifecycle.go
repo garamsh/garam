@@ -27,6 +27,9 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if n.Value == "" || len(n.Value) > MaxValueBytes {
 		return Secret{}, ErrNoValue
 	}
+	if n.Kind == KindOther {
+		return Secret{}, ErrNoRoute
+	}
 	shaped, err := shape(n.Kind, n.Provider, n.Sites, n.AllowedModels, n.Limits)
 	if err != nil {
 		return Secret{}, err
@@ -89,24 +92,17 @@ func (s *service) List(ctx context.Context) ([]Secret, error) {
 	return kept, nil
 }
 
-// uses answers the bots given the secret k, each with the variable its
-// code is given the value as, where it has one, whether the harness now
-// reserves that variable, and, for a model key, what it used of each
-// model through its binding.
+// uses answers the bots given the secret k, each, for a model key, with
+// what it used of each model through its binding.
 func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	id := k.ID
 	bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
 	if err != nil {
 		return nil, err
 	}
-	variables, err := s.repository.Variables(ctx, id)
-	if err != nil {
-		return nil, err
-	}
 	uses := []Use{}
 	for _, bot := range bots {
-		env := variables[bot]
-		use := Use{Bot: bot, Env: env, Protected: env == "", Refused: env != "" && s.reserved(env)}
+		use := Use{Bot: bot}
 		if k.Kind == KindModel {
 			use.Usage = []ModelUsage{}
 			if s.usage != nil {

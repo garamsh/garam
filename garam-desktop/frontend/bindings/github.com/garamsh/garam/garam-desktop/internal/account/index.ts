@@ -27,6 +27,7 @@ export type {
     OrderStep,
     OrderingName,
     Org,
+    OrgKey,
     OrgMail,
     OrgMailPage,
     Person,

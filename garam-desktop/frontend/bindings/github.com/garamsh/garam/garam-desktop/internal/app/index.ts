@@ -22,6 +22,7 @@ import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
 import * as MvmdService from "./mvmdservice.js";
 import * as OrgCoworkService from "./orgcoworkservice.js";
+import * as OrgKeyService from "./orgkeyservice.js";
 import * as OrgMailService from "./orgmailservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
@@ -53,6 +54,7 @@ export {
     MessageService,
     MvmdService,
     OrgCoworkService,
+    OrgKeyService,
     OrgMailService,
     OrganizationService,
     ParticipantService,
@@ -95,6 +97,7 @@ export type {
     MemoryView,
     MixedOrganizations,
     Offer,
+    OrgKeys,
     OrganizationDecisions,
     SecretAnswer,
     Sender,

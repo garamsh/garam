@@ -5,8 +5,9 @@
  * LoginService signs the place's Bots in to Claude: it reads and drives
  * the place's claude-code login over interface 12 (LOGIN-1 to LOGIN-8).
  * The code the person pastes passes through it to the daemon once and
- * is kept nowhere; the token the sign-in makes never reaches the app,
- * since the daemon writes it to the place's store (LOGIN-7, ADR 0058).
+ * is kept nowhere; the login the sign-in makes reaches neither the app
+ * nor the daemon, since Claude Code writes it into its own folder and
+ * nothing of garam reads it (LOGIN-7, bot ADR 0077 and 0097).
  * @module
  */
 
@@ -28,7 +29,7 @@ export function AccountLogin(harness: string): $CancellablePromise<$models.Login
 
 /**
  * Answer hands the sign-in id the code the person pasted, and answers
- * the login once the daemon has verified it.
+ * the login once Claude Code reports itself signed in.
  */
 export function Answer(id: string, code: string): $CancellablePromise<$models.LoginAnswer> {
     return $Call.ByID(2950361646, id, code);

@@ -35,12 +35,11 @@ export function Change(id: string, c: secret$0.Change): $CancellablePromise<$mod
 }
 
 /**
- * Give gives a bot a secret. env is the environment variable the bot's
- * code is given the value as, which the page shows as not protected;
- * empty, the bot uses the secret only through the hub.
+ * Give gives a bot a secret, which it holds a stand-in of and never the
+ * value (ADR-0324).
  */
-export function Give(id: string, bot: string, env: string): $CancellablePromise<void> {
-    return $Call.ByID(3076371468, id, bot, env);
+export function Give(id: string, bot: string): $CancellablePromise<void> {
+    return $Call.ByID(3076371468, id, bot);
 }
 
 /**

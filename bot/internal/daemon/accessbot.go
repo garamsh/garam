@@ -11,8 +11,12 @@ import (
 // AccessBot is what interface 7's server reads of a Bot.
 type AccessBot struct {
 	// UID is the Bot's identity: one made again under its name has another.
-	UID         string
-	Harness     string
+	UID     string
+	Harness string
+	// Model names the model the Bot's harness runs, as its declaration states it. opencode's names
+	// the provider it reaches its model at, provider/model (MODEL-1), which the gateway's model keys
+	// are picked by.
+	Model       string
 	Attachments []declaration.WorkspaceAttachment
 	// Egress reports whether the Bot declares any of permissions.egress.
 	Egress bool
@@ -59,8 +63,9 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		}
 	}
 	answer := AccessBot{
-		UID: uid, Harness: bot.Spec.Agent.Harness, Attachments: slices.Clone(bot.Spec.Workspaces),
-		Egress: len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
+		UID: uid, Harness: bot.Spec.Agent.Harness, Model: bot.Spec.Agent.Model,
+		Attachments: slices.Clone(bot.Spec.Workspaces),
+		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription,
 	}
 	if bot.Spec.WorkspaceStart != nil {

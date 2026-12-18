@@ -193,7 +193,8 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	slot.Session = &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now, Bot: body.Bot}
+	// Every session of the stand-in takes a pasted code: it runs no device sign-in (LOGIN-3).
+	slot.Session = &v1alpha1.LoginSession{ID: newUUID(), State: v1alpha1.SessionStarting, CreatedAt: now, UpdatedAt: now, Bot: body.Bot, TakesCode: true}
 	address := cmp.Or(place.nextURL, "https://login.example/authorize?state="+randomHex(8))
 	place.nextURL = ""
 	if !httpsURL(address) {
